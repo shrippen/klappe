@@ -108,6 +108,7 @@ Item {
         project: area.project
         planless: area.planless
         rightInset: area.rightInset
+        onLockClicked: layers.open()
         onNewLocationRequested: (name, place) => area.newLocationRequested(name, place)
     }
 
@@ -257,7 +258,7 @@ Item {
         }
     }
 
-    // The scale bar and the zoom cluster (D-48; the 3D view has its own zoom) and the lock badges (D-50).
+    // The scale bar and the zoom cluster (D-48); the 3D view has its own zoom.
     PlanControls {
         id: controls
         objectName: "planControls"
@@ -269,9 +270,6 @@ Item {
         gridShown: area.gridShown
         onZoomRequested: how => area.zoomBy(how)
         onGridToggled: shown => area.gridToggled(shown)
-        freeLeft: freeArea.x
-        freeWidth: freeArea.width
-        onLockClicked: layers.open()
         lengthsShown: area.lengthsShown
         lengthsLocked: area.lengthsLocked
         onLengthsToggled: shown => area.lengthsToggled(shown)

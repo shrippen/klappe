@@ -25,6 +25,12 @@ TestCase {
         function setGrid(name) { grids.push(name) }
     }
 
+    QtObject {
+        id: lockFake
+        property string choicesJson: JSON.stringify({ layer: ["set", "figures"] })
+        property string locksJson: JSON.stringify({ set: true, figures: true })
+    }
+
     TestTexts { id: de; language: "de" }
 
     Component {
@@ -157,5 +163,34 @@ TestCase {
         const c = createTemporaryObject(controlsComponent, tc)
 
         compare(findChild(c, "zoomValue").Accessible.description, "Plan einpassen")
+    }
+
+    // D-50: the lock badges stand in rows within `maxWidth`; one wider than that shortens its name.
+    function test_lock_badges_wrap_and_shorten_within_their_width() {
+        const locks = createTemporaryObject(locksComponent, tc, { maxWidth: 400 })
+        tryVerify(() => findChild(locks, "lockBadge_figures") !== null)
+        const one = findChild(locks, "lockBadge_set")
+        const two = findChild(locks, "lockBadge_figures")
+        waitForRendering(locks)
+
+        compare(one.y, two.y, "side by side while they fit")
+        verify(one.width + two.width <= 400)
+
+        locks.maxWidth = one.implicitWidth + 4
+        waitForRendering(locks)
+        verify(two.y > one.y, "the second wraps")
+
+        locks.maxWidth = 60
+        waitForRendering(locks)
+        compare(one.width, 60)
+        verify(findChild(locks, "lockBadgeButton_set").width < findChild(locks, "lockBadgeButton_set").implicitWidth, "the name is shortened")
+    }
+
+    Component {
+        id: locksComponent
+        PlanLocks {
+            texts: de
+            controller: lockFake
+        }
     }
 }

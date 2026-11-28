@@ -454,6 +454,7 @@ TestCase {
         compare(findChild(work, "lockBadge_set"), null)
 
         fake.locksJson = JSON.stringify({ set: true })
+        waitForRendering(work)
         const badge = part(work, "lockBadge_set")
         verify(badge.visible)
         compare(findChild(badge, "lockBadgeButton_set").text, "Set gesperrt")
@@ -572,9 +573,9 @@ TestCase {
         fake.planJson = ""
     }
 
-    // One rule for everything the plan places over itself: the hint, the notice, the cards of the
+    // One rule for everything the plan places over itself: the hint, the notices, the cards of the
     // tools and the lock badges stand in the free area between the grips and open columns, so none
-    // lies on a column or on the plan's controls, at every width and with either column open.
+    // lies on a column, on the plan's controls or on another overlay, at every width.
     function test_every_overlay_stands_in_the_free_area() {
         fake.projectJson = JSON.stringify({
             scenes: [{ id: "s15", number: "15", heading: "EXT. HAFEN - TAG" }], places: [], plans: [{ id: "p1", name: "Plan A", shots: 0 }],
@@ -582,40 +583,135 @@ TestCase {
             elsewhere: { drawn_on: "hof", drawn_on_name: "Burghof", shot_at: "saal", shot_at_name: "Sängersaal" }
         })
         fake.locksJson = JSON.stringify({ set: true, figures: true })
-        fake.scalePoints = 2
         withPlan()
-        const overlays = ["hintLine", "planElsewhere", "lengthCard", "noteCard", "measureCard", "lockBadge_set", "lockBadge_figures"]
-        for (const w of [1700, 1280, 900]) {
+        const tops = ["lockBadge_set", "lockBadge_figures", "planElsewhere"]
+        const cards = [["lengthCard", 2], ["noteCard", 0], ["measureCard", 0]]
+        for (const w of [1700, 1280, 900, 720]) {
             for (const [script, shot] of [[true, true], [true, false], [false, true]]) {
-                const step = w + (script ? " script" : "") + (shot ? " shot" : "")
-                const work = make(w, 800)
-                work.tool = "scale"
-                work.toolHint = "Klick setzt den ersten Punkt. Das Werkzeug bleibt aktiv, Esc wählt die Auswahl."
-                work.fold("script", !script)
-                work.fold("shot", !shot)
-                fake.asksNote = true
-                part(work, "plan").asksMeasure = "height"
-                waitForRendering(work)
-                wait(50)
+                for (const [card] of cards) {
+                    const step = w + (script ? " script" : "") + (shot ? " shot" : "") + " " + card
+                    const work = make(w, 800)
+                    work.tool = "scale"
+                    work.toolHint = "Klick setzt den ersten Punkt. Das Werkzeug bleibt aktiv, Esc wählt die Auswahl."
+                    work.fold("script", !script)
+                    work.fold("shot", !shot)
+                    fake.scalePoints = card === "lengthCard" ? 2 : 0
+                    fake.asksNote = card === "noteCard"
+                    part(work, "plan").asksMeasure = card === "measureCard" ? "height" : ""
+                    waitForRendering(work)
+                    wait(50)
 
-                const hold = ["scriptGrip", "shotGrip"].concat(script ? ["scriptColumn"] : []).concat(shot ? ["shotColumn"] : [])
-                    .map(n => boxOfItem(work, part(work, n), n))
-                const controls = [boxOfItem(work, part(work, "zoomCluster"), "cluster"), boxOfItem(work, part(work, "scaleBar"), "scale bar")]
-                for (const name of overlays) {
-                    const item = part(work, name)
-                    verify(item.visible, name + " shown at " + step)
-                    const b = boxOfItem(work, item, name)
-                    for (const other of hold.concat(name.indexOf("Card") > 0 || name === "hintLine" ? controls : [])) {
-                        verify(!overlaps(b, other), name + " " + JSON.stringify(b) + " lies on " + other.name + " at " + step)
+                    // What a width may not have both of open is folded (D-44): the columns shown are the state.
+                    const hold = ["scriptGrip", "shotGrip"].concat(work.scriptFolded ? [] : ["scriptColumn"]).concat(work.shotFolded ? [] : ["shotColumn"])
+                        .map(n => boxOfItem(work, part(work, n), n))
+                    const controls = [boxOfItem(work, part(work, "zoomCluster"), "cluster"), boxOfItem(work, part(work, "scaleBar"), "scale bar")]
+                    const shown = tops.concat(["hintLine", card]).map(n => boxOfItem(work, part(work, n), n))
+                    for (const b of shown) {
+                        verify(part(work, b.name).visible, b.name + " shown at " + step)
+                        for (const other of hold.concat(b.name.indexOf("Card") > 0 || b.name === "hintLine" ? controls : [])) {
+                            verify(!overlaps(b, other), b.name + " " + JSON.stringify(b) + " lies on " + other.name + " at " + step)
+                        }
+                        verify(b.x >= -tolerance && b.x + b.w <= work.width + tolerance, b.name + " leaves the window at " + step)
                     }
-                    verify(b.x >= -tolerance && b.x + b.w <= work.width + tolerance, name + " leaves the window at " + step)
+                    // The top stack (badges, notice) and the bottom (hint, card) do not lie on each other.
+                    for (const group of [shown.slice(0, 3), shown.slice(3)]) {
+                        group.forEach((a, i) => group.slice(i + 1).forEach(b => verify(!overlaps(a, b), a.name + " lies on " + b.name + " at " + step)))
+                    }
                 }
-                fake.asksNote = false
             }
         }
         fake.projectJson = ""
         fake.locksJson = ""
         fake.scalePoints = 0
+        fake.asksNote = false
+        fake.planJson = ""
+    }
+
+    // "One column when narrow": where both open columns would leave the plan less than `planMin`
+    // between them, opening one folds the other; the grips, the View menu and the jump into the
+    // script all go through `fold`. At 1700 both stay.
+    function test_one_column_when_the_free_area_is_narrow() {
+        for (const w of [720, 900, 1280, 1700]) {
+            const work = make(w, 800)
+            work.fold("script", true)
+            work.fold("shot", true)
+            const fits = work.width - 2 * work.gripWidth - 2 * work.paneMin >= work.planMin
+            const step = String(w)
+
+            mouseClick(part(work, "scriptGrip"))
+            mouseClick(part(work, "shotGrip"))
+            compare(work.shotFolded, false, "shot open at " + step)
+            compare(work.scriptFolded, !fits, "script at " + step)
+            if (fits) {
+                const left = box(work, "scriptColumn")
+                const right = box(work, "shotColumn")
+                verify(right.x - (left.x + left.w) >= work.planMin - tolerance, "free width at " + step)
+            }
+
+            // The View menu and the jump into the script open it the same way.
+            work.setArea("shot", false)
+            work.setArea("script", true)
+            work.setArea("shot", true)
+            compare(work.scriptFolded, !fits, "menu at " + step)
+            work.fold("shot", true)
+            work.revealScript(1)
+            compare(work.scriptFolded, false, "jump at " + step)
+            compare(work.shotFolded, true)
+            work.fold("shot", false)
+            compare(work.scriptFolded, !fits)
+        }
+    }
+
+    // The state stays what was chosen when a window is too narrow for it and wide again (within one
+    // step: the steps keep their folds apart).
+    function test_both_columns_come_back_when_the_window_widens() {
+        const work = make(980, 800)
+        work.fold("script", false)
+        work.fold("shot", false)
+        compare(work.scriptFolded, false)
+        compare(work.shotFolded, false, "980: both fit")
+
+        win.width = 900
+        waitForRendering(work)
+        compare(work.scriptFolded, false)
+        compare(work.shotFolded, true, "narrow: one column")
+
+        win.width = 980
+        waitForRendering(work)
+        compare(work.shotFolded, false, "wide again: both")
+        work.fold("script", true)
+        work.fold("shot", true)
+    }
+
+    // The lock badges and the notice that the plan is drawn on another set stand in one stack,
+    // the badges above the notice; both answer a click, also with a column open.
+    function test_the_badges_and_the_notice_are_both_clickable() {
+        fake.projectJson = JSON.stringify({
+            scenes: [{ id: "s15", number: "15", heading: "EXT. HAFEN - TAG" }], places: [], plans: [{ id: "p1", name: "Plan A", shots: 0 }],
+            plan: "p1", locations: [],
+            elsewhere: { drawn_on: "hof", drawn_on_name: "Burghof", shot_at: "saal", shot_at_name: "Sängersaal" }
+        })
+        fake.locksJson = JSON.stringify({ set: true, figures: true })
+        withPlan()
+        for (const w of [1280, 900, 720]) {
+            const work = make(w, 800)
+            work.fold("script", false)
+            waitForRendering(work)
+            fake.calls = []
+            const popover = part(work, "layersPopover")
+            const badge = boxOfItem(work, part(work, "lockBadge_figures"), "badge")
+            const notice = boxOfItem(work, part(work, "planElsewhere"), "notice")
+            verify(badge.y + badge.h <= notice.y + tolerance, "the badges stand above the notice at " + w)
+
+            mouseClick(part(work, "newPlanThere"))
+            compare(fake.calls, [["addPlan", ""]], "notice at " + w)
+
+            mouseClick(part(work, "lockBadgeButton_figures"))
+            tryCompare(popover, "opened", true, 5000, "badge at " + w)
+            popover.close()
+        }
+        fake.projectJson = ""
+        fake.locksJson = ""
         fake.planJson = ""
     }
 }

@@ -81,8 +81,9 @@ Item {
     readonly property real paneMin: Kirigami.Units.gridUnit * 12
     readonly property real paneMax: Kirigami.Units.gridUnit * 40
     readonly property real paneDefault: Kirigami.Units.gridUnit * 20
-    /// The plan keeps at least this much beside the panes.
-    readonly property real planMin: Kirigami.Units.gridUnit * 24
+    /// The free area between the open columns stays at least this wide: a column that would take it
+    /// folds the other one (D-44, "one column when narrow").
+    readonly property real planMin: Kirigami.Units.gridUnit * 22
     readonly property var _leftTabs: ["scenes", "text"]
     /// What the left column is called on its grip: after the tab it shows.
     readonly property string leftName: texts.t(leftTab === "scenes" ? "layout.tabScenes" : "toggle.script")
@@ -94,8 +95,11 @@ Item {
     /// folds, the other steps start folded and keep theirs apart (`_foldKey`).
     property alias scriptWidth: store.scriptWidth
     property alias shotWidth: store.shotWidth
+    /// Both open would leave the plan between them less than `planMin`: one column then (the shot
+    /// column yields when both were left open and the window shrank; the settings keep the choice).
+    readonly property bool _bothFit: width - 2 * gripWidth - 2 * paneMin >= planMin
     readonly property bool scriptFolded: store[_foldKey("script")]
-    readonly property bool shotFolded: store[_foldKey("shot")]
+    readonly property bool shotFolded: store[_foldKey("shot")] || (!scriptFolded && !_bothFit)
     /// The left column's tab, remembered (D-14): "scenes" or "text".
     property alias leftTab: store.leftTab
     /// The shot list's view and order, remembered (D-05).
@@ -126,9 +130,14 @@ Item {
         return name + (tier === Workspace.Tier.Wide ? "Folded" : "FoldedCompact")
     }
 
-    /// Folds the column `name` ("script" or "shot") to its grip, or opens it, for this step.
+    /// Folds the column `name` ("script" or "shot") to its grip, or opens it, for this step. The
+    /// one place every way of opening goes through (grip, handle, View menu, jump into the
+    /// script): where both would not fit, opening one folds the other.
     function fold(name, folded) {
         store[_foldKey(name)] = folded
+        if (!folded && !_bothFit) {
+            store[_foldKey(name === "script" ? "shot" : "script")] = true
+        }
     }
 
     /// The View menu's toggle for `name` ("script" or "shot"): the column opens or folds.

@@ -10,7 +10,7 @@ import Kante
 KanteCard {
     id: card
 
-    /// The plan's free area (PlanArea `free`): what the floating columns leave.
+    /// The plan's free area (PlanArea `freeArea`): what the floating columns leave.
     required property Item free
     /// The space under the card, in px (the plan's controls).
     property real lift: Kirigami.Units.largeSpacing

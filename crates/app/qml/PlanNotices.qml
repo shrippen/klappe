@@ -5,7 +5,8 @@ import Kante
 // What stands over the plan when the plan is not all there is (D-17, D-21):
 //  - the scene is shot nowhere yet: an empty state with a choice of location,
 //  - it is shot, but has no plan: the empty state with a button for one,
-//  - the plan on view is drawn on another set than the scene is shot at: a notice above it.
+//  - the plan on view is drawn on another set than the scene is shot at: a notice above it,
+//    under the badges of the locked layers.
 Item {
     id: notices
 
@@ -17,6 +18,8 @@ Item {
     required property var planless
     /// The project dialog is to make a location (see PlanNotShot).
     signal newLocationRequested(string name, string place)
+    /// A lock badge asks for the layers' list.
+    signal lockClicked()
 
     /// What the open columns and grips take at the right edge of the plan (this item is the free
     /// area left of it), in px: the layers button reaches into the free area by the rest.
@@ -53,19 +56,31 @@ Item {
             scene: notices.planless
         }
     }
-    Loader {
-        active: notices.elsewhere !== null
+    // The top stack: the lock badges (D-50) above the notice that the plan is drawn on another set
+    // (D-21), at the left of the free area and not over the layers button at the right edge.
+    Column {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.margins: Kirigami.Units.largeSpacing
-        // Not over the layers button at the right edge.
+        spacing: Kirigami.Units.smallSpacing
         width: Math.min(notices.width - 2 * Kirigami.Units.largeSpacing - Math.max(0, notices.layersRoom - notices.rightInset),
             Kirigami.Units.gridUnit * 34)
-        sourceComponent: PlanElsewhere {
+
+        PlanLocks {
             texts: notices.texts
             controller: notices.controller
-            plan: notices.planName
-            elsewhere: notices.elsewhere
+            maxWidth: parent.width
+            onClicked: notices.lockClicked()
+        }
+        Loader {
+            active: notices.elsewhere !== null
+            width: parent.width
+            sourceComponent: PlanElsewhere {
+                texts: notices.texts
+                controller: notices.controller
+                plan: notices.planName
+                elsewhere: notices.elsewhere
+            }
         }
     }
 }
