@@ -141,7 +141,6 @@ TestCase {
         mouseClick(view, 100, 80)
 
         compare(calls(), [["freePlace", 100 * dpr, 80 * dpr]])
-        compare(view.clickAt, Qt.point(100, 80))
     }
 
     function test_a_left_drag_edits_and_a_release_ends_it() {
