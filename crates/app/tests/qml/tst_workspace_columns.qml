@@ -1,0 +1,491 @@
+import QtQuick
+import QtQuick.Layouts
+import QtTest
+import QtCore
+import "../../qml"
+
+// Workspace columns (D-44, D-50), the plan's controls (D-48) and lock badges (D-50): the plan fills
+// the work area edge to edge at every width, the script and shot columns float over it and fold to
+// grips (below the wide step they start folded), their widths and folds are kept, and nothing is cut
+// off by the window's edge. Pictures of the steps go to the temp folder (TMPDIR).
+TestCase {
+    id: tc
+    name: "WorkspaceColumns"
+    width: 1700
+    height: 900
+    when: windowShown
+    visible: true
+
+    readonly property real tolerance: 0.5
+
+    WorkspaceFake { id: fake }
+
+    readonly property var shotRow: ({
+        follows: "", id: "s12-3", number: "12.3", camera: "a", camera_label: "A", size: "medium",
+        angle: "eye-level", movement: "static", lens_mm: 50, own_lens_mm: null,
+        description: "", props: "", gear: "", crew: "", note: "", axis_jump: false, axis_against: ""
+    })
+
+    TestTexts { id: de; language: "de" }
+
+    Component {
+        id: windowComponent
+        WorkspaceWindow {
+            texts: de
+            controller: fake
+            shot: tc.shotRow
+        }
+    }
+
+    property var win: null
+
+    // The settings need the names the app sets; the runner has none.
+    function initTestCase() {
+        Qt.application.organization = "klappe-test"
+        Qt.application.domain = "klappe.test"
+    }
+
+    function make(w, h) {
+        win = createTemporaryObject(windowComponent, tc, { width: w, height: h || 800 })
+        verify(win)
+        const work = win.workspace
+        work.scriptWidth = work.paneDefault
+        work.shotWidth = work.paneDefault
+        // Wide keeps its columns open, the other steps start with grips (D-50).
+        work.fold("script", work.tier !== Workspace.Tier.Wide)
+        work.fold("shot", work.tier !== Workspace.Tier.Wide)
+        work.shotView = "tiles"
+        work.shotOrder = "cut"
+        waitForRendering(work)
+        return work
+    }
+
+    function part(work, name) {
+        const item = findChild(work, name)
+        verify(item, name)
+        return item
+    }
+
+    // The part's box in the workspace; empty if it is not shown.
+    function box(work, name) {
+        const item = part(work, name)
+        if (!item.visible) {
+            return null
+        }
+        const at = item.mapToItem(work, 0, 0)
+        return { name: name, x: at.x, y: at.y, w: item.width, h: item.height }
+    }
+
+    function inside(work, b) {
+        verify(b.x >= -tolerance && b.y >= -tolerance, b.name + " starts outside")
+        verify(b.x + b.w <= work.width + tolerance, b.name + " ends right of the window: " + (b.x + b.w))
+        verify(b.y + b.h <= work.height + tolerance, b.name + " ends below the window: " + (b.y + b.h))
+        verify(b.w > 0 && b.h > 0, b.name + " is empty")
+    }
+
+    function apart(a, b) {
+        const overlap = a.x < b.x + b.w - tolerance && b.x < a.x + a.w - tolerance
+                     && a.y < b.y + b.h - tolerance && b.y < a.y + a.h - tolerance
+        verify(!overlap, a.name + " lies on " + b.name)
+    }
+
+    // The shown columns and grips are whole inside the work area; the columns lie on the plan
+    // (that is the point of D-44) but not on each other.
+    function columnsInside(work, step) {
+        const boxes = ["scriptColumn", "shotColumn"].map(n => box(work, n)).filter(b => b !== null)
+        boxes.forEach(b => inside(work, b))
+        for (const g of ["scriptGrip", "shotGrip"]) {
+            inside(work, box(work, g))
+        }
+        if (boxes.length === 2) {
+            apart(boxes[0], boxes[1])
+        }
+    }
+
+    // A plan to draw: without one the plan's controls stay hidden.
+    function withPlan() {
+        fake.planJson = JSON.stringify({ width: 10, depth: 8, shapes: [] })
+    }
+
+    function shoot(work, step) {
+        const dir = StandardPaths.writableLocation(StandardPaths.TempLocation).toString().replace("file://", "")
+        const image = grabImage(win)
+        image.save(dir + "/klappe-workspace-" + step + ".png")
+    }
+
+    // The settings of a name nobody used: what a first start finds.
+    property int fresh: 0
+    function freshWindow(w) {
+        fresh++
+        Qt.application.organization = "klappe-test-fresh-" + Date.now() + "-" + fresh
+        const work = createTemporaryObject(windowComponent, tc, { width: w, height: 800 })
+        win = work
+        waitForRendering(work.workspace)
+        return work.workspace
+    }
+
+    function test_remembered_widths_are_cut_to_the_window() {
+        const work = make(1400)
+        work.fold("script", false)
+        work.fold("shot", false)
+        work.scriptWidth = work.paneMax
+        work.shotWidth = work.paneMax
+        waitForRendering(work)
+        wait(50)
+
+        columnsInside(work, "1400")
+        const plan = part(work, "plan")
+        const left = part(work, "scriptColumn")
+        const right = part(work, "shotColumn")
+        // The plan keeps `planMin` between the columns.
+        verify(right.x - (left.x + left.width) >= work.planMin - tolerance, "gap " + (right.x - left.x - left.width))
+        // What was remembered stays for a wider window.
+        compare(work.scriptWidth, work.paneMax)
+    }
+
+    function test_the_view_menu_unfolds_a_folded_pane() {
+        const work = make(1600)
+        work.fold("script", true)
+        compare(work.scriptShown, false)
+
+        work.setArea("script", true)
+
+        compare(work.scriptFolded, false)
+        compare(work.scriptShown, true)
+    }
+
+    // D-44: the plan is the whole work area, whatever the width; the timeline stays below it.
+    function test_the_plan_fills_the_work_area_at_every_width() {
+        for (const w of [1700, 1440, 1280, 900]) {
+            const work = make(w, 800)
+            const plan = part(work, "plan")
+            const line = part(work, "timeline")
+            const at = plan.mapToItem(work, 0, 0)
+
+            compare(at.x, 0, "x at " + w)
+            compare(at.y, 0, "y at " + w)
+            compare(plan.width, work.width, "width at " + w)
+            // Down to the timeline, with the rule between them.
+            const lineTop = line.mapToItem(work, 0, 0).y
+            verify(Math.abs(at.y + plan.height - lineTop) <= 1 + tolerance, "plan ends at " + (at.y + plan.height) + ", timeline starts at " + lineTop)
+            verify(work.height - (lineTop + line.height) <= tolerance, "timeline docked at the bottom, " + w)
+        }
+    }
+
+    function test_wide_floats_the_columns_over_the_plan() {
+        const work = make(1600)
+        const plan = part(work, "plan")
+        const planBox = box(work, "plan")
+
+        const columns = ["scriptColumn", "shotColumn"].map(n => box(work, n))
+        verify(columns.every(b => b !== null), "both columns are open")
+        columnsInside(work, "wide")
+        // They lie on the plan, which keeps its whole width.
+        for (const b of columns) {
+            verify(b.x >= planBox.x && b.x + b.w <= planBox.x + planBox.w)
+            verify(b.y + b.h <= planBox.y + planBox.h)
+        }
+        compare(plan.width, work.width)
+        // The script column sits at the left edge, the shot column at the right one.
+        verify(columns[0].x < work.width / 4)
+        verify(columns[1].x + columns[1].w > work.width * 3 / 4)
+        shoot(work, "wide")
+    }
+
+    // D-44 and D-50: a click on a grip folds the column to it and opens it again; the plan does not move.
+    function test_a_column_folds_to_its_grip_and_back() {
+        const work = make(1600)
+        const plan = part(work, "plan")
+        const widthBefore = plan.width
+
+        for (const [name, grip, column] of [["script", "scriptGrip", "scriptColumn"], ["shot", "shotGrip", "shotColumn"]]) {
+            compare(part(work, column).visible, true)
+            compare(part(work, grip).expanded, true)
+
+            mouseClick(part(work, grip))
+
+            compare(work.scriptShown, name === "shot", name + " folded")
+            compare(part(work, column).visible, false)
+            compare(part(work, grip).visible, true)
+            compare(part(work, grip).expanded, false)
+            compare(plan.width, widthBefore)
+            shoot(work, "wide-folded-" + name)
+
+            mouseClick(part(work, grip))
+
+            compare(part(work, column).visible, true)
+            compare(part(work, grip).expanded, true)
+        }
+        columnsInside(work, "reopened")
+    }
+
+    // D-50: below the wide step the columns start as grips; D-09's tabs are gone.
+    function test_the_columns_start_folded_below_wide() {
+        for (const [w, folded] of [[1700, false], [1400, false], [1280, true], [1000, true], [900, true], [720, true]]) {
+            const work = freshWindow(w)
+
+            compare(work.scriptFolded, folded, "script at " + w)
+            compare(work.shotFolded, folded, "shot at " + w)
+            compare(part(work, "scriptColumn").visible, !folded)
+            compare(part(work, "shotColumn").visible, !folded)
+            verify(part(work, "scriptGrip").visible && part(work, "shotGrip").visible, "grips at " + w)
+            columnsInside(work, "fresh " + w)
+        }
+        Qt.application.organization = "klappe-test"
+    }
+
+    function test_a_folded_grip_has_symbol_name_and_the_edge() {
+        const work = make(1280)
+        const left = part(work, "scriptGrip")
+        const right = part(work, "shotGrip")
+
+        compare(left.edge, Qt.LeftEdge)
+        compare(right.edge, Qt.RightEdge)
+        compare(left.title, "Drehbuch")
+        compare(right.title, "Shot")
+        verify(String(left.iconSource) !== "" && String(right.iconSource) !== "")
+        compare(box(work, "scriptGrip").x, 0)
+        fuzzyCompare(box(work, "shotGrip").x + right.width, work.width, tolerance)
+        shoot(work, "medium")
+    }
+
+    // The shot drawer stood about 88 px past the right edge at 1280 x 800 (drawer content x 1341 to
+    // 1700): a Drawer places itself by the window, not by its parent. D-44 has no drawers; the shot
+    // column opens inside the work area.
+    function test_the_shot_column_stays_inside_the_window_at_1280() {
+        const work = make(1280, 800)
+
+        mouseClick(part(work, "shotGrip"))
+
+        compare(work.shotShown, true)
+        tryVerify(() => part(work, "shotColumn").visible)
+        wait(300)
+        const column = part(work, "shotColumn")
+        const right = column.mapToItem(work, column.width, 0).x
+        verify(right <= work.width + tolerance, "shot column ends at " + right + " of " + work.width)
+        columnsInside(work, "1280")
+        shoot(work, "medium-shot")
+        work.setArea("shot", false)
+    }
+
+    function test_the_script_column_opens_from_its_grip_at_900() {
+        const work = make(900, 800)
+
+        mouseClick(part(work, "scriptGrip"))
+
+        compare(work.scriptShown, true)
+        tryVerify(() => part(work, "scriptColumn").visible)
+        columnsInside(work, "900")
+        // The plan keeps its room beside the column.
+        const column = box(work, "scriptColumn")
+        verify(work.width - (column.x + column.w) >= work.planMin - tolerance)
+        compare(part(work, "plan").width, work.width)
+        shoot(work, "narrow-script")
+        work.setArea("script", false)
+    }
+
+    function test_the_view_toggles_follow_the_step() {
+        const wide = make(1600)
+        wide.setArea("script", false)
+        compare(wide.scriptShown, false)
+        compare(part(wide, "scriptColumn").visible, false)
+        compare(part(wide, "scriptHandle").visible, false)
+        compare(part(wide, "scriptGrip").visible, true)
+
+        const narrow = make(800)
+        narrow.setArea("shot", true)
+        compare(narrow.shotShown, true)
+        compare(part(narrow, "shotColumn").visible, true)
+        narrow.setArea("shot", false)
+        compare(narrow.shotShown, false)
+    }
+
+    // The folds are kept for the next window, one pair for the wide step and one for the others.
+    function test_the_folds_stay_for_the_next_window_per_step() {
+        const wide = freshWindow(1600)
+        wide.fold("shot", true)
+        wait(50)
+        win.destroy()
+        wait(50)
+
+        // Same settings, a narrower window: its own pair, still at the first start's folds.
+        const smallWindow = createTemporaryObject(windowComponent, tc, { width: 1000, height: 800 })
+        const small = smallWindow.workspace
+        compare(small.scriptFolded, true)
+        compare(small.shotFolded, true)
+        small.fold("script", false)
+        wait(50)
+        smallWindow.destroy()
+        wait(50)
+
+        const again = createTemporaryObject(windowComponent, tc, { width: 1000, height: 800 }).workspace
+        compare(again.scriptFolded, false)
+        compare(again.shotFolded, true)
+        const back = createTemporaryObject(windowComponent, tc, { width: 1600, height: 800 }).workspace
+        compare(back.shotFolded, true)
+        compare(back.scriptFolded, false)
+        Qt.application.organization = "klappe-test"
+    }
+
+    function test_a_handle_sets_the_width_and_keeps_the_plan() {
+        const work = make(1600)
+        const handle = part(work, "scriptHandle")
+
+        handle.setValue(500)
+        compare(work.scriptWidth, 500)
+
+        handle.setValue(99999)
+        verify(work.scriptWidth <= handle.to)
+        waitForRendering(work)
+        compare(part(work, "plan").width, work.width)
+        columnsInside(work, "dragged")
+        const left = box(work, "scriptColumn")
+        const right = box(work, "shotColumn")
+        verify(right.x - (left.x + left.w) >= work.planMin - tolerance)
+    }
+
+    function test_the_shot_handle_is_inverted() {
+        const work = make(1600)
+        const handle = part(work, "shotHandle")
+
+        compare(handle.inverted, true)
+        handle.setValue(420)
+        compare(work.shotWidth, 420)
+    }
+
+    function test_a_double_click_folds_and_opens_the_pane() {
+        const work = make(1600)
+        const handle = part(work, "shotHandle")
+
+        mouseDoubleClickSequence(handle, handle.width / 2, handle.height / 2)
+
+        compare(work.shotFolded, true)
+        compare(part(work, "shotColumn").visible, false)
+        compare(part(work, "shotGrip").visible, true)
+        columnsInside(work, "folded")
+        shoot(work, "wide-folded")
+
+        mouseClick(part(work, "shotGrip"))
+
+        compare(work.shotFolded, false)
+        compare(part(work, "shotColumn").visible, true)
+    }
+
+    function test_the_widths_stay_for_the_next_window() {
+        const work = make(1600)
+        work.scriptWidth = 444
+        work.fold("shot", true)
+        // The settings store on the next turn of the event loop; a destroyed window is gone after one.
+        wait(50)
+        win.destroy()
+        wait(50)
+
+        const next = createTemporaryObject(windowComponent, tc, { width: 1600, height: 800 }).workspace
+
+        compare(next.scriptWidth, 444)
+        compare(next.shotFolded, true)
+    }
+
+    // D-48: the scale bar at the bottom left and the zoom cluster at the bottom right, wired to the
+    // plan; the columns stand clear of them.
+    function test_the_scale_bar_and_the_zoom_cluster_work() {
+        withPlan()
+        for (const w of [1700, 1280]) {
+            const work = make(w, 800)
+            work.fold("script", false)
+            work.fold("shot", false)
+            waitForRendering(work)
+            const canvas = part(work, "planCanvas")
+            const bar = part(work, "scaleBar")
+            const cluster = part(work, "zoomCluster")
+
+            compare(bar.pixelsPerUnit, canvas.zoom)
+            verify(bar.length > 0)
+            const barAt = bar.mapToItem(work, 0, 0)
+            const clusterAt = cluster.mapToItem(work, 0, 0)
+            verify(barAt.x < work.width / 4, "scale bar at the left")
+            verify(clusterAt.x + cluster.width <= work.width + tolerance && clusterAt.x > work.width / 2, "cluster at the right")
+            for (const name of ["scriptColumn", "shotColumn"]) {
+                const column = box(work, name)
+                verify(column.y + column.h <= Math.min(barAt.y, clusterAt.y) + tolerance, name + " lies on the plan's controls")
+            }
+
+            const before = canvas.zoom
+            mouseClick(part(work, "zoomInButton"))
+            verify(canvas.zoom > before, "zoom in")
+            compare(part(work, "zoomValue").text, Math.round(100 * canvas.zoom / part(work, "planControls").basePxPerM) + " %")
+            mouseClick(part(work, "zoomOutButton"))
+            fuzzyCompare(canvas.zoom, before, 1e-6)
+            mouseClick(part(work, "zoomInButton"))
+            mouseClick(part(work, "zoomValue"))
+            fuzzyCompare(canvas.zoom, before, 1e-6)
+            shoot(work, "controls-" + w)
+        }
+        fake.planJson = ""
+    }
+
+    function test_the_grid_toggle_hides_the_grid_and_snapping_goes_on() {
+        withPlan()
+        const work = make(1600)
+        const canvas = part(work, "planCanvas")
+        work.gridShown = true
+        fake.calls = []
+        verify(canvas.gridStep > 0)
+
+        mouseClick(part(work, "gridToggle"))
+
+        compare(work.gridShown, false)
+        compare(canvas.gridStep, 0)
+        mouseClick(part(work, "snapButton"))
+        compare(fake.calls, [["snap", false]])
+        part(work, "gridBox").currentIndex = 0
+        part(work, "gridBox").activated(0)
+        compare(fake.calls[1], ["grid", "cm50"])
+
+        mouseClick(part(work, "gridToggle"))
+        verify(canvas.gridStep > 0)
+        fake.planJson = ""
+    }
+
+    // D-50: a locked layer shows a lock with its name at the plan's edge; a click opens the layers.
+    function test_a_locked_layer_shows_a_badge_that_opens_the_layers() {
+        withPlan()
+        const work = make(1600)
+        compare(findChild(work, "lockBadge_set"), null)
+
+        fake.locksJson = JSON.stringify({ set: true })
+        const badge = part(work, "lockBadge_set")
+        verify(badge.visible)
+        compare(findChild(badge, "lockBadgeButton_set").text, "Set gesperrt")
+        columnsInside(work, "locked")
+        const at = badge.mapToItem(work, 0, 0)
+        verify(at.y >= 0 && at.y < work.height / 4, "at the plan's top edge")
+        const popover = part(work, "layersPopover")
+        compare(popover.opened, false)
+
+        mouseClick(findChild(badge, "lockBadgeButton_set"))
+
+        tryCompare(popover, "opened", true)
+        popover.close()
+        fake.locksJson = JSON.stringify({ set: false })
+        compare(findChild(work, "lockBadge_set"), null)
+        fake.locksJson = ""
+        fake.planJson = ""
+    }
+
+    // The layers button stays in view over the edge-to-edge plan: the shot column starts below it.
+    function test_the_layers_button_is_not_covered_by_the_columns() {
+        for (const w of [1700, 1280]) {
+            const work = make(w)
+            work.fold("script", false)
+            work.fold("shot", false)
+            waitForRendering(work)
+            const button = part(work, "layersButton")
+            const at = button.mapToItem(work, 0, 0)
+
+            verify(at.x + button.width <= work.width + tolerance && at.y >= 0, "inside at " + w)
+            apart({ name: "layersButton", x: at.x, y: at.y, w: button.width, h: button.height }, box(work, "shotColumn"))
+            apart({ name: "layersButton", x: at.x, y: at.y, w: button.width, h: button.height }, box(work, "shotGrip"))
+        }
+    }
+}
