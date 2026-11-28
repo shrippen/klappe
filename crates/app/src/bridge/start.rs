@@ -61,6 +61,7 @@ impl ControllerRust {
             session,
             language,
             status: q(notice.text()),
+            status_path: QString::default(),
             example_aside: QString::default(),
             import_report: QString::default(),
             notice,
