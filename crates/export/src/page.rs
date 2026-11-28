@@ -48,10 +48,11 @@ pub struct Texts {
 /// The words of the lamp list under the legend (LH-51). Without a `line` the list is left out.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LampTexts {
-    /// One lamp: `{label}`, `{kind}`, `{power}` (W), `{temp}` (K) and `{beam}` (degrees) are
-    /// replaced, e.g. "{label}: {kind}, {power} W, {temp} K, {beam}°".
+    /// One lamp: `{label}`, `{kind}`, `{power}` (W), `{temp}` (K), `{beam}` (degrees) and
+    /// `{facing}` (degrees, where it points) are replaced, e.g.
+    /// "{label}: {kind}, {power} W, {temp} K, Winkel {beam}°, Richtung {facing}°".
     pub line: String,
-    /// A lamp that makes no light of its own (bounce, flag): `{label}`, `{kind}`, `{beam}`.
+    /// A lamp that makes no light of its own (bounce, flag): `{label}`, `{kind}`, `{beam}`, `{facing}`.
     pub passive: String,
     /// Closes a list that is cut short: `{n}` lamps are not shown, e.g. "+ {n} weitere".
     /// Without it the list is cut without a note.

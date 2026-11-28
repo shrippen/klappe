@@ -27,7 +27,7 @@ TestCase {
                 return JSON.stringify({ kind: "mark", name: "Elisabeth", index: 2, time: 6, arrival: gone ? "appear" : "walk", departure: gone ? "leave" : "stay" })
             }
             const lamps = {
-                "light:l1": { type: "fresnel", label: "L1", beam: 30, temp: 3200, power: 650, gives_light: true },
+                "light:l1": { type: "fresnel", label: "L1", beam: 30, facing: 100, temp: 3200, power: 650, gives_light: true },
                 "light:l3": { type: "reflector", label: "L3", beam: 90, temp: 5600, power: 650, gives_light: false },
                 "light:l2": { type: "flag", label: "L2", beam: 20, temp: 5600, power: 0, gives_light: false },
             }
@@ -58,9 +58,9 @@ TestCase {
     function test_a_lamp_tooltip_names_kind_power_colour_and_beam() {
         const area = createTemporaryObject(areaComponent, tc)
 
-        compare(area.tipLines("light:l1"), ["L1 · Stufenlinse · 650 W · 3200 K · 30°"])
-        compare(area.tipLines("light:l2"), ["L2 · Abschatter · 20°"])
-        compare(area.tipLines("light:l3"), ["L3 · Reflektor · 90°"])
+        compare(area.tipLines("light:l1"), ["L1 · Stufenlinse · 650 W · 3200 K · Winkel 30° · Richtung 100°"])
+        compare(area.tipLines("light:l2"), ["L2 · Abschatter · Winkel 20° · Richtung 0°"])
+        compare(area.tipLines("light:l3"), ["L3 · Reflektor · Winkel 90° · Richtung 0°"])
     }
 
     // LH-26: a mark where the figure appears or leaves says so in its tooltip; a plain one does not.
