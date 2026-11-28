@@ -283,8 +283,6 @@
  "toggle.script": "Script",
  "toggle.shot": "Shot",
  "toggle.timeline": "Timeline",
- "layout.plan": "Plan",
- "layout.areas": "Areas",
  "layout.splitScript": "Width of the script",
  "layout.splitShot": "Width of the shot pane",
  "tool.options": "Options",
