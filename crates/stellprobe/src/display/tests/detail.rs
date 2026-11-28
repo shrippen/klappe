@@ -1,5 +1,10 @@
 use super::*;
 
+const OUTLINE: Detail = Detail {
+    cones: Cones::Outline,
+    aids: Aids::Off,
+};
+
 fn shapes_of(list: &DisplayList, role: Role) -> Vec<&Shape> {
     list.items
         .iter()
@@ -32,9 +37,7 @@ fn a_printout_draws_the_cones_filled() {
 #[test]
 fn an_outline_cone_is_a_closed_path() {
     let full = list_in(Detail::PRINT);
-    let list = list_in(Detail {
-        cones: Cones::Outline,
-    });
+    let list = list_in(OUTLINE);
 
     for role in [Role::Frustum, Role::LightBeam] {
         let [Shape::Polygon { points: corners }] = shapes_of(&full, role)[..] else {
@@ -54,9 +57,7 @@ fn an_outline_cone_is_a_closed_path() {
 #[test]
 fn an_outline_cone_keeps_role_and_source() {
     let full = list_in(Detail::PRINT);
-    let list = list_in(Detail {
-        cones: Cones::Outline,
-    });
+    let list = list_in(OUTLINE);
     let key = |l: &DisplayList, role| {
         l.items
             .iter()

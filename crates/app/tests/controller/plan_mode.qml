@@ -3,7 +3,8 @@ import io.github.shrippen.klappe
 import "lib"
 
 // D-48: the working mode decides how the plan draws the view cones and beams: filled while
-// resolving, a path around them otherwise, and the project's next opening keeps the mode.
+// resolving, a path around them otherwise, and the project's next opening keeps the mode. Names
+// and measures lie on plates.
 Item {
     Watchdog {}
     Controller { id: ctl }
@@ -24,6 +25,11 @@ Item {
             filled: all.filter(s => s.kind === "polygon" && s.fill === "tint").length,
             paths: all.filter(s => s.kind === "polyline" && s.fill === "none" && s.points.length > 6).length
         }
+    }
+
+    // The plates behind names and measures: ground-coloured, solid, taken by no click.
+    function plates() {
+        return shapes().filter(s => s.kind === "polygon" && s.label === "ground" && s.fill === "solid" && s.key === "" && s.selected === false && s.text === "")
     }
 
     Timer {
@@ -50,6 +56,10 @@ Item {
                         return fail(mode + ": " + label + " cones " + JSON.stringify(found))
                     }
                 }
+            }
+
+            if (plates().length === 0) {
+                return fail("the names and measures have no plates")
             }
 
             ctl.setMode("nonsense")

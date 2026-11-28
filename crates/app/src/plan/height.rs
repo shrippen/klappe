@@ -1,6 +1,6 @@
 //! The caption of a set object's height on the plan (LH-93).
 
-use klappe_services::{look, Item, Language, Shape};
+use klappe_services::{look, Item, Language, Shape, CAPTION_M};
 use serde_json::{json, Value};
 
 use super::{flat, hue_name, SOLID};
@@ -55,6 +55,7 @@ pub(super) fn height_shape(item: &Item, cm: Option<u32>, texts: &HeightTexts) ->
         "stroke": SOLID,
         "fill": "none",
         "text": text,
+        "captionSize": CAPTION_M,
         "key": "",
         "selected": false,
     }))

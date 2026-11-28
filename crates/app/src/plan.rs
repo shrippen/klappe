@@ -4,7 +4,8 @@
 use std::path::Path;
 
 use klappe_services::{
-    look, Area, Dash, DisplayList, Hue, Item, Point, Role, Shape, Source, NOTE_TEXT_M,
+    look, plated, Area, Dash, DisplayList, Hue, Item, Point, Role, Shape, Source, CAPTION_M,
+    NOTE_TEXT_M,
 };
 use serde_json::{json, Value};
 
@@ -125,6 +126,19 @@ fn card_deg(shape: &Shape) -> f64 {
     first.bearing_deg(*second)
 }
 
+/// How large a caption is set, in metres; 0 for the canvas's small font at a fixed size. A note's
+/// text and the plated captions scale with the plan (the plate is in metres too).
+fn caption_size(role: Role) -> f64 {
+    if role == Role::Note {
+        return NOTE_TEXT_M;
+    }
+    if plated(role) {
+        return CAPTION_M;
+    }
+
+    0.0
+}
+
 fn shape(
     dir: &Path,
     item: &Item,
@@ -142,6 +156,8 @@ fn shape(
         Shape::Polyline { .. } => "none",
         _ => look.fill,
     };
+    // A plate belongs to its element but is neither it nor selected with it.
+    let own = item.source.as_ref().filter(|_| item.role != Role::Plate);
     let (kind, points, radius, width) = match &item.shape {
         Shape::Line { from, to, width_m } => ("line", flat(&[*from, *to]), 0.0, *width_m),
         Shape::Polyline { points } => ("polyline", flat(points), 0.0, 0.0),
@@ -160,10 +176,10 @@ fn shape(
         "fill": fill,
         "text": item.label.clone().unwrap_or_default(),
         "textAnchor": if item.role == Role::Note { "topLeft" } else { "center" },
-        "captionSize": if item.role == Role::Note { NOTE_TEXT_M } else { 0.0 },
+        "captionSize": caption_size(item.role),
         "textRotation": if item.role == Role::Note { card_deg(&item.shape) } else { 0.0 },
-        "key": item.source.as_ref().map(key).unwrap_or_default(),
-        "selected": item.source.as_ref().is_some_and(selected),
+        "key": own.map(key).unwrap_or_default(),
+        "selected": own.is_some_and(selected),
         "opacity": strength,
     }))
 }
@@ -349,6 +365,7 @@ mod tests {
             (Role::Handle, "accent", "solid", "solid"),
             (Role::Figure(red), "red", "solid", "solid"),
             (Role::GroupDot, "ground", "solid", "solid"),
+            (Role::Plate, "ground", "solid", "solid"),
         ];
         let drawings = [
             (Dash::Solid, Fill::Outline, "solid", "none"),
@@ -423,6 +440,42 @@ mod tests {
     }
 
     /// The dots of a group take the text colour: in the body's colour they would vanish.
+    /// D-48: a plate is the ground colour, belongs to no click and is not framed with its
+    /// element; the captions that have one scale with the plan, the others keep the small font.
+    #[test]
+    fn a_plate_is_ground_and_never_selected() {
+        let owner = Source::Figure("e".into());
+        let circle = |radius_m| Shape::Circle {
+            center: Point::new(1.0, 1.0),
+            radius_m,
+        };
+        let list = DisplayList {
+            lamps: Vec::new(),
+            items: vec![
+                item(Role::Plate, circle(0.6), Some(owner.clone())),
+                item(
+                    Role::Figure(FigureColor::Red),
+                    circle(0.3),
+                    Some(owner.clone()),
+                ),
+                item(Role::Mark(FigureColor::Red), circle(0.2), None),
+            ],
+            width_m: 20.0,
+            depth_m: 13.0,
+        };
+
+        let v: Value = serde_json::from_str(&json_of(&list, &|s| *s == owner)).unwrap_or_default();
+        let shapes = &v["shapes"];
+
+        assert_eq!(shapes[0]["label"], "ground");
+        assert_eq!(shapes[0]["fill"], "solid");
+        assert_eq!(shapes[0]["key"], "");
+        assert_eq!(shapes[0]["selected"], false);
+        assert_eq!(shapes[1]["selected"], true);
+        assert_eq!(shapes[1]["captionSize"], CAPTION_M);
+        assert_eq!(shapes[2]["captionSize"], 0.0);
+    }
+
     #[test]
     fn group_dots_stand_out_from_the_body() {
         let at = Point::new(1.0, 1.0);

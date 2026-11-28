@@ -87,6 +87,8 @@ pub fn look(role: Role) -> Look {
         // A card: the text colour frames and tints it, on screen and on paper.
         Role::Note => plain(Hue::Text, Dash::Solid, Area::Tint),
         Role::Handle => plain(Hue::Accent, Dash::Solid, Area::Solid),
+        // The ground colour, so the plate hides what lies below its text.
+        Role::Plate => plain(Hue::Ground, Dash::Solid, Area::Solid),
         Role::Axis => plain(ORANGE, Dash::Dashed, Area::None),
         Role::CameraPath { dash } => plain(YELLOW, dash, Area::None),
         Role::Frustum | Role::LightBeam | Role::SunPatch => {
@@ -168,6 +170,7 @@ mod tests {
             Role::Handle,
             Role::Figure(red),
             Role::GroupDot,
+            Role::Plate,
         ];
 
         for role in roles {

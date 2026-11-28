@@ -1,6 +1,6 @@
 //! The working mode of the window (D-01) as far as the plan's drawing depends on it (D-48).
 
-use klappe_stellprobe::{Cones, Detail};
+use klappe_stellprobe::{Aids, Cones, Detail};
 
 use super::Session;
 
@@ -33,7 +33,10 @@ impl PlanMode {
             PlanMode::Build | PlanMode::Stage | PlanMode::Draw => Cones::Outline,
         };
 
-        Detail { cones }
+        Detail {
+            cones,
+            aids: Aids::On,
+        }
     }
 }
 

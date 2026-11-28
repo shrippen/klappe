@@ -9,11 +9,22 @@ use super::Shape;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Detail {
     pub cones: Cones,
+    pub aids: Aids,
 }
 
 impl Detail {
-    /// Everything, as the exports draw it.
-    pub const PRINT: Detail = Detail { cones: Cones::Full };
+    /// Everything of the plan, none of the window's aids: as the exports draw it.
+    pub const PRINT: Detail = Detail {
+        cones: Cones::Full,
+        aids: Aids::Off,
+    };
+}
+
+/// What the window adds to read the plan by: plates behind captions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Aids {
+    On,
+    Off,
 }
 
 /// How a view cone (camera) and a beam (lamp) is drawn.

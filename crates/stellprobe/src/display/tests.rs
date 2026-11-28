@@ -9,6 +9,7 @@ use klappe_model::{
 mod detail;
 mod drawings;
 mod labels;
+mod plates;
 mod props;
 
 fn project() -> Project {
