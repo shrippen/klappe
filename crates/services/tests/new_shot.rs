@@ -19,7 +19,7 @@ fn open() -> Session {
 fn overlapping_shots_have_a_lane_each_in_the_timeline() {
     let mut s = open();
     s.set_time(0.0);
-    s.add_shot(None).unwrap();
+    s.add_shot_named(None, "", "").unwrap();
 
     let lanes: Vec<_> = s
         .tracks()
@@ -87,4 +87,25 @@ fn a_cut_lane_can_be_hidden() {
     s.set_track("cut-2", Visibility::Hidden);
 
     assert_eq!(cut(&s), vec![true, false]);
+}
+
+/// A hidden lane is forgotten with the lane: a later overlap makes a new, shown `cut-2`.
+#[test]
+fn a_new_lane_is_not_hidden_by_an_old_one() {
+    let mut s = open();
+    let lanes = |s: &Session| -> Vec<bool> {
+        s.tracks()
+            .into_iter()
+            .filter(|t| t.kind == TrackKind::Cut)
+            .map(|t| t.shown)
+            .collect()
+    };
+    s.set_track("cut-2", Visibility::Hidden);
+    let overlapping = s.shots().into_iter().find(|r| r.id == "s12-2").unwrap().id;
+    s.delete_shot(&overlapping).unwrap();
+    assert_eq!(lanes(&s).len(), 1);
+
+    s.undo();
+
+    assert_eq!(lanes(&s), vec![true, true]);
 }

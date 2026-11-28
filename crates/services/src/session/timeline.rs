@@ -96,6 +96,16 @@ impl Session {
         tracks
     }
 
+    /// After the shots changed: hidden lanes that no longer exist are forgotten.
+    pub(super) fn forget_cut_lanes(&mut self) {
+        let Some(plan) = self.plan() else {
+            return;
+        };
+        let lanes = self.cut_tracks(plan).len();
+
+        self.plan_view.forget_cut_lanes(lanes, CUT_TRACK);
+    }
+
     fn track_shown(&self, id: &str, layer: Layer) -> bool {
         !self.plan_view.track_hidden(id) && !self.plan_view.layer_hidden(layer)
     }
