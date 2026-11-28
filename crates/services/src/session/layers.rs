@@ -160,13 +160,17 @@ pub(super) fn layer_of(role: Role, source: Option<&Source>) -> Layer {
         | Role::Door
         | Role::Window
         | Role::Object
-        | Role::Height { .. } => Layer::Set,
+        | Role::Height { .. }
+        | Role::WallLength { .. } => Layer::Set,
         Role::Light | Role::LightBeam | Role::SunPatch | Role::SunRay | Role::North => {
             Layer::Lights
         }
-        Role::Camera | Role::Frustum | Role::CameraPath { .. } | Role::CameraHandle => {
-            Layer::Cameras
-        }
+        Role::Camera
+        | Role::Frustum
+        | Role::CameraPath { .. }
+        | Role::CameraHandle
+        | Role::ShotTag
+        | Role::CameraMark => Layer::Cameras,
         Role::Note | Role::Picture => Layer::Notes,
         Role::Drawing { .. } | Role::ArrowHead(_) => Layer::Drawings,
         Role::Sketch => Layer::Sketches,

@@ -137,6 +137,11 @@ fn shape(
     }
 
     let look = style(item.role);
+    // A path has no area to fill, however its role is drawn (a cone as an outline, D-48).
+    let fill = match item.shape {
+        Shape::Polyline { .. } => "none",
+        _ => look.fill,
+    };
     let (kind, points, radius, width) = match &item.shape {
         Shape::Line { from, to, width_m } => ("line", flat(&[*from, *to]), 0.0, *width_m),
         Shape::Polyline { points } => ("polyline", flat(points), 0.0, 0.0),
@@ -152,7 +157,7 @@ fn shape(
         "width": width,
         "label": look.label,
         "stroke": look.stroke,
-        "fill": look.fill,
+        "fill": fill,
         "text": item.label.clone().unwrap_or_default(),
         "textAnchor": if item.role == Role::Note { "topLeft" } else { "center" },
         "captionSize": if item.role == Role::Note { NOTE_TEXT_M } else { 0.0 },
@@ -259,6 +264,10 @@ pub fn shapes_json(
                 caption["opacity"] = json!(drawn.strength(n));
                 caption
             }),
+            Role::WallLength { cm } => height_shape(i, Some(cm), heights).map(|mut caption| {
+                caption["opacity"] = json!(drawn.strength(n));
+                caption
+            }),
             _ => shape(dir, i, drawn.strength(n), selected),
         })
         .collect();
@@ -344,6 +353,9 @@ mod tests {
             (Role::Handle, "accent", "solid", "solid"),
             (Role::Figure(red), "red", "solid", "solid"),
             (Role::GroupDot, "ground", "solid", "solid"),
+            (Role::WallLength { cm: 661 }, "muted", "solid", "none"),
+            (Role::ShotTag, "yellow", "solid", "none"),
+            (Role::CameraMark, "yellow", "solid", "none"),
         ];
         let drawings = [
             (Dash::Solid, Fill::Outline, "solid", "none"),

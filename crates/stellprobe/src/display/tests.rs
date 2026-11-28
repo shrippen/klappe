@@ -1,13 +1,17 @@
 use super::*;
 use crate::figure::GROUP_DOTS;
+use crate::optics::{frustum, horizontal_fov_deg};
 use klappe_model::Note;
 use klappe_model::{
     Arrival, Camera, CameraMark, Character, Departure, Drawing, FigureTrack, Light, LightKind,
     Mark, Movement, ObjectShape, Pose, Sensor, SetObject, Shot, ShotSize, Wall,
 };
 
+mod camera_aids;
+mod detail;
 mod drawings;
 mod labels;
+mod lengths;
 mod props;
 
 fn project() -> Project {

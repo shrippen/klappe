@@ -203,6 +203,8 @@ Kirigami.ApplicationWindow {
                             words: workspace.tier === Workspace.Tier.Wide
                             texts: texts
                             controller: ctl
+                            // D-48: the plan draws by mode (cones, lengths).
+                            onModeChanged: ctl.setMode(mode)
                             onImportRequested: libraryImportDialog.open()
                             onExportRequested: libraryExportDialog.open()
                         }

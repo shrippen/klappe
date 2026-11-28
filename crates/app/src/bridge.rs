@@ -1100,6 +1100,12 @@ pub mod qobject {
         #[cxx_name = "nudgeTime"]
         fn nudge_time(self: Pin<&mut Self>, what: &QString, delta_s: f64) -> bool;
 
+        /// The working mode of the window (`build`, `stage`, `resolve`, `draw`, D-01): what the
+        /// plan draws depends on it (D-48). An unknown name changes nothing.
+        #[qinvokable]
+        #[cxx_name = "setMode"]
+        fn set_mode(self: Pin<&mut Self>, mode: &QString);
+
         #[qinvokable]
         #[cxx_name = "setGrid"]
         fn set_grid(self: Pin<&mut Self>, name: &QString);

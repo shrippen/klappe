@@ -164,6 +164,13 @@ TestCase {
         }
     }
 
+    // D-48: names and measures are outlined in the ground, so they read over cones and walls.
+    function test_the_captions_have_a_halo() {
+        const area = createTemporaryObject(areaComponent, tc, { texts: de })
+
+        compare(findChild(area, "planCanvas").captionHalo, true)
+    }
+
     function test_german_tooltip_has_commas() {
         const area = createTemporaryObject(areaComponent, tc, { texts: de })
 

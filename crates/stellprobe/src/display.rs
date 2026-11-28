@@ -7,20 +7,25 @@ use crate::axis::axis_at;
 use crate::card::note_card;
 use crate::figure::{body_radius_m, group_dots, GROUP_DOT_RADIUS_M, GROUP_RADIUS_M};
 use crate::light::{lamps, light_items, Lamp};
-use crate::motion::{camera_at, figure_at, figure_opacity_at, path, walked_ways};
-use crate::optics::{frustum, horizontal_fov_deg, lens_at};
+use crate::motion::{figure_at, figure_opacity_at, path, walked_ways};
 use crate::prop::set_at;
-use crate::rig::{rig_dash, rig_runs};
 
+mod cameras;
+mod detail;
 mod handles;
 mod images;
+mod lengths;
 mod objects;
 
+use cameras::camera_items;
+pub(crate) use detail::cone;
+pub use detail::{Aids, Cones, Detail, Lengths};
 pub use handles::{
     drawing_edge_places, drawing_handle_places, handles, image_grip_place, object_grip_place, Bend,
     LightGrip, ObjectGrip, OpeningEnd,
 };
 use images::image_items;
+use lengths::length_items;
 pub use objects::label_point;
 pub(crate) use objects::object_corners;
 use objects::{set_items, track_items};
@@ -135,6 +140,17 @@ pub enum Role {
     Height {
         cm: Option<u32>,
     },
+    /// The shots that use a camera, "14.1 · 14.3" (D-48): a caption below its body. Only the
+    /// window's list has it.
+    ShotTag,
+    /// The length of a wall in whole centimetres (D-48): a caption beside it, no shape; the
+    /// surface words it in its language, as a `Height`. Only the window's list has it.
+    WallLength {
+        cm: u32,
+    },
+    /// A mark of a camera that moves (D-48), numbered 1, 2, 3 … like a figure's, joined by its
+    /// path; the camera's, not a click's of its own. Only the window's list has them.
+    CameraMark,
 }
 
 impl Source {
@@ -298,6 +314,18 @@ pub fn render(
     t_s: f64,
     image_px: &dyn Fn(&str) -> Option<(u32, u32)>,
 ) -> DisplayList {
+    render_in(project, set, plan, t_s, image_px, Detail::PRINT)
+}
+
+/// `render` with the parts of the plan `detail` says (D-48).
+pub fn render_in(
+    project: &Project,
+    set: &SetPlan,
+    plan: &FloorPlan,
+    t_s: f64,
+    image_px: &dyn Fn(&str) -> Option<(u32, u32)>,
+    detail: Detail,
+) -> DisplayList {
     let mut items = Vec::new();
     let reach_m = set_diagonal_m(set).unwrap_or(VIEW_REACH_FALLBACK_M);
     let set = &*set_at(set, plan, t_s);
@@ -309,11 +337,12 @@ pub fn render(
     }
     image_items(set, image_px, &mut items);
     set_items(set, &mut items);
+    length_items(set, detail.lengths, &mut items);
     track_items(set, plan, &mut items);
     drawing_items(plan, &mut items);
-    light_items(plan, &mut items);
+    light_items(plan, detail.cones, &mut items);
     axis_items(plan, t_s, reach_m, &mut items);
-    camera_items(plan, t_s, reach_m, &mut items);
+    camera_items(plan, t_s, reach_m, detail, &mut items);
     figure_items(project, plan, t_s, &mut items);
     note_items(set, plan, &mut items);
     sketch_items(plan, &mut items);
@@ -526,51 +555,6 @@ fn axis_items(plan: &FloorPlan, t_s: f64, reach_m: f64, items: &mut Vec<Item>) {
         source: None,
         opacity: FULL_OPACITY,
     });
-}
-
-fn camera_items(plan: &FloorPlan, t_s: f64, reach_m: f64, items: &mut Vec<Item>) {
-    for camera in &plan.cameras {
-        let source = Some(Source::Camera(camera.id.clone()));
-
-        for run in rig_runs(&camera.marks) {
-            items.push(Item {
-                role: Role::CameraPath {
-                    dash: rig_dash(run[1].rig),
-                },
-                shape: Shape::Polyline {
-                    points: path(run.iter().map(|m| (m.at, m.via.as_slice(), m.curve))),
-                },
-                label: None,
-                source: source.clone(),
-                opacity: FULL_OPACITY,
-            });
-        }
-
-        let Some(place) = camera_at(camera, t_s) else {
-            continue;
-        };
-        let fov = horizontal_fov_deg(camera.sensor, lens_at(camera, &plan.shots, t_s));
-        let view = frustum(place.at, place.facing_deg, fov, reach_m);
-
-        items.push(Item {
-            role: Role::Frustum,
-            shape: Shape::Polygon {
-                points: view.to_vec(),
-            },
-            label: None,
-            source: source.clone(),
-            opacity: FULL_OPACITY,
-        });
-        items.push(Item {
-            role: Role::Camera,
-            shape: Shape::Polygon {
-                points: nose(place.at, place.facing_deg, BODY_RADIUS_M),
-            },
-            label: Some(camera.label.clone()),
-            source,
-            opacity: FULL_OPACITY,
-        });
-    }
 }
 
 /// The way of a figure and its numbered marks.
