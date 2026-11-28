@@ -324,7 +324,6 @@ TestCase {
     function test_the_head_names_the_element() {
         const area = drawn("select", wide)
         const card = findChild(area, "selectionCard")
-        const head = findChild(area, "cardHead")
         const heads = {
             "object:o1": "Tisch",
             "camera:a": "Kamera A",
@@ -338,7 +337,7 @@ TestCase {
         for (const key in heads) {
             fake.selectedKey = key
             settled(card)
-            compare(head.text, heads[key], key)
+            compare(card.title, heads[key], key)
         }
     }
 
@@ -470,6 +469,23 @@ TestCase {
         keyClick(Qt.Key_Escape)
 
         compare(fake.selectedKey, "")
+    }
+
+    // D-46: Escape in a field drops what was typed; it neither applies it nor keeps it.
+    function test_escape_in_a_field_applies_nothing() {
+        const area = drawn("select", wide)
+        const card = findChild(area, "selectionCard")
+        fake.selectedKey = "object:o1"
+        settled(card)
+        const field = findChild(card, "widthField")
+
+        field.forceActiveFocus()
+        field.text = "3"
+        keyClick(Qt.Key_Escape)
+
+        tryVerify(() => !card.visible)
+        compare(fake.sizes, [])
+        compare(field.text, "1,6")
     }
 
     // Q1-04: a change of tool closes the card and keeps the selection; a click on the element

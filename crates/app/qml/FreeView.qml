@@ -39,9 +39,6 @@ Item {
     readonly property real handScale: 0.5
     // A drag of the left button that edits is under way.
     readonly property bool dragging: gesture === "edit" && moved
-    // Where the last click or release was, in this item's pixels: the card of the selection
-    // opens there.
-    property point clickAt: Qt.point(width / 2, height / 2)
     readonly property real dpr: Screen.devicePixelRatio
     // A step of the wheel in the units of Qt, and of a touchpad's scroll in pixels.
     readonly property real wheelStep: 120
@@ -244,7 +241,6 @@ Item {
         const edits = gesture === "edit"
         const dragged = moved
         if (edits) {
-            clickAt = Qt.point(mouse.x, mouse.y)
             dragged ? dragTo(mouse, true) : controller.freePlace(mouse.x * dpr, mouse.y * dpr)
         }
         gesture = ""

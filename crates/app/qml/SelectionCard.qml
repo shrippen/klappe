@@ -39,18 +39,32 @@ KantePopover {
 
     // The plan keeps the keyboard (zoom keys, Escape for a drag); a field takes it on a click.
     // The card goes with the selection, not with a click or a key.
+    // The head names the element.
+    title: card.head
     focus: false
     closeOnOutside: false
     closePolicy: QQC2.Popup.NoAutoClose
 
-    // Escape in a field of the card closes the card and gives the keyboard back to the plan; the
-    // next Escape clears the selection (PlanArea). What was typed applies as when the field is left.
+    // Escape in a field of the card drops what was typed there, closes the card and gives the
+    // keyboard back to the plan; the next Escape clears the selection (PlanArea).
     Shortcut {
         sequence: "Escape"
         enabled: card.typing
         onActivated: {
+            card.discardTyped()
             card.dismissed = true
             card.canvas.forceActiveFocus()
+        }
+    }
+
+    // The field with the keyboard, if a LabeledField, forgets its typed text.
+    function discardTyped() {
+        let item = card.canvas.Window.window ? card.canvas.Window.window.activeFocusItem : null
+        while (item && item.discard === undefined) {
+            item = item.parent
+        }
+        if (item) {
+            item.discard()
         }
     }
 
@@ -200,11 +214,6 @@ KantePopover {
     }
 
     HoverHandler { id: over }
-
-    KanteSectionLabel {
-        objectName: "cardHead"
-        text: card.head
-    }
 
     ObjectCard {
         id: objectSection

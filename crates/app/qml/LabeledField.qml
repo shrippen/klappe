@@ -36,6 +36,11 @@ ColumnLayout {
     /// Enter in the field, or the keyboard left it with a changed text.
     signal accepted()
 
+    /// Escape: puts back what the field held, so that leaving it applies nothing.
+    function discard() {
+        input.text = box.since
+    }
+
     // The selection now, read from the controller of the card the field is in (empty without
     // one): not from a binding, which may not have followed a change yet.
     function selection() {
