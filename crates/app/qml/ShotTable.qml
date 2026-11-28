@@ -99,6 +99,66 @@ FocusScope {
 
     ViewPalette { id: colors }
 
+    // The camera views of the picture column are made like the tiles' (NF-05): one per tick, of
+    // the row on screen that is out of date and was painted longest ago, never while the table is
+    // hidden. A change of plan, theme or width makes a view out of date, a selection does not.
+    readonly property int interval: 120
+    property int round: 0
+    property int made: 0
+    property var thumbs: []
+
+    function register(thumb) {
+        thumbs = thumbs.concat([thumb])
+    }
+    function unregister(thumb) {
+        thumbs = thumbs.filter(t => t !== thumb)
+    }
+
+    // A change repaints what is on screen with the next tick, however many changes come before.
+    function kick() {
+        if (!pause.running) {
+            pause.start()
+        }
+    }
+
+    function tick() {
+        let next = null
+        let stale = 0
+        for (const thumb of thumbs) {
+            if (!thumb.stale) {
+                continue
+            }
+            stale++
+            if (next === null || thumb.paintedAt < next.paintedAt) {
+                next = thumb
+            }
+        }
+        if (next !== null) {
+            next.paint()
+        }
+        if (stale > 1) {
+            pause.restart()
+        }
+    }
+
+    onVisibleChanged: kick()
+    onPaletteChanged: { round++; kick() }
+    readonly property string palette: colors.json
+
+    Timer {
+        id: pause
+        interval: table.interval
+        onTriggered: table.tick()
+    }
+
+    Connections {
+        target: table.controller !== null && typeof table.controller.shotImage === "function" ? table.controller : null
+        function onEditRevisionChanged() {
+            table.round++
+            table.kick()
+        }
+    }
+
     Instantiator {
         id: titleSizes
         model: table._specs
@@ -367,19 +427,23 @@ FocusScope {
                             text: { table.refused; return line.shot.number }
                         }
 
-                        // The storyboard picture (LH-74) or the camera's view, small.
-                        ShotThumb {
-                            objectName: "shotThumb-" + line.shot.id
-                            shown: cell.col.key === "image"
-                            visible: shown
+                        // The storyboard picture (LH-74) or the camera's view, small; only in
+                        // its column, so no other cell loads the picture.
+                        Loader {
+                            active: cell.col.key === "image"
                             anchors.fill: parent
                             anchors.margins: KanteStyle.borderWidth * 2
-                            shotId: line.shot.id
-                            source: line.shot.image_url ? line.shot.image_url : ""
-                            aspect: line.shot.aspect
-                            controller: table.controller
-                            surfaceSource: table.surfaceSource
-                            paletteJson: colors.json
+                            sourceComponent: ShotThumb {
+                                objectName: "shotThumb-" + line.shot.id
+                                shotId: line.shot.id
+                                source: line.shot.image_url ? line.shot.image_url : ""
+                                aspect: line.shot.aspect
+                                controller: table.controller
+                                surfaceSource: table.surfaceSource
+                                paletteJson: colors.json
+                                scheduler: table
+                                inView: table.visible && line.y + line.height > list.contentY && line.y < list.contentY + list.height
+                            }
                         }
 
                         // Size and rig: one chip, the text of the cell.
@@ -392,23 +456,69 @@ FocusScope {
                             text: { table.refused; return visible ? table.cellText(line.shot, cell.col.key) : "" }
                         }
 
-                        // The figures in the camera's frame, a chip each in the figure's colour.
+                        // The figures in the camera's frame, a chip each in the figure's colour; the
+                        // whole chips that fit, then "+n" for the rest.
                         Row {
+                            id: figures
                             objectName: cell.col.key === "figures" ? "figureChips-" + line.shot.id : ""
                             visible: cell.col.key === "figures"
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width
                             spacing: Kirigami.Units.smallSpacing
-                            clip: true
+
+                            readonly property var names: cell.col.key === "figures" ? line.shot.figures : []
+                            // How many chips fit beside the "+n" chip that stands for the others.
+                            property int fit: names.length
+
+                            function measure() {
+                                let used = 0
+                                let n = 0
+                                for (; n < names.length; n++) {
+                                    const chip = chips.itemAt(n)
+                                    if (!chip) {
+                                        return
+                                    }
+                                    used += chip.implicitWidth + spacing
+                                    if (used - spacing > width) {
+                                        break
+                                    }
+                                }
+                                if (n < names.length) {
+                                    // Make room for "+n": drop chips until it fits too.
+                                    const room = width - more.implicitWidth - spacing
+                                    let w = 0
+                                    let k = 0
+                                    while (k < n && w + chips.itemAt(k).implicitWidth <= room) {
+                                        w += chips.itemAt(k).implicitWidth + spacing
+                                        k++
+                                    }
+                                    n = k
+                                }
+                                fit = n
+                            }
+
+                            onWidthChanged: measure()
 
                             Repeater {
-                                model: cell.col.key === "figures" ? line.shot.figures : []
+                                id: chips
+                                model: figures.names
                                 delegate: KanteChip {
                                     required property var modelData
+                                    required property int index
+                                    visible: index < figures.fit
                                     interactive: false
                                     chipColor: KanteStyle.labelColor(modelData.color)
                                     text: modelData.name
                                 }
+                                onItemAdded: figures.measure()
+                            }
+                            KanteChip {
+                                id: more
+                                objectName: "moreFigures"
+                                visible: figures.fit < figures.names.length
+                                interactive: false
+                                text: "+" + (figures.names.length - figures.fit)
+                                toolTip: figures.names.slice(figures.fit).map(f => f.name).join(", ")
                             }
                         }
 

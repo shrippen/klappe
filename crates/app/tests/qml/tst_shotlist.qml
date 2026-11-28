@@ -574,7 +574,7 @@ TestCase {
         const panel = make("table")
         waitForRendering(part(panel, "shotRows"))
 
-        const chips = id => part(panel, "figureChips-" + id).children.filter(c => c.chipColor !== undefined)
+        const chips = id => part(panel, "figureChips-" + id).children.filter(c => c.chipColor !== undefined && c.objectName === "" && c.visible)
         compare(chips("s1").length, 0)
         compare(chips("s2").map(c => c.text), ["Ilva", "Wärter"])
         compare(chips("s2")[0].chipColor, KanteStyle.labelColor("purple"))
@@ -596,9 +596,11 @@ TestCase {
         id: viewer
         property int editRevision: 0
         property var views: []
+        property var times: []
 
         function shotImage(id, widthPx, paletteJson) {
             views.push(id)
+            times.push(Date.now())
             return "view " + id
         }
     }
@@ -619,5 +621,66 @@ TestCase {
         viewer.editRevision++
 
         tryVerify(() => viewer.views.length > before)
+    }
+
+    // NF-05: a hidden table paints nothing, however often the plan changes.
+    function test_a_hidden_table_makes_no_views() {
+        viewer.views = []
+        const table = createTemporaryObject(viewedTable, tc, { visible: false })
+        waitForRendering(findChild(table, "shotRows"))
+
+        viewer.editRevision++
+        wait(400)
+
+        compare(viewer.views.length, 0)
+    }
+
+    // NF-05: one view per tick, not all rows in one pass.
+    function test_one_view_is_made_per_tick() {
+        viewer.views = []
+        viewer.times = []
+        const table = createTemporaryObject(viewedTable, tc)
+        waitForRendering(findChild(table, "shotRows"))
+        tryVerify(() => viewer.views.length >= 2, 5000)
+
+        for (let i = 1; i < viewer.times.length; i++) {
+            verify(viewer.times[i] - viewer.times[i - 1] >= table.interval - 20,
+                   "views " + (i - 1) + " and " + i + " are " + (viewer.times[i] - viewer.times[i - 1]) + " ms apart")
+        }
+    }
+
+    // Only the picture column has a picture: no other cell loads the storyboard image.
+    function test_only_the_picture_column_has_a_thumb() {
+        const table = createTemporaryObject(viewedTable, tc)
+        waitForRendering(findChild(table, "shotRows"))
+
+        const thumbs = []
+        const walk = item => {
+            if (item.objectName === "shotThumb-s3") { thumbs.push(item) }
+            Array.from(item.children).forEach(walk)
+            if (item.contentItem) { walk(item.contentItem) }
+        }
+        walk(table)
+
+        verify(thumbs.length >= 1)
+        compare(new Set(thumbs).size, 1)
+    }
+
+    // Figures that do not fit give way to a "+n" chip; no chip is cut.
+    function test_figures_that_do_not_fit_become_a_count() {
+        const names = ["Ilva", "Wärter", "Elisabeth", "Burgvogt", "Gast"]
+        const shots = tc.rows.map(r => Object.assign({}, r, { figures: names.map(n => ({ name: n, color: "purple" })) }))
+        const table = createTemporaryObject(viewedTable, tc, { shots: shots })
+        waitForRendering(findChild(table, "shotRows"))
+
+        const row = findChild(table, "figureChips-s1")
+        tryVerify(() => row.width > 0 && findChild(row, "moreFigures").visible)
+        const chips = row.children.filter(c => c.chipColor !== undefined && c.visible && c.objectName === "")
+        const more = findChild(row, "moreFigures")
+        verify(chips.length >= 1 && chips.length < names.length)
+        compare(more.text, "+" + (names.length - chips.length))
+        for (const chip of chips.concat([more])) {
+            verify(chip.x + chip.width <= row.width + 0.5, chip.text + " ends at " + (chip.x + chip.width) + " of " + row.width)
+        }
     }
 }

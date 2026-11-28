@@ -93,7 +93,7 @@ Item {
         }
         const withFigures = shots.find(s => s.figures.length > 0)
         const row = root.find(table, "figureChips-" + withFigures.id)
-        const chips = row ? Array.from(row.children).filter(c => c.chipColor !== undefined) : []
+        const chips = row ? Array.from(row.children).filter(c => c.chipColor !== undefined && c.objectName === "" && c.visible) : []
         if (chips.length !== withFigures.figures.length) {
             return "the figures are no chips: " + chips.length + " of " + withFigures.figures.length
         }
