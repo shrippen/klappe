@@ -134,18 +134,21 @@ impl Session {
         lanes
             .into_iter()
             .enumerate()
-            .map(|(i, segments)| Track {
-                kind: TrackKind::Cut,
-                id: if i == 0 {
+            .map(|(i, segments)| {
+                let id = if i == 0 {
                     CUT_TRACK.to_owned()
                 } else {
                     format!("{CUT_TRACK}-{}", i + 1)
-                },
-                name: String::new(),
-                label: CUT_LABEL.to_owned(),
-                shown: true,
-                segments,
-                markers: Vec::new(),
+                };
+                Track {
+                    kind: TrackKind::Cut,
+                    shown: !self.plan_view.track_hidden(&id),
+                    id,
+                    name: String::new(),
+                    label: CUT_LABEL.to_owned(),
+                    segments,
+                    markers: Vec::new(),
+                }
             })
             .collect()
     }

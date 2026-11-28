@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_services::{Layer, Lock, ServiceError, Session, TrackKind};
+use klappe_services::{Layer, Lock, ServiceError, Session, TrackKind, Visibility};
 
 fn example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe")
@@ -69,4 +69,22 @@ fn a_refused_new_shot_is_known_before_it_is_made() {
         Err(ServiceError::Locked(Layer::Cameras))
     ));
     assert!(!s.can_undo());
+}
+
+/// The eye of a cut lane works like the others' (Kante offers no row without one).
+#[test]
+fn a_cut_lane_can_be_hidden() {
+    let mut s = open();
+    let cut = |s: &Session| -> Vec<bool> {
+        s.tracks()
+            .into_iter()
+            .filter(|t| t.kind == TrackKind::Cut)
+            .map(|t| t.shown)
+            .collect()
+    };
+    assert_eq!(cut(&s), vec![true, true]);
+
+    s.set_track("cut-2", Visibility::Hidden);
+
+    assert_eq!(cut(&s), vec![true, false]);
 }

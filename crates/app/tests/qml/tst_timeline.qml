@@ -121,6 +121,25 @@ TestCase {
         compare(rows(line), ["Schnittfolge", "L1"])
     }
 
+    // Q3-12: shots that overlap are on lanes of the cut; each is named, has a working eye and
+    // stays on view when the others are folded away (D-45).
+    function test_cut_lanes_are_named_hide_and_stay_when_folded() {
+        fake.tracksJson = JSON.stringify([
+            { kind: "cut", id: "cut", name: "", label: "yellow", shown: true, segments: [], markers: [] },
+            { kind: "cut", id: "cut-2", name: "", label: "yellow", shown: true, segments: [], markers: [] },
+            { kind: "figure", id: "anna", name: "Anna", label: "red", shown: true, segments: [], markers: [] }
+        ])
+        fake.selectedKey = ""
+        const line = make(de)
+
+        compare(rows(line), ["Schnittfolge", "Schnittfolge 2"])
+        compare(findChild(line, "toggle1").text, "Ausblenden: Schnittfolge 2")
+
+        fake.trackSets = []
+        mouseClick(findChild(line, "toggle1"))
+        compare(fake.trackSets, [["cut-2", "hidden"]])
+    }
+
     // A bend of a way and a grip of a light belong to their element: its row stays.
     function test_a_bend_or_grip_keeps_its_row() {
         fake.tracksJson = tracksOfFour
