@@ -201,11 +201,13 @@ fn tracks_cut_first_then_figures_cameras_lights() {
     let kinds: Vec<TrackKind> = tracks.iter().map(|t| t.kind).collect();
 
     assert_eq!(kinds[0], TrackKind::Cut);
-    assert_eq!(tracks[0].segments.len(), 5);
-    assert_eq!(tracks[0].segments[0].text, "12.1 · A");
+    // 12.2 and 12.3 overlap: the cut has a second lane for the one that would be hidden.
+    let cut: Vec<_> = tracks.iter().filter(|t| t.kind == TrackKind::Cut).collect();
+    assert_eq!(cut.iter().map(|t| t.segments.len()).sum::<usize>(), 5);
+    assert_eq!(cut[0].segments[0].text, "12.1 · A");
 
     // Elisabeth: holds 2 s at mark 1, walks until 6 s; holds 4 s at mark 2, walks until 14 s.
-    let elisabeth = &tracks[1];
+    let elisabeth = &tracks[cut.len()];
     assert_eq!(elisabeth.kind, TrackKind::Figure);
     assert_eq!(elisabeth.label, "purple");
     let walks: Vec<(f64, f64)> = elisabeth

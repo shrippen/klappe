@@ -233,41 +233,29 @@ impl Session {
         Ok(())
     }
 
-    /// Sets the short name and the description of shot `id` together; one undo step (LH-110).
-    pub fn name_shot(
-        &mut self,
-        id: &str,
-        short_name: &str,
-        description: &str,
-    ) -> Result<(), ServiceError> {
-        let mut next = self.project.clone();
-        let plan = self.plan_in(&mut next)?;
-        let shot = plan
-            .shots
-            .iter_mut()
-            .find(|s| s.id == id)
-            .ok_or_else(|| ServiceError::NoShot(id.to_owned()))?;
-
-        shot.short_name = short_name.to_owned();
-        shot.description = description.to_owned();
-        if next == self.project {
-            return Ok(());
-        }
-
-        self.commit_step(next, "NameShot");
-        Ok(())
-    }
-
     /// The path of a picture file of the project (`bilder/…`, as `ShotRow::image`); `None` for
     /// a name that is not one, so nothing outside the project is shown.
     pub fn image_file(&self, file: &str) -> Option<PathBuf> {
         klappe_store::is_image_path(file).then(|| self.dir.join(file))
     }
 
+    /// Whether `add_shot_named(camera, ..)` would be refused, so the dialog that asks for the
+    /// names can say so before it opens.
+    pub fn can_add_shot(&self, camera: Option<&str>) -> Result<(), ServiceError> {
+        self.check_shot_lock()?;
+        self.camera_for_shot(camera).map(drop)
+    }
+
     /// Adds a shot at the playhead and selects it; undoable. Its camera is `camera`, else the
     /// selected shot's, else the first (LH-70). Refused while the camera layer is locked: a
-    /// shot belongs to its camera.
-    pub fn add_shot(&mut self, camera: Option<&str>) -> Result<String, ServiceError> {
+    /// shot belongs to its camera. The shot has the short name and description given, all in
+    /// one undo step.
+    pub fn add_shot_named(
+        &mut self,
+        camera: Option<&str>,
+        short_name: &str,
+        description: &str,
+    ) -> Result<String, ServiceError> {
         self.check_shot_lock()?;
 
         let camera = self.camera_for_shot(camera)?;
@@ -278,6 +266,10 @@ impl Session {
         let plan = self.plan_in(&mut next)?;
 
         let id = shot_edit::add(plan, numbering, &scene, &camera, at_s);
+        if let Some(shot) = plan.shots.iter_mut().find(|s| s.id == id) {
+            shot.short_name = short_name.to_owned();
+            shot.description = description.to_owned();
+        }
         self.commit_step(next, "AddShot");
         self.selected_shot = Some(id.clone());
         Ok(id)

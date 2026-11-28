@@ -24,7 +24,7 @@ impl Session {
         let Some(plan) = self.plan() else {
             return Vec::new();
         };
-        let mut tracks = vec![self.cut_track(plan)];
+        let mut tracks = self.cut_tracks(plan);
 
         for figure in &plan.figures {
             let Some(character) = self.project.character(&figure.character) else {
@@ -96,38 +96,71 @@ impl Session {
         tracks
     }
 
+    /// After the shots changed: hidden lanes that no longer exist are forgotten.
+    pub(super) fn forget_cut_lanes(&mut self) {
+        let Some(plan) = self.plan() else {
+            return;
+        };
+        let lanes = self.cut_tracks(plan).len();
+
+        self.plan_view.forget_cut_lanes(lanes, CUT_TRACK);
+    }
+
     fn track_shown(&self, id: &str, layer: Layer) -> bool {
         !self.plan_view.track_hidden(id) && !self.plan_view.layer_hidden(layer)
     }
 
-    fn cut_track(&self, plan: &FloorPlan) -> Track {
-        let segments = plan
-            .shots
-            .iter()
-            .map(|shot| {
-                let camera = plan
-                    .camera(&shot.camera)
-                    .map(|c| c.label.as_str())
-                    .unwrap_or("?");
-                Segment {
-                    from_s: shot.from_s,
-                    to_s: shot.to_s,
-                    text: format!("{} · {}", shot.number, camera),
-                    key: shot.id.clone(),
-                    selected: self.selected_shot.as_deref() == Some(&shot.id),
+    /// The cut order as lanes: a shot that overlaps one in a lane goes to the next lane, so
+    /// no shot hides another (LH-61).
+    fn cut_tracks(&self, plan: &FloorPlan) -> Vec<Track> {
+        let mut lanes: Vec<Vec<Segment>> = Vec::new();
+
+        for shot in &plan.shots {
+            let camera = plan
+                .camera(&shot.camera)
+                .map(|c| c.label.as_str())
+                .unwrap_or("?");
+            let segment = Segment {
+                from_s: shot.from_s,
+                to_s: shot.to_s,
+                text: format!("{} · {}", shot.number, camera),
+                key: shot.id.clone(),
+                selected: self.selected_shot.as_deref() == Some(&shot.id),
+            };
+            let free = lanes.iter_mut().find(|lane| {
+                lane.iter()
+                    .all(|s| s.to_s <= segment.from_s || segment.to_s <= s.from_s)
+            });
+
+            match free {
+                Some(lane) => lane.push(segment),
+                None => lanes.push(vec![segment]),
+            }
+        }
+        if lanes.is_empty() {
+            lanes.push(Vec::new());
+        }
+
+        lanes
+            .into_iter()
+            .enumerate()
+            .map(|(i, segments)| {
+                let id = if i == 0 {
+                    CUT_TRACK.to_owned()
+                } else {
+                    format!("{CUT_TRACK}-{}", i + 1)
+                };
+                Track {
+                    kind: TrackKind::Cut,
+                    shown: !self.plan_view.track_hidden(&id),
+                    id,
+                    name: String::new(),
+                    label: CUT_LABEL.to_owned(),
+                    segments,
+                    markers: Vec::new(),
                 }
             })
-            .collect();
-
-        Track {
-            kind: TrackKind::Cut,
-            id: CUT_TRACK.to_owned(),
-            name: String::new(),
-            label: CUT_LABEL.to_owned(),
-            shown: true,
-            segments,
-            markers: Vec::new(),
-        }
+            .collect()
     }
 
     /// The elements of the current scene's script; none for a scene outside the book.

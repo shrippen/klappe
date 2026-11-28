@@ -67,7 +67,7 @@ Hauptnutzer ist eine Person (Regie) am Desktop. Die anderen lesen meist nur (Aus
 | Mark | Position einer Figur oder Kamera zu einem Zeitpunkt (1, 2, 3 …). |
 | Blocking | Abfolge der Marks und Wege der Figuren. |
 | Setup | Eine Kameraposition mit Aufbau; ein Setup kann mehrere Shots liefern. |
-| Shot | Einstellung: Kamera, Objektiv, Größe, Bewegung, Inhalt. |
+| Shot | Einstellung: Kamera, Objektiv, Größe, Bewegung, Beschreibung. |
 | Achse | 180°-Linie zwischen zwei Figuren. |
 
 ## 6. Funktionale Anforderungen
@@ -217,7 +217,7 @@ Eigene Entwürfe, angeregt durch die Beobachtung von Shot Designer (Anhang A); d
 | LH-109 | Achse von der Figur aus: Figur gewählt, „Achse zu …“, Klick auf die zweite Figur setzt das Achsenpaar (LH-40). | S |
 | LH-110 | Jeder Shot bekommt einen Kurznamen (neues Feld neben denen aus LH-71); ein neuer Shot öffnet Kurzname und Beschreibung zum Tippen, Enter schließt ab. | S |
 | LH-111 | Jede Kamera hat eine Farbe (neues Feld, Vorgabe nach Reihenfolge aus der Kante-Palette, LH-30); die Nummer des Shots steht in Shotliste und Kacheln in der Farbe seiner Kamera, der Kamera-Name daneben (Farbe nie allein). | S |
-| LH-112 | Lange Beschreibung eines Shots aufklappbar als zweite Zeile am gewählten Shot. | S |
+| LH-112 | Beschreibung eines Shots aufklappbar als zweite Zeile am gewählten Shot. | S |
 | LH-113 | Kamerablick als kleines Bild neben dem Kamerakörper im Plan, abschaltbar (LH-36). | S |
 | LH-114 | Art eines Objekts tauschen: Ort, Drehung und Ebene bleiben. | S |
 | LH-115 | Objekt spiegeln (links und rechts). | S |

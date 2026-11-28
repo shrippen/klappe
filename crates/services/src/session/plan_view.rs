@@ -101,6 +101,19 @@ impl PlanView {
         };
     }
 
+    /// Forgets the hidden lanes of the cut beyond `lanes`: a lane that comes back later is
+    /// a new one and starts shown.
+    pub(super) fn forget_cut_lanes(&mut self, lanes: usize, prefix: &str) {
+        self.hidden_tracks.retain(|id| {
+            let lane = id
+                .strip_prefix(prefix)
+                .and_then(|n| n.strip_prefix('-'))
+                .and_then(|n| n.parse::<usize>().ok());
+
+            lane.is_none_or(|n| n <= lanes)
+        });
+    }
+
     pub(super) fn track_hidden(&self, id: &str) -> bool {
         self.hidden_tracks.contains(id)
     }

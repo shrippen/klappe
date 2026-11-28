@@ -140,9 +140,16 @@ Item {
         lanes.dragSeconds = controller.dragTime(key, seconds, shift ? "free" : "tenths")
     }
 
+    // The cut order's lanes (`cut`, `cut-2`, …) are named by their number, so each eye button
+    // and row says which one it is.
+    function cutLaneName(id) {
+        const lane = Number(id.split("-")[1] || 1)
+        return lane === 1 ? texts.t("timeline.cut") : texts.t("timeline.cut") + " " + lane
+    }
+
     // The services' tracks in KanteTrackTimeline's shape.
     readonly property var tracks: source.map(tr => ({
-        name: tr.kind === "cut" ? line.texts.t("timeline.cut") : tr.name,
+        name: tr.kind === "cut" ? line.cutLaneName(tr.id) : tr.name,
         label: tr.label,
         shown: tr.shown,
         locked: line.locks[line.layerOfKind[tr.kind]] === true,

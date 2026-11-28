@@ -93,6 +93,7 @@ impl Session {
         self.project_changed = true;
         self.edits = next_edit();
         self.touch();
+        self.forget_cut_lanes();
         if self
             .undo
             .last()
@@ -201,6 +202,7 @@ impl Session {
         self.edits = next_edit();
         self.touch();
         self.follow_scene(on_view, plan_on_view);
+        self.forget_cut_lanes();
         self.end_stale_look();
         if moved {
             self.refresh_pending();
@@ -225,6 +227,7 @@ impl Session {
         self.edits = next_edit();
         self.touch();
         self.follow_scene(on_view, plan_on_view);
+        self.forget_cut_lanes();
         self.end_stale_look();
         if moved {
             self.refresh_pending();

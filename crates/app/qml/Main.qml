@@ -49,9 +49,6 @@ Kirigami.ApplicationWindow {
         screenplay.flush()
         windowStore.module = id
     }
-    // The order of the exported shot list: the film's or the shoot's (LH-72).
-    readonly property var shotOrders: ["cut", "shooting"]
-    property string shotOrder: "cut"
 
     Controller { id: ctl }
     SpeechVoice { id: speechVoice }
@@ -101,7 +98,7 @@ Kirigami.ApplicationWindow {
                 showShotDescription: root.showShotDescription
                 showScriptSource: screenplay.sourceShown
                 scriptFlow: screenplay.layout === "flow"
-                shotOrder: root.shotOrder
+                shotOrder: workspace.shotOrder
                 onNewRequested: root.switchProject(() => newFolderDialog.open())
                 onOpenRequested: root.switchProject(() => openFolderDialog.open())
                 onCloseRequested: guard.run(() => ctl.closeProject(), "project.closeSave")
@@ -127,7 +124,7 @@ Kirigami.ApplicationWindow {
                     case "scriptSource": screenplay.showSource(shown); break
                     }
                 }
-                onShotOrderPicked: order => root.shotOrder = order
+                onShotOrderPicked: order => workspace.shotOrder = order
                 onZoomRequested: how => workspace.zoomPlan(how)
                 onPlayRequested: workspace.togglePlay()
                 speechAvailable: speechVoice.available

@@ -18,10 +18,10 @@
 //!
 //! ```text
 //! │ Nr.  Kam Obj. Größe  Persp.  Bewegung Von Bis Dauer │
-//! │ Inhalt · Requisiten · Technik · Team · Notiz · …    │
+//! │ Beschreibung · Requisiten · Technik · Team · …      │
 //! │ 12.1 A   35   Totale Normal. Statisch 0   6   6     │
-//! │      Inhalt: Elisabeth tritt durch die Tür, bleibt  │
-//! │      am Fenster stehen …                            │
+//! │      Beschreibung: Elisabeth tritt durch die Tür,   │
+//! │      bleibt am Fenster stehen …                     │
 //! ```
 
 use klappe_model::{FloorPlan, Orientation, Shot};

@@ -278,16 +278,6 @@ pub mod qobject {
         #[cxx_name = "editShot"]
         fn edit_shot(self: Pin<&mut Self>, id: &QString, field: &QString, value: &QString) -> bool;
 
-        /// Sets short name and description of shot `id` as one change (LH-110); false if refused.
-        #[qinvokable]
-        #[cxx_name = "nameShot"]
-        fn name_shot(
-            self: Pin<&mut Self>,
-            id: &QString,
-            short_name: &QString,
-            description: &QString,
-        ) -> bool;
-
         /// Gives shot `id` the storyboard picture `path` (a path or `file://` URL), or takes it
         /// away with an empty path (LH-74); false if refused.
         #[qinvokable]
@@ -316,11 +306,22 @@ pub mod qobject {
         #[cxx_name = "setupChoices"]
         fn setup_choices(self: &Self, id: &QString) -> QString;
 
-        /// Adds a shot at the playhead for the camera selected in the plan, else the selected
-        /// shot's or the first one, and selects it; false if refused.
+        /// Whether a new shot would be made: false, with the reason in the status line, if it
+        /// would be refused (locked cameras, no camera); asked before the dialog opens.
         #[qinvokable]
-        #[cxx_name = "addShot"]
-        fn add_shot(self: Pin<&mut Self>) -> bool;
+        #[cxx_name = "canAddShot"]
+        fn can_add_shot(self: Pin<&mut Self>) -> bool;
+
+        /// Adds a shot at the playhead for the camera selected in the plan, else the selected
+        /// shot's or the first one, and selects it; it has the short name and description given,
+        /// in one undo step (LH-110). False if refused.
+        #[qinvokable]
+        #[cxx_name = "addShotNamed"]
+        fn add_shot_named(
+            self: Pin<&mut Self>,
+            short_name: &QString,
+            description: &QString,
+        ) -> bool;
 
         /// Copies a shot under a new number and selects the copy; false if refused.
         #[qinvokable]

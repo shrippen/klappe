@@ -79,7 +79,9 @@ TestCase {
         function turnSelected(step) { calls.push(["turn", step]) }
         function straightenSelected() { calls.push(["straighten"]) }
         function editSelectedNote() { calls.push(["editNote"]) }
-        function addShot() { calls.push(["addShot"]) }
+        property bool shotAllowed: true
+        function canAddShot() { calls.push(["canAddShot"]); return shotAllowed }
+        function addShotNamed(shortName, description) { calls.push(["addShotNamed", shortName, description]); return true }
         function shotStill(id) { calls.push(["shotStill", id]) }
         function clearSelection() { calls.push(["clear"]) }
         function setLock(layer, state) { calls.push(["lock", layer, state]) }
@@ -246,14 +248,44 @@ TestCase {
         findChild(area, "ctxTurnLeft").triggered()
         findChild(area, "ctxStraighten").triggered()
         findChild(area, "ctxAddShot").triggered()
+        tryVerify(() => findChild(area, "newShotDialog").opened)
+        findChild(area, "newShotDialog").reject()
         findChild(area, "ctxShotStill").triggered()
         findChild(area, "ctxDelete").triggered()
         findChild(area, "ctxLockLayer").triggered()
         findChild(area, "ctxFadeLayer").triggered()
         findChild(area, "ctxHideLayer").triggered()
 
-        compare(fake.calls, [["duplicate"], ["turn", 15], ["turn", -15], ["straighten"], ["addShot"], ["shotStill", "s1"], ["remove"],
+        compare(fake.calls, [["duplicate"], ["turn", 15], ["turn", -15], ["straighten"], ["canAddShot"], ["shotStill", "s1"], ["remove"],
                              ["lock", "cameras", "locked"], ["fade", "cameras"], ["layer", "cameras", "hidden"]])
+    }
+
+    // Q3-07, LH-110: "Shot mit dieser Kamera" asks for the names first, as the shot panel does.
+    function test_the_shot_entry_opens_the_new_shot_dialog() {
+        const area = made()
+        open(area, "camera:a")
+        fake.calls = []
+
+        findChild(area, "ctxAddShot").triggered()
+
+        tryVerify(() => findChild(area, "newShotDialog").opened)
+        compare(fake.calls, [["canAddShot"]])
+        const names = findChild(area, "newShortName")
+        names.text = "Auftritt"
+        names.accepted()
+        compare(fake.calls, [["canAddShot"], ["addShotNamed", "Auftritt", ""]])
+    }
+
+    function test_the_shot_entry_opens_nothing_when_the_shot_is_refused() {
+        const area = made()
+        open(area, "camera:a")
+        fake.shotAllowed = false
+
+        findChild(area, "ctxAddShot").triggered()
+
+        wait(100)
+        verify(!findChild(area, "newShotDialog").opened)
+        fake.shotAllowed = true
     }
 
     // The entry says the level of the layer and the one a click brings.
