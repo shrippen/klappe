@@ -693,6 +693,28 @@ TestCase {
         work.fold("shot", true)
     }
 
+    // Folding a column never opens the other: with both left open and a window too narrow for it the
+    // shot column only shows folded, and folding the script column leaves it folded.
+    function test_folding_a_column_does_not_open_the_other() {
+        const work = make(980, 800)
+        work.fold("script", false)
+        work.fold("shot", false)
+        win.width = 800
+        waitForRendering(work)
+        compare(work.scriptFolded, false)
+        compare(work.shotFolded, true, "narrow: the shot column is folded")
+
+        mouseClick(part(work, "scriptGrip"))
+
+        compare(work.scriptFolded, true)
+        compare(work.shotFolded, true, "folding the script column opened the shot column")
+        win.width = 980
+        waitForRendering(work)
+        compare(work.shotFolded, true, "and it stays folded when the window widens")
+        work.fold("script", true)
+        work.fold("shot", true)
+    }
+
     // The lock badges and the notice that the plan is drawn on another set stand in one stack,
     // the badges above the notice; both answer a click, also with a column open.
     function test_the_badges_and_the_notice_are_both_clickable() {

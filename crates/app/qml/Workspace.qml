@@ -134,9 +134,16 @@ Item {
     /// one place every way of opening goes through (grip, handle, View menu, jump into the
     /// script): where both would not fit, opening one folds the other.
     function fold(name, folded) {
+        const other = name === "script" ? "shot" : "script"
+        // What shows now, also a column that is only folded for lack of room: folding one never
+        // opens the other, so that one is stored as it shows.
+        const otherFolded = other === "script" ? scriptFolded : shotFolded
+
         store[_foldKey(name)] = folded
-        if (!folded && !_bothFit) {
-            store[_foldKey(name === "script" ? "shot" : "script")] = true
+        if (folded) {
+            store[_foldKey(other)] = otherFolded
+        } else if (!_bothFit) {
+            store[_foldKey(other)] = true
         }
     }
 
