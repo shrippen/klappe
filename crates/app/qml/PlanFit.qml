@@ -19,6 +19,8 @@ Item {
 
     property bool _pending: true
     property bool _settling: false
+    // The fit or the shift is ours; any other change of zoom or pan is the user's.
+    property bool _own: false
     property real _width: 0
     property real _height: 0
 
@@ -46,7 +48,15 @@ Item {
         _pending = false
         _settling = true
         settle.restart()
+        _own = true
         view.fit()
+        _own = false
+    }
+
+    function _byHand() {
+        if (!_own) {
+            _settling = false
+        }
     }
 
     Timer {
@@ -59,24 +69,33 @@ Item {
         target: fit.view
 
         function onWidthChanged() {
+            fit._own = true
             if (fit._settling) {
                 fit.view.fit()
             } else if (!fit._pending && fit._width > 0) {
                 fit.view.panX += (fit.view.width - fit._width) / 2
             }
+            fit._own = false
             fit._width = fit.view.width
             fit._fitOpen()
         }
 
         function onHeightChanged() {
+            fit._own = true
             if (fit._settling) {
                 fit.view.fit()
             } else if (!fit._pending && fit._height > 0) {
                 fit.view.panY += (fit.view.height - fit._height) / 2
             }
+            fit._own = false
             fit._height = fit.view.height
             fit._fitOpen()
         }
+
+        // A zoom or a drag by hand ends the settling: the next resize keeps the view.
+        function onZoomChanged() { fit._byHand() }
+        function onPanXChanged() { fit._byHand() }
+        function onPanYChanged() { fit._byHand() }
 
         // A new plan's size arrives with its content.
         function onContentWidthChanged() {

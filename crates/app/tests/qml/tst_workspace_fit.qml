@@ -224,4 +224,27 @@ TestCase {
         verify(top >= 0 && top + field.height <= details.height,
                "description at " + top + ".." + (top + field.height) + " of " + details.height + " px")
     }
+
+    // A zoom by hand within the settle moments after a plan opens ends them: the next resize keeps it.
+    function test_a_zoom_by_hand_while_settling_is_kept() {
+        withPlan()
+        const work = make(1280, 800, false)
+        work.allTracks = true
+        const canvas = part(work, "planCanvas")
+
+        fake.sceneId = "s9"
+        wait(50)
+        work.zoomPlan("in")
+        const zoomed = canvas.zoom
+        const height = canvas.height
+
+        fake.tracksJson = JSON.stringify(JSON.parse(fake.tracksJson).concat([lampTrack]))
+        tryVerify(() => canvas.height < height, 2000, "the plan area did not get shorter")
+        wait(50)
+
+        fuzzyCompare(canvas.zoom, zoomed, 1e-6)
+        fake.tracksJson = JSON.stringify(JSON.parse(fake.tracksJson).filter(t => t.kind !== "light"))
+        fake.sceneId = ""
+        fake.planJson = ""
+    }
 }
