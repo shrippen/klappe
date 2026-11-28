@@ -458,6 +458,22 @@ TestCase {
         compare(work.area, "plan")
     }
 
+    // The shot drawer stood about 88 px past the right edge at 1280 x 800 (drawer content x 1341 to
+    // 1700): a Drawer places itself by the window, not by its parent (D-44).
+    function test_the_shot_drawer_stays_inside_the_window_at_1280() {
+        const work = make(1280, 800)
+
+        work.setArea("shot", true)
+        tryCompare(part(work, "shotDrawer"), "opened", true)
+        tryVerify(() => part(work, "shotDrawer").visible)
+        wait(300)
+
+        const drawer = part(work, "shotDrawer").contentItem
+        const right = drawer.mapToItem(work, drawer.width, 0).x
+        verify(right <= work.width + tolerance, "shot drawer ends at " + right + " of " + work.width)
+        work.setArea("shot", false)
+    }
+
     function test_medium_buttons_open_the_drawers() {
         const work = make(1200)
 
