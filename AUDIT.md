@@ -1,17 +1,17 @@
 # Code-Audit Klappe, 29.11.2026, Stand b9eca92a
 
 ## Urteil
-Das Repo ist wartbar. Die Schichten halten: Jeder Baustein hängt nur von denen ab, die `ARCHITECTURE.md` erlaubt, und außer der Ablage und dem Videoexport (als Ausnahme festgehalten) fasst keiner Dateien an. Von den zehn Funden des 20. Audits sind alle behoben, Fund 8 bis auf zwei Dateien, die weiter an der Grenze stehen. Seitdem sind rund 14 000 Zeilen dazugekommen: der Plan in neuem Aufbau (D-44 bis D-54), die eine Karte der Auswahl, die Zeitleiste der Auswahl, die Funde der QA-Runde 3 und die Ansicht des Drehbuchs für den Editor (D-36). Dabei kehrt das bekannte Muster zurück: Neue Teile bauen Regeln nach, die es an anderer Stelle schon gibt (Funde 2, 3, 4, 9). Fund 1 hängt direkt an den nächsten Schritten von D-36 und sollte vor ihnen behoben werden.
+Das Repo ist wartbar: Die Schichten halten, und alle zehn Funde des 20. Audits sind behoben, Fund 8 bis auf zwei Dateien an der Grenze. Seitdem sind rund 14 000 Zeilen dazugekommen, vor allem der neue Aufbau des Plans (D-44 bis D-54), die Zeitleiste und Karte der Auswahl und die Ansicht des Drehbuchs für den Editor (D-36). Dabei kehrt das bekannte Muster zurück: Neue Teile bauen Regeln nach, die es an anderer Stelle schon gibt (Funde 2, 3, 4, 9). Fund 1 hängt direkt an den nächsten Schritten von D-36 und sollte vor ihnen behoben werden.
 
 ## Kennzahlen
 | | letztes Audit | jetzt |
 |---|---|---|
-| Quelldateien | 808 (Kern 478 Rust-Dateien, Fenster 330, davon 144 Tests) | 880 (Kern 513 Rust-Dateien, Fenster 367, davon 163 Tests) |
+| Quelldateien | 808 (Kern 478 Rust-Dateien, Fenster 330, davon 144 Tests) | 880 (Kern 513 Rust-Dateien, Fenster 367 mit JS- und C++-Dateien, davon 163 Tests; gezählt wie beim letzten Audit) |
 | Einträge in der Bestandsliste | 22 | 23 (neu: `services/src/error_text.rs` `error_text`, die flache, vollständige Liste aus Fund 2 des letzten Audits) |
 | größte Datei (Zeilen) | 883 (`export/src/jpeg.rs`) | 883, dieselbe Datei |
 | längste Funktion (Zeilen) | 125 (Testhilfe), im Programmcode 119 (`plan_edit.rs` `apply`) | unverändert |
 
-Begriffe: Die „Sitzung“ ist der Teil, der das offene Projekt hält und alle Regeln kennt. Die „Brücke“ gibt dem Fenster ihre Daten und nimmt seine Befehle entgegen. Eine „Seite“ ist eine Datei des Fensters. Die „Quelle“ ist der Drehbuchtext, wie er gespeichert wird (mit Zeichen wie `*` für kursiv); der „gezeigte Text“ ist das, was der Editor nach D-36 davon zeigt. Die „Bestandsliste“ führt die Stellen, die die Größengrenzen der Strukturprüfung (Datei 800 Zeilen, Funktion 80 Zeilen) bewusst überschreiten. Die „CI“ ist die automatische Prüfung jedes PR.
+Begriffe: Die „Sitzung“ ist der Teil, der das offene Projekt hält und alle Regeln kennt. Die „Brücke“ gibt dem Fenster ihre Daten und nimmt seine Befehle entgegen. Eine „Seite“ ist eine Datei des Fensters. Die „Quelle“ ist der Drehbuchtext, wie er gespeichert wird (mit Zeichen wie `*` für kursiv); der „gezeigte Text“ ist das, was der Editor nach D-36 davon zeigt. Die „Bestandsliste“ führt die Stellen, die die Größengrenzen der Strukturprüfung (Datei 800 Zeilen, Funktion 80 Zeilen) bewusst überschreiten. Die „CI“ ist die automatische Prüfung jedes PR. Der „Compiler“ übersetzt den Code und meldet dabei, was nicht zusammenpasst; ein „Typ“ ist die Art eines Werts, die er prüft. „Bytes“, „Zeichen“ und die Zählweise des Fensters sind drei Arten, Stellen in einem Text zu zählen, die bei Umlauten und Sonderzeichen verschieden ausfallen. „Zufallstests“ probieren viele erzeugte Eingaben durch. „Decoder“ lesen Bilddateien, „Packer“ schreiben sie.
 
 ## Funde
 
@@ -55,7 +55,7 @@ Was es kostet: Jede neue Art Element auf dem Plan muss in beiden Listen bedacht 
 Fünf Befehle geben die Hinweise beim Laden aus, fünf schweigen, zwei davon speichern danach sogar. Zwei melden ihren Fehler mit eigenem Code statt über die gemeinsame Funktion.
 Was es kostet: Jeder neue Befehl entscheidet neu, ob er die Hinweise zeigt; ändert sich die Fehlermeldung der Kommandozeile, sind zwölf Stellen zu ändern. Vorschlag: eine Funktion „Projekt für einen Befehl öffnen“, die öffnet, den Fehler in Worte fasst und die Hinweise ausgibt. Aufwand klein, Risiko gering (Tests vorhanden). Beleg: `crates/cli/src/main.rs:321`, `:359`, `:414`, `:429`, `crates/cli/src/script.rs:56`, `:68`, `:90`, `:115`, `crates/cli/src/versions.rs:99`, `:126`, `:145`, `:173`.
 
-### Kleinere Funde ohne eigenen Platz
+### Beobachtungen ohne Platz unter den Funden
 - Vorschläge beim Tippen: welche Zeile welche Vorschläge bekommt und was danach folgt, regeln Fenster und Terminal je selbst (`crates/app/src/bridge/drehbuch.rs:92`, `:113`, `crates/tui/src/app/compose.rs:38`, `:180`, `:258`).
 - Das Einrasten des Messwerkzeugs rechnet Wand-Geometrie in der Sitzung, die Stellprobe schon hat (`crates/services/src/plan_edit/edge_snap.rs:9`, `crates/stellprobe/src/hit.rs:97`, `crates/stellprobe/src/scene/walls.rs:203`).
 - Die gemeinsame Tabelle aller Tabellenausgaben und der Zellumbruch liegen in Dateien der Shotliste; zwei Typen heißen `Sheet` (`crates/export/src/shots.rs:131`, `crates/export/src/table.rs:39`, `crates/export/src/sheet.rs:6`, `crates/export/src/canvas.rs:150`).
@@ -66,9 +66,9 @@ Was es kostet: Jeder neue Befehl entscheidet neu, ob er die Hinweise zeigt; änd
 ## Seit dem letzten Audit
 Behoben aus dem 20. Audit: Fund 1 (#371), Fund 2 (#372, jetzt als flache Liste in der Bestandsliste), Fund 3 (#378), Fund 4 (#379), Fund 5 (#373), Fund 6 (#375), Fund 7 (#374), Fund 9 (#370), Fund 10 (#377). Fund 8 ist für Kommandozeile und `views.rs` behoben (#376); `ScreenplayView.qml` ist wieder gewachsen, PNG-Zeichner und Bewegung standen nicht im Vorschlag (Fund 8 oben).
 
-Weiter offen (nachgeprüft):
-- 3. Audit Fund 1, Rest: englische Meldungen der Kommandozeile bei falschen Angaben (`crates/cli/src/main.rs:480`, `:527`).
-- 5. Audit Fund 4: Marks verschieben und Mitte einer Gruppe (`plan_edit/group.rs`, `template.rs`), ohne neue Prüfung.
+Weiter offen (nachgeprüft, wo nicht anders gesagt):
+- 3. Audit Fund 1, Rest: englische Meldungen der Kommandozeile bei falschen Angaben (`crates/cli/src/main.rs:480`, `:486`, `:492`, `:518`, `:524`).
+- 5. Audit Fund 4: Marks verschieben und Mitte einer Gruppe (`crates/services/src/plan_edit/group.rs`), ohne neue Prüfung.
 - 6. Audit Fund 3: Spalte „Achsensprung gegen“ in Sitzung und Ausgabe, ohne neue Prüfung.
 - 7. Audit Fund 3: Regeln der Öffnungen in Ablage und Sitzung (`crates/store/src/lib.rs:691`, `crates/services/src/plan_edit/heights.rs:94`).
 - 7. Audit Fund 5: Raumhöhe 2,6 m in Formular und Modell (`crates/app/qml/LocationEditor.qml:14`, `crates/model/src/project.rs:242`).
@@ -76,12 +76,15 @@ Weiter offen (nachgeprüft):
 - 8. Audit Fund 5: „Punkt in Fläche“ zweimal (`crates/stellprobe/src/hit.rs:109`, `crates/model/src/library.rs:147`).
 - 10. Audit Fund 1: eine Funktion schaltet die 3D-Ansicht und fragt sie zugleich ab (`crates/app/src/bridge/free.rs:89`, `crates/app/qml/AppHeader.qml:449`).
 - 10. Audit Fund 3, Rest: Farbmischung eines Bildpunkts in Kamerabild und Ausgabe (`crates/app/src/plan/picture.rs:16`, `crates/export/src/style.rs:21`).
+- 10. Audit Fund 4, Rest: Punkte von freier Form und gezeichneter Fläche je für sich (`crates/services/src/plan_edit/drawings.rs`, `crates/services/src/plan_edit/moving/forms.rs`, `crates/stellprobe/src/display/handles.rs`), ohne neue Prüfung.
 - 10. Audit Fund 5, Teil Fenster: „die eine gewählte Kamera“ viermal (`crates/app/src/bridge/shots.rs:99`, `free.rs:92`, `export.rs:180`, `picture.rs:94`).
 - 13. Audit Fund 3 und 10. Audit Fund 2: jetzt Fund 6 oben.
 - 14. Audit Fund 2, Rest: `script/src/flow.rs:226` legt `/*` und `*/` noch einmal an.
 - 14. Audit Fund 4: zwei Papierlisten, die die Kommandozeile je selbst einliest (`crates/model/src/paper.rs:5`, `crates/model/src/script_setup.rs:29`, `crates/cli/src/main.rs:477`).
 - 17. Audit Fund 8, Rest: den Weg vom Plan zurück zur Drehbuchzeile baut die Brücke selbst (`crates/app/src/bridge/jump.rs:17`).
 
+Abgeschlossen: 3. Audit Fund 5 (`item_prims` ist geteilt; `scan` ist ein dichter Rechenweg und steht zu Recht in der Bestandsliste).
+
 Abgelehnt und nicht neu gemeldet: 12. Audit Fund 5.
 
-Bestandsliste: Die Decoder und Packer im Export, `imagehead` `jpeg_frame`, `stellprobe/src/look.rs` `look`, `plan/key.rs` `key`, `error_text`, `field.rs` `name` und `model/src/team.rs` `name` sind dichte Rechenwege nach Spezifikation oder flache Listen und in Ordnung, wie sie sind. `plan_edit.rs` `apply` (119 Zeilen) trennt sich nach Bereichen; `store/tests/store.rs` (846) und `services/tests/plan_edit.rs` (841) trennen sich nach Art der Tests. `bridge.rs` ist zu Recht ausgenommen (cxx-qt verlangt ein Modul) und von 1675 auf 1761 Zeilen gewachsen.
+Bestandsliste: Die Decoder und Packer im Export, `imagehead` `jpeg_frame`, `stellprobe/src/look.rs` `look`, `plan/key.rs` `key`, `error_text`, `field.rs` `name` und `model/src/team.rs` `name` sind dichte Rechenwege nach Spezifikation oder flache Listen und in Ordnung, wie sie sind. `plan_edit.rs` `apply` (119 Zeilen) trennt sich nach Bereichen; `store/tests/store.rs` (846) und `services/tests/plan_edit.rs` (841) trennen sich nach Art der Tests. `bridge.rs` ist zu Recht ausgenommen (das Werkzeug, das Rust und Qt verbindet, verlangt alle Erklärungen in einer Datei) und von 1675 auf 1761 Zeilen gewachsen.
