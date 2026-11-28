@@ -85,8 +85,6 @@ Item {
     /// folds the other one (D-44, "one column when narrow").
     readonly property real planMin: Kirigami.Units.gridUnit * 22
     readonly property var _leftTabs: ["scenes", "text"]
-    /// What the left column is called on its grip: after the tab it shows.
-    readonly property string leftName: texts.t(leftTab === "scenes" ? "layout.tabScenes" : "toggle.script")
 
     /// What the View menu shows as on: the column is open.
     readonly property bool scriptShown: !scriptFolded
@@ -289,7 +287,7 @@ Item {
                 y: body.colTop
                 edge: Qt.LeftEdge
                 iconSource: "view-list-text"
-                title: work.leftName
+                title: work.texts.t("toggle.script")
                 expanded: !work.scriptFolded
                 expandText: work.texts.t("layout.gripOpen")
                 collapseText: work.texts.t("layout.gripFold")
