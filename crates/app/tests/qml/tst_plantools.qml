@@ -447,31 +447,12 @@ TestCase {
         compare(findChild(bar, "fillBox").textAt(1), "Gefüllt")
     }
 
-    function test_snapping_switch_tells_the_controller() {
+    // D-48: snapping and the grid are the plan's controls (PlanControls), not the tool bar's.
+    function test_snapping_and_grid_are_not_in_the_tool_bar() {
         const bar = make()
-        const button = findChild(bar, "snapButton")
 
-        verify(button.checked)
-        button.toggle()
-        button.toggled()
-
-        compare(fake.snaps, [false])
-    }
-
-    // LH-14: the grid box lists the spacings, shows the current one and tells the controller.
-    function test_grid_box_lists_and_sets_the_spacing() {
-        const bar = make()
-        const box = findChild(bar, "gridBox")
-
-        compare(box.count, 3)
-        compare(box.currentIndex, 1)
-        compare(box.textAt(0), "5 cm")
-        compare(box.textAt(2), "1 m")
-
-        box.currentIndex = 2
-        box.activated(2)
-
-        compare(fake.grids, ["m1"])
+        compare(findChild(bar, "snapButton"), null)
+        compare(findChild(bar, "gridBox"), null)
     }
 
     // LH-101, LH-122: the hint line says what the next click does and that the tool stays.

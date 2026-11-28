@@ -5,8 +5,9 @@ import QtTest
 import QtCore
 import "../../qml"
 
-// Workspace (D-09): three steps by width, split handles that keep their widths, and in every
-// step no area is cut off by the window's edge or lies on another, the tool bar included (its
+// Workspace (D-44, D-09): the plan fills the work area edge to edge at every width, the script and
+// shot columns float over it and fold to grips (below the wide step they start folded), their
+// widths are kept, and nothing is cut off by the window's edge, the tool bar included (its
 // options go into a popover below the wide step). Each step also leaves a picture in the temp
 // folder (TMPDIR) to look at; the test checks the geometry, not the pixels.
 TestCase {
@@ -19,74 +20,7 @@ TestCase {
 
     readonly property real tolerance: 0.5
 
-    QtObject {
-        id: fake
-        property bool loaded: true
-        property string planJson: ""
-        property string selectedKey: ""
-        property int selectedCount: 0
-        property bool extendSelection: false
-        property bool lassoSelection: false
-        property bool asksNote: false
-        property string noteText: ""
-        property bool measuring: false
-        property int scalePoints: 0
-        property int areaPoints: 0
-        property bool snappingOn: true
-        property string choicesJson: JSON.stringify({
-            figure: [{ id: "elisabeth", name: "Elisabeth" }],
-            object: [{ kind: "table", label: "", width_m: 1.6, depth_m: 0.9, shape: "rect", custom: false }],
-            light: ["fresnel-650"],
-            color: ["red", "orange", "yellow", "green", "cyan", "blue", "purple"],
-            dash: ["solid", "dashed", "dotted"],
-            fill: ["outline", "filled"],
-            layer: ["set", "figures", "cameras", "lights", "notes"]
-        })
-        property string layersJson: ""
-        property string projectJson: ""
-        property string sceneId: ""
-        property string scriptText: ""
-        property string locksJson: ""
-        property string scriptJson: JSON.stringify([
-            { kind: "scene", text: "INNEN. BURGHOF – TAG", current: false, chips: [] },
-            { kind: "action", text: "Elisabeth steigt die Treppe hinab.", current: true,
-              chips: [{ text: "12.1", kind: "shot", target: "s12-1", index: 0, label: "", at_s: 0 }] },
-            { kind: "character", text: "ELISABETH", current: false, chips: [] },
-            { kind: "dialogue", text: "Wer hat die Tür offen gelassen?", current: false, chips: [] }
-        ])
-        property string tracksJson: JSON.stringify([
-            { kind: "cut", id: "cut", name: "Cut", label: "", shown: true, markers: [],
-              segments: [{ from_s: 0, to_s: 12, text: "12.1", selected: true, key: "s12-1" },
-                         { from_s: 12, to_s: 20, text: "12.2", selected: false, key: "s12-2" }] },
-            { kind: "camera", id: "a", name: "A", label: "", shown: true, markers: [], segments: [] },
-            { kind: "figure", id: "elisabeth", name: "Elisabeth", label: "red", shown: true, markers: [], segments: [] }
-        ])
-        property real time: 6
-        property real duration: 20
-        property var calls: []
-        signal switched()
-        signal looped(real toS)
-
-        function markInfo() { return "{}" }
-        function setTool() { return true }
-        function clearSelection() {}
-        function setDrawStyle() { return true }
-        function setSnapping() {}
-        function selectShot(id) { calls.push(["shot", id]) }
-        function showLink(kind, target, index) { calls.push(["link", kind, target, index]); return true }
-        function seek(at) { calls.push(["seek", at]) }
-        function advance() { return false }
-        function stepMark() {}
-        function setTrack() {}
-        function setLayer() {}
-        function setLock() {}
-        function editShot() { return true }
-        function setupChoices() { return "[]" }
-        function setFollow() { return true }
-        function addShot() { return true }
-        function copyShot() { return true }
-        function deleteShot() { return true }
-    }
+    WorkspaceFake { id: fake }
 
     readonly property var shotRow: ({
         follows: "", id: "s12-3", number: "12.3", camera: "a", camera_label: "A", size: "medium",
@@ -96,36 +30,12 @@ TestCase {
 
     TestTexts { id: de; language: "de" }
 
-    // The window below the header, as Main builds it: tool bar, then the work area.
     Component {
         id: windowComponent
-        ColumnLayout {
-            property alias bar: bar
-            property alias workspace: work
-            // What stands left of the work area, as the module bar does (D-11).
-            property real lead: 0
-            spacing: 0
-
-            PlanTools {
-                id: bar
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.leftMargin: lead
-                compact: work.tier !== Workspace.Tier.Wide || work.width < work.wideMin
-                words: work.tier === Workspace.Tier.Wide
-                texts: de
-                controller: fake
-            }
-            Workspace {
-                id: work
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.leftMargin: lead
-                tierWidth: width + lead
-                texts: de
-                controller: fake
-                shot: tc.shotRow
-            }
+        WorkspaceWindow {
+            texts: de
+            controller: fake
+            shot: tc.shotRow
         }
     }
 
@@ -143,8 +53,9 @@ TestCase {
         const work = win.workspace
         work.scriptWidth = work.paneDefault
         work.shotWidth = work.paneDefault
-        work.scriptFolded = false
-        work.shotFolded = false
+        // Wide keeps its columns open, the other steps start with grips (D-50).
+        work.fold("script", work.tier !== Workspace.Tier.Wide)
+        work.fold("shot", work.tier !== Workspace.Tier.Wide)
         work.shotView = "tiles"
         work.shotOrder = "cut"
         waitForRendering(work)
@@ -188,6 +99,24 @@ TestCase {
         return boxes
     }
 
+    // The shown columns and grips are whole inside the work area; the columns lie on the plan
+    // (that is the point of D-44) but not on each other.
+    function columnsInside(work, step) {
+        const boxes = ["scriptColumn", "shotColumn"].map(n => box(work, n)).filter(b => b !== null)
+        boxes.forEach(b => inside(work, b))
+        for (const g of ["scriptGrip", "shotGrip"]) {
+            inside(work, box(work, g))
+        }
+        if (boxes.length === 2) {
+            apart(boxes[0], boxes[1])
+        }
+    }
+
+    // A plan to draw: without one the plan's controls stay hidden.
+    function withPlan() {
+        fake.planJson = JSON.stringify({ width: 10, depth: 8, shapes: [] })
+    }
+
     // Every shown part of the tool bar ends inside the bar.
     function barFits(step) {
         const bar = win.bar
@@ -222,13 +151,11 @@ TestCase {
                                  [1000, Workspace.Tier.Medium], [999, Workspace.Tier.Narrow]]) {
             win = createTemporaryObject(windowComponent, tc, { width: w, height: 800, lead: 48 })
             const work = win.workspace
-            work.scriptFolded = false
-            work.shotFolded = false
+            work.fold("script", false)
+            work.fold("shot", false)
             waitForRendering(work)
             compare(work.tier, tier, "window " + w)
-            if (tier === Workspace.Tier.Wide) {
-                compare(whole(work, ["plan", "scriptSlot", "shotSlot"]).length, 3, "parts at " + w)
-            }
+            columnsInside(work, "window " + w)
             win.bar.mode = "draw"
             win.bar.tool = "rect"
             waitForRendering(win)
@@ -278,7 +205,6 @@ TestCase {
         const at = swatches.mapToItem(win, 0, 0)
         verify(at.x >= 0 && at.x + swatches.width <= win.width)
         verify(part(popover.contentItem, "fillBox").visible)
-        verify(part(popover.contentItem, "snapButton").visible)
         shoot(win.workspace, "medium-options")
         popover.close()
     }
@@ -302,16 +228,19 @@ TestCase {
         }
     }
 
-    // D-47 and D-09: wide, tools whose words do not fit go into the popover, none is cut.
+    // D-47 and D-09: wide, tools whose words do not fit go into the popover, none is cut. With the
+    // module bar beside it (D-11) the bar has less than the window's 1400 px; snapping and the grid
+    // left the bar (D-48), so at the full 1400 all tools fit.
     function test_wide_tools_without_room_are_in_the_popover() {
-        make(1400)
+        win = createTemporaryObject(windowComponent, tc, { width: 1400, height: 800, lead: 600 })
         win.bar.mode = "draw"
         win.bar.tool = "rect"
         waitForRendering(win)
         wait(50)
+        compare(win.workspace.tier, Workspace.Tier.Wide)
         const overflow = win.bar.fitCount < win.bar.shown.length
         compare(part(win.bar, "optionsButton").visible, true, "popover button, fitCount " + win.bar.fitCount)
-        verify(overflow, "all tools fit with words at 1400 in draw mode")
+        verify(overflow, "all tools fit with words at 800 in draw mode")
         barFits("1400 draw rect")
     }
 
@@ -362,30 +291,6 @@ TestCase {
         verify(win.bar.fitCount > 0 && win.bar.fitCount < win.bar.shown.length, "fit " + win.bar.fitCount)
     }
 
-    function test_remembered_widths_are_cut_to_the_window() {
-        const work = make(1400)
-        work.scriptWidth = work.paneMax
-        work.shotWidth = work.paneMax
-        waitForRendering(work)
-        wait(50)
-
-        whole(work, ["scriptSlot", "scriptHandle", "plan", "shotHandle", "shotSlot", "timeline"])
-        verify(part(work, "plan").width >= work.planMin - tolerance, "plan " + part(work, "plan").width)
-        // What was remembered stays for a wider window.
-        compare(work.scriptWidth, work.paneMax)
-    }
-
-    function test_the_view_menu_unfolds_a_folded_pane() {
-        const work = make(1600)
-        work.scriptFolded = true
-        compare(work.scriptShown, false)
-
-        work.setArea("script", true)
-
-        compare(work.scriptFolded, false)
-        compare(work.scriptShown, true)
-    }
-
     // D-17: the script's empty column reaches the window through the workspace.
     function test_the_empty_script_column_asks_the_window() {
         fake.projectJson = JSON.stringify({ scenes: [{ id: "s15", number: "15", heading: "INT. HOF - TAG", inBook: false }],
@@ -414,166 +319,6 @@ TestCase {
     Component {
         id: spyComponent
         SignalSpy {}
-    }
-
-    function test_wide_shows_everything_beside_the_plan() {
-        const work = make(1600)
-        const parts = ["scriptSlot", "scriptHandle", "plan", "shotHandle", "shotSlot", "timeline"]
-
-        const boxes = whole(work, parts)
-
-        compare(boxes.length, parts.length)
-        verify(part(work, "plan").width >= work.planMin)
-        barFits("wide")
-        shoot(work, "wide")
-    }
-
-    function test_medium_has_drawers_for_script_and_shot() {
-        const work = make(1200)
-
-        compare(part(work, "scriptSlot").active, false)
-        compare(part(work, "shotHandle").visible, false)
-        whole(work, ["drawerButtons", "plan", "timeline"])
-        compare(part(work, "scriptDrawer").opened, false)
-        barFits("medium")
-        shoot(work, "medium")
-
-        work.setArea("script", true)
-        tryCompare(part(work, "scriptDrawer"), "opened", true)
-        tryVerify(() => part(work, "scriptDrawer").visible)
-        compare(work.scriptShown, true)
-        const drawer = part(work, "scriptDrawer").contentItem
-        // The buttons' row stays free: both buttons can be clicked to close.
-        const row = part(work, "drawerButtons")
-        const rowEnd = row.mapToItem(work, 0, row.height).y
-        verify(drawer.mapToItem(work, 0, 0).y >= rowEnd - tolerance, "drawer covers the buttons")
-        verify(drawer.mapToItem(work, 0, drawer.height).y <= work.height + tolerance)
-        verify(drawer.mapToItem(work, 0, 0).x >= -tolerance)
-        verify(drawer.mapToItem(work, drawer.width, 0).x <= work.width / 2)
-        wait(300)
-        shoot(work, "medium-drawer")
-
-        mouseClick(part(work, "scriptButton"))
-        tryCompare(part(work, "scriptDrawer"), "opened", false)
-        compare(work.area, "plan")
-    }
-
-    function test_medium_buttons_open_the_drawers() {
-        const work = make(1200)
-
-        mouseClick(part(work, "shotButton"))
-
-        tryCompare(part(work, "shotDrawer"), "opened", true)
-        compare(work.area, "shot")
-        work.setArea("shot", false)
-    }
-
-    function test_narrow_has_tabs_for_the_rest() {
-        const work = make(800)
-        const tabs = part(work, "tabs")
-
-        whole(work, ["tabs", "plan", "timeline"])
-        compare(tabs.moreBefore, false)
-        compare(tabs.moreAfter, false)
-        barFits("narrow")
-        shoot(work, "narrow")
-
-        tabs.select(1)
-        compare(work.area, "script")
-        tryVerify(() => part(work, "tabScript").visible)
-        waitForRendering(work)
-        whole(work, ["tabs", "tabScript", "timeline"])
-        compare(part(work, "plan").visible, false)
-        shoot(work, "narrow-script")
-
-        tabs.select(2)
-        tryVerify(() => part(work, "tabShot").visible)
-        waitForRendering(work)
-        whole(work, ["tabs", "tabShot", "timeline"])
-        shoot(work, "narrow-shot")
-
-        tabs.select(0)
-        compare(part(work, "plan").visible, true)
-    }
-
-    function test_narrowest_window_keeps_the_tabs_whole() {
-        const work = make(Math.round(tc.tolerance + 720))
-
-        const tabs = part(work, "tabs")
-
-        verify(tabs.width >= tabs.implicitWidth)
-        whole(work, ["tabs", "plan", "timeline"])
-    }
-
-    function test_the_view_toggles_follow_the_step() {
-        const wide = make(1600)
-        wide.setArea("script", false)
-        compare(wide.scriptShown, false)
-        compare(part(wide, "scriptSlot").visible, false)
-        compare(part(wide, "scriptHandle").visible, false)
-
-        const narrow = make(800)
-        narrow.setArea("shot", true)
-        compare(narrow.shotShown, true)
-        compare(narrow.area, "shot")
-        narrow.setArea("shot", false)
-        compare(narrow.area, "plan")
-    }
-
-    function test_a_handle_sets_the_width_and_keeps_the_plan() {
-        const work = make(1600)
-        const handle = part(work, "scriptHandle")
-
-        handle.setValue(500)
-        compare(work.scriptWidth, 500)
-
-        handle.setValue(99999)
-        verify(work.scriptWidth <= handle.to)
-        waitForRendering(work)
-        verify(part(work, "plan").width >= work.planMin - tolerance)
-        whole(work, ["scriptSlot", "scriptHandle", "plan", "shotHandle", "shotSlot"])
-    }
-
-    function test_the_shot_handle_is_inverted() {
-        const work = make(1600)
-        const handle = part(work, "shotHandle")
-
-        compare(handle.inverted, true)
-        handle.setValue(420)
-        compare(work.shotWidth, 420)
-    }
-
-    function test_a_double_click_folds_and_opens_the_pane() {
-        const work = make(1600)
-        const handle = part(work, "shotHandle")
-
-        mouseDoubleClickSequence(handle, handle.width / 2, handle.height / 2)
-
-        compare(work.shotFolded, true)
-        compare(part(work, "shotSlot").visible, false)
-        compare(handle.visible, true)
-        whole(work, ["scriptSlot", "scriptHandle", "plan", "shotHandle", "timeline"])
-        shoot(work, "wide-folded")
-
-        mouseDoubleClickSequence(handle, handle.width / 2, handle.height / 2)
-
-        compare(work.shotFolded, false)
-        compare(part(work, "shotSlot").visible, true)
-    }
-
-    function test_the_widths_stay_for_the_next_window() {
-        const work = make(1600)
-        work.scriptWidth = 444
-        work.shotFolded = true
-        // The settings store on the next turn of the event loop; a destroyed window is gone after one.
-        wait(50)
-        win.destroy()
-        wait(50)
-
-        const next = createTemporaryObject(windowComponent, tc, { width: 1600, height: 800 }).workspace
-
-        compare(next.scriptWidth, 444)
-        compare(next.shotFolded, true)
     }
 
     // D-05: the shot list's view and order are kept like the widths.
@@ -711,18 +456,16 @@ TestCase {
         tryVerify(() => part(work, "lineList").activeFocus)
     }
 
-    // The drawer button and the narrow tab name what the left column shows now.
-    function test_the_left_button_and_tab_follow_the_column_tab() {
-        for (const width of [1200, 800]) {
+    // The grip names what the left column shows now.
+    function test_the_left_grip_follows_the_column_tab() {
+        for (const width of [1600, 1200, 800]) {
             const work = make(width)
-            const names = () => width === 1200 ? [part(work, "scriptButton").text]
-                                               : [findChild(work, "tabs").model[1]]
 
             work.leftTab = "text"
-            compare(names()[0], "Drehbuch")
+            compare(part(work, "scriptGrip").title, "Drehbuch")
 
             work.leftTab = "scenes"
-            compare(names()[0], "Szenen")
+            compare(part(work, "scriptGrip").title, "Szenen")
             work.leftTab = "text"
         }
     }
@@ -742,14 +485,16 @@ TestCase {
     }
 
     function test_the_plan_is_shown_from_the_script() {
+        withPlan()
         const work = make(800)
 
-        work.area = "script"
-        tryVerify(() => part(work, "tabScript").visible)
+        work.setArea("script", true)
+        tryVerify(() => part(work, "scriptColumn").visible)
         work.revealPlan()
 
-        compare(work.area, "plan")
         verify(part(work, "plan").visible)
         tryVerify(() => part(work, "planCanvas").activeFocus)
+        work.setArea("script", false)
+        fake.planJson = ""
     }
 }

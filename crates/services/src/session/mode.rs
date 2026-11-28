@@ -27,8 +27,8 @@ impl PlanMode {
     }
 
     /// What the window draws in this mode: the cones in full only while resolving, the walls'
-    /// lengths only while building.
-    pub(super) fn detail(self) -> Detail {
+    /// lengths always while building and otherwise as `asked` (D-48: switchable).
+    pub(super) fn detail(self, asked: Lengths) -> Detail {
         let cones = match self {
             PlanMode::Resolve => Cones::Full,
             PlanMode::Build | PlanMode::Stage | PlanMode::Draw => Cones::Outline,
@@ -36,7 +36,7 @@ impl PlanMode {
 
         let lengths = match self {
             PlanMode::Build => Lengths::Shown,
-            PlanMode::Stage | PlanMode::Resolve | PlanMode::Draw => Lengths::Hidden,
+            PlanMode::Stage | PlanMode::Resolve | PlanMode::Draw => asked,
         };
 
         Detail {
@@ -50,6 +50,12 @@ impl PlanMode {
 impl Session {
     /// Sets the working mode; the plan's display list follows it, the exports do not.
     pub fn set_mode(&mut self, mode: PlanMode) {
-        self.plan_view.set_detail(mode.detail());
+        self.plan_view.set_mode(mode);
+    }
+
+    /// Whether the walls show their lengths outside the build mode, which always shows them;
+    /// the plan's display list follows it, the exports do not.
+    pub fn set_lengths(&mut self, lengths: Lengths) {
+        self.plan_view.set_lengths(lengths);
     }
 }

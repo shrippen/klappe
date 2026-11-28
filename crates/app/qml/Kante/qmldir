@@ -31,6 +31,7 @@ KanteDialog 1.0 KanteDialog.qml
 KanteDialogSkin 1.0 KanteDialogSkin.qml
 KanteDiffText 1.0 KanteDiffText.qml
 KanteDropZone 1.0 KanteDropZone.qml
+KanteEdgeGrip 1.0 KanteEdgeGrip.qml
 KanteEmptyState 1.0 KanteEmptyState.qml
 KanteFieldSkin 1.0 KanteFieldSkin.qml
 KanteFileDrop 1.0 KanteFileDrop.qml
@@ -87,6 +88,7 @@ KanteRehearsalMark 1.0 KanteRehearsalMark.qml
 KanteReveal 1.0 KanteReveal.qml
 KanteRubyText 1.0 KanteRubyText.qml
 KanteRunner 1.0 KanteRunner.qml
+KanteScaleBar 1.0 KanteScaleBar.qml
 KanteScatterChart 1.0 KanteScatterChart.qml
 KanteScope 1.0 KanteScope.qml
 KanteScrollArea 1.0 KanteScrollArea.qml

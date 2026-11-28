@@ -283,8 +283,6 @@
  "toggle.script": "Drehbuch",
  "toggle.shot": "Shot",
  "toggle.timeline": "Zeitleiste",
- "layout.plan": "Plan",
- "layout.areas": "Bereiche",
  "layout.splitScript": "Breite des Drehbuchs",
  "layout.splitShot": "Breite des Shot-Feldes",
  "tool.options": "Optionen",
@@ -1588,5 +1586,13 @@
  "version.dateFormat": "dd.MM.yyyy",
  "version.conflict": "Nichts gesperrt: Dateien des Projekts wurden außerhalb geändert. Erst die Frage dazu beantworten.",
  "cli.figureRenamed": "„{from}“ heißt jetzt „{to}“ (Figurenzeilen geändert: {count})",
- "cli.renameConflict": "Das Drehbuch oder das Register wurde außerhalb geändert; nichts umbenannt"
+ "cli.renameConflict": "Das Drehbuch oder das Register wurde außerhalb geändert; nichts umbenannt",
+ "layout.gripOpen": "Spalte einblenden",
+ "layout.gripFold": "Spalte ausblenden",
+ "plan.zoomValue": "{percent} %",
+ "plan.gridToggle": "Raster",
+ "plan.gridToggleTip": "Raster zeigen oder verbergen",
+ "layer.lockedBadge": "{layer} gesperrt",
+ "plan.lengthsToggle": "Maße",
+ "plan.lengthsToggleTip": "Wandlängen zeigen; in „Set bauen“ immer an"
 }

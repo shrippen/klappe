@@ -1,7 +1,7 @@
 //! The controller's start: open the project named on the command line, set every property empty.
 
 use cxx_qt_lib::QString;
-use klappe_services::{PlanMode, Session};
+use klappe_services::{Lengths, PlanMode, Session};
 
 use super::{q, ControllerRust};
 use crate::args::AppArgs;
@@ -97,6 +97,7 @@ impl ControllerRust {
             lasso_selection: false,
             snapping_on: true,
             plan_mode: PlanMode::default(),
+            lengths: Lengths::Hidden,
             grid_name: QString::default(),
             choices_json: QString::default(),
             selected: Selection::default(),

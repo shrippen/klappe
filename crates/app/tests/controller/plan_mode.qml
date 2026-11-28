@@ -62,6 +62,22 @@ Item {
                 }
             }
 
+            // D-48: the measures switch shows the lengths outside the build mode too; the choice
+            // stays when the mode changes.
+            ctl.setMode("stage")
+            ctl.setLengths(true)
+            if (lengths().length <= heights) {
+                return fail("stage with lengths asked: no wall lengths")
+            }
+            ctl.setMode("draw")
+            if (lengths().length <= heights) {
+                return fail("draw with lengths asked: no wall lengths")
+            }
+            ctl.setLengths(false)
+            if (lengths().length > heights) {
+                return fail("lengths no longer asked: still drawn")
+            }
+
             ctl.setMode("nonsense")
             if (cones("yellow").filled !== 0) {
                 return fail("an unknown mode changed the plan")

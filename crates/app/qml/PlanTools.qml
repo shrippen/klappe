@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 
 // The drawing tools of the tool bar (LH-08 ff.): one tool at a time, a list for the tools that
-// need a choice (object from the library, figure, lamp), the snapping switch. The object
+// need a choice (object from the library, figure, lamp). The object
 // tool also offers to import and export library files (LH-12): the window asks for the file. Keys V W O F C L M D N I A B
 // E P pick the tool (NF-06) in every mode; a key of another mode's tool changes the mode. The
 // drawing tools (line, arrow, rect, ellipse, area; LH-19) also
@@ -26,7 +26,7 @@ RowLayout {
     required property var controller
 
     property string tool: "select"
-    /// D-09: below the wide step the options (colour, line, fill, snapping, library) sit in a
+    /// D-09: below the wide step the options (colour, line, fill, library) sit in a
     /// popover, and so do the tools that do not fit the bar. D-47: wide, the tools show symbol and
     /// word; below, the symbol alone (`words`).
     property bool compact: false
@@ -386,6 +386,9 @@ RowLayout {
         onModelChanged: currentIndex = Math.max(0, model.findIndex(m => m.value === picked))
     }
 
+    // Whether any option has something to show: snapping and the grid are with the plan (D-48).
+    readonly property bool hasOptions: pickedOwn !== null || tool === "object" || tool === "sketch" || drawing
+
     // D-09: the buttons of the options, inline while wide, in a popover below that.
     Component {
         id: optionsItems
@@ -531,29 +534,6 @@ RowLayout {
                 currentIndex: Math.max(0, (tools._choices.fill || []).indexOf(tools.drawFill))
                 onActivated: tools.drawFill = String(currentValue)
             }
-
-            KanteToolButton {
-                objectName: "snapButton"
-                text: tools.texts.t("tool.snapping")
-                checkable: true
-                checked: tools.controller.snappingOn
-                onToggled: tools.controller.setSnapping(checked)
-                QQC2.ToolTip.text: tools.texts.t("tool.snappingTip")
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            }
-            KanteComboBox {
-                objectName: "gridBox"
-                Accessible.name: tools.texts.t("tool.grid")
-                textRole: "text"
-                valueRole: "value"
-                model: (tools._choices.grid || []).map(g => ({ value: g.id, text: tools.texts.t("grid." + g.id) }))
-                currentIndex: (tools._choices.grid || []).findIndex(g => g.id === tools.controller.gridName)
-                onActivated: tools.controller.setGrid(String(currentValue))
-                QQC2.ToolTip.text: tools.texts.t("tool.gridTip")
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            }
         }
     }
 
@@ -569,7 +549,7 @@ RowLayout {
         id: moreButton
         objectName: "optionsButton"
         // Tools that did not fit are in the popover at every step.
-        visible: tools.compact || tools.fitCount < tools.shown.length
+        visible: (tools.compact && tools.hasOptions) || tools.fitCount < tools.shown.length
         Layout.minimumWidth: implicitWidth
         display: QQC2.AbstractButton.IconOnly
         icon.name: "overflow-menu"

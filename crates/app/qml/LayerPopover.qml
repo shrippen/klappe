@@ -22,6 +22,11 @@ Item {
     implicitWidth: card.implicitWidth
     implicitHeight: card.implicitHeight
 
+    /// Opens the list under the button (a lock badge asks for it, D-50).
+    function open() {
+        popover.openAt(button)
+    }
+
     // A card under the button: the plan's wall runs under it, and a bare button is unreadable there.
     KanteCard {
         id: card

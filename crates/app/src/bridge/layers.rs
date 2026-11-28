@@ -4,7 +4,7 @@ use super::qobject;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use klappe_services::{Layer, Lock, PlanMode, Session, Visibility};
+use klappe_services::{Layer, Lengths, Lock, PlanMode, Session, Visibility};
 use serde_json::json;
 
 const SHOWN: &str = "shown";
@@ -50,6 +50,16 @@ impl qobject::Controller {
         self.refresh();
     }
 
+    pub(super) fn set_lengths(mut self: Pin<&mut Self>, on: bool) {
+        let lengths = lengths_of(on);
+
+        self.as_mut().rust_mut().get_mut().lengths = lengths;
+        if let Some(s) = self.as_mut().session() {
+            s.set_lengths(lengths);
+        }
+        self.refresh();
+    }
+
     pub(super) fn set_lock(mut self: Pin<&mut Self>, layer: &QString, locked: &QString) {
         let Some(layer) = Layer::from_name(&layer.to_string()) else {
             return;
@@ -62,6 +72,13 @@ impl qobject::Controller {
             s.set_lock(layer, lock);
         }
         self.refresh();
+    }
+}
+
+fn lengths_of(on: bool) -> Lengths {
+    match on {
+        true => Lengths::Shown,
+        false => Lengths::Hidden,
     }
 }
 

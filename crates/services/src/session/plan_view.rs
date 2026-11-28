@@ -7,12 +7,14 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use klappe_model::{Location, Project, Scene};
-use klappe_stellprobe::{add_sun, handles, render_in, set_at, Detail, DisplayList, Role, Source};
+use klappe_stellprobe::{
+    add_sun, handles, render_in, set_at, Detail, DisplayList, Lengths, Role, Source,
+};
 use klappe_store::ImageStamp;
 
 use super::fade::{fades_of, Fade};
 use super::layers::is_shown;
-use super::{Layer, Visibility};
+use super::{Layer, PlanMode, Visibility};
 
 /// The pixel size of an image file and the stamp it was read at.
 type StampedSize = (ImageStamp, (u32, u32));
@@ -32,6 +34,9 @@ pub(super) struct PlanView {
     faded_layers: HashMap<Layer, Fade>,
     /// What the window's list draws (`list` is asked for it, a printout asks for everything).
     detail: Detail,
+    /// The working mode and the wall lengths asked for outside the build mode: `detail` follows.
+    mode: PlanMode,
+    lengths: Lengths,
     sizes: Sizes,
     /// Pixel size of the image files read so far: every redraw asks, the file header is read
     /// once. `bilder/` is the user's, so a file may change under its name: an entry counts
@@ -47,6 +52,8 @@ impl PlanView {
             hidden_tracks: HashSet::new(),
             faded_layers: HashMap::new(),
             detail: Detail::PRINT,
+            mode: PlanMode::default(),
+            lengths: Lengths::Hidden,
             sizes: Sizes::Checked,
             image_px: RefCell::new(HashMap::new()),
         }
@@ -62,8 +69,14 @@ impl PlanView {
         }
     }
 
-    pub(super) fn set_detail(&mut self, detail: Detail) {
-        self.detail = detail;
+    pub(super) fn set_mode(&mut self, mode: PlanMode) {
+        self.mode = mode;
+        self.detail = mode.detail(self.lengths);
+    }
+
+    pub(super) fn set_lengths(&mut self, lengths: Lengths) {
+        self.lengths = lengths;
+        self.detail = self.mode.detail(lengths);
     }
 
     pub(super) fn detail(&self) -> Detail {
