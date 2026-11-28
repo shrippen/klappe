@@ -6,18 +6,23 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
 
-// D-09 (planung/DESIGN.md): the work area under the tool bar, in three steps by its width.
+// D-44 (planung/DESIGN.md): the work area under the tool bar. The plan fills it edge to edge; the
+// script column (D-14) and the shot column float over it and fold to a grip at their edge
+// (D-50); the timeline stays docked below.
 //
-//  Wide (>= 1400)         Medium (1000-1400)       Narrow (< 1000)
-//  ┌────┬─────────┬────┐   ┌───────────────────┐    ┌ Plan │ Drehbuch │ Shot ┐
-//  │Skr.│  Plan   │Shot│   │ Drehbuch   Shot   │    │ one of the three      │
-//  ├────┴─────────┴────┤   │       Plan        │    ├───────────────────────┤
-//  │     Zeitleiste    │   ├───────────────────┤    │       Zeitleiste      │
-//  └───────────────────┘   │     Zeitleiste    │    └───────────────────────┘
-//                          └───────────────────┘
-// Wide: script and shot beside the plan, each with a split handle (drag sets the width, a double
-// click folds it); the widths are kept in the settings. Medium: both are drawers over the plan,
-// opened by the buttons above it or the View menu. Narrow: the plan, script and shot are tabs.
+//  ┌─┬──────────────────────────────────┬─┐
+//  │ │ ┌────────┐   Plan, edge to edge  │ │ Ebenen
+//  │S│ │ Szenen │                       │ │ ┌────────┐
+//  │c│ │ Text   │                       │S│ │ Shots  │
+//  │.│ └────────┘                       │h│ └────────┘
+//  │ │ Maßstab                [- 87 % +]│ │
+//  ├─┴──────────────────────────────────┴─┤
+//  │              Zeitleiste              │
+//  └──────────────────────────────────────┘
+// Wide (>= 1400): the columns start as the settings left them. Medium (1000-1400) and Narrow
+// (< 1000, D-09): they start folded as grips, so the plan has the room; a grip or the View menu
+// opens one. The step is kept for that and for the widths: drag the handle on a column's inner
+// edge (a double click folds it); the widths are kept in the settings.
 Item {
     id: work
 
@@ -63,11 +68,6 @@ Item {
     property bool shotDescription: false
     /// The backup question is open: the work area dims and is locked.
     property bool locked: false
-    /// Wide: script and shot beside the plan can be hidden (View menu).
-    property bool showScript: true
-    property bool showShot: true
-    /// What is on view besides the plan in Medium (drawer) and Narrow (tab): "plan", "script", "shot".
-    property string area: "plan"
 
     readonly property int wideMin: 1400
     readonly property int mediumMin: 1000
@@ -81,19 +81,19 @@ Item {
     readonly property real paneDefault: Kirigami.Units.gridUnit * 20
     /// The plan keeps at least this much beside the panes.
     readonly property real planMin: Kirigami.Units.gridUnit * 24
-    readonly property var _tabs: ["plan", "script", "shot"]
     readonly property var _leftTabs: ["scenes", "text"]
-    /// What the left column is called in a drawer button or a tab: after the tab it shows.
+    /// What the left column is called on its grip: after the tab it shows.
     readonly property string leftName: texts.t(leftTab === "scenes" ? "layout.tabScenes" : "toggle.script")
 
-    /// What the View menu shows as on: the pane beside the plan, the open drawer, the tab.
-    readonly property bool scriptShown: tier === Workspace.Tier.Wide ? showScript && !scriptFolded : area === "script"
-    readonly property bool shotShown: tier === Workspace.Tier.Wide ? showShot && !shotFolded : area === "shot"
-    /// Widths in px, as the handles set them; `folded` panes show only their handle.
+    /// What the View menu shows as on: the column is open.
+    readonly property bool scriptShown: !scriptFolded
+    readonly property bool shotShown: !shotFolded
+    /// Widths in px, as the handles set them; a folded column shows only its grip. Wide keeps its
+    /// folds, the other steps start folded and keep theirs apart (`_foldKey`).
     property alias scriptWidth: store.scriptWidth
     property alias shotWidth: store.shotWidth
-    property alias scriptFolded: store.scriptFolded
-    property alias shotFolded: store.shotFolded
+    readonly property bool scriptFolded: store[_foldKey("script")]
+    readonly property bool shotFolded: store[_foldKey("shot")]
     /// The left column's tab, remembered (D-14): "scenes" or "text".
     property alias leftTab: store.leftTab
     /// The shot list's view and order, remembered (D-05).
@@ -101,6 +101,8 @@ Item {
     property alias shotOrder: store.shotOrder
     /// The timeline shows all tracks, not only the cut order and the selection's (D-45), remembered.
     property alias allTracks: store.allTracks
+    /// The plan's grid is drawn (D-48), remembered.
+    property alias gridShown: store.gridShown
 
     /// The selected object's card takes the height (LH-93).
     function focusHeight() {
@@ -116,24 +118,25 @@ Item {
         timeline.togglePlay()
     }
 
-    /// The View menu's toggle for `name` ("script" or "shot"): what each step does with it.
+    function _foldKey(name) {
+        return name + (tier === Workspace.Tier.Wide ? "Folded" : "FoldedCompact")
+    }
+
+    /// Folds the column `name` ("script" or "shot") to its grip, or opens it, for this step.
+    function fold(name, folded) {
+        store[_foldKey(name)] = folded
+    }
+
+    /// The View menu's toggle for `name` ("script" or "shot"): the column opens or folds.
     function setArea(name, shown) {
-        if (tier === Workspace.Tier.Wide) {
-            work[name === "script" ? "showScript" : "showShot"] = shown
-            // Showing it from the menu also opens a pane folded by its handle.
-            if (shown) {
-                work[name === "script" ? "scriptFolded" : "shotFolded"] = false
-            }
-            return
-        }
-        area = shown ? name : "plan"
+        fold(name, !shown)
     }
 
     /// DB-63: the script on view with line `line` shown and focused (-1: the scene's head).
     function revealScript(line) {
         setArea("script", true)
         leftTab = "text"
-        // The pane of a narrow window or a drawer is made by the step above.
+        // The pane may just have been made by the step above.
         Qt.callLater(() => {
             if (!_script) {
                 return
@@ -144,28 +147,25 @@ Item {
 
     /// DB-63: the plan on view with the focus on it.
     function revealPlan() {
-        if (tier !== Workspace.Tier.Wide) {
-            area = "plan"
-        }
         plan.focusCanvas()
     }
 
     /// The script panel on screen, for `revealScript`.
     property var _script: null
 
+    /// The most a column may take: the plan keeps `planMin` beside the columns and grips.
     function _limit(other) {
-        return Math.max(paneMin, Math.min(paneMax, width - other - planMin - scriptHandle.width - shotHandle.width))
+        return Math.max(paneMin, Math.min(paneMax, width - other - 2 * gripWidth - planMin))
     }
 
-    // The remembered widths may not fit this window: the panes are cut to leave the plan its
+    // The remembered widths may not fit this window: the columns are cut to leave the plan its
     // room (the script first, the shot takes what is left); the remembered values stay.
-    readonly property real _shotMin: showShot && !shotFolded ? paneMin : 0
+    readonly property real gripWidth: KanteStyle.heightMedium
+    readonly property real _shotMin: shotFolded ? 0 : paneMin
     readonly property real scriptApplied: Math.min(scriptWidth, _limit(_shotMin))
     readonly property real shotApplied: Math.min(shotWidth, _limit(_scriptTaken))
-    readonly property real _scriptTaken: showScript && !scriptFolded ? scriptApplied : 0
-    readonly property real _shotTaken: showShot && !shotFolded ? shotApplied : 0
-
-    onTierChanged: area = "plan"
+    readonly property real _scriptTaken: scriptFolded ? 0 : scriptApplied
+    readonly property real _shotTaken: shotFolded ? 0 : shotApplied
 
     // The left column (D-14): tabs "Szenen" (the project's scene list, D-13) and "Text" (the
     // scene's script). Both stay alive, so the script can be shown from a jump (`revealScript`).
@@ -227,7 +227,7 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        // The body: its parts depend on the step.
+        // The body: the plan, edge to edge, and the floating columns over it.
         Item {
             id: body
             Layout.fillWidth: true
@@ -235,181 +235,127 @@ Item {
             enabled: !work.locked
             opacity: enabled ? 1 : KanteStyle.dimOpacity
 
-            // Wide: the panes beside the plan.
-            RowLayout {
+            PlanArea {
+                id: plan
+                objectName: "plan"
                 anchors.fill: parent
-                spacing: 0
+                tool: work.tool
+                cameraViews: work.cameraViews
+                toolHint: work.toolHint
+                gridShown: work.gridShown
+                onGridToggled: shown => work.gridShown = shown
+                onSelectToolRequested: work.selectToolRequested()
+                onNewLocationRequested: (name, place) => work.newLocationRequested(name, place)
+                texts: work.texts
+                controller: work.controller
+            }
+
+            // The columns stand clear of the layers button (right) and of the scale bar and the
+            // zoom cluster (along the bottom).
+            readonly property real colTop: Kirigami.Units.largeSpacing
+            readonly property real colBottom: plan.bottomBand
+
+            // The script column and its grip, at the left edge.
+            KanteEdgeGrip {
+                id: scriptGrip
+                objectName: "scriptGrip"
+                x: 0
+                y: body.colTop
+                edge: Qt.LeftEdge
+                iconSource: "view-list-text"
+                title: work.leftName
+                expanded: !work.scriptFolded
+                expandText: work.texts.t("layout.gripOpen")
+                collapseText: work.texts.t("layout.gripFold")
+                onToggled: work.fold("script", !work.scriptFolded)
+            }
+            KanteFloatingCard {
+                id: scriptColumn
+                objectName: "scriptColumn"
+                visible: !work.scriptFolded
+                x: scriptGrip.width
+                y: body.colTop
+                padding: 0
+                width: work.scriptApplied
+                height: Math.max(0, body.height - body.colTop - body.colBottom)
 
                 Loader {
                     objectName: "scriptSlot"
-                    active: work.tier === Workspace.Tier.Wide
-                    visible: active && work.showScript && !work.scriptFolded
-                    Layout.preferredWidth: work.scriptApplied
-                    Layout.fillHeight: true
+                    anchors.fill: parent
+                    // A pane wider than its column is cut, not drawn over the grip.
+                    clip: true
                     sourceComponent: scriptPane
                 }
-                KanteSplitHandle {
-                    id: scriptHandle
-                    objectName: "scriptHandle"
-                    visible: work.tier === Workspace.Tier.Wide && work.showScript
-                    Layout.fillHeight: true
-                    orientation: Qt.Horizontal
-                    accessibleName: work.texts.t("layout.splitScript")
-                    from: work.paneMin
-                    to: work._limit(work._shotTaken)
-                    value: work.scriptApplied
-                    defaultValue: work.paneDefault
-                    collapsible: true
-                    collapsed: work.scriptFolded
-                    onMoved: v => { work.scriptWidth = v; work.scriptFolded = false }
-                    onCollapseToggled: folded => work.scriptFolded = folded
-                }
+            }
+            KanteSplitHandle {
+                id: scriptHandle
+                objectName: "scriptHandle"
+                visible: scriptColumn.visible
+                x: scriptColumn.x + scriptColumn.width
+                y: scriptColumn.y
+                height: scriptColumn.height
+                orientation: Qt.Horizontal
+                accessibleName: work.texts.t("layout.splitScript")
+                from: work.paneMin
+                to: work._limit(work._shotTaken)
+                value: work.scriptApplied
+                defaultValue: work.paneDefault
+                collapsible: true
+                collapsed: work.scriptFolded
+                onMoved: v => work.scriptWidth = v
+                onCollapseToggled: folded => work.fold("script", folded)
+            }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumWidth: 0
-                    spacing: 0
+            // The shot column and its grip, at the right edge, below the layers button.
+            KanteEdgeGrip {
+                id: shotGrip
+                objectName: "shotGrip"
+                x: body.width - width
+                y: shotColumn.y
+                edge: Qt.RightEdge
+                iconSource: "camera-video"
+                title: work.texts.t("toggle.shot")
+                expanded: !work.shotFolded
+                expandText: work.texts.t("layout.gripOpen")
+                collapseText: work.texts.t("layout.gripFold")
+                onToggled: work.fold("shot", !work.shotFolded)
+            }
+            KanteFloatingCard {
+                id: shotColumn
+                objectName: "shotColumn"
+                visible: !work.shotFolded
+                x: shotGrip.x - width
+                y: plan.topBand
+                padding: 0
+                width: work.shotApplied
+                height: Math.max(0, body.height - y - body.colBottom)
 
-                    // Medium: the drawers' buttons; Narrow: the tabs.
-                    RowLayout {
-                        id: drawerButtons
-                        objectName: "drawerButtons"
-                        visible: work.tier === Workspace.Tier.Medium
-                        Layout.fillWidth: true
-                        Layout.margins: Kirigami.Units.smallSpacing
-                        spacing: Kirigami.Units.smallSpacing
-
-                        KanteToolButton {
-                            objectName: "scriptButton"
-                            text: work.leftName
-                            checkable: true
-                            checked: work.area === "script"
-                            onClicked: work.setArea("script", checked)
-                        }
-                        Item { Layout.fillWidth: true }
-                        KanteToolButton {
-                            objectName: "shotButton"
-                            text: work.texts.t("toggle.shot")
-                            checkable: true
-                            checked: work.area === "shot"
-                            onClicked: work.setArea("shot", checked)
-                        }
-                    }
-                    KanteTabBar {
-                        id: tabs
-                        objectName: "tabs"
-                        visible: work.tier === Workspace.Tier.Narrow
-                        Layout.fillWidth: true
-                        accessibleName: work.texts.t("layout.areas")
-                        model: [work.texts.t("layout.plan"), work.leftName, work.texts.t("toggle.shot")]
-                        currentIndex: work._tabs.indexOf(work.area)
-                        onActivated: index => work.area = work._tabs[index]
-                    }
-
-                    // The plan stays alive behind the other tabs: it keeps its view.
-                    PlanArea {
-                        id: plan
-                        objectName: "plan"
-                        visible: work.tier !== Workspace.Tier.Narrow || work.area === "plan"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumWidth: 0
-                        tool: work.tool
-                        cameraViews: work.cameraViews
-                        toolHint: work.toolHint
-                        onSelectToolRequested: work.selectToolRequested()
-                        onNewLocationRequested: (name, place) => work.newLocationRequested(name, place)
-                        texts: work.texts
-                        controller: work.controller
-                    }
-                    Loader {
-                        objectName: "tabScript"
-                        active: work.tier === Workspace.Tier.Narrow && work.area === "script"
-                        visible: active
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        sourceComponent: scriptPane
-                    }
-                    Loader {
-                        objectName: "tabShot"
-                        active: work.tier === Workspace.Tier.Narrow && work.area === "shot"
-                        visible: active
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        sourceComponent: shotPane
-                    }
-                }
-
-                KanteSplitHandle {
-                    id: shotHandle
-                    objectName: "shotHandle"
-                    visible: work.tier === Workspace.Tier.Wide && work.showShot
-                    Layout.fillHeight: true
-                    orientation: Qt.Horizontal
-                    inverted: true
-                    accessibleName: work.texts.t("layout.splitShot")
-                    from: work.paneMin
-                    to: work._limit(work._scriptTaken)
-                    value: work.shotApplied
-                    defaultValue: work.paneDefault
-                    collapsible: true
-                    collapsed: work.shotFolded
-                    onMoved: v => { work.shotWidth = v; work.shotFolded = false }
-                    onCollapseToggled: folded => work.shotFolded = folded
-                }
                 Loader {
                     objectName: "shotSlot"
-                    active: work.tier === Workspace.Tier.Wide
-                    visible: active && work.showShot && !work.shotFolded
-                    Layout.preferredWidth: work.shotApplied
-                    Layout.fillHeight: true
+                    anchors.fill: parent
+                    // A pane wider than its column is cut, not drawn over the grip.
+                    clip: true
                     sourceComponent: shotPane
                 }
             }
-
-            // Medium: drawers over the plan.
-            QQC2.Drawer {
-                id: scriptDrawer
-                objectName: "scriptDrawer"
-                parent: body
-                edge: Qt.LeftEdge
-                width: Math.min(work.paneDefault, body.width)
-                // Below the buttons' row, so the button that opened it stays in view.
-                y: drawerButtons.height + drawerButtons.Layout.margins * 2
-                height: body.height - y
-                modal: false
-                interactive: false
-                closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
-                visible: work.tier === Workspace.Tier.Medium && work.area === "script"
-                onClosed: if (work.area === "script") work.area = "plan"
-
-                KanteSheetSkin { popup: scriptDrawer; drawer: true }
-                contentItem: Loader {
-                    active: work.tier === Workspace.Tier.Medium
-                    sourceComponent: scriptPane
-                }
-            }
-            QQC2.Drawer {
-                id: shotDrawer
-                objectName: "shotDrawer"
-                parent: body
-                edge: Qt.RightEdge
-                width: Math.min(work.paneDefault, body.width)
-                // Below the buttons' row, so the button that opened it stays in view.
-                y: drawerButtons.height + drawerButtons.Layout.margins * 2
-                height: body.height - y
-                modal: false
-                interactive: false
-                closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
-                visible: work.tier === Workspace.Tier.Medium && work.area === "shot"
-                onClosed: if (work.area === "shot") work.area = "plan"
-
-                KanteSheetSkin { popup: shotDrawer; drawer: true }
-                contentItem: Loader {
-                    active: work.tier === Workspace.Tier.Medium
-                    sourceComponent: shotPane
-                }
+            KanteSplitHandle {
+                id: shotHandle
+                objectName: "shotHandle"
+                visible: shotColumn.visible
+                x: shotColumn.x - width
+                y: shotColumn.y
+                height: shotColumn.height
+                orientation: Qt.Horizontal
+                inverted: true
+                accessibleName: work.texts.t("layout.splitShot")
+                from: work.paneMin
+                to: work._limit(work._scriptTaken)
+                value: work.shotApplied
+                defaultValue: work.paneDefault
+                collapsible: true
+                collapsed: work.shotFolded
+                onMoved: v => work.shotWidth = v
+                onCollapseToggled: folded => work.fold("shot", folded)
             }
         }
 
@@ -441,6 +387,11 @@ Item {
         property real shotWidth: Kirigami.Units.gridUnit * 20
         property bool scriptFolded: false
         property bool shotFolded: false
+        // Medium and Narrow: the columns start as grips (D-50).
+        property bool scriptFoldedCompact: true
+        property bool shotFoldedCompact: true
+        // The plan's grid is drawn (D-48).
+        property bool gridShown: true
         property string leftTab: "text"
         // The shot list's view ("tiles", "table") and order ("cut", "shooting"), D-05.
         property string shotView: "tiles"
