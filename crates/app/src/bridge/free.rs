@@ -107,10 +107,10 @@ impl qobject::Controller {
                 changed = true;
             }
             CAMERA => {
-                let was = s.looks_through();
+                let was = (s.view(), s.looks_through());
                 s.look_through(picked.as_deref());
-                refused = !was && !s.looks_through();
-                changed = was != s.looks_through();
+                refused = !was.1 && !s.looks_through();
+                changed = was != (s.view(), s.looks_through());
             }
             _ => {}
         }
@@ -118,10 +118,13 @@ impl qobject::Controller {
         if s.cut() == Cut::Chest {
             on.push(CUT);
         }
-        if s.looks_through() {
+        // The plan shows no look, even while one is kept for the way back.
+        if s.view() == View::Free && s.looks_through() {
             on.push(CAMERA);
         }
         let on = QString::from(on.join(" ").as_str());
+        let free = s.view() == View::Free;
+        self.as_mut().set_view_free(free);
 
         if refused {
             let text = self.rust().language.text("view.throughRefused");

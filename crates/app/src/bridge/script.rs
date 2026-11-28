@@ -95,24 +95,32 @@ impl qobject::Controller {
         self.commit_project(Ok(ProjectEdit::RemoveLocation { id: id.to_string() }))
     }
 
+    /// The new character's id; empty when it was refused.
     pub(super) fn add_character(
-        self: Pin<&mut Self>,
+        mut self: Pin<&mut Self>,
         name: &QString,
         label: &QString,
         color: &QString,
         group: u32,
         size: &QString,
-    ) -> bool {
-        let edit = color_edit(color).and_then(|color| {
-            Ok(ProjectEdit::AddCharacter {
-                name: name.to_string(),
-                short: label.to_string(),
+    ) -> QString {
+        let input = color_edit(color)
+            .and_then(|color| Ok((color, manage::figure_size(&size.to_string())?)));
+        let (color, size_m) = match input {
+            Ok(input) => input,
+            Err(e) => return self.made(Some(Err(e))),
+        };
+        let result = self.as_mut().session().map(|s| {
+            s.add_character(
+                &name.to_string(),
+                &label.to_string(),
                 color,
-                group: manage::group_of(group),
-                size_m: manage::figure_size(&size.to_string())?,
-            })
+                manage::group_of(group),
+                size_m,
+            )
         });
-        self.commit_project(edit)
+
+        self.made(result)
     }
 
     pub(super) fn edit_character(

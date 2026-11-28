@@ -96,7 +96,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
   oder ein Hinweis, warum nicht (LH-62).
 - **Beleg:** P1 `shot-011` bis `shot-013`, `shot-040`
 - **Nachgeprüft:** ja (Eintrag wirkt im Grundriss nicht, ist aber nicht ausgegraut)
-- **Status:** offen
+- **Status:** behoben (#399)
 
 ### Q3-05 Lampenliste als Tabelle nicht auffindbar
 - **Art:** vorhanden, aber nicht auffindbar · **Stufe:** mittel
@@ -105,7 +105,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
   und Berichte. Erwartet: eine Lampenliste (LH-85).
 - **Beleg:** P4 Bericht, Aufgabe 4
 - **Nachgeprüft:** ja (Menü); die Lampen stehen als Blatt „Lampen“ in „Shotliste ODS/XLSX“
-- **Status:** offen
+- **Status:** behoben (#399)
 
 ### Q3-06 Neue Figur nicht auffindbar
 - **Art:** vorhanden, aber nicht auffindbar · **Stufe:** mittel
@@ -116,7 +116,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
 - **Beleg:** P1 `shot-014` bis `shot-020`
 - **Nachgeprüft:** im Code: Figuren entstehen in „Datei › Projekt › Figuren“ (wie Q2: Gruppe
   nur über Datei › Projekt)
-- **Status:** offen
+- **Status:** behoben (#399)
 
 ### Q3-07 „Neuer Shot“ legt den Shot schon beim Klick an
 - **Art:** unverständlich · **Stufe:** mittel
@@ -155,7 +155,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
 - **Gesehen:** „PDF gespeichert: /home/arian…“; der Ort der Datei ist nicht lesbar.
 - **Beleg:** P1 `shot-035`; P4 `shot-024`
 - **Nachgeprüft:** ja
-- **Status:** offen
+- **Status:** behoben (#399)
 
 ### Q3-11 „GRÖBE“
 - **Art:** kosmetisch · **Stufe:** niedrig

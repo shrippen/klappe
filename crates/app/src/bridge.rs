@@ -94,6 +94,9 @@ pub mod qobject {
         #[qproperty(QString, note_text, cxx_name = "noteText")]
         /// Last message for the status line, already translated.
         #[qproperty(QString, status)]
+        /// The file the last message says was written, whole (a tooltip for the status line
+        /// that elides its folder); empty when the message is about no file.
+        #[qproperty(QString, status_path, cxx_name = "statusPath")]
         /// What the last `importScript` made of the register, as JSON `{ scenes, created,
         /// pending, notInBook, stylesLost }`; empty before the first import.
         #[qproperty(QString, import_report, cxx_name = "importReport")]
@@ -1370,6 +1373,7 @@ pub mod qobject {
 
         /// `color` is a role name (`purple`, `blue` …); `group` is the head count of a group
         /// of extras, 0 for a single person; `size` the diameter as typed (LH-25), blank: standard.
+        /// Answers with the new character's id, empty when refused.
         #[qinvokable]
         #[cxx_name = "addCharacter"]
         fn add_character(
@@ -1379,7 +1383,7 @@ pub mod qobject {
             color: &QString,
             group: u32,
             size: &QString,
-        ) -> bool;
+        ) -> QString;
 
         #[qinvokable]
         #[cxx_name = "editCharacter"]

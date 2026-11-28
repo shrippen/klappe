@@ -81,6 +81,8 @@ impl Session {
 
     /// Switches between plan and 3D (key J). The first switch to 3D looks at the whole set.
     pub fn toggle_view(&mut self) {
+        // A switch by hand ends the way back a look from the plan kept.
+        self.through_from_plan = false;
         self.view = match self.view {
             View::Plan => View::Free,
             View::Free => View::Plan,
@@ -125,20 +127,27 @@ impl Session {
         }
     }
 
-    /// In 3D, looks through the camera of the selected shot, else through `fallback` (the
-    /// camera picked on the plan), or back to the orbit when it already does. The view follows
-    /// the playhead. Returns whether it looks through a camera now; a plan, no camera or one
-    /// without marks (it would see nothing) change nothing.
+    /// Looks through the camera of the selected shot, else through `fallback` (the camera
+    /// picked on the plan), else through the first camera with marks, or back to the orbit when it
+    /// already does. From the plan it switches to 3D first, and ending the look returns to
+    /// the plan. The view follows the playhead. Returns whether it looks through a camera
+    /// now; no camera or one without marks (it would see nothing) change nothing.
     pub fn look_through(&mut self, fallback: Option<&str>) -> bool {
-        if self.view != View::Free {
-            return false;
-        }
-        if self.through_camera().is_some() {
+        let from_plan = self.view == View::Plan;
+        if !from_plan && self.through_camera().is_some() {
             self.through = None;
+            if self.through_from_plan {
+                self.toggle_view();
+            }
+            self.through_from_plan = false;
             return false;
         }
 
-        let camera = self.shot_camera(fallback);
+        let first = self
+            .plan()
+            .and_then(|p| p.cameras.iter().find(|c| !c.marks.is_empty()))
+            .map(|c| c.id.clone());
+        let camera = self.shot_camera(fallback).or(first);
         let seen = camera
             .as_deref()
             .and_then(|id| self.plan()?.camera(id))
@@ -154,6 +163,10 @@ impl Session {
                 plan: p.id.clone(),
                 camera,
             });
+        if from_plan {
+            self.toggle_view();
+        }
+        self.through_from_plan = from_plan;
 
         true
     }
