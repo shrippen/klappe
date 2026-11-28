@@ -4,7 +4,9 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_services::{Layer, LinkKind, Lock, PlanEdit, ServiceError, Session, ShotField, Source};
+use klappe_services::{
+    Layer, LinkKind, Lock, PlanEdit, ServiceError, Session, ShotField, Source, TrackKind,
+};
 
 fn example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe")
@@ -720,5 +722,29 @@ fn a_link_kind_is_parsed_from_its_word() {
     for kind in [LinkKind::Mark, LinkKind::Shot] {
         let word = serde_json::to_value(kind).unwrap();
         assert_eq!(LinkKind::parse(word.as_str().unwrap()), Some(kind));
+    }
+}
+
+/// Q3-12: a shot over another one is on a lane of its own, so none is hidden (LH-61).
+#[test]
+fn overlapping_shots_have_a_lane_each_in_the_timeline() {
+    let mut s = open();
+    s.set_time(0.0);
+    s.add_shot(None).unwrap();
+
+    let lanes: Vec<_> = s
+        .tracks()
+        .into_iter()
+        .filter(|t| t.kind == TrackKind::Cut)
+        .collect();
+
+    let shown: usize = lanes.iter().map(|t| t.segments.len()).sum();
+    assert_eq!(shown, 6);
+    for lane in &lanes {
+        for (i, a) in lane.segments.iter().enumerate() {
+            for b in &lane.segments[i + 1..] {
+                assert!(a.to_s <= b.from_s || b.to_s <= a.from_s, "{lane:?}");
+            }
+        }
     }
 }

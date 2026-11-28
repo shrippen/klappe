@@ -142,7 +142,7 @@ Item {
 
     // The services' tracks in KanteTrackTimeline's shape.
     readonly property var tracks: source.map(tr => ({
-        name: tr.kind === "cut" ? line.texts.t("timeline.cut") : tr.name,
+        name: tr.kind === "cut" ? (tr.id === "cut" ? line.texts.t("timeline.cut") : "") : tr.name,
         label: tr.label,
         shown: tr.shown,
         locked: line.locks[line.layerOfKind[tr.kind]] === true,
