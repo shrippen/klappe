@@ -259,7 +259,7 @@ RowLayout {
         Layout.minimumWidth: implicitWidth
         Accessible.name: tools.texts.t("mode.name")
         model: tools.modes.map(id => tools.texts.t("mode." + id))
-        tooltips: tools.modes.map((id, i) => tools.texts.t("tool.tip", { name: tools.texts.t("mode." + id), key: tools.modeKeys[i] }))
+        tooltips: tools.modes.map((id, i) => tools.texts.t("mode.tip", { name: tools.texts.t("mode." + id), key: tools.modeKeys[i], holds: tools.texts.t("mode.holds." + id) }))
         onActivated: index => tools.mode = tools.modes[index]
     }
     Binding {

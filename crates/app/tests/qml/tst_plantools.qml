@@ -168,7 +168,10 @@ TestCase {
         const box = findChild(bar, "modeBox")
 
         compare(box.model, ["Set bauen", "Inszenieren", "Auflösen", "Zeichnen"])
-        compare(box.tooltips[2], "Auflösen (3)")
+        compare(box.tooltips[0], "Set bauen (1): Wände, Räume, Türen, Fenster, Objekte, Bilder")
+        compare(box.tooltips[1], "Inszenieren (2): Figuren, Wege, Marks")
+        compare(box.tooltips[2], "Auflösen (3): Kameras, Lampen")
+        compare(box.tooltips[3], "Zeichnen (4): Notizen, Linien, Pfeile, Rechtecke, Flächen")
         box.select(3)
 
         compare(bar.mode, "draw")
