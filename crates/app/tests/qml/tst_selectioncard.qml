@@ -126,6 +126,45 @@ TestCase {
         verify(card.y <= element.y && element.y <= card.y + card.height)
     }
 
+    // A lamp at (10, 6.5) with a 60 degree beam of 4 m: its symbol (a circle with the label)
+    // and its cone, which the card must not cover.
+    function lampPlan(facing) {
+        const reach = 4, half = Math.PI / 6, f = facing * Math.PI / 180
+        const points = [10, 6.5]
+        for (const a of [f - half, f - half / 2, f, f + half / 2, f + half]) {
+            points.push(10 + reach * Math.cos(a), 6.5 + reach * Math.sin(a))
+        }
+        return JSON.stringify({ width: 20, depth: 13, shapes: [
+            { kind: "polygon", points: points, radius: 0, width: 0, label: "yellow", stroke: "solid", fill: "tint",
+              text: "", key: "light:l1", selected: false },
+            { kind: "circle", points: [10, 6.5], radius: 0.15, width: 0, label: "orange", stroke: "solid",
+              fill: "solid", text: "L1", key: "light:l1", selected: false } ] })
+    }
+
+    // Q3-08: the card of a lamp stands away from its beam, whichever way the lamp faces.
+    function test_a_lamps_card_does_not_cover_its_beam() {
+        const area = drawn("select", wide)
+        const card = findChild(area, "selectionCard")
+
+        for (const facing of [0, 90, 180, 270]) {
+            fake.planJson = lampPlan(facing)
+            fake.selectedKey = ""
+            fake.selectedKey = "light:l1"
+            settled(card)
+            const cone = card.canvas.shapes[0]
+            let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+            for (let i = 0; i < cone.points.length; i += 2) {
+                const p = card.canvas.mapFromModel(cone.points[i], cone.points[i + 1])
+                left = Math.min(left, p.x); right = Math.max(right, p.x)
+                top = Math.min(top, p.y); bottom = Math.max(bottom, p.y)
+            }
+            const apart = card.x >= right || card.x + card.width <= left
+                || card.y >= bottom || card.y + card.height <= top
+            verify(apart, "facing " + facing + ": card " + card.x + "," + card.y + " " + card.width + "x" + card.height
+                   + " cone " + left + "," + top + " to " + right + "," + bottom)
+        }
+    }
+
     // LH-93: "add heights" opens the rest of the card and puts the keyboard in the height field.
     function test_the_height_field_takes_the_keyboard_when_a_height_is_asked_for() {
         const area = drawn("select", wide)

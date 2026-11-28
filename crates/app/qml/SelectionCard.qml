@@ -140,6 +140,37 @@ KantePopover {
                  mid: keep((top + bottom) / 2, c.height) }
     }
 
+    // A lamp's box with its beam: the card opens beside both, so it never covers the cone
+    // (Q3-08). Other elements keep their own box.
+    function reachOf(box, shapes) {
+        if (card.key.indexOf("light:") !== 0) {
+            return box
+        }
+        let left = box.left, right = box.right
+        for (const s of shapes) {
+            if (s.key === card.key && s.text === "") {
+                const b = card.boxOf(s)
+                left = Math.min(left, b.left)
+                right = Math.max(right, b.right)
+            }
+        }
+        return { left: left, right: right, mid: box.mid }
+    }
+
+    // Reaches differing by less than this many pixels count as equal.
+    readonly property real leanSlack: 2
+
+    // The side away from the beam: the opposite of where `reach` extends further than `body`;
+    // null when it extends as far both ways (a beam up or down) or not at all.
+    function leanOf(body, reach) {
+        const toRight = reach.right - body.right
+        const toLeft = body.left - reach.left
+        if (Math.abs(toRight - toLeft) < card.leanSlack) {
+            return null
+        }
+        return toRight > toLeft ? KantePopover.Side.Left : KantePopover.Side.Right
+    }
+
     // The element's box as the rectangle the card opens beside, its height only the middle.
     function rectOf(box) {
         return Qt.rect(box.left, box.mid, box.right - box.left, 0)
@@ -162,13 +193,13 @@ KantePopover {
         return card.holds(s) && !over.hovered
     }
 
-    // The side of the element for the card: the one it has, else right; then the other one;
+    // The side of the element for the card: the one away from its beam (`lean`), else the one it has, else right; then the other one;
     // a side where it fits and does not cover the pointer first. No room on either side: Auto,
     // the card covers the element inside the plan.
-    function sideFor(box) {
+    function sideFor(box, lean) {
         const right = KantePopover.Side.Right
         const left = KantePopover.Side.Left
-        const kept = card.visible && card.pointerSide === "right" ? left : right
+        const kept = lean || (card.visible && card.pointerSide === "right" ? left : right)
         const sides = [kept, kept === right ? left : right]
         const fits = side => card.slot(box, side).fits
         const free = sides.find(side => fits(side) && !card.covers(card.slot(box, side)))
@@ -209,8 +240,9 @@ KantePopover {
             card.close()
             return
         }
-        const box = card.boxOf(shape)
-        card.openAtRect(card.canvas, card.rectOf(box), card.canvas, card.sideFor(box))
+        const body = card.boxOf(shape)
+        const box = card.reachOf(body, card.canvas.shapes)
+        card.openAtRect(card.canvas, card.rectOf(box), card.canvas, card.sideFor(box, card.leanOf(body, box)))
     }
 
     HoverHandler { id: over }
