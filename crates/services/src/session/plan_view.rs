@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use klappe_model::{Location, Project, Scene};
-use klappe_stellprobe::{add_sun, handles, render, set_at, DisplayList, Role, Source};
+use klappe_stellprobe::{add_sun, handles, render_in, set_at, Detail, DisplayList, Role, Source};
 use klappe_store::ImageStamp;
 
 use super::fade::{fades_of, Fade};
@@ -30,6 +30,8 @@ pub(super) struct PlanView {
     hidden_layers: HashSet<Layer>,
     hidden_tracks: HashSet<String>,
     faded_layers: HashMap<Layer, Fade>,
+    /// What the window's list draws (`list` is asked for it, a printout asks for everything).
+    detail: Detail,
     sizes: Sizes,
     /// Pixel size of the image files read so far: every redraw asks, the file header is read
     /// once. `bilder/` is the user's, so a file may change under its name: an entry counts
@@ -44,6 +46,7 @@ impl PlanView {
             hidden_layers: HashSet::new(),
             hidden_tracks: HashSet::new(),
             faded_layers: HashMap::new(),
+            detail: Detail::PRINT,
             sizes: Sizes::Checked,
             image_px: RefCell::new(HashMap::new()),
         }
@@ -57,6 +60,14 @@ impl PlanView {
             image_px: RefCell::new(HashMap::new()),
             ..self.clone()
         }
+    }
+
+    pub(super) fn set_detail(&mut self, detail: Detail) {
+        self.detail = detail;
+    }
+
+    pub(super) fn detail(&self) -> Detail {
+        self.detail
     }
 
     pub(super) fn set_layer(&mut self, layer: Layer, visibility: Visibility) {
@@ -94,7 +105,7 @@ impl PlanView {
 
     /// The plan `plan` of scene `scene` of `project` (images read from `dir`) at `t_s`, without
     /// hidden layers and tracks, with the grips on the bends of the way `selected` belongs to
-    /// (LH-21).
+    /// (LH-21), drawn as `detail` says.
     pub(super) fn list(
         &self,
         dir: &Path,
@@ -102,6 +113,7 @@ impl PlanView {
         (scene, plan): (usize, usize),
         t_s: f64,
         selected: Option<&Source>,
+        detail: Detail,
     ) -> DisplayList {
         let scene = project.scenes.get(scene);
         let Some((scene, plan)) = scene.and_then(|s| Some((s, s.plans.get(plan)?))) else {
@@ -111,9 +123,14 @@ impl PlanView {
             return DisplayList::default();
         };
 
-        let mut list = render(project, &location.set, plan, t_s, &|file| {
-            self.image_size(dir, file)
-        });
+        let mut list = render_in(
+            project,
+            &location.set,
+            plan,
+            t_s,
+            &|file| self.image_size(dir, file),
+            detail,
+        );
         sun_on(&mut list, location, scene);
         if let Some(selected) = selected {
             let set = set_at(&location.set, plan, t_s);

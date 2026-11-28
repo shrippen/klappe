@@ -69,10 +69,22 @@ pub struct ShotRow {
     pub axis_against: String,
     /// The camera setup (1-based): same camera, place and lens (LH-72).
     pub setup: usize,
+    /// The rig that carries the camera over a changed place in the shot, e.g. `crane`; empty
+    /// when the camera stays (D-49).
+    pub rig: String,
+    /// The figures in the camera's frame at the start of the shot (D-49).
+    pub figures: Vec<ShotFigure>,
     /// Id of the shot this one is shot together with, chosen by hand (LH-77); empty is computed.
     pub setup_of: String,
     /// `setup_of` names no usable shot (gone, or assigned by hand itself): computed instead.
     pub setup_lost: bool,
+}
+
+/// A figure in a shot's frame: its name and its colour as a Kante label name.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ShotFigure {
+    pub name: String,
+    pub color: String,
 }
 
 /// A setup a shot can be assigned to (`Session::setup_options`, LH-77); `first_id` is what the
@@ -311,6 +323,8 @@ pub struct SceneRow {
     pub own_location: bool,
     /// The scripted location its heading names; empty when it names none known.
     pub place: String,
+    /// The first synopsis (`= text`) the book has under the scene's heading; empty for none.
+    pub synopsis: String,
     /// When it is shot (LH-52); `sunDate`, `sunTime` and `sunOffset` in the JSON.
     #[serde(flatten)]
     pub sun: SunTexts,

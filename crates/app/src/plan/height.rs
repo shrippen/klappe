@@ -1,4 +1,4 @@
-//! The caption of a set object's height on the plan (LH-93).
+//! The caption of a set object's height on the plan (LH-93), and of a wall's length (D-48).
 
 use klappe_services::{look, Item, Language, Shape};
 use serde_json::{json, Value};
@@ -116,5 +116,38 @@ mod tests {
         assert_eq!(v["shapes"][1]["label"], "warning");
         assert_eq!(v["shapes"][1]["key"], "");
         assert_eq!(v["shapes"][1]["radius"], 0.0);
+    }
+
+    /// D-48: a wall's length is a muted caption in the language's number format ("6,61 m").
+    #[test]
+    fn a_wall_length_is_a_caption_in_the_languages_format() {
+        let mut item = caption(None);
+        item.role = Role::WallLength { cm: 661 };
+        let list = DisplayList {
+            lamps: Vec::new(),
+            items: vec![item],
+            width_m: 20.0,
+            depth_m: 13.0,
+        };
+        let texts = HeightTexts {
+            decimal: ",".into(),
+            unit: "m".into(),
+            missing: "Höhe ?".into(),
+        };
+
+        let json = shapes_json(
+            Faded::full(&list),
+            Path::new("/p"),
+            &|_| false,
+            &[],
+            None,
+            None,
+            &texts,
+        );
+        let v: Value = serde_json::from_str(&json).unwrap_or_default();
+
+        assert_eq!(v["shapes"][0]["text"], "6,61 m");
+        assert_eq!(v["shapes"][0]["label"], "muted");
+        assert_eq!(v["shapes"][0]["key"], "");
     }
 }

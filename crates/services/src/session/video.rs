@@ -17,6 +17,7 @@ use klappe_export::{
     video_program_found, Frame, Page, Texts, Theme, VideoSpec, VideoWriter, FFMPEG,
 };
 use klappe_model::{PaperSetup, Project};
+use klappe_stellprobe::Detail;
 
 use super::export::read_images;
 use super::plan_view::PlanView;
@@ -54,7 +55,9 @@ impl VideoJob {
     pub fn frame(&mut self, i: usize) -> Result<Frame, ServiceError> {
         let t_s = i as f64 / f64::from(self.fps);
         let at = (self.scene, self.plan);
-        let list = self.view.list(&self.dir, &self.project, at, t_s, None);
+        let list = self
+            .view
+            .list(&self.dir, &self.project, at, t_s, None, Detail::PRINT);
 
         // The images of the list are read once; a later frame may name another.
         read_images(&self.dir, &list, &mut self.page.images)?;

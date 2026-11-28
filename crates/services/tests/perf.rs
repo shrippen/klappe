@@ -11,7 +11,7 @@ use klappe_model::{
     FigureTrack, Fill, FloorPlan, Light, LightKind, Location, Mark, Place, Pose, Project, Rig,
     Scene, Sensor, SetObject, SetPlan, Shot, ShotSize, Wall,
 };
-use klappe_services::{Angle, Looping, Movement, PlanEdit, Point, Session, Source};
+use klappe_services::{Angle, Looping, Movement, PlanEdit, PlanMode, Point, Session, Source};
 
 const FIGURES: usize = 50;
 const MARKS_PER_FIGURE: usize = 4;
@@ -343,6 +343,8 @@ fn edit_and_undo(s: &mut Session) {
 #[ignore = "timing, run by `make perf` in release"]
 fn a_large_plan_stays_fluid() {
     let mut s = big_session("perf-large");
+    // The window's drawing: wall lengths, shot tags and camera marks too (D-48).
+    s.set_mode(PlanMode::Build);
     s.set_time(7.0);
     let items = s.display_list().items.len();
     println!("perf plan: {items} display items");

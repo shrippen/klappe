@@ -247,7 +247,7 @@ impl Session {
         texts: Texts,
     ) -> Result<(DisplayList, Page), ServiceError> {
         let mut page = Page::new(paper.size, paper.orientation, self.plan_title(), texts);
-        let list = self.display_list();
+        let list = self.print_list();
         page.fade = self.item_fades(&list);
         read_images(&self.dir, &list, &mut page.images)?;
 

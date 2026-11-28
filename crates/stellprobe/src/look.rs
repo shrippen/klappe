@@ -68,11 +68,13 @@ pub fn look(role: Role) -> Look {
             on_paper: Area::Tint,
             ..plain(Hue::Color(c), Dash::Solid, Area::None)
         },
-        // The image takes no colour; the canvas draws it as it is. A height caption is muted
-        // ink; the surface turns a missing one into a warning.
-        Role::Background | Role::Picture | Role::Height { .. } => {
-            plain(Hue::Muted, Dash::Solid, Area::None)
-        }
+        // The image takes no colour; the canvas draws it as it is.
+        Role::Background
+        | Role::Picture
+        | Role::ShotTag
+        | Role::CameraMark
+        | Role::Height { .. }
+        | Role::WallLength { .. } => quiet_look(role),
         Role::Wall | Role::Door | Role::Window | Role::North => {
             plain(Hue::Text, Dash::Solid, Area::None)
         }
@@ -95,6 +97,16 @@ pub fn look(role: Role) -> Look {
         Role::Camera | Role::CameraHandle => plain(YELLOW, Dash::Solid, Area::Solid),
         // The ground colour stands out from every figure colour (the text colour did not).
         Role::GroupDot => plain(Hue::Ground, Dash::Solid, Area::Solid),
+    }
+}
+
+/// What stays in the background: the image and a height caption (the surface turns a missing
+/// one into a warning) or a wall's length are muted ink, a camera's shots and marks yellow like
+/// the camera.
+fn quiet_look(role: Role) -> Look {
+    match role {
+        Role::ShotTag | Role::CameraMark => plain(YELLOW, Dash::Solid, Area::None),
+        _ => plain(Hue::Muted, Dash::Solid, Area::None),
     }
 }
 
@@ -168,6 +180,9 @@ mod tests {
             Role::Handle,
             Role::Figure(red),
             Role::GroupDot,
+            Role::ShotTag,
+            Role::CameraMark,
+            Role::WallLength { cm: 661 },
         ];
 
         for role in roles {

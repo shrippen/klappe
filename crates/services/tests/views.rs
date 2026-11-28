@@ -67,6 +67,7 @@ fn the_overview_lists_scenes_locations_and_plans() {
             location_name: s.project().locations[0].name.clone(),
             own_location: false,
             place: "SÄNGERSAAL".into(),
+            synopsis: String::new(),
             sun: SunTexts::default(),
         }
     );
@@ -289,4 +290,46 @@ fn a_scene_keeps_its_own_length_until_the_next_layout() {
     let moved = s.overview().scenes[0].clone();
     assert_eq!(moved.line, Some(0));
     assert_eq!(moved.length, scene.length);
+}
+
+/// A synopsis under the heading is the scene's; a scene without one has an empty text (D-49).
+#[test]
+fn a_scene_row_has_the_synopsis_under_its_heading() {
+    let mut s = open();
+    let text = s.script_text().replacen(
+        "#12#\n",
+        "#12#\n\n= Elisabeth kommt an.\n= Zweite Zeile.\n",
+        1,
+    );
+
+    s.set_script_text(&text);
+
+    let o = s.overview();
+    assert_eq!(o.scenes[0].synopsis, "Elisabeth kommt an.");
+}
+
+/// A shot lists the figures in its camera's frame at its start, with their colour role (D-49).
+#[test]
+fn a_shot_row_lists_the_figures_in_frame() {
+    let rows = open().shots();
+
+    let names = |number: &str| -> Vec<String> {
+        let row = rows.iter().find(|r| r.number == number).unwrap();
+        row.figures.iter().map(|f| f.name.clone()).collect()
+    };
+    assert!(names("12.1").is_empty());
+    assert_eq!(names("12.2"), ["Elisabeth"]);
+    assert_eq!(names("12.5"), ["Elisabeth", "Burgvogt"]);
+    assert_eq!(rows[1].figures[0].color, "purple");
+}
+
+/// A synopsis under a following section belongs to the section, not to the scene before it.
+#[test]
+fn a_section_synopsis_is_not_the_scenes() {
+    let mut s = open();
+    let text = format!("{}\n\n# Akt II\n\n= Der Wendepunkt.\n", s.script_text());
+
+    s.set_script_text(&text);
+
+    assert_eq!(s.overview().scenes[0].synopsis, "");
 }

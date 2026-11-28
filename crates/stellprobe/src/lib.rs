@@ -32,6 +32,7 @@ mod picture;
 mod prop;
 mod rig;
 mod scene;
+mod seen;
 mod setup;
 mod sun;
 mod triangulate;
@@ -41,8 +42,8 @@ pub use card::NOTE_TEXT_M;
 pub use daylight::add_sun;
 pub use display::{
     drawing_edge_places, drawing_handle_places, handles, image_grip_place, label_point,
-    object_grip_place, render, Bend, DisplayList, Item, LightGrip, ObjectGrip, OpeningEnd, Role,
-    Shape, Source, FIGURE_RADIUS_M,
+    object_grip_place, render, render_in, Aids, Bend, Cones, Detail, DisplayList, Item, Lengths,
+    LightGrip, ObjectGrip, OpeningEnd, Role, Shape, Source, FIGURE_RADIUS_M,
 };
 pub use eye::{Eye, Orbit};
 pub use forms::Forms;
@@ -55,7 +56,7 @@ pub use motion::{
     aim_at, bend_follow, bend_grips, camera_at, figure_at, figure_opacity_at, walked_ways,
     way_length_m, Placement,
 };
-pub use movement::movement_in;
+pub use movement::{movement_in, rig_in};
 pub use optics::{frustum, horizontal_fov_deg, lens_at, shot_lens, ShotLens};
 pub use picture::{
     floor_at, grab_at, level_at, lift_at, picture, source_at, vector_view, Picture, PictureLabel,
@@ -63,6 +64,7 @@ pub use picture::{
 };
 pub use prop::{object_at, set_at};
 pub use scene::{Cut, SceneRole};
+pub use seen::seen_at_start;
 pub use setup::{
     is_setup_model, ordered_shots, setup_choices, setup_target, shot_setups, SetupChoice,
     ShotOrder, SETUP_TOLERANCE_M,

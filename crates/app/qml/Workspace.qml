@@ -215,6 +215,7 @@ Item {
             texts: work.texts
             controller: work.controller
             shot: work.shot
+            scene: work.sceneOnView
             view: work.shotView
             order: work.shotOrder
             descriptionOpen: work.shotDescription

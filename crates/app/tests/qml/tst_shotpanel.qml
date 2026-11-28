@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Kante
 import "../../qml"
 
 // ShotPanel: what leaving or editing a field sends to the controller (review gui-r1).
@@ -411,8 +412,8 @@ TestCase {
     function test_version_and_renumber_send_their_calls() {
         const panel = make(null)
 
-        field(panel, "versionShotButton").clicked()
-        field(panel, "renumberShotsButton").clicked()
+        field(panel, "versionShotButton").triggered()
+        field(panel, "renumberShotsButton").triggered()
 
         compare(fake.shotCalls, [["version", "s12-3"], ["renumber"]])
     }
@@ -550,5 +551,45 @@ TestCase {
         verify(field(panel, "shotImageRemove").enabled)
         field(panel, "shotImageRemove").clicked()
         compare(fake.imageCalls, [["s12-3", ""]])
+    }
+
+    // D-49: the fields first, the picture smaller below them.
+    function test_the_fields_come_before_the_picture() {
+        const panel = make(null)
+        const at = name => field(panel, name).mapToItem(panel, 0, 0).y
+
+        verify(at("numberField") < at("cameraBox") + 1)
+        verify(at("lensField") < at("cameraView"))
+        verify(at("followBox") < at("cameraView"))
+        verify(at("cameraView") < at("shotImage"))
+    }
+
+    // No scrolling for the first fields in a panel of the height of a 900 px window's shot area.
+    function test_the_first_fields_are_in_view() {
+        const panel = make(null)
+        const number = field(panel, "numberField")
+        const bottom = number.mapToItem(panel, 0, number.height).y
+
+        verify(bottom < panel.height, "number field ends at " + bottom + " of " + panel.height)
+        // The picture's height is limited, so it does not push the other fields away.
+        verify(field(panel, "cameraView").height <= panel.height / 3)
+    }
+
+    // A narrow column: no field is wider than the details card (the picture's buttons wrap).
+    function test_no_field_sticks_out_of_a_narrow_card() {
+        const was = KanteStyle.kind
+        KanteStyle.kind = KanteStyle.Kind.Kante
+        const panel = createTemporaryObject(panelComponent, tc, { width: 360, shot: Object.assign(row(null), { movement_hint: "" }) })
+        waitForRendering(panel)
+        wait(50)
+        const card = field(panel, "shotDetailsCard")
+        const right = card.mapToItem(panel, card.width, 0).x
+        const sticking = ["numberField", "cameraBox", "lensField", "followBox", "shotImagePick", "shotImageRemove"].filter(name => {
+            const item = field(panel, name)
+            return item.mapToItem(panel, item.width, 0).x > right + 0.5
+        })
+
+        KanteStyle.kind = was
+        compare(sticking, [])
     }
 }

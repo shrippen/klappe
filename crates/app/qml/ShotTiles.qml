@@ -27,69 +27,12 @@ Item {
 
     signal picked(string id)
 
-    readonly property bool canPaint: controller !== null && typeof controller.shotImage === "function"
-    readonly property string paletteJson: colors.json
-    readonly property int interval: 120
-    // Counts the changes; a tile is out of date when it shows an earlier round.
-    property int round: 0
-    // Counts the views made, to tell which tile was painted longest ago.
-    property int made: 0
-
-    // One tick: the view of the tile on screen that is out of date and was painted longest
-    // ago, then the next tick while another is out of date. A view costs a few milliseconds
-    // (`make perf`), so ten tiles do not stall one frame (NF-05).
-    function step() {
-        if (!canPaint || !visible) {
-            return
-        }
-        let next = null
-        let stale = 0
-        for (let i = 0; i < items.count; i++) {
-            const item = items.itemAt(i)
-            if (!item || !item.stale) {
-                continue
-            }
-            stale++
-            if (next === null || item.paintedAt < next.paintedAt) {
-                next = item
-            }
-        }
-        if (next !== null) {
-            next.paint()
-        }
-        if (stale > 1) {
-            pause.restart()
-        }
-    }
-
-    // A change repaints the tiles on screen with the next tick, however many changes come before.
-    function kick() {
-        if (!pause.running) {
-            pause.start()
-        }
-    }
-
-    function refresh() {
-        round++
-        kick()
-    }
-
-    onPaletteJsonChanged: refresh()
-    onVisibleChanged: kick()
-
-    Timer {
-        id: pause
-        interval: tiles.interval
-        onTriggered: tiles.step()
-    }
-
-    ViewPalette { id: colors }
-
-    Connections {
-        target: tiles.canPaint ? tiles.controller : null
-        function onEditRevisionChanged() {
-            tiles.refresh()
-        }
+    // The views are made one per tick (NF-05).
+    readonly property int interval: viewTicker.interval
+    ViewTicker {
+        id: viewTicker
+        controller: tiles.controller
+        shown: tiles.visible
     }
 
     readonly property real tileMin: KanteStyle.unit(168)
@@ -132,32 +75,11 @@ Item {
 
                     // The camera view over the placeholder (it paints nothing for a camera
                     // without marks), until a storyboard picture takes the stage.
-                    readonly property bool wantsView: tiles.canPaint && tiles.visible && !modelData.image_url
+                    readonly property bool wantsView: viewTicker.canPaint && tiles.visible && !modelData.image_url
 
-                    readonly property int px: Math.max(1, Math.round(width * Screen.devicePixelRatio))
                     // On screen: its rows meet the part of the list the scroll view shows.
                     readonly property real scrolled: scroll.contentItem.contentY
                     readonly property bool inView: y + height > scrolled && y < scrolled + scroll.height
-                    property int shownRound: -1
-                    property int shownPx: 0
-                    property int paintedAt: 0
-                    readonly property bool stale: wantsView && inView && width > 0
-                                                  && surface.item !== null
-                                                  && (shownRound !== tiles.round || shownPx !== px)
-
-                    function paint() {
-                        if (!stale) {
-                            return
-                        }
-                        surface.item.show(tiles.controller.shotImage(modelData.id, px, tiles.paletteJson))
-                        shownRound = tiles.round
-                        shownPx = px
-                        paintedAt = ++tiles.made
-                    }
-
-                    // A tile that comes into view, grows or shows the view again gets its
-                    // picture with the next tick.
-                    onStaleChanged: if (stale) { tiles.kick() }
 
                     Loader {
                         id: surface
@@ -165,8 +87,17 @@ Item {
                         anchors.fill: parent
                         active: tile.wantsView
                         source: tiles.surfaceSource
-                        // A new surface is empty, whatever the tile showed before.
-                        onLoaded: tile.shownRound = -1
+                        onLoaded: picture.reset()
+                    }
+
+                    ViewPicture {
+                        id: picture
+                        ticker: viewTicker
+                        surface: surface
+                        shotId: tile.modelData.id
+                        wants: tile.wantsView
+                        inView: tile.inView
+                        width: tile.width
                     }
 
                     Row {
