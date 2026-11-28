@@ -37,8 +37,10 @@ TestCase {
             zoom: 87
             property var asked: []
             property var shown: []
+            property var lengths: []
             onZoomRequested: how => asked.push(how)
             onGridToggled: on => shown.push(on)
+            onLengthsToggled: on => lengths.push(on)
         }
     }
 
@@ -127,5 +129,26 @@ TestCase {
         button.toggled()
 
         compare(fake.snaps, [false])
+    }
+
+    // D-48: outside the build mode the wall lengths are a switch, off at first; building shows them
+    // always, so the switch stands on and cannot be turned off.
+    function test_the_measures_switch_follows_the_mode() {
+        const c = createTemporaryObject(controlsComponent, tc)
+        const toggle = findChild(c, "lengthsToggle")
+
+        verify(!toggle.checked)
+        verify(toggle.enabled)
+        toggle.toggle()
+        toggle.toggled()
+        compare(c.lengths, [true])
+
+        c.lengthsShown = true
+        verify(toggle.checked)
+
+        c.lengthsShown = false
+        c.lengthsLocked = true
+        verify(toggle.checked, "building shows them always")
+        verify(!toggle.enabled)
     }
 }

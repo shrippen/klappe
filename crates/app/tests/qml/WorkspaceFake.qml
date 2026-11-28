@@ -55,6 +55,7 @@ QtObject {
     function clearSelection() {}
     function setDrawStyle() { return true }
     function setSnapping(on) { calls.push(["snap", on]) }
+    function setLengths(on) { calls.push(["lengths", on]) }
     function setGrid(name) { calls.push(["grid", name]) }
     function selectShot(id) { calls.push(["shot", id]) }
     function showLink(kind, target, index) { calls.push(["link", kind, target, index]); return true }

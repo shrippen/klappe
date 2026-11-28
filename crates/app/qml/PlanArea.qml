@@ -48,6 +48,11 @@ Item {
     /// The grid is drawn (D-48); the window keeps it. Snapping goes on either way.
     property bool gridShown: true
     signal gridToggled(bool shown)
+    /// Wall lengths outside the build mode (D-48); the window keeps it. `lengthsLocked`: the
+    /// build mode, which shows them always.
+    property bool lengthsShown: false
+    property bool lengthsLocked: false
+    signal lengthsToggled(bool shown)
     /// What the floating columns leave free at the top right (the layers button) and along the
     /// bottom (the scale bar and the zoom cluster), in px: the window keeps them clear.
     readonly property real topBand: layers.implicitHeight + 2 * Kirigami.Units.largeSpacing
@@ -249,6 +254,9 @@ Item {
         gridShown: area.gridShown
         onZoomRequested: how => area.zoomBy(how)
         onGridToggled: shown => area.gridToggled(shown)
+        lengthsShown: area.lengthsShown
+        lengthsLocked: area.lengthsLocked
+        onLengthsToggled: shown => area.lengthsToggled(shown)
     }
 
     // Locked layers at the top edge (D-50): a click opens the layers' list.

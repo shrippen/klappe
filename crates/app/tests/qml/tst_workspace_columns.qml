@@ -488,4 +488,27 @@ TestCase {
             apart({ name: "layersButton", x: at.x, y: at.y, w: button.width, h: button.height }, box(work, "shotGrip"))
         }
     }
+
+    // D-48: the measures switch goes to the controller, which draws the lengths; building locks it on.
+    function test_the_measures_switch_tells_the_controller() {
+        withPlan()
+        const work = make(1600)
+        work.mode = "stage"
+        work.lengthsShown = false
+        fake.calls = []
+        const toggle = part(work, "lengthsToggle")
+        verify(toggle.enabled && !toggle.checked)
+
+        mouseClick(toggle)
+
+        compare(work.lengthsShown, true)
+        compare(fake.calls, [["lengths", true]])
+
+        work.mode = "build"
+        verify(!part(work, "lengthsToggle").enabled)
+        verify(part(work, "lengthsToggle").checked)
+        work.mode = "stage"
+        work.lengthsShown = false
+        fake.planJson = ""
+    }
 }

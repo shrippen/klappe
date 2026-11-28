@@ -22,6 +22,10 @@ Item {
     property real zoom: 1
     /// The grid is drawn (set by the window, which keeps it).
     property bool gridShown: true
+    /// Wall lengths are shown outside the build mode (set by the window, which keeps it), and
+    /// the build mode shows them always: then the switch is on and cannot be turned off.
+    property bool lengthsShown: false
+    property bool lengthsLocked: false
     /// What 100 % is, in pixels per metre.
     readonly property real basePxPerM: KanteStyle.unit(40)
     readonly property real margin: Kirigami.Units.largeSpacing
@@ -31,6 +35,7 @@ Item {
 
     signal zoomRequested(string how)
     signal gridToggled(bool shown)
+    signal lengthsToggled(bool shown)
 
     KanteScaleBar {
         id: scale
@@ -112,6 +117,20 @@ Item {
                 QQC2.ToolTip.text: controls.texts.t("tool.gridTip")
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            }
+            KanteToolButton {
+                objectName: "lengthsToggle"
+                text: controls.texts.t("plan.lengthsToggle")
+                icon.name: "measure"
+                checkable: true
+                checked: controls.lengthsLocked || controls.lengthsShown
+                enabled: !controls.lengthsLocked
+                fillChecked: false
+                Accessible.name: text
+                QQC2.ToolTip.text: controls.texts.t("plan.lengthsToggleTip")
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                onToggled: controls.lengthsToggled(checked)
             }
             KanteToolButton {
                 objectName: "snapButton"

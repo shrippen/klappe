@@ -56,6 +56,8 @@ Item {
     signal screenplayRequested()
     /// The tool bar's tool.
     property string tool: "select"
+    /// The working mode (D-01): "build" shows the wall lengths always (D-48).
+    property string mode: "build"
     /// What the tool's next click does (PlanTools `hint`).
     property string toolHint: ""
     /// The plan asks for the select tool (Escape).
@@ -103,6 +105,8 @@ Item {
     property alias allTracks: store.allTracks
     /// The plan's grid is drawn (D-48), remembered.
     property alias gridShown: store.gridShown
+    /// The wall lengths outside the build mode (D-48), remembered; the controller draws them.
+    property alias lengthsShown: store.lengthsShown
 
     /// The selected object's card takes the height (LH-93).
     function focusHeight() {
@@ -245,6 +249,9 @@ Item {
                 toolHint: work.toolHint
                 gridShown: work.gridShown
                 onGridToggled: shown => work.gridShown = shown
+                lengthsShown: work.lengthsShown
+                lengthsLocked: work.mode === "build"
+                onLengthsToggled: shown => work.lengthsShown = shown
                 onSelectToolRequested: work.selectToolRequested()
                 onNewLocationRequested: (name, place) => work.newLocationRequested(name, place)
                 texts: work.texts
@@ -380,6 +387,10 @@ Item {
         }
     }
 
+    // The controller draws the lengths; it keeps the choice over projects, the settings over restarts.
+    onLengthsShownChanged: controller.setLengths(lengthsShown)
+    Component.onCompleted: controller.setLengths(lengthsShown)
+
     // The widths and folds the handles set stay over a restart, like the working mode.
     Settings {
         id: store
@@ -393,6 +404,7 @@ Item {
         property bool shotFoldedCompact: true
         // The plan's grid is drawn (D-48).
         property bool gridShown: true
+        property bool lengthsShown: false
         property string leftTab: "text"
         // The shot list's view ("tiles", "table") and order ("cut", "shooting"), D-05.
         property string shotView: "tiles"

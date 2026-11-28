@@ -251,6 +251,7 @@ Kirigami.ApplicationWindow {
                         texts: texts
                         controller: ctl
                         tool: planTools.tool
+                        mode: planTools.mode
                         toolHint: planTools.hint
                         onSelectToolRequested: planTools.tool = "select"
                         shot: root.selected
