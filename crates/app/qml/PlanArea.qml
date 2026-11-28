@@ -45,6 +45,13 @@ Item {
     /// What the canvas draws: the chosen grid, or 1 m while that is too fine for the zoom (it
     /// would not show at all, and an overview of a large set would have no grid).
     readonly property real drawnGridM: gridStepM * canvas.zoom >= KanteStyle.unit(minGridGapUnits) ? gridStepM : 1
+    /// The grid is drawn (D-48); the window keeps it. Snapping goes on either way.
+    property bool gridShown: true
+    signal gridToggled(bool shown)
+    /// What the floating columns leave free at the top right (the layers button) and along the
+    /// bottom (the scale bar and the zoom cluster), in px: the window keeps them clear.
+    readonly property real topBand: layers.implicitHeight + 2 * Kirigami.Units.largeSpacing
+    readonly property real bottomBand: controls.band
     /// Smallest gap between grid lines on screen, as `KanteShapeCanvas` hides closer ones.
     readonly property int minGridGapUnits: 6
     property string tipKey: ""
@@ -91,7 +98,7 @@ Item {
         visible: area.plan !== null && !area.free && area.planless === null
         contentWidth: area.plan ? area.plan.width : 1
         contentHeight: area.plan ? area.plan.depth : 1
-        gridStep: area.drawnGridM
+        gridStep: area.gridShown ? area.drawnGridM : 0
         shapes: area.plan ? area.plan.shapes : []
         accessibleName: area.texts.t("app.module")
         // A left drag always edits: the select tool moves what it grabbed, or on empty ground
@@ -228,7 +235,33 @@ Item {
         }
     }
 
+    // The scale bar and the zoom cluster (D-48); the 3D view has its own zoom.
+    PlanControls {
+        id: controls
+        objectName: "planControls"
+        anchors.fill: parent
+        visible: canvas.visible
+        texts: area.texts
+        controller: area.controller
+        zoom: canvas.zoom
+        gridShown: area.gridShown
+        onZoomRequested: how => area.zoomBy(how)
+        onGridToggled: shown => area.gridToggled(shown)
+    }
+
+    // Locked layers at the top edge (D-50): a click opens the layers' list.
+    PlanLocks {
+        objectName: "planLocks"
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.topMargin: Kirigami.Units.largeSpacing
+        texts: area.texts
+        controller: area.controller
+        onClicked: layers.open()
+    }
+
     LayerPopover {
+        id: layers
         objectName: "layerPopover"
         anchors.top: parent.top
         anchors.right: parent.right
@@ -309,6 +342,7 @@ Item {
         // The cards of the tools lie at the bottom, in the middle, and the 3D view's label at
         // the left: the hint stands above them.
         anchors.bottomMargin: Kirigami.Units.largeSpacing + freeView.cardsLift + (area.free ? freeView.throughHeight : 0)
+            + (controls.visible ? controls.band - Kirigami.Units.largeSpacing : 0)
         readonly property real cardsHeight: Math.max(lengthCard.visible ? lengthCard.height : 0,
                                                      noteCard.visible ? noteCard.height : 0,
                                                      measureCard.visible ? measureCard.height : 0)

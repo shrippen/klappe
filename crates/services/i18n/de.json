@@ -1585,5 +1585,11 @@
  "version.dateFormat": "dd.MM.yyyy",
  "version.conflict": "Nichts gesperrt: Dateien des Projekts wurden außerhalb geändert. Erst die Frage dazu beantworten.",
  "cli.figureRenamed": "„{from}“ heißt jetzt „{to}“ (Figurenzeilen geändert: {count})",
- "cli.renameConflict": "Das Drehbuch oder das Register wurde außerhalb geändert; nichts umbenannt"
+ "cli.renameConflict": "Das Drehbuch oder das Register wurde außerhalb geändert; nichts umbenannt",
+ "layout.gripOpen": "Spalte einblenden",
+ "layout.gripFold": "Spalte ausblenden",
+ "plan.zoomValue": "{percent} %",
+ "plan.gridToggle": "Raster",
+ "plan.gridToggleTip": "Raster zeigen oder verbergen",
+ "layer.lockedBadge": "{layer} gesperrt"
 }

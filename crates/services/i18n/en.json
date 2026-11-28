@@ -1585,5 +1585,11 @@
  "version.dateFormat": "MM/dd/yyyy",
  "version.conflict": "Nothing locked: files of the project changed outside. Answer the question about it first.",
  "cli.figureRenamed": "“{from}” is now “{to}” (cues changed: {count})",
- "cli.renameConflict": "The screenplay or the register was changed outside; nothing renamed"
+ "cli.renameConflict": "The screenplay or the register was changed outside; nothing renamed",
+ "layout.gripOpen": "Show the column",
+ "layout.gripFold": "Hide the column",
+ "plan.zoomValue": "{percent} %",
+ "plan.gridToggle": "Grid",
+ "plan.gridToggleTip": "Show or hide the grid",
+ "layer.lockedBadge": "{layer} locked"
 }
