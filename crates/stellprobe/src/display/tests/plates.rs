@@ -126,7 +126,7 @@ fn a_plate_is_as_long_as_its_text() {
     let heights: Vec<_> = plates_of(&list)
         .into_iter()
         .filter(|p| p.source.is_none())
-        .map(|p| box_of(p))
+        .map(box_of)
         .map(|(min, max)| max.x_m - min.x_m)
         .collect();
 

@@ -1,17 +1,16 @@
 use klappe_model::{
-    Arrival, Background, Camera, Dash, Departure, DrawingShape, FigureColor, FigureTrack, Fill,
-    FloorPlan, Mark, Point, Project, SetPlan,
+    Arrival, Background, Dash, Departure, DrawingShape, FigureColor, FigureTrack, Fill, FloorPlan,
+    Mark, Point, Project, SetPlan,
 };
 
 use crate::axis::axis_at;
 use crate::card::note_card;
 use crate::figure::{body_radius_m, group_dots, GROUP_DOT_RADIUS_M, GROUP_RADIUS_M};
 use crate::light::{lamps, light_items, Lamp};
-use crate::motion::{camera_at, figure_at, figure_opacity_at, path, walked_ways};
-use crate::optics::{frustum, horizontal_fov_deg, lens_at};
+use crate::motion::{figure_at, figure_opacity_at, path, walked_ways};
 use crate::prop::set_at;
-use crate::rig::{rig_dash, rig_runs};
 
+mod cameras;
 mod detail;
 mod handles;
 mod images;
@@ -19,6 +18,7 @@ mod lengths;
 mod objects;
 mod plates;
 
+use cameras::camera_items;
 pub(crate) use detail::cone;
 pub use detail::{Aids, Cones, Detail, Lengths};
 pub use handles::{
@@ -30,7 +30,7 @@ use lengths::length_items;
 pub use objects::label_point;
 pub(crate) use objects::object_corners;
 use objects::{set_items, track_items};
-use plates::{add_plates, caption_anchor};
+use plates::add_plates;
 pub use plates::{plated, CAPTION_M};
 
 /// What the GUI draws and the export writes, back to front, in metres (planung/KONZEPT.md,
@@ -308,8 +308,6 @@ pub(crate) const FULL_OPACITY: f64 = 1.0;
 /// The facing wedge: how far it reaches beyond the body and how wide it is.
 const NOSE_M: f64 = 0.25;
 const NOSE_HALF_DEG: f64 = 35.0;
-/// Between the numbers of a camera's shots.
-const SHOT_JOIN: &str = " · ";
 
 /// The display list of a floor plan on its location's set at time `t_s` (LH-60).
 /// `image_px` is the pixel size of an image file of the set, the background's included;
@@ -566,106 +564,6 @@ fn axis_items(plan: &FloorPlan, t_s: f64, reach_m: f64, items: &mut Vec<Item>) {
         source: None,
         opacity: FULL_OPACITY,
     });
-}
-
-fn camera_items(plan: &FloorPlan, t_s: f64, reach_m: f64, detail: Detail, items: &mut Vec<Item>) {
-    for camera in &plan.cameras {
-        let source = Some(Source::Camera(camera.id.clone()));
-
-        for run in rig_runs(&camera.marks) {
-            items.push(Item {
-                role: Role::CameraPath {
-                    dash: rig_dash(run[1].rig),
-                },
-                shape: Shape::Polyline {
-                    points: path(run.iter().map(|m| (m.at, m.via.as_slice(), m.curve))),
-                },
-                label: None,
-                source: source.clone(),
-                opacity: FULL_OPACITY,
-            });
-        }
-
-        if detail.aids == Aids::On {
-            camera_mark_items(camera, source.clone(), items);
-        }
-
-        let Some(place) = camera_at(camera, t_s) else {
-            continue;
-        };
-        let fov = horizontal_fov_deg(camera.sensor, lens_at(camera, &plan.shots, t_s));
-        let view = frustum(place.at, place.facing_deg, fov, reach_m);
-
-        items.push(Item {
-            role: Role::Frustum,
-            shape: cone(view.to_vec(), detail.cones),
-            label: None,
-            source: source.clone(),
-            opacity: FULL_OPACITY,
-        });
-        items.push(Item {
-            role: Role::Camera,
-            shape: Shape::Polygon {
-                points: nose(place.at, place.facing_deg, BODY_RADIUS_M),
-            },
-            label: Some(camera.label.clone()),
-            source: source.clone(),
-            opacity: FULL_OPACITY,
-        });
-
-        if detail.aids == Aids::On {
-            items.extend(shot_tag(plan, camera, place.at, source));
-        }
-    }
-}
-
-/// The numbered marks of a camera that has a way: one mark is the camera's own place, and
-/// numbering it would only be noise. The path between them is drawn by the caller.
-fn camera_mark_items(camera: &Camera, source: Option<Source>, items: &mut Vec<Item>) {
-    if camera.marks.len() < 2 {
-        return;
-    }
-
-    for (index, mark) in camera.marks.iter().enumerate() {
-        items.push(Item {
-            role: Role::CameraMark,
-            shape: Shape::Circle {
-                center: mark.at,
-                radius_m: MARK_RADIUS_M,
-            },
-            label: Some((index + 1).to_string()),
-            source: source.clone(),
-            opacity: FULL_OPACITY,
-        });
-    }
-}
-
-/// The numbers of the shots shot with `camera`, as the shot list shows them, below its body at
-/// `at`; none when no shot uses it.
-fn shot_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>) -> Option<Item> {
-    let numbers: Vec<&str> = plan
-        .shots
-        .iter()
-        .filter(|s| s.camera == camera.id && !s.number.is_empty())
-        .map(|s| s.number.as_str())
-        .collect();
-    if numbers.is_empty() {
-        return None;
-    }
-
-    let text = numbers.join(SHOT_JOIN);
-    let below = Point::new(at.x_m, at.y_m + BODY_RADIUS_M + NOSE_M + CAPTION_M);
-
-    Some(Item {
-        role: Role::ShotTag,
-        shape: Shape::Circle {
-            center: caption_anchor(below, &text),
-            radius_m: 0.0,
-        },
-        label: Some(text),
-        source,
-        opacity: FULL_OPACITY,
-    })
 }
 
 /// The way of a figure and its numbered marks.

@@ -1,5 +1,6 @@
 use super::*;
 use crate::figure::GROUP_DOTS;
+use crate::optics::{frustum, horizontal_fov_deg};
 use klappe_model::Note;
 use klappe_model::{
     Arrival, Camera, CameraMark, Character, Departure, Drawing, FigureTrack, Light, LightKind,
