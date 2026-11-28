@@ -25,6 +25,7 @@ fn open_at_start(args: &AppArgs, language: Language, notice: &mut Status) -> Opt
                 let _ = s.select_shot(shot);
             }
             s.set_time(args.time_s.max(s.time_s()));
+            s.set_mode(PlanMode::default());
             notice.say(load_notes_text(language, s.load_notes()));
             Some(s)
         }

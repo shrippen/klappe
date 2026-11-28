@@ -14,7 +14,7 @@ use klappe_model::Point;
 use super::{Item, Role, Shape};
 
 /// Font size of a plated caption, in metres.
-pub const CAPTION_M: f64 = 0.3;
+pub const CAPTION_M: f64 = 0.2;
 /// Average width of a character, in font sizes.
 const CHAR_EM: f64 = 0.6;
 /// The canvas's gap between a circle's edge and its caption, in font sizes.
