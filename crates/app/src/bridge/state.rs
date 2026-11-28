@@ -2,7 +2,7 @@
 //! values the properties show. Its own file so the bridge's declarations have room.
 
 use cxx_qt_lib::QString;
-use klappe_services::{PlanMode, Point, Session};
+use klappe_services::{Lengths, PlanMode, Point, Session};
 
 use super::free;
 use crate::arm::Armed;
@@ -53,6 +53,8 @@ pub struct ControllerRust {
     pub(super) snapping_on: bool,
     /// The working mode of the window, kept over projects: each session is given it on opening.
     pub(super) plan_mode: PlanMode,
+    /// Whether walls show their lengths outside the build mode, kept like the mode.
+    pub(super) lengths: Lengths,
     pub(super) grid_name: QString,
     pub(super) choices_json: QString,
     /// What the select tool has picked; the canvas frames it.

@@ -1082,6 +1082,12 @@ pub mod qobject {
         #[cxx_name = "setSnapping"]
         fn set_snapping(self: Pin<&mut Self>, on: bool);
 
+        /// Whether the plan shows the walls' lengths outside the build mode, which always shows
+        /// them (D-48). The window keeps it over projects.
+        #[qinvokable]
+        #[cxx_name = "setLengths"]
+        fn set_lengths(self: Pin<&mut Self>, on: bool);
+
         /// The time a timeline drag of `grab` (`kind:index:id`, see `retime.rs`) ends at, snapped
         /// (`snap`: `tenths` or `free`) and kept between the neighbours.
         #[qinvokable]
