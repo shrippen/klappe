@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use klappe_model::{Department, ElementCategory, FloorPlan, Project, Scene, Site};
+use klappe_model::{Department, ElementCategory, FigureColor, FloorPlan, Project, Scene, Site};
 
 use super::undo::{next_edit, step_name};
 use super::Session;
@@ -236,6 +236,28 @@ impl Session {
 
         self.add_and_name(edit, |p| {
             p.locations.iter().map(|l| l.id.as_str()).collect()
+        })
+    }
+
+    /// Adds a character and returns its id.
+    pub fn add_character(
+        &mut self,
+        name: &str,
+        short: &str,
+        color: FigureColor,
+        group: Option<u32>,
+        size_m: Option<f64>,
+    ) -> Result<String, ServiceError> {
+        let edit = ProjectEdit::AddCharacter {
+            name: name.to_owned(),
+            short: short.to_owned(),
+            color,
+            group,
+            size_m,
+        };
+
+        self.add_and_name(edit, |p| {
+            p.characters.iter().map(|c| c.id.as_str()).collect()
         })
     }
 

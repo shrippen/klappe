@@ -1372,6 +1372,7 @@ pub mod qobject {
 
         /// `color` is a role name (`purple`, `blue` …); `group` is the head count of a group
         /// of extras, 0 for a single person; `size` the diameter as typed (LH-25), blank: standard.
+        /// Answers with the new character's id, empty when refused.
         #[qinvokable]
         #[cxx_name = "addCharacter"]
         fn add_character(
@@ -1381,7 +1382,7 @@ pub mod qobject {
             color: &QString,
             group: u32,
             size: &QString,
-        ) -> bool;
+        ) -> QString;
 
         #[qinvokable]
         #[cxx_name = "editCharacter"]
