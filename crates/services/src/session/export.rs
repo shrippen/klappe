@@ -269,7 +269,7 @@ impl Session {
     }
 
     /// Every lamp of the plan on view, hidden ones too: a table lists what the plan holds, as
-    /// its shot sheet lists every shot. The printout leaves hidden lamps out (`display_list`).
+    /// its shot sheet lists every shot. The printout leaves hidden lamps out (`print_list`).
     fn plan_lamps(&self) -> Vec<Lamp> {
         let (Some(plan), Some(location)) = (self.plan(), self.plan_location()) else {
             return Vec::new();
