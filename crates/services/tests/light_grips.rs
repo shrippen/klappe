@@ -49,8 +49,14 @@ fn grip_at(s: &Session, which: LightGrip) -> Option<Point> {
     list.items
         .iter()
         .filter(|i| i.role == Role::Handle)
-        .find_map(|i| match (&i.source, &i.shape) {
-            (Some(source), Shape::Circle { center, .. }) if *source == grip(which) => Some(*center),
+        .filter(|i| i.source.as_ref() == Some(&grip(which)))
+        .find_map(|i| match &i.shape {
+            Shape::Circle { center, .. } => Some(*center),
+            // The beam grip is a diamond: its middle.
+            Shape::Polygon { points } => Some(Point::new(
+                points.iter().map(|p| p.x_m).sum::<f64>() / points.len() as f64,
+                points.iter().map(|p| p.y_m).sum::<f64>() / points.len() as f64,
+            )),
             _ => None,
         })
 }

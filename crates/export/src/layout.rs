@@ -741,7 +741,8 @@ fn lamp_lines(list: &DisplayList, texts: &Texts, width_pt: f64) -> (usize, Vec<S
                 .replace("{kind}", kind)
                 .replace("{power}", &plain_number(lamp.power_w, texts))
                 .replace("{temp}", &plain_number(lamp.color_temp_k, texts))
-                .replace("{beam}", &plain_number(lamp.beam_deg, texts)),
+                .replace("{beam}", &plain_number(lamp.beam_deg, texts))
+                .replace("{facing}", &plain_number(lamp.facing_deg, texts)),
         );
     }
 

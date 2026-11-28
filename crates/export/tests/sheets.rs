@@ -354,6 +354,7 @@ fn lamps() -> Vec<Lamp> {
         power_w,
         color_temp_k,
         beam_deg,
+        facing_deg: 0.0,
     };
 
     vec![

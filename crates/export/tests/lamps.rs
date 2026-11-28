@@ -14,6 +14,7 @@ fn lamp(id: &str, kind: LightKind, power_w: f64, beam_deg: f64) -> Lamp {
         power_w,
         color_temp_k: 5600.0,
         beam_deg,
+        facing_deg: 100.0,
     }
 }
 
@@ -165,4 +166,17 @@ fn many_lamps_print_as_png() {
     let out: Result<Vec<u8>, ExportError> = png(&many(60), &page(words()), Theme::Light);
 
     assert!(out.is_ok());
+}
+
+/// The legend names the angle and says where the lamp points.
+#[test]
+fn the_legend_names_angle_and_direction() {
+    let mut words = words();
+    words.line = "{label}: {kind}, Winkel {beam}°, Richtung {facing}°".into();
+    let out = svg(&list(), &page(words), Theme::Light).unwrap();
+
+    assert!(
+        out.contains("L1: LED-Panel, Winkel 60°, Richtung 100°"),
+        "{out}"
+    );
 }
