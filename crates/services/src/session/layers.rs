@@ -154,8 +154,7 @@ pub(super) fn layer_of(role: Role, source: Option<&Source>) -> Layer {
     }
 
     match role {
-        // A grip and a plate are on their element's layer; a measure's plate on the set's.
-        Role::Handle | Role::Plate => source.map_or(Layer::Set, layer_of_source),
+        Role::Handle => source.map_or(Layer::Set, layer_of_source),
         Role::Background
         | Role::Wall
         | Role::Door

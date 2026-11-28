@@ -46,42 +46,49 @@ fn a_hidden_length_is_not_listed() {
     assert_eq!(lengths_of(&list_with(Lengths::Shown, Aids::On)), [2000]);
 }
 
-/// The caption lies beside the wall, centred on its middle, on the side facing up the plan, and
-/// its plate does not cover the wall.
+/// The caption's point lies at the wall's middle, clear of its face, on the side facing up the
+/// plan; a vertical wall puts it to the right.
 #[test]
 fn the_length_lies_beside_the_wall() {
-    let list = list_with(Lengths::Shown, Aids::On);
-    let length = list
-        .items
-        .iter()
-        .position(|i| matches!(i.role, Role::WallLength { .. }))
-        .unwrap();
-    let Shape::Circle { center, .. } = list.items[length].shape else {
-        panic!("a length is a caption on a point");
+    let mut set = set();
+    set.walls
+        .push(Wall::new(Point::new(5.0, 2.0), Point::new(5.0, 8.0), 0.2));
+    let detail = Detail {
+        cones: Cones::Outline,
+        aids: Aids::Off,
+        lengths: Lengths::Shown,
     };
-    let plates: Vec<_> = list
+    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail);
+    let points: Vec<Point> = list
         .items
         .iter()
-        .filter(|i| i.role == Role::Plate && i.source.is_none())
+        .filter(|i| matches!(i.role, Role::WallLength { .. }))
+        .map(|i| match i.shape {
+            Shape::Circle { center, .. } => center,
+            _ => panic!("a length is a caption on a point"),
+        })
         .collect();
-    let [plate] = plates[..] else {
-        panic!("one plate expected, found {}", plates.len());
-    };
-    let Shape::Polygon { points } = &plate.shape else {
-        panic!("a plate is a polygon");
-    };
-    let (low, high) = points
-        .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| {
-            (lo.min(p.y_m), hi.max(p.y_m))
-        });
-    let middle_x = points.iter().map(|p| p.x_m).sum::<f64>() / points.len() as f64;
 
-    // The wall runs along y 0 and is 0.2 m thick.
-    assert!(high <= -0.1 + 1e-9, "the plate reaches the wall: {high}");
-    assert!(low < high);
-    assert!((middle_x - 10.0).abs() < 1e-9, "not centred: {middle_x}");
-    assert!(center.y_m < 0.0);
+    // The 20 m wall along y 0: above its 0.2 m thickness. The wall along x 5: right of it.
+    assert_eq!(points.len(), 2);
+    assert!((points[0].x_m - 10.0).abs() < 1e-9 && points[0].y_m < -0.1);
+    assert!((points[1].y_m - 5.0).abs() < 1e-9 && points[1].x_m > 5.1);
+}
+
+/// A wall too short for its caption shows none: the captions would run into each other.
+#[test]
+fn a_short_wall_shows_no_length() {
+    let mut set = set();
+    set.walls
+        .push(Wall::new(Point::new(5.0, 2.0), Point::new(5.0, 2.8), 0.2));
+    let detail = Detail {
+        cones: Cones::Outline,
+        aids: Aids::Off,
+        lengths: Lengths::Shown,
+    };
+    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail);
+
+    assert_eq!(lengths_of(&list), [2000]);
 }
 
 /// A wall of no length has nothing to show.

@@ -92,6 +92,8 @@ Item {
         contentWidth: area.plan ? area.plan.width : 1
         contentHeight: area.plan ? area.plan.depth : 1
         gridStep: area.drawnGridM
+        // D-48: names and measures read over cones and walls.
+        captionHalo: true
         shapes: area.plan ? area.plan.shapes : []
         accessibleName: area.texts.t("app.module")
         // A left drag always edits: the select tool moves what it grabbed, or on empty ground

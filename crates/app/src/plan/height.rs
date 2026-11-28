@@ -1,6 +1,6 @@
 //! The caption of a set object's height on the plan (LH-93), and of a wall's length (D-48).
 
-use klappe_services::{look, Item, Language, Shape, CAPTION_M};
+use klappe_services::{look, Item, Language, Shape};
 use serde_json::{json, Value};
 
 use super::{flat, hue_name, SOLID};
@@ -55,7 +55,6 @@ pub(super) fn height_shape(item: &Item, cm: Option<u32>, texts: &HeightTexts) ->
         "stroke": SOLID,
         "fill": "none",
         "text": text,
-        "captionSize": CAPTION_M,
         "key": "",
         "selected": false,
     }))
@@ -119,8 +118,7 @@ mod tests {
         assert_eq!(v["shapes"][1]["radius"], 0.0);
     }
 
-    /// D-48: a wall's length is a muted caption in the language's number format ("6,61 m"),
-    /// scaled with the plan like the plates under it.
+    /// D-48: a wall's length is a muted caption in the language's number format ("6,61 m").
     #[test]
     fn a_wall_length_is_a_caption_in_the_languages_format() {
         let mut item = caption(None);
@@ -150,7 +148,6 @@ mod tests {
 
         assert_eq!(v["shapes"][0]["text"], "6,61 m");
         assert_eq!(v["shapes"][0]["label"], "muted");
-        assert_eq!(v["shapes"][0]["captionSize"], CAPTION_M);
         assert_eq!(v["shapes"][0]["key"], "");
     }
 }

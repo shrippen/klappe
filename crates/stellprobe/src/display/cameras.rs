@@ -3,8 +3,6 @@
 
 use klappe_model::{Camera, FloorPlan, Point};
 
-use super::plates::caption_anchor;
-use super::CAPTION_M;
 use super::{
     cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, FULL_OPACITY,
     MARK_RADIUS_M, NOSE_M,
@@ -13,6 +11,8 @@ use crate::motion::{camera_at, path};
 use crate::optics::{frustum, horizontal_fov_deg, lens_at};
 use crate::rig::{rig_dash, rig_runs};
 
+/// How far the tag's point lies below the camera's wedge; the caption starts right of it.
+const TAG_DROP_M: f64 = 0.15;
 /// Between the numbers of a camera's shots.
 const SHOT_JOIN: &str = " · ";
 
@@ -108,12 +108,12 @@ fn shot_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>
     }
 
     let text = numbers.join(SHOT_JOIN);
-    let below = Point::new(at.x_m, at.y_m + BODY_RADIUS_M + NOSE_M + CAPTION_M);
+    let below = Point::new(at.x_m, at.y_m + BODY_RADIUS_M + NOSE_M + TAG_DROP_M);
 
     Some(Item {
         role: Role::ShotTag,
         shape: Shape::Circle {
-            center: caption_anchor(below, &text),
+            center: below,
             radius_m: 0.0,
         },
         label: Some(text),

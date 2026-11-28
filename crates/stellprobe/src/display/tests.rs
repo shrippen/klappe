@@ -12,7 +12,6 @@ mod detail;
 mod drawings;
 mod labels;
 mod lengths;
-mod plates;
 mod props;
 
 fn project() -> Project {

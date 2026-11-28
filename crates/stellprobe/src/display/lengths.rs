@@ -2,19 +2,21 @@
 
 use klappe_model::{Point, SetPlan};
 
-use super::plates::{anchor_for, measure_chars, plate_size_m};
 use super::{Item, Lengths, Role, Shape, FULL_OPACITY};
 
 const CM_PER_M: f64 = 100.0;
+/// A wall shorter than this shows no length: its caption would be wider than the wall and
+/// run into its neighbours'.
+const MIN_WALL_M: f64 = 1.5;
+/// How far the caption's point lies off the wall's face.
+const OFF_FACE_M: f64 = 0.1;
 
-/// The caption of every wall that has a length, centred beside the wall's middle on the side
-/// that faces up the plan, clear of the wall and its thickness.
+/// The caption of every wall long enough, at its middle on the side that faces up the plan
+/// (a vertical wall: right), where the canvas starts the text right of the point.
 ///
 /// ```text
-///        ┌────────┐
-///        │ 6,61 m │   the box lies beside the wall, not on it
-///        └────────┘
-///   ═════════════════════════
+///           6,61 m
+///   ═════════●═══════════   the point lies clear of the wall's face
 /// ```
 pub(super) fn length_items(set: &SetPlan, lengths: Lengths, items: &mut Vec<Item>) {
     if lengths == Lengths::Hidden {
@@ -23,15 +25,11 @@ pub(super) fn length_items(set: &SetPlan, lengths: Lengths, items: &mut Vec<Item
 
     for wall in &set.walls {
         let length_m = wall.length_m();
-        if length_m == 0.0 {
+        if length_m < MIN_WALL_M {
             continue;
         }
 
-        let cm = (length_m * CM_PER_M).round() as u32;
-        let chars = measure_chars(Some(cm));
-        let (width_m, height_m) = plate_size_m(chars, 1);
-
-        // The wall's normal, turned to face up the plan (a vertical wall: to the right).
+        // The wall's normal, turned to face up the plan.
         let (dx, dy) = (
             (wall.to.x_m - wall.from.x_m) / length_m,
             (wall.to.y_m - wall.from.y_m) / length_m,
@@ -41,15 +39,15 @@ pub(super) fn length_items(set: &SetPlan, lengths: Lengths, items: &mut Vec<Item
             (nx, ny) = (-nx, -ny);
         }
 
-        // How far the box reaches along the normal, so a steep wall clears the text's width.
-        let reach_m = wall.thickness_m / 2.0 + (nx.abs() * width_m + ny.abs() * height_m) / 2.0;
+        let off_m = wall.thickness_m / 2.0 + OFF_FACE_M;
         let middle = wall.from.lerp(wall.to, 0.5);
-        let centre = Point::new(middle.x_m + nx * reach_m, middle.y_m + ny * reach_m);
 
         items.push(Item {
-            role: Role::WallLength { cm },
+            role: Role::WallLength {
+                cm: (length_m * CM_PER_M).round() as u32,
+            },
             shape: Shape::Circle {
-                center: anchor_for(centre, chars),
+                center: Point::new(middle.x_m + nx * off_m, middle.y_m + ny * off_m),
                 radius_m: 0.0,
             },
             label: None,

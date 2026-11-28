@@ -168,7 +168,6 @@ fn grabbable(role: Role) -> bool {
         role,
         Role::Background
             | Role::Sketch
-            | Role::Plate
             | Role::ShotTag
             | Role::WallLength { .. }
             | Role::CameraMark

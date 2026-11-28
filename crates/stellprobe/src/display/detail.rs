@@ -22,7 +22,7 @@ impl Detail {
     };
 }
 
-/// What the window adds to read the plan by: plates behind captions.
+/// What the window adds to read the plan by: each camera's shot tag and numbered marks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Aids {
     On,

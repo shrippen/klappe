@@ -16,7 +16,6 @@ mod handles;
 mod images;
 mod lengths;
 mod objects;
-mod plates;
 
 use cameras::camera_items;
 pub(crate) use detail::cone;
@@ -30,8 +29,6 @@ use lengths::length_items;
 pub use objects::label_point;
 pub(crate) use objects::object_corners;
 use objects::{set_items, track_items};
-use plates::add_plates;
-pub use plates::{plated, CAPTION_M};
 
 /// What the GUI draws and the export writes, back to front, in metres (planung/KONZEPT.md,
 /// section 4). Colours are roles; the GUI maps them to Kante.
@@ -143,9 +140,6 @@ pub enum Role {
     Height {
         cm: Option<u32>,
     },
-    /// The ground behind a caption (D-48), a rectangle in the plan's ground colour; of the
-    /// element whose caption it is, but never taken by a click. Only the window's list has them.
-    Plate,
     /// The shots that use a camera, "14.1 · 14.3" (D-48): a caption below its body. Only the
     /// window's list has it.
     ShotTag,
@@ -350,9 +344,6 @@ pub fn render_in(
     axis_items(plan, t_s, reach_m, &mut items);
     camera_items(plan, t_s, reach_m, detail, &mut items);
     figure_items(project, plan, t_s, &mut items);
-    if detail.aids == Aids::On {
-        add_plates(&mut items);
-    }
     note_items(set, plan, &mut items);
     sketch_items(plan, &mut items);
 
