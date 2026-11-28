@@ -215,6 +215,8 @@ pub struct Session {
     /// The 3D view's wall cut (LH-98) and the camera it looks through (LH-99), if any.
     cut: Cut,
     through: Option<Through>,
+    /// The look through a camera began on the plan: ending it goes back there.
+    through_from_plan: bool,
     /// The screenplay as last laid out on pages (DN-02); only `paginate` changes it.
     layout: Option<crate::script_pages::Layout>,
     /// Each scene's length in the last `paginate`, by scene id: it stays the scene's while

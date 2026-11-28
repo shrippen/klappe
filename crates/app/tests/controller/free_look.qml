@@ -52,13 +52,11 @@ Item {
                 return fail("the cut is an edit")
             }
 
-            // Nothing selected: no camera to look through; it says so.
-            if (ctl.freeLook("camera").split(" ").includes("camera")) {
-                return fail("a look through no camera: " + ctl.freeLook(""))
+            // Nothing selected: the first camera serves.
+            if (!ctl.freeLook("camera").split(" ").includes("camera")) {
+                return fail("no look through the first camera: " + ctl.freeLook(""))
             }
-            if (ctl.status === "") {
-                return fail("the refused look said nothing")
-            }
+            ctl.freeLook("camera")
 
             // Through the camera of the selected shot.
             ctl.selectShot(JSON.parse(ctl.shotsJson)[0].id)
@@ -90,6 +88,21 @@ Item {
             if (ctl.freeLook("") !== "cut") {
                 return fail("a turn did not leave the camera: " + ctl.freeLook(""))
             }
+
+            // From the plan the look opens the 3D view; ending it returns.
+            ctl.freeLook("camera")
+            ctl.toggleView()
+            if (ctl.viewFree || ctl.freeLook("").split(" ").includes("camera")) {
+                return fail("the plan shows a look")
+            }
+            if (!ctl.freeLook("camera").split(" ").includes("camera") || !ctl.viewFree) {
+                return fail("the look from the plan did not open 3D: " + ctl.freeLook(""))
+            }
+            ctl.freeLook("camera")
+            if (ctl.viewFree) {
+                return fail("ending the look did not return to the plan")
+            }
+            ctl.toggleView()
 
             // Another plan shows: the look ended with the old one, and stays ended.
             ctl.freeLook("camera")

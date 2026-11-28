@@ -44,7 +44,19 @@ TestCase {
         property bool accept: true
         property var styles: []
         property int cleared: 0
+        property string status: ""
+        property var characters: []
 
+        function clearStatus() { status = "" }
+        function sameFigureName(a, b) { return a.trim().toUpperCase() === b.trim().toUpperCase() }
+        // The session's path: the new figure is in the next choices.
+        function addCharacter(name, short, color, group, size) {
+            const id = name.toLowerCase()
+            const figure = choices.figure.concat([{ id: id, name: name }])
+            choicesJson = JSON.stringify(Object.assign({}, choices, { figure: figure }))
+            characters.push([name, short, color])
+            return id
+        }
         function clearSelection() { cleared++ }
         function setTool(tool, choice) {
             tools.push([tool, choice])
@@ -99,6 +111,7 @@ TestCase {
         fake.gridName = "cm25"
         fake.styles = []
         fake.cleared = 0
+        fake.characters = []
 
         // The settings keep the mode over the test cases: start each from the default.
         const stale = createTemporaryObject(toolsComponent, tc)
@@ -537,5 +550,48 @@ TestCase {
             again.tool = tool
             compare(again.choice, value, name)
         }
+    }
+
+    // Q3-06: the figure list ends with "New figure …"; it opens the character form, and the new
+    // figure is the pick afterwards.
+    function test_a_new_figure_is_made_from_the_figure_list() {
+        const bar = make()
+        bar.tool = "figure"
+        const box = findChild(bar, "figureBox")
+        compare(box.model[box.model.length - 1].text, "Neue Figur …")
+        compare(box.model.length, 3)
+
+        box.currentIndex = 1
+        box.activated(1)
+        compare(bar.choice, "burgvogt")
+        box.currentIndex = 2
+        box.activated(2)
+        const dialog = findChild(bar, "figureDialog")
+        tryVerify(() => dialog.visible)
+        compare(box.currentIndex, 1)
+        compare(bar.choice, "burgvogt")
+
+        const form = findChild(dialog, "characterForm")
+        findChild(form, "nameField").text = "Graf"
+        findChild(form, "shortField").text = "G"
+        findChild(form, "apply").clicked()
+
+        compare(fake.characters.length, 1)
+        compare(fake.characters[0][0], "Graf")
+        tryVerify(() => !dialog.visible)
+        compare(bar.choice, "graf")
+        compare(box.currentText, "Graf")
+    }
+
+    // Without a figure the list holds only "New figure …", and it is no pick.
+    function test_the_new_figure_entry_is_no_pick() {
+        fake.choicesJson = JSON.stringify(Object.assign({}, fake.choices, { figure: [] }))
+        const bar = make()
+        bar.tool = "figure"
+        const box = findChild(bar, "figureBox")
+
+        compare(box.model.length, 1)
+        compare(bar.choice, "")
+        compare(box.displayText, "Keine Figuren im Projekt")
     }
 }

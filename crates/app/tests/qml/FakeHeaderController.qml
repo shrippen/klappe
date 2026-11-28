@@ -7,6 +7,7 @@ QtObject {
     property string title: "Wartburg"
     property string sceneId: "s12"
     property string status: ""
+    property string statusPath: ""
     property bool dirty: false
     property bool canUndo: true
     property bool canRedo: true

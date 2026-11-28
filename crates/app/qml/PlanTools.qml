@@ -5,6 +5,7 @@ import QtQml
 import QtCore
 import org.kde.kirigami as Kirigami
 import Kante
+import "ProjectData.js" as ProjectData
 
 // The drawing tools of the tool bar (LH-08 ff.): one tool at a time, a list for the tools that
 // need a choice (object from the library, figure, lamp). The object
@@ -45,8 +46,12 @@ RowLayout {
             return entry ? entry.value : ""
         }
         const box = tool === "figure" ? figureBox : tool === "camera" ? cameraBox : tool === "light" ? lightBox : null
-        return box && box.currentValue !== undefined ? String(box.currentValue) : ""
+        const value = box && box.currentValue !== undefined ? String(box.currentValue) : ""
+        return value === newFigure ? "" : value
     }
+
+    /// The value of the figure list's last entry, "New figure …": it makes a figure, it is no pick.
+    readonly property string newFigure: "+new"
 
     /// What the picked entry is called, for the hint line.
     readonly property string choiceName: {
@@ -55,7 +60,7 @@ RowLayout {
             return entry ? entry.text : ""
         }
         const box = tool === "figure" ? figureBox : tool === "camera" ? cameraBox : tool === "light" ? lightBox : null
-        return box && box.currentIndex >= 0 ? box.currentText : ""
+        return box && box.currentIndex >= 0 && choice !== "" ? box.currentText : ""
     }
     /// LH-101, LH-122: what the next click of the tool does, and that the tool stays.
     readonly property string hint: {
@@ -203,7 +208,7 @@ RowLayout {
         cameraBox.picked = store.camera
         lightBox.picked = store.light
         objectBox.currentIndex = Math.max(0, objectBox.model.findIndex(o => o.value === store.object))
-        figureBox.currentIndex = Math.max(0, figureBox.model.findIndex(m => m.value === store.figure))
+        figureBox.restore()
         cameraBox.currentIndex = Math.max(0, cameraBox.model.findIndex(m => m.value === store.camera))
         lightBox.currentIndex = Math.max(0, lightBox.model.findIndex(m => m.value === store.light))
         _tell()
@@ -348,15 +353,38 @@ RowLayout {
         Accessible.name: tools.texts.t("tool.pick.figure")
         textRole: "text"
         valueRole: "value"
-        displayText: count > 0 ? currentText : tools.texts.t("tool.noFigures")
+        displayText: tools._choices.figure.length > 0 ? currentText : tools.texts.t("tool.noFigures")
         model: tools._choices.figure.map(f => ({ value: f.id, text: f.name }))
+            .concat([{ value: tools.newFigure, text: tools.texts.t("tool.newFigure") }])
         // LH-123: the pick outlives a new list and a restart.
         property string picked: ""
+        // The pick shows; without a figure none does ("New figure …" is no pick).
+        function restore() {
+            const index = model.findIndex(m => m.value === picked)
+            currentIndex = tools._choices.figure.length === 0 ? -1 : Math.max(0, index)
+        }
         onActivated: {
+            if (String(currentValue) === tools.newFigure) {
+                restore()
+                figureDialog.open()
+                return
+            }
             picked = String(currentValue)
             store.figure = picked
         }
-        onModelChanged: currentIndex = Math.max(0, model.findIndex(m => m.value === picked))
+        onModelChanged: restore()
+    }
+    FigureDialog {
+        id: figureDialog
+        objectName: "figureDialog"
+        texts: tools.texts
+        controller: tools.controller
+        characters: tools.controller.projectJson ? ProjectData.of(tools.controller.projectJson).characters : []
+        onMade: id => {
+            figureBox.picked = id
+            store.figure = id
+            figureBox.restore()
+        }
     }
     KanteComboBox {
         id: cameraBox

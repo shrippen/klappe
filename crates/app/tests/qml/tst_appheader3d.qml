@@ -125,10 +125,11 @@ TestCase {
         compare(header.commandPalette.commands.find(c => c.id === "view.wallCut").text, "Cut walls")
     }
 
-    // LH-99: looking through the camera is a command of the View menu and the palette, in 3D only.
+    // LH-99: looking through the camera is a command of the View menu and the palette; in the
+    // plan it is on too, the controller opens 3D (Q3-04).
     function test_the_view_looks_through_a_camera() {
         const header = make()
-        verify(!entry(header, "viewMenu", "through").enabled)
+        verify(entry(header, "viewMenu", "through").enabled)
 
         keyClick(Qt.Key_J)
         verify(entry(header, "viewMenu", "through").enabled)
