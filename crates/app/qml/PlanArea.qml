@@ -65,10 +65,8 @@ Item {
         width: Math.max(0, area.width - area.leftInset - area.rightInset)
         height: area.height
     }
-    /// What they leave free at the top right (the layers button) and along the bottom (the scale
-    /// bar and the zoom cluster), in px.
+    /// What they leave free at the top right (the layers button), in px.
     readonly property real topBand: layers.implicitHeight + 2 * Kirigami.Units.largeSpacing
-    readonly property real bottomBand: controls.band
     /// The tool cards at the bottom stand above the plan's controls.
     readonly property real cardLift: Kirigami.Units.largeSpacing + (controls.shown ? controls.band - Kirigami.Units.largeSpacing : 0)
     /// Smallest gap between grid lines on screen, as `KanteShapeCanvas` hides closer ones.
@@ -117,6 +115,8 @@ Item {
         objectName: "planCanvas"
         anchors.fill: parent
         visible: area.plan !== null && !area.free && area.planless === null
+        // Q3-01: the plan fits when it opens and on request, not when the area changes size.
+        fitOnLoad: false
         contentWidth: area.plan ? area.plan.width : 1
         contentHeight: area.plan ? area.plan.depth : 1
         gridStep: area.gridShown ? area.drawnGridM : 0
@@ -193,6 +193,13 @@ Item {
         controller: area.controller
     }
 
+    // Q3-01: fits the plan when it opens, keeps scale and middle when the area changes size.
+    PlanFit {
+        view: canvas
+        planOpen: area.plan !== null
+        openKey: area.controller.loaded ? String(area.controller.sceneId) : ""
+    }
+
     /// Zooms about the middle of the view: "in", "out" or "fit" (the whole plan).
     readonly property real zoomStep: 1.25
     function zoomBy(how) {
@@ -262,7 +269,7 @@ Item {
     PlanControls {
         id: controls
         objectName: "planControls"
-        anchors.fill: parent
+        anchors.fill: freeArea
         shown: canvas.visible
         texts: area.texts
         controller: area.controller

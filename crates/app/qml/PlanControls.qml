@@ -6,8 +6,9 @@ import Kante
 
 // The plan's controls (D-48): the scale bar at the bottom left, and at the bottom right zoom
 // out, the zoom in per cent (a click fits the plan), zoom in, the grid, the walls' lengths
-// ("Maße") and snapping. They lie
-// over the plan and leave its pointer events alone. Zoom goes through `zoomRequested`, the
+// ("Maße") and snapping. They lie over the plan, in the free area between the open columns
+// (PlanArea.freeArea, Q3-02), and leave its pointer events alone. Where that is too narrow
+// for both, the cluster wraps to rows and the scale bar stands above it. Zoom goes through `zoomRequested`, the
 // window's own zoom (PlanArea.zoomBy), so keys and buttons do the same.
 //
 //   ┌─────────────────────────────────────────┐
@@ -32,8 +33,11 @@ Item {
     /// What 100 % is, in pixels per metre.
     readonly property real basePxPerM: KanteStyle.unit(40)
     readonly property real margin: Kirigami.Units.largeSpacing
+    /// The scale bar does not fit beside the cluster and stands above it.
+    readonly property bool stacked: scale.implicitWidth + cluster.implicitWidth + 3 * margin > width
     /// The height the controls take at the bottom, margins included.
-    readonly property real band: Math.max(scale.implicitHeight, cluster.implicitHeight) + 2 * margin
+    readonly property real band: (stacked ? scale.implicitHeight + cluster.implicitHeight + margin
+                                          : Math.max(scale.implicitHeight, cluster.implicitHeight)) + 2 * margin
     readonly property var _grids: controller.choicesJson ? (JSON.parse(controller.choicesJson).grid || []) : []
 
     signal zoomRequested(string how)
@@ -45,7 +49,7 @@ Item {
         objectName: "scaleBar"
         visible: controls.shown && length > 0
         anchors.left: parent.left
-        anchors.bottom: parent.bottom
+        anchors.bottom: controls.stacked ? cluster.top : parent.bottom
         anchors.margins: controls.margin
         pixelsPerUnit: controls.zoom
     }
@@ -57,12 +61,22 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: controls.margin
-        implicitWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
+        // The width the cluster takes in one row; the Flow's own implicit width follows its width.
+        readonly property real oneRow: {
+            let w = 0
+            for (const item of row.children) {
+                w += item.visible ? item.implicitWidth + row.spacing : 0
+            }
+            return Math.max(0, w - row.spacing)
+        }
+        implicitWidth: Math.min(oneRow, controls.width - 2 * controls.margin - 2 * Kirigami.Units.smallSpacing)
+                       + Kirigami.Units.smallSpacing * 2
         implicitHeight: row.implicitHeight + Kirigami.Units.smallSpacing * 2
 
-        RowLayout {
+        Flow {
             id: row
             anchors.centerIn: parent
+            width: cluster.implicitWidth - 2 * Kirigami.Units.smallSpacing
             spacing: Kirigami.Units.smallSpacing
 
             KanteToolButton {

@@ -403,11 +403,13 @@ TestCase {
             verify(bar.length > 0)
             const barAt = bar.mapToItem(work, 0, 0)
             const clusterAt = cluster.mapToItem(work, 0, 0)
-            verify(barAt.x < work.width / 4, "scale bar at the left")
-            verify(clusterAt.x + cluster.width <= work.width + tolerance && clusterAt.x > work.width / 2, "cluster at the right")
+            verify(barAt.x < clusterAt.x || barAt.y < clusterAt.y, "scale bar at the left of the cluster or above it")
+            verify(clusterAt.x + cluster.width <= work.width + tolerance && clusterAt.x + cluster.width > work.width / 2, "cluster at the right")
+            // Q3-02: the columns reach down to the timeline, the controls stand between them.
             for (const name of ["scriptColumn", "shotColumn"]) {
                 const column = box(work, name)
-                verify(column.y + column.h <= Math.min(barAt.y, clusterAt.y) + tolerance, name + " lies on the plan's controls")
+                verify(!overlaps(boxOfItem(work, bar, "scale bar"), column), name + " lies on the scale bar")
+                verify(!overlaps(boxOfItem(work, cluster, "cluster"), column), name + " lies on the zoom cluster")
             }
 
             const before = canvas.zoom
@@ -596,6 +598,10 @@ TestCase {
         const hold = ["scriptGrip", "shotGrip"].concat(work.scriptFolded ? [] : ["scriptColumn"]).concat(work.shotFolded ? [] : ["shotColumn"])
             .map(n => boxOfItem(work, part(work, n), n))
         const controls = [boxOfItem(work, part(work, "zoomCluster"), "cluster"), boxOfItem(work, part(work, "scaleBar"), "scale bar")]
+        const plan = part(work, "plan")
+        for (const c of controls) {
+            verify(c.x >= plan.leftInset - tolerance && c.x + c.w <= work.width - plan.rightInset + tolerance, c.name + " leaves the free area at " + step)
+        }
         const shown = overlayTops.concat(["hintLine", card]).map(n => boxOfItem(work, part(work, n), n))
         for (const b of shown) {
             const bottom = b.name.indexOf("Card") > 0 || b.name === "hintLine"

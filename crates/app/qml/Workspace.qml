@@ -12,10 +12,10 @@ import "ProjectData.js" as ProjectData
 //
 //  ┌─┬──────────────────────────────────┬─┐
 //  │ │ ┌────────┐   Plan, edge to edge  │ │ Ebenen
-//  │S│ │ Szenen │                       │ │ ┌────────┐
-//  │c│ │ Text   │                       │S│ │ Shots  │
-//  │.│ └────────┘                       │h│ └────────┘
-//  │ │ Maßstab                [- 87 % +]│ │
+//  │S│ │ Szenen │                       │S│ ┌────────┐
+//  │c│ │ Text   │                       │h│ │ Shots  │
+//  │.│ │        │ Maßstab    [- 87 % +] │ │ │        │
+//  │ │ └────────┘                       │ │ └────────┘
 //  ├─┴──────────────────────────────────┴─┤
 //  │              Zeitleiste              │
 //  └──────────────────────────────────────┘
@@ -279,10 +279,9 @@ Item {
                 controller: work.controller
             }
 
-            // The columns stand clear of the layers button (right) and of the scale bar and the
-            // zoom cluster (along the bottom).
+            // The columns reach down to the timeline; the scale bar and the zoom cluster stand
+            // between them (Q3-02). The shot column stays clear of the layers button (right).
             readonly property real colTop: Kirigami.Units.largeSpacing
-            readonly property real colBottom: plan.bottomBand
 
             // The script column and its grip, at the left edge.
             KanteEdgeGrip {
@@ -306,7 +305,7 @@ Item {
                 y: body.colTop
                 padding: 0
                 width: work.scriptApplied
-                height: Math.max(0, body.height - body.colTop - body.colBottom)
+                height: Math.max(0, body.height - body.colTop)
 
                 Loader {
                     objectName: "scriptSlot"
@@ -357,7 +356,7 @@ Item {
                 y: plan.topBand
                 padding: 0
                 width: work.shotApplied
-                height: Math.max(0, body.height - y - body.colBottom)
+                height: Math.max(0, body.height - y)
 
                 Loader {
                     objectName: "shotSlot"
