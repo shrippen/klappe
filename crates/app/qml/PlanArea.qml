@@ -55,6 +55,10 @@ Item {
     signal lengthsToggled(bool shown)
     /// What the floating columns leave free at the top right (the layers button) and along the
     /// bottom (the scale bar and the zoom cluster), in px: the window keeps them clear.
+    /// What the floating columns and their grips take at the left and right edge, in px: what
+    /// stands at those edges (the hint, the notices) and the cards of the tools move clear of them.
+    property real leftInset: 0
+    property real rightInset: 0
     readonly property real topBand: layers.implicitHeight + 2 * Kirigami.Units.largeSpacing
     readonly property real bottomBand: controls.band
     /// Smallest gap between grid lines on screen, as `KanteShapeCanvas` hides closer ones.
@@ -93,6 +97,8 @@ Item {
         controller: area.controller
         project: area.project
         planless: area.planless
+        leftInset: area.leftInset
+        rightInset: area.rightInset
         onNewLocationRequested: (name, place) => area.newLocationRequested(name, place)
     }
 
@@ -349,6 +355,7 @@ Item {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: Kirigami.Units.largeSpacing
+        anchors.leftMargin: Kirigami.Units.largeSpacing + area.leftInset
         // The cards of the tools lie at the bottom, in the middle, and the 3D view's label at
         // the left: the hint stands above them.
         anchors.bottomMargin: Kirigami.Units.largeSpacing + freeView.cardsLift + (area.free ? freeView.throughHeight : 0)
@@ -356,7 +363,7 @@ Item {
         readonly property real cardsHeight: Math.max(lengthCard.visible ? lengthCard.height : 0,
                                                      noteCard.visible ? noteCard.height : 0,
                                                      measureCard.visible ? measureCard.height : 0)
-        implicitWidth: Math.min(hintLabel.implicitWidth, area.width / 2) + Kirigami.Units.largeSpacing * 2
+        implicitWidth: Math.min(hintLabel.implicitWidth, (area.width - area.leftInset - area.rightInset) / 2) + Kirigami.Units.largeSpacing * 2
         implicitHeight: hintLabel.implicitHeight + Kirigami.Units.largeSpacing * 2
 
         QQC2.Label {
@@ -379,7 +386,9 @@ Item {
         visible: area.asksLength
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Kirigami.Units.largeSpacing
+        anchors.horizontalCenterOffset: (area.leftInset - area.rightInset) / 2
+        // Above the plan's controls at the bottom, like the hint line.
+        anchors.bottomMargin: Kirigami.Units.largeSpacing + (controls.visible ? controls.band - Kirigami.Units.largeSpacing : 0)
         implicitWidth: lengthRow.implicitWidth + Kirigami.Units.largeSpacing * 2
         implicitHeight: lengthRow.implicitHeight + Kirigami.Units.largeSpacing * 2
 
@@ -413,7 +422,9 @@ Item {
         visible: area.controller.asksNote
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Kirigami.Units.largeSpacing
+        anchors.horizontalCenterOffset: (area.leftInset - area.rightInset) / 2
+        // Above the plan's controls at the bottom, like the hint line.
+        anchors.bottomMargin: Kirigami.Units.largeSpacing + (controls.visible ? controls.band - Kirigami.Units.largeSpacing : 0)
         implicitWidth: noteRow.implicitWidth + Kirigami.Units.largeSpacing * 2
         implicitHeight: noteRow.implicitHeight + Kirigami.Units.largeSpacing * 2
 
@@ -509,7 +520,9 @@ Item {
         visible: area.asksMeasure !== ""
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Kirigami.Units.largeSpacing
+        anchors.horizontalCenterOffset: (area.leftInset - area.rightInset) / 2
+        // Above the plan's controls at the bottom, like the hint line.
+        anchors.bottomMargin: Kirigami.Units.largeSpacing + (controls.visible ? controls.band - Kirigami.Units.largeSpacing : 0)
         implicitWidth: measureRow.implicitWidth + Kirigami.Units.largeSpacing * 2
         implicitHeight: measureRow.implicitHeight + Kirigami.Units.largeSpacing * 2
 

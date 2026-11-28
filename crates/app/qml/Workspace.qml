@@ -247,6 +247,8 @@ Item {
                 tool: work.tool
                 cameraViews: work.cameraViews
                 toolHint: work.toolHint
+                leftInset: scriptGrip.width + (work.scriptFolded ? 0 : work.scriptApplied)
+                rightInset: shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
                 gridShown: work.gridShown
                 onGridToggled: shown => work.gridShown = shown
                 lengthsShown: work.lengthsShown

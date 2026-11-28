@@ -511,4 +511,64 @@ TestCase {
         work.lengthsShown = false
         fake.planJson = ""
     }
+
+    // The box of `child` in the work area, for `apart`.
+    function boxOfItem(work, item, name) {
+        const at = item.mapToItem(work, 0, 0)
+        return { name: name, x: at.x, y: at.y, w: item.width, h: item.height }
+    }
+
+    function overlaps(a, b) {
+        return a.x < b.x + b.w - tolerance && b.x < a.x + a.w - tolerance
+            && a.y < b.y + b.h - tolerance && b.y < a.y + a.h - tolerance
+    }
+
+    // LH-101, D-21: what stands at the plan's left edge (the hint line, the notice that the plan is
+    // drawn on another set) is not covered by the open script column.
+    function test_the_hint_and_the_notice_stand_clear_of_the_open_column() {
+        fake.projectJson = JSON.stringify({
+            scenes: [{ id: "s15", number: "15", heading: "EXT. HAFEN - TAG" }], places: [], plans: [{ id: "p1", name: "Plan A", shots: 0 }],
+            plan: "p1", locations: [],
+            elsewhere: { drawn_on: "hof", drawn_on_name: "Burghof", shot_at: "saal", shot_at_name: "Sängersaal" }
+        })
+        withPlan()
+        for (const w of [1700, 1280, 900]) {
+            const work = make(w, 800)
+            work.tool = "wall"
+            work.toolHint = "Klick setzt den Anfang der Wand. Das Werkzeug bleibt aktiv, Esc wählt die Auswahl."
+            work.fold("script", false)
+            waitForRendering(work)
+            const column = box(work, "scriptColumn")
+            const hint = part(work, "hintLine")
+            const notice = part(work, "planElsewhere")
+
+            verify(hint.visible && notice.visible, "shown at " + w)
+            verify(!overlaps(boxOfItem(work, hint, "hint"), column), "hint lies on the script column at " + w)
+            verify(!overlaps(boxOfItem(work, notice, "notice"), column), "notice lies on the script column at " + w)
+            work.fold("script", true)
+        }
+        fake.projectJson = ""
+        fake.planJson = ""
+    }
+
+    // The cards of the tools (length, note, measure) stand above the plan's controls.
+    function test_the_tool_cards_stand_clear_of_the_zoom_cluster() {
+        withPlan()
+        for (const w of [1700, 1280, 900]) {
+            const work = make(w, 800)
+            work.tool = "note"
+            fake.asksNote = true
+            waitForRendering(work)
+            const cluster = boxOfItem(work, part(work, "zoomCluster"), "cluster")
+            const bar = boxOfItem(work, part(work, "scaleBar"), "scale bar")
+            const card = part(work, "noteCard")
+
+            verify(card.visible, "note card at " + w)
+            const cardBox = boxOfItem(work, card, "note card")
+            verify(!overlaps(cardBox, cluster), "note card lies on the zoom cluster at " + w)
+            verify(!overlaps(cardBox, bar), "note card lies on the scale bar at " + w)
+            fake.asksNote = false
+        }
+        fake.planJson = ""
+    }
 }

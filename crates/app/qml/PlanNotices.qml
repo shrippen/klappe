@@ -18,6 +18,9 @@ Item {
     /// The project dialog is to make a location (see PlanNotShot).
     signal newLocationRequested(string name, string place)
 
+    /// What the floating columns take at the left and right edge, in px.
+    property real leftInset: 0
+    property real rightInset: 0
     // What the layers button at the top right takes.
     readonly property real layersRoom: Kirigami.Units.gridUnit * 8
     readonly property var notShot: project ? project.not_shot || null : null
@@ -30,7 +33,8 @@ Item {
     Loader {
         active: notices.notShot !== null
         anchors.centerIn: parent
-        width: Math.min(notices.width, Kirigami.Units.gridUnit * 24)
+        anchors.horizontalCenterOffset: (notices.leftInset - notices.rightInset) / 2
+        width: Math.min(notices.width - notices.leftInset - notices.rightInset, Kirigami.Units.gridUnit * 24)
         sourceComponent: PlanNotShot {
             texts: notices.texts
             controller: notices.controller
@@ -43,7 +47,8 @@ Item {
     Loader {
         active: notices.notShot === null && notices.planless !== null
         anchors.centerIn: parent
-        width: Math.min(notices.width, Kirigami.Units.gridUnit * 24)
+        anchors.horizontalCenterOffset: (notices.leftInset - notices.rightInset) / 2
+        width: Math.min(notices.width - notices.leftInset - notices.rightInset, Kirigami.Units.gridUnit * 24)
         sourceComponent: PlanNone {
             texts: notices.texts
             controller: notices.controller
@@ -55,8 +60,9 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.margins: Kirigami.Units.largeSpacing
+        anchors.leftMargin: Kirigami.Units.largeSpacing + notices.leftInset
         // Not over the layers button at the right edge.
-        width: Math.min(notices.width - 2 * Kirigami.Units.largeSpacing - notices.layersRoom,
+        width: Math.min(notices.width - notices.leftInset - 2 * Kirigami.Units.largeSpacing - notices.layersRoom,
             Kirigami.Units.gridUnit * 34)
         sourceComponent: PlanElsewhere {
             texts: notices.texts
