@@ -145,7 +145,7 @@ TestCase {
 
     function test_the_palette_lists_the_menu_commands_and_runs_them() {
         const header = make()
-        const wanted = ["PDF", "PNG", "SVG", "Shotliste CSV", "Speichern", "Neu…", "Öffnen…", "Projekt…",
+        const wanted = ["PDF", "PNG", "SVG", "Shotliste CSV", "Shot- und Lampenliste ODS", "Shot- und Lampenliste XLSX", "Speichern", "Neu…", "Öffnen…", "Projekt…",
                         "Hintergrund…", "Drehbuch", "Shot", "Zeitleiste", "Schnittfolge", "Drehreihenfolge",
                         "Rückgängig", "Wiederholen"]
         for (const text of wanted) {

@@ -7,11 +7,13 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::error_text;
+use klappe_services::Language;
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
     SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Source, Texts, FFMPEG,
 };
 use std::ops::ControlFlow;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A video is being written: one at a time, the next export has to wait for it.
@@ -67,12 +69,11 @@ impl qobject::Controller {
         let ok = result.is_ok();
         let message = match result {
             // The catalogue key of the message is `menu.<format>Saved`.
-            Ok(()) => language
-                .text(&format!("menu.{}Saved", format.name()))
-                .replace("{path}", &path.to_string_lossy()),
+            Ok(()) => saved_text(language, &format!("menu.{}Saved", format.name()), &path),
             Err(e) => error_text(language, &e),
         };
-        self.as_mut().say(message);
+        self.as_mut()
+            .say_saved(message, ok.then_some(path.as_path()));
         ok
     }
 
@@ -125,15 +126,14 @@ impl qobject::Controller {
 
                 ControlFlow::Continue(())
             });
+            let saved = result.is_ok().then(|| path.clone());
             let message = match result {
-                Ok(()) => language
-                    .text("menu.mp4Saved")
-                    .replace("{path}", &path.to_string_lossy()),
+                Ok(()) => saved_text(language, "menu.mp4Saved", &path),
                 Err(e) => error_text(language, &e),
             };
 
             VIDEO_RUNNING.store(false, Ordering::SeqCst);
-            let _ = qt.queue(move |this| this.say(message));
+            let _ = qt.queue(move |this| this.say_saved(message, saved.as_deref()));
         });
 
         true
@@ -273,15 +273,14 @@ impl qobject::Controller {
         };
         let ok = result.is_ok();
         let message = match result {
-            Ok(()) => language
-                .text("menu.reportSaved")
-                .replace("{path}", &path.to_string_lossy()),
+            Ok(()) => saved_text(language, "menu.reportSaved", &path),
             Err(e) => error_text(language, &e),
         };
         if laid == Laid::Anew {
             self.as_mut().refresh();
         }
-        self.as_mut().say(message);
+        self.as_mut()
+            .say_saved(message, ok.then_some(path.as_path()));
 
         ok
     }
@@ -344,15 +343,14 @@ impl qobject::Controller {
         let result = s.export_script_on(&path, &print, paper);
         let ok = result.is_ok();
         let message = match result {
-            Ok(()) => language
-                .text("script.pdfSaved")
-                .replace("{path}", &path.to_string_lossy()),
+            Ok(()) => saved_text(language, "script.pdfSaved", &path),
             Err(e) => error_text(language, &e),
         };
 
         // The sheet was set and the screenplay laid out again; the project view shows both.
         self.as_mut().refresh();
-        self.as_mut().say(message);
+        self.as_mut()
+            .say_saved(message, ok.then_some(path.as_path()));
 
         ok
     }
@@ -405,4 +403,52 @@ fn plan_file(s: &Session, format: ExportFormat) -> std::path::PathBuf {
         .parent()
         .map(|p| p.join(&name))
         .unwrap_or_else(|| name.into())
+}
+
+/// The message of the catalogue key `key` for a file written to `path`: file name, then the
+/// folder ("szene.pdf in /home/…/plaene"), so the header can elide the folder alone.
+fn saved_text(language: Language, key: &str, path: &Path) -> String {
+    let name = path
+        .file_name()
+        .map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy());
+    let place = match path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+        Some(dir) => language
+            .text("menu.savedIn")
+            .replace("{name}", &name)
+            .replace("{dir}", &dir.to_string_lossy()),
+        None => name.into_owned(),
+    };
+
+    language.text(key).replace("{path}", &place)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Q3-10: the message names the file and the folder apart; a long folder stays whole in the
+    /// text (the header elides it in the middle).
+    #[test]
+    fn a_saved_message_names_file_and_folder() {
+        let path =
+            Path::new("/home/arian/Hacking/eigene/klappe/filme/der-lange-name/plaene/szene-12.pdf");
+
+        assert_eq!(
+            saved_text(Language::German, "menu.pdfSaved", path),
+            "PDF gespeichert: szene-12.pdf in /home/arian/Hacking/eigene/klappe/filme/der-lange-name/plaene"
+        );
+        assert_eq!(
+            saved_text(Language::English, "menu.pdfSaved", path),
+            "PDF saved: szene-12.pdf in /home/arian/Hacking/eigene/klappe/filme/der-lange-name/plaene"
+        );
+    }
+
+    /// A path without a folder (a bare name) is the name alone.
+    #[test]
+    fn a_bare_name_has_no_folder() {
+        assert_eq!(
+            saved_text(Language::German, "menu.pdfSaved", Path::new("a.pdf")),
+            "PDF gespeichert: a.pdf"
+        );
+    }
 }

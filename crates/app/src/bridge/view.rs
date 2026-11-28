@@ -22,6 +22,7 @@ use klappe_services::{
     Layer, LightKind, Movement, Point, Pose, Rig, Session, ShotOrder, ShotSize, Snapping, Source,
 };
 use serde_json::json;
+use std::path::Path;
 
 /// What of `Session::edits` the `editRevision` property takes: the bits of a positive `i32`.
 const EDIT_MASK: u64 = i32::MAX as u64;
@@ -466,12 +467,22 @@ impl qobject::Controller {
     /// Shows `text` in the header until the project changes.
     pub(super) fn say(mut self: Pin<&mut Self>, text: String) {
         self.as_mut().rust_mut().get_mut().notice.say(text.clone());
+        self.as_mut().set_status_path(QString::default());
         self.set_status(q(&text));
+    }
+
+    /// `say` for the result of writing a file: with `path` the header can show where it went.
+    pub(super) fn say_saved(mut self: Pin<&mut Self>, text: String, path: Option<&Path>) {
+        self.as_mut().say(text);
+        if let Some(path) = path {
+            self.set_status_path(q(&path.to_string_lossy()));
+        }
     }
 
     /// The project changed: a "saved" or error message no longer fits.
     pub(super) fn changed(mut self: Pin<&mut Self>) {
         if self.as_mut().rust_mut().get_mut().notice.project_changed() {
+            self.as_mut().set_status_path(QString::default());
             self.set_status(QString::default());
         }
     }
