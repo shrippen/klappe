@@ -53,14 +53,17 @@ Item {
     property bool lengthsShown: false
     property bool lengthsLocked: false
     signal lengthsToggled(bool shown)
-    /// What the floating columns leave free at the top right (the layers button) and along the
-    /// bottom (the scale bar and the zoom cluster), in px: the window keeps them clear.
-    /// What the floating columns and their grips take at the left and right edge, in px: what
-    /// stands at those edges (the hint, the notices) and the cards of the tools move clear of them.
+    /// What the floating columns and their grips take at the left and right edge, in px: the
+    /// hint, the notices and the cards of the tools move clear of them.
     property real leftInset: 0
     property real rightInset: 0
+    /// What they leave free at the top right (the layers button) and along the bottom (the scale
+    /// bar and the zoom cluster), in px.
     readonly property real topBand: layers.implicitHeight + 2 * Kirigami.Units.largeSpacing
     readonly property real bottomBand: controls.band
+    /// The tool cards at the bottom: centred between the insets, above the plan's controls.
+    readonly property real cardShift: (leftInset - rightInset) / 2
+    readonly property real cardLift: Kirigami.Units.largeSpacing + (controls.shown ? controls.band - Kirigami.Units.largeSpacing : 0)
     /// Smallest gap between grid lines on screen, as `KanteShapeCanvas` hides closer ones.
     readonly property int minGridGapUnits: 6
     property string tipKey: ""
@@ -248,32 +251,22 @@ Item {
         }
     }
 
-    // The scale bar and the zoom cluster (D-48); the 3D view has its own zoom.
+    // The scale bar and the zoom cluster (D-48; the 3D view has its own zoom) and the lock badges (D-50).
     PlanControls {
         id: controls
         objectName: "planControls"
         anchors.fill: parent
-        visible: canvas.visible
+        shown: canvas.visible
         texts: area.texts
         controller: area.controller
         zoom: canvas.zoom
         gridShown: area.gridShown
         onZoomRequested: how => area.zoomBy(how)
         onGridToggled: shown => area.gridToggled(shown)
+        onLockClicked: layers.open()
         lengthsShown: area.lengthsShown
         lengthsLocked: area.lengthsLocked
         onLengthsToggled: shown => area.lengthsToggled(shown)
-    }
-
-    // Locked layers at the top edge (D-50): a click opens the layers' list.
-    PlanLocks {
-        objectName: "planLocks"
-        anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: Kirigami.Units.largeSpacing
-        texts: area.texts
-        controller: area.controller
-        onClicked: layers.open()
     }
 
     LayerPopover {
@@ -359,7 +352,7 @@ Item {
         // The cards of the tools lie at the bottom, in the middle, and the 3D view's label at
         // the left: the hint stands above them.
         anchors.bottomMargin: Kirigami.Units.largeSpacing + freeView.cardsLift + (area.free ? freeView.throughHeight : 0)
-            + (controls.visible ? controls.band - Kirigami.Units.largeSpacing : 0)
+            + (controls.shown ? controls.band - Kirigami.Units.largeSpacing : 0)
         readonly property real cardsHeight: Math.max(lengthCard.visible ? lengthCard.height : 0,
                                                      noteCard.visible ? noteCard.height : 0,
                                                      measureCard.visible ? measureCard.height : 0)
@@ -386,9 +379,8 @@ Item {
         visible: area.asksLength
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.horizontalCenterOffset: (area.leftInset - area.rightInset) / 2
-        // Above the plan's controls at the bottom, like the hint line.
-        anchors.bottomMargin: Kirigami.Units.largeSpacing + (controls.visible ? controls.band - Kirigami.Units.largeSpacing : 0)
+        anchors.horizontalCenterOffset: area.cardShift
+        anchors.bottomMargin: area.cardLift
         implicitWidth: lengthRow.implicitWidth + Kirigami.Units.largeSpacing * 2
         implicitHeight: lengthRow.implicitHeight + Kirigami.Units.largeSpacing * 2
 
@@ -422,9 +414,8 @@ Item {
         visible: area.controller.asksNote
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.horizontalCenterOffset: (area.leftInset - area.rightInset) / 2
-        // Above the plan's controls at the bottom, like the hint line.
-        anchors.bottomMargin: Kirigami.Units.largeSpacing + (controls.visible ? controls.band - Kirigami.Units.largeSpacing : 0)
+        anchors.horizontalCenterOffset: area.cardShift
+        anchors.bottomMargin: area.cardLift
         implicitWidth: noteRow.implicitWidth + Kirigami.Units.largeSpacing * 2
         implicitHeight: noteRow.implicitHeight + Kirigami.Units.largeSpacing * 2
 
@@ -520,9 +511,8 @@ Item {
         visible: area.asksMeasure !== ""
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.horizontalCenterOffset: (area.leftInset - area.rightInset) / 2
-        // Above the plan's controls at the bottom, like the hint line.
-        anchors.bottomMargin: Kirigami.Units.largeSpacing + (controls.visible ? controls.band - Kirigami.Units.largeSpacing : 0)
+        anchors.horizontalCenterOffset: area.cardShift
+        anchors.bottomMargin: area.cardLift
         implicitWidth: measureRow.implicitWidth + Kirigami.Units.largeSpacing * 2
         implicitHeight: measureRow.implicitHeight + Kirigami.Units.largeSpacing * 2
 

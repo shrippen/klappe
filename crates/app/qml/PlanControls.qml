@@ -19,6 +19,9 @@ Item {
 
     required property var texts
     required property var controller
+    /// The scale bar and the cluster show (the plan is on view, not the 3D view); the lock badges
+    /// always do.
+    property bool shown: true
     /// Pixels per metre of the plan on screen.
     property real zoom: 1
     /// The grid is drawn (set by the window, which keeps it).
@@ -35,12 +38,26 @@ Item {
     readonly property var _grids: controller.choicesJson ? (JSON.parse(controller.choicesJson).grid || []) : []
 
     signal zoomRequested(string how)
+    /// A lock badge asks for the layers' list.
+    signal lockClicked()
     signal gridToggled(bool shown)
     signal lengthsToggled(bool shown)
+
+    // Locked layers at the top edge (D-50): a click opens the layers' list.
+    PlanLocks {
+        objectName: "planLocks"
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.topMargin: Kirigami.Units.largeSpacing
+        texts: controls.texts
+        controller: controls.controller
+        onClicked: controls.lockClicked()
+    }
 
     KanteScaleBar {
         id: scale
         objectName: "scaleBar"
+        visible: controls.shown && length > 0
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: controls.margin
@@ -50,6 +67,7 @@ Item {
     KanteCard {
         id: cluster
         objectName: "zoomCluster"
+        visible: controls.shown
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: controls.margin
