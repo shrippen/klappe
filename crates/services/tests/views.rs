@@ -322,3 +322,14 @@ fn a_shot_row_lists_the_figures_in_frame() {
     assert_eq!(names("12.5"), ["Elisabeth", "Burgvogt"]);
     assert_eq!(rows[1].figures[0].color, "purple");
 }
+
+/// A synopsis under a following section belongs to the section, not to the scene before it.
+#[test]
+fn a_section_synopsis_is_not_the_scenes() {
+    let mut s = open();
+    let text = format!("{}\n\n# Akt II\n\n= Der Wendepunkt.\n", s.script_text());
+
+    s.set_script_text(&text);
+
+    assert_eq!(s.overview().scenes[0].synopsis, "");
+}

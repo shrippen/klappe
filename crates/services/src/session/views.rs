@@ -98,9 +98,11 @@ impl Session {
             return String::new();
         };
 
+        // A section ends the scene's own text: its synopsis is the section's.
         scene
             .elements
             .iter()
+            .take_while(|e| !matches!(e, Element::Section { .. }))
             .find_map(|e| match e {
                 Element::Synopsis(text) => Some(text.clone()),
                 _ => None,
