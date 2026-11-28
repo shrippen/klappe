@@ -36,6 +36,8 @@ const PAGES: &[&str] = &[
     "qml/ShotTable.qml",
     "qml/ShotSceneHead.qml",
     "qml/ShotThumb.qml",
+    "qml/ViewTicker.qml",
+    "qml/ViewPicture.qml",
     "qml/PlanArea.qml",
     "qml/CameraCard.qml",
     "qml/DrawingCard.qml",

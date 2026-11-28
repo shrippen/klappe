@@ -97,67 +97,13 @@ FocusScope {
         width: Math.max(c.width, Math.ceil(_titleWidths[i] || 0))
     }))
 
-    ViewPalette { id: colors }
-
-    // The camera views of the picture column are made like the tiles' (NF-05): one per tick, of
-    // the row on screen that is out of date and was painted longest ago, never while the table is
-    // hidden. A change of plan, theme or width makes a view out of date, a selection does not.
-    readonly property int interval: 120
-    property int round: 0
-    property int made: 0
-    property var thumbs: []
-
-    function register(thumb) {
-        thumbs = thumbs.concat([thumb])
+    // The camera views of the picture column, made one per tick (NF-05).
+    ViewTicker {
+        id: viewTicker
+        controller: table.controller
+        shown: table.visible
     }
-    function unregister(thumb) {
-        thumbs = thumbs.filter(t => t !== thumb)
-    }
-
-    // A change repaints what is on screen with the next tick, however many changes come before.
-    function kick() {
-        if (!pause.running) {
-            pause.start()
-        }
-    }
-
-    function tick() {
-        let next = null
-        let stale = 0
-        for (const thumb of thumbs) {
-            if (!thumb.stale) {
-                continue
-            }
-            stale++
-            if (next === null || thumb.paintedAt < next.paintedAt) {
-                next = thumb
-            }
-        }
-        if (next !== null) {
-            next.paint()
-        }
-        if (stale > 1) {
-            pause.restart()
-        }
-    }
-
-    onVisibleChanged: kick()
-    onPaletteChanged: { round++; kick() }
-    readonly property string palette: colors.json
-
-    Timer {
-        id: pause
-        interval: table.interval
-        onTriggered: table.tick()
-    }
-
-    Connections {
-        target: table.controller !== null && typeof table.controller.shotImage === "function" ? table.controller : null
-        function onEditRevisionChanged() {
-            table.round++
-            table.kick()
-        }
-    }
+    readonly property int interval: viewTicker.interval
 
     Instantiator {
         id: titleSizes
@@ -438,10 +384,8 @@ FocusScope {
                                 shotId: line.shot.id
                                 source: line.shot.image_url ? line.shot.image_url : ""
                                 aspect: line.shot.aspect
-                                controller: table.controller
                                 surfaceSource: table.surfaceSource
-                                paletteJson: colors.json
-                                scheduler: table
+                                ticker: viewTicker
                                 inView: table.visible && line.y + line.height > list.contentY && line.y < list.contentY + list.height
                             }
                         }
