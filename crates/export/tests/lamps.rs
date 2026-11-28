@@ -132,12 +132,12 @@ fn many(count: usize) -> DisplayList {
     list
 }
 
-/// 30 and 60 lamps print on every page shape; the plan keeps most of its room and the lamps
+/// 60 and 120 lamps print on every page shape; the plan keeps most of its room and the lamps
 /// that do not fit are counted.
 #[test]
 fn many_lamps_leave_the_plan_its_room() {
     for orientation in [Orientation::Landscape, Orientation::Portrait] {
-        for count in [30, 60] {
+        for count in [60, 120] {
             let mut bare = page(LampTexts::default());
             let mut full = page(words());
             bare.orientation = orientation;
