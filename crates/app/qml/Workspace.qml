@@ -85,8 +85,6 @@ Item {
     /// folds the other one (D-44, "one column when narrow").
     readonly property real planMin: Kirigami.Units.gridUnit * 22
     readonly property var _leftTabs: ["scenes", "text"]
-    /// What the left column is called on its grip: after the tab it shows.
-    readonly property string leftName: texts.t(leftTab === "scenes" ? "layout.tabScenes" : "toggle.script")
 
     /// What the View menu shows as on: the column is open.
     readonly property bool scriptShown: !scriptFolded
@@ -134,9 +132,21 @@ Item {
     /// one place every way of opening goes through (grip, handle, View menu, jump into the
     /// script): where both would not fit, opening one folds the other.
     function fold(name, folded) {
+        const other = name === "script" ? "shot" : "script"
+        // What shows now, also a column that is only folded for lack of room: folding one never
+        // opens the other, so that one is stored as it shows.
+        const otherFolded = other === "script" ? scriptFolded : shotFolded
+
+        // Opening what already shows open changes nothing.
+        if (!folded && !(name === "script" ? scriptFolded : shotFolded)) {
+            return
+        }
+
         store[_foldKey(name)] = folded
-        if (!folded && !_bothFit) {
-            store[_foldKey(name === "script" ? "shot" : "script")] = true
+        if (folded) {
+            store[_foldKey(other)] = otherFolded
+        } else if (!_bothFit) {
+            store[_foldKey(other)] = true
         }
     }
 
@@ -282,7 +292,7 @@ Item {
                 y: body.colTop
                 edge: Qt.LeftEdge
                 iconSource: "view-list-text"
-                title: work.leftName
+                title: work.texts.t("toggle.script")
                 expanded: !work.scriptFolded
                 expandText: work.texts.t("layout.gripOpen")
                 collapseText: work.texts.t("layout.gripFold")

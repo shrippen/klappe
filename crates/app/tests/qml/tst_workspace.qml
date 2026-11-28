@@ -456,16 +456,16 @@ TestCase {
         tryVerify(() => part(work, "lineList").activeFocus)
     }
 
-    // The grip names what the left column shows now.
-    function test_the_left_grip_follows_the_column_tab() {
+    // The grip names the column, as the View menu does (toggle.script), whatever tab it shows.
+    function test_the_left_grip_is_named_after_the_column_not_the_tab() {
         for (const width of [1600, 1200, 800]) {
             const work = make(width)
 
-            work.leftTab = "text"
-            compare(part(work, "scriptGrip").title, "Drehbuch")
-
-            work.leftTab = "scenes"
-            compare(part(work, "scriptGrip").title, "Szenen")
+            for (const tab of ["text", "scenes"]) {
+                work.leftTab = tab
+                compare(part(work, "scriptGrip").title, "Drehbuch", tab + " at " + width)
+                compare(part(work, "scriptGrip").Accessible.name, "Drehbuch")
+            }
             work.leftTab = "text"
         }
     }
