@@ -460,9 +460,10 @@ TestCase {
         verify(apart, "hint " + JSON.stringify(hint) + " " + line.width + "x" + line.height
                + ", card " + JSON.stringify(note) + " " + card.width + "x" + card.height)
 
+        const lifted = hint.y + line.height
         fake.asksNote = false
         const bottom = line.mapToItem(area, 0, 0).y + line.height
-        verify(bottom > note.y, "the hint comes down again without a card")
+        verify(bottom > lifted, "the hint comes down again without a card")
     }
 
     // LH-102: the grips say what dragging them does.
