@@ -59,7 +59,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
   zurück auf 235 % nach dem Schließen)
 - **Einordnung:** Der Plan passt sich bei jeder Größenänderung neu ein; die neue Spur der
   Zeitleiste macht ihn niedriger.
-- **Status:** offen
+- **Status:** behoben (#402)
 
 ### Q3-02 Bei 1280 × 800 sind Shot-Details und Tabelle abgeschnitten
 - **Art:** vorhanden, aber nicht auffindbar · **Stufe:** hoch
@@ -75,7 +75,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
   Mausrad rollt, das die Testsitzung nicht hat
 - **Einordnung:** Die Shot-Spalte endet über dem Bedienband des Plans (D-44); bei 800 px Höhe
   bleiben dem Formular rund 200 px. Zwei Namen für dasselbe Feld.
-- **Status:** offen
+- **Status:** behoben (#402; Name „Beschreibung“: #400)
 
 ### Q3-03 Reihenfolge an zwei Stellen, verschieden angezeigt
 - **Art:** Fehler · **Stufe:** mittel

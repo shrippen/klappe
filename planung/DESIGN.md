@@ -85,6 +85,7 @@ beiden sich unterscheiden (Werkzeugleiste, Shot-Bereich, Ebenen, Plan-Auswahl).
 | D-51 | Offene Funde aus QA-Runde 1 (V-11) | Behoben werden Q1-07 (Ausgabe schneidet nicht ab, Notizen ungekürzt), Q1-15 (Messen rastet auf Kanten und Ecken) und Q1-18 (85 mm in den Festbrennweiten). Entschieden am 28.11.2026 (Seite „Floorplan-Prüfung“, https://claude.ai/artifact/2gpNLdFAHQbr4VZsDLFhdV). |
 | D-52 | QA-Runde 3 (V-12) | P1, P3 (1280 × 800) und P4 spielen die Stellprobe auf dem Stand nach diesen Umbauten. Entschieden am 28.11.2026 (Seite „Floorplan-Prüfung“, https://claude.ai/artifact/2gpNLdFAHQbr4VZsDLFhdV). |
 | D-53 | Eine Spalte, wenn eng (D-44) | Bliebe dem Plan zwischen beiden offenen Spalten weniger als `planMin` (22 gridUnit, ≈ 400 px), klappt das Öffnen der einen Spalte die andere ein; wird das Fenster wieder breit genug, kommen beide zurück. Schloss-Schilder und der Hinweis „Plan auf anderem Drehort“ stehen in einem Stapel oben im freien Bereich, die Schilder zuerst. Entschieden am 28.11.2026 im Review von #396. |
+| D-54 | Einpassen des Plans (Q3-01) | Der Plan passt sich beim Öffnen eines Projekts oder einer Szene und auf „Plan einpassen“ (Strg+0, Prozent-Knopf) ein; eine spätere Größenänderung der Fläche (Spur der Zeitleiste, Spalte, Fenster) behält Zoom und Mitte; ein anderer Plan derselben Szene wird nicht automatisch eingepasst (V-01 abgelehnt, D-44). Spalten reichen bis zur Zeitleiste; Maßstab und Zoom-Leiste stehen im freien Bereich zwischen den Spalten. Entschieden am 28.11.2026 mit den Funden der QA-Runde 3. |
 
 ## Werkzeuge je Modus
 

@@ -383,6 +383,8 @@ Item {
         }
 
         QQC2.ScrollView {
+            id: details
+            objectName: "shotDetails"
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.fillHeight: true
@@ -390,6 +392,25 @@ Item {
             Layout.margins: Kirigami.Units.smallSpacing
             visible: panel.shot !== null
             contentWidth: availableWidth
+
+            // Q3-02: a form taller than the card shows its scroll bar (a mouse without a wheel
+            // drags it) and scrolls by key where the focused field leaves the key alone.
+            QQC2.ScrollBar.vertical.policy: contentHeight > availableHeight ? QQC2.ScrollBar.AlwaysOn : QQC2.ScrollBar.AlwaysOff
+            Keys.onPressed: event => {
+                const flick = details.contentItem
+                const last = Math.max(0, flick.contentHeight - flick.height)
+                const target = {
+                    [Qt.Key_PageDown]: flick.contentY + flick.height,
+                    [Qt.Key_PageUp]: flick.contentY - flick.height,
+                    [Qt.Key_End]: last,
+                    [Qt.Key_Home]: 0
+                }[event.key]
+                if (target === undefined) {
+                    return
+                }
+                flick.contentY = Math.max(0, Math.min(last, target))
+                event.accepted = true
+            }
 
             // D-05: the details of the selected shot on a card.
             background: KanteCard {
@@ -456,6 +477,31 @@ Item {
                         currentIndex: panel.shot ? panel.cameras.findIndex(c => c.id === panel.shot.camera) : -1
                         onActivated: index => panel.commit("camera", panel.cameras[index].id, panel.shot.camera)
                     }
+                }
+
+                // Q3-02: the description stands right under number and camera, in view without scrolling.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Kirigami.Units.largeSpacing
+                    Layout.rightMargin: Kirigami.Units.largeSpacing
+                    spacing: Kirigami.Units.smallSpacing
+                    KanteSectionLabel { text: panel.texts.t("field.description") }
+                    KanteTextField {
+                        objectName: "descriptionField"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: { panel.refused; return panel.shot ? panel.shot.description : "" }
+                        onEditingFinished: panel.commit("description", text, panel.shot.description)
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Kirigami.Units.largeSpacing
+                    Layout.rightMargin: Kirigami.Units.largeSpacing
+                    columns: 2
+                    columnSpacing: Kirigami.Units.largeSpacing
+                    rowSpacing: Kirigami.Units.smallSpacing
 
                     KanteSectionLabel { text: panel.texts.t("field.size") }
                     KanteSectionLabel { text: panel.texts.t("field.movement") }
@@ -681,7 +727,7 @@ Item {
                 }
 
                 Repeater {
-                    model: ["description", "props", "gear", "crew", "note"]
+                    model: ["props", "gear", "crew", "note"]
                     delegate: ColumnLayout {
                         required property string modelData
                         Layout.fillWidth: true
