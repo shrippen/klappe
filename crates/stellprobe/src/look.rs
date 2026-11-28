@@ -89,6 +89,7 @@ pub fn look(role: Role) -> Look {
         Role::Handle => plain(Hue::Accent, Dash::Solid, Area::Solid),
         // The ground colour, so the plate hides what lies below its text.
         Role::Plate => plain(Hue::Ground, Dash::Solid, Area::Solid),
+        Role::ShotTag | Role::CameraMark => plain(YELLOW, Dash::Solid, Area::None),
         Role::Axis => plain(ORANGE, Dash::Dashed, Area::None),
         Role::CameraPath { dash } => plain(YELLOW, dash, Area::None),
         Role::Frustum | Role::LightBeam | Role::SunPatch => {
@@ -171,6 +172,8 @@ mod tests {
             Role::Figure(red),
             Role::GroupDot,
             Role::Plate,
+            Role::ShotTag,
+            Role::CameraMark,
         ];
 
         for role in roles {

@@ -6,6 +6,7 @@ use klappe_model::{
     Mark, Movement, ObjectShape, Pose, Sensor, SetObject, Shot, ShotSize, Wall,
 };
 
+mod camera_aids;
 mod detail;
 mod drawings;
 mod labels;

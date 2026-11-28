@@ -35,7 +35,12 @@ const CM_PER_M: f64 = 100.0;
 pub fn plated(role: Role) -> bool {
     matches!(
         role,
-        Role::Figure(_) | Role::Object | Role::Light | Role::Camera | Role::Height { .. }
+        Role::Figure(_)
+            | Role::Object
+            | Role::Light
+            | Role::Camera
+            | Role::Height { .. }
+            | Role::ShotTag
     )
 }
 
@@ -117,4 +122,15 @@ fn text_centre(shape: &Shape, chars: usize) -> Option<Point> {
         }
         Shape::Line { .. } | Shape::Polyline { .. } | Shape::Image { .. } => None,
     }
+}
+
+/// Where to put a caption's circle (radius 0) so that its text is centred on `centre`: the
+/// inverse of `text_centre`.
+pub(super) fn caption_anchor(centre: Point, text: &str) -> Point {
+    let width_m = text.chars().count() as f64 * CHAR_EM * CAPTION_M;
+
+    Point::new(
+        centre.x_m - GAP_EM * CAPTION_M - width_m / 2.0,
+        centre.y_m + LIFT_EM * CAPTION_M,
+    )
 }
