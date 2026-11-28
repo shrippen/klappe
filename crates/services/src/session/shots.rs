@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use klappe_model::{AxisPair, Camera, FloorPlan, Movement, Shot};
 use klappe_stellprobe::{
-    axis_jumps, movement_in, ordered_shots, setup_choices, setup_target, shot_lens, AxisJump,
-    ShotOrder,
+    axis_jumps, movement_in, ordered_shots, rig_in, seen_at_start, setup_choices, setup_target,
+    shot_lens, AxisJump, ShotOrder,
 };
 
 use super::export::VIEW_WIDTH_PX;
@@ -12,7 +12,7 @@ use crate::edit::{self, ShotField};
 use crate::error::ServiceError;
 use crate::field::Field;
 use crate::shot_edit;
-use crate::views::{SetupOption, ShotRow, FALLBACK_ASPECT};
+use crate::views::{SetupOption, ShotFigure, ShotRow, FALLBACK_ASPECT};
 
 /// The file name of a shot's still starts with this, then the shot's id.
 const STILL_PREFIX: &str = "standbild-";
@@ -98,10 +98,27 @@ impl Session {
                     note: shot.note.clone(),
                     axis_jump: jump.is_some(),
                     axis_against: jump.map(|j| against_numbers(plan, j)).unwrap_or_default(),
+                    rig: camera
+                        .and_then(|c| rig_in(c, shot))
+                        .map(|r| r.name().to_owned())
+                        .unwrap_or_default(),
+                    figures: camera.map_or_else(Vec::new, |c| self.figures_seen(plan, c, shot)),
                     setup,
                     setup_of: shot.setup_of.clone().unwrap_or_default(),
                     setup_lost: shot.setup_of.is_some() && setup_target(plan, shot).is_none(),
                 }
+            })
+            .collect()
+    }
+
+    /// The figures `camera` has in its frame at the start of `shot`, by name and colour.
+    fn figures_seen(&self, plan: &FloorPlan, camera: &Camera, shot: &Shot) -> Vec<ShotFigure> {
+        seen_at_start(camera, shot, &plan.figures)
+            .into_iter()
+            .filter_map(|id| self.project.character(id))
+            .map(|c| ShotFigure {
+                name: c.title(),
+                color: c.color.name().to_owned(),
             })
             .collect()
     }

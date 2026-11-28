@@ -9,17 +9,20 @@ import Kante
 // shot: the camera view (LH-36) and its fields, edited in place (LH-71). Every change is one
 // undo step; a field left unchanged edits nothing.
 //
-//  [Neuer Shot] [Kopieren] [Löschen]
-//  [Kacheln|Tabelle]        [Schnitt|Drehreihenfolge]
+//  [Neuer Shot] [Kopieren] [Löschen] […]   (rare commands in the menu; the row wraps)
+//  14 INT. LEUCHTTURM …                    the scene (D-49)
+//  [Kacheln|Tabelle] [Schnitt|Drehreihenfolge]
 //  ┌ tiles or table ─────────────────┐
 //  └─────────────────────────────────┘
-//  Shot 12.3                          details of the selected shot
+//  Shot 12.3: the fields first, then the picture, smaller
 Item {
     id: panel
 
     required property var texts
     required property var controller
     property var shot: null
+    /// The scene on view, { number, heading, locationName, synopsis }, or null (D-49).
+    property var scene: null
 
     /// What the list shows: "tiles" or "table"; and in which order: "cut" or "shooting" (LH-72).
     property string view: "tiles"
@@ -140,7 +143,7 @@ Item {
 
     // New, copy, version, renumber and delete a shot (LH-70, LH-76). "New" takes the camera selected in the plan, else
     // the selected shot's. Key S is "new"; deleting asks first.
-    RowLayout {
+    Flow {
         id: bar
         anchors.top: parent.top
         anchors.left: parent.left
@@ -160,23 +163,42 @@ Item {
             onClicked: panel.controller.copyShot(panel.shot.id)
         }
         KanteToolButton {
-            objectName: "versionShotButton"
-            enabled: panel.shot !== null
-            text: panel.texts.t("shot.version")
-            onClicked: panel.controller.versionShot(panel.shot.id)
-        }
-        KanteToolButton {
-            objectName: "renumberShotsButton"
-            text: panel.texts.t("shot.renumber")
-            onClicked: panel.controller.renumberShots()
-        }
-        KanteToolButton {
             objectName: "deleteShotButton"
             enabled: panel.shot !== null
             text: panel.texts.t("shot.delete")
             onClicked: confirmDelete.open()
         }
-        Item { Layout.fillWidth: true }
+        // The rare commands (D-49).
+        KanteToolButton {
+            id: moreButton
+            objectName: "moreShotButton"
+            display: QQC2.AbstractButton.IconOnly
+            icon.name: "overflow-menu"
+            text: panel.texts.t("shot.more")
+            Accessible.name: text
+            onClicked: moreMenu.popup(moreButton, 0, moreButton.height)
+            QQC2.ToolTip.text: text
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        }
+    }
+
+    QQC2.Menu {
+        id: moreMenu
+        objectName: "moreShotMenu"
+        KantePopupSkin { popup: moreMenu }
+
+        KanteMenuItem {
+            objectName: "versionShotButton"
+            enabled: panel.shot !== null
+            text: panel.texts.t("shot.version")
+            onTriggered: panel.controller.versionShot(panel.shot.id)
+        }
+        KanteMenuItem {
+            objectName: "renumberShotsButton"
+            text: panel.texts.t("shot.renumber")
+            onTriggered: panel.controller.renumberShots()
+        }
     }
 
     Shortcut {
@@ -285,7 +307,17 @@ Item {
         anchors.right: parent.right
         spacing: Kirigami.Units.smallSpacing
 
-        RowLayout {
+        ShotSceneHead {
+            objectName: "sceneHead"
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            Layout.rightMargin: Kirigami.Units.smallSpacing
+            texts: panel.texts
+            scene: panel.scene
+        }
+
+        // Wraps instead of widening the panel: the two switches need more than a narrow column.
+        Flow {
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.smallSpacing
             Layout.rightMargin: Kirigami.Units.smallSpacing
@@ -297,7 +329,6 @@ Item {
                 currentIndex: Math.max(0, panel.views.indexOf(panel.view))
                 onActivated: index => panel.viewPicked(panel.views[index])
             }
-            Item { Layout.fillWidth: true }
             KanteSegmented {
                 objectName: "orderSwitch"
                 model: panel.orders.map(o => panel.texts.t("export.order." + o))
@@ -306,11 +337,12 @@ Item {
             }
         }
 
-        // The list takes what the details leave: about two fifths with a shot selected.
+        // The list takes what the details leave: about three tenths with a shot selected, so
+        // the fields have room (D-49).
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: panel.height * 0.4
+            Layout.preferredHeight: panel.height * 0.3
 
             ShotTiles {
                 objectName: "shotTiles"
@@ -330,6 +362,7 @@ Item {
                 shots: panel.listed
                 order: panel.order
                 descriptionOpen: panel.descriptionOpen
+                controller: panel.controller
                 selectedId: panel.shot ? panel.shot.id : ""
                 cameras: panel.cameras
                 sizes: panel.sizes
@@ -351,8 +384,9 @@ Item {
 
         QQC2.ScrollView {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.fillHeight: true
-            Layout.preferredHeight: panel.height * 0.6
+            Layout.preferredHeight: panel.height * 0.7
             Layout.margins: Kirigami.Units.smallSpacing
             visible: panel.shot !== null
             contentWidth: availableWidth
@@ -395,16 +429,6 @@ Item {
                     }
                 }
 
-                // Of the selected shot's camera.
-                CameraView {
-                    objectName: "cameraView"
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Kirigami.Units.largeSpacing
-                    Layout.rightMargin: Kirigami.Units.largeSpacing
-                    texts: panel.texts
-                    controller: panel.controller
-                }
-
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -418,12 +442,14 @@ Item {
                     KanteTextField {
                         objectName: "numberField"
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: { panel.refused; return panel.shot ? panel.shot.number : "" }
                         onEditingFinished: panel.commit("number", text, panel.shot.number)
                     }
                     KanteComboBox {
                         objectName: "cameraBox"
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         // A version has the camera of its base (LH-76).
                         enabled: !!panel.shot && !panel.shot.is_version
                         model: panel.cameras.map(c => c.name)
@@ -435,6 +461,7 @@ Item {
                     KanteSectionLabel { text: panel.texts.t("field.movement") }
                     KanteComboBox {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         model: panel.sizes.map(s => panel.texts.t("size." + s))
                         currentIndex: panel.shot ? panel.sizes.indexOf(panel.shot.size) : -1
                         onActivated: index => panel.commit("size", panel.sizes[index], panel.shot.size)
@@ -442,6 +469,7 @@ Item {
                     KanteComboBox {
                         objectName: "movementBox"
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         model: panel.movements.map(m => panel.texts.t("movement." + m))
                         currentIndex: panel.shot ? panel.movements.indexOf(panel.shot.movement) : -1
                         onActivated: index => panel.commit("movement", panel.movements[index], panel.shot.movement)
@@ -452,6 +480,7 @@ Item {
                     KanteComboBox {
                         objectName: "angleBox"
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         model: panel.angles.map(a => panel.texts.t("angle." + a))
                         currentIndex: panel.shot ? panel.angles.indexOf(panel.shot.angle) : -1
                         onActivated: index => panel.commit("angle", panel.angles[index], panel.shot.angle)
@@ -461,6 +490,7 @@ Item {
                     KanteTextField {
                         objectName: "lensField"
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         readOnly: panel.lensMarked
                         text: { panel.refused; return panel.lensMarked ? panel.markedLens : panel.ownLens }
                         placeholderText: panel.shot ? panel.texts.num(panel.shot.lens_mm, 1) : ""
@@ -473,17 +503,27 @@ Item {
                     }
 
                     KanteSectionLabel { text: panel.texts.t("field.setup") }
-                    Item { }
+                    KanteSectionLabel { text: panel.texts.t("field.follows") }
                     // "automatisch" computes the setup from camera, place and lens; a setup puts the
                     // shot with the first shot of that setup by hand (LH-77).
                     KanteComboBox {
                         objectName: "setupBox"
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         model: [panel.texts.t("setup.auto")].concat(panel.setupChoices.map(c => panel.setupLabel(c)))
                         currentIndex: panel.shot ? panel.setupIndex() : -1
                         onActivated: index => panel.commit("setup", index === 0 ? "" : panel.setupChoices[index - 1].first_id, panel.ownSetup)
                     }
-                    Item { }
+                    // The shot's camera follows a figure, keeping distance and angle (LH-37).
+                    // Index 0 is "none"; the figures come after it.
+                    KanteComboBox {
+                        objectName: "followBox"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        model: [panel.texts.t("follows.none")].concat(panel.figures.map(f => f.name))
+                        currentIndex: { panel.refused; return panel.shot ? 1 + panel.figures.findIndex(f => f.id === panel.shot.follows) : -1 }
+                        onActivated: index => panel.follow(index === 0 ? "" : panel.figures[index - 1].id)
+                    }
                 }
 
                 QQC2.Label {
@@ -534,23 +574,6 @@ Item {
                     }
                 }
 
-                // The shot's camera follows a figure, keeping distance and angle (LH-37).
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Kirigami.Units.largeSpacing
-                    Layout.rightMargin: Kirigami.Units.largeSpacing
-                    spacing: Kirigami.Units.smallSpacing
-                    KanteSectionLabel { text: panel.texts.t("field.follows") }
-                    KanteComboBox {
-                        objectName: "followBox"
-                        Layout.fillWidth: true
-                        // Index 0 is "none"; the figures come after it.
-                        model: [panel.texts.t("follows.none")].concat(panel.figures.map(f => f.name))
-                        currentIndex: { panel.refused; return panel.shot ? 1 + panel.figures.findIndex(f => f.id === panel.shot.follows) : -1 }
-                        onActivated: index => panel.follow(index === 0 ? "" : panel.figures[index - 1].id)
-                    }
-                }
-
                 // The 180° axis between two figures; the warning above refers to it (LH-40).
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -567,6 +590,7 @@ Item {
                                 required property string modelData
                                 objectName: "axisBox_" + modelData
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 model: panel.figures.map(f => f.name)
                                 currentIndex: { panel.refused; return panel.axis ? panel.figures.findIndex(f => f.id === panel.axis[modelData]) : -1 }
                                 onActivated: index => panel.setAxisEnd(modelData, panel.figures[index].id)
@@ -590,9 +614,21 @@ Item {
                     KanteTextField {
                         objectName: "shortNameField"
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: { panel.refused; return panel.shot && panel.shot.short_name ? panel.shot.short_name : "" }
                         onEditingFinished: panel.commit("short_name", text, panel.shot.short_name)
                     }
+                }
+
+                // Of the selected shot's camera, under the fields and smaller (D-49).
+                CameraView {
+                    objectName: "cameraView"
+                    Layout.fillWidth: true
+                    Layout.maximumHeight: Kirigami.Units.gridUnit * 9
+                    Layout.leftMargin: Kirigami.Units.largeSpacing
+                    Layout.rightMargin: Kirigami.Units.largeSpacing
+                    texts: panel.texts
+                    controller: panel.controller
                 }
 
                 // The storyboard picture (LH-74): a file of the project, shown here, in the tile
@@ -606,13 +642,15 @@ Item {
                     Image {
                         objectName: "shotImage"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: visible ? Kirigami.Units.gridUnit * 8 : 0
+                        Layout.preferredHeight: visible ? Kirigami.Units.gridUnit * 5 : 0
                         visible: !!panel.shot && !!panel.shot.image_url
                         source: panel.shot && panel.shot.image_url ? panel.shot.image_url : ""
                         fillMode: Image.PreserveAspectFit
                         sourceSize.width: Kirigami.Units.gridUnit * 24
                     }
-                    RowLayout {
+                    // Wraps: three buttons side by side are wider than a narrow column.
+                    Flow {
+                        Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
                         KanteButton {
                             objectName: "shotImagePick"
@@ -653,6 +691,7 @@ Item {
                         KanteSectionLabel { text: panel.texts.t("field." + parent.modelData) }
                         KanteTextField {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: { panel.refused; return panel.shot ? panel.shot[parent.modelData] : "" }
                             onEditingFinished: panel.commit(parent.modelData, text, panel.shot[parent.modelData])
                         }

@@ -20,16 +20,7 @@ const SAME_DEG: f64 = 0.01;
 ///
 /// Example: a crane mark 2 at another place, within the shot: `Movement::Crane`.
 pub fn movement_in(camera: &Camera, shot: &Shot) -> Movement {
-    let ways: Vec<(&CameraMark, &CameraMark)> = camera
-        .marks
-        .windows(2)
-        .map(|pair| (&pair[0], &pair[1]))
-        .filter(|(from, to)| {
-            let leave_s = (from.at_s + from.hold_s).min(to.at_s);
-
-            leave_s < shot.to_s && to.at_s > shot.from_s
-        })
-        .collect();
+    let ways = ways_in(camera, shot);
 
     let moved = ways
         .iter()
@@ -57,6 +48,32 @@ pub fn movement_in(camera: &Camera, shot: &Shot) -> Movement {
     }
 
     Movement::Static
+}
+
+/// The ways of the camera that run within `shot`: from the end of the pause at a mark to the
+/// next mark's time.
+fn ways_in<'a>(camera: &'a Camera, shot: &Shot) -> Vec<(&'a CameraMark, &'a CameraMark)> {
+    camera
+        .marks
+        .windows(2)
+        .map(|pair| (&pair[0], &pair[1]))
+        .filter(|(from, to)| {
+            let leave_s = (from.at_s + from.hold_s).min(to.at_s);
+
+            leave_s < shot.to_s && to.at_s > shot.from_s
+        })
+        .collect()
+}
+
+/// The rig that carries the camera over a changed place within `shot`; `None` while the
+/// camera stays where it is (a tripod's pan names no rig of its own).
+///
+/// Example: marks 1 and 2 at other places, mark 2 a crane: `Some(Rig::Crane)`.
+pub fn rig_in(camera: &Camera, shot: &Shot) -> Option<Rig> {
+    ways_in(camera, shot)
+        .into_iter()
+        .find(|(from, to)| from.at.distance_m(to.at) > SAME_M)
+        .map(|(_, to)| to.rig)
 }
 
 /// Whether the lens changes anywhere in the shot: at its ends or at a mark within it, so a
@@ -264,5 +281,24 @@ mod tests {
         assert_eq!(movement_in(&cam, &shot(0.0, 7.0)), Movement::Dolly);
         assert_eq!(movement_in(&cam, &shot(8.0, 9.0)), Movement::Dolly);
         assert_eq!(movement_in(&cam, &shot(0.0, 0.0)), Movement::Static);
+    }
+
+    /// The rig of the way that changes the place; a pan on a tripod or no way names none.
+    #[test]
+    fn the_rig_is_that_of_the_way_over_a_new_place() {
+        let mut to = mark(5.0, 3.0);
+        to.rig = Rig::Crane;
+        let cam = camera(vec![mark(0.0, 0.0), to]);
+
+        assert_eq!(rig_in(&cam, &shot(0.0, 10.0)), Some(Rig::Crane));
+        assert_eq!(rig_in(&cam, &shot(6.0, 10.0)), None);
+        assert_eq!(
+            rig_in(
+                &camera(vec![mark(0.0, 0.0), mark(5.0, 0.0)]),
+                &shot(0.0, 10.0)
+            ),
+            None
+        );
+        assert_eq!(rig_in(&camera(vec![]), &shot(0.0, 10.0)), None);
     }
 }
