@@ -57,12 +57,19 @@ Item {
     /// hint, the notices and the cards of the tools move clear of them.
     property real leftInset: 0
     property real rightInset: 0
+    /// The free area between the grips and open columns: everything the plan places over itself
+    /// (hint, notices, cards, lock badges) stands in it and is never wider than it.
+    Item {
+        id: freeArea
+        x: area.leftInset
+        width: Math.max(0, area.width - area.leftInset - area.rightInset)
+        height: area.height
+    }
     /// What they leave free at the top right (the layers button) and along the bottom (the scale
     /// bar and the zoom cluster), in px.
     readonly property real topBand: layers.implicitHeight + 2 * Kirigami.Units.largeSpacing
     readonly property real bottomBand: controls.band
-    /// The tool cards at the bottom: centred between the insets, above the plan's controls.
-    readonly property real cardShift: (leftInset - rightInset) / 2
+    /// The tool cards at the bottom stand above the plan's controls.
     readonly property real cardLift: Kirigami.Units.largeSpacing + (controls.shown ? controls.band - Kirigami.Units.largeSpacing : 0)
     /// Smallest gap between grid lines on screen, as `KanteShapeCanvas` hides closer ones.
     readonly property int minGridGapUnits: 6
@@ -94,13 +101,12 @@ Item {
     }
 
     PlanNotices {
-        anchors.fill: parent
+        anchors.fill: freeArea
         z: 1
         texts: area.texts
         controller: area.controller
         project: area.project
         planless: area.planless
-        leftInset: area.leftInset
         rightInset: area.rightInset
         onNewLocationRequested: (name, place) => area.newLocationRequested(name, place)
     }
@@ -263,6 +269,8 @@ Item {
         gridShown: area.gridShown
         onZoomRequested: how => area.zoomBy(how)
         onGridToggled: shown => area.gridToggled(shown)
+        freeLeft: freeArea.x
+        freeWidth: freeArea.width
         onLockClicked: layers.open()
         lengthsShown: area.lengthsShown
         lengthsLocked: area.lengthsLocked
@@ -345,10 +353,9 @@ Item {
         id: hintLine
         objectName: "hintLine"
         visible: area.shownHint !== ""
-        anchors.left: parent.left
+        anchors.left: freeArea.left
         anchors.bottom: parent.bottom
         anchors.margins: Kirigami.Units.largeSpacing
-        anchors.leftMargin: Kirigami.Units.largeSpacing + area.leftInset
         // The cards of the tools lie at the bottom, in the middle, and the 3D view's label at
         // the left: the hint stands above them.
         anchors.bottomMargin: Kirigami.Units.largeSpacing + freeView.cardsLift + (area.free ? freeView.throughHeight : 0)
@@ -356,7 +363,7 @@ Item {
         readonly property real cardsHeight: Math.max(lengthCard.visible ? lengthCard.height : 0,
                                                      noteCard.visible ? noteCard.height : 0,
                                                      measureCard.visible ? measureCard.height : 0)
-        implicitWidth: Math.min(hintLabel.implicitWidth, (area.width - area.leftInset - area.rightInset) / 2) + Kirigami.Units.largeSpacing * 2
+        implicitWidth: Math.min(hintLabel.implicitWidth, freeArea.width / 2) + Kirigami.Units.largeSpacing * 2
         implicitHeight: hintLabel.implicitHeight + Kirigami.Units.largeSpacing * 2
 
         QQC2.Label {
@@ -373,72 +380,56 @@ Item {
     // Scale tool, two points picked: the length between them. Enter sets the scale, Escape
     // drops the points (it drops them while the field has the focus, too).
     readonly property bool asksLength: area.tool === "scale" && controller.scalePoints === 2
-    KanteCard {
+    PlanCard {
         id: lengthCard
         objectName: "lengthCard"
         visible: area.asksLength
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenterOffset: area.cardShift
-        anchors.bottomMargin: area.cardLift
-        implicitWidth: lengthRow.implicitWidth + Kirigami.Units.largeSpacing * 2
-        implicitHeight: lengthRow.implicitHeight + Kirigami.Units.largeSpacing * 2
+        free: freeArea
+        lift: area.cardLift
 
-        RowLayout {
-            id: lengthRow
-            anchors.centerIn: parent
-            spacing: Kirigami.Units.smallSpacing
-
-            KanteSectionLabel { text: area.texts.t("scale.distance") }
-            KanteTextField {
-                id: lengthField
-                objectName: "lengthField"
-                Accessible.name: area.texts.t("scale.distance")
-                inputMethodHints: Qt.ImhFormattedNumbersOnly
-                onTextChanged: invalid = false
-                onAccepted: area.setScale()
-                Keys.onEscapePressed: area.controller.cancelScale()
-            }
-            KanteButton {
-                text: area.texts.t("scale.apply")
-                onClicked: area.setScale()
-            }
+        KanteSectionLabel { text: area.texts.t("scale.distance") }
+        KanteTextField {
+            id: lengthField
+            Layout.fillWidth: true
+            Layout.minimumWidth: Kirigami.Units.gridUnit * 4
+            objectName: "lengthField"
+            Accessible.name: area.texts.t("scale.distance")
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            onTextChanged: invalid = false
+            onAccepted: area.setScale()
+            Keys.onEscapePressed: area.controller.cancelScale()
+        }
+        KanteButton {
+            text: area.texts.t("scale.apply")
+            onClicked: area.setScale()
         }
     }
 
     // Note tool, or F2 on a selected note: the text of the note. Enter sets it, Escape drops
     // the question; a blank text is refused.
-    KanteCard {
+    PlanCard {
         id: noteCard
         objectName: "noteCard"
         visible: area.controller.asksNote
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenterOffset: area.cardShift
-        anchors.bottomMargin: area.cardLift
-        implicitWidth: noteRow.implicitWidth + Kirigami.Units.largeSpacing * 2
-        implicitHeight: noteRow.implicitHeight + Kirigami.Units.largeSpacing * 2
+        free: freeArea
+        lift: area.cardLift
 
-        RowLayout {
-            id: noteRow
-            anchors.centerIn: parent
-            spacing: Kirigami.Units.smallSpacing
-
-            KanteSectionLabel { text: area.texts.t("note.text") }
-            KanteTextField {
-                id: noteField
-                objectName: "noteField"
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 18
-                Accessible.name: area.texts.t("note.text")
-                onTextChanged: invalid = false
-                onAccepted: area.setNote()
-                Keys.onEscapePressed: area.controller.cancelNote()
-            }
-            KanteButton {
-                objectName: "noteApply"
-                text: area.texts.t("note.apply")
-                onClicked: area.setNote()
-            }
+        KanteSectionLabel { text: area.texts.t("note.text") }
+        KanteTextField {
+            id: noteField
+            objectName: "noteField"
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            Layout.fillWidth: true
+            Layout.minimumWidth: Kirigami.Units.gridUnit * 4
+            Accessible.name: area.texts.t("note.text")
+            onTextChanged: invalid = false
+            onAccepted: area.setNote()
+            Keys.onEscapePressed: area.controller.cancelNote()
+        }
+        KanteButton {
+            objectName: "noteApply"
+            text: area.texts.t("note.apply")
+            onClicked: area.setNote()
         }
     }
 
@@ -505,37 +496,29 @@ Item {
     // What the open field applies, fixed when it opens: empty while closed.
     property string asksMeasure: ""
 
-    KanteCard {
+    PlanCard {
         id: measureCard
         objectName: "measureCard"
         visible: area.asksMeasure !== ""
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenterOffset: area.cardShift
-        anchors.bottomMargin: area.cardLift
-        implicitWidth: measureRow.implicitWidth + Kirigami.Units.largeSpacing * 2
-        implicitHeight: measureRow.implicitHeight + Kirigami.Units.largeSpacing * 2
+        free: freeArea
+        lift: area.cardLift
 
-        RowLayout {
-            id: measureRow
-            anchors.centerIn: parent
-            spacing: Kirigami.Units.smallSpacing
-
-            KanteSectionLabel { text: area.asksMeasure === "" ? "" : area.texts.t("measure." + area.asksMeasure) }
-            KanteTextField {
-                id: measureField
-                objectName: "measureField"
-                Accessible.name: area.texts.t("measure." + (area.asksMeasure || "height"))
-                inputMethodHints: Qt.ImhFormattedNumbersOnly
-                onTextChanged: invalid = false
-                onAccepted: area.applyMeasure()
-                onActiveFocusChanged: {
-                    if (!activeFocus) {
-                        area.closeMeasure()
-                    }
+        KanteSectionLabel { text: area.asksMeasure === "" ? "" : area.texts.t("measure." + area.asksMeasure) }
+        KanteTextField {
+            id: measureField
+            Layout.fillWidth: true
+            Layout.minimumWidth: Kirigami.Units.gridUnit * 4
+            objectName: "measureField"
+            Accessible.name: area.texts.t("measure." + (area.asksMeasure || "height"))
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            onTextChanged: invalid = false
+            onAccepted: area.applyMeasure()
+            onActiveFocusChanged: {
+                if (!activeFocus) {
+                    area.closeMeasure()
                 }
-                Keys.onEscapePressed: area.closeMeasure()
             }
+            Keys.onEscapePressed: area.closeMeasure()
         }
     }
 

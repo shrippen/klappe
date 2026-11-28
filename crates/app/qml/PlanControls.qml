@@ -22,6 +22,9 @@ Item {
     /// The scale bar and the cluster show (the plan is on view, not the 3D view); the lock badges
     /// always do.
     property bool shown: true
+    /// The plan's free area (between the grips and open columns): the lock badges stand in it.
+    property real freeLeft: 0
+    property real freeWidth: width
     /// Pixels per metre of the plan on screen.
     property real zoom: 1
     /// The grid is drawn (set by the window, which keeps it).
@@ -46,9 +49,9 @@ Item {
     // Locked layers at the top edge (D-50): a click opens the layers' list.
     PlanLocks {
         objectName: "planLocks"
-        anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: Kirigami.Units.largeSpacing
+        x: controls.freeLeft + (controls.freeWidth - width) / 2
+        y: Kirigami.Units.largeSpacing
+        maxWidth: controls.freeWidth - 2 * Kirigami.Units.largeSpacing
         texts: controls.texts
         controller: controls.controller
         onClicked: controls.lockClicked()

@@ -571,4 +571,51 @@ TestCase {
         }
         fake.planJson = ""
     }
+
+    // One rule for everything the plan places over itself: the hint, the notice, the cards of the
+    // tools and the lock badges stand in the free area between the grips and open columns, so none
+    // lies on a column or on the plan's controls, at every width and with either column open.
+    function test_every_overlay_stands_in_the_free_area() {
+        fake.projectJson = JSON.stringify({
+            scenes: [{ id: "s15", number: "15", heading: "EXT. HAFEN - TAG" }], places: [], plans: [{ id: "p1", name: "Plan A", shots: 0 }],
+            plan: "p1", locations: [],
+            elsewhere: { drawn_on: "hof", drawn_on_name: "Burghof", shot_at: "saal", shot_at_name: "Sängersaal" }
+        })
+        fake.locksJson = JSON.stringify({ set: true, figures: true })
+        fake.scalePoints = 2
+        withPlan()
+        const overlays = ["hintLine", "planElsewhere", "lengthCard", "noteCard", "measureCard", "lockBadge_set", "lockBadge_figures"]
+        for (const w of [1700, 1280, 900]) {
+            for (const [script, shot] of [[true, true], [true, false], [false, true]]) {
+                const step = w + (script ? " script" : "") + (shot ? " shot" : "")
+                const work = make(w, 800)
+                work.tool = "scale"
+                work.toolHint = "Klick setzt den ersten Punkt. Das Werkzeug bleibt aktiv, Esc wählt die Auswahl."
+                work.fold("script", !script)
+                work.fold("shot", !shot)
+                fake.asksNote = true
+                part(work, "plan").asksMeasure = "height"
+                waitForRendering(work)
+                wait(50)
+
+                const hold = ["scriptGrip", "shotGrip"].concat(script ? ["scriptColumn"] : []).concat(shot ? ["shotColumn"] : [])
+                    .map(n => boxOfItem(work, part(work, n), n))
+                const controls = [boxOfItem(work, part(work, "zoomCluster"), "cluster"), boxOfItem(work, part(work, "scaleBar"), "scale bar")]
+                for (const name of overlays) {
+                    const item = part(work, name)
+                    verify(item.visible, name + " shown at " + step)
+                    const b = boxOfItem(work, item, name)
+                    for (const other of hold.concat(name.indexOf("Card") > 0 || name === "hintLine" ? controls : [])) {
+                        verify(!overlaps(b, other), name + " " + JSON.stringify(b) + " lies on " + other.name + " at " + step)
+                    }
+                    verify(b.x >= -tolerance && b.x + b.w <= work.width + tolerance, name + " leaves the window at " + step)
+                }
+                fake.asksNote = false
+            }
+        }
+        fake.projectJson = ""
+        fake.locksJson = ""
+        fake.scalePoints = 0
+        fake.planJson = ""
+    }
 }
