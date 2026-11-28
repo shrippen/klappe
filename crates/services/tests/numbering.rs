@@ -66,7 +66,7 @@ fn the_camera_scheme_counts_per_camera_and_sets_versions_off_by_a_hyphen() {
     assert_eq!(numbers(&s), ["12A.1", "12A.2", "12B.1", "12B.2", "12A.3"]);
 
     s.set_time(6.0);
-    s.add_shot(Some("b")).unwrap();
+    s.add_shot_named(Some("b"), "", "").unwrap();
     assert!(numbers(&s).contains(&"12B.3".to_owned()));
 
     let copy = s.version_shot("s12-3").unwrap();
@@ -93,7 +93,7 @@ fn the_group_scheme_gives_simultaneous_shots_one_number_and_a_camera_letter_each
 
     // A shot of camera B over the time of 12.1A joins that group.
     s.set_time(0.0);
-    let id = s.add_shot(Some("b")).unwrap();
+    let id = s.add_shot_named(Some("b"), "", "").unwrap();
     let row = s.shots().into_iter().find(|r| r.id == id).unwrap();
     assert_eq!(row.number, "12.1B");
 
@@ -341,7 +341,7 @@ fn a_shot_added_in_group_is_no_version_after_renumbering() {
     let (mut s, _) = open("numbering-reviewer");
     scheme(&mut s, Numbering::Group);
     s.set_time(0.0);
-    s.add_shot(Some("b")).unwrap();
+    s.add_shot_named(Some("b"), "", "").unwrap();
 
     s.renumber_shots().unwrap();
 
@@ -580,7 +580,7 @@ fn a_restored_backup_clears_a_version_of_no_shot() {
 
     let mut s = Session::open(&dir).unwrap();
     s.restore_backup().unwrap();
-    assert_eq!(s.add_shot(None).unwrap(), "s12-7");
+    assert_eq!(s.add_shot_named(None, "", "").unwrap(), "s12-7");
 
     let row = s.shots().into_iter().find(|r| r.id == version).unwrap();
     assert!(!row.is_version);

@@ -86,7 +86,7 @@ fn the_same_paper_changes_nothing() {
 #[test]
 fn undo_and_redo_leave_the_paper() {
     let mut s = Session::open(&copy("paper-undo")).unwrap();
-    s.add_shot(None).unwrap();
+    s.add_shot_named(None, "", "").unwrap();
 
     s.set_paper(LETTER_PORTRAIT);
     s.undo();

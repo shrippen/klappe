@@ -239,21 +239,17 @@ impl Session {
         klappe_store::is_image_path(file).then(|| self.dir.join(file))
     }
 
-    /// Adds a shot at the playhead and selects it; undoable. Its camera is `camera`, else the
-    /// selected shot's, else the first (LH-70). Refused while the camera layer is locked: a
-    /// shot belongs to its camera.
-    pub fn add_shot(&mut self, camera: Option<&str>) -> Result<String, ServiceError> {
-        self.add_shot_named(camera, "", "")
-    }
-
-    /// Whether `add_shot(camera)` would be refused, so the dialog that asks for the names can
-    /// say so before it opens.
+    /// Whether `add_shot_named(camera, ..)` would be refused, so the dialog that asks for the
+    /// names can say so before it opens.
     pub fn can_add_shot(&self, camera: Option<&str>) -> Result<(), ServiceError> {
         self.check_shot_lock()?;
         self.camera_for_shot(camera).map(drop)
     }
 
-    /// `add_shot` with the short name and description of the new shot, in one undo step.
+    /// Adds a shot at the playhead and selects it; undoable. Its camera is `camera`, else the
+    /// selected shot's, else the first (LH-70). Refused while the camera layer is locked: a
+    /// shot belongs to its camera. The shot has the short name and description given, all in
+    /// one undo step.
     pub fn add_shot_named(
         &mut self,
         camera: Option<&str>,

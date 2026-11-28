@@ -48,7 +48,7 @@ fn a_new_shot_starts_at_the_playhead_and_ends_at_the_next_mark() {
     let mut s = open();
     s.set_time(6.0);
 
-    let id = s.add_shot(Some("b")).unwrap();
+    let id = s.add_shot_named(Some("b"), "", "").unwrap();
 
     let row = s.shots().into_iter().find(|r| r.id == id).unwrap();
     assert_eq!((row.from_s, row.to_s), (6.0, 9.0));
@@ -62,7 +62,7 @@ fn a_new_shot_after_the_last_mark_gets_the_default_length() {
     let mut s = open();
     s.set_time(14.0);
 
-    let id = s.add_shot(None).unwrap();
+    let id = s.add_shot_named(None, "", "").unwrap();
 
     let row = s.shots().into_iter().find(|r| r.id == id).unwrap();
     assert_eq!((row.from_s, row.to_s), (14.0, 19.0));
@@ -73,7 +73,7 @@ fn a_mark_right_behind_the_playhead_does_not_end_the_shot() {
     let mut s = open();
     s.set_time(5.8);
 
-    let id = s.add_shot(None).unwrap();
+    let id = s.add_shot_named(None, "", "").unwrap();
 
     let row = s.shots().into_iter().find(|r| r.id == id).unwrap();
     assert_eq!((row.from_s, row.to_s), (5.8, 9.0));
@@ -83,12 +83,12 @@ fn a_mark_right_behind_the_playhead_does_not_end_the_shot() {
 fn the_camera_defaults_to_the_selected_shots_then_the_first() {
     let mut s = open();
 
-    let first = s.add_shot(None).unwrap();
+    let first = s.add_shot_named(None, "", "").unwrap();
     let row = |s: &Session, id: &str| s.shots().into_iter().find(|r| r.id == id).unwrap();
     assert_eq!(row(&s, &first).camera, "a");
 
     s.select_shot("s12-3").unwrap();
-    let second = s.add_shot(None).unwrap();
+    let second = s.add_shot_named(None, "", "").unwrap();
     assert_eq!(row(&s, &second).camera, "b");
 }
 
@@ -96,7 +96,7 @@ fn the_camera_defaults_to_the_selected_shots_then_the_first() {
 fn an_unknown_camera_is_refused() {
     let mut s = open();
 
-    let result = s.add_shot(Some("z"));
+    let result = s.add_shot_named(Some("z"), "", "");
 
     assert!(matches!(result, Err(ServiceError::BadValue { .. })));
     assert_eq!(s.shots().len(), 5);
@@ -108,7 +108,7 @@ fn a_new_shot_goes_into_the_cut_by_its_start() {
     let mut s = open();
     s.set_time(7.0);
 
-    let id = s.add_shot(None).unwrap();
+    let id = s.add_shot_named(None, "", "").unwrap();
 
     // 12.3 starts at 6 s, 12.4 at 9 s.
     assert_eq!(
@@ -122,12 +122,12 @@ fn a_new_number_is_the_count_of_base_shots_and_skips_a_taken_one() {
     let mut s = open();
     s.delete_shot("s12-2").unwrap();
 
-    let id = s.add_shot(None).unwrap();
+    let id = s.add_shot_named(None, "", "").unwrap();
     // Four base shots: the fifth would be 12.5, which the last shot has.
     assert_eq!(number_of(&s, &id), "12.6");
 
     s.edit_shot("s12-3", ShotField::Number, "12.7").unwrap();
-    let id = s.add_shot(None).unwrap();
+    let id = s.add_shot_named(None, "", "").unwrap();
     assert_eq!(number_of(&s, &id), "12.8");
 }
 
@@ -136,7 +136,7 @@ fn a_version_is_not_counted_for_the_next_number() {
     let mut s = open();
     s.version_shot("s12-5").unwrap();
 
-    let id = s.add_shot(None).unwrap();
+    let id = s.add_shot_named(None, "", "").unwrap();
 
     assert_eq!(number_of(&s, &id), "12.6");
 }
@@ -149,13 +149,13 @@ fn number_of(s: &Session, id: &str) -> String {
 fn ids_stay_unique_when_a_number_was_changed() {
     let mut s = open();
     // `s12-6` exists but is numbered 12.2 now: the next shot must not take its id.
-    let moved = s.add_shot(None).unwrap();
+    let moved = s.add_shot_named(None, "", "").unwrap();
     assert_eq!(moved, "s12-6");
     s.edit_shot(&moved, ShotField::Number, "12.2A").unwrap();
     s.edit_shot("s12-5", ShotField::Number, "99").unwrap();
     s.delete_shot("s12-4").unwrap();
 
-    let id = s.add_shot(None).unwrap();
+    let id = s.add_shot_named(None, "", "").unwrap();
 
     assert_eq!(ids(&s).iter().filter(|i| **i == id).count(), 1);
     assert_ne!(id, moved);
@@ -285,7 +285,7 @@ fn every_change_is_one_undo_step_and_marks_the_project_changed() {
     assert!(!s.is_dirty());
     let before = s.shots();
 
-    s.add_shot(None).unwrap();
+    s.add_shot_named(None, "", "").unwrap();
     assert!(s.is_dirty());
     s.undo();
     assert_eq!(s.shots(), before);
@@ -304,7 +304,7 @@ fn every_change_is_one_undo_step_and_marks_the_project_changed() {
 #[test]
 fn undoing_the_new_shot_drops_the_selection_on_it() {
     let mut s = open();
-    s.add_shot(None).unwrap();
+    s.add_shot_named(None, "", "").unwrap();
     assert!(s.selected_shot().is_some());
 
     s.undo();
@@ -318,7 +318,7 @@ fn a_locked_camera_layer_refuses_all_three() {
     s.set_lock(Layer::Cameras, Lock::Locked);
 
     for result in [
-        s.add_shot(None).map(drop),
+        s.add_shot_named(None, "", "").map(drop),
         s.copy_shot("s12-1").map(drop),
         s.delete_shot("s12-1"),
     ] {
@@ -328,7 +328,7 @@ fn a_locked_camera_layer_refuses_all_three() {
     assert!(!s.can_undo());
 
     s.set_lock(Layer::Cameras, Lock::Unlocked);
-    s.add_shot(None).unwrap();
+    s.add_shot_named(None, "", "").unwrap();
 }
 
 #[test]
@@ -337,7 +337,7 @@ fn other_locks_do_not_stop_shots() {
     s.set_lock(Layer::Set, Lock::Locked);
     s.set_lock(Layer::Figures, Lock::Locked);
 
-    s.add_shot(None).unwrap();
+    s.add_shot_named(None, "", "").unwrap();
 }
 
 #[test]
@@ -354,7 +354,10 @@ fn a_plan_without_cameras_cannot_have_a_shot_made() {
         .unwrap();
     }
 
-    assert!(matches!(s.add_shot(None), Err(ServiceError::NoCamera)));
+    assert!(matches!(
+        s.add_shot_named(None, "", ""),
+        Err(ServiceError::NoCamera)
+    ));
 }
 
 #[test]
@@ -362,7 +365,7 @@ fn new_shots_survive_saving_and_loading() {
     let dir = copy("shots-save");
     let mut s = Session::open(&dir).unwrap();
     s.set_time(7.0);
-    let added = s.add_shot(Some("b")).unwrap();
+    let added = s.add_shot_named(Some("b"), "", "").unwrap();
     let copied = s.copy_shot("s12-1").unwrap();
     s.delete_shot("s12-5").unwrap();
     s.save(klappe_services::OnOutside::Overwrite).unwrap();

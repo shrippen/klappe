@@ -62,7 +62,7 @@ fn the_next_step_is_the_one_before_the_last() {
 fn shot_and_plan_steps_are_named_too() {
     let mut s = Session::open(&example()).unwrap();
 
-    s.add_shot(None).unwrap();
+    s.add_shot_named(None, "", "").unwrap();
 
     assert_eq!(s.undo_step(), Some("AddShot"));
 }
