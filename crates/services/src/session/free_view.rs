@@ -81,6 +81,8 @@ impl Session {
 
     /// Switches between plan and 3D (key J). The first switch to 3D looks at the whole set.
     pub fn toggle_view(&mut self) {
+        // A switch by hand ends the way back a look from the plan kept.
+        self.through_from_plan = false;
         self.view = match self.view {
             View::Plan => View::Free,
             View::Free => View::Plan,
@@ -126,7 +128,7 @@ impl Session {
     }
 
     /// Looks through the camera of the selected shot, else through `fallback` (the camera
-    /// picked on the plan), else through the first camera, or back to the orbit when it
+    /// picked on the plan), else through the first camera with marks, or back to the orbit when it
     /// already does. From the plan it switches to 3D first, and ending the look returns to
     /// the plan. The view follows the playhead. Returns whether it looks through a camera
     /// now; no camera or one without marks (it would see nothing) change nothing.
@@ -143,7 +145,7 @@ impl Session {
 
         let first = self
             .plan()
-            .and_then(|p| p.cameras.first())
+            .and_then(|p| p.cameras.iter().find(|c| !c.marks.is_empty()))
             .map(|c| c.id.clone());
         let camera = self.shot_camera(fallback).or(first);
         let seen = camera

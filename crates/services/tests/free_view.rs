@@ -531,3 +531,48 @@ fn step_names_are_read_back() {
     assert_eq!(ViewStep::from_name("zoomOut"), Some(ViewStep::ZoomOut));
     assert_eq!(ViewStep::from_name("spin"), None);
 }
+
+/// The first camera that has marks serves, not the first camera (a camera without marks sees
+/// nothing).
+#[test]
+fn the_first_camera_with_marks_serves() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("free-view-no-marks");
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_dir(Path::new(EXAMPLE), &dir);
+    let file = dir.join("szenen/m4djbtj6.json");
+    let mut plan: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    plan["plans"][0]["cameras"][0]["marks"] = serde_json::json!([]);
+    std::fs::write(&file, plan.to_string()).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    assert!(s.plan().unwrap().cameras[0].marks.is_empty());
+
+    assert!(s.look_through(None));
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+/// J between the look and its end drops the way back to the plan: ending it stays in 3D.
+#[test]
+fn a_toggle_forgets_the_way_back() {
+    let mut s = example();
+    assert!(s.look_through(Some("a")));
+    s.toggle_view();
+    s.toggle_view();
+    assert_eq!(s.view(), View::Free);
+
+    assert!(!s.look_through(Some("a")));
+
+    assert_eq!(s.view(), View::Free);
+}
