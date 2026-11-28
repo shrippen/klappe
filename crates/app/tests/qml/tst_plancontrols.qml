@@ -151,4 +151,11 @@ TestCase {
         verify(toggle.checked, "building shows them always")
         verify(!toggle.enabled)
     }
+
+    // A screen reader hears what the percentage does.
+    function test_the_percentage_says_it_fits_the_plan() {
+        const c = createTemporaryObject(controlsComponent, tc)
+
+        compare(findChild(c, "zoomValue").Accessible.description, "Plan einpassen")
+    }
 }

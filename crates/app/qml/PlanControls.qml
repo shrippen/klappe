@@ -5,13 +5,14 @@ import org.kde.kirigami as Kirigami
 import Kante
 
 // The plan's controls (D-48): the scale bar at the bottom left, and at the bottom right zoom
-// out, the zoom in per cent (a click fits the plan), zoom in, the grid and snapping. They lie
+// out, the zoom in per cent (a click fits the plan), zoom in, the grid, the walls' lengths
+// ("Maße") and snapping. They lie
 // over the plan and leave its pointer events alone. Zoom goes through `zoomRequested`, the
 // window's own zoom (PlanArea.zoomBy), so keys and buttons do the same.
 //
 //   ┌─────────────────────────────────────────┐
 //   │                                         │
-//   │ ├── 1 m ──┤        [-] 87 % [+] Raster ▾ Einrasten │
+//   │ ├── 1 m ──┤   [-] 87 % [+] Raster 25 cm Maße Einrasten │
 //   └─────────────────────────────────────────┘
 Item {
     id: controls
@@ -75,6 +76,7 @@ Item {
                 objectName: "zoomValue"
                 text: controls.texts.t("plan.zoomValue", { percent: Math.round(100 * controls.zoom / controls.basePxPerM) })
                 Accessible.name: text
+                Accessible.description: controls.texts.t("menu.zoomFit")
                 QQC2.ToolTip.text: controls.texts.t("menu.zoomFit")
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
