@@ -85,7 +85,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
   beide gleich.
 - **Beleg:** P3 `shot-024`
 - **Nachgeprüft:** ja
-- **Status:** offen
+- **Status:** behoben (#400)
 
 ### Q3-04 „Durch Kamera sehen“ wirkt im Grundriss nicht
 - **Art:** greift nicht ineinander · **Stufe:** mittel
@@ -127,7 +127,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
   Erwartet: Der Shot entsteht erst mit OK; der Name ist lesbar.
 - **Beleg:** P1 `shot-028`, `shot-029`, `shot-037`, `shot-038`; P3 `shot-033`, `shot-044`
 - **Nachgeprüft:** ja
-- **Status:** offen
+- **Status:** behoben (#400)
 
 ### Q3-08 Griffe und Werte der Lampe unklar
 - **Art:** unverständlich · **Stufe:** mittel
@@ -176,7 +176,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
   Zeitleiste sichtbar (LH-61).
 - **Beleg:** P3 `shot-007`, `shot-044`
 - **Nachgeprüft:** ja (der neue Shot 14.6 bzw. 14.7 stand an der Stelle von 14.1)
-- **Status:** offen
+- **Status:** behoben (#400)
 
 ## Nicht bestätigt
 
