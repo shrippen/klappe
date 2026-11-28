@@ -15,16 +15,18 @@ use crate::rig::{rig_dash, rig_runs};
 mod detail;
 mod handles;
 mod images;
+mod lengths;
 mod objects;
 mod plates;
 
 pub(crate) use detail::cone;
-pub use detail::{Aids, Cones, Detail};
+pub use detail::{Aids, Cones, Detail, Lengths};
 pub use handles::{
     drawing_edge_places, drawing_handle_places, handles, image_grip_place, object_grip_place, Bend,
     LightGrip, ObjectGrip, OpeningEnd,
 };
 use images::image_items;
+use lengths::length_items;
 pub use objects::label_point;
 pub(crate) use objects::object_corners;
 use objects::{set_items, track_items};
@@ -147,6 +149,11 @@ pub enum Role {
     /// The shots that use a camera, "14.1 · 14.3" (D-48): a caption below its body. Only the
     /// window's list has it.
     ShotTag,
+    /// The length of a wall in whole centimetres (D-48): a caption beside it, no shape; the
+    /// surface words it in its language, as a `Height`. Only the window's list has it.
+    WallLength {
+        cm: u32,
+    },
     /// A mark of a camera that moves (D-48), numbered 1, 2, 3 … like a figure's, joined by its
     /// path; the camera's, not a click's of its own. Only the window's list has them.
     CameraMark,
@@ -338,6 +345,7 @@ pub fn render_in(
     }
     image_items(set, image_px, &mut items);
     set_items(set, &mut items);
+    length_items(set, detail.lengths, &mut items);
     track_items(set, plan, &mut items);
     drawing_items(plan, &mut items);
     light_items(plan, detail.cones, &mut items);

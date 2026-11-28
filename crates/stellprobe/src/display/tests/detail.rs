@@ -3,6 +3,7 @@ use super::*;
 const OUTLINE: Detail = Detail {
     cones: Cones::Outline,
     aids: Aids::Off,
+    lengths: Lengths::Hidden,
 };
 
 fn shapes_of(list: &DisplayList, role: Role) -> Vec<&Shape> {

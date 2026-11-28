@@ -45,6 +45,28 @@ fn only_resolving_fills_the_cones() {
     }
 }
 
+/// The wall lengths are for building the room: the other modes show none.
+#[test]
+fn only_building_shows_the_wall_lengths() {
+    let mut s = example();
+    let shown = |s: &Session| {
+        s.display_list()
+            .items
+            .iter()
+            .filter(|i| matches!(i.role, Role::WallLength { .. }))
+            .count()
+    };
+
+    s.set_mode(PlanMode::Build);
+    let walls = shown(&s);
+    assert!(walls > 0);
+
+    for mode in [PlanMode::Stage, PlanMode::Resolve, PlanMode::Draw] {
+        s.set_mode(mode);
+        assert_eq!(shown(&s), 0, "{mode:?}");
+    }
+}
+
 #[test]
 fn a_mode_is_known_by_its_name() {
     assert_eq!(PlanMode::from_name("build"), Some(PlanMode::Build));

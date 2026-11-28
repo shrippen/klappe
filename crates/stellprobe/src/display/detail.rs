@@ -10,6 +10,7 @@ use super::Shape;
 pub struct Detail {
     pub cones: Cones,
     pub aids: Aids,
+    pub lengths: Lengths,
 }
 
 impl Detail {
@@ -17,6 +18,7 @@ impl Detail {
     pub const PRINT: Detail = Detail {
         cones: Cones::Full,
         aids: Aids::Off,
+        lengths: Lengths::Hidden,
     };
 }
 
@@ -25,6 +27,13 @@ impl Detail {
 pub enum Aids {
     On,
     Off,
+}
+
+/// Whether each wall shows its length.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lengths {
+    Shown,
+    Hidden,
 }
 
 /// How a view cone (camera) and a beam (lamp) is drawn.

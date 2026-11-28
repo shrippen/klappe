@@ -10,6 +10,7 @@ mod camera_aids;
 mod detail;
 mod drawings;
 mod labels;
+mod lengths;
 mod plates;
 mod props;
 

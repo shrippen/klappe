@@ -41,6 +41,7 @@ pub fn plated(role: Role) -> bool {
             | Role::Camera
             | Role::Height { .. }
             | Role::ShotTag
+            | Role::WallLength { .. }
     )
 }
 
@@ -59,8 +60,8 @@ fn plate_of(item: &Item) -> Option<Item> {
 
     let (chars, rows) = text_size(item)?;
     let centre = text_centre(&item.shape, chars)?;
-    let half_w = (chars as f64 * CHAR_EM / 2.0 + PAD_EM) * CAPTION_M;
-    let half_h = ((rows as f64 * LINE_EM) / 2.0 + PAD_EM) * CAPTION_M;
+    let (width_m, height_m) = plate_size_m(chars, rows);
+    let (half_w, half_h) = (width_m / 2.0, height_m / 2.0);
     let corner = |dx: f64, dy: f64| Point::new(centre.x_m + dx, centre.y_m + dy);
 
     Some(Item {
@@ -82,8 +83,10 @@ fn plate_of(item: &Item) -> Option<Item> {
 /// The longest line of the caption in characters, and the lines. A height's text is made by
 /// the surface (its language's number format), so its length is estimated.
 fn text_size(item: &Item) -> Option<(usize, usize)> {
-    if let Role::Height { cm } = item.role {
-        return Some((measure_chars(cm), 1));
+    match item.role {
+        Role::Height { cm } => return Some((measure_chars(cm), 1)),
+        Role::WallLength { cm } => return Some((measure_chars(Some(cm)), 1)),
+        _ => {}
     }
 
     let label = item.label.as_deref().filter(|l| !l.is_empty())?;
@@ -92,7 +95,15 @@ fn text_size(item: &Item) -> Option<(usize, usize)> {
     Some((longest, label.lines().count()))
 }
 
-fn measure_chars(cm: Option<u32>) -> usize {
+/// The size of the plate behind `rows` lines of at most `chars` characters.
+pub(super) fn plate_size_m(chars: usize, rows: usize) -> (f64, f64) {
+    (
+        (chars as f64 * CHAR_EM + 2.0 * PAD_EM) * CAPTION_M,
+        (rows as f64 * LINE_EM + 2.0 * PAD_EM) * CAPTION_M,
+    )
+}
+
+pub(super) fn measure_chars(cm: Option<u32>) -> usize {
     let Some(cm) = cm else {
         return MISSING_CHARS;
     };
@@ -127,7 +138,12 @@ fn text_centre(shape: &Shape, chars: usize) -> Option<Point> {
 /// Where to put a caption's circle (radius 0) so that its text is centred on `centre`: the
 /// inverse of `text_centre`.
 pub(super) fn caption_anchor(centre: Point, text: &str) -> Point {
-    let width_m = text.chars().count() as f64 * CHAR_EM * CAPTION_M;
+    anchor_for(centre, text.chars().count())
+}
+
+/// `caption_anchor` for a text of `chars` characters.
+pub(super) fn anchor_for(centre: Point, chars: usize) -> Point {
+    let width_m = chars as f64 * CHAR_EM * CAPTION_M;
 
     Point::new(
         centre.x_m - GAP_EM * CAPTION_M - width_m / 2.0,

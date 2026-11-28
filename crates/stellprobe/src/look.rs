@@ -70,7 +70,7 @@ pub fn look(role: Role) -> Look {
         },
         // The image takes no colour; the canvas draws it as it is. A height caption is muted
         // ink; the surface turns a missing one into a warning.
-        Role::Background | Role::Picture | Role::Height { .. } => {
+        Role::Background | Role::Picture | Role::Height { .. } | Role::WallLength { .. } => {
             plain(Hue::Muted, Dash::Solid, Area::None)
         }
         Role::Wall | Role::Door | Role::Window | Role::North => {
@@ -174,6 +174,7 @@ mod tests {
             Role::Plate,
             Role::ShotTag,
             Role::CameraMark,
+            Role::WallLength { cm: 661 },
         ];
 
         for role in roles {

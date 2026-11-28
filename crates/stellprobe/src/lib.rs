@@ -42,7 +42,7 @@ pub use daylight::add_sun;
 pub use display::{
     drawing_edge_places, drawing_handle_places, handles, image_grip_place, label_point,
     object_grip_place, plated, render, render_in, Aids, Bend, Cones, Detail, DisplayList, Item,
-    LightGrip, ObjectGrip, OpeningEnd, Role, Shape, Source, CAPTION_M, FIGURE_RADIUS_M,
+    Lengths, LightGrip, ObjectGrip, OpeningEnd, Role, Shape, Source, CAPTION_M, FIGURE_RADIUS_M,
 };
 pub use eye::{Eye, Orbit};
 pub use forms::Forms;

@@ -32,6 +32,11 @@ Item {
         return shapes().filter(s => s.kind === "polygon" && s.label === "ground" && s.fill === "solid" && s.key === "" && s.selected === false && s.text === "")
     }
 
+    // The captions with a measure: the heights of objects and, in the build mode, the wall lengths.
+    function lengths() {
+        return shapes().filter(s => s.label === "muted" && s.kind === "circle" && s.key === "" && / m$/.test(s.text))
+    }
+
     Timer {
         interval: 0
         running: true
@@ -48,8 +53,13 @@ Item {
                 }
             }
 
+            const heights = lengths().length
+
             for (const mode of ["build", "stage", "draw"]) {
                 ctl.setMode(mode)
+                if ((lengths().length > heights) !== (mode === "build")) {
+                    return fail(mode + ": measures " + lengths().length + " against " + heights)
+                }
                 for (const label of ["yellow", "orange"]) {
                     const found = cones(label)
                     if (found.filled !== 0 || found.paths === 0) {

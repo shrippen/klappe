@@ -161,7 +161,8 @@ pub(super) fn layer_of(role: Role, source: Option<&Source>) -> Layer {
         | Role::Door
         | Role::Window
         | Role::Object
-        | Role::Height { .. } => Layer::Set,
+        | Role::Height { .. }
+        | Role::WallLength { .. } => Layer::Set,
         Role::Light | Role::LightBeam | Role::SunPatch | Role::SunRay | Role::North => {
             Layer::Lights
         }

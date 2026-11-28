@@ -3,6 +3,7 @@ use super::*;
 const SCREEN: Detail = Detail {
     cones: Cones::Outline,
     aids: Aids::On,
+    lengths: Lengths::Hidden,
 };
 
 fn screen_list() -> DisplayList {

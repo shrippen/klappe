@@ -280,6 +280,10 @@ pub fn shapes_json(
                 caption["opacity"] = json!(drawn.strength(n));
                 caption
             }),
+            Role::WallLength { cm } => height_shape(i, Some(cm), heights).map(|mut caption| {
+                caption["opacity"] = json!(drawn.strength(n));
+                caption
+            }),
             _ => shape(dir, i, drawn.strength(n), selected),
         })
         .collect();
@@ -366,6 +370,9 @@ mod tests {
             (Role::Figure(red), "red", "solid", "solid"),
             (Role::GroupDot, "ground", "solid", "solid"),
             (Role::Plate, "ground", "solid", "solid"),
+            (Role::WallLength { cm: 661 }, "muted", "solid", "none"),
+            (Role::ShotTag, "yellow", "solid", "none"),
+            (Role::CameraMark, "yellow", "solid", "none"),
         ];
         let drawings = [
             (Dash::Solid, Fill::Outline, "solid", "none"),

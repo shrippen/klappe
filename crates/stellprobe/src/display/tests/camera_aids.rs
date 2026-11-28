@@ -3,6 +3,7 @@ use super::*;
 const SCREEN: Detail = Detail {
     cones: Cones::Outline,
     aids: Aids::On,
+    lengths: Lengths::Hidden,
 };
 
 /// The plan with camera `a` on a way of two marks, shot 14.1 and 14.3 with it, 14.2 with another.
