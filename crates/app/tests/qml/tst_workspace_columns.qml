@@ -573,7 +573,44 @@ TestCase {
         fake.planJson = ""
     }
 
-    // One rule for everything the plan places over itself: the hint, the notices, the cards of the
+    readonly property var overlayTops: ["lockBadge_set", "lockBadge_figures", "planElsewhere"]
+
+    // The window with `script` and `shot` asked open, one card of the tools asked, a hint shown.
+    function overlayWindow(w, script, shot, card) {
+        const work = make(w, 800)
+        work.tool = "scale"
+        work.toolHint = "Klick setzt den ersten Punkt. Das Werkzeug bleibt aktiv, Esc wählt die Auswahl."
+        work.fold("script", !script)
+        work.fold("shot", !shot)
+        fake.scalePoints = card === "lengthCard" ? 2 : 0
+        fake.asksNote = card === "noteCard"
+        part(work, "plan").asksMeasure = card === "measureCard" ? "height" : ""
+        waitForRendering(work)
+        wait(50)
+        return work
+    }
+
+    // Every overlay is shown, in the window, off the columns and grips (and, if at the bottom, off
+    // the plan's controls), and none lies on another of its group (top stack, bottom).
+    function checkOverlays(work, card, step) {
+        const hold = ["scriptGrip", "shotGrip"].concat(work.scriptFolded ? [] : ["scriptColumn"]).concat(work.shotFolded ? [] : ["shotColumn"])
+            .map(n => boxOfItem(work, part(work, n), n))
+        const controls = [boxOfItem(work, part(work, "zoomCluster"), "cluster"), boxOfItem(work, part(work, "scaleBar"), "scale bar")]
+        const shown = overlayTops.concat(["hintLine", card]).map(n => boxOfItem(work, part(work, n), n))
+        for (const b of shown) {
+            const bottom = b.name.indexOf("Card") > 0 || b.name === "hintLine"
+            verify(part(work, b.name).visible, b.name + " shown at " + step)
+            for (const other of hold.concat(bottom ? controls : [])) {
+                verify(!overlaps(b, other), b.name + " " + JSON.stringify(b) + " lies on " + other.name + " at " + step)
+            }
+            verify(b.x >= -tolerance && b.x + b.w <= work.width + tolerance, b.name + " leaves the window at " + step)
+        }
+        for (const group of [shown.slice(0, 3), shown.slice(3)]) {
+            group.forEach((a, i) => group.slice(i + 1).forEach(b => verify(!overlaps(a, b), a.name + " lies on " + b.name + " at " + step)))
+        }
+    }
+
+    // One rule for everything the plan places over itself: the hint, the notice, the cards of the
     // tools and the lock badges stand in the free area between the grips and open columns, so none
     // lies on a column, on the plan's controls or on another overlay, at every width.
     function test_every_overlay_stands_in_the_free_area() {
@@ -584,39 +621,12 @@ TestCase {
         })
         fake.locksJson = JSON.stringify({ set: true, figures: true })
         withPlan()
-        const tops = ["lockBadge_set", "lockBadge_figures", "planElsewhere"]
-        const cards = [["lengthCard", 2], ["noteCard", 0], ["measureCard", 0]]
+        const asked = [[true, true], [true, false], [false, true]]
         for (const w of [1700, 1280, 900, 720]) {
-            for (const [script, shot] of [[true, true], [true, false], [false, true]]) {
-                for (const [card] of cards) {
-                    const step = w + (script ? " script" : "") + (shot ? " shot" : "") + " " + card
-                    const work = make(w, 800)
-                    work.tool = "scale"
-                    work.toolHint = "Klick setzt den ersten Punkt. Das Werkzeug bleibt aktiv, Esc wählt die Auswahl."
-                    work.fold("script", !script)
-                    work.fold("shot", !shot)
-                    fake.scalePoints = card === "lengthCard" ? 2 : 0
-                    fake.asksNote = card === "noteCard"
-                    part(work, "plan").asksMeasure = card === "measureCard" ? "height" : ""
-                    waitForRendering(work)
-                    wait(50)
-
+            for (const [script, shot] of asked) {
+                for (const card of ["lengthCard", "noteCard", "measureCard"]) {
                     // What a width may not have both of open is folded (D-44): the columns shown are the state.
-                    const hold = ["scriptGrip", "shotGrip"].concat(work.scriptFolded ? [] : ["scriptColumn"]).concat(work.shotFolded ? [] : ["shotColumn"])
-                        .map(n => boxOfItem(work, part(work, n), n))
-                    const controls = [boxOfItem(work, part(work, "zoomCluster"), "cluster"), boxOfItem(work, part(work, "scaleBar"), "scale bar")]
-                    const shown = tops.concat(["hintLine", card]).map(n => boxOfItem(work, part(work, n), n))
-                    for (const b of shown) {
-                        verify(part(work, b.name).visible, b.name + " shown at " + step)
-                        for (const other of hold.concat(b.name.indexOf("Card") > 0 || b.name === "hintLine" ? controls : [])) {
-                            verify(!overlaps(b, other), b.name + " " + JSON.stringify(b) + " lies on " + other.name + " at " + step)
-                        }
-                        verify(b.x >= -tolerance && b.x + b.w <= work.width + tolerance, b.name + " leaves the window at " + step)
-                    }
-                    // The top stack (badges, notice) and the bottom (hint, card) do not lie on each other.
-                    for (const group of [shown.slice(0, 3), shown.slice(3)]) {
-                        group.forEach((a, i) => group.slice(i + 1).forEach(b => verify(!overlaps(a, b), a.name + " lies on " + b.name + " at " + step)))
-                    }
+                    checkOverlays(overlayWindow(w, script, shot, card), card, w + " " + (script ? "script " : "") + (shot ? "shot " : "") + card)
                 }
             }
         }
