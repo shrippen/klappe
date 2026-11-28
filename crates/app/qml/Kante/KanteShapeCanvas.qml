@@ -39,6 +39,7 @@ import "."
  *             arrives; a missing image draws nothing and is no error. It is background: the hit
  *             test never finds it (keyAt gives "" over it, shapeClicked and shapeDragged report
  *             what lies beneath, or empty ground), and it takes no label, fill, stroke or text.
+ *   captionHalo  true outlines every caption in the theme's ground, so it reads over shapes (default false)
  *   zoom       pixels per model unit; writing it zooms about the middle of the view
  *   fitOnLoad  fit() when the view gets its size, until the view is panned or zoomed
  *   fit()      the whole plan in view, centred
@@ -76,6 +77,7 @@ FocusScope {
     property var shapes: []
     property real zoom: 1
     property bool fitOnLoad: true
+    property bool captionHalo: false
     /** Name for screen readers. */
     property string accessibleName: "Plan"
 
@@ -687,6 +689,8 @@ FocusScope {
                     y: (c.topLeft ? spot.gap / spot.k + spot.dp / 2 : -spot.rows * spot.lineH / 2) - spot.lineH / 2 - spot.dp * root._baselineEm
                     text: spot.c.text
                     textFormat: Text.PlainText
+                    style: root.captionHalo ? Text.Outline : Text.Normal
+                    styleColor: KanteStyle.backgroundColor
                     color: KanteStyle.readable(KanteStyle.namedColor(spot.c.label), KanteStyle.backgroundColor)
                     font: spot.sized ? Qt.font({ family: KanteStyle.smallFont.family, pixelSize: spot.dp }) : KanteStyle.smallFont
                     lineHeight: spot.lineH
