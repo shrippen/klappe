@@ -96,6 +96,7 @@
  "tool.noFigures": "No figures in the project",
  "tool.pick.camera": "Camera",
  "tool.newCamera": "New camera",
+ "tool.newFigure": "New figure …",
  "module.screenplay": "Screenplay",
  "module.stellprobe": "Stellprobe",
  "module.goto": "Go to: {name}",

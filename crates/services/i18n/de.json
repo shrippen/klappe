@@ -96,6 +96,7 @@
  "tool.noFigures": "Keine Figuren im Projekt",
  "tool.pick.camera": "Kamera",
  "tool.newCamera": "Neue Kamera",
+ "tool.newFigure": "Neue Figur …",
  "module.screenplay": "Drehbuch",
  "module.stellprobe": "Stellprobe",
  "module.goto": "Gehe zu: {name}",
