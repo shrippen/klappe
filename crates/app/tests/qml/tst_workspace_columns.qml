@@ -715,6 +715,27 @@ TestCase {
         work.fold("shot", true)
     }
 
+    // Opening a column that already shows open changes nothing: a jump into the script of a narrow
+    // window leaves the shot column's stored choice, which comes back when the window widens.
+    function test_opening_an_open_column_keeps_the_other_choice() {
+        const work = make(980, 800)
+        work.fold("script", false)
+        work.fold("shot", false)
+        win.width = 800
+        waitForRendering(work)
+        compare(work.shotFolded, true, "narrow: the shot column is folded")
+
+        work.setArea("script", true)
+        work.revealScript(1)
+
+        win.width = 980
+        waitForRendering(work)
+        compare(work.scriptFolded, false)
+        compare(work.shotFolded, false, "the shot column came back")
+        work.fold("script", true)
+        work.fold("shot", true)
+    }
+
     // The lock badges and the notice that the plan is drawn on another set stand in one stack,
     // the badges above the notice; both answer a click, also with a column open.
     function test_the_badges_and_the_notice_are_both_clickable() {

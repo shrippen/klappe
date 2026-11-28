@@ -137,6 +137,11 @@ Item {
         // opens the other, so that one is stored as it shows.
         const otherFolded = other === "script" ? scriptFolded : shotFolded
 
+        // Opening what already shows open changes nothing.
+        if (!folded && !(name === "script" ? scriptFolded : shotFolded)) {
+            return
+        }
+
         store[_foldKey(name)] = folded
         if (folded) {
             store[_foldKey(other)] = otherFolded
