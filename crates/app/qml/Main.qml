@@ -49,8 +49,6 @@ Kirigami.ApplicationWindow {
         screenplay.flush()
         windowStore.module = id
     }
-    // The order of the shot list (LH-72) is the workspace's: the panel and the menu share it.
-    readonly property var shotOrders: ["cut", "shooting"]
 
     Controller { id: ctl }
     SpeechVoice { id: speechVoice }
