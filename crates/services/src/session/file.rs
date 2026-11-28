@@ -48,6 +48,7 @@ impl Session {
             orbit: None,
             cut: klappe_stellprobe::Cut::Off,
             through: None,
+            through_from_plan: false,
             layout: None,
             lengths: Default::default(),
             pending: Vec::new(),

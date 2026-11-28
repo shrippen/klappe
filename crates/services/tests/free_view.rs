@@ -149,7 +149,6 @@ fn the_view_can_look_through_the_selected_shots_camera() {
     let plan = s.plan().unwrap();
     let shot_camera = &plan.shots.iter().find(|x| x.id == "s12-1").unwrap().camera;
     let size = (320.0, 320.0 / plan.camera(shot_camera).unwrap().aspect);
-    assert!(!s.look_through(None), "only in 3D");
 
     s.toggle_view();
     let orbit = s.free_picture(size).unwrap();
@@ -170,9 +169,53 @@ fn the_picked_camera_serves_without_a_shot() {
     let mut s = example();
     s.toggle_view();
 
-    assert!(!s.look_through(None));
     assert!(!s.look_through(Some("none")));
     assert!(s.look_through(Some("a")));
+}
+
+/// Without a shot and a picked camera the first camera serves (Q3-04).
+#[test]
+fn the_first_camera_serves_without_a_pick() {
+    let mut s = example();
+    s.toggle_view();
+
+    assert!(s.look_through(None));
+}
+
+/// Q3-04: from the plan the look switches to 3D, and ending it returns to the plan.
+#[test]
+fn the_look_from_the_plan_goes_back_to_the_plan() {
+    let mut s = example();
+    s.select_shot("s12-1").unwrap();
+    assert_eq!(s.view(), View::Plan);
+
+    assert!(s.look_through(None));
+    assert_eq!(s.view(), View::Free);
+    assert!(s.looks_through());
+
+    assert!(!s.look_through(None));
+    assert_eq!(s.view(), View::Plan);
+    assert!(!s.looks_through());
+}
+
+/// A look the plan refuses (unknown camera) leaves the plan on view.
+#[test]
+fn a_refused_look_from_the_plan_stays_in_the_plan() {
+    let mut s = example();
+
+    assert!(!s.look_through(Some("none")));
+    assert_eq!(s.view(), View::Plan);
+}
+
+/// A look begun in 3D ends in 3D.
+#[test]
+fn a_look_begun_in_3d_ends_in_3d() {
+    let mut s = example();
+    s.toggle_view();
+
+    assert!(s.look_through(Some("a")));
+    assert!(!s.look_through(Some("a")));
+    assert_eq!(s.view(), View::Free);
 }
 
 /// Time changes move the eye; the picture is the one of the playhead.

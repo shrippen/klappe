@@ -471,15 +471,15 @@ RowLayout {
         enabled: header.controller.loaded && !header.locked && header.controller.viewFree === true
         onToggled: header.controller.freeLook("cut")
     }
-    // Look through the selected shot's camera (LH-99). No key: Z, the one letter left, means
-    // nothing here.
+    // Look through the selected shot's camera (LH-99); from the plan it opens the 3D view and
+    // ending the look returns. No key: Z, the one letter left, means nothing here.
     CommandAction {
         id: actThrough
         cmd: "view.through"
         group: "view"
         text: header.texts.t("view.through")
         checkable: true
-        enabled: header.controller.loaded && !header.locked && header.controller.viewFree === true
+        enabled: header.controller.loaded && !header.locked
         // The entry shows what is true: a look that was refused leaves it unchecked.
         onToggled: actThrough.checked = header.controller.freeLook("camera").split(" ").includes("camera")
     }
