@@ -275,16 +275,6 @@ pub mod qobject {
         #[cxx_name = "editShot"]
         fn edit_shot(self: Pin<&mut Self>, id: &QString, field: &QString, value: &QString) -> bool;
 
-        /// Sets short name and description of shot `id` as one change (LH-110); false if refused.
-        #[qinvokable]
-        #[cxx_name = "nameShot"]
-        fn name_shot(
-            self: Pin<&mut Self>,
-            id: &QString,
-            short_name: &QString,
-            description: &QString,
-        ) -> bool;
-
         /// Gives shot `id` the storyboard picture `path` (a path or `file://` URL), or takes it
         /// away with an empty path (LH-74); false if refused.
         #[qinvokable]
@@ -318,6 +308,15 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "addShot"]
         fn add_shot(self: Pin<&mut Self>) -> bool;
+
+        /// `addShot` with the new shot's short name and description, one undo step (LH-110).
+        #[qinvokable]
+        #[cxx_name = "addShotNamed"]
+        fn add_shot_named(
+            self: Pin<&mut Self>,
+            short_name: &QString,
+            description: &QString,
+        ) -> bool;
 
         /// Copies a shot under a new number and selects the copy; false if refused.
         #[qinvokable]

@@ -49,12 +49,10 @@ Item {
         return controller.projectFileUrl(row.image)
     }
 
-    // A new shot opens its short name and description for typing (LH-110); Enter finishes,
-    // Esc leaves the shot as it is.
+    // A new shot asks for its short name and description first (LH-110); the shot is made
+    // with them on OK or Enter, and Esc makes none.
     function newShot() {
-        if (controller.addShot()) {
-            newShotDialog.open()
-        }
+        newShotDialog.open()
     }
 
     // Cameras of the plan (the timeline's camera tracks), for the camera chooser.
@@ -211,8 +209,6 @@ Item {
         id: newShotDialog
         objectName: "newShotDialog"
 
-        property string shotId: ""
-
         parent: QQC2.Overlay.overlay
         anchors.centerIn: parent
         modal: true
@@ -220,20 +216,13 @@ Item {
         standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
         title: panel.texts.t("shot.new")
         onAboutToShow: {
-            shotId = panel.shot ? panel.shot.id : ""
             newShortName.text = ""
             newDescription.text = ""
         }
         onOpened: newShortName.forceActiveFocus()
         onAccepted: {
-            if (shotId === "") {
-                return
-            }
-            if (newShortName.text === "" && newDescription.text === "") {
-                return
-            }
-            // One call: the new shot and its name are two undo steps, not three.
-            if (!panel.controller.nameShot(shotId, newShortName.text, newDescription.text)) {
+            // One call: the shot and its names are one undo step.
+            if (!panel.controller.addShotNamed(newShortName.text, newDescription.text)) {
                 panel.refused++
             }
         }

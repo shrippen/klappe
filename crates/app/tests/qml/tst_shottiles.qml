@@ -73,6 +73,23 @@ TestCase {
         compare(findChild(tiles, "tileView-s1").item, null)
     }
 
+    // Q3-07: the short name stands after the number, and a long one elides inside the tile.
+    function test_a_long_short_name_stays_beside_the_number() {
+        const row = Object.assign(shot("s1", "file:///x.png"), { short_name: "Ein sehr langer Kurzname fuer diesen Shot" })
+        const tiles = make([row])
+        const tile = findChild(tiles, "tile-s1")
+        const number = findChild(tiles, "numberChip-s1")
+        const name = findChild(tiles, "shortName-s1")
+
+        waitForRendering(tile)
+        const numberRight = number.mapToItem(tile, number.width, 0).x
+        const nameLeft = name.mapToItem(tile, 0, 0).x
+        const nameRight = name.mapToItem(tile, name.width, 0).x
+
+        verify(nameLeft >= numberRight, "name " + nameLeft + " over number to " + numberRight)
+        verify(nameRight <= tile.width, "name to " + nameRight + " of " + tile.width)
+    }
+
     function test_an_edit_makes_the_view_again() {
         const tiles = make([shot("s1", "")])
         const surface = findChild(tiles, "tileView-s1")

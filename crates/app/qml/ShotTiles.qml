@@ -107,16 +107,20 @@ Item {
                         spacing: Kirigami.Units.smallSpacing
 
                         KanteChip {
+                            id: numberChip
                             objectName: "numberChip-" + tile.modelData.id
                             interactive: false
                             chipColor: tile.modelData.camera_color ? KanteStyle.labelColor(tile.modelData.camera_color) : KanteStyle.textColor
                             text: tile.modelData.number
                         }
+                        // The name elides after the number: it gets what is left of the tile.
                         KanteChip {
                             objectName: "shortName-" + tile.modelData.id
                             visible: !!tile.modelData.short_name
                             interactive: false
                             text: tile.modelData.short_name
+                            width: Math.min(implicitWidth, tile.width - 4 * Kirigami.Units.smallSpacing
+                                                           - numberChip.width)
                         }
                     }
 

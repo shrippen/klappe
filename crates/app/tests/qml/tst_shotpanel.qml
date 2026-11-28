@@ -34,6 +34,10 @@ TestCase {
             shotCalls.push(["add"])
             return accept
         }
+        function addShotNamed(shortName, description) {
+            shotCalls.push(["addNamed", shortName, description])
+            return accept
+        }
         function copyShot(id) {
             shotCalls.push(["copy", id])
             return accept
@@ -63,10 +67,6 @@ TestCase {
         }
         function editShot(id, field, value) {
             calls.push([id, field, value])
-            return accept
-        }
-        function nameShot(id, shortName, description) {
-            calls.push([id, "name", shortName, description])
             return accept
         }
         function setShotImage(id, path) {
@@ -395,8 +395,9 @@ TestCase {
         const button = field(panel, "newShotButton")
         verify(button.enabled)
         button.clicked()
+        field(panel, "newShotDialog").accept()
 
-        compare(fake.shotCalls, [["add"]])
+        compare(fake.shotCalls, [["addNamed", "", ""]])
         verify(!field(panel, "copyShotButton").enabled)
         verify(!field(panel, "deleteShotButton").enabled)
     }
@@ -436,12 +437,12 @@ TestCase {
     }
 
     // Review of PR 29: S adds a shot, except while a field takes the letter.
-    function test_s_adds_a_shot() {
+    function test_s_asks_before_adding_a_shot() {
         const panel = make(null)
 
         keyClick(Qt.Key_S)
 
-        compare(fake.shotCalls, [["add"]])
+        compare(fake.shotCalls, [])
     }
 
     function test_s_in_a_field_adds_no_shot() {
@@ -455,7 +456,8 @@ TestCase {
         compare(fake.shotCalls.length, 0)
     }
 
-    // LH-110: a new shot asks for its short name and description at once.
+    // LH-110, Q3-07: a new shot asks for its short name and description first and exists
+    // only after OK.
     function test_a_new_shot_opens_short_name_and_description() {
         const panel = make(null)
         const dialog = field(panel, "newShotDialog")
@@ -464,11 +466,11 @@ TestCase {
         field(panel, "newShotButton").clicked()
 
         verify(dialog.opened)
-        compare(fake.shotCalls, [["add"]])
+        compare(fake.shotCalls, [])
         tryVerify(() => field(panel, "newShortName").activeFocus)
     }
 
-    function test_enter_finishes_and_sends_both_fields() {
+    function test_enter_makes_the_shot_with_both_fields() {
         const panel = make(null)
         field(panel, "newShotButton").clicked()
         const dialog = field(panel, "newShotDialog")
@@ -478,11 +480,11 @@ TestCase {
         field(panel, "newDescription").accepted()
 
         verify(!dialog.opened)
-        // One call, so one undo step for both.
-        compare(fake.calls, [["s12-3", "name", "Auftritt", "Sie betritt den Saal"]])
+        // One call, so one undo step for the shot and its names.
+        compare(fake.shotCalls, [["addNamed", "Auftritt", "Sie betritt den Saal"]])
     }
 
-    function test_escape_keeps_the_shot_unnamed() {
+    function test_escape_makes_no_shot() {
         const panel = make(null)
         field(panel, "newShotButton").clicked()
         const dialog = field(panel, "newShotDialog")
@@ -491,25 +493,26 @@ TestCase {
         keyClick(Qt.Key_Escape)
 
         verify(!dialog.opened)
-        compare(fake.calls.length, 0)
+        compare(fake.shotCalls, [])
     }
 
-    function test_nothing_typed_sends_nothing() {
+    function test_nothing_typed_still_makes_the_shot() {
         const panel = make(null)
         field(panel, "newShotButton").clicked()
 
         field(panel, "newShortName").accepted()
 
-        compare(fake.calls.length, 0)
+        compare(fake.shotCalls, [["addNamed", "", ""]])
     }
 
-    function test_a_refused_new_shot_opens_no_dialog() {
+    function test_a_refused_new_shot_counts_as_refused() {
         const panel = make(null)
         fake.accept = false
-
         field(panel, "newShotButton").clicked()
 
-        verify(!field(panel, "newShotDialog").opened)
+        field(panel, "newShortName").accepted()
+
+        compare(panel.refused, 1)
     }
 
     function test_s_opens_the_dialog_too() {

@@ -268,6 +268,16 @@ impl Session {
     /// selected shot's, else the first (LH-70). Refused while the camera layer is locked: a
     /// shot belongs to its camera.
     pub fn add_shot(&mut self, camera: Option<&str>) -> Result<String, ServiceError> {
+        self.add_shot_named(camera, "", "")
+    }
+
+    /// `add_shot` with the short name and description of the new shot, in one undo step.
+    pub fn add_shot_named(
+        &mut self,
+        camera: Option<&str>,
+        short_name: &str,
+        description: &str,
+    ) -> Result<String, ServiceError> {
         self.check_shot_lock()?;
 
         let camera = self.camera_for_shot(camera)?;
@@ -278,6 +288,10 @@ impl Session {
         let plan = self.plan_in(&mut next)?;
 
         let id = shot_edit::add(plan, numbering, &scene, &camera, at_s);
+        if let Some(shot) = plan.shots.iter_mut().find(|s| s.id == id) {
+            shot.short_name = short_name.to_owned();
+            shot.description = description.to_owned();
+        }
         self.commit_step(next, "AddShot");
         self.selected_shot = Some(id.clone());
         Ok(id)

@@ -748,3 +748,21 @@ fn overlapping_shots_have_a_lane_each_in_the_timeline() {
         }
     }
 }
+
+/// Q3-07: the shot and its names are one undo step; nothing is made before.
+#[test]
+fn a_named_shot_is_one_undo_step() {
+    let mut s = open();
+
+    let id = s.add_shot_named(None, "Auftritt", "Sie kommt").unwrap();
+
+    let row = s.shots().into_iter().find(|r| r.id == id).unwrap();
+    assert_eq!(
+        (row.short_name.as_str(), row.description.as_str()),
+        ("Auftritt", "Sie kommt")
+    );
+
+    s.undo();
+    assert_eq!(s.shots().len(), 5);
+    assert!(!s.can_undo());
+}
