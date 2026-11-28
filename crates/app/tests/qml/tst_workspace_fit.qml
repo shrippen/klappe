@@ -210,4 +210,18 @@ TestCase {
         keyClick(Qt.Key_PageUp)
         verify(flick.contentY < flick.contentHeight - flick.height)
     }
+
+    // Q3-02: the description is in view in the details without scrolling, in a window the height of
+    // the real one (the header and the tool bar take about 150 px of 800).
+    function test_the_description_is_in_view_without_scrolling() {
+        const work = make(1280, 650, true)
+        const details = part(work, "shotDetails")
+        const field = part(work, "descriptionField")
+        const flick = details.contentItem
+        compare(flick.contentY, 0)
+
+        const top = field.mapToItem(details, 0, 0).y
+        verify(top >= 0 && top + field.height <= details.height,
+               "description at " + top + ".." + (top + field.height) + " of " + details.height + " px")
+    }
 }

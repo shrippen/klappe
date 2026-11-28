@@ -477,6 +477,31 @@ Item {
                         currentIndex: panel.shot ? panel.cameras.findIndex(c => c.id === panel.shot.camera) : -1
                         onActivated: index => panel.commit("camera", panel.cameras[index].id, panel.shot.camera)
                     }
+                }
+
+                // Q3-02: the description stands right under number and camera, in view without scrolling.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Kirigami.Units.largeSpacing
+                    Layout.rightMargin: Kirigami.Units.largeSpacing
+                    spacing: Kirigami.Units.smallSpacing
+                    KanteSectionLabel { text: panel.texts.t("field.description") }
+                    KanteTextField {
+                        objectName: "descriptionField"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: { panel.refused; return panel.shot ? panel.shot.description : "" }
+                        onEditingFinished: panel.commit("description", text, panel.shot.description)
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Kirigami.Units.largeSpacing
+                    Layout.rightMargin: Kirigami.Units.largeSpacing
+                    columns: 2
+                    columnSpacing: Kirigami.Units.largeSpacing
+                    rowSpacing: Kirigami.Units.smallSpacing
 
                     KanteSectionLabel { text: panel.texts.t("field.size") }
                     KanteSectionLabel { text: panel.texts.t("field.movement") }
@@ -702,7 +727,7 @@ Item {
                 }
 
                 Repeater {
-                    model: ["description", "props", "gear", "crew", "note"]
+                    model: ["props", "gear", "crew", "note"]
                     delegate: ColumnLayout {
                         required property string modelData
                         Layout.fillWidth: true
