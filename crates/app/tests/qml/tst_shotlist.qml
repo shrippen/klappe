@@ -28,7 +28,8 @@ TestCase {
             size: size, angle: "eye-level", movement: movement, movement_hint: "", lens_mm: lens,
             lens_to_mm: null, lens_from_marks: false, own_lens_mm: null, from_s: from, to_s: to,
             short_name: "Kurz " + number, camera_color: camera === "a" ? "red" : "orange", image: "", image_url: "",
-            description: "Szene " + number, props: "", gear: "", crew: "", note: "", axis_jump: jump === true, axis_against: jump === true ? "12.1, 12.3" : "", setup: setup
+            description: "Szene " + number, props: "", gear: "", crew: "", note: "", axis_jump: jump === true, axis_against: jump === true ? "12.1, 12.3" : "", setup: setup,
+            rig: movement === "dolly" ? "dolly" : "", figures: size === "wide" ? [] : [{ name: "Ilva", color: "purple" }, { name: "Wärter", color: "orange" }]
         }
     }
 
@@ -207,9 +208,9 @@ TestCase {
     function test_the_table_has_the_columns_of_the_export() {
         const table = part(make("table"), "shotTable")
 
-        compare(table.columns.map(c => de.t(c.title)), ["Nummer", "Kurzname", "Kamera", "Brennweite (mm)", "Setup", "Größe", "Perspektive",
-            "Bewegung", "Von (s)", "Bis (s)", "Dauer (s)", "Inhalt", "Requisiten", "Technik", "Team", "Notiz",
-            "Achsensprung gegen", "Storyboard-Bild"])
+        compare(table.columns.map(c => de.t(c.title)), ["Storyboard-Bild", "Nummer", "Größe", "Gerät", "Figuren", "Kamera", "Brennweite (mm)", "Setup",
+            "Kurzname", "Perspektive", "Bewegung", "Von (s)", "Bis (s)", "Dauer (s)", "Inhalt", "Requisiten", "Technik", "Team",
+            "Notiz", "Achsensprung gegen"])
         compare(table.cellText(tc.rows[1], "camera"), "B")
         compare(table.cellText(tc.rows[1], "size"), "Groß")
         compare(table.cellText(tc.rows[1], "duration"), "6")
@@ -394,7 +395,8 @@ TestCase {
         const table = part(panel, "shotTable")
         part(panel, "shotRows").forceActiveFocus()
 
-        for (let i = 0; i < col(table, "description"); i++) {
+        // The table starts on the number's column.
+        for (let i = table.currentColumn; i < col(table, "description"); i++) {
             keyClick(Qt.Key_Right)
         }
         keyClick(Qt.Key_Return)
@@ -470,5 +472,152 @@ TestCase {
         verify(part(panel, "numberField").visible)
         compare(part(panel, "numberField").text, "12.2")
         verify(part(panel, "numberField").mapToItem(panel, 0, 0).y > part(panel, "shotTable").mapToItem(panel, 0, 0).y)
+    }
+
+    // D-49: the scene head, the rare commands in a menu and nothing wider than the panel.
+
+    readonly property var scene: ({ number: "14", heading: "INT. LEUCHTTURM GRAUFELD – WACHRAUM – NACHT",
+                                    locationName: "Leuchtturm Graufeld", synopsis: "Eine Frau erwartet den Wärter." })
+
+    function sized(width, props) {
+        return createTemporaryObject(panelComponent, tc, Object.assign({ width: width }, props))
+    }
+
+    function test_the_scene_head_shows_number_heading_location_and_synopsis() {
+        const panel = sized(480, { view: "tiles", scene: scene })
+
+        verify(part(panel, "sceneHead").visible)
+        compare(part(panel, "sceneHeading").text, "14 INT. LEUCHTTURM GRAUFELD – WACHRAUM – NACHT")
+        compare(part(panel, "sceneLocation").text, "Drehort: Leuchtturm Graufeld")
+        compare(part(panel, "sceneSynopsis").text, "Eine Frau erwartet den Wärter.")
+        verify(part(panel, "sceneHead").mapToItem(panel, 0, 0).y < part(panel, "shotTiles").mapToItem(panel, 0, 0).y)
+    }
+
+    function test_the_scene_head_leaves_out_what_the_scene_lacks() {
+        const bare = Object.assign({}, scene, { locationName: "", synopsis: "" })
+        const panel = sized(480, { view: "table", scene: bare })
+
+        verify(part(panel, "sceneHeading").visible)
+        verify(!part(panel, "sceneLocation").visible)
+        verify(!part(panel, "sceneSynopsis").visible)
+        verify(!part(sized(480, { view: "table" }), "sceneHead").visible)
+    }
+
+    // The rare commands are in the menu, not in the head row.
+    function test_version_and_renumber_are_in_the_menu() {
+        const panel = make("tiles")
+        const menu = part(panel, "moreShotMenu")
+
+        verify(part(panel, "moreShotButton").visible)
+        verify(part(menu, "versionShotButton"))
+        verify(part(menu, "renumberShotsButton"))
+        compare(findChild(part(panel, "newShotButton").parent, "versionShotButton"), null)
+    }
+
+    // Nothing sticks out at the right: head row, scene head and both lists stay inside the panel;
+    // a switch wider than the panel itself starts a line of its own.
+    function test_nothing_is_wider_than_a_narrow_panel() {
+        for (const width of [200, 300, 360]) {
+            for (const view of ["tiles", "table"]) {
+                const panel = sized(width, { view: view, scene: scene })
+                waitForRendering(panel)
+                const names = ["newShotButton", "copyShotButton", "deleteShotButton", "moreShotButton", "viewSwitch", "orderSwitch", "sceneHead", "shotTiles", "shotTable"]
+                for (const name of names) {
+                    const item = part(panel, name)
+                    const edge = item.mapToItem(panel, 0, 0).x
+                    const right = edge + item.width
+                    verify(right <= width + 0.5 || (name.endsWith("Switch") && edge <= part(panel, "viewSwitch").mapToItem(panel, 0, 0).x + 0.5),
+                           name + " ends at " + right + " of " + width)
+                }
+            }
+        }
+    }
+
+    function test_the_switches_wrap_in_a_narrow_panel() {
+        const panel = sized(760, { view: "tiles" })
+        const view = part(panel, "viewSwitch")
+        const order = part(panel, "orderSwitch")
+        compare(order.y, view.y)
+
+        panel.width = view.width + 30
+
+        tryVerify(() => order.y > view.y)
+    }
+
+    function test_the_tile_columns_follow_the_width() {
+        const columns = width => part(sized(width, { view: "tiles" }), "shotTiles").columns
+
+        compare(columns(200), 1)
+        verify(columns(480) >= 2)
+        verify(columns(960) > columns(480))
+    }
+
+    // D-49: the table's first column is the picture; size, rig and figures are chips.
+    function test_the_table_starts_with_the_picture_and_has_chips() {
+        const panel = make("table")
+        const table = part(panel, "shotTable")
+
+        compare(table.columns[0].key, "image")
+        verify(col(table, "rig") > col(table, "size"))
+        verify(col(table, "figures") > col(table, "rig"))
+        waitForRendering(part(panel, "shotRows"))
+
+        compare(part(panel, "chip-size-s1").text, "Totale")
+        verify(part(panel, "chip-size-s1").visible)
+        compare(part(panel, "chip-rig-s2").text, "Dolly")
+        verify(part(panel, "chip-rig-s2").visible)
+        verify(!part(panel, "chip-rig-s1").visible)
+        verify(!part(panel, "cell-size").visible)
+    }
+
+    function test_the_figures_are_chips_in_their_colour() {
+        const panel = make("table")
+        waitForRendering(part(panel, "shotRows"))
+
+        const chips = id => part(panel, "figureChips-" + id).children.filter(c => c.chipColor !== undefined)
+        compare(chips("s1").length, 0)
+        compare(chips("s2").map(c => c.text), ["Ilva", "Wärter"])
+        compare(chips("s2")[0].chipColor, KanteStyle.labelColor("purple"))
+    }
+
+    Component {
+        id: viewedTable
+        ShotTable {
+            width: 700
+            height: 300
+            texts: de
+            controller: viewer
+            shots: tc.rows.map(r => Object.assign({}, r, { image_url: r.id === "s3" ? "file:///x.png" : "" }))
+            surfaceSource: Qt.resolvedUrl("StubSurface.qml")
+        }
+    }
+
+    QtObject {
+        id: viewer
+        property int editRevision: 0
+        property var views: []
+
+        function shotImage(id, widthPx, paletteJson) {
+            views.push(id)
+            return "view " + id
+        }
+    }
+
+    // The picture column shows the storyboard picture, else the camera's view as the tile does.
+    function test_the_picture_column_shows_the_picture_or_the_view() {
+        viewer.views = []
+        const table = createTemporaryObject(viewedTable, tc)
+        waitForRendering(findChild(table, "shotRows"))
+
+        const view = findChild(table, "shotThumbView")
+        tryVerify(() => viewer.views.indexOf("s1") >= 0)
+        verify(findChild(table, "shotThumb-s3").visible)
+        compare(viewer.views.indexOf("s3"), -1)
+        verify(findChild(table, "shotThumb-s1"))
+
+        const before = viewer.views.length
+        viewer.editRevision++
+
+        tryVerify(() => viewer.views.length > before)
     }
 }

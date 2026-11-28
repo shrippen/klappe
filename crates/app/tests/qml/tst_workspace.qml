@@ -597,6 +597,22 @@ TestCase {
     }
 
     // D-14: the left column has the tabs "Szenen" and "Text"; "Text" is the default.
+    // D-49: the shot area names the scene on view above its tiles and table.
+    function test_the_shot_area_gets_the_scene_on_view() {
+        fake.projectJson = JSON.stringify({ scenes: [{ id: "s15", number: "15", heading: "INT. HOF - TAG", inBook: true,
+                                                       locationName: "Hof Weber", synopsis: "Ein Streit." }] })
+        fake.sceneId = "s15"
+        const work = make(1600)
+
+        const head = part(work, "shotSlot").item.scene
+        compare(head.number, "15")
+        compare(head.locationName, "Hof Weber")
+        compare(head.synopsis, "Ein Streit.")
+
+        fake.projectJson = ""
+        fake.sceneId = ""
+    }
+
     function test_the_left_column_opens_on_the_text() {
         const work = make(1600)
 
