@@ -14,6 +14,7 @@ fn lamp(id: &str, kind: LightKind, power_w: f64, beam_deg: f64) -> Lamp {
         power_w,
         color_temp_k: 5600.0,
         beam_deg,
+        facing_deg: 100.0,
     }
 }
 
@@ -131,12 +132,12 @@ fn many(count: usize) -> DisplayList {
     list
 }
 
-/// 30 and 60 lamps print on every page shape; the plan keeps most of its room and the lamps
+/// 60 and 120 lamps print on every page shape; the plan keeps most of its room and the lamps
 /// that do not fit are counted.
 #[test]
 fn many_lamps_leave_the_plan_its_room() {
     for orientation in [Orientation::Landscape, Orientation::Portrait] {
-        for count in [30, 60] {
+        for count in [60, 120] {
             let mut bare = page(LampTexts::default());
             let mut full = page(words());
             bare.orientation = orientation;
@@ -165,4 +166,17 @@ fn many_lamps_print_as_png() {
     let out: Result<Vec<u8>, ExportError> = png(&many(60), &page(words()), Theme::Light);
 
     assert!(out.is_ok());
+}
+
+/// The legend names the angle and says where the lamp points.
+#[test]
+fn the_legend_names_angle_and_direction() {
+    let mut words = words();
+    words.line = "{label}: {kind}, Winkel {beam}°, Richtung {facing}°".into();
+    let out = svg(&list(), &page(words), Theme::Light).unwrap();
+
+    assert!(
+        out.contains("L1: LED-Panel, Winkel 60°, Richtung 100°"),
+        "{out}"
+    );
 }

@@ -181,7 +181,13 @@ TestCase {
         const box = findChild(bar, "modeBox")
 
         compare(box.model, ["Set bauen", "Inszenieren", "Auflösen", "Zeichnen"])
-        compare(box.tooltips[2], "Auflösen (3)")
+        // Q3-09: the tooltip lists every tool of its mode, by the tool's own name.
+        compare(box.tooltips[0], "Set bauen (1): Auswahl, Wand, Raum, Tür, Fenster, Objekt, Freie Form, Höhe, Maßstab, Bild, Messen")
+        compare(box.tooltips[2], "Auflösen (3): Auswahl, Kamera, Licht, Messen")
+        for (let i = 0; i < bar.modes.length; i++) {
+            bar._modeTools(bar.modes[i]).forEach(name =>
+                verify(box.tooltips[i].indexOf(bar.texts.t("tool." + name)) > 0, bar.modes[i] + ": " + name))
+        }
         box.select(3)
 
         compare(bar.mode, "draw")

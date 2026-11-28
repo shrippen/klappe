@@ -55,6 +55,10 @@ pub enum ObjectGrip {
 
 /// The grip on a way's bend.
 const HANDLE_RADIUS_M: f64 = 0.15;
+/// The grip that aims a lamp: bigger than the others, so it reads as a point to aim at.
+const AIM_RADIUS_M: f64 = 0.22;
+/// Half the diagonal of the diamond that sets a lamp's beam angle.
+const DIAMOND_RADIUS_M: f64 = 0.2;
 /// The grip that pulls a new bend out of a way.
 const NEW_BEND_RADIUS_M: f64 = 0.1;
 /// The grip that pulls a new point out of an area's edge.
@@ -117,10 +121,7 @@ fn light_handles(plan: &FloorPlan, id: &str) -> Vec<Item> {
         .into_iter()
         .map(|grip| Item {
             role: Role::Handle,
-            shape: Shape::Circle {
-                center: light_grip_place(light, grip),
-                radius_m: HANDLE_RADIUS_M,
-            },
+            shape: light_grip_shape(light_grip_place(light, grip), grip),
             label: None,
             source: Some(Source::LightGrip {
                 light: id.to_owned(),
@@ -129,6 +130,27 @@ fn light_handles(plan: &FloorPlan, id: &str) -> Vec<Item> {
             opacity: crate::display::FULL_OPACITY,
         })
         .collect()
+}
+
+/// The shape of a lamp's grip at `at`, told apart at a glance: the aim point is a bigger
+/// round dot at the end of the facing, the beam's width handle a diamond on the beam's edge.
+fn light_grip_shape(at: Point, grip: LightGrip) -> Shape {
+    if grip == LightGrip::Direction {
+        return Shape::Circle {
+            center: at,
+            radius_m: AIM_RADIUS_M,
+        };
+    }
+
+    let r = DIAMOND_RADIUS_M;
+    Shape::Polygon {
+        points: vec![
+            Point::new(at.x_m, at.y_m - r),
+            Point::new(at.x_m + r, at.y_m),
+            Point::new(at.x_m, at.y_m + r),
+            Point::new(at.x_m - r, at.y_m),
+        ],
+    }
 }
 
 /// How far outside its edge an object's grip sits: farther than a grip catches a click

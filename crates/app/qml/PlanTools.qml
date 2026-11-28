@@ -214,6 +214,11 @@ RowLayout {
         _tell()
         _tellStyle()
     }
+    /// The tools of mode `id`, in the bar's order, from `_modes`: what its tooltip lists.
+    function _modeTools(id) {
+        const mode = _modes.find(m => m.id === id)
+        return mode.groups.reduce((all, group) => all.concat(group), [])
+    }
     function _inMode(name, id) {
         const mode = _modes.find(m => m.id === id)
         return !!mode && mode.groups.some(group => group.indexOf(name) >= 0)
@@ -264,7 +269,7 @@ RowLayout {
         Layout.minimumWidth: implicitWidth
         Accessible.name: tools.texts.t("mode.name")
         model: tools.modes.map(id => tools.texts.t("mode." + id))
-        tooltips: tools.modes.map((id, i) => tools.texts.t("tool.tip", { name: tools.texts.t("mode." + id), key: tools.modeKeys[i] }))
+        tooltips: tools.modes.map((id, i) => tools.texts.t("mode.tip", { name: tools.texts.t("mode." + id), key: tools.modeKeys[i], holds: tools._modeTools(id).map(n => tools.texts.t("tool." + n)).join(", ") }))
         onActivated: index => tools.mode = tools.modes[index]
     }
     Binding {

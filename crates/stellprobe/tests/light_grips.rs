@@ -18,16 +18,13 @@ fn lamp() -> Light {
     }
 }
 
-fn grips(selected: &Source) -> Vec<(Role, Option<Source>, Point)> {
+fn grips(selected: &Source) -> Vec<(Role, Option<Source>, Shape)> {
     let mut plan = FloorPlan::new("a", "Plan A");
     plan.lights.push(lamp());
 
     handles(&Project::new("Test"), &SetPlan::default(), &plan, selected)
         .into_iter()
-        .filter_map(|i| match i.shape {
-            Shape::Circle { center, .. } => Some((i.role, i.source, center)),
-            _ => None,
-        })
+        .map(|i| (i.role, i.source, i.shape))
         .collect()
 }
 
@@ -71,4 +68,35 @@ fn a_selected_lamp_shows_both_grips_and_one_of_them_does_too() {
 fn nothing_else_selected_shows_no_lamp_grip() {
     assert!(grips(&Source::Light("other".into())).is_empty());
     assert!(grips(&Source::Camera("a".into())).is_empty());
+}
+
+/// The aim point is a round dot, the beam's width handle a diamond: told apart by shape and
+/// size, not by colour.
+#[test]
+fn the_two_grips_differ_in_shape() {
+    let all = grips(&Source::Light("l".into()));
+    let shape_of = |grip| {
+        all.iter()
+            .find(|g| g.1 == source(grip))
+            .map(|g| g.2.clone())
+            .unwrap()
+    };
+
+    let Shape::Circle { center, radius_m } = shape_of(LightGrip::Direction) else {
+        panic!("the direction grip is a circle");
+    };
+    assert!(near(
+        center,
+        light_grip_place(&lamp(), LightGrip::Direction)
+    ));
+    assert!(radius_m > 0.15);
+
+    let Shape::Polygon { points } = shape_of(LightGrip::Beam) else {
+        panic!("the beam grip is a diamond");
+    };
+    let edge = light_grip_place(&lamp(), LightGrip::Beam);
+    assert_eq!(points.len(), 4);
+    assert!(points
+        .iter()
+        .all(|p| (p.distance_m(edge) - 0.2).abs() < 1e-9));
 }

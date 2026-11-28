@@ -47,6 +47,8 @@ pub struct Lamp {
     pub power_w: f64,
     pub color_temp_k: f64,
     pub beam_deg: f64,
+    /// Where the lamp points, in degrees: 0° to the right, 90° down the plan.
+    pub facing_deg: f64,
 }
 
 pub(crate) fn lamps(plan: &FloorPlan) -> Vec<Lamp> {
@@ -59,6 +61,7 @@ pub(crate) fn lamps(plan: &FloorPlan) -> Vec<Lamp> {
             power_w: l.power_w,
             color_temp_k: l.color_temp_k,
             beam_deg: l.beam_deg,
+            facing_deg: l.facing_deg,
         })
         .collect()
 }

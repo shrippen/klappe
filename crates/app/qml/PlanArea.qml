@@ -763,8 +763,8 @@ Item {
         case "light":
             // Bounce and flag make no light of their own: no power, no colour.
             return d.gives_light
-                ? [t.t("tip.light", { label: d.label, type: t.t("lightKind." + d.type), temp: t.num(d.temp, 0), power: t.num(d.power, 0), beam: t.num(d.beam, 0) })]
-                : [t.t("tip.lightPassive", { label: d.label, type: t.t("lightKind." + d.type), beam: t.num(d.beam, 0) })]
+                ? [t.t("tip.light", { label: d.label, type: t.t("lightKind." + d.type), temp: t.num(d.temp, 0), power: t.num(d.power, 0), beam: t.num(d.beam, 0), facing: t.num(d.facing, 0) })]
+                : [t.t("tip.lightPassive", { label: d.label, type: t.t("lightKind." + d.type), beam: t.num(d.beam, 0), facing: t.num(d.facing, 0) })]
         case "object":
             return [t.t("tip.object", { label: d.label }),
                     d.height !== null ? t.t("tip.objectHeight", { height: t.num(d.height, 2) }) : ""]

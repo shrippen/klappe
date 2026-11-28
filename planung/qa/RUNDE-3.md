@@ -138,7 +138,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
   letzte Zahl (Abstrahlwinkel) unbenannt, die Richtung fehlt. Die Karte verdeckt den Kegel.
 - **Beleg:** P4 `shot-019`, `shot-025`, `shot-027`, PDF `lampen.pdf`
 - **Nachgeprüft:** ja (zwei gleiche Griffe; Ziehen am Griff der Mittellinie dreht die Lampe)
-- **Status:** offen
+- **Status:** behoben (#401)
 
 ### Q3-09 Licht unter „Auflösen“
 - **Art:** Reibung · **Stufe:** niedrig
@@ -147,7 +147,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
   sie unter „Auflösen“. „Auflösen“ sagt einem Beleuchter nichts.
 - **Beleg:** P4 `shot-004` bis `shot-009`
 - **Nachgeprüft:** im Code (`PlanTools.qml`: Licht nur im Modus „Auflösen“)
-- **Status:** offen
+- **Status:** behoben (#401)
 
 ### Q3-10 Pfad in der Meldung abgeschnitten
 - **Art:** kosmetisch · **Stufe:** niedrig

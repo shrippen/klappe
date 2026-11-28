@@ -67,8 +67,13 @@ fn place(s: &Session, selected: &Source, grip: &Source) -> Option<Point> {
         .items
         .iter()
         .find(|i| i.source.as_ref() == Some(grip))
-        .and_then(|i| match i.shape {
-            Shape::Circle { center, .. } => Some(center),
+        .and_then(|i| match &i.shape {
+            Shape::Circle { center, .. } => Some(*center),
+            // A lamp's beam grip is a diamond: its middle.
+            Shape::Polygon { points } => Some(Point::new(
+                points.iter().map(|p| p.x_m).sum::<f64>() / points.len() as f64,
+                points.iter().map(|p| p.y_m).sum::<f64>() / points.len() as f64,
+            )),
             _ => None,
         })
 }

@@ -276,7 +276,7 @@ fn the_printout_names_the_lamps() {
         std::fs::read_to_string(&path).unwrap()
     };
 
-    assert!(printed(&s).contains("LED-Panel: LED panel, 200 W, 5600 K, 60°"));
+    assert!(printed(&s).contains("LED-Panel: LED panel, 200 W, 5600 K, angle 60°, direction 330°"));
 
     s.set_layer(Layer::Lights, Visibility::Hidden);
     assert!(!printed(&s).contains("lamp-label"));
@@ -354,7 +354,10 @@ fn the_printout_gives_a_reflector_no_power() {
         .unwrap();
     let printed = std::fs::read_to_string(&path).unwrap();
 
-    assert!(printed.contains("LED-Panel: Reflector, 30°"), "{printed}");
+    assert!(
+        printed.contains("LED-Panel: Reflector, angle 30°, direction 330°"),
+        "{printed}"
+    );
     assert!(!printed.contains("650 W"));
 }
 

@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import QtQuick.Controls as QQC2
 import "../../qml"
 import "FieldLabels.js" as FieldLabels
 
@@ -95,6 +96,14 @@ TestCase {
 
         fake.selectedKey = "light:l1"
         verify(card.visible)
+    }
+
+    // Q3-08: the direction field says what 0° is.
+    function test_the_direction_field_says_where_zero_points() {
+        const card = shown("light:l1")
+        const box = findChild(card, "lightFacingField").parent
+
+        compare(box.QQC2.ToolTip.text, "0° zeigt nach rechts, 90° nach unten (im Uhrzeigersinn)")
     }
 
     function test_the_fields_show_the_lamp_with_the_catalogues_separator() {

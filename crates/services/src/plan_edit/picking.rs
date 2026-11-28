@@ -68,10 +68,12 @@ fn owner_of(grip: &Source) -> Option<Source> {
     }
 }
 
-/// How far `at` is from the centre of the grip `item`; `None` for anything but a circle.
+/// How far `at` is from the centre of the grip `item`; `None` for anything but a circle or a
+/// polygon (a lamp's beam grip is a diamond).
 fn grip_distance_m(item: &Item, at: Point) -> Option<f64> {
     match item.shape {
         Shape::Circle { center, .. } => Some(center.distance_m(at)),
+        Shape::Polygon { .. } => anchor(item).map(|centre| centre.distance_m(at)),
         _ => None,
     }
 }

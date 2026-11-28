@@ -157,6 +157,9 @@ ColumnLayout {
             fieldName: "lightFacingField"
             label: card.texts.t("light.facing")
             fieldWidth: Kirigami.Units.gridUnit * 6
+            QQC2.ToolTip.text: card.texts.t("light.facingTip")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             onAccepted: card.apply([["facing", facingField]])
         }
         LabeledField {
