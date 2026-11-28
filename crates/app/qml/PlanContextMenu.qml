@@ -114,7 +114,7 @@ QQC2.Menu {
         objectName: "ctxAddShot"
         visible: menu.info.shot === true
         text: menu.texts.t("ctx.addShot")
-        onTriggered: menu.controller.addShot()
+        onTriggered: menu.askNewShot()
     }
     KanteMenuItem {
         objectName: "ctxShotStill"
@@ -261,6 +261,7 @@ QQC2.Menu {
     property string shotId: ""
     property var imageDialog: null
     property var nameDialog: null
+    property var newShotDialog: null
     Component {
         id: imageDialogComponent
         FileDialog {
@@ -289,6 +290,21 @@ QQC2.Menu {
                 onAccepted: dialog.accept()
             }
         }
+    }
+    // The new shot's names are asked as in the shot panel; the shot is for the selected camera.
+    Component {
+        id: newShotDialogComponent
+        NewShotDialog {
+            texts: menu.texts
+            controller: menu.controller
+        }
+    }
+    function askNewShot() {
+        if (!newShotDialog) {
+            newShotDialog = newShotDialogComponent.createObject(menu)
+        }
+        // After the menu has closed: a dialog opened under an open menu gets no keyboard focus.
+        Qt.callLater(() => newShotDialog.ask())
     }
     function askShotImage() {
         shotId = controller.selectedShot

@@ -93,8 +93,26 @@ impl qobject::Controller {
         self.commit_project(edit)
     }
 
-    pub(super) fn add_shot(self: Pin<&mut Self>) -> bool {
-        self.add_shot_named(&QString::default(), &QString::default())
+    /// The camera a new shot is for: the one selected in the plan, else none.
+    fn shot_camera(&self) -> Option<String> {
+        match self.rust().selected.only() {
+            Some(Source::Camera(id)) => Some(id.clone()),
+            _ => None,
+        }
+    }
+
+    pub(super) fn can_add_shot(mut self: Pin<&mut Self>) -> bool {
+        let camera = self.shot_camera();
+        let language = self.rust().language;
+        let Some(s) = self.as_mut().session() else {
+            return false;
+        };
+        let Err(e) = s.can_add_shot(camera.as_deref()) else {
+            return true;
+        };
+
+        self.say(error_text(language, &e));
+        false
     }
 
     pub(super) fn add_shot_named(
@@ -102,10 +120,7 @@ impl qobject::Controller {
         short_name: &QString,
         description: &QString,
     ) -> bool {
-        let camera = match self.rust().selected.only() {
-            Some(Source::Camera(id)) => Some(id.clone()),
-            _ => None,
-        };
+        let camera = self.shot_camera();
         let (short_name, description) = (short_name.to_string(), description.to_string());
 
         self.edit_shots(|s| {

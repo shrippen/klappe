@@ -30,9 +30,9 @@ TestCase {
         property var shotCalls: []
         property bool loaded: true
 
-        function addShot() {
-            shotCalls.push(["add"])
-            return accept
+        property bool allowed: true
+        function canAddShot() {
+            return allowed
         }
         function addShotNamed(shortName, description) {
             shotCalls.push(["addNamed", shortName, description])
@@ -505,14 +505,31 @@ TestCase {
         compare(fake.shotCalls, [["addNamed", "", ""]])
     }
 
-    function test_a_refused_new_shot_counts_as_refused() {
+    // A shot that is sure to be refused (cameras locked, no camera) opens no dialog.
+    function test_a_refused_new_shot_opens_no_dialog() {
+        const panel = make(null)
+        fake.allowed = false
+
+        field(panel, "newShotButton").clicked()
+
+        verify(!field(panel, "newShotDialog").opened)
+        compare(fake.shotCalls, [])
+        fake.allowed = true
+    }
+
+    // Refused after OK: the dialog comes back with what was typed.
+    function test_a_refusal_after_ok_keeps_the_typed_text() {
         const panel = make(null)
         fake.accept = false
         field(panel, "newShotButton").clicked()
+        const dialog = field(panel, "newShotDialog")
+        type(field(panel, "newShortName"), "Auftritt")
 
         field(panel, "newShortName").accepted()
 
         compare(panel.refused, 1)
+        tryVerify(() => dialog.opened)
+        compare(field(panel, "newShortName").text, "Auftritt")
     }
 
     function test_s_opens_the_dialog_too() {

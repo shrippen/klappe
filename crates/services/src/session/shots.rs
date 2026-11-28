@@ -246,6 +246,13 @@ impl Session {
         self.add_shot_named(camera, "", "")
     }
 
+    /// Whether `add_shot(camera)` would be refused, so the dialog that asks for the names can
+    /// say so before it opens.
+    pub fn can_add_shot(&self, camera: Option<&str>) -> Result<(), ServiceError> {
+        self.check_shot_lock()?;
+        self.camera_for_shot(camera).map(drop)
+    }
+
     /// `add_shot` with the short name and description of the new shot, in one undo step.
     pub fn add_shot_named(
         &mut self,

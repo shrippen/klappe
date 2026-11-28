@@ -70,7 +70,8 @@ QtObject {
     function editShot() { return true }
     function setupChoices() { return "[]" }
     function setFollow() { return true }
-    function addShot() { return true }
+    function canAddShot() { return true }
+    function addShotNamed(shortName, description) { return true }
     function copyShot() { return true }
     function deleteShot() { return true }
 }

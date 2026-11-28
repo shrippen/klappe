@@ -52,7 +52,7 @@ Item {
     // A new shot asks for its short name and description first (LH-110); the shot is made
     // with them on OK or Enter, and Esc makes none.
     function newShot() {
-        newShotDialog.open()
+        newShotDialog.ask()
     }
 
     // Cameras of the plan (the timeline's camera tracks), for the camera chooser.
@@ -205,53 +205,11 @@ Item {
         onActivated: panel.newShot()
     }
 
-    KanteDialog {
+    NewShotDialog {
         id: newShotDialog
-        objectName: "newShotDialog"
-
-        parent: QQC2.Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        size: KanteDialog.Size.Small
-        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
-        title: panel.texts.t("shot.new")
-        onAboutToShow: {
-            newShortName.text = ""
-            newDescription.text = ""
-        }
-        onOpened: newShortName.forceActiveFocus()
-        onAccepted: {
-            // One call: the shot and its names are one undo step.
-            if (!panel.controller.addShotNamed(newShortName.text, newDescription.text)) {
-                panel.refused++
-            }
-        }
-
-        ColumnLayout {
-            width: parent ? parent.width : implicitWidth
-            spacing: Kirigami.Units.smallSpacing
-
-            KanteSectionLabel { text: panel.texts.t("field.shortName") }
-            KanteTextField {
-                id: newShortName
-                objectName: "newShortName"
-                Layout.fillWidth: true
-                onAccepted: newShotDialog.accept()
-            }
-            KanteSectionLabel { text: panel.texts.t("field.description") }
-            KanteTextField {
-                id: newDescription
-                objectName: "newDescription"
-                Layout.fillWidth: true
-                onAccepted: newShotDialog.accept()
-            }
-            QQC2.Label {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: KanteStyle.mutedTextColor
-                text: panel.texts.t("shot.newHint")
-            }
-        }
+        texts: panel.texts
+        controller: panel.controller
+        onRefused: panel.refused++
     }
 
     FileDialog {

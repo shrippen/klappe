@@ -47,7 +47,8 @@ TestCase {
         property var calls: []
         property var selects: []
 
-        function addShot() { return true }
+        function canAddShot() { return true }
+        function addShotNamed(shortName, description) { return true }
         function copyShot() { return true }
         function deleteShot() { return true }
         function setupChoices() { return "[]" }
