@@ -313,6 +313,7 @@ impl qobject::Controller {
         session.paginate(language);
         {
             let this = self.as_mut().rust_mut().get_mut();
+            session.set_mode(this.plan_mode);
             this.session = Some(session);
             this.drop_drafts();
         }

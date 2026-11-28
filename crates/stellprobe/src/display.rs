@@ -12,10 +12,13 @@ use crate::optics::{frustum, horizontal_fov_deg, lens_at};
 use crate::prop::set_at;
 use crate::rig::{rig_dash, rig_runs};
 
+mod detail;
 mod handles;
 mod images;
 mod objects;
 
+pub(crate) use detail::cone;
+pub use detail::{Cones, Detail};
 pub use handles::{
     drawing_edge_places, drawing_handle_places, handles, image_grip_place, object_grip_place, Bend,
     LightGrip, ObjectGrip, OpeningEnd,
@@ -298,6 +301,18 @@ pub fn render(
     t_s: f64,
     image_px: &dyn Fn(&str) -> Option<(u32, u32)>,
 ) -> DisplayList {
+    render_in(project, set, plan, t_s, image_px, Detail::PRINT)
+}
+
+/// `render` with the parts of the plan `detail` says (D-48).
+pub fn render_in(
+    project: &Project,
+    set: &SetPlan,
+    plan: &FloorPlan,
+    t_s: f64,
+    image_px: &dyn Fn(&str) -> Option<(u32, u32)>,
+    detail: Detail,
+) -> DisplayList {
     let mut items = Vec::new();
     let reach_m = set_diagonal_m(set).unwrap_or(VIEW_REACH_FALLBACK_M);
     let set = &*set_at(set, plan, t_s);
@@ -311,9 +326,9 @@ pub fn render(
     set_items(set, &mut items);
     track_items(set, plan, &mut items);
     drawing_items(plan, &mut items);
-    light_items(plan, &mut items);
+    light_items(plan, detail.cones, &mut items);
     axis_items(plan, t_s, reach_m, &mut items);
-    camera_items(plan, t_s, reach_m, &mut items);
+    camera_items(plan, t_s, reach_m, detail.cones, &mut items);
     figure_items(project, plan, t_s, &mut items);
     note_items(set, plan, &mut items);
     sketch_items(plan, &mut items);
@@ -528,7 +543,7 @@ fn axis_items(plan: &FloorPlan, t_s: f64, reach_m: f64, items: &mut Vec<Item>) {
     });
 }
 
-fn camera_items(plan: &FloorPlan, t_s: f64, reach_m: f64, items: &mut Vec<Item>) {
+fn camera_items(plan: &FloorPlan, t_s: f64, reach_m: f64, cones: Cones, items: &mut Vec<Item>) {
     for camera in &plan.cameras {
         let source = Some(Source::Camera(camera.id.clone()));
 
@@ -554,9 +569,7 @@ fn camera_items(plan: &FloorPlan, t_s: f64, reach_m: f64, items: &mut Vec<Item>)
 
         items.push(Item {
             role: Role::Frustum,
-            shape: Shape::Polygon {
-                points: view.to_vec(),
-            },
+            shape: cone(view.to_vec(), cones),
             label: None,
             source: source.clone(),
             opacity: FULL_OPACITY,

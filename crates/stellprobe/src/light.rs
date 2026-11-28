@@ -3,7 +3,7 @@
 
 use klappe_model::{FloorPlan, Light, LightKind, Point};
 
-use crate::display::{Item, LightGrip, Role, Shape, Source, BODY_RADIUS_M};
+use crate::display::{cone, Cones, Item, LightGrip, Role, Shape, Source, BODY_RADIUS_M};
 use crate::optics::frustum;
 
 /// How far a lamp's beam is drawn.
@@ -61,16 +61,14 @@ pub(crate) fn lamps(plan: &FloorPlan) -> Vec<Lamp> {
         .collect()
 }
 
-pub(crate) fn light_items(plan: &FloorPlan, items: &mut Vec<Item>) {
+pub(crate) fn light_items(plan: &FloorPlan, cones: Cones, items: &mut Vec<Item>) {
     for light in &plan.lights {
         let source = Some(Source::Light(light.id.clone()));
         let beam = frustum(light.at, light.facing_deg, light.beam_deg, BEAM_REACH_M);
 
         items.push(Item {
             role: Role::LightBeam,
-            shape: Shape::Polygon {
-                points: beam.to_vec(),
-            },
+            shape: cone(beam.to_vec(), cones),
             label: None,
             source: source.clone(),
             opacity: crate::display::FULL_OPACITY,

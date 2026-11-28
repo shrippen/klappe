@@ -1,0 +1,67 @@
+import QtQuick
+import io.github.shrippen.klappe
+import "lib"
+
+// D-48: the working mode decides how the plan draws the view cones and beams: filled while
+// resolving, a path around them otherwise, and the project's next opening keeps the mode.
+Item {
+    Watchdog {}
+    Controller { id: ctl }
+
+    function fail(message) {
+        console.error(message)
+        Qt.exit(1)
+    }
+
+    function shapes() {
+        return JSON.parse(ctl.planJson).shapes
+    }
+
+    // The cones of one colour: what the mode draws filled (a tint) and what as a path.
+    function cones(label) {
+        const all = shapes().filter(s => s.label === label)
+        return {
+            filled: all.filter(s => s.kind === "polygon" && s.fill === "tint").length,
+            paths: all.filter(s => s.kind === "polyline" && s.fill === "none" && s.points.length > 6).length
+        }
+    }
+
+    Timer {
+        interval: 0
+        running: true
+        onTriggered: {
+            ctl.setMode("resolve")
+            if (!ctl.openProject(Qt.resolvedUrl("../../../../testdata/beispiel.klappe"))) {
+                return fail("project did not open")
+            }
+
+            // The mode set before the project opened is the project's.
+            for (const label of ["yellow", "orange"]) {
+                if (cones(label).filled === 0) {
+                    return fail("resolving: no filled " + label + " cone")
+                }
+            }
+
+            for (const mode of ["build", "stage", "draw"]) {
+                ctl.setMode(mode)
+                for (const label of ["yellow", "orange"]) {
+                    const found = cones(label)
+                    if (found.filled !== 0 || found.paths === 0) {
+                        return fail(mode + ": " + label + " cones " + JSON.stringify(found))
+                    }
+                }
+            }
+
+            ctl.setMode("nonsense")
+            if (cones("yellow").filled !== 0) {
+                return fail("an unknown mode changed the plan")
+            }
+            ctl.setMode("resolve")
+            if (cones("yellow").filled === 0 || cones("yellow").paths !== 0) {
+                return fail("back in resolve the cones are not filled again")
+            }
+
+            Qt.exit(0)
+        }
+    }
+}

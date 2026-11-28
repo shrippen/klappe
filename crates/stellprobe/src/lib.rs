@@ -41,8 +41,8 @@ pub use card::NOTE_TEXT_M;
 pub use daylight::add_sun;
 pub use display::{
     drawing_edge_places, drawing_handle_places, handles, image_grip_place, label_point,
-    object_grip_place, render, Bend, DisplayList, Item, LightGrip, ObjectGrip, OpeningEnd, Role,
-    Shape, Source, FIGURE_RADIUS_M,
+    object_grip_place, render, render_in, Bend, Cones, Detail, DisplayList, Item, LightGrip,
+    ObjectGrip, OpeningEnd, Role, Shape, Source, FIGURE_RADIUS_M,
 };
 pub use eye::{Eye, Orbit};
 pub use forms::Forms;

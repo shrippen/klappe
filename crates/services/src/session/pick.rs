@@ -1,5 +1,5 @@
 use klappe_model::{Curve, DrawingShape, Point, Project};
-use klappe_stellprobe::{lens_at, DisplayList, Item, Source};
+use klappe_stellprobe::{lens_at, Detail, DisplayList, Item, Source};
 
 use super::layers::layer_of;
 use super::{Lock, Session};
@@ -20,9 +20,24 @@ impl Session {
     /// `display_list` of `project`, a changed copy of this session's.
     fn list_of(&self, project: &Project, selected: Option<&Source>) -> DisplayList {
         let at = (self.scene, self.plan);
+        let detail = self.plan_view.detail();
 
         self.plan_view
-            .list(&self.dir, project, at, self.time_s, selected)
+            .list(&self.dir, project, at, self.time_s, selected, detail)
+    }
+
+    /// The plan at the playhead as a printout draws it: all of it, whatever the mode.
+    pub(super) fn print_list(&self) -> DisplayList {
+        let at = (self.scene, self.plan);
+
+        self.plan_view.list(
+            &self.dir,
+            &self.project,
+            at,
+            self.time_s,
+            None,
+            Detail::PRINT,
+        )
     }
 
     /// The lens a camera has at the playhead: its shot's own, else its own.

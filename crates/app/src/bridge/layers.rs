@@ -2,8 +2,9 @@
 
 use super::qobject;
 use core::pin::Pin;
+use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use klappe_services::{Layer, Lock, Session, Visibility};
+use klappe_services::{Layer, Lock, PlanMode, Session, Visibility};
 use serde_json::json;
 
 const SHOWN: &str = "shown";
@@ -33,6 +34,18 @@ impl qobject::Controller {
         };
         if let Some(s) = self.as_mut().session() {
             s.set_fade(layer, s.fade(layer).next());
+        }
+        self.refresh();
+    }
+
+    pub(super) fn set_mode(mut self: Pin<&mut Self>, mode: &QString) {
+        let Some(mode) = PlanMode::from_name(&mode.to_string()) else {
+            return;
+        };
+
+        self.as_mut().rust_mut().get_mut().plan_mode = mode;
+        if let Some(s) = self.as_mut().session() {
+            s.set_mode(mode);
         }
         self.refresh();
     }

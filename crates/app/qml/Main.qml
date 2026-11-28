@@ -202,6 +202,8 @@ Kirigami.ApplicationWindow {
                             compact: workspace.width < workspace.wideMin
                             texts: texts
                             controller: ctl
+                            // D-48: the plan draws by mode (cones, lengths).
+                            onModeChanged: ctl.setMode(mode)
                             onImportRequested: libraryImportDialog.open()
                             onExportRequested: libraryExportDialog.open()
                         }
