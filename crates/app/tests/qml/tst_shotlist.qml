@@ -209,7 +209,7 @@ TestCase {
         const table = part(make("table"), "shotTable")
 
         compare(table.columns.map(c => de.t(c.title)), ["Storyboard-Bild", "Nummer", "Größe", "Gerät", "Figuren", "Kamera", "Brennweite (mm)", "Setup",
-            "Kurzname", "Perspektive", "Bewegung", "Von (s)", "Bis (s)", "Dauer (s)", "Inhalt", "Requisiten", "Technik", "Team",
+            "Kurzname", "Perspektive", "Bewegung", "Von (s)", "Bis (s)", "Dauer (s)", "Beschreibung", "Requisiten", "Technik", "Team",
             "Notiz", "Achsensprung gegen"])
         compare(table.cellText(tc.rows[1], "camera"), "B")
         compare(table.cellText(tc.rows[1], "size"), "Groß")
