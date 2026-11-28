@@ -1244,7 +1244,6 @@
  "step.AddElementToLook": "Add element to look",
  "step.RemoveLookElement": "Take element out of look",
  "step.SetSceneLook": "Character's look in scene",
- "step.NameShot": "Name shot",
  "step.ShotImage": "Storyboard image",
  "step.ShotStill": "Camera view as storyboard image",
  "field.latitude": "Latitude (°, north positive, −90 to 90)",
