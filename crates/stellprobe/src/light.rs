@@ -3,9 +3,11 @@
 
 use klappe_model::{FloorPlan, Light, LightKind, Point};
 
-use crate::display::{cone, Cones, Item, LightGrip, Role, Shape, Source, BODY_RADIUS_M};
+use crate::display::{cone, Cones, Item, LightGrip, Role, Shape, Source};
 use crate::optics::frustum;
 
+/// A lamp's symbol: smaller than a figure's mark, so a plan with many lamps stays clear (D-48).
+const LAMP_RADIUS_M: f64 = 0.15;
 /// How far a lamp's beam is drawn.
 const BEAM_REACH_M: f64 = 4.0;
 /// How far out along the beam's edge its grip sits, as a share of the reach: closer than the
@@ -77,7 +79,7 @@ pub(crate) fn light_items(plan: &FloorPlan, cones: Cones, items: &mut Vec<Item>)
             role: Role::Light,
             shape: Shape::Circle {
                 center: light.at,
-                radius_m: BODY_RADIUS_M,
+                radius_m: LAMP_RADIUS_M,
             },
             label: Some(light.label.clone()),
             source,

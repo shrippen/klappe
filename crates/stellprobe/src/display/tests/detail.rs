@@ -67,3 +67,24 @@ fn an_outline_cone_keeps_role_and_source() {
     assert_eq!(key(&list, Role::Frustum), key(&full, Role::Frustum));
     assert_eq!(key(&list, Role::LightBeam), key(&full, Role::LightBeam));
 }
+
+/// D-48: a lamp is a small symbol, no larger than a figure's mark, and still its own element.
+#[test]
+fn a_lamp_is_a_small_symbol() {
+    let list = list_in(Detail::PRINT);
+    let [lamp] = list
+        .items
+        .iter()
+        .filter(|i| i.role == Role::Light)
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("one lamp expected");
+    };
+    let Shape::Circle { radius_m, .. } = lamp.shape else {
+        panic!("a lamp is a circle");
+    };
+
+    assert!(radius_m <= MARK_RADIUS_M, "{radius_m}");
+    assert_eq!(lamp.source, Some(Source::Light("l1".into())));
+    assert_eq!(lamp.label.as_deref(), Some("L1"));
+}
