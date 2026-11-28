@@ -7,6 +7,7 @@ use klappe_model::{
     BookState, CameraPresets, Character, Department, DrawingShape, ElementCategory, ElementStatus,
     Location, Numbering, Orientation, Paper, Place, Scene, ScriptPaper, SetPlan,
 };
+use klappe_script::{Element, SceneView};
 use klappe_stellprobe::{
     aim_at, axis_pair, camera_at, horizontal_fov_deg, object_extent, opening_span, picture, set_at,
     wall_top, Cut, Eye, Picture, Source,
@@ -32,7 +33,7 @@ fn scene_row(
     s: &Scene,
     (place, location): (Option<&Place>, Option<&Location>),
     line: Option<usize>,
-    length: String,
+    (length, synopsis): (String, String),
 ) -> SceneRow {
     SceneRow {
         id: s.id.clone(),
@@ -47,6 +48,7 @@ fn scene_row(
         location_name: location.map(|l| l.name.clone()).unwrap_or_default(),
         own_location: s.location.is_some(),
         place: place.map(|p| p.name.clone()).unwrap_or_default(),
+        synopsis,
         sun: SunTexts::of(s.sun),
     }
 }
@@ -90,15 +92,36 @@ impl Session {
         )
     }
 
+    /// The first synopsis the book has in the scene that the entry at `entry` is.
+    fn synopsis_of(&self, scenes: &[SceneView], entry: usize) -> String {
+        let Some(scene) = self.book_scene_of(entry).and_then(|n| scenes.get(n)) else {
+            return String::new();
+        };
+
+        // A section ends the scene's own text: its synopsis is the section's.
+        scene
+            .elements
+            .iter()
+            .take_while(|e| !matches!(e, Element::Section { .. }))
+            .find_map(|e| match e {
+                Element::Synopsis(text) => Some(text.clone()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    }
+
     /// The rows of the scene list; `places` and `shot` hold each scene's scripted and
     /// shooting location.
     fn scene_rows(&self, places: &[Option<&Place>], shot: &[Option<&Location>]) -> Vec<SceneRow> {
         let scenes = self.project().scenes.iter().zip(self.heading_lines());
+        let book = self.script.scenes();
 
         scenes
             .enumerate()
             .map(|(i, (s, line))| {
-                scene_row(s, (places[i], shot[i]), line, self.scene_length(&s.id))
+                let info = (self.scene_length(&s.id), self.synopsis_of(&book, i));
+
+                scene_row(s, (places[i], shot[i]), line, info)
             })
             .collect()
     }

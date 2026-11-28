@@ -5,16 +5,16 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 
-// The shot list as a table (D-05, LH-71): the columns of the exported list (15), the short name and the setup, a
-// row per shot in the order given, in shooting order a band per setup (LH-72). A click on a row
+// The shot list as a table (D-05, LH-71): the picture of the shot first (D-49), then the columns of the
+// exported list (15), the short name and the setup, a row per shot in the order given, in shooting order a band per setup (LH-72). A click on a row
 // selects the shot; double click or Enter edits the cell, Enter or a click away sends it, Esc
 // drops it. The number is a chip in the colour of the shot's camera, whose label has its own
 // column (LH-111); with `descriptionOpen` the selected shot's long description is a second line
-// under its row (LH-112).
+// under its row (LH-112). Size, rig and figures are chips (D-49); a size chip gives way to the editor.
 //
-//  Nr.  Kam. Obj.  Größe  …       Up/Down: row, Left/Right: column
-//  ── Setup 1 ───────────────     Enter or F2: edit the cell
-//  12.1  A   35    Totale …
+//  Bild  Nr.  Kam. Obj.  Größe     Gerät     Figuren  …     Up/Down: row, Left/Right: column
+//  ── Setup 1 ───────────────────────────────────────     Enter or F2: edit the cell
+//  [▮]   12.1  A   35    [Totale]  [Dolly]   [Ilva]
 FocusScope {
     id: table
 
@@ -38,6 +38,11 @@ FocusScope {
     property var sizes: []
     property var angles: []
     property var movements: []
+    // `shotImage` and `editRevision`: the picture column shows a shot's camera view without
+    // a storyboard picture, as the tiles do. Without it the column shows the pictures only.
+    property var controller: null
+    // The element that shows an image (`show(image)`); a Rust type the tests do not have.
+    property url surfaceSource: Qt.resolvedUrl("CameraSurface.qml")
 
     signal picked(string id)
     /// A cell was edited: the column's key is the field `editShot` names.
@@ -46,20 +51,24 @@ FocusScope {
     // The shot and column in the editor; no id: no editor.
     property string editId: ""
     property int editColumn: 0
-    property int currentColumn: 0
+    property int currentColumn: 1
     // Counts refused values; the cells' texts read it, so an editor goes back to the model.
     property int refused: 0
 
     readonly property real rowHeight: KanteStyle.heightMedium
     readonly property real _unit: Kirigami.Units.gridUnit
 
+    // Picture, number and the chips first: they are what a narrow column shows before it scrolls (D-49).
     readonly property var _specs: [
+        { key: "image", kind: ShotTable.Kind.Fixed, title: "field.image", width: _unit * 6 },
         { key: "number", kind: ShotTable.Kind.Text, title: "field.number", width: _unit * 4 },
-        { key: "short_name", kind: ShotTable.Kind.Text, title: "field.shortName", width: _unit * 8 },
+        { key: "size", kind: ShotTable.Kind.Choice, title: "field.size", width: _unit * 8 },
+        { key: "rig", kind: ShotTable.Kind.Fixed, title: "field.rig", width: _unit * 6 },
+        { key: "figures", kind: ShotTable.Kind.Fixed, title: "field.figures", width: _unit * 12 },
         { key: "camera", kind: ShotTable.Kind.Choice, title: "field.camera", width: _unit * 5 },
         { key: "lens", kind: ShotTable.Kind.Text, title: "field.lens", width: _unit * 5 },
         { key: "setup", kind: ShotTable.Kind.Fixed, title: "field.setup", width: _unit * 4 },
-        { key: "size", kind: ShotTable.Kind.Choice, title: "field.size", width: _unit * 8 },
+        { key: "short_name", kind: ShotTable.Kind.Text, title: "field.shortName", width: _unit * 8 },
         { key: "angle", kind: ShotTable.Kind.Choice, title: "field.perspective", width: _unit * 8 },
         { key: "movement", kind: ShotTable.Kind.Choice, title: "field.movement", width: _unit * 8 },
         { key: "from_s", kind: ShotTable.Kind.Fixed, title: "field.from", width: _unit * 4 },
@@ -70,9 +79,11 @@ FocusScope {
         { key: "gear", kind: ShotTable.Kind.Text, title: "field.gear", width: _unit * 10 },
         { key: "crew", kind: ShotTable.Kind.Text, title: "field.crew", width: _unit * 10 },
         { key: "note", kind: ShotTable.Kind.Text, title: "field.note", width: _unit * 12 },
-        { key: "axis_against", kind: ShotTable.Kind.Fixed, title: "field.axisAgainst", width: _unit * 8 },
-        { key: "image", kind: ShotTable.Kind.Fixed, title: "field.image", width: _unit * 5 }
+        { key: "axis_against", kind: ShotTable.Kind.Fixed, title: "field.axisAgainst", width: _unit * 8 }
     ]
+
+    // The columns whose cell is a picture or chips, not text.
+    readonly property var _drawn: ["number", "image", "size", "rig", "figures"]
 
     // Each title's width in the header's font, so no title is cut (e.g. "BRENNWEITE (MM)").
     readonly property var _titleWidths: {
@@ -85,6 +96,14 @@ FocusScope {
     readonly property var columns: _specs.map((c, i) => Object.assign({}, c, {
         width: Math.max(c.width, Math.ceil(_titleWidths[i] || 0))
     }))
+
+    // The camera views of the picture column, made one per tick (NF-05).
+    ViewTicker {
+        id: viewTicker
+        controller: table.controller
+        shown: table.visible
+    }
+    readonly property int interval: viewTicker.interval
 
     Instantiator {
         id: titleSizes
@@ -129,6 +148,7 @@ FocusScope {
         case "to_s": return texts.num(shot.to_s, 1)
         case "duration": return texts.num(shot.to_s - shot.from_s, 1)
         case "setup": return String(shot.setup)
+        case "rig": return shot.rig ? texts.t("rig." + shot.rig) : ""
         default: return shot[key]
         }
     }
@@ -353,21 +373,102 @@ FocusScope {
                             text: { table.refused; return line.shot.number }
                         }
 
-                        // The storyboard picture (LH-74), small.
-                        Image {
-                            objectName: "shotThumb-" + line.shot.id
-                            visible: cell.col.key === "image" && !!line.shot.image_url
+                        // The storyboard picture (LH-74) or the camera's view, small; only in
+                        // its column, so no other cell loads the picture.
+                        Loader {
+                            active: cell.col.key === "image"
                             anchors.fill: parent
                             anchors.margins: KanteStyle.borderWidth * 2
-                            source: visible ? line.shot.image_url : ""
-                            fillMode: Image.PreserveAspectFit
-                            horizontalAlignment: Image.AlignLeft
-                            sourceSize.height: table.rowHeight
+                            sourceComponent: ShotThumb {
+                                objectName: "shotThumb-" + line.shot.id
+                                shotId: line.shot.id
+                                source: line.shot.image_url ? line.shot.image_url : ""
+                                aspect: line.shot.aspect
+                                surfaceSource: table.surfaceSource
+                                ticker: viewTicker
+                                inView: table.visible && line.y + line.height > list.contentY && line.y < list.contentY + list.height
+                            }
+                        }
+
+                        // Size and rig: one chip, the text of the cell.
+                        KanteChip {
+                            objectName: "chip-" + cell.col.key + "-" + line.shot.id
+                            visible: (cell.col.key === "size" && !cell.editing) || (cell.col.key === "rig" && !!line.shot.rig)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(parent.width, implicitWidth)
+                            interactive: false
+                            text: { table.refused; return visible ? table.cellText(line.shot, cell.col.key) : "" }
+                        }
+
+                        // The figures in the camera's frame, a chip each in the figure's colour; the
+                        // whole chips that fit, then "+n" for the rest.
+                        Row {
+                            id: figures
+                            objectName: cell.col.key === "figures" ? "figureChips-" + line.shot.id : ""
+                            visible: cell.col.key === "figures"
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            spacing: Kirigami.Units.smallSpacing
+
+                            readonly property var names: cell.col.key === "figures" ? line.shot.figures : []
+                            // How many chips fit beside the "+n" chip that stands for the others.
+                            property int fit: names.length
+
+                            function measure() {
+                                let used = 0
+                                let n = 0
+                                for (; n < names.length; n++) {
+                                    const chip = chips.itemAt(n)
+                                    if (!chip) {
+                                        return
+                                    }
+                                    used += chip.implicitWidth + spacing
+                                    if (used - spacing > width) {
+                                        break
+                                    }
+                                }
+                                if (n < names.length) {
+                                    // Make room for "+n": drop chips until it fits too.
+                                    const room = width - more.implicitWidth - spacing
+                                    let w = 0
+                                    let k = 0
+                                    while (k < n && w + chips.itemAt(k).implicitWidth <= room) {
+                                        w += chips.itemAt(k).implicitWidth + spacing
+                                        k++
+                                    }
+                                    n = k
+                                }
+                                fit = n
+                            }
+
+                            onWidthChanged: measure()
+
+                            Repeater {
+                                id: chips
+                                model: figures.names
+                                delegate: KanteChip {
+                                    required property var modelData
+                                    required property int index
+                                    visible: index < figures.fit
+                                    interactive: false
+                                    chipColor: KanteStyle.labelColor(modelData.color)
+                                    text: modelData.name
+                                }
+                                onItemAdded: figures.measure()
+                            }
+                            KanteChip {
+                                id: more
+                                objectName: "moreFigures"
+                                visible: figures.fit < figures.names.length
+                                interactive: false
+                                text: "+" + (figures.names.length - figures.fit)
+                                toolTip: figures.names.slice(figures.fit).map(f => f.name).join(", ")
+                            }
                         }
 
                         QQC2.Label {
                             objectName: "cell-" + cell.col.key
-                            visible: !cell.editing && cell.col.key !== "number" && cell.col.key !== "image"
+                            visible: !cell.editing && table._drawn.indexOf(cell.col.key) < 0
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
