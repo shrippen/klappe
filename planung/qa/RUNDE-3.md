@@ -10,13 +10,13 @@ spielte in einer eigenen, abgeschotteten Sitzung mit dem Beispielprojekt. Verfah
 Erreicht haben die Personas Lampen stellen und drucken, eine Größe ändern und nach dem Neuöffnen
 wiederfinden, die Tabelle für die Produktion, einen geraden Weg und einen neuen Shot. Nicht
 erreicht haben sie eine neue Figur, die Beschreibung eines Shots bei 1280 × 800 und die Lampen
-als Tabelle. Am meisten stört, dass der Plan beim Auswählen springt: Die Zeitleiste bekommt eine
-Spur, der Plan zoomt und rutscht, und die Felder der Karte liegen danach woanders als dort, wo
-man hinklickt.
+als Tabelle. Am meisten stören, dass der Plan beim Auswählen springt (die Zeitleiste bekommt eine
+Spur, der Plan zoomt und rutscht), dass bei 1280 × 800 die Shot-Details abgeschnitten sind und
+dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
 
 ## Die wichtigsten Funde
 
-1. Q3-01 Beim Auswählen springt der Plan (Zoom und Lage), die Karte rutscht unter dem Mauszeiger weg.
+1. Q3-01 Beim Auswählen springt der Plan (Zoom und Lage).
 2. Q3-02 Bei 1280 × 800 zeigen Shot-Details nur drei Felder, die Beschreibung ist nicht erreichbar; die Tabelle ist abgeschnitten.
 3. Q3-03 Die Reihenfolge der Shots steht an zwei Stellen, und beide zeigen Verschiedenes.
 4. Q3-04 „Durch Kamera sehen“ wirkt im Grundriss nicht und sagt nicht, warum.
@@ -24,6 +24,7 @@ man hinklickt.
 6. Q3-06 Eine neue Figur ohne Dialog anzulegen ist nicht auffindbar.
 7. Q3-07 „Neuer Shot“ legt den Shot schon beim Klick an; Esc lässt ihn stehen.
 8. Q3-08 Die zwei Griffe der Lampe sehen gleich aus; Richtung und Legende sind nicht erklärt.
+9. Q3-12 Ein neuer Shot verdeckt in der Zeitleiste den Shot, an dessen Stelle er entsteht.
 
 ## Aufgaben
 
@@ -39,7 +40,7 @@ man hinklickt.
 | A-10 Größe und Beschreibung ändern, Neustart | P3 | Größe erreicht; Beschreibung nicht gefunden (Q3-02) |
 | K-03 neuer Shot, überall gleich | P3 | mit Umweg (Kamera von Hand auf A; Beschreibung nicht änderbar, Q3-02) |
 | A-11 zwei Lampen stellen | P4 | mit Umweg (Licht erst unter „Auflösen“ gefunden, Q3-09) |
-| A-19 Kegel enger, auf den Tisch | P4 | mit Umweg (Griff öffnete den Kegel auf 178°, Q3-08; Eingabe im falschen Feld, Q3-01) |
+| A-19 Kegel enger, auf den Tisch | P4 | mit Umweg (Griff öffnete den Kegel auf 178°, Q3-08) |
 | A-12 Plan mit Lampenwerten drucken | P4 | erreicht |
 | A-20 Lampen als Tabelle | P4 | nicht gefunden (Q3-05) |
 | F-02 frei | P4 | Ansicht, Ebenen, Breakdown kurz angesehen |
@@ -51,13 +52,11 @@ man hinklickt.
 - **Wo:** P4, A-19; P1, A-03
 - **Getan / Gesehen / Erwartet:** Eine Lampe angeklickt. Die Zeitleiste bekommt eine Spur für
   die Lampe, der Plan wird kleiner (Zoom 276 % → 262 %) und rutscht nach oben links; nach dem
-  Schließen springt er zurück. Ole tippte „15“ in den Abstrahlwinkel, die Zahl landete in
-  „Richtung“, weil die Karte inzwischen woanders lag. Erwartet: Der Plan bleibt beim Auswählen
-  stehen (Ole: „lass den Rest in Ruhe“).
-- **Beleg:** P4 `shot-012`, `shot-013`, `shot-015`, `shot-016`; P1 `shot-025`
-- **Nachgeprüft:** ja (1280 × 800: Zoom 235 % → 220 % beim Klick auf die Schreibtischlampe; die
-  Karte der zweiten Lampe öffnete an anderer Stelle, ein Klick traf „Leistung“ statt
-  „Abstrahlwinkel“)
+  Schließen springt er zurück. Erwartet: Der Plan bleibt beim Auswählen stehen (Ole: „lass den
+  Rest in Ruhe“).
+- **Beleg:** P4 `shot-012`, `shot-013`; P1 `shot-025`
+- **Nachgeprüft:** ja (1280 × 800: Zoom 235 % → 220 % beim Klick auf die Schreibtischlampe,
+  zurück auf 235 % nach dem Schließen)
 - **Einordnung:** Der Plan passt sich bei jeder Größenänderung neu ein; die neue Spur der
   Zeitleiste macht ihn niedriger.
 - **Status:** offen
@@ -67,15 +66,15 @@ man hinklickt.
 - **Wo:** P3, A-08, A-10, K-03
 - **Getan / Gesehen / Erwartet:** Shot gewählt. Das Formular zeigt Nummer, Kamera, Größe,
   Bewegung, Perspektive, Brennweite; darunter ist es abgeschnitten. Ziehen, Bild ab und Ende
-  rollen nicht; einen Rollbalken sah Katrin nicht. Die Beschreibung (im Dialog „Inhalt“, im Menü
-  „Lange Beschreibung“) blieb unerreichbar. Die Tabelle zeigt rechts nur ein „G“ einer weiteren
+  rollen nicht; einen Rollbalken sah Katrin nicht. Die Beschreibung (in Dialog, Formular und
+  Tabelle „Inhalt“, im Menü „Lange Beschreibung“) blieb unerreichbar. Die Tabelle zeigt rechts nur ein „G“ einer weiteren
   Spalte und bei offenem Formular zwei bis drei Zeilen. Erwartet: ein Feld „Beschreibung“ ohne
   Verrenkung, eine vollständige Tabelle (LH-70, LH-71; Katrin: „Abgeschnittene Spalten“).
 - **Beleg:** P3 `shot-008`, `shot-010`, `shot-016`, `shot-026`, `shot-037`
 - **Nachgeprüft:** ja (Bild der Sitzung); das Formular liegt in einer Rollfläche, die nur mit dem
   Mausrad rollt, das die Testsitzung nicht hat
 - **Einordnung:** Die Shot-Spalte endet über dem Bedienband des Plans (D-44); bei 800 px Höhe
-  bleiben dem Formular rund 200 px. Drei Namen für dasselbe Feld.
+  bleiben dem Formular rund 200 px. Zwei Namen für dasselbe Feld.
 - **Status:** offen
 
 ### Q3-03 Reihenfolge an zwei Stellen, verschieden angezeigt
@@ -134,11 +133,11 @@ man hinklickt.
 - **Art:** unverständlich · **Stufe:** mittel
 - **Wo:** P4, A-19, A-12
 - **Getan / Gesehen / Erwartet:** Ole zog den gelben Griff am Ende der Linie, um auf den Tisch
-  zu zielen; der Kegel ging auf 178°. Es gibt zwei gleich aussehende gelbe Griffe (Richtung,
-  Breite). „Richtung“ in Grad ist nicht erklärt (0° = rechts). In der PDF-Legende ist die
+  zu zielen; der Kegel ging auf 178°. Es gibt zwei gleich aussehende gelbe Griffe, gleich weit
+  von der Lampe: der auf der Mittellinie dreht, der am Rand des Kegels ändert die Breite. „Richtung“ in Grad ist nicht erklärt (0° = rechts). In der PDF-Legende ist die
   letzte Zahl (Abstrahlwinkel) unbenannt, die Richtung fehlt. Die Karte verdeckt den Kegel.
 - **Beleg:** P4 `shot-019`, `shot-025`, `shot-027`, PDF `lampen.pdf`
-- **Nachgeprüft:** ja (zwei gleiche Griffe; Ziehen am äußeren ändert die Richtung)
+- **Nachgeprüft:** ja (zwei gleiche Griffe; Ziehen am Griff der Mittellinie dreht die Lampe)
 - **Status:** offen
 
 ### Q3-09 Licht unter „Auflösen“
@@ -147,7 +146,7 @@ man hinklickt.
 - **Getan / Gesehen / Erwartet:** Ole suchte Lampen unter „Set bauen“ und „Inszenieren“, fand
   sie unter „Auflösen“. „Auflösen“ sagt einem Beleuchter nichts.
 - **Beleg:** P4 `shot-004` bis `shot-009`
-- **Nachgeprüft:** ja
+- **Nachgeprüft:** im Code (`PlanTools.qml`: Licht nur im Modus „Auflösen“)
 - **Status:** offen
 
 ### Q3-10 Pfad in der Meldung abgeschnitten
@@ -168,8 +167,22 @@ man hinklickt.
 - **Einordnung:** Beschriftung aus Kante (Großschreibung der Schrift)
 - **Status:** offen
 
+### Q3-12 Ein neuer Shot verdeckt einen anderen in der Zeitleiste
+- **Art:** Fehler · **Stufe:** hoch
+- **Wo:** P3, K-03
+- **Getan / Gesehen / Erwartet:** Neuen Shot 14.6 angelegt, gespeichert, neu geöffnet. Die
+  Zeitleiste zeigt „14.1·A, 14.6·A, 14.3·A, 14.4·B, 14.5·A“; 14.2 fehlt dort, die Kacheln führen
+  ihn weiter. Vorher: „14.1·A, 14.2·B, 14.3·A, 14.4·B, 14.5·A“. Erwartet: Jeder Shot bleibt in der
+  Zeitleiste sichtbar (LH-61).
+- **Beleg:** P3 `shot-007`, `shot-044`
+- **Nachgeprüft:** ja (der neue Shot 14.6 bzw. 14.7 stand an der Stelle von 14.1)
+- **Status:** offen
+
 ## Nicht bestätigt
 
+- Ole tippte „15“ in den Abstrahlwinkel, die Zahl landete in „Richtung“ (P4 `shot-015`,
+  `shot-016`): Sein Klick (`actions.log` Zeile 40) lag in beiden Bildern im Feld „Richtung“; die
+  Karte war nicht verrutscht.
 - Das Beispielprojekt öffnet ohne Rückmeldung (etwa 2 s; P1 `shot-002` bis `shot-004`): nicht
   nachgespielt.
 - Im Drehbuch kein Zeilenumbruch mit Enter; „Nicht gespeichert“ bleibt nach Strg+Z (P1
@@ -181,6 +194,12 @@ man hinklickt.
 - Die Projektliste zeigt „beispiel-de.klappe“ statt „Nachtwache“ (P3 `shot-041`): nicht nachgespielt.
 - Das Schild an Kamera A nennt 14.1 · 14.6 · 14.3 · 14.5, die Tabelle führt 14.3 in einem eigenen
   Setup (P3 `shot-042`): kein Fehler; das Schild nennt die Shots der Kamera, das Setup die Lage.
+- Der zweite Speichern-Dialog schlägt den zuletzt getippten Namen vor (P1 „plan.pdf“ für die
+  XLSX-Datei; bei P4 entstand `lampen.pdflampen2.pdf`): nicht nachgespielt.
+- „Ungültiger Wert für Figur: wa…“ nach Ende im Formular (P3 `shot-028`): nicht nachgespielt.
+- „Setup“ ist nirgends erklärt (P3, A-08): nicht nachgeprüft.
+- Der Dialog „Neuer Shot“ kommt erst nach über einer Sekunde (P3 `shot-029`, `shot-030`): nicht
+  nachgespielt.
 - Das Figur-Werkzeug bleibt nach der Rückkehr in den Plan aktiv (P1 `shot-024`): so gewollt, der
   Hinweis sagt es.
 
