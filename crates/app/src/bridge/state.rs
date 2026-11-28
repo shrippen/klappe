@@ -92,6 +92,7 @@ pub struct ControllerRust {
     /// What the drag in progress moves; `Free` between drags.
     pub(super) grip: Grip,
     pub(super) status: QString,
+    pub(super) status_path: QString,
     pub(super) example_aside: QString,
     pub(super) import_report: QString,
     pub(super) backup_state: QString,

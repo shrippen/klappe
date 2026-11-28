@@ -9,6 +9,7 @@
  "menu.saved": "Saved",
  "menu.unsaved": "Not saved",
  "menu.pdfSaved": "PDF saved: {path}",
+ "menu.savedIn": "{name} in {dir}",
  "menu.png": "PNG",
  "menu.pngSaved": "PNG saved: {path}",
  "menu.svg": "SVG",
