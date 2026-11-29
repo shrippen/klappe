@@ -4,7 +4,9 @@
 //! meant differently.
 
 use klappe_model::{same_character_name, Character, Project, Scene};
-use klappe_script::{number_token, parse, parse_located, Element, Located, FORCE_CHARACTER};
+use klappe_script::{
+    number_token, parse, parse_located, scene_spans, Element, Located, SceneSpan, FORCE_CHARACTER,
+};
 use serde::Serialize;
 
 const FORCE_HEADING: char = '.';
@@ -192,17 +194,20 @@ pub(crate) fn names(element: &Element, name: &str) -> bool {
 
 /// The elements after the heading numbered `number`, up to the next heading.
 fn scene_range(located: &[Located], number: &str) -> Option<std::ops::Range<usize>> {
-    let is_head = |l: &Located| matches!(l.element, Element::SceneHeading { .. });
-    let start = located.iter().position(|l| match &l.element {
-        Element::SceneHeading { number: n, .. } => n.as_deref() == Some(number),
-        _ => false,
-    })?;
-    let end = located[start + 1..]
-        .iter()
-        .position(is_head)
-        .map_or(located.len(), |i| start + 1 + i);
+    scene_span(located, number).map(|span| span.body)
+}
 
-    Some(start + 1..end)
+/// The first scene whose heading carries exactly `number` (the case counts here, unlike in
+/// `has_number`).
+fn scene_span(located: &[Located], number: &str) -> Option<SceneSpan> {
+    scene_spans(located).into_iter().find(|span| {
+        let Some(Element::SceneHeading { number: n, .. }) = span.head.map(|h| &located[h].element)
+        else {
+            return false;
+        };
+
+        n.as_deref() == Some(number)
+    })
 }
 
 fn scene_lines(
@@ -217,12 +222,10 @@ fn scene_lines(
     };
     let (number, heading) = (number.trim(), heading.trim());
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let head = parse_located(text).into_iter().find(|l| match &l.element {
-        Element::SceneHeading { number: n, .. } => n.as_deref() == Some(scene.number.as_str()),
-        _ => false,
-    });
+    let located = parse_located(text);
+    let head = scene_span(&located, &scene.number).and_then(|span| located.get(span.head?));
     let Some((Element::SceneHeading { text: old, .. }, line)) =
-        head.and_then(|h| Some((h.element, *h.lines.first()?)))
+        head.and_then(|h| Some((&h.element, *h.lines.first()?)))
     else {
         return Vec::new();
     };
@@ -234,7 +237,7 @@ fn scene_lines(
     let mut changes = Vec::new();
     // A heading the user wrote on their own is left alone.
     if heading != scene.heading && old.trim() == scene.heading {
-        if let Some(next) = replace_heading(&new_line, &old, heading) {
+        if let Some(next) = replace_heading(&new_line, old, heading) {
             new_line = next;
             changes.push((ChangeKind::Heading, old.clone(), heading.to_owned()));
         }
@@ -571,5 +574,26 @@ mod tests {
             1
         );
         assert_eq!(cue_count("", p.scene("szene-013").unwrap(), elisabeth), 0);
+    }
+
+    /// Audit 21, finding 3: the two lookups by scene number differ and stay as they are until
+    /// the owner decides. `has_number` ignores the case of the number, `cue_count` and
+    /// `speakers` (via `scene_range`) and `scene_changes` match it exactly.
+    #[test]
+    fn a_scene_number_is_matched_by_case_in_one_place_only() {
+        let mut p = project();
+        let text = "INT. SAAL – TAG #12a#\n\nELISABETH\nGuten Tag.\n";
+        let elisabeth = p.character("elisabeth").unwrap().clone();
+        p.scenes[0].number = "12A".into();
+
+        assert!(has_number(text, "12A"));
+        assert_eq!(cue_count(text, &p.scenes[0], &elisabeth), 0);
+        assert!(speakers(text, &p.scenes[0], &p).is_empty());
+        assert!(scene_changes(&p, text, "m4djbtj6", "12A", "INT. SAAL – NACHT").is_empty());
+
+        p.scenes[0].number = "12a".into();
+
+        assert_eq!(cue_count(text, &p.scenes[0], &elisabeth), 1);
+        assert_eq!(speakers(text, &p.scenes[0], &p), ["elisabeth"]);
     }
 }
