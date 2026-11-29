@@ -220,8 +220,13 @@ fn scene_lines(
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     let located = parse_located(text);
     let head = scene_span(&located, &scene.number).and_then(|span| located.get(span.head?));
-    let Some((Element::SceneHeading { text: old, .. }, line)) =
-        head.and_then(|h| Some((&h.element, *h.lines.first()?)))
+    let Some((
+        Element::SceneHeading {
+            text: old,
+            number: carried,
+        },
+        line,
+    )) = head.and_then(|h| Some((&h.element, *h.lines.first()?)))
     else {
         return Vec::new();
     };
@@ -239,7 +244,9 @@ fn scene_lines(
         }
     }
     if number != scene.number {
-        let (from, to) = (number_token(&scene.number), number_token(number));
+        // The number as the heading carries it: `12A` of the register may be `#12a#`.
+        let carried = carried.as_deref().unwrap_or(&scene.number);
+        let (from, to) = (number_token(carried), number_token(number));
         if let Some(next) = replace_once(&new_line, &from, &to) {
             new_line = next;
             changes.push((ChangeKind::Number, from, to));
