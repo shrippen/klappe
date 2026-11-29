@@ -336,3 +336,14 @@ fn a_copied_number_in_another_case_is_a_copy() {
         "INT. A - DAY #1#\n\nINT. B - DAY #12a#\n\nINT. B - DAY #12B#\n"
     );
 }
+
+#[test]
+fn a_locked_number_in_another_case_is_not_struck() {
+    let text = "INT. A - DAY #12a#\n";
+    let locked = lock(&["12A"]);
+
+    assert_eq!(
+        number_scenes(text, &rules(NumberMode::Locked, &locked)),
+        text
+    );
+}
