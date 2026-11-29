@@ -29,7 +29,7 @@ use std::collections::{HashMap, HashSet};
 use crate::anchor::pair;
 use crate::quote::kind_text;
 use crate::text::{hash, normal};
-use crate::{Element, SceneView, Script};
+use crate::{same_number, Element, SceneView, Script};
 
 /// Tag of a heading token and of a cue line's fingerprint.
 const HEADING_TAG: u8 = 0;
@@ -214,7 +214,10 @@ fn offer(
     let heading = old.heading.as_deref().map(normal);
     for (n, s) in new.iter().enumerate() {
         let same_head = heading.is_some() && heading == s.heading.as_deref().map(normal);
-        let same_number = old.number.is_some() && old.number == s.number;
+        let same_number = match (&old.number, &s.number) {
+            (Some(a), Some(b)) => same_number(a, b),
+            _ => false,
+        };
         if (same_head || same_number) && !taken.contains(&n) && !found.contains(&n) {
             found.push(n);
         }

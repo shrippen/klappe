@@ -2,6 +2,7 @@
 //! never numbered gives every entry the number `""`, and two scenes may carry the same one.
 
 use klappe_model::Kind;
+use klappe_script::same_number;
 
 use super::Session;
 use crate::book::{self, Plan};
@@ -16,9 +17,12 @@ impl Session {
         let scenes = self.script.scenes();
         let entries = &self.project.scenes;
         let alone = |number: &str| {
-            let mine = entries.iter().filter(|e| e.number == number).count();
+            let mine = entries
+                .iter()
+                .filter(|e| same_number(&e.number, number))
+                .count();
             let found: Vec<usize> = (0..scenes.len())
-                .filter(|&n| scenes[n].number == Some(number))
+                .filter(|&n| scenes[n].number.is_some_and(|m| same_number(m, number)))
                 .collect();
 
             (mine == 1 && found.len() == 1).then(|| found[0])

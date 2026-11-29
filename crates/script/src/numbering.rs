@@ -135,7 +135,10 @@ fn assign(heads: &[Heading], rules: &NumberRules) -> Vec<String> {
         return sequential(heads, rules.first);
     }
 
-    let mut used: HashSet<String> = heads.iter().filter_map(|h| h.number.clone()).collect();
+    let mut used: HashSet<String> = heads
+        .iter()
+        .filter_map(|h| h.number.as_deref().map(str::to_lowercase))
+        .collect();
     let mut last: Option<Parts> = None;
     let mut out = Vec::new();
 
@@ -155,7 +158,7 @@ fn assign(heads: &[Heading], rules: &NumberRules) -> Vec<String> {
             None => {
                 let later = heads[i..].iter().find_map(|h| h.number.as_deref());
                 let number = next_free(last.as_ref(), later, &used);
-                used.insert(number.clone());
+                used.insert(number.to_lowercase());
                 number
             }
         };
@@ -170,7 +173,14 @@ fn assign(heads: &[Heading], rules: &NumberRules) -> Vec<String> {
 /// them, not `i`, is the holder (a copy then is the inserted scene).
 fn keeps(heads: &[Heading], holders: &[usize], i: usize, n: &str) -> bool {
     let same: Vec<usize> = (0..heads.len())
-        .filter(|&j| heads[j].number.as_deref() == Some(n) && !is_omitted(&heads[j].text))
+        .filter(|&j| {
+            let carries = heads[j]
+                .number
+                .as_deref()
+                .is_some_and(|m| same_number(m, n));
+
+            carries && !is_omitted(&heads[j].text)
+        })
         .collect();
     let known: Vec<&usize> = same.iter().filter(|j| holders.contains(j)).collect();
 
@@ -275,7 +285,7 @@ fn next_free(last: Option<&Parts>, later: Option<&str>, used: &HashSet<String>) 
         None => later_plain,
         Some(_) => !parts.before.is_empty() && later_plain,
     };
-    if last.is_none() && !later_plain && !used.contains(&parts.text()) {
+    if last.is_none() && !later_plain && !used.contains(&parts.text().to_lowercase()) {
         return parts.text();
     }
 
@@ -284,7 +294,7 @@ fn next_free(last: Option<&Parts>, later: Option<&str>, used: &HashSet<String>) 
             true => parts.before = bump(&parts.before),
             false => parts.after = bump(&parts.after),
         }
-        if !used.contains(&parts.text()) {
+        if !used.contains(&parts.text().to_lowercase()) {
             return parts.text();
         }
     }
@@ -304,11 +314,17 @@ fn with_number(line: &str, number: &str) -> String {
 /// The struck numbers of the Sperrstand with the line each heading goes in front of; `None`
 /// for the end of the text. In the order of the Sperrstand.
 fn struck_places(heads: &[Heading], locked: &[String]) -> Vec<(Option<usize>, String)> {
-    let present = |number: &String| heads.iter().position(|h| h.number.as_ref() == Some(number));
+    let present = |number: &String| {
+        heads
+            .iter()
+            .position(|h| h.number.as_deref().is_some_and(|n| same_number(n, number)))
+    };
     let mut places = Vec::new();
 
     for (at, number) in locked.iter().enumerate() {
-        let done = places.iter().any(|(_, n): &(_, String)| n == number);
+        let done = places
+            .iter()
+            .any(|(_, n): &(_, String)| same_number(n, number));
         if present(number).is_some() || done {
             continue;
         }
