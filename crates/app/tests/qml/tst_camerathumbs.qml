@@ -18,8 +18,8 @@ TestCase {
         id: fake
         property int sessionRevision: 0
         property var spots: [
-            { id: "a", x_m: 100, y_m: 100, aspect: 2, label: "A", color: "orange", shot: "14.1" },
-            { id: "b", x_m: 5000, y_m: 100, aspect: 1.5, label: "B", color: "blue", shot: "" }
+            { id: "a", x_m: 100, y_m: 100, aspect: 2, label: "A", color: "orange", shot: "14.1", reach_m: 0.5 },
+            { id: "b", x_m: 5000, y_m: 100, aspect: 1.5, label: "B", color: "blue", shot: "", reach_m: 0.5 }
         ]
         property var requests: []
 
@@ -35,8 +35,9 @@ TestCase {
     // The canvas as the plan has it: model metres to pixels.
     Item {
         id: fakeCanvas
+        property real zoom: 1
         function mapFromModel(x, y) {
-            return { x: x, y: y }
+            return { x: x * zoom, y: y * zoom }
         }
     }
 
@@ -89,7 +90,7 @@ TestCase {
     }
 
     function test_a_camera_without_a_shot_has_only_its_label() {
-        fake.spots = [{ id: "a", x_m: 100, y_m: 100, aspect: 2, label: "A", color: "orange", shot: "" }]
+        fake.spots = [{ id: "a", x_m: 100, y_m: 100, aspect: 2, label: "A", color: "orange", shot: "", reach_m: 0.5 }]
         const thumbs = make()
 
         compare(findChild(thumbs, "cameraHeader-a").text, "A")
@@ -101,16 +102,57 @@ TestCase {
         compare(findChild(thumbs, "cameraFrame-a").border.color, KanteStyle.labelColor("orange"))
     }
 
-    function test_the_picture_clears_the_body_and_a_line_leads_to_it() {
+    function overlaps(a, b) {
+        return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    }
+
+    // The plan sets the body's label on it, the VFX tag above its ring and the shot tag below its
+    // body, both right of the body's middle (plan.rs, cameras.rs); the picture covers none of them
+    // at any zoom (D-59).
+    function test_the_picture_covers_no_body_label_or_tag_at_any_zoom() {
+        const tagWidth = 70
+        const tagHeight = 16
+        const dropM = 0.15
+        const riseM = 0.3
+
+        for (const zoom of [23, 40, 80, 120, 183]) {
+            fakeCanvas.zoom = zoom
+            fake.spots = [{ id: "a", x_m: 300 / zoom, y_m: 300 / zoom, aspect: 2, label: "A", color: "orange",
+                            shot: "14.1", reach_m: 0.5 }]
+            const thumbs = make()
+            const a = findChild(thumbs, "cameraThumb-a")
+            const body = { x: 300, y: 300 }
+            const reach = 0.5 * zoom
+            const picture = { x: a.x, y: a.y, width: a.width, height: a.height }
+            const body_ = { x: body.x - reach, y: body.y - reach, width: 2 * reach, height: 2 * reach }
+            const vfx = { x: body.x, y: body.y - (0.5 + riseM) * zoom - tagHeight / 2, width: tagWidth, height: tagHeight }
+            const shot = { x: body.x, y: body.y + (0.5 + dropM) * zoom - tagHeight / 2, width: tagWidth, height: tagHeight }
+
+            verify(!overlaps(picture, body_), "zoom " + zoom + ": on the body")
+            verify(!overlaps(picture, vfx), "zoom " + zoom + ": on the VFX tag")
+            verify(!overlaps(picture, shot), "zoom " + zoom + ": on the shot tag")
+        }
+    }
+
+    // The leader runs from the body's rim to the picture's corner.
+    function test_the_leader_joins_the_body_s_rim_and_the_pictures_corner() {
+        fakeCanvas.zoom = 80
+        fake.spots = [{ id: "a", x_m: 300 / 80, y_m: 300 / 80, aspect: 2, label: "A", color: "orange",
+                        shot: "14.1", reach_m: 0.5 }]
         const thumbs = make()
         const a = findChild(thumbs, "cameraThumb-a")
-        const body = { x: 100, y: 100 }
+        const line = findChild(thumbs, "cameraLeader-a")
+        const from = line.mapToItem(thumbs, 0, line.height / 2)
+        const to = line.mapToItem(thumbs, line.width, line.height / 2)
+        const rim = 0.5 * 80 * Math.SQRT1_2
+        const ends = [from, to].sort((p, q) => Math.hypot(p.x - 300, p.y - 300) - Math.hypot(q.x - 300, q.y - 300))
 
-        // The body, its label and its tag lie within `reach` of its centre.
-        const clear = a.x > body.x + a.reach || a.x + a.width < body.x - a.reach
-                      || a.y + a.height < body.y - a.reach || a.y > body.y + a.reach
-        verify(clear, "picture " + a.x + "," + a.y + " on the body")
-        verify(findChild(thumbs, "cameraLeader-a").visible)
+        fuzzyCompare(Math.hypot(ends[0].x - 300, ends[0].y - 300), 0.5 * 80, 1.5)
+        verify(Math.abs(Math.abs(ends[0].x - 300) - rim) < 1.5 && Math.abs(Math.abs(ends[0].y - 300) - rim) < 1.5)
+        // The far end is the picture's corner nearest the body.
+        const corner = { x: ends[1].x > 300 ? a.x : a.x + a.width, y: a.y + a.height }
+        fuzzyCompare(ends[1].x, corner.x, 1.5)
+        fuzzyCompare(ends[1].y, corner.y, 1.5)
     }
 
     function test_a_camera_out_of_view_is_not_painted() {
@@ -147,7 +189,7 @@ TestCase {
 
     // NF-05: a round makes one picture per tick, not all at once, and keeps the items.
     function test_a_round_paints_one_camera_per_tick_and_keeps_the_items() {
-        fake.spots = [1, 2, 3, 4].map(n => ({ id: "c" + n, x_m: 50 * n, y_m: 100, aspect: 2, label: "C", color: "red", shot: "" }))
+        fake.spots = [1, 2, 3, 4].map(n => ({ id: "c" + n, x_m: 50 * n, y_m: 100, aspect: 2, label: "C", color: "red", shot: "", reach_m: 0.5 }))
         const thumbs = make()
         wait(thumbs.interval * 8)
         const first = findChild(thumbs, "cameraThumb-c1")
@@ -163,7 +205,7 @@ TestCase {
 
     // Playback changes the picture every 40 ms: every camera still gets its turn.
     function test_every_camera_is_painted_while_changes_keep_coming() {
-        fake.spots = [1, 2, 3, 4].map(n => ({ id: "c" + n, x_m: 50 * n, y_m: 100, aspect: 2, label: "C", color: "red", shot: "" }))
+        fake.spots = [1, 2, 3, 4].map(n => ({ id: "c" + n, x_m: 50 * n, y_m: 100, aspect: 2, label: "C", color: "red", shot: "", reach_m: 0.5 }))
         const thumbs = make()
 
         for (let i = 0; i < 40; i++) {
@@ -176,9 +218,10 @@ TestCase {
     }
 
     function cleanup() {
+        fakeCanvas.zoom = 1
         fake.spots = [
-            { id: "a", x_m: 100, y_m: 100, aspect: 2, label: "A", color: "orange", shot: "14.1" },
-            { id: "b", x_m: 5000, y_m: 100, aspect: 1.5, label: "B", color: "blue", shot: "" }
+            { id: "a", x_m: 100, y_m: 100, aspect: 2, label: "A", color: "orange", shot: "14.1", reach_m: 0.5 },
+            { id: "b", x_m: 5000, y_m: 100, aspect: 1.5, label: "B", color: "blue", shot: "", reach_m: 0.5 }
         ]
     }
 }

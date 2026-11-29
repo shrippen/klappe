@@ -534,6 +534,8 @@ pub struct CameraSpot {
     /// Width to height of the camera's frame, for the picture beside it.
     pub aspect: f64,
     pub label: String,
+    /// How far the body reaches from `x_m`, `y_m`, in metres; the picture keeps clear of it.
+    pub reach_m: f64,
     /// The camera's colour role (`FigureColor::name`), for the picture's frame.
     pub color: String,
     /// Number of the camera's shot now, else the selected shot if it is this camera's; empty

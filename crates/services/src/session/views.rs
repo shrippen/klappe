@@ -10,7 +10,7 @@ use klappe_model::{
 use klappe_script::{Element, SceneView};
 use klappe_stellprobe::{
     aim_at, axis_pair, camera_at, horizontal_fov_deg, object_extent, opening_span, picture, set_at,
-    wall_top, Cut, Eye, Picture, Source,
+    wall_top, Cut, Eye, Picture, Source, CAMERA_REACH_M,
 };
 
 use super::{Layer, Session, Visibility};
@@ -253,6 +253,7 @@ impl Session {
                     y_m: place.at.y_m,
                     aspect: c.aspect,
                     label: c.label.clone(),
+                    reach_m: CAMERA_REACH_M,
                     color: plan
                         .camera_color(&c.id)
                         .map(|color| color.name().to_owned())

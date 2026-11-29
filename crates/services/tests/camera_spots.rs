@@ -44,6 +44,8 @@ fn a_spot_names_the_camera_its_colour_and_its_shot_at_the_playhead() {
     assert_eq!(a.label, "A");
     assert_eq!(a.shot, number_of("s12-2"));
     assert!(!a.color.is_empty());
+    // The body (0.25 m) and its nose (0.25 m).
+    assert_eq!(a.reach_m, 0.5);
     assert_eq!(spot(&s, "b").shot, number_of("s12-3"));
 
     // The end of a shot belongs to the next one.
