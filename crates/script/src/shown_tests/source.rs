@@ -21,8 +21,7 @@ fn the_source_view_shows_every_line_as_it_is() {
         let lines: Vec<&str> = book.split('\n').collect();
 
         for (at, shown) in shown_lines(book, &[]).iter().enumerate() {
-            let mut cols: Vec<usize> = lines[at].char_indices().map(|(i, _)| i).collect();
-            cols.push(lines[at].len());
+            let cols: Vec<usize> = (0..=lines[at].chars().count()).collect();
 
             assert_eq!(shown.text, lines[at], "line {at}");
             assert_eq!(shown.cols, cols, "line {at}");

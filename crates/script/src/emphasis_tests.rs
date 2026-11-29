@@ -2,17 +2,17 @@
 
 use crate::emphasis::toggle_rounds;
 use crate::shown::marks_of;
-use crate::{emphasis_at, shown_lines, toggle_mark, Hide, Mark, Marks, Spot};
+use crate::{emphasis_at, shown_lines, toggle_mark, Hide, Mark, Marks, SourceSpot};
 
 const SHOWN: [Hide; 1] = [Hide::Emphasis];
 const SOURCE: [Hide; 0] = [];
 
-fn spot(line: usize, col: usize) -> Spot {
-    Spot { line, col }
+fn spot(line: usize, col: usize) -> SourceSpot {
+    SourceSpot { line, col }
 }
 
 /// The source after `mark` toggled over `from` to `to`.
-fn toggled(source: &str, from: Spot, to: Spot, mark: Mark) -> String {
+fn toggled(source: &str, from: SourceSpot, to: SourceSpot, mark: Mark) -> String {
     toggle_mark(source, &SHOWN, (from, to), mark).source
 }
 
@@ -121,10 +121,9 @@ fn backslash_note_and_number_stay() {
 }
 
 #[test]
-fn umlauts_and_emoji_count_in_utf16() {
-    // The emoji is two units.
-    assert_eq!(on_line("Ä🎬 ö", 1, 3, Mark::Bold), "Ä**🎬** ö");
-    assert_eq!(on_line("Ä🎬 ö", 0, 5, Mark::Italic), "*Ä🎬 ö*");
+fn umlauts_and_emoji_count_as_one_character() {
+    assert_eq!(on_line("Ä🎬 ö", 1, 2, Mark::Bold), "Ä**🎬** ö");
+    assert_eq!(on_line("Ä🎬 ö", 0, 4, Mark::Italic), "*Ä🎬 ö*");
 }
 
 #[test]
@@ -272,7 +271,7 @@ fn kinds_after(
     let len = source
         .split('\n')
         .nth(line)
-        .map_or(0, |l| l.encode_utf16().count());
+        .map_or(0, |l| l.chars().count());
     let done = toggled(source, spot(line, 0), spot(line, len), mark);
 
     (crate::text_kinds(source), crate::text_kinds(&done))
@@ -282,7 +281,7 @@ fn kinds_after(
 fn over_all(source: &str, mark: Mark) -> String {
     let lines: Vec<&str> = source.split('\n').collect();
     let last = lines.len() - 1;
-    let end = spot(last, lines[last].encode_utf16().count());
+    let end = spot(last, lines[last].chars().count());
 
     toggled(source, spot(0, 0), end, mark)
 }
@@ -301,7 +300,7 @@ fn assert_maximal(source: &str, mark: Mark) {
             continue;
         }
 
-        let len = line.encode_utf16().count();
+        let len = line.chars().count();
         let alone = toggled(&done, spot(at, 0), spot(at, len), mark);
         assert_eq!(
             alone, done,
@@ -530,7 +529,7 @@ fn each_selection(book: &str, step: usize) {
     let old_marks = marks_by_line(book);
 
     for (at, line) in lines.iter().enumerate() {
-        let len = line.encode_utf16().count();
+        let len = line.chars().count();
 
         for mark in MARKS {
             for (from, to) in (0..=len)

@@ -131,8 +131,9 @@ pub use klappe_script::{
 
 // The screenplay as the editor shows it (D-36) and a change of it as a change of the source.
 pub use klappe_script::{
-    edit_shown, emphasis_at, replace_source, shown_lines, toggle_mark, Change as ShownChange,
-    Edited as ShownEdit, EmphasisAt, Hide, Mark, ShownLine, Spot as ShownSpot,
+    edit_shown, emphasis_at, replace_source, shown_at, shown_lines, toggle_mark,
+    Change as ShownChange, Edited as ShownEdit, EmphasisAt, Hide, Mark, ShownLine, ShownSpot,
+    SourceSpot,
 };
 
 // The kind of each text line and the columns the page sets it in (D-15), for an editor that

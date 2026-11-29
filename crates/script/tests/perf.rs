@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use klappe_script::{
     carry, edit_shown, page_starts, paginate, paginate_locked, parse, parse_located, shown_lines,
-    text_kinds, toggle_mark, Change, Hide, Mark, PageOptions, PageSize, Spot, Words,
+    text_kinds, toggle_mark, Change, Hide, Mark, PageOptions, PageSize, ShownSpot, SourceSpot,
+    Words,
 };
 
 const PAGES: usize = 120;
@@ -147,7 +148,7 @@ fn the_shown_text_of_120_pages_loads_and_a_keystroke_is_a_frame() {
         .lines()
         .position(|l| l.contains("**moves**"))
         .unwrap_or(0);
-    let at = Spot { line, col: 12 };
+    let at = ShownSpot { line, col: 12 };
     let key = Change {
         from: at,
         to: at,
@@ -175,11 +176,11 @@ fn the_shown_text_of_120_pages_loads_and_a_keystroke_is_a_frame() {
 fn bold_over_the_whole_script_of_120_pages_is_quick() {
     let text = screenplay().replace("Nobody moves.", "Nobody *moves*.");
     let lines = text.split('\n').count();
-    let last = Spot {
+    let last = SourceSpot {
         line: lines - 1,
         col: 0,
     };
-    let all = (Spot { line: 0, col: 0 }, last);
+    let all = (SourceSpot { line: 0, col: 0 }, last);
     let mut slowest = Duration::ZERO;
 
     for _ in 0..RUNS {
@@ -204,8 +205,8 @@ fn bold_over_forced_cues_of_120_pages_is_quick() {
     let text = screenplay().replace("\nBEN\n", "\n!BEN\n");
     let lines = text.split('\n').count();
     let all = (
-        Spot { line: 0, col: 0 },
-        Spot {
+        SourceSpot { line: 0, col: 0 },
+        SourceSpot {
             line: lines - 1,
             col: 0,
         },
@@ -241,8 +242,8 @@ fn bold_over_long_blocks_before_120_pages_is_quick() {
     );
     let lines = text.split('\n').count();
     let all = (
-        Spot { line: 0, col: 0 },
-        Spot {
+        SourceSpot { line: 0, col: 0 },
+        SourceSpot {
             line: lines - 1,
             col: 0,
         },
@@ -272,7 +273,7 @@ fn bold_over_one_word_of_120_pages_is_quick() {
         .split('\n')
         .position(|l| l.starts_with("Rain taps"))
         .unwrap_or(0);
-    let word = (Spot { line, col: 5 }, Spot { line, col: 9 });
+    let word = (SourceSpot { line, col: 5 }, SourceSpot { line, col: 9 });
     let mut slowest = Duration::ZERO;
 
     for _ in 0..RUNS {

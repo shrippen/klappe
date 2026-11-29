@@ -1,9 +1,10 @@
 //! The screenplay as the editor shows it (D-36), for `scriptShownJson` and `scriptEditJson`.
-//! Positions are UTF-16 units, as the text area counts them.
+//! Positions are UTF-16 units, as the text area counts them. The screenplay module counts
+//! characters; the functions of the section "Units" are the only place that converts.
 
 use klappe_services::{
-    edit_shown, emphasis_at, replace_source, shown_lines, toggle_mark, Hide, Mark, Marks, Run,
-    ShownChange, ShownEdit, ShownLine, ShownSpot,
+    edit_shown, emphasis_at, replace_source, shown_at, shown_lines, toggle_mark, Hide, Mark, Marks,
+    Run, ShownChange, ShownEdit, ShownLine, ShownSpot, SourceSpot,
 };
 use serde_json::{json, Value};
 
@@ -45,15 +46,7 @@ impl View {
 /// stands in the source line, and the one where the text ends; null where each unit stands
 /// at itself.
 fn line_json(line: &str, shown: &ShownLine) -> Value {
-    // Where each character of the text starts, in units.
-    let mut starts = Vec::with_capacity(shown.text.len() + 1);
-    let mut unit = 0;
-    for ch in shown.text.chars() {
-        starts.push(unit);
-        unit += ch.len_utf16();
-    }
-    starts.push(unit);
-
+    let starts = unit_starts(&shown.text);
     let runs: Vec<Value> = shown
         .runs
         .iter()
@@ -77,15 +70,7 @@ fn cols_json(line: &str, shown: &ShownLine) -> Value {
         return Value::Null;
     }
 
-    // The unit of each byte where a character of the source line starts.
-    let mut units = vec![0; line.len() + 1];
-    let mut unit = 0;
-    for (at, ch) in line.char_indices() {
-        units[at] = unit;
-        unit += ch.len_utf16();
-    }
-    units[line.len()] = unit;
-
+    let units = unit_starts(line);
     let mut cols = Vec::with_capacity(shown.cols.len());
     for (ch, at) in shown.text.chars().zip(&shown.cols) {
         cols.push(units[*at]);
@@ -121,19 +106,20 @@ fn flag(run: &Value, key: &str) -> bool {
 }
 
 /// The change `{ line, from, endLine, to, typed, runs }`; `endLine` is `line` when missing.
-fn read_change(change: &str) -> Option<ShownChange> {
+fn read_change(source: &str, hide: &[Hide], change: &str) -> Option<ShownChange> {
     let change: Value = serde_json::from_str(change).ok()?;
     let line = number(&change, "line");
     let end = change["endLine"]
         .as_u64()
         .map_or(line, |_| number(&change, "endLine"));
+    let typed = change["typed"].as_str()?;
     let runs = change["runs"]
         .as_array()
         .map(|runs| {
             runs.iter()
                 .map(|run| Run {
-                    start: number(run, "from"),
-                    end: number(run, "to"),
+                    start: chars_at(typed, number(run, "from")),
+                    end: chars_at(typed, number(run, "to")),
                     marks: Marks {
                         bold: flag(run, "bold"),
                         italic: flag(run, "italic"),
@@ -145,17 +131,24 @@ fn read_change(change: &str) -> Option<ShownChange> {
                 .collect()
         })
         .unwrap_or_default();
+    let line_count = source.split('\n').count();
+    let (first, last) = ends((line, end), line_count);
+    let head = shown_at(source, hide, first).text;
+    let tail = match last == first {
+        true => head.clone(),
+        false => shown_at(source, hide, last).text,
+    };
 
     Some(ShownChange {
         from: ShownSpot {
-            line,
-            col: number(&change, "from"),
+            line: first,
+            col: chars_at(&head, number(&change, "from")),
         },
         to: ShownSpot {
-            line: end,
-            col: number(&change, "to"),
+            line: last,
+            col: chars_at(&tail, number(&change, "to")),
         },
-        typed: change["typed"].as_str()?.to_owned(),
+        typed: typed.to_owned(),
         runs,
     })
 }
@@ -181,7 +174,7 @@ fn edited_json(edited: &ShownEdit) -> String {
 
 /// `source` after the change, as `edited_json`. Empty for a change that cannot be read.
 pub(in crate::bridge) fn edit_json(source: &str, change: &str, view: View) -> String {
-    let Some(change) = read_change(change) else {
+    let Some(change) = read_change(source, view.hide(), change) else {
         return String::new();
     };
 
@@ -197,15 +190,9 @@ pub(in crate::bridge) fn replace_json(
     text: &str,
     view: View,
 ) -> String {
-    let at = |line, col| ShownSpot { line, col };
+    let (from, to) = source_spots(source, (line, from), (end, to));
 
-    edited_json(&replace_source(
-        source,
-        view.hide(),
-        at(line, from),
-        at(end, to),
-        text,
-    ))
+    edited_json(&replace_source(source, view.hide(), from, to, text))
 }
 
 fn mark_named(name: &str) -> Option<Mark> {
@@ -228,9 +215,9 @@ pub(in crate::bridge) fn toggle_json(
     let Some(mark) = mark_named(mark) else {
         return String::new();
     };
-    let at = |(line, col)| ShownSpot { line, col };
+    let range = source_spots(source, from, to);
 
-    edited_json(&toggle_mark(source, view.hide(), (at(from), at(to)), mark))
+    edited_json(&toggle_mark(source, view.hide(), range, mark))
 }
 
 /// The emphasis the source text from `from` to `to` has, as `{ bold, italic, underline,
@@ -239,8 +226,8 @@ pub(in crate::bridge) fn emphasis_json(
     source: &str,
     (from, to): ((usize, usize), (usize, usize)),
 ) -> String {
-    let at = |(line, col)| ShownSpot { line, col };
-    let state = emphasis_at(source, at(from), at(to));
+    let (from, to) = source_spots(source, from, to);
+    let state = emphasis_at(source, from, to);
 
     json!({
         "bold": state.marks.bold,
@@ -249,4 +236,57 @@ pub(in crate::bridge) fn emphasis_json(
         "heading": state.heading,
     })
     .to_string()
+}
+
+// Units: the window counts UTF-16 units, the screenplay module characters.
+
+/// The first and the last line a change over lines `first` to `last` touches, as the module
+/// reads them: the first within the text, the last from the first on.
+fn ends((first, last): (usize, usize), line_count: usize) -> (usize, usize) {
+    let first = first.min(line_count - 1);
+
+    (first, last.clamp(first, line_count - 1))
+}
+
+/// The characters of `text` before UTF-16 unit `units`; a unit inside a character counts it.
+fn chars_at(text: &str, units: usize) -> usize {
+    let mut seen = 0;
+
+    text.chars()
+        .take_while(|c| {
+            let before = seen;
+            seen += c.len_utf16();
+            before < units
+        })
+        .count()
+}
+
+/// Per character of `text` the UTF-16 unit where it starts, and the unit where the text ends.
+fn unit_starts(text: &str) -> Vec<usize> {
+    let mut unit = 0;
+    let mut starts = Vec::with_capacity(text.len() + 1);
+
+    for ch in text.chars() {
+        starts.push(unit);
+        unit += ch.len_utf16();
+    }
+    starts.push(unit);
+
+    starts
+}
+
+/// The places `from` and `to` (line, UTF-16 unit of the source line) in characters.
+fn source_spots(
+    source: &str,
+    from: (usize, usize),
+    to: (usize, usize),
+) -> (SourceSpot, SourceSpot) {
+    let lines: Vec<&str> = source.split('\n').collect();
+    let (first, last) = ends((from.0, to.0), lines.len());
+    let at = |line: usize, units: usize| SourceSpot {
+        line,
+        col: chars_at(lines[line], units),
+    };
+
+    (at(first, from.1), at(last, to.1))
 }

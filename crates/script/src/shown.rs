@@ -86,9 +86,9 @@ pub struct ShownLine {
     /// The scene number (`12A`, without the marks) of a heading.
     pub number: Option<String>,
     pub notes: Vec<ShownNote>,
-    /// Per character of the text the byte where it stands in the source line, and the
-    /// byte where the text ends as a last entry. A character after a backslash (`\*`)
-    /// stands at itself. The window counts in UTF-16, the caller converts.
+    /// Per character of the text the character where it stands in the source line, and the
+    /// character where the text ends as a last entry. A character after a backslash (`\*`)
+    /// stands at itself.
     pub cols: Vec<usize>,
 }
 
@@ -107,6 +107,7 @@ struct Body {
     marks: Vec<Marks>,
     /// Which characters stood after a backslash.
     escaped: Vec<bool>,
+    /// Per character, the byte where it stands in the source line.
     cols: Vec<usize>,
     notes: Vec<ShownNote>,
     boneyard: bool,
@@ -157,15 +158,26 @@ pub(crate) fn shown_line(
         runs: runs(&body.marks),
         number: split.number,
         notes: body.notes,
-        cols: body.cols,
+        cols: char_cols(line, &body.cols),
     }
+}
+
+/// The characters where the bytes `bytes` of `line` stand; the end of the line is a byte too.
+fn char_cols(line: &str, bytes: &[usize]) -> Vec<usize> {
+    let mut at = vec![0; line.len() + 1];
+    for (n, (byte, _)) in line.char_indices().enumerate() {
+        at[byte] = n;
+    }
+    at[line.len()] = line.chars().count();
+
+    bytes.iter().map(|byte| at[*byte]).collect()
 }
 
 /// A line the editor shows as typed: all of it is the text.
 fn typed_line(line: &str, kind: TextKind, hidden: Hidden) -> ShownLine {
-    let mut cols: Vec<usize> = line.char_indices().map(|(at, _)| at).collect();
-    cols.push(line.len());
-    let marks = vec![Marks::default(); line.chars().count()];
+    let count = line.chars().count();
+    let cols: Vec<usize> = (0..=count).collect();
+    let marks = vec![Marks::default(); count];
 
     ShownLine {
         kind,

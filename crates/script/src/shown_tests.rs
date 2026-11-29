@@ -349,17 +349,12 @@ fn columns_hold_umlauts_and_emoji() {
     let shown = shown_one(line);
 
     assert_eq!(shown.text, "EXT. ÄÖ 🎬 Ü");
+    let chars: Vec<char> = line.chars().collect();
     assert_eq!(shown.cols.len(), shown.text.chars().count() + 1);
     for (i, ch) in shown.text.chars().enumerate() {
-        let at = shown.cols[i];
-        assert_eq!(line[at..].chars().next(), Some(ch), "column {i}");
+        assert_eq!(chars[shown.cols[i]], ch, "column {i}");
     }
-    assert_eq!(
-        line[..shown.cols[shown.text.chars().count()]]
-            .chars()
-            .last(),
-        Some('*')
-    );
+    assert_eq!(chars[shown.cols[shown.text.chars().count()] - 1], '*');
     assert_eq!(shown.cols[0], 1);
 }
 
@@ -507,9 +502,9 @@ fn fuzz_an_edit_changes_only_its_line() {
         let texts = |l: &ShownLine| l.notes.iter().map(|n| n.text.clone()).collect::<Vec<_>>();
         assert_eq!(after.number, one.number, "{:?} -> {new:?}", lines[at]);
         assert_eq!(texts(&after), texts(one), "{:?} -> {new:?}", lines[at]);
-        let hidden = &lines[at][..one.cols[0]];
+        let hidden: String = lines[at].chars().take(one.cols[0]).collect();
         if !hidden.contains(['*', '_', '\\', '[']) {
-            assert!(new.starts_with(hidden), "{:?} -> {new:?}", lines[at]);
+            assert!(new.starts_with(&hidden), "{:?} -> {new:?}", lines[at]);
         }
 
         // Marks the user left alone and a word that splits them are the user's: `**` becomes

@@ -1,6 +1,6 @@
 //! A change of the shown text across lines: joining, splitting, pasting, and what stays.
 
-use crate::{edit_shown, replace_source, Change, Hide, Marks, Run, Spot};
+use crate::{edit_shown, replace_source, Change, Hide, Marks, Run, ShownSpot, SourceSpot};
 
 const EMPHASIS: [Hide; 1] = [Hide::Emphasis];
 const ALL: [Hide; 5] = [
@@ -19,11 +19,15 @@ const BOLD: Marks = Marks {
     boneyard: false,
 };
 
-fn spot(line: usize, col: usize) -> Spot {
-    Spot { line, col }
+fn spot(line: usize, col: usize) -> ShownSpot {
+    ShownSpot { line, col }
 }
 
-fn change(from: Spot, to: Spot, typed: &str) -> Change {
+fn source_spot(line: usize, col: usize) -> SourceSpot {
+    SourceSpot { line, col }
+}
+
+fn change(from: ShownSpot, to: ShownSpot, typed: &str) -> Change {
     Change {
         from,
         to,
@@ -158,11 +162,11 @@ fn a_lone_mark_stays_text() {
 }
 
 #[test]
-fn columns_and_runs_count_utf16_units() {
-    let mut typed = change(spot(0, 6), spot(0, 6), "🎬");
+fn columns_and_runs_count_characters() {
+    let mut typed = change(spot(0, 5), spot(0, 5), "🎬");
     typed.runs = vec![Run {
         start: 0,
-        end: 2,
+        end: 1,
         marks: BOLD,
     }];
 
@@ -175,19 +179,31 @@ fn columns_and_runs_count_utf16_units() {
 fn a_replaced_range_is_source_as_it_stands() {
     // Two hits in different bold words, one replacement from the first to the last.
     let source = "**a** foo **b**\nZwei";
-    let edited = replace_source(source, &EMPHASIS, spot(0, 2), spot(0, 13), "x** foo **y");
+    let edited = replace_source(
+        source,
+        &EMPHASIS,
+        source_spot(0, 2),
+        source_spot(0, 13),
+        "x** foo **y",
+    );
 
     assert_eq!(edited.source, "**x** foo **y**\nZwei");
     assert_eq!((edited.from, edited.to), (0, 1));
     assert_eq!(edited.shown[0].text, "x foo y");
 
-    // Over lines, behind an emoji: `to` counts UTF-16 units of the source line.
+    // Over lines, behind an emoji: one character.
     let source = "🎬 a\n*b*\nc";
-    let edited = replace_source(source, &EMPHASIS, spot(0, 3), spot(1, 1), "X");
+    let edited = replace_source(source, &EMPHASIS, source_spot(0, 2), source_spot(1, 1), "X");
     assert_eq!(edited.source, "🎬 Xb*\nc");
     assert_eq!(edited.shown.len(), 1);
 
-    let edited = replace_source("a\nb", &EMPHASIS, spot(0, 1), spot(0, 1), "\n\n");
+    let edited = replace_source(
+        "a\nb",
+        &EMPHASIS,
+        source_spot(0, 1),
+        source_spot(0, 1),
+        "\n\n",
+    );
     assert_eq!(edited.source, "a\n\n\nb");
 }
 

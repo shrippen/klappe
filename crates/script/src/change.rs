@@ -19,20 +19,26 @@ use crate::{
     shown_lines, splice_lines, text_kinds, Hide, LineEdit, Marks, Run, ShownLine, Splice, TextKind,
 };
 
-/// A place in the shown text: the line and the column in it, counted in UTF-16 units as the
-/// window counts.
+/// A place in the shown text: the line and the column in it, in characters of the shown line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Spot {
+pub struct ShownSpot {
+    pub line: usize,
+    pub col: usize,
+}
+
+/// A place in the source: the line and the column in it, in characters of the source line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SourceSpot {
     pub line: usize,
     pub col: usize,
 }
 
 /// The shown text from `from` to `to` replaced by `typed` (which may hold line breaks).
-/// `runs` is the emphasis of `typed`, in UTF-16 units of it.
+/// `runs` is the emphasis of `typed`, in characters of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Change {
-    pub from: Spot,
-    pub to: Spot,
+    pub from: ShownSpot,
+    pub to: ShownSpot,
     pub typed: String,
     pub runs: Vec<Run>,
 }
@@ -66,6 +72,15 @@ struct Ends {
     tail: ShownLine,
 }
 
+/// Line `at` of `source` (the last line past the end) as the editor shows it.
+pub fn shown_at(source: &str, hide: &[Hide], at: usize) -> ShownLine {
+    let lines: Vec<&str> = source.split('\n').collect();
+    let at = at.min(lines.len() - 1);
+    let in_boneyard = boneyard_lines(source).get(at).copied().unwrap_or(false);
+
+    shown_line(lines[at], text_kinds(source)[at], in_boneyard, hide)
+}
+
 /// `source` with `change` made, and the lines to show again.
 pub fn edit_shown(source: &str, hide: &[Hide], change: &Change) -> Edited {
     let lines: Vec<&str> = source.split('\n').collect();
@@ -91,9 +106,8 @@ pub fn edit_shown(source: &str, hide: &[Hide], change: &Change) -> Edited {
         hide,
     };
 
-    let change = in_chars(change, &ends);
-    let widened = pair_marks(&from_source, &ends, &change);
-    let written = write_lines(&from_source, &ends, widened.as_ref().unwrap_or(&change));
+    let widened = pair_marks(&from_source, &ends, change);
+    let written = write_lines(&from_source, &ends, widened.as_ref().unwrap_or(change));
     let splice = splice_lines(source, first..last + 1, &written);
 
     reshown(&from_source, &splice, (first, last))
@@ -101,14 +115,20 @@ pub fn edit_shown(source: &str, hide: &[Hide], change: &Change) -> Edited {
 
 /// `source` with the text from `from` to `to` replaced by `text`, which is Fountain as it
 /// stands: for a caller that works on the source (search and replace, a suggestion, a moved
-/// scene). The columns are UTF-16 units of the source lines.
-pub fn replace_source(source: &str, hide: &[Hide], from: Spot, to: Spot, text: &str) -> Edited {
+/// scene).
+pub fn replace_source(
+    source: &str,
+    hide: &[Hide],
+    from: SourceSpot,
+    to: SourceSpot,
+    text: &str,
+) -> Edited {
     let lines: Vec<&str> = source.split('\n').collect();
     let first = from.line.min(lines.len() - 1);
     let last = to.line.clamp(first, lines.len() - 1);
     let (start, end) = (
-        byte_at(lines[first], from.col),
-        byte_at(lines[last], to.col),
+        byte_of(lines[first], from.col),
+        byte_of(lines[last], to.col),
     );
     let (start, end) = match first == last {
         true => (start, end.max(start)),
@@ -120,15 +140,10 @@ pub fn replace_source(source: &str, hide: &[Hide], from: Spot, to: Spot, text: &
     rewrite_lines(source, hide, (first, last), &new)
 }
 
-/// The byte of `line` where UTF-16 unit `col` stands; the end of the line past it.
-pub(crate) fn byte_at(line: &str, col: usize) -> usize {
-    let mut units = 0;
-
+/// The byte of `line` where character `col` stands; the end of the line past it.
+fn byte_of(line: &str, col: usize) -> usize {
     line.char_indices()
-        .find(|(_, ch)| {
-            units += ch.len_utf16();
-            units > col
-        })
+        .nth(col)
         .map_or(line.len(), |(index, _)| index)
 }
 
@@ -196,43 +211,6 @@ fn reshown(from: &Source, splice: &Splice, touched: (usize, usize)) -> Edited {
         from,
         to,
         shown,
-    }
-}
-
-/// The characters of `text` before UTF-16 unit `units`.
-fn chars_before(text: &str, units: usize) -> usize {
-    let mut seen = 0;
-
-    text.chars()
-        .take_while(|c| {
-            let before = seen;
-            seen += c.len_utf16();
-            before < units
-        })
-        .count()
-}
-
-/// `change` with its columns and runs counted in characters.
-fn in_chars(change: &Change, ends: &Ends) -> Change {
-    let at = |spot: Spot, text: &str| Spot {
-        line: spot.line,
-        col: chars_before(text, spot.col),
-    };
-    let runs = change
-        .runs
-        .iter()
-        .map(|run| Run {
-            start: chars_before(&change.typed, run.start),
-            end: chars_before(&change.typed, run.end),
-            marks: run.marks,
-        })
-        .collect();
-
-    Change {
-        from: at(change.from, &ends.head.text),
-        to: at(change.to, &ends.tail.text),
-        typed: change.typed.clone(),
-        runs,
     }
 }
 
@@ -359,7 +337,7 @@ fn is_escaped(line: &ShownLine, source: &str, at: usize) -> bool {
         Some(STAR | UNDERLINE | ESCAPE | NOTE_BRACKET)
     );
 
-    protected && col > 0 && source.as_bytes()[col - 1] == b'\\'
+    protected && col > 0 && source.chars().nth(col - 1) == Some(ESCAPE)
 }
 
 /// The characters `range` of a shown line as they are typed again: a backslash before each
@@ -451,7 +429,7 @@ fn pair_marks(from: &Source, ends: &Ends, change: &Change) -> Option<Change> {
         head.notes.clear();
         let (again, again_marks) = retyped(&head, from.lines[ends.first], &marks, start..keep);
         let widened = Change {
-            from: Spot {
+            from: ShownSpot {
                 line: ends.first,
                 col: start,
             },
