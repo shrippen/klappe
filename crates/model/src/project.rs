@@ -210,7 +210,11 @@ pub struct SetPlan {
     /// Width and depth of the drawing area in metres.
     pub width_m: f64,
     pub depth_m: f64,
-    /// How tall the room is (LH-90): every wall without its own height.
+    /// Whether the location is a room or the open air (D-58).
+    #[serde(default, skip_serializing_if = "Venue::is_indoor")]
+    pub venue: Venue,
+    /// How tall the room is (LH-90): every wall without its own height. Outdoors it is
+    /// not used (`wall_default_m`).
     #[serde(default = "default_room_height_m")]
     pub wall_height_m: f64,
     #[serde(default)]
@@ -233,6 +237,7 @@ impl Default for SetPlan {
         Self {
             width_m: 0.0,
             depth_m: 0.0,
+            venue: Venue::default(),
             wall_height_m: ROOM_HEIGHT_M,
             walls: Vec::new(),
             objects: Vec::new(),
@@ -242,6 +247,34 @@ impl Default for SetPlan {
         }
     }
 }
+
+/// A location is a room or the open air (D-58).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Venue {
+    #[default]
+    Indoor,
+    Outdoor,
+}
+
+impl Venue {
+    fn is_indoor(&self) -> bool {
+        *self == Venue::Indoor
+    }
+}
+
+impl SetPlan {
+    /// How tall a wall without its own height is: the room height, outdoors a garden wall.
+    pub fn wall_default_m(&self) -> f64 {
+        match self.venue {
+            Venue::Indoor => self.wall_height_m,
+            Venue::Outdoor => OUTDOOR_WALL_M,
+        }
+    }
+}
+
+/// How tall a wall without its own height is outdoors: a garden wall or a fence.
+const OUTDOOR_WALL_M: f64 = 2.0;
 
 /// The room height of a new set: a usual flat or studio set.
 const ROOM_HEIGHT_M: f64 = 2.6;

@@ -2,7 +2,7 @@
 //! empty takes a default here, so every element already has a height when it is drawn.
 //!
 //! ```text
-//!   wall        own height_m        else the set's wall_height_m
+//!   wall        own height_m        else the set's wall_height_m, outdoors 2 m (D-58)
 //!   opening     own sill / head     else its kind's (door 0 / 2.10, window 0.90 / 2.10)
 //!   object      base_m + height_m   base empty: on the largest object under its centre,
 //!                                   else the floor; height empty: MISSING_HEIGHT_M
@@ -22,7 +22,7 @@ const LYING_M: f64 = 0.4;
 
 /// Where the wall ends above the floor.
 pub fn wall_top(set: &SetPlan, wall: &Wall) -> f64 {
-    wall.height_m.unwrap_or(set.wall_height_m)
+    wall.height_m.unwrap_or_else(|| set.wall_default_m())
 }
 
 /// Where the opening begins and ends above the floor: sill and head.
@@ -82,7 +82,7 @@ fn area_m2(object: &SetObject) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use klappe_model::{ObjectShape, OpeningKind, Point};
+    use klappe_model::{ObjectShape, OpeningKind, Point, Venue};
 
     use super::*;
 
@@ -117,6 +117,19 @@ mod tests {
         let mut wall = Wall::new(Point::new(0.0, 0.0), Point::new(4.0, 0.0), 0.2);
 
         assert_eq!(wall_top(&set, &wall), 3.2);
+
+        wall.height_m = Some(1.1);
+        assert_eq!(wall_top(&set, &wall), 1.1);
+    }
+
+    #[test]
+    fn an_outdoor_wall_is_a_garden_wall_unless_it_has_its_own() {
+        let mut set = set(Vec::new());
+        set.venue = Venue::Outdoor;
+        set.wall_height_m = 3.2;
+        let mut wall = Wall::new(Point::new(0.0, 0.0), Point::new(4.0, 0.0), 0.2);
+
+        assert_eq!(wall_top(&set, &wall), 2.0);
 
         wall.height_m = Some(1.1);
         assert_eq!(wall_top(&set, &wall), 1.1);
