@@ -135,11 +135,6 @@ pub(super) fn is_shown(
         return false;
     }
 
-    // A lamp's grip stays on view with its track hidden.
-    if matches!(source, Some(Source::LightGrip { .. })) {
-        return true;
-    }
-
     let Some((_, id)) = source.and_then(track_of) else {
         return true;
     };
