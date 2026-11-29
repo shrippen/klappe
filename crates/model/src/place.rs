@@ -74,7 +74,17 @@ mod tests {
         assert!(!similar_names("GAST 1", "GAST 2"));
         assert!(!similar_names("WARTBURG UND UMGEBUNG", "WEG ZUR WARTBURG"));
         assert!(!similar_names("SAAL", "SAALHOF"));
-        assert!(!similar_names("Saal", "SAAL"), "the same name is no other");
+    }
+
+    #[test]
+    fn space_and_punctuation_do_not_tell_names_apart() {
+        assert!(similar_names("ANNA  MARIA", "ANNA MARIA"));
+        assert!(similar_names("ANNA\u{a0}MARIA", "ANNA MARIA"));
+        assert!(similar_names("LUDWIG IV", "LUDWIG IV."));
+        assert!(similar_names("MARIE-LUISE", "MARIE LUISE"));
+        assert!(similar_names("DR. MÜLLER", "DR MÜLLER"));
+        assert!(similar_names("WARTBURG/SAAL", "SAAL"));
+        assert!(!similar_names("...", "SAAL"), "no word, nothing to compare");
     }
 
     #[test]

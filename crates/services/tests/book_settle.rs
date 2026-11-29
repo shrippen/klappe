@@ -272,3 +272,186 @@ fn removing_a_character_the_book_does_not_cue_records_nothing() {
 
     assert!(s.project().not_figures.is_empty());
 }
+
+/// An empty project with `book` imported.
+fn imported_book(name: &str, book: &str) -> Session {
+    let (mut s, file) = empty(name);
+    fs::write(&file, book).unwrap();
+    s.import_script(&file).unwrap();
+
+    s
+}
+
+const LOOKALIKES: &str = "INT. SAAL - TAG\n\nANNA\nHallo.\n\nLUDWIG IV\nEins.\n\n\
+LUDWIG IV.\nZwei.\n\nMARIE-LUISE\nDrei.\n\nMARIE LUISE\nVier.\n\nDR. MÜLLER\nFünf.\n\n\
+DR MÜLLER\nSechs.\n\nINT. HOF - TAG\n\nEin Hund.\n\nINT. WARTBURG/SAAL - TAG\n\nStille.\n";
+
+#[test]
+fn names_that_differ_only_in_punctuation_are_asked() {
+    let s = imported_book("settle-lookalikes", LOOKALIKES);
+
+    assert_eq!(figure_names(&s), ["Anna"]);
+    assert_eq!(
+        asked_figures(&s),
+        [
+            "LUDWIG IV",
+            "LUDWIG IV.",
+            "MARIE-LUISE",
+            "MARIE LUISE",
+            "DR. MÜLLER",
+            "DR MÜLLER"
+        ]
+    );
+    assert_eq!(place_names(&s), ["HOF"]);
+    assert_eq!(asked_places(&s), ["SAAL", "WARTBURG/SAAL"]);
+}
+
+#[test]
+fn a_cue_similar_to_a_not_figure_is_asked() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("settle-not-figure");
+    let _ = fs::remove_dir_all(&dir);
+    let mut project = Project::new("Test");
+    project.not_figures = vec!["STIMME".into()];
+    let book = "INT. SAAL - TAG\n\nANNA\nHallo.\n\nSTIMME AUS DEM OFF\nHm.\n";
+    klappe_store::save(&dir, &project, Some(book)).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+
+    s.save(OnOutside::Overwrite).unwrap();
+
+    assert_eq!(figure_names(&s), ["Anna"]);
+    assert_eq!(asked_figures(&s), ["STIMME AUS DEM OFF"]);
+}
+
+fn add_anna() -> ProjectEdit {
+    ProjectEdit::AddCharacter {
+        name: "Anna".into(),
+        short: "AN".into(),
+        color: FigureColor::Cyan,
+        group: None,
+        size_m: None,
+    }
+}
+
+#[test]
+fn adding_a_character_takes_its_name_out_of_the_not_figures_in_one_step() {
+    let mut s = imported("settle-add-back");
+    s.edit_project(ProjectEdit::RemoveCharacter { id: "anna".into() })
+        .unwrap();
+    assert_eq!(s.project().not_figures, ["ANNA"]);
+
+    s.edit_project(add_anna()).unwrap();
+
+    assert!(s.project().not_figures.is_empty());
+    assert_eq!(figure_names(&s), ["Bert", "Gast 1", "Gast 2", "Anna"]);
+    s.undo();
+    assert_eq!(s.project().not_figures, ["ANNA"]);
+    assert_eq!(figure_names(&s), ["Bert", "Gast 1", "Gast 2"]);
+}
+
+#[test]
+fn an_alias_takes_its_name_out_of_the_not_figures() {
+    let mut s = imported("settle-alias-back");
+    s.edit_project(ProjectEdit::RemoveCharacter { id: "anna".into() })
+        .unwrap();
+
+    s.edit_project(ProjectEdit::EditCharacter {
+        id: "bert".into(),
+        name: "Bert".into(),
+        short: "B".into(),
+        color: FigureColor::Blue,
+        group: None,
+        size_m: None,
+        aliases: Some(vec!["ANNA".into()]),
+    })
+    .unwrap();
+
+    assert!(s.project().not_figures.is_empty());
+    assert_eq!(s.project().character("bert").unwrap().aliases, ["ANNA"]);
+}
+
+#[test]
+fn an_unreadable_figures_file_does_not_stop_a_save() {
+    let (mut s, _) = empty("settle-garbage-figures");
+    s.set_script_text(BOOK);
+    fs::write(s.dir().join("figuren.toml"), "not = [toml").unwrap();
+
+    s.save(OnOutside::Overwrite).unwrap();
+
+    assert!(s.project().characters.is_empty());
+    assert_eq!(asked_figures(&s).len(), 6, "the names stay questions");
+    assert_eq!(place_names(&s), ["HOF", "KELLER"]);
+}
+
+#[test]
+fn an_unreadable_places_file_does_not_stop_a_save() {
+    let (mut s, _) = empty("settle-garbage-places");
+    s.set_script_text(BOOK);
+    fs::write(s.dir().join("orte.toml"), "not = [toml").unwrap();
+
+    s.save(OnOutside::Overwrite).unwrap();
+    s.save_script(OnOutside::Overwrite).unwrap();
+
+    assert_eq!(figure_names(&s).len(), 4);
+    assert!(s.places().is_empty());
+}
+
+#[test]
+fn redo_writes_the_whole_batch_again() {
+    let mut s = imported("settle-redo");
+    s.undo();
+    s.save_answer_step().unwrap();
+
+    s.redo();
+    s.save_answer_step().unwrap();
+
+    assert_eq!(figure_names(&s).len(), 4);
+    assert_eq!(
+        klappe_store::load(s.dir())
+            .unwrap()
+            .project
+            .characters
+            .len(),
+        4
+    );
+    assert_eq!(klappe_store::load_places(s.dir()).unwrap().len(), 2);
+}
+
+#[test]
+fn a_book_taken_while_the_figures_file_is_in_conflict_is_settled() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("settle-held");
+    let _ = fs::remove_dir_all(&dir);
+    let mut project = Project::new("Test");
+    project.characters = vec![character("anna", "Anna", &[])];
+    klappe_store::save(&dir, &project, Some("INT. SAAL - TAG\n\nANNA\nHallo.\n")).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    // The session and the file both change Anna, differently: a conflict, not an answer.
+    s.edit_project(ProjectEdit::EditCharacter {
+        id: "anna".into(),
+        name: "Anna".into(),
+        short: "A".into(),
+        color: FigureColor::Blue,
+        group: None,
+        size_m: None,
+        aliases: None,
+    })
+    .unwrap();
+    let mut outside = project.clone();
+    outside.characters[0].color = FigureColor::Green;
+    klappe_store::save_characters(&dir, &outside).unwrap();
+    fs::write(
+        dir.join("drehbuch.fountain"),
+        "INT. SAAL - TAG\n\nANNA\nHallo.\n\nBERT\nJa.\n",
+    )
+    .unwrap();
+
+    s.check().unwrap();
+
+    assert_eq!(figure_names(&s), ["Anna", "Bert"]);
+    assert_eq!(s.outside().len(), 1, "the conflict is still held");
+    assert!(klappe_store::load(&dir)
+        .unwrap()
+        .project
+        .characters
+        .iter()
+        .any(|c| c.name == "Bert"));
+}

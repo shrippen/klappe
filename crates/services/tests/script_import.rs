@@ -79,6 +79,14 @@ fn with_saal(name: &str) -> (Session, PathBuf) {
     let dir = base.join("projekt");
     Session::create(&dir, "Film", Language::German).unwrap();
     fs::write(dir.join("drehbuch.fountain"), format!("{SAAL}\n\nAnna.\n")).unwrap();
+    // The place of its heading is known, so the same book asks and settles nothing.
+    let place = klappe_model::Place {
+        id: "saal".into(),
+        name: "SAAL".into(),
+        variants: Vec::new(),
+        location: None,
+    };
+    klappe_store::save_places(&dir, &[place]).unwrap();
     let session = Session::open(&dir).unwrap();
 
     (session, base)
@@ -186,9 +194,7 @@ fn the_same_book_again_changes_nothing() {
 
     let report = s.import_script(&file).unwrap();
 
-    // Only the place SAAL, which no scripted location was called by yet, is taken.
-    assert_eq!(s.undo_step(), Some("SettleBook"));
-    s.undo();
+    assert!(!s.is_dirty());
     assert!(!s.can_undo());
     assert_eq!((report.scenes, report.created), (1, 0));
 }
