@@ -356,6 +356,23 @@ fn the_question_names_the_changes_in_words() {
          1 plan (scene 14, Plan A) is deleted too. Undo with Ctrl+Z."
     );
 
+    let one_scene = klappe_services::LocationRemoval {
+        scenes: 1,
+        ..Default::default()
+    };
+    assert_eq!(
+        one_scene.question(Language::German, "Studio 2"),
+        "Drehort Studio 2 löschen? 1 Szene verliert ihren Drehort. Rückgängig mit Strg+Z."
+    );
+    let one_place = klappe_services::LocationRemoval {
+        places: 1,
+        ..Default::default()
+    };
+    assert_eq!(
+        one_place.question(Language::German, "Studio 2"),
+        "Drehort Studio 2 löschen? 1 Spielort verliert seinen Drehort. Rückgängig mit Strg+Z."
+    );
+
     let none = s.location_removal("studio").unwrap();
     assert_eq!(
         none.question(Language::German, "Studio 2"),

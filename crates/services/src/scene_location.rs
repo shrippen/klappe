@@ -64,7 +64,7 @@ pub(crate) fn places_of<'a>(places: &'a [Place], scenes: &[Scene]) -> Vec<Option
 }
 
 /// How many scenes use location `id`: shot there (`shot`, per scene) or with a plan on its
-/// set. Such a location cannot go.
+/// set; the count of the lists.
 pub(crate) fn scenes_using(project: &Project, shot: &[Option<&Location>], id: &str) -> usize {
     project
         .scenes

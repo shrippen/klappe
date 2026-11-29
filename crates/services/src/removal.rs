@@ -75,10 +75,11 @@ impl LocationRemoval {
                 .replace("{places}", &counted(places, "places"))
                 .replace("{scenes}", &counted(scenes, "scenes")),
         };
-        let key = if self.places + self.scenes == 1 {
-            "lose.one"
-        } else {
-            "lose.many"
+        // One alone takes its own gender: "1 Spielort verliert seinen", "1 Szene verliert ihren".
+        let key = match (self.places, self.scenes) {
+            (1, 0) => "lose.place",
+            (0, 1) => "lose.scene",
+            _ => "lose.many",
         };
 
         Some(text(key).replace("{what}", &what))
