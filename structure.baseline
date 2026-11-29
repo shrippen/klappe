@@ -7,7 +7,6 @@ crates/app/src/plan/key.rs	key	ccn=19
 crates/export/src/deflate.rs	block	length=86
 crates/export/src/font.rs	composite_glyph	ccn=23
 crates/export/src/inflate.rs	dynamic	ccn=21
-crates/export/src/jpeg.rs	-	lines=883
 crates/export/src/jpeg.rs	decode_jpeg	ccn=21
 crates/export/src/jpeg.rs	decode_planes	nesting=5
 crates/export/src/jpeg.rs	frame	ccn=19
