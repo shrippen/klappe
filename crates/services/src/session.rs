@@ -68,6 +68,7 @@ pub use script_fdx::fdx_loss_text;
 pub use script_pages::Laid;
 pub use speech::{Speech, SpokenLine};
 pub use statistics::DialogueFigure;
+pub use timeline::track_of;
 pub(crate) use versions::Revision;
 pub use versions::{Draft, Revisions};
 pub use video::{frame_count as video_frame_count, VideoJob};
