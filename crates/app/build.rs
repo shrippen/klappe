@@ -37,6 +37,7 @@ const PAGES: &[&str] = &[
     "qml/ShotTiles.qml",
     "qml/ShotTable.qml",
     "qml/ShotSceneHead.qml",
+    "qml/ShotVfx.qml",
     "qml/ShotThumb.qml",
     "qml/ViewTicker.qml",
     "qml/ViewPicture.qml",
@@ -120,6 +121,7 @@ const PAGES: &[&str] = &[
     "qml/LookList.qml",
     "qml/LookMenu.qml",
     "qml/NotFigures.qml",
+    "qml/VfxPoints.qml",
     "qml/ManageList.qml",
     "qml/ProjectDialog.qml",
     "qml/ScriptSetupForm.qml",
@@ -142,6 +144,7 @@ fn main() {
             "qml/KeyNames.js",
             "qml/SelectionData.js",
             "qml/TrackData.js",
+            "qml/VfxRows.js",
         ])
         .qt_module("Quick")
         .qt_module("Widgets")

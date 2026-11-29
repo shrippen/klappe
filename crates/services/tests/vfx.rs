@@ -488,3 +488,44 @@ fn needing_a_point_again_does_not_bring_back_a_stale_done() {
     assert_eq!(row(&again, &shot).1, ["screen".to_owned()]);
     assert_eq!(row(&again, &shot).2, Vec::<String>::new());
 }
+
+/// A project folder whose first shot holds a done point it does not need, as a file edited
+/// elsewhere can: `needs` is renamed in the file, so only `done` is read.
+fn stale_done(name: &str) -> (Session, String) {
+    let dir = copy(name);
+    let mut s = Session::open(&dir).unwrap();
+    let shot = first_shot(&s);
+    s.set_vfx_need(&shot, "screen", Ticked::On).unwrap();
+    s.set_vfx_done(&shot, "screen", Ticked::On).unwrap();
+    s.save(OnOutside::Overwrite).unwrap();
+    let scene = std::fs::read_dir(dir.join("szenen"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| std::fs::read_to_string(p).unwrap().contains("\"done\""))
+        .unwrap();
+    let text = std::fs::read_to_string(&scene).unwrap();
+    std::fs::write(&scene, text.replace("\"needs\"", "\"gone\"")).unwrap();
+
+    (Session::open(&dir).unwrap(), shot)
+}
+
+/// "Off" on a point the shot does not need still clears the stale done the file holds, and
+/// that is the undo step `SetVfxNeed`, not "nothing happened".
+#[test]
+fn taking_back_a_point_not_needed_clears_a_stale_done() {
+    let (mut s, shot) = stale_done("vfx-stale-off");
+
+    s.set_vfx_need(&shot, "screen", Ticked::Off).unwrap();
+
+    // `ShotRow` hides a done without a need; the stored shot is what must be clean.
+    let stored = s
+        .project()
+        .scenes
+        .iter()
+        .flat_map(|sc| &sc.plans)
+        .flat_map(|p| &p.shots)
+        .find(|sh| sh.id == shot)
+        .unwrap();
+    assert!(stored.vfx.done.is_empty(), "{:?}", stored.vfx.done);
+    assert_eq!(s.undo_step(), Some("SetVfxNeed"));
+}

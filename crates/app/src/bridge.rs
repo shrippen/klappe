@@ -723,6 +723,35 @@ pub mod qobject {
         #[cxx_name = "removeView"]
         fn remove_view(self: Pin<&mut Self>, id: &QString) -> bool;
 
+        /// Says that shot `shot` needs the VFX checklist point `point`, or no longer does
+        /// (LH-124); a point no longer needed is no longer done. False when refused.
+        #[qinvokable]
+        #[cxx_name = "setVfxNeed"]
+        fn set_vfx_need(self: Pin<&mut Self>, shot: &QString, point: &QString, on: bool) -> bool;
+
+        /// Ticks the point `point` of shot `shot` done, or open again; false for a point the
+        /// shot does not need.
+        #[qinvokable]
+        #[cxx_name = "setVfxDone"]
+        fn set_vfx_done(self: Pin<&mut Self>, shot: &QString, point: &QString, on: bool) -> bool;
+
+        /// A new point named `name` on the project's VFX checklist (LH-125); returns its id,
+        /// empty when refused.
+        #[qinvokable]
+        #[cxx_name = "addVfxPoint"]
+        fn add_vfx_point(self: Pin<&mut Self>, name: &QString) -> QString;
+
+        /// Names the point `id` `name`; false when refused.
+        #[qinvokable]
+        #[cxx_name = "renameVfxPoint"]
+        fn rename_vfx_point(self: Pin<&mut Self>, id: &QString, name: &QString) -> bool;
+
+        /// Takes the point `id` off the list; false (and a message in `status`) while a shot
+        /// needs it.
+        #[qinvokable]
+        #[cxx_name = "removeVfxPoint"]
+        fn remove_vfx_point(self: Pin<&mut Self>, id: &QString) -> bool;
+
         /// A drag with the sketch pen (LH-120), in metres: every call adds the pointer's place
         /// to the stroke, `done` ends it and commits it as one undo step.
         #[qinvokable]
@@ -1760,6 +1789,7 @@ mod state;
 mod team;
 mod templates;
 mod versions;
+mod vfx;
 mod view;
 
 fn q(s: &str) -> QString {
