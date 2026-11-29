@@ -176,10 +176,10 @@ Priorität: **M** = Muss (erste Version), **S** = Soll, **K** = Kann (später).
 |---|---|---|
 | LH-80 | Druck und PDF: Floorplan mit Legende und Maßstab, Shotliste, VFX-Blatt (Soll, LH-126); A4 und A3. | M |
 | LH-81 | Floorplan als PNG und SVG. | M |
-| LH-82 | Shotliste als CSV. | M |
+| LH-82 | Shotliste als CSV; mit VFX-Spalten, wenn ein Shot VFX hat (Soll, LH-124). | M |
 | LH-83 | Plan je Mark als Bildfolge (Blocking zum Nachlesen am Set). | S |
 | LH-84 | Wiedergabe als Video exportieren. | K |
-| LH-85 | Shotliste als Tabelle (ODS, XLSX). | S |
+| LH-85 | Shotliste als Tabelle (ODS, XLSX); mit VFX-Spalten wie LH-82. | S |
 | LH-86 | 3D-Ansicht und Kamerablick als PNG; Kamerablick als Vektorgrafik im PDF. | S |
 | LH-87 | Ausgabe mit einer Seite je Shot oder je Kamera: deren Körper, Sichtkegel und Weg kräftig, Set und Figuren blass. | S |
 | LH-126 | VFX-Blatt je Szene, im PDF nach Plan und Shotliste: die Shots mit VFX als Zeilen (Nummer, Effekt), die Punkte der Checkliste als Spalten; ein gebrauchter Punkt ist ein Kästchen, gefüllt wenn abgehakt, ein nicht gebrauchter ein Strich; Platz für Notizen am Set. Szenen ohne VFX-Shot bekommen kein Blatt. | S |
