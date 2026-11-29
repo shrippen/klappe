@@ -503,7 +503,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Alias oder eine neue Figur oder, für `ALLE` und `STIMME`, ein Eintrag in `not_figures`, einer
   Liste am Anfang von `figuren.toml` vor den `[[figur]]` (nur geschrieben, wenn nicht leer). Wer eine
   Figur entfernt, deren Namen das Buch noch nennt, trägt diese Namen in `not_figures` ein; eine neue
-  Figur oder ein Alias mit einem Namen aus `not_figures` nimmt ihn dort wieder heraus. Umbenennen in Klappe ändert `name`, nicht `id` und nicht
+  Figur, ein Umbenennen oder ein Alias mit einem Namen aus `not_figures` nimmt ihn dort wieder heraus. Umbenennen in Klappe ändert `name`, nicht `id` und nicht
   `aliases`. Ein Name oder Alias gehört genau einer Figur: tragen zwei Figuren denselben (Groß- und
   Kleinschreibung zählt nicht), lehnt Laden das Projekt ab. Keine neue Formatversion: Schlüssel,
   die fehlen, gelten als leer. Eine zweite Sitzung (die TUI neben dem Fenster) kann
@@ -627,8 +627,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   gelöscht. Ein fertiger `.sicherung.neu/` ist neuer als `.sicherung/` und wird zuerst
   gelesen; vor dem nächsten Schreiben wird er befördert, nie gelöscht. Ordner ohne `fertig`
   sind Absturzreste und werden ignoriert. Speichert der
-  Nutzer nur das Drehbuch (TUI: schreibt `drehbuch.fountain` und `szenen.toml`, nicht
-  `szenen/<id>.json`; im PDF-Formular nur den Schalter `contd_after_action` in `projekt.toml`), wird die Sicherung entfernt, wenn nur das Drehbuch ungesichert
+  Nutzer nur das Drehbuch (TUI: schreibt `drehbuch.fountain` und `szenen.toml`, dazu neue Namen
+  ohne Verwechslungsgefahr in `figuren.toml` und `orte.toml`, nicht `szenen/<id>.json`; im PDF-Formular nur den Schalter `contd_after_action` in `projekt.toml`), wird die Sicherung entfernt, wenn nur das Drehbuch ungesichert
   war, sonst mit dem gespeicherten Drehbuch neu geschrieben. `load` liest `.sicherung/` nie
   als Teil des Projekts. Git soll die Ordner ignorieren; Vorschlag für `.gitignore` im Projekt:
 
