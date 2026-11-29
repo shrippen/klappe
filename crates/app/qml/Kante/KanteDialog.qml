@@ -328,7 +328,8 @@ QQC2.Dialog {
 
     readonly property Item kanteHeader: QQC2.Label {
         visible: control.title.length > 0
-        text: control.title
+        text: KanteStyle.caps(control.title, font)
+        Accessible.name: control.title
         font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.2)
         color: KanteStyle.strongTextColor
         elide: Text.ElideRight

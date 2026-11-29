@@ -46,7 +46,8 @@ Item {
         spacing: KanteStyle.unit(4)
         Text {
             Layout.fillWidth: true
-            text: banner.title
+            text: KanteStyle.caps(banner.title, font)
+            Accessible.name: banner.title
             color: banner.ink
             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 2)
             wrapMode: Text.WordWrap
@@ -54,7 +55,8 @@ Item {
         Text {
             visible: banner.text.length > 0
             Layout.fillWidth: true
-            text: banner.text
+            text: KanteStyle.caps(banner.text, font)
+            Accessible.name: banner.text
             color: banner.ink
             font: KanteStyle.labelFont()
             wrapMode: Text.WordWrap
