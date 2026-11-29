@@ -57,7 +57,7 @@ TestCase {
             assigned[id] = l
             return again()
         }
-        function editLocation(id, n, w, d, h, site) { assigned[id] = "x"; return again() }
+        function editLocation(id, n, v, w, d, h, site) { assigned[id] = "x"; return again() }
         function editCharacter(id, n, s, c, g, z, a) { assigned[id] = "x"; return again() }
     }
 

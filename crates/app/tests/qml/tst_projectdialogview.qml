@@ -47,8 +47,9 @@ TestCase {
         property var calls: []
         function clearStatus() { status = "" }
         function samePlaceName(a, b) { return a === b }
-        function addLocation(n, w, d, h, site) {
-            calls.push(["addLocation", n, w, d, h, site])
+        function newVenue(place) { return "indoor" }
+        function addLocation(n, v, w, d, h, site) {
+            calls.push(["addLocation", n, v, w, d, h, site])
             return "neu"
         }
         function editPlace(id, n, v, l) {
@@ -218,7 +219,7 @@ TestCase {
         compare(findChild(location, "nameField").text, "Wald")
 
         findChild(location, "apply").clicked()
-        compare(fake.calls[0], ["addLocation", "Wald", "10", "8", "2,6", '["","",""]'])
+        compare(fake.calls[0], ["addLocation", "Wald", "indoor", "10", "8", "2,6", '["","",""]'])
         // The controller answers with the id of the new location: the place gets it.
         compare(fake.calls[1], ["editPlace", "wald", "Wald", "[]", "neu"])
 
