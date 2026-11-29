@@ -15,6 +15,9 @@ EditorPane {
     // [{ id, name }]: the project's locations.
     property var locations: []
 
+    // [{ id, name, variants }]: the project's scripted locations, for the names taken.
+    property var places: []
+
     // Asks for a new location named `name`, to be this place's; `edit` is what the form holds,
     // `{ name, variants }`, applied to the place along with the location.
     signal newLocationRequested(string name, var edit)
@@ -30,6 +33,18 @@ EditorPane {
     // Whether `name` is in the list already, as the session compares place names.
     function hasVariant(name) {
         return variants.some(v => controller.samePlaceName(v, name))
+    }
+
+    // Whether another place is called `name`, by its name or a spelling.
+    function taken(name) {
+        return places.some(p => p.id !== item.id
+            && [p.name].concat(p.variants).some(n => controller.samePlaceName(n, name)))
+    }
+
+    // The name and the spellings are ones the place can take: not empty, not another place's.
+    function nameOk() {
+        const name = nameField.text.trim()
+        return name !== "" && ![name].concat(allVariants()).some(n => taken(n))
     }
 
     function addVariant() {
@@ -121,6 +136,9 @@ EditorPane {
     KanteButton {
         objectName: "newLocation"
         visible: form.item !== null && form.item.location === ""
+        // The location is made first and the edit applied after: an edit the place refuses
+        // would leave a location nobody asked for.
+        enabled: form.item !== null && form.nameOk()
         text: form.texts.t("place.newLocation", { name: nameField.text.trim() })
         onClicked: form.newLocationRequested(nameField.text.trim(), { name: nameField.text, variants: form.allVariants() })
     }

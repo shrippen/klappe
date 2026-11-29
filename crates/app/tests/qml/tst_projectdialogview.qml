@@ -253,6 +253,30 @@ TestCase {
         compare(fake.calls[1], ["editPlace", "wald", "Märchenwald", '["WALD 2"]', "neu"])
     }
 
+    // The button is only for an edit the place can take: else the location would be made and
+    // the assignment refused (#435).
+    function test_the_new_location_button_needs_a_valid_edit() {
+        const pd = opened()
+        showTab(pd, 1)
+        findChild(pd, "placeList").currentId = "wald"
+        const form = findChild(pd, "placeForm")
+        const make = findChild(form, "newLocation")
+        verify(make.enabled)
+
+        findChild(form, "nameField").text = ""
+        verify(!make.enabled, "empty name")
+
+        findChild(form, "nameField").text = "Burghof"
+        verify(!make.enabled, "name of another place")
+
+        findChild(form, "nameField").text = "Märchenwald"
+        findChild(form, "variantField").text = "Burghof"
+        verify(!make.enabled, "spelling of another place")
+
+        findChild(form, "variantField").text = ""
+        verify(make.enabled)
+    }
+
     Component {
         id: sceneFormComponent
         SceneEditor {
