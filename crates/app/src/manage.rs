@@ -5,8 +5,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    read_number, CardState, Field, Language, ProjectCard, QuestionKey, Range, ScriptLanguage,
-    ServiceError, Session, Unit,
+    read_number, vfx_name, CardState, Field, Language, ProjectCard, QuestionKey, Range,
+    ScriptLanguage, ServiceError, Session, Unit,
 };
 use serde_json::{json, Value};
 
@@ -35,10 +35,12 @@ const HOME_SHORT: &str = "~";
 /// names of the cues, then the place names of the headings:
 /// `[{ kind, key, title, ask, answers: [{ number, text }] }]`, `kind` being `scene` (`key` the
 /// entry id), `figure` (`key` the cue name) or `place` (`key` the place name), answered by
-/// `answerQuestion(kind, key, index)` with the position in `answers`.
+/// `answerQuestion(kind, key, index)` with the position in `answers`. `vfx` is the checklist
+/// of the project, `[{ id, name }]`, each name as it reads in `language` (LH-125).
 pub fn project_json(session: &Session, language: Language) -> String {
     let mut value = serde_json::to_value(session.overview()).unwrap_or_default();
     value["questions"] = question_rows(session, language);
+    value["vfx"] = vfx_rows(session, language);
 
     // Without a chosen language the layout uses the window's: the form shows that one and
     // saves it only when something changes.
@@ -62,6 +64,16 @@ pub fn question_key(kind: &str, key: String) -> Option<QuestionKey> {
         PLACE_KIND => Some(QuestionKey::Place(key)),
         _ => None,
     }
+}
+
+fn vfx_rows(session: &Session, language: Language) -> Value {
+    let rows: Vec<_> = session
+        .vfx_points()
+        .iter()
+        .map(|p| json!({ "id": p.id, "name": vfx_name(language, p) }))
+        .collect();
+
+    Value::Array(rows)
 }
 
 fn question_rows(session: &Session, language: Language) -> Value {

@@ -71,6 +71,7 @@ TestCase {
         function editCharacter(id, n, s, c, g, z, a) { return call("editCharacter", [id, n, s, c, g, z, a]) }
         function removeCharacter(id) { return call("removeCharacter", [id]) }
         function setNumbering(name) { return call("setNumbering", [name]) }
+        function removeVfxPoint(id) { return call("removeVfxPoint", [id]) }
         function setScriptSetup(l, w, p, c, n, f) { return call("setScriptSetup", [l, w, p, c, n, f]) }
     }
 
@@ -693,6 +694,24 @@ TestCase {
         box.activated(2)
 
         compare(fake.calls, [["setNumbering", "group"]])
+    }
+
+    // LH-125: the VFX checklist is a project setting, with the project's points.
+    function test_the_vfx_checklist_is_in_the_project_form() {
+        const pd = make()
+        opened(pd)
+        const vfx = findChild(pd, "vfxPoints")
+
+        compare(vfx.points.length, 0)
+
+        fake.projectJson = JSON.stringify({ scenes: [], locations: [], characters: [],
+            vfx: [{ id: "hdri", name: "HDRI" }, { id: "screen", name: "Green-/Bluescreen" }] })
+
+        compare(vfx.points.length, 2)
+        compare(findChild(findChild(vfx, "vfxRow_screen"), "vfxName").text, "Green-/Bluescreen")
+        findChild(findChild(vfx, "vfxRow_hdri"), "vfxRemove").clicked()
+
+        compare(fake.calls, [["removeVfxPoint", "hdri"]])
     }
 
     // DN-05, DB-31, DB-33: the project form has the screenplay's setup, in the papers it offers.

@@ -393,3 +393,37 @@ fn undo_across_a_plan_is_a_switch() {
     session.undo();
     assert_eq!(c.follow_view(shown_view(&session)), View::Switched);
 }
+
+/// The project view carries the VFX checklist (LH-125): the standard points, each named in the
+/// language of the window, and the project's own names after a change.
+#[test]
+fn the_overview_lists_the_vfx_points_in_the_language() {
+    let mut s = example();
+    let name_of = |s: &Session, language, id: &str| {
+        let json = crate::manage::project_json(s, language);
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let point = v["vfx"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap()
+            .clone();
+
+        point["name"].as_str().unwrap().to_owned()
+    };
+
+    assert_eq!(
+        name_of(&s, Language::German, "balls"),
+        "Grau- und Chromkugel"
+    );
+    assert_eq!(
+        name_of(&s, Language::English, "balls"),
+        "Grey and chrome ball"
+    );
+
+    s.rename_vfx_point("balls", "Kugeln").unwrap();
+
+    assert_eq!(name_of(&s, Language::German, "balls"), "Kugeln");
+    assert_eq!(name_of(&s, Language::English, "balls"), "Kugeln");
+}

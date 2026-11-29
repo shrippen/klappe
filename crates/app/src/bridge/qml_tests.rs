@@ -26,6 +26,8 @@ const PLACE_PROJECT: &str = "orte-projekt";
 const OUTSIDE_PROJECT: &str = "aussen-projekt";
 /// The copy of the example `looks_window.qml` puts looks on.
 const LOOKS_PROJECT: &str = "looks-projekt";
+/// The copy of the example `vfx_window.qml` puts VFX needs and points on.
+const VFX_PROJECT: &str = "vfx-projekt";
 /// The copy of the example `versions_window.qml` locks versions of.
 const VERSIONS_PROJECT: &str = "versionen-projekt";
 /// The copy of the example `versions_outside.qml` changes from two controllers.
@@ -77,6 +79,7 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(PLACE_PROJECT));
     copy_dir(&example, &base.join(OUTSIDE_PROJECT));
     copy_dir(&example, &base.join(LOOKS_PROJECT));
+    copy_dir(&example, &base.join(VFX_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_OUTSIDE_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_UNREADABLE_PROJECT));

@@ -1618,5 +1618,14 @@
  "step.SetVfxDone": "VFX abhaken",
  "step.AddVfxPoint": "VFX-Punkt hinzufügen",
  "step.EditVfxPoint": "VFX-Punkt umbenennen",
- "step.RemoveVfxPoint": "VFX-Punkt entfernen"
+ "step.RemoveVfxPoint": "VFX-Punkt entfernen",
+ "field.vfx": "VFX",
+ "vfx.show": "Checkliste zeigen",
+ "vfx.hide": "Checkliste ausblenden",
+ "vfx.done": "Erledigt",
+ "vfx.title": "VFX-Checkliste",
+ "vfx.hint": "Die Punkte, aus denen jeder Shot wählt, was er braucht.",
+ "vfx.add": "Punkt eingeben, Enter fügt hinzu",
+ "vfx.remove": "Punkt „{name}“ entfernen",
+ "vfx.none": "Die Liste hat keine Punkte."
 }

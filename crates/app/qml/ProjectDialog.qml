@@ -318,6 +318,15 @@ Item {
                 }
             }
 
+            // The points each shot picks its VFX needs from (LH-125).
+            VfxPoints {
+                objectName: "vfxPoints"
+                Layout.fillWidth: true
+                texts: root.texts
+                controller: root.controller
+                points: root.project.vfx || []
+            }
+
             // How the screenplay is paged and numbered (DN-05, DB-31, DB-33).
             ScriptSetupForm {
                 objectName: "scriptSetup"

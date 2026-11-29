@@ -29,6 +29,7 @@ TestCase {
         property bool accept: true
         property var shotCalls: []
         property bool loaded: true
+        property string projectJson: "{}"
 
         property bool allowed: true
         function canAddShot() {
@@ -104,6 +105,7 @@ TestCase {
 
     function make(own, follows, hint) {
         fake.calls = []
+        fake.projectJson = "{}"
         fake.follows = []
         fake.axisCalls = []
         fake.shotCalls = []
@@ -183,6 +185,24 @@ TestCase {
 
         compare(fake.calls.length, 1)
         compare(lens.text, "40,5")
+    }
+
+    function test_the_effect_is_sent_as_the_vfx_effect_field() {
+        const panel = make(null)
+        const effect = field(panel, "vfxEffectField")
+
+        type(effect, "Glas ersetzen")
+        effect.editingFinished()
+
+        compare(fake.calls, [["s12-3", "vfx_effect", "Glas ersetzen"]])
+    }
+
+    function test_the_checklist_shows_the_projects_points() {
+        const panel = make(null)
+        fake.projectJson = JSON.stringify({ vfx: [{ id: "hdri", name: "HDRI" }] })
+        panel.shot = Object.assign({}, panel.shot, { vfx_effect: "Glas", vfx_needs: ["hdri"], vfx_done: [] })
+
+        verify(findChild(findChild(panel, "vfxPoint_hdri"), "vfxNeed").checked)
     }
 
     function test_the_camera_chooser_lists_the_cameras() {
