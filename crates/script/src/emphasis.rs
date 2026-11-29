@@ -12,14 +12,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::change::{byte_at, rewrite_lines};
+use crate::change::rewrite_lines;
 use crate::inline::runs;
 use crate::parse::boneyard_lines;
 use crate::parse::{CENTER_END, FORCE_HEADING};
 use crate::shown::{lead_mark, marks_of as marks_by_runs, shown_line};
 use crate::{
-    edit_line, shown_lines, text_kinds, Edited, Hide, LineEdit, Marks, Shape, ShownLine, Spot,
-    TextKind,
+    edit_line, shown_lines, text_kinds, Edited, Hide, LineEdit, Marks, Shape, ShownLine,
+    SourceSpot, TextKind,
 };
 
 /// What the lines are read with: the emphasis of the source, whichever way the editor shows it.
@@ -79,7 +79,7 @@ struct Piece {
     end: usize,
 }
 
-/// The first shown character that stands at or behind byte `at` of its source line.
+/// The first shown character that stands at or behind character `at` of its source line.
 fn first_from(shown: &ShownLine, at: usize) -> usize {
     let len = shown.text.chars().count();
 
@@ -89,33 +89,33 @@ fn first_from(shown: &ShownLine, at: usize) -> usize {
         .unwrap_or(len)
 }
 
-/// How many shown characters stand before byte `at` of their source line.
+/// How many shown characters stand before character `at` of their source line.
 fn count_before(shown: &ShownLine, at: usize) -> usize {
     let len = shown.text.chars().count();
 
     shown.cols[..len].iter().filter(|col| **col < at).count()
 }
 
-/// The lines of the selection `from` to `to` (columns in UTF-16 units of the source lines) and
-/// what of each the selection takes; lines that show their marks or take nothing are left out.
+/// The lines of the selection `from` to `to` and what of each the selection takes; lines that
+/// show their marks or take nothing are left out.
 fn pieces(
     lines: &[&str],
     show: &dyn Fn(usize) -> ShownLine,
-    (from, to): (Spot, Spot),
+    (from, to): (SourceSpot, SourceSpot),
 ) -> Vec<Piece> {
     let first = from.line.min(lines.len() - 1);
     let last = to.line.clamp(first, lines.len() - 1);
     let mut found = Vec::new();
 
-    for (line, text) in lines.iter().enumerate().take(last + 1).skip(first) {
+    for line in first..=last {
         let one = &show(line);
         let len = one.text.chars().count();
         let start = match line == first {
-            true => first_from(one, byte_at(text, from.col)),
+            true => first_from(one, from.col),
             false => 0,
         };
         let end = match line == last {
-            true => count_before(one, byte_at(text, to.col)),
+            true => count_before(one, to.col),
             false => len,
         };
         // What forces the element is no text to mark: `~eins` is marked from its `e`.
@@ -177,7 +177,7 @@ fn marks_in(shown: &ShownLine) -> Vec<Marks> {
 }
 
 /// The emphasis `from` to `to` has; `from == to` asks for the place of a cursor.
-pub fn emphasis_at(source: &str, from: Spot, to: Spot) -> EmphasisAt {
+pub fn emphasis_at(source: &str, from: SourceSpot, to: SourceSpot) -> EmphasisAt {
     let lines: Vec<&str> = source.split('\n').collect();
     let shown = shown_lines(source, &READ);
 
@@ -203,11 +203,11 @@ pub fn emphasis_at(source: &str, from: Spot, to: Spot) -> EmphasisAt {
     }
 }
 
-fn at_cursor(lines: &[&str], shown: &[ShownLine], spot: Spot) -> EmphasisAt {
+fn at_cursor(lines: &[&str], shown: &[ShownLine], spot: SourceSpot) -> EmphasisAt {
     let line = spot.line.min(lines.len() - 1);
     let one = &shown[line];
     let len = one.text.chars().count();
-    let before = count_before(one, byte_at(lines[line], spot.col));
+    let before = count_before(one, spot.col);
     // The character typed next takes after the one before, at a line's start after the one behind.
     let at = before.saturating_sub(1);
     let marks = marks_in(one).get(at).copied().filter(|_| len > 0);
@@ -226,7 +226,12 @@ fn at_cursor(lines: &[&str], shown: &[ShownLine], spot: Spot) -> EmphasisAt {
 /// else on for all of it. The lines to show again are shown with `hide`. A selection without
 /// characters, and bold on headings, change nothing; neither does a line that could not take
 /// the emphasis without a change of its text or of what it is.
-pub fn toggle_mark(source: &str, hide: &[Hide], range: (Spot, Spot), mark: Mark) -> Edited {
+pub fn toggle_mark(
+    source: &str,
+    hide: &[Hide],
+    range: (SourceSpot, SourceSpot),
+    mark: Mark,
+) -> Edited {
     toggle_rounds(source, hide, range, mark).0
 }
 
@@ -234,7 +239,7 @@ pub fn toggle_mark(source: &str, hide: &[Hide], range: (Spot, Spot), mark: Mark)
 pub(crate) fn toggle_rounds(
     source: &str,
     hide: &[Hide],
-    (from, to): (Spot, Spot),
+    (from, to): (SourceSpot, SourceSpot),
     mark: Mark,
 ) -> (Edited, usize) {
     let lines: Vec<&str> = source.split('\n').collect();

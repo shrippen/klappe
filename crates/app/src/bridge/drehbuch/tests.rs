@@ -491,3 +491,46 @@ fn the_emphasis_of_a_selection_is_what_all_of_it_has() {
     assert_eq!(at(12, 12)["bold"], true);
     assert_eq!(at(3, 3)["bold"], false);
 }
+
+const EMOJI_BOOK: &str = "A🎬 *b*\nC🎬 **d** e\nf";
+
+/// An edit over lines: both ends count UTF-16 units of the line they stand in, behind an emoji.
+#[test]
+fn an_edit_over_lines_counts_each_end_in_utf16_units() {
+    // Shown: `A🎬 b` (4 characters, 5 units) and `C🎬 d e`; from behind the `b` to behind the `d`.
+    let change = r#"{ "line": 0, "from": 5, "endLine": 1, "to": 5, "typed": "" }"#;
+    let edited = parsed(&edit_json(EMOJI_BOOK, change, View::Shown));
+
+    assert_eq!(edited["source"], "A🎬 *b* e\nf");
+    assert_eq!(edited["shown"][0]["text"], "A🎬 b e");
+}
+
+/// Typed emoji with a run: its columns are UTF-16 units of the typed text.
+#[test]
+fn a_run_over_typed_emoji_counts_in_utf16_units() {
+    let change = r#"{ "line": 2, "from": 1, "to": 1, "typed": "🎬x",
+        "runs": [{ "from": 0, "to": 2, "bold": true }] }"#;
+    let edited = parsed(&edit_json(EMOJI_BOOK, change, View::Shown));
+
+    assert_eq!(edited["source"], "A🎬 *b*\nC🎬 **d** e\nf**🎬**x");
+    assert_eq!(edited["shown"][0]["runs"][0]["from"], 1);
+    assert_eq!(edited["shown"][0]["runs"][0]["to"], 3);
+}
+
+/// A toggle and the emphasis over lines: each end counts units of its source line.
+#[test]
+fn a_selection_over_lines_counts_each_end_in_utf16_units() {
+    // From behind `A🎬 ` (4 units) to behind `C🎬 **d**` (9 units).
+    let range = ((0, 4), (1, 9));
+    let done = parsed(&toggle_json(EMOJI_BOOK, range, "underline", View::Shown));
+
+    assert_eq!(done["source"], "A🎬 _*b*_\n_C🎬 **d**_ e\nf");
+
+    // Only the `b` (unit 5 to 6) is italic; read as characters the span holds a mark, no text.
+    let state = parsed(&emphasis_json(EMOJI_BOOK, ((0, 5), (0, 6))));
+    assert_eq!(state["italic"], true);
+    // The cursor before the `d` (unit 6) is behind the blank, which is not bold; read as a
+    // character column it would stand behind the `d`.
+    let cursor = parsed(&emphasis_json(EMOJI_BOOK, ((1, 6), (1, 6))));
+    assert_eq!(cursor["bold"], false);
+}
