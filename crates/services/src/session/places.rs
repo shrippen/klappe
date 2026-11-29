@@ -204,6 +204,33 @@ impl Session {
         self.write_place(PlaceDelta::Removed(place), REMOVE_STEP)
     }
 
+    /// Takes the shooting location `location` from every scripted location that names it
+    /// (D-56), written to `orte.toml` at once like a list edit. The entries it changed, for the
+    /// undo step of the delete that caused it; empty when none names it.
+    pub(super) fn unlink_places(
+        &mut self,
+        location: &str,
+    ) -> Result<Vec<PlaceDelta>, ServiceError> {
+        let deltas = self.rewrite_places(|disk| {
+            let mut deltas = Vec::new();
+            for place in disk
+                .iter_mut()
+                .filter(|p| p.location.as_deref() == Some(location))
+            {
+                let before = place.clone();
+                place.location = None;
+                deltas.push(PlaceDelta::Edited {
+                    before,
+                    after: place.clone(),
+                });
+            }
+
+            (!deltas.is_empty()).then_some(deltas)
+        })?;
+
+        Ok(deltas.unwrap_or_default())
+    }
+
     /// Writes `delta` to `orte.toml` as it is on disk and keeps it as undo step `step`.
     fn write_place(&mut self, delta: PlaceDelta, step: &str) -> Result<(), ServiceError> {
         self.save_place_delta(&delta, Way::Apply)?;

@@ -33,6 +33,7 @@ mod place_file;
 mod places;
 mod plan_edit;
 mod project_edit;
+mod removal;
 mod report;
 mod scene_location;
 mod scene_text;
@@ -70,6 +71,7 @@ pub use project_edit::{
     BreakdownEdit, LibraryEdit, MarkTarget, NameEdit, PlanShift, ProjectEdit, ShotsGo, TeamEdit,
     TemplateEdit,
 };
+pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
 pub use script_pages::{HeaderLine, PageBreak, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint};
 pub use script_refs::{ChangeKind, ScriptChange};

@@ -20,7 +20,13 @@ EditorPane {
     title: texts.t(item ? "location.edit" : "location.new")
     applyText: texts.t(item ? "form.apply" : "form.add")
     canApply: nameField.text.trim() !== ""
-    removeQuestion: item ? texts.t("remove.location", { name: item.name.trim() }) : ""
+    removeQuestion: item ? question(asking) : ""
+
+    // The session counts what the delete changes; `asking` is a parameter so the binding asks
+    // again when the question opens.
+    function question(asking) {
+        return controller.removeLocationAsk(item.id)
+    }
 
     function load() {
         nameField.text = item ? item.name : ""
