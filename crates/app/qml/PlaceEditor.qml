@@ -15,6 +15,9 @@ EditorPane {
     // [{ id, name }]: the project's locations.
     property var locations: []
 
+    // Asks for a new location named `name`, to be this place's.
+    signal newLocationRequested(string name)
+
     // The other spellings as the form holds them until Apply.
     property var variants: []
 
@@ -112,6 +115,13 @@ EditorPane {
         model: [form.texts.t("place.noneYet")].concat(form.locations.map(l => l.name))
         // A new model resets the choice.
         onModelChanged: form.pick()
+    }
+    // Without a location the place can have one made from its name (D-57).
+    KanteButton {
+        objectName: "newLocation"
+        visible: form.item !== null && form.item.location === ""
+        text: form.texts.t("place.newLocation", { name: form.item ? form.item.name.trim() : "" })
+        onClicked: form.newLocationRequested(form.item.name.trim())
     }
 
     QQC2.Label {

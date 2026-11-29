@@ -5,15 +5,20 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
 
-// The project (LH-01 to LH-03, D-08, D-21): scenes, scripted locations, locations and
-// characters.
+// The project (LH-01 to LH-03, D-08, D-21, D-57): scenes, scripted locations, locations and
+// characters, and the settings.
 //
-//   ┌ Szenen │ Spielorte │ Drehorte │ Figuren ┬─────────────────┐
-//   │ 12 INT. SÄNGERSAAL – TAG               │ Szene bearbeiten │
-//   │ 13 EXT. HOF                            │ Nummer [ 12    ] │
-//   │                                        │ Szenenkopf [ …  ] │
-//   │ [ Neu… ]                               │ [ Übernehmen ]   │
-//   └────────────────────────────────────────┴──────────────────┘
+//   ┌ Szenen │ Spielorte │ Drehorte │ Figuren │ Einstellungen ┐
+//   │ 12 INT. SÄNGERSAAL – TAG        │ Szene bearbeiten      │
+//   │ 13 EXT. HOF                     │ Nummer [ 12    ]      │
+//   │                                 │ Szenenkopf [ …  ]     │
+//   │ [ Neu… ]                        │ [ Übernehmen ]        │
+//   └─────────────────────────────────┴───────────────────────┘
+//
+// The first four tabs show a list and its form; the fifth holds what is set once for the
+// project: shot numbers, the VFX checklist and the script setup. The dialog is as high as its
+// content but at most the window less margins; taller, the content scrolls and the Close
+// button stays.
 //
 // The list on the left picks, the form on the right changes: no dialog opens over this one,
 // and a question (a change that alters the script, a delete) stands in the form. A dialog and
@@ -39,14 +44,28 @@ Item {
     // The kinds, in the order of the tabs.
     readonly property var kinds: ["scene", "place", "location", "character"]
 
-    // The dialog is wider than Kante's Large step (48 units): the four tabs with their counts
-    // stand whole in the left column and the form keeps its room.
+    // The dialog is wider than Kante's Large step (48 units): the tabs with their counts
+    // stand whole and the form keeps its room.
     readonly property real dialogUnits: 64
+
+    // The width of a list, in grid units (about the four list tabs side by side); the form
+    // takes the rest.
+    readonly property real listUnits: 24
+
+    // The share of the window the dialog may take; the rest is its margin.
+    readonly property real windowShare: 0.9
+
+    // The tab of the settings, after the lists.
+    readonly property int settingsTab: kinds.length
 
     // A location made from the plan's empty state (D-21) goes to this scripted location, or to
     // the scene on view when `""`.
     property bool assigning: false
     property string assignPlace: ""
+
+    // The new location was asked for from the form of a scripted location: the dialog stays
+    // and shows that place afterwards (D-57), where the plan's empty state closes it.
+    property bool assignStays: false
 
     // The form is for a new entry, not for the selected one.
     property bool adding: false
@@ -72,6 +91,13 @@ Item {
         locationForm.preset(name, controller.newVenue(place))
         assigning = true
         assignPlace = place
+        assignStays = false
+    }
+
+    // Starts a new location for the scripted location `place` from its own form.
+    function newLocationFor(name, place) {
+        openNewLocation(name, place)
+        assignStays = true
     }
 
     // Gives the location `id` that was just added to what asked for it, and closes the dialog.
@@ -85,6 +111,11 @@ Item {
         const done = place
             ? controller.editPlace(place.id, place.name, JSON.stringify(place.variants), id)
             : controller.shootSceneAt(id)
+        if (done && assignStays) {
+            tabs.currentIndex = kinds.indexOf("place")
+            placeList.currentId = assignPlace
+            return
+        }
         if (done) {
             dialog.close()
         }
@@ -104,7 +135,9 @@ Item {
         parent: QQC2.Overlay.overlay
         anchors.centerIn: parent
         modal: true
-        width: Math.min(Kirigami.Units.gridUnit * root.dialogUnits, QQC2.Overlay.overlay.width * 0.9)
+        width: Math.min(Kirigami.Units.gridUnit * root.dialogUnits, QQC2.Overlay.overlay.width * root.windowShare)
+        // Capped to the window; the content scrolls, the buttons stay (D-57).
+        height: Math.min(implicitHeight, QQC2.Overlay.overlay.height * root.windowShare)
         title: root.texts.t("project.title")
         standardButtons: QQC2.Dialog.Close
         rejectText: root.texts.t("project.close")
@@ -120,221 +153,241 @@ Item {
             tabs.currentIndex = 0
         }
 
-        ColumnLayout {
-            width: parent ? parent.width : implicitWidth
-            spacing: Kirigami.Units.largeSpacing
+        QQC2.ScrollView {
+            id: scroll
+            anchors.fill: parent
+            contentWidth: availableWidth
 
-            RowLayout {
-                Layout.fillWidth: true
+            ColumnLayout {
+                width: scroll.availableWidth
                 spacing: Kirigami.Units.largeSpacing
 
-                ColumnLayout {
-                    Layout.preferredWidth: tabs.implicitWidth
-                    Layout.minimumWidth: tabs.implicitWidth
-                    Layout.maximumWidth: tabs.implicitWidth
-                    Layout.alignment: Qt.AlignTop
-                    spacing: Kirigami.Units.smallSpacing
-
-                    KanteTabBar {
-                        id: tabs
-                        objectName: "tabs"
-                        Layout.fillWidth: true
-                        model: [
-                            root.texts.t("project.scenes"),
-                            root.texts.t("project.places"),
-                            root.texts.t("project.locations"),
-                            root.texts.t("project.characters")
-                        ]
-                        counts: [
-                            String(root.project.scenes.length),
-                            String(root.places.length),
-                            String(root.project.locations.length),
-                            String(root.project.characters.length)
-                        ]
-                        onActivated: index => {
-                            currentIndex = index
-                            root.adding = false
-                            root.assigning = false
-                        }
+                KanteTabBar {
+                    id: tabs
+                    objectName: "tabs"
+                    Layout.fillWidth: true
+                    model: [
+                        root.texts.t("project.scenes"),
+                        root.texts.t("project.places"),
+                        root.texts.t("project.locations"),
+                        root.texts.t("project.characters"),
+                        root.texts.t("project.settings")
+                    ]
+                    counts: [
+                        String(root.project.scenes.length),
+                        String(root.places.length),
+                        String(root.project.locations.length),
+                        String(root.project.characters.length),
+                        ""
+                    ]
+                    onActivated: index => {
+                        currentIndex = index
+                        root.adding = false
+                        root.assigning = false
                     }
+                }
 
-                    StackLayout {
-                        Layout.fillWidth: true
-                        // Grows when the names under the characters need more room.
-                        Layout.preferredHeight: Math.max(Kirigami.Units.gridUnit * 20,
-                            characterColumn.implicitHeight)
-                        currentIndex: tabs.currentIndex
+                // A list and its form.
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: tabs.currentIndex < root.settingsTab
+                    spacing: Kirigami.Units.largeSpacing
 
-                        ManageList {
-                            id: sceneList
-                            objectName: "sceneList"
-                            texts: root.texts
-                            kind: "scene"
-                            items: root.project.scenes
-                            onAddRequested: root.add(sceneList, sceneForm)
-                            onCurrentIdChanged: root.adding = false
-                        }
-                        ManageList {
-                            id: placeList
-                            objectName: "placeList"
-                            texts: root.texts
-                            kind: "place"
-                            items: root.places
-                            onCurrentIdChanged: root.adding = false
-                        }
-                        ManageList {
-                            id: locationList
-                            objectName: "locationList"
-                            texts: root.texts
-                            kind: "location"
-                            items: root.project.locations
-                            onAddRequested: root.add(locationList, locationForm)
-                            onCurrentIdChanged: root.adding = false
-                        }
-                        // The characters, and under them the names that are none (DB-50).
-                        ColumnLayout {
-                            id: characterColumn
-                            spacing: Kirigami.Units.largeSpacing
+                    ColumnLayout {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * root.listUnits
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * root.listUnits
+                        Layout.maximumWidth: Kirigami.Units.gridUnit * root.listUnits
+                        Layout.alignment: Qt.AlignTop
+
+                        StackLayout {
+                            Layout.fillWidth: true
+                            // Grows when the names under the characters need more room.
+                            Layout.preferredHeight: Math.max(Kirigami.Units.gridUnit * 20,
+                                characterColumn.implicitHeight)
+                            currentIndex: tabs.currentIndex
 
                             ManageList {
-                                id: characterList
-                                objectName: "characterList"
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
+                                id: sceneList
+                                objectName: "sceneList"
                                 texts: root.texts
-                                kind: "character"
-                                items: root.project.characters
-                                onAddRequested: root.add(characterList, characterForm)
+                                kind: "scene"
+                                items: root.project.scenes
+                                onAddRequested: root.add(sceneList, sceneForm)
                                 onCurrentIdChanged: root.adding = false
                             }
-                            NotFigures {
-                                objectName: "notFigures"
-                                Layout.fillWidth: true
+                            ManageList {
+                                id: placeList
+                                objectName: "placeList"
                                 texts: root.texts
-                                controller: root.controller
-                                names: root.project.not_figures || []
+                                kind: "place"
+                                items: root.places
+                                onCurrentIdChanged: root.adding = false
                             }
+                            ManageList {
+                                id: locationList
+                                objectName: "locationList"
+                                texts: root.texts
+                                kind: "location"
+                                items: root.project.locations
+                                onAddRequested: root.add(locationList, locationForm)
+                                onCurrentIdChanged: root.adding = false
+                            }
+                            // The characters, and under them the names that are none (DB-50).
+                            ColumnLayout {
+                                id: characterColumn
+                                spacing: Kirigami.Units.largeSpacing
+
+                                ManageList {
+                                    id: characterList
+                                    objectName: "characterList"
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    texts: root.texts
+                                    kind: "character"
+                                    items: root.project.characters
+                                    onAddRequested: root.add(characterList, characterForm)
+                                    onCurrentIdChanged: root.adding = false
+                                }
+                                NotFigures {
+                                    objectName: "notFigures"
+                                    Layout.fillWidth: true
+                                    texts: root.texts
+                                    controller: root.controller
+                                    names: root.project.not_figures || []
+                                }
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        spacing: Kirigami.Units.smallSpacing
+
+                        QQC2.Label {
+                            objectName: "pick"
+                            Layout.fillWidth: true
+                            visible: tabs.currentIndex < root.settingsTab
+                                && !root.adding && root.listOf(root.kinds[tabs.currentIndex]).current === null
+                            wrapMode: Text.Wrap
+                            color: KanteStyle.mutedTextColor
+                            text: root.texts.t("project.pick")
+                        }
+
+                        SceneEditor {
+                            id: sceneForm
+                            objectName: "sceneForm"
+                            Layout.fillWidth: true
+                            visible: tabs.currentIndex === 0 && (root.adding || sceneList.current !== null)
+                            texts: root.texts
+                            controller: root.controller
+                            locations: root.project.locations
+                            places: root.places
+                            item: root.adding ? null : sceneList.current
+                            onDone: root.finished(sceneList)
+                            onShowRequested: id => {
+                                if (root.controller.selectScene(id)) {
+                                    dialog.close()
+                                }
+                            }
+                        }
+                        PlaceEditor {
+                            id: placeForm
+                            objectName: "placeForm"
+                            Layout.fillWidth: true
+                            visible: tabs.currentIndex === 1 && placeList.current !== null
+                            texts: root.texts
+                            controller: root.controller
+                            locations: root.project.locations
+                            item: placeList.current
+                            onNewLocationRequested: name => root.newLocationFor(name, placeList.current.id)
+                            onDone: root.finished(placeList)
+                        }
+                        LocationEditor {
+                            id: locationForm
+                            objectName: "locationForm"
+                            Layout.fillWidth: true
+                            visible: tabs.currentIndex === 2 && (root.adding || locationList.current !== null)
+                            texts: root.texts
+                            controller: root.controller
+                            item: root.adding ? null : locationList.current
+                            onPlaceRequested: id => root.openAt("place", id)
+                            onDone: result => {
+                                root.finished(locationList)
+                                if (root.assigning) {
+                                    root.assignNew(result)
+                                }
+                            }
+                        }
+                        CharacterEditor {
+                            id: characterForm
+                            objectName: "characterForm"
+                            Layout.fillWidth: true
+                            visible: tabs.currentIndex === 3 && (root.adding || characterList.current !== null)
+                            texts: root.texts
+                            controller: root.controller
+                            characters: root.project.characters
+                            item: root.adding ? null : characterList.current
+                            onDone: root.finished(characterList)
                         }
                     }
                 }
 
+                // What is set once for the project (D-57).
                 ColumnLayout {
+                    objectName: "settings"
                     Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignTop
-                    spacing: Kirigami.Units.smallSpacing
+                    visible: tabs.currentIndex === root.settingsTab
+                    spacing: Kirigami.Units.largeSpacing
 
-                    QQC2.Label {
-                        objectName: "pick"
+                    // How new shots are numbered (LH-76): one scheme per project.
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        visible: !root.adding && root.listOf(root.kinds[tabs.currentIndex]).current === null
-                        wrapMode: Text.Wrap
-                        color: KanteStyle.mutedTextColor
-                        text: root.texts.t("project.pick")
-                    }
+                        spacing: Kirigami.Units.smallSpacing
 
-                    SceneEditor {
-                        id: sceneForm
-                        objectName: "sceneForm"
-                        Layout.fillWidth: true
-                        visible: tabs.currentIndex === 0 && (root.adding || sceneList.current !== null)
-                        texts: root.texts
-                        controller: root.controller
-                        locations: root.project.locations
-                        places: root.places
-                        item: root.adding ? null : sceneList.current
-                        onDone: root.finished(sceneList)
-                        onShowRequested: id => {
-                            if (root.controller.selectScene(id)) {
-                                dialog.close()
+                        KanteSectionLabel { text: root.texts.t("project.numbering") }
+                        KanteComboBox {
+                            id: numberingBox
+                            objectName: "numberingBox"
+                            Layout.fillWidth: true
+                            Accessible.name: root.texts.t("project.numbering")
+                            textRole: "text"
+                            valueRole: "value"
+                            model: root.numberings.map(n => ({ value: n, text: root.texts.t("numbering." + n) }))
+                            currentIndex: root.numberings.indexOf(root.project.numbering)
+                            onActivated: {
+                                if (!root.controller.setNumbering(String(currentValue))) {
+                                    currentIndex = root.numberings.indexOf(root.project.numbering)
+                                }
                             }
                         }
-                    }
-                    PlaceEditor {
-                        id: placeForm
-                        objectName: "placeForm"
-                        Layout.fillWidth: true
-                        visible: tabs.currentIndex === 1 && placeList.current !== null
-                        texts: root.texts
-                        controller: root.controller
-                        locations: root.project.locations
-                        item: placeList.current
-                        onDone: root.finished(placeList)
-                    }
-                    LocationEditor {
-                        id: locationForm
-                        objectName: "locationForm"
-                        Layout.fillWidth: true
-                        visible: tabs.currentIndex === 2 && (root.adding || locationList.current !== null)
-                        texts: root.texts
-                        controller: root.controller
-                        item: root.adding ? null : locationList.current
-                        onDone: result => {
-                            root.finished(locationList)
-                            if (root.assigning) {
-                                root.assignNew(result)
-                            }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            color: KanteStyle.mutedTextColor
+                            text: root.texts.t("project.numberingHint")
                         }
                     }
-                    CharacterEditor {
-                        id: characterForm
-                        objectName: "characterForm"
+
+                    // The points each shot picks its VFX needs from (LH-125).
+                    VfxPoints {
+                        objectName: "vfxPoints"
                         Layout.fillWidth: true
-                        visible: tabs.currentIndex === 3 && (root.adding || characterList.current !== null)
                         texts: root.texts
                         controller: root.controller
-                        characters: root.project.characters
-                        item: root.adding ? null : characterList.current
-                        onDone: root.finished(characterList)
+                        points: root.project.vfx || []
+                    }
+
+                    // How the screenplay is paged and numbered (DN-05, DB-31, DB-33).
+                    ScriptSetupForm {
+                        objectName: "scriptSetup"
+                        Layout.fillWidth: true
+                        texts: root.texts
+                        controller: root.controller
+                        script: root.project.script || root.noScript
+                        papers: (root.project.papers || []).filter(p => (root.project.script_papers || []).includes(p.id))
                     }
                 }
-            }
-
-            // How new shots are numbered (LH-76): one scheme per project.
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-
-                KanteSectionLabel { text: root.texts.t("project.numbering") }
-                KanteComboBox {
-                    id: numberingBox
-                    objectName: "numberingBox"
-                    Layout.fillWidth: true
-                    Accessible.name: root.texts.t("project.numbering")
-                    textRole: "text"
-                    valueRole: "value"
-                    model: root.numberings.map(n => ({ value: n, text: root.texts.t("numbering." + n) }))
-                    currentIndex: root.numberings.indexOf(root.project.numbering)
-                    onActivated: {
-                        if (!root.controller.setNumbering(String(currentValue))) {
-                            currentIndex = root.numberings.indexOf(root.project.numbering)
-                        }
-                    }
-                }
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: KanteStyle.mutedTextColor
-                    text: root.texts.t("project.numberingHint")
-                }
-            }
-
-            // The points each shot picks its VFX needs from (LH-125).
-            VfxPoints {
-                objectName: "vfxPoints"
-                Layout.fillWidth: true
-                texts: root.texts
-                controller: root.controller
-                points: root.project.vfx || []
-            }
-
-            // How the screenplay is paged and numbered (DN-05, DB-31, DB-33).
-            ScriptSetupForm {
-                objectName: "scriptSetup"
-                Layout.fillWidth: true
-                texts: root.texts
-                controller: root.controller
-                script: root.project.script || root.noScript
-                papers: (root.project.papers || []).filter(p => (root.project.script_papers || []).includes(p.id))
             }
         }
     }

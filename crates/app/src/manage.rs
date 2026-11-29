@@ -36,11 +36,13 @@ const HOME_SHORT: &str = "~";
 /// `[{ kind, key, title, ask, answers: [{ number, text }] }]`, `kind` being `scene` (`key` the
 /// entry id), `figure` (`key` the cue name) or `place` (`key` the place name), answered by
 /// `answerQuestion(kind, key, index)` with the position in `answers`. `vfx` is the checklist
-/// of the project, `[{ id, name }]`, each name as it reads in `language` (LH-125).
+/// of the project, `[{ id, name }]`, each name as it reads in `language` (LH-125). Each
+/// location lists its `places: [{ id, name }]` (D-57).
 pub fn project_json(session: &Session, language: Language) -> String {
     let mut value = serde_json::to_value(session.overview()).unwrap_or_default();
     value["questions"] = question_rows(session, language);
     value["vfx"] = vfx_rows(session, language);
+    name_places(&mut value);
 
     // Without a chosen language the layout uses the window's: the form shows that one and
     // saves it only when something changes.
@@ -49,6 +51,21 @@ pub fn project_json(session: &Session, language: Language) -> String {
     }
 
     value.to_string()
+}
+
+/// Gives each location its scripted locations: `places: [{ id, name }]` (D-57).
+fn name_places(value: &mut Value) {
+    let places = value["places"].as_array().cloned().unwrap_or_default();
+    let Some(locations) = value["locations"].as_array_mut() else {
+        return;
+    };
+
+    for location in locations {
+        let here = places.iter().filter(|p| p["location"] == location["id"]);
+        location["places"] = here
+            .map(|p| json!({ "id": p["id"], "name": p["name"] }))
+            .collect();
+    }
 }
 
 /// The question kinds of `questions`: written by `question_rows`, read back by `question_key`.
@@ -766,5 +783,19 @@ mod tests {
         assert_eq!(value["characters"][0]["group"], 12);
         assert_eq!(value["characters"][0]["size"], Value::Null);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_location_names_its_scripted_locations() {
+        let place = |id, location| json!({ "id": id, "name": id, "location": location });
+        let mut value = json!({
+            "locations": [{ "id": "hof" }, { "id": "saal" }],
+            "places": [place("burg", "hof"), place("hof", "hof"), place("loses", "")]
+        });
+
+        name_places(&mut value);
+        let named = json!([{ "id": "burg", "name": "burg" }, { "id": "hof", "name": "hof" }]);
+        assert_eq!(value["locations"][0]["places"], named);
+        assert_eq!(value["locations"][1]["places"], json!([]));
     }
 }

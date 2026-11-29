@@ -216,9 +216,9 @@ TestCase {
         compare(fake.calls, [["removeNotFigure", "ALLE"]])
     }
 
-    // Many names and the question open: the section grows the dialog, its field stays above
-    // the numbering below (seen offscreen: the field lay over "Shotnummern").
-    function test_many_names_do_not_overlap_the_numbering() {
+    // Many names and the question open: the section grows the dialog, its field stays below
+    // the list's "Neu…" button above it (seen offscreen: the field lay over "Shotnummern").
+    function test_many_names_do_not_overlap_the_list() {
         const project = JSON.parse(fake.projectJson)
         const many = project.not_figures.concat(["ERZÄHLER", "CHOR", "MENGE", "RADIO", "FERNSEHER",
             "LAUTSPRECHER", "TELEFON", "KIND 1", "KIND 2", "GAST", "BOTE", "WACHE"])
@@ -230,9 +230,9 @@ TestCase {
         wait(0)
 
         const field = findChild(section, "notFigureField")
-        const box = findChild(pd, "numberingBox")
-        const fieldBottom = field.mapToItem(null, 0, field.height).y
-        const boxTop = box.mapToItem(null, 0, 0).y
-        verify(fieldBottom < boxTop, "field ends at " + fieldBottom + ", numbering starts at " + boxTop)
+        const add = findChild(findChild(pd, "characterList"), "add")
+        const addBottom = add.mapToItem(null, 0, add.height).y
+        const fieldTop = field.mapToItem(null, 0, 0).y
+        verify(fieldTop > addBottom, "field starts at " + fieldTop + ", the list's button ends at " + addBottom)
     }
 }
