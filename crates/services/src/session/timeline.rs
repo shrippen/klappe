@@ -15,20 +15,33 @@ const CAMERA_LABELS: [&str; 4] = ["yellow", "green", "cyan", "orange"];
 /// Colour of the lights' tracks.
 const LIGHT_LABEL: &str = "orange";
 
+/// Colour of the cut track.
+const CUT_LABEL: &str = "yellow";
+
 /// Which track an element of the plan belongs to: a figure, its marks and the bends of its
 /// way to the figure's, likewise a camera's and a light's (a grip too); `None` for the rest.
+/// One line per source, with no wildcard: a new source does not compile until it is placed here.
 pub fn track_of(source: &Source) -> Option<(TrackKind, &str)> {
     match source {
         Source::Figure(id) | Source::Mark { character: id, .. } => Some((TrackKind::Figure, id)),
         Source::FigureVia { character, .. } => Some((TrackKind::Figure, character)),
         Source::Camera(id) | Source::CameraVia { camera: id, .. } => Some((TrackKind::Camera, id)),
         Source::Light(id) | Source::LightGrip { light: id, .. } => Some((TrackKind::Light, id)),
-        _ => None,
+        Source::Object(_)
+        | Source::ObjectMark { .. }
+        | Source::Wall(_)
+        | Source::Opening { .. }
+        | Source::OpeningEdge { .. }
+        | Source::ObjectGrip { .. }
+        | Source::Note(_)
+        | Source::NoteWidth(_)
+        | Source::Image(_)
+        | Source::ImageSize(_)
+        | Source::Drawing(_)
+        | Source::DrawingPoint { .. }
+        | Source::DrawingEdge { .. } => None,
     }
 }
-
-/// Colour of the cut track.
-const CUT_LABEL: &str = "yellow";
 
 impl Session {
     /// The timeline: cut order first, then figures, cameras and lights.
