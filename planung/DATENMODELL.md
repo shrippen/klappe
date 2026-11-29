@@ -193,8 +193,9 @@ kann auf ein Element zeigen; im Breakdown einer Szene erscheint es dann als **Vo
 - **Figuren (DB-50):** Die Figurenzeilen des Buchs sind die Quelle der Namen. Ein unbekannter
   Name wird ohne Frage eine neue Figur, wenn er nicht zu verwechseln ist (Grundsatz 6); sonst
   (eine Figur, die das Buch nicht mehr nennt, ein ähnlicher Name) wird er zum Anlegen oder
-  Zuordnen vorgelegt. Zuordnungen werden als Aliasnamen der Figur gemerkt; „ALLE“ und „STIMME“
-  werden als keine Figur gemerkt, auch wenn man eine still angelegte Figur dieses Namens entfernt. Umbenennen in Klappe
+  Zuordnen vorgelegt. Zuordnungen werden als Aliasnamen der Figur gemerkt. Wird eine Figur entfernt,
+  deren Name das Buch noch nennt (etwa eine still angelegte „ALLE“), wird der Name als keine Figur
+  gemerkt. Umbenennen in Klappe
   (DB-04) behält die Id; fremdes Umbenennen ergibt einen Fall zum Vorlegen.
 - **Spielorte und Drehorte (DB-51):** Der Ort im Kopf (aus dem Buch oder in Klappe angelegt) ist ein Spielort.
   Ein Spielort hat eine stabile Id; der Ort im Kopf wird über Name und Varianten zugeordnet.
