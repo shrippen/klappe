@@ -69,7 +69,7 @@ Item {
         dialog.open()
         tabs.currentIndex = kinds.indexOf("location")
         add(locationList, locationForm)
-        locationForm.preset(name)
+        locationForm.preset(name, controller.newVenue(place))
         assigning = true
         assignPlace = place
     }

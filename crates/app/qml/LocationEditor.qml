@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
 
-// Adds a location or changes its name, size, room height and place on Earth (LH-02, LH-90,
-// LH-52, D-08). The set drawn there stays.
+// Adds a location or changes its name, size, venue (room or open air, D-58), room height
+// (rooms only) and place on Earth (LH-02, LH-90, LH-52, D-08). The set drawn there stays.
 EditorPane {
     id: form
 
@@ -29,14 +29,21 @@ EditorPane {
         widthField.text = texts.num(item ? item.width : defaultWidth, 2)
         depthField.text = texts.num(item ? item.depth : defaultDepth, 2)
         heightField.text = texts.num(item ? item.height : defaultHeight, 2)
+        venueBox.currentIndex = item && item.venue === "outdoor" ? 1 : 0
         latitudeField.text = item && item.latitude != null ? texts.exact(item.latitude) : ""
         longitudeField.text = item && item.longitude != null ? texts.exact(item.longitude) : ""
         northField.text = item && item.latitude != null ? texts.exact(item.north) : ""
     }
 
-    // A new location starts with this name (the empty state of a scene without a location, D-21).
-    function preset(name) {
+    // A new location starts with this name and venue (the empty state of a scene without a
+    // location, D-21).
+    function preset(name, venue) {
         nameField.text = name
+        venueBox.currentIndex = venue === "outdoor" ? 1 : 0
+    }
+
+    function venueText() {
+        return venueBox.currentIndex === 1 ? "outdoor" : "indoor"
     }
 
     // The place as the controller takes it: latitude, longitude and north as typed.
@@ -48,9 +55,9 @@ EditorPane {
 
     submit: function () {
         if (!item) {
-            return controller.addLocation(nameField.text, widthField.text, depthField.text, heightField.text, site())
+            return controller.addLocation(nameField.text, venueText(), widthField.text, depthField.text, heightField.text, site())
         }
-        return controller.editLocation(item.id, nameField.text, widthField.text, depthField.text, heightField.text, site())
+        return controller.editLocation(item.id, nameField.text, venueText(), widthField.text, depthField.text, heightField.text, site())
     }
     remove: function () { return controller.removeLocation(item.id) }
 
@@ -85,10 +92,20 @@ EditorPane {
             }
         }
     }
-    KanteSectionLabel { text: form.texts.t("location.height") }
+    KanteSectionLabel { text: form.texts.t("location.venue") }
+    KanteSegmented {
+        id: venueBox
+        objectName: "venueBox"
+        model: [form.texts.t("location.indoor"), form.texts.t("location.outdoor")]
+    }
+    KanteSectionLabel {
+        visible: venueBox.currentIndex === 0
+        text: form.texts.t("location.height")
+    }
     KanteTextField {
         id: heightField
         objectName: "roomHeightField"
+        visible: venueBox.currentIndex === 0
         Layout.fillWidth: true
         inputMethodHints: Qt.ImhFormattedNumbersOnly
     }

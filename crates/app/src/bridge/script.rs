@@ -7,7 +7,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
     read_site, read_sun_time, Field, FigureColor, NameEdit, ProjectEdit, ServiceError, Site,
-    SunTime,
+    SunTime, Venue,
 };
 
 impl qobject::Controller {
@@ -50,6 +50,7 @@ impl qobject::Controller {
     pub(super) fn add_location(
         mut self: Pin<&mut Self>,
         name: &QString,
+        venue: &QString,
         width: &QString,
         depth: &QString,
         height: &QString,
@@ -62,10 +63,15 @@ impl qobject::Controller {
             Ok(input) => input,
             Err(e) => return self.made(Some(Err(e))),
         };
-        let result = self
-            .as_mut()
-            .session()
-            .map(|s| s.add_location(&name.to_string(), (width_m, depth_m), wall_height_m, site));
+        let result = self.as_mut().session().map(|s| {
+            s.add_location(
+                &name.to_string(),
+                venue_of(venue),
+                (width_m, depth_m),
+                wall_height_m,
+                site,
+            )
+        });
 
         self.made(result)
     }
@@ -74,6 +80,7 @@ impl qobject::Controller {
         self: Pin<&mut Self>,
         id: &QString,
         name: &QString,
+        venue: &QString,
         width: &QString,
         depth: &QString,
         height: &QString,
@@ -83,6 +90,7 @@ impl qobject::Controller {
             Ok(ProjectEdit::EditLocation {
                 id: id.to_string(),
                 name: name.to_string(),
+                venue: venue_of(venue),
                 width_m,
                 depth_m,
                 wall_height_m,
@@ -94,6 +102,19 @@ impl qobject::Controller {
 
     pub(super) fn remove_location(self: Pin<&mut Self>, id: &QString) -> bool {
         self.commit_project(Ok(ProjectEdit::RemoveLocation { id: id.to_string() }))
+    }
+
+    pub(super) fn new_venue(&self, place: &QString) -> QString {
+        let venue = self
+            .rust()
+            .session
+            .as_ref()
+            .map_or(Venue::Indoor, |s| s.new_venue(&place.to_string()));
+
+        QString::from(match venue {
+            Venue::Indoor => "indoor",
+            Venue::Outdoor => "outdoor",
+        })
     }
 
     pub(super) fn remove_location_ask(&self, id: &QString) -> QString {
@@ -206,6 +227,14 @@ pub(super) fn aliases_of(json: &QString) -> Result<Vec<String>, ServiceError> {
 }
 
 /// Latitude, longitude and north typed in the location form.
+/// The venue the form sends: `outdoor`, else a room.
+fn venue_of(venue: &QString) -> Venue {
+    match venue.to_string().as_str() {
+        "outdoor" => Venue::Outdoor,
+        _ => Venue::Indoor,
+    }
+}
+
 fn site_of(site: &QString) -> Result<Option<Site>, ServiceError> {
     let [latitude, longitude, north] = texts3(site, Field::Latitude)?;
 
