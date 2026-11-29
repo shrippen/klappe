@@ -142,14 +142,14 @@ TestCase {
         compare(header.commandPalette.commands.find(c => c.id === "view.through").text, "Durch Kamera sehen")
     }
 
-    // A plan change ends the look without a 3D command: the entry follows `pictureRevision`.
+    // A plan change ends the look without a 3D command: the entry follows `sessionRevision`.
     function test_the_entry_unchecks_when_the_plan_changes() {
         const header = make()
         keyClick(Qt.Key_J)
         pick(header, "viewMenu", "through")
         verify(entry(header, "viewMenu", "through").checked)
         fake.state.look = ""
-        fake.pictureRevision++
+        fake.sessionRevision++
         verify(!entry(header, "viewMenu", "through").checked)
     }
 

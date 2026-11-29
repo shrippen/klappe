@@ -17,7 +17,7 @@ TestCase {
     QtObject {
         id: fake
         property string planJson: "{}"
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property string selectedKey: ""
         // Like the bridge's `describe`: reading it tells QML of no change.
         property var lamp: ({ temp: 5600, power: 200 })
@@ -43,9 +43,9 @@ TestCase {
             if (field === "temp" || field === "power") {
                 lamp[field] = Number(value)
             }
-            // Like the bridge: every edit gives a new picture revision. The plan changes only
+            // Like the bridge: every edit gives a new session revision. The plan changes only
             // with what it draws; the colour and the power it does not draw.
-            pictureRevision++
+            sessionRevision++
             if (field !== "temp" && field !== "power") {
                 planJson = JSON.stringify({ edits: sets.length })
             }
@@ -67,7 +67,7 @@ TestCase {
     function init() {
         fake.selectedKey = ""
         fake.planJson = "{}"
-        fake.pictureRevision = 0
+        fake.sessionRevision = 0
         fake.lamp = { temp: 5600, power: 200 }
         fake.sets = []
         fake.fieldOk = true

@@ -37,10 +37,10 @@ ColumnLayout {
     readonly property var rigs: choices.rig
     readonly property var curves: choices.curve
     readonly property var info: {
-        // Every edit raises the picture revision; the plan may not change (a drag ends as
+        // Every edit raises the session revision; the plan may not change (a drag ends as
         // previewed), and the key alone would not tell the new values. The plan too: playing
         // during a drag moves the playhead, and with it the mark shown, without an edit.
-        card.controller.pictureRevision
+        card.controller.sessionRevision
         card.controller.planJson
         card.controller.selectedKey
         const d = JSON.parse(card.controller.markInfo())
@@ -56,7 +56,7 @@ ColumnLayout {
     /// The head when the mark is the card's only section: a figure's mark as "Ilva · Mark 2 · 8,0 s",
     /// a figure at the playhead by its name, any other mark just "Mark".
     readonly property string title: {
-        card.controller.pictureRevision
+        card.controller.sessionRevision
         const key = card.controller.selectedKey
         const d = key ? JSON.parse(card.controller.describe(key)) : ({})
         if (d.kind === "mark") {

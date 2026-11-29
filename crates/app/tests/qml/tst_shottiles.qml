@@ -15,7 +15,7 @@ TestCase {
 
     QtObject {
         id: fake
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property int editRevision: 0
         property var requests: []
         property var times: []
@@ -50,7 +50,7 @@ TestCase {
     function make(shots) {
         fake.requests = []
         fake.times = []
-        fake.pictureRevision = 0
+        fake.sessionRevision = 0
         fake.editRevision = 0
         const tiles = createTemporaryObject(tilesComponent, tc, { shots: shots })
         verify(tiles)
@@ -118,7 +118,7 @@ TestCase {
         tryVerify(() => fake.requests.length === 2)
 
         tiles.selectedId = "s2"
-        fake.pictureRevision++
+        fake.sessionRevision++
         wait(400)
 
         compare(fake.requests.length, 2)

@@ -21,10 +21,10 @@ ColumnLayout {
     /// The button for "More"; the selection card has one for all its sections.
     property bool showMore: true
 
-    // Every edit raises the picture revision; the plan may not change (a drag ends as
+    // Every edit raises the session revision; the plan may not change (a drag ends as
     // previewed), and the key alone would not tell the new values.
     readonly property var info: {
-        card.controller.pictureRevision
+        card.controller.sessionRevision
         const key = card.controller.selectedKey
         if (!key || key.indexOf("camera:") !== 0) {
             return null

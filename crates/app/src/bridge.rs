@@ -25,8 +25,9 @@ pub mod qobject {
         #[qproperty(QString, title)]
         /// `{ width, depth, shapes }` for KanteShapeCanvas.
         #[qproperty(QString, plan_json, cxx_name = "planJson")]
-        /// Counts refreshes: the camera's picture is made again when it changes.
-        #[qproperty(i32, picture_revision, cxx_name = "pictureRevision")]
+        /// Counts every refresh from the session (edit, selection, playhead): what is read from the
+        /// session, such as the camera's picture, is made again when it changes.
+        #[qproperty(i32, session_revision, cxx_name = "sessionRevision")]
         /// Names the state of the project: changes with every edit, undo and redo, not with a
         /// selection or the playhead; what is drawn from the plan is made again when it does.
         #[qproperty(i32, edit_revision, cxx_name = "editRevision")]

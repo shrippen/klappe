@@ -10,7 +10,7 @@ Item {
     id: view
 
     required property var texts
-    // `cameraImage(widthPx, paletteJson)`, `cameraFrame()` and `pictureRevision`: the picture
+    // `cameraImage(widthPx, paletteJson)`, `cameraFrame()` and `sessionRevision`: the picture
     // is made again when the revision, the size or the theme changes.
     property var controller: null
     // The element that shows the image (`show(image)`); a Rust type the tests do not have.
@@ -55,7 +55,7 @@ Item {
 
     Connections {
         target: view.canPaint ? view.controller : null
-        function onPictureRevisionChanged() {
+        function onSessionRevisionChanged() {
             view.refresh()
         }
     }

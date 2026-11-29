@@ -14,7 +14,7 @@ TestCase {
     QtObject {
         id: fake
         property string planJson: "{}"
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property string selectedKey: ""
         // Like the bridge's `describe`: reading it tells QML of no change.
         property var look: ({ color: "green" })
@@ -50,7 +50,7 @@ TestCase {
         fake.selectedKey = ""
         fake.styles = []
         fake.look = { color: "green" }
-        fake.pictureRevision = 0
+        fake.sessionRevision = 0
     }
 
     function shown(key) {
@@ -82,13 +82,13 @@ TestCase {
     }
 
     // A drag shows its preview through the plan, and the edit at its end gives the same plan:
-    // the card reads the drawing again on the picture revision, which every edit raises.
+    // the card reads the drawing again on the session revision, which every edit raises.
     function test_the_card_follows_an_edit_that_leaves_the_plan_as_previewed() {
         const card = shown("drawing:d1")
         fake.planJson = JSON.stringify({ preview: 1 })
 
         fake.look.color = "blue"
-        fake.pictureRevision++
+        fake.sessionRevision++
 
         compare(findChild(card, "drawingColor").currentIndex, 5)
     }

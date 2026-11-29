@@ -16,7 +16,7 @@ TestCase {
     QtObject {
         id: fake
         property string planJson: ""
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property string selectedKey: ""
         property string tracksJson: JSON.stringify([
             { kind: "figure", id: "elisabeth", name: "Elisabeth" },
@@ -113,7 +113,7 @@ TestCase {
 
     function init() {
         fake.info = {}
-        fake.pictureRevision = 0
+        fake.sessionRevision = 0
         fake.selectedKey = ""
         fake.poses = []
         fake.holds = []
@@ -183,14 +183,14 @@ TestCase {
     }
 
     // A drag shows its preview through the plan, and the edit at its end gives the same plan:
-    // the card reads the mark again on the picture revision, which every edit raises. `info`
+    // the card reads the mark again on the session revision, which every edit raises. `info`
     // is changed in place, which tells QML of no change, like the bridge's `markInfo`.
     function test_the_card_follows_an_edit_that_leaves_the_mark_as_previewed() {
         const card = createTemporaryObject(cardComponent, tc)
         figureMark()
 
         fake.info.hold = 4
-        fake.pictureRevision++
+        fake.sessionRevision++
 
         compare(findChild(card, "holdField").text, "4")
     }

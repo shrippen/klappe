@@ -472,8 +472,8 @@ impl qobject::Controller {
         self.as_mut().set_view_free(v.view_free);
 
         // The picture follows anything the session did.
-        let revision = self.picture_revision().wrapping_add(1);
-        self.as_mut().set_picture_revision(revision);
+        let revision = self.session_revision().wrapping_add(1);
+        self.as_mut().set_session_revision(revision);
     }
 
     /// Shows `text` in the header until the project changes.

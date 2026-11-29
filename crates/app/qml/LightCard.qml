@@ -16,10 +16,10 @@ ColumnLayout {
     required property var texts
     required property var controller
 
-    // The picture revision rises with every edit; the plan does not draw colour and power,
+    // The session revision rises with every edit; the plan does not draw colour and power,
     // and the key alone would not tell the new values.
     readonly property var info: {
-        card.controller.pictureRevision
+        card.controller.sessionRevision
         const key = card.controller.selectedKey
         if (!key || key.indexOf("light:") !== 0) {
             return null
@@ -43,7 +43,7 @@ ColumnLayout {
     onInfoChanged: card.fill()
     Component.onCompleted: card.fill()
 
-    // Whether an apply is running: each of its edits raises the picture revision, and `fill()`
+    // Whether an apply is running: each of its edits raises the session revision, and `fill()`
     // waits for the end.
     property bool applying: false
 

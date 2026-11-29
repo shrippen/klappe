@@ -37,7 +37,7 @@ Item {
     // can end the look through a camera without a 3D command.
     readonly property string look: {
         free.controller.freeRevision
-        free.controller.pictureRevision
+        free.controller.sessionRevision
         free.controller.viewFree
         return typeof free.controller.freeLook === "function" ? free.controller.freeLook("") : ""
     }

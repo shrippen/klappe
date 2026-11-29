@@ -17,9 +17,9 @@ ColumnLayout {
     readonly property var dashes: choices.dash
     readonly property var fills: choices.fill
     readonly property var info: {
-        // Every edit raises the picture revision; the plan may not change (a drag ends as
+        // Every edit raises the session revision; the plan may not change (a drag ends as
         // previewed), and the key alone would not tell the new style.
-        card.controller.pictureRevision
+        card.controller.sessionRevision
         const key = card.controller.selectedKey
         if (!key || key.indexOf("drawing:") !== 0) {
             return null

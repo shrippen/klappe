@@ -17,7 +17,7 @@ Item {
     required property var texts
     // `freeSize(w, h)`, `freeImage(scale, paletteJson)`, `freeFrame()`, `turnView`, `panView`,
     // `zoomView`, `stepView`, `freePlace`, `freeDrag`, `cancelDrag` and the revisions
-    // `pictureRevision`, `freeRevision`, `selectedKey` and `selectedCount`: the picture is made again when one of them, the size or the theme
+    // `sessionRevision`, `freeRevision`, `selectedKey` and `selectedCount`: the picture is made again when one of them, the size or the theme
     // changes.
     property var controller: null
     // The element that shows the image (`show(image)`); a Rust type the tests do not have.
@@ -92,7 +92,7 @@ Item {
     onInteractingChanged: refresh()
     Connections {
         target: view.canPaint ? view.controller : null
-        function onPictureRevisionChanged() { view.refresh() }
+        function onSessionRevisionChanged() { view.refresh() }
         function onFreeRevisionChanged() { view.refresh() }
         // The outline of the selection is part of the picture.
         function onSelectedKeyChanged() { view.refresh() }
