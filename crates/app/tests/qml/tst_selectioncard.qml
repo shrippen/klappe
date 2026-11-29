@@ -26,6 +26,8 @@ TestCase {
         property var sizes: []
         property var lightSets: []
         property var heights: []
+        property var asked: []
+        property int sessionRevision: 0
 
         function place() {}
         function clearSelection() { selectedKey = ""; selectedCount = 0 }
@@ -43,6 +45,7 @@ TestCase {
             return true
         }
         function describe(key) {
+            asked.push(key)
             if (key === "light:l1") {
                 return JSON.stringify({ kind: "light", label: "Leuchtfeuer", type: "fresnel", facing: 0, beam: 20,
                                         temp: 3200, power: 650, gives_light: true, tunable: false })
@@ -94,6 +97,7 @@ TestCase {
         fake.sizes = []
         fake.lightSets = []
         fake.heights = []
+        fake.asked = []
     }
 
     function drawn(tool, width) {
@@ -609,5 +613,30 @@ TestCase {
             height: 20
             Keys.onEscapePressed: escapes++
         }
+    }
+
+    // The card asks the bridge once per change: on opening, on a revision, on another kind, never
+    // without a selection.
+    function test_the_card_describes_once_per_change() {
+        const area = drawn("select", wide)
+        const card = findChild(area, "selectionCard")
+        wait(100)
+        compare(fake.asked.length, 0)
+
+        fake.selectedKey = "object:o1"
+        settled(card)
+        compare(fake.asked.length, 1)
+
+        fake.sessionRevision++
+        wait(100)
+        compare(fake.asked.length, 2)
+
+        fake.selectedKey = "light:l1"
+        settled(card)
+        compare(fake.asked.length, 3)
+
+        fake.selectedKey = ""
+        wait(100)
+        compare(fake.asked.length, 3)
     }
 }
