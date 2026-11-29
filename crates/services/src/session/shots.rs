@@ -12,6 +12,7 @@ use crate::edit::{self, ShotField};
 use crate::error::ServiceError;
 use crate::field::Field;
 use crate::shot_edit;
+use crate::vfx;
 use crate::views::{SetupOption, ShotFigure, ShotRow, FALLBACK_ASPECT};
 
 /// The file name of a shot's still starts with this, then the shot's id.
@@ -58,6 +59,10 @@ impl Session {
             return Vec::new();
         };
         let jumps = axis_jumps(plan);
+        let known: Vec<String> = vfx::points(&self.project)
+            .into_iter()
+            .map(|p| p.id)
+            .collect();
 
         ordered_shots(plan, order)
             .into_iter()
@@ -65,6 +70,14 @@ impl Session {
                 let camera = plan.camera(&shot.camera);
                 let jump = jumps.iter().find(|j| j.shot == shot.id);
                 let lens = camera.map(|c| shot_lens(c, shot));
+                // What the list lacks has no effect (FORMAT.md).
+                let needs: Vec<String> = shot
+                    .vfx
+                    .needs
+                    .iter()
+                    .filter(|n| known.contains(n))
+                    .cloned()
+                    .collect();
                 ShotRow {
                     id: shot.id.clone(),
                     number: shot.number.clone(),
@@ -97,8 +110,14 @@ impl Session {
                     crew: shot.crew.clone(),
                     note: shot.note.clone(),
                     vfx_effect: shot.vfx.effect.clone(),
-                    vfx_needs: shot.vfx.needs.clone(),
-                    vfx_done: shot.vfx.done.clone(),
+                    vfx_needs: needs.clone(),
+                    vfx_done: shot
+                        .vfx
+                        .done
+                        .iter()
+                        .filter(|d| needs.contains(d))
+                        .cloned()
+                        .collect(),
                     axis_jump: jump.is_some(),
                     axis_against: jump.map(|j| against_numbers(plan, j)).unwrap_or_default(),
                     rig: camera

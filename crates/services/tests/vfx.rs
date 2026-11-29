@@ -5,14 +5,9 @@
 mod session_common;
 
 use klappe_services::{
-    error_text, BreakdownEdit, Language, OnOutside, ProjectEdit, ServiceError, Session, ShotField,
-    Ticked, VfxPoint,
+    error_text, Language, OnOutside, ServiceError, Session, ShotField, Ticked, VfxPoint,
 };
 use session_common::{copy, open};
-
-fn vfx(edit: BreakdownEdit) -> ProjectEdit {
-    ProjectEdit::Breakdown(edit)
-}
 
 fn first_shot(s: &Session) -> String {
     s.shots()[0].id.clone()
@@ -23,8 +18,7 @@ fn ids(s: &Session) -> Vec<String> {
 }
 
 fn add(s: &mut Session, name: &str) {
-    s.edit_project(vfx(BreakdownEdit::AddVfxPoint { name: name.into() }))
-        .unwrap();
+    s.add_vfx_point(name).unwrap();
 }
 
 fn row(s: &Session, id: &str) -> (String, Vec<String>, Vec<String>) {
@@ -220,9 +214,7 @@ fn a_new_point_gets_an_id_no_point_has() {
 fn a_point_needs_a_name() {
     let mut s = open();
 
-    let err = s
-        .edit_project(vfx(BreakdownEdit::AddVfxPoint { name: "  ".into() }))
-        .unwrap_err();
+    let err = s.add_vfx_point("  ").unwrap_err();
 
     assert!(matches!(err, ServiceError::BadValue { .. }));
     assert_eq!(s.project().vfx, None);
@@ -234,11 +226,7 @@ fn renaming_keeps_the_id_and_the_shots() {
     let shot = first_shot(&s);
     s.set_vfx_need(&shot, "hdri", Ticked::On).unwrap();
 
-    s.edit_project(vfx(BreakdownEdit::EditVfxPoint {
-        id: "hdri".into(),
-        name: "Himmelskugel".into(),
-    }))
-    .unwrap();
+    s.rename_vfx_point("hdri", "Himmelskugel").unwrap();
 
     let point = s.vfx_points().into_iter().find(|p| p.id == "hdri").unwrap();
     assert_eq!(point.name.as_deref(), Some("Himmelskugel"));
@@ -259,11 +247,8 @@ fn renaming_keeps_the_id_and_the_shots() {
 fn an_unknown_point_cannot_be_renamed_or_removed() {
     let mut s = open();
 
-    let rename = s.edit_project(vfx(BreakdownEdit::EditVfxPoint {
-        id: "x".into(),
-        name: "Y".into(),
-    }));
-    let remove = s.edit_project(vfx(BreakdownEdit::RemoveVfxPoint { id: "x".into() }));
+    let rename = s.rename_vfx_point("x", "Y");
+    let remove = s.remove_vfx_point("x");
 
     assert!(matches!(rename.unwrap_err(), ServiceError::NoVfxPoint(_)));
     assert!(matches!(remove.unwrap_err(), ServiceError::NoVfxPoint(_)));
@@ -276,9 +261,7 @@ fn a_point_a_shot_needs_cannot_go() {
     let shot = first_shot(&s);
     s.set_vfx_need(&shot, "hdri", Ticked::On).unwrap();
 
-    let err = s
-        .edit_project(vfx(BreakdownEdit::RemoveVfxPoint { id: "hdri".into() }))
-        .unwrap_err();
+    let err = s.remove_vfx_point("hdri").unwrap_err();
 
     assert!(matches!(&err, ServiceError::VfxPointInUse { id, shots: 1 } if id == "hdri"));
     assert!(error_text(Language::English, &err).contains('1'));
@@ -290,8 +273,7 @@ fn a_point_a_shot_needs_cannot_go() {
 fn a_free_point_goes_and_comes_back_with_undo() {
     let mut s = open();
 
-    s.edit_project(vfx(BreakdownEdit::RemoveVfxPoint { id: "hdri".into() }))
-        .unwrap();
+    s.remove_vfx_point("hdri").unwrap();
 
     assert_eq!(ids(&s).len(), 9);
     assert!(!ids(&s).contains(&"hdri".to_owned()));
@@ -311,8 +293,7 @@ fn a_point_goes_when_the_need_is_taken_back() {
     s.set_vfx_need(&shot, "hdri", Ticked::On).unwrap();
     s.set_vfx_need(&shot, "hdri", Ticked::Off).unwrap();
 
-    s.edit_project(vfx(BreakdownEdit::RemoveVfxPoint { id: "hdri".into() }))
-        .unwrap();
+    s.remove_vfx_point("hdri").unwrap();
 
     assert_eq!(ids(&s).len(), 9);
 }
@@ -323,8 +304,7 @@ fn the_list_and_the_needs_survive_a_save() {
     let mut s = Session::open(&dir).unwrap();
     let shot = first_shot(&s);
     add(&mut s, "Drohnenflug");
-    s.edit_project(vfx(BreakdownEdit::RemoveVfxPoint { id: "balls".into() }))
-        .unwrap();
+    s.remove_vfx_point("balls").unwrap();
     s.set_vfx_need(&shot, "drohnenflug", Ticked::On).unwrap();
     s.set_vfx_done(&shot, "drohnenflug", Ticked::On).unwrap();
     s.edit_shot(&shot, ShotField::VfxEffect, "Drache").unwrap();
@@ -354,4 +334,132 @@ fn a_session_that_never_touched_vfx_saves_no_vfx() {
     let header = std::fs::read_to_string(dir.join("projekt.toml")).unwrap();
 
     assert!(!header.contains("vfx"), "{header}");
+}
+
+/// A git merge: one branch removed `hdri` from the list, the other made a shot need it.
+fn merged_without_hdri(name: &str) -> (std::path::PathBuf, String) {
+    let dir = copy(name);
+    let mut s = Session::open(&dir).unwrap();
+    let shot = first_shot(&s);
+    s.set_vfx_need(&shot, "screen", Ticked::On).unwrap();
+    s.set_vfx_need(&shot, "hdri", Ticked::On).unwrap();
+    s.set_vfx_done(&shot, "hdri", Ticked::On).unwrap();
+    s.save(OnOutside::Overwrite).unwrap();
+
+    let header = dir.join("projekt.toml");
+    let mut text = std::fs::read_to_string(&header).unwrap();
+    text.push_str("\n[[vfx]]\nid = \"screen\"\n\n[[vfx]]\nid = \"clean-plate\"\n");
+    std::fs::write(&header, text).unwrap();
+
+    (dir, shot)
+}
+
+#[test]
+fn a_need_the_list_lacks_loads_and_has_no_effect() {
+    let (dir, shot) = merged_without_hdri("vfx-dangling");
+
+    let s = Session::open(&dir).unwrap();
+
+    assert_eq!(
+        row(&s, &shot),
+        (String::new(), vec!["screen".into()], vec![])
+    );
+}
+
+/// A done point the shot does not need has no effect either.
+#[test]
+fn a_done_without_a_need_has_no_effect() {
+    let dir = copy("vfx-done-alone");
+    let mut s = Session::open(&dir).unwrap();
+    let shot = first_shot(&s);
+    s.set_vfx_need(&shot, "screen", Ticked::On).unwrap();
+    s.set_vfx_done(&shot, "screen", Ticked::On).unwrap();
+    s.save(OnOutside::Overwrite).unwrap();
+    let scene = std::fs::read_dir(dir.join("szenen"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| std::fs::read_to_string(p).unwrap().contains("\"done\""))
+        .unwrap();
+    let text = std::fs::read_to_string(&scene).unwrap();
+    std::fs::write(&scene, text.replace("\"needs\"", "\"gone\"")).unwrap();
+
+    let again = Session::open(&dir);
+
+    // `needs` is unknown to the reader now, so the done point stands alone.
+    let again = again.unwrap();
+    assert_eq!(row(&again, &shot).1, Vec::<String>::new());
+    assert_eq!(row(&again, &shot).2, Vec::<String>::new());
+}
+
+/// Rule: what loads stays in the file until the shot's VFX is edited; then an edit of the
+/// shot's needs keeps what it does not touch.
+#[test]
+fn a_need_the_list_lacks_stays_in_the_file_until_taken_back() {
+    let (dir, shot) = merged_without_hdri("vfx-dangling-kept");
+    let mut s = Session::open(&dir).unwrap();
+    s.save(OnOutside::Overwrite).unwrap();
+
+    assert!(s.project().scenes[0].plans[0].shots[0]
+        .vfx
+        .needs
+        .contains(&"hdri".to_owned()));
+
+    s.set_vfx_need(&shot, "hdri", Ticked::Off).unwrap();
+
+    let vfx = &s.project().scenes[0].plans[0].shots[0].vfx;
+    assert_eq!(vfx.needs, vec!["screen".to_owned()]);
+    assert!(vfx.done.is_empty());
+    assert_eq!(s.undo_step(), Some("SetVfxNeed"));
+}
+
+#[test]
+fn a_need_the_list_lacks_cannot_be_set_again() {
+    let (dir, shot) = merged_without_hdri("vfx-dangling-on");
+    let mut s = Session::open(&dir).unwrap();
+
+    let err = s.set_vfx_need(&shot, "hdri", Ticked::On).unwrap_err();
+
+    assert!(matches!(err, ServiceError::NoVfxPoint(id) if id == "hdri"));
+}
+
+/// The list may lose a point another shot's dangling id names: no block, no count.
+#[test]
+fn a_dangling_need_does_not_block_removing_other_points() {
+    let (dir, _) = merged_without_hdri("vfx-dangling-remove");
+    let mut s = Session::open(&dir).unwrap();
+
+    s.remove_vfx_point("clean-plate").unwrap();
+
+    assert_eq!(ids(&s), vec!["screen".to_owned()]);
+}
+
+#[test]
+fn done_names_an_unknown_shot_or_point_not_a_missing_need() {
+    let mut s = open();
+    let shot = first_shot(&s);
+
+    assert!(matches!(
+        s.set_vfx_done("nope", "hdri", Ticked::On).unwrap_err(),
+        ServiceError::NoShot(_)
+    ));
+    assert!(matches!(
+        s.set_vfx_done(&shot, "nope", Ticked::On).unwrap_err(),
+        ServiceError::NoVfxPoint(_)
+    ));
+}
+
+#[test]
+fn the_effect_field_has_its_own_name() {
+    assert_eq!(
+        ShotField::from_name("vfx_effect"),
+        Some(ShotField::VfxEffect)
+    );
+    assert_eq!(klappe_services::Field::Effect.name(), "effect");
+}
+
+#[test]
+fn adding_a_point_returns_its_id() {
+    let mut s = open();
+
+    assert_eq!(s.add_vfx_point("Drohnenflug").unwrap(), "drohnenflug");
 }

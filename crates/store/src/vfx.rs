@@ -25,10 +25,16 @@ pub fn builtin_vfx() -> &'static [VfxPoint] {
     })
 }
 
-/// A project's own list: no id twice, and a point without a name is a standard one.
+/// A project's own list: an id each, none twice (case aside), a name unless it is standard.
 pub(crate) fn check_vfx(points: &[VfxPoint]) -> Result<(), String> {
     for (index, point) in points.iter().enumerate() {
-        if points[..index].iter().any(|p| p.id == point.id) {
+        if point.id.trim().is_empty() {
+            return Err("a VFX point needs an id".to_owned());
+        }
+        if points[..index]
+            .iter()
+            .any(|p| p.id.to_lowercase() == point.id.to_lowercase())
+        {
             return Err(format!("VFX point {} twice", point.id));
         }
 

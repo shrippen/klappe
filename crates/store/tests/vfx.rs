@@ -156,3 +156,18 @@ fn a_nameless_point_must_be_a_standard_one() {
 
     assert!(save(&dir, &project, None).is_err());
 }
+
+#[test]
+fn ids_differing_in_case_or_empty_are_refused() {
+    let dir = test_dir("vfx-ids");
+    let mut project = Project::new("Film");
+
+    project.vfx = Some(vec![point("hdri", None), point("HDRI", Some("Himmel"))]);
+    assert!(save(&dir, &project, None).is_err());
+
+    project.vfx = Some(vec![point("", Some("Leer"))]);
+    assert!(save(&dir, &project, None).is_err());
+
+    project.vfx = Some(vec![point("  ", Some("Leer"))]);
+    assert!(save(&dir, &project, None).is_err());
+}

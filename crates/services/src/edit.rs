@@ -62,7 +62,7 @@ impl ShotField {
             Self::Crew => Field::Crew,
             Self::Note => Field::Note,
             Self::Setup => Field::Setup,
-            Self::VfxEffect => Field::Description,
+            Self::VfxEffect => Field::Effect,
         }
     }
 }

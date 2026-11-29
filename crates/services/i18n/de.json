@@ -605,6 +605,7 @@
  "field.width": "Breite (m)",
  "field.depth": "Tiefe (m)",
  "field.tilt": "Neigung (°)",
+ "field.effect": "Effekt",
  "field.distance": "Strecke (m)",
  "field.drawing": "Zeichnung",
  "field.hold_s": "Pause (s)",

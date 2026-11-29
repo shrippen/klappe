@@ -1,11 +1,10 @@
-//! Edits of the project's VFX checklist (LH-125). The first one makes the standard list the
-//! project's own; until then nothing is stored.
+//! The project's VFX checklist as project edits: add, rename, remove a point (LH-125). The
+//! first one makes the standard list the project's own; until then nothing is stored.
 
 use klappe_model::{Project, VfxPoint};
 
-use super::{name_of, BreakdownEdit};
+use super::{name_of, slug, unique_id};
 use crate::error::ServiceError;
-use crate::project_edit::{slug, unique_id};
 use crate::vfx::points;
 
 const POINT_ID_FALLBACK: &str = "punkt";
@@ -17,17 +16,8 @@ fn own(project: &mut Project) -> &mut Vec<VfxPoint> {
     project.vfx.get_or_insert(list)
 }
 
-/// What the checklist edits do; the other edits of the breakdown are `super::apply`'s.
-pub(super) fn apply(project: &mut Project, edit: &BreakdownEdit) -> Result<(), ServiceError> {
-    match edit {
-        BreakdownEdit::AddVfxPoint { name } => add(project, name),
-        BreakdownEdit::EditVfxPoint { id, name } => rename(project, id, name),
-        BreakdownEdit::RemoveVfxPoint { id } => remove(project, id),
-        _ => Ok(()),
-    }
-}
-
-fn add(project: &mut Project, name: &str) -> Result<(), ServiceError> {
+/// Adds a point named `name`; its id comes from the name. Returns the id.
+pub(crate) fn add_point(project: &mut Project, name: &str) -> Result<String, ServiceError> {
     let name = name_of(name)?;
     let list = own(project);
     let id = unique_id(
@@ -36,13 +26,18 @@ fn add(project: &mut Project, name: &str) -> Result<(), ServiceError> {
     );
 
     list.push(VfxPoint {
-        id,
+        id: id.clone(),
         name: Some(name),
     });
-    Ok(())
+    Ok(id)
 }
 
-fn rename(project: &mut Project, id: &str, name: &str) -> Result<(), ServiceError> {
+/// Renames a point; the id stays.
+pub(crate) fn rename_point(
+    project: &mut Project,
+    id: &str,
+    name: &str,
+) -> Result<(), ServiceError> {
     let name = name_of(name)?;
     let list = own(project);
     let point = list
@@ -54,7 +49,8 @@ fn rename(project: &mut Project, id: &str, name: &str) -> Result<(), ServiceErro
     Ok(())
 }
 
-fn remove(project: &mut Project, id: &str) -> Result<(), ServiceError> {
+/// Takes a point out, unless a shot still needs it.
+pub(crate) fn remove_point(project: &mut Project, id: &str) -> Result<(), ServiceError> {
     if !points(project).iter().any(|p| p.id == id) {
         return Err(ServiceError::NoVfxPoint(id.to_owned()));
     }

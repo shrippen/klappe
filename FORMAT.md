@@ -416,8 +416,13 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `name` (nur geschrieben für einen Punkt mit eigenem Namen; ohne `name` gilt der Katalogname,
   das geht nur für eine Standard-`id`). Eine geleerte Liste ist `vfx = []` und bleibt leer.
   Ein Punkt, den ein Shot braucht, wird nicht entfernt (das Programm lehnt es ab). Ein Eintrag
-  ohne Namen mit einer Id, die nicht zur Standardliste gehört, oder eine doppelte `id` lässt
-  das Projekt beim Öffnen mit Meldung ablehnen. Ältere Projekte laden und speichern
+  ohne Namen mit einer Id, die nicht zur Standardliste gehört, eine leere oder eine doppelte
+  `id` (ohne Beachtung der Groß-/Kleinschreibung) lässt das Projekt beim Öffnen mit Meldung
+  ablehnen. Eine Id in `needs`, die die Liste nicht kennt (etwa nach einem Git-Merge, in dem
+  ein Zweig den Punkt entfernt und der andere ihn einem Shot gegeben hat), und ein `done` ohne
+  `needs` laden und wirken nicht (kein Fehler, wie andere Verweise ins Leere): Oberfläche und
+  Druck zeigen sie nicht. Sie bleiben in der Datei, bis der Bedarf des Shots am Punkt geändert
+  wird; Abwählen eines solchen Punkts ist erlaubt und räumt ihn aus `needs` und `done`. Ältere Projekte laden und speichern
   unverändert. Keine neue Formatversion, wie bei `setup_of`.
 - **Gespeicherte Ansichten (LH-119):** `[[ansicht]]` in `projekt.toml`, je Eintrag `id`
   (eindeutig, ohne Beachtung der Groß-/Kleinschreibung), `name`, `layers` (Namen der sichtbaren

@@ -17,6 +17,8 @@ pub enum Field {
     Description,
     Distance,
     Drawing,
+    /// What a shot's VFX is (LH-124).
+    Effect,
     Follows,
     Gear,
     Group,
@@ -63,7 +65,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 56] = [
+    pub const ALL: [Field; 57] = [
         Self::Alias,
         Self::Angle,
         Self::Aspect,
@@ -78,6 +80,7 @@ impl Field {
         Self::Description,
         Self::Distance,
         Self::Drawing,
+        Self::Effect,
         Self::Follows,
         Self::Gear,
         Self::Group,
@@ -139,6 +142,7 @@ impl Field {
             Self::Description => "description",
             Self::Distance => "distance",
             Self::Drawing => "drawing",
+            Self::Effect => "effect",
             Self::Follows => "follows",
             Self::Gear => "gear",
             Self::Group => "group",

@@ -4,6 +4,7 @@ use klappe_model::{Shot, VfxPoint};
 
 use super::Session;
 use crate::error::ServiceError;
+use crate::project_edit;
 use crate::vfx::{points, Ticked};
 
 /// Puts `id` into `ids` or takes it out; `true` if that changed the list.
@@ -29,21 +30,58 @@ impl Session {
         points(&self.project)
     }
 
+    /// Adds a point named `name` to the VFX checklist; its id comes from the name, which is
+    /// returned. The first change of the list makes the standard list the project's own.
+    /// Undoable.
+    pub fn add_vfx_point(&mut self, name: &str) -> Result<String, ServiceError> {
+        let mut next = self.project.clone();
+        let id = project_edit::add_point(&mut next, name)?;
+
+        self.commit_step(next, "AddVfxPoint");
+        Ok(id)
+    }
+
+    /// Renames the point `id`; the id stays. Undoable.
+    pub fn rename_vfx_point(&mut self, id: &str, name: &str) -> Result<(), ServiceError> {
+        let mut next = self.project.clone();
+        project_edit::rename_point(&mut next, id, name)?;
+        if next == self.project {
+            return Ok(());
+        }
+
+        self.commit_step(next, "EditVfxPoint");
+        Ok(())
+    }
+
+    /// Takes the point `id` off the checklist; refused while a shot needs it. Undoable.
+    pub fn remove_vfx_point(&mut self, id: &str) -> Result<(), ServiceError> {
+        let mut next = self.project.clone();
+        project_edit::remove_point(&mut next, id)?;
+
+        self.commit_step(next, "RemoveVfxPoint");
+        Ok(())
+    }
+
     /// Says that shot `id` needs the checklist point `point`, or no longer does; undoable. A
-    /// point no longer needed is no longer done.
+    /// point no longer needed is no longer done. A point the list lacks (a merge took it out)
+    /// cannot be set, but can be taken back.
     pub fn set_vfx_need(
         &mut self,
         id: &str,
         point: &str,
         tick: Ticked,
     ) -> Result<(), ServiceError> {
-        self.edit_vfx(id, point, "SetVfxNeed", |shot| {
+        if tick == Ticked::On {
+            self.check_vfx_point(point)?;
+        }
+
+        self.edit_vfx(id, "SetVfxNeed", |shot| {
             let changed = set(&mut shot.vfx.needs, point, tick);
             if tick == Ticked::Off {
                 set(&mut shot.vfx.done, point, Ticked::Off);
             }
 
-            changed
+            Ok(changed)
         })
     }
 
@@ -55,17 +93,25 @@ impl Session {
         point: &str,
         tick: Ticked,
     ) -> Result<(), ServiceError> {
-        let needed = self
-            .plan()
-            .and_then(|p| p.shots.iter().find(|s| s.id == id))
-            .is_some_and(|s| s.vfx.needs.iter().any(|n| n == point));
-        if tick == Ticked::On && !needed {
-            return Err(ServiceError::VfxNotNeeded(point.to_owned()));
+        if tick == Ticked::On {
+            self.check_vfx_point(point)?;
         }
 
-        self.edit_vfx(id, point, "SetVfxDone", |shot| {
-            set(&mut shot.vfx.done, point, tick)
+        self.edit_vfx(id, "SetVfxDone", |shot| {
+            let needed = shot.vfx.needs.iter().any(|n| n == point);
+            if tick == Ticked::On && !needed {
+                return Err(ServiceError::VfxNotNeeded(point.to_owned()));
+            }
+
+            Ok(set(&mut shot.vfx.done, point, tick))
         })
+    }
+
+    fn check_vfx_point(&self, point: &str) -> Result<(), ServiceError> {
+        match points(&self.project).iter().any(|p| p.id == point) {
+            true => Ok(()),
+            false => Err(ServiceError::NoVfxPoint(point.to_owned())),
+        }
     }
 
     /// Runs `change` on shot `id` as one undo step named `step`; nothing happens when it
@@ -73,14 +119,9 @@ impl Session {
     fn edit_vfx(
         &mut self,
         id: &str,
-        point: &str,
         step: &'static str,
-        change: impl FnOnce(&mut Shot) -> bool,
+        change: impl FnOnce(&mut Shot) -> Result<bool, ServiceError>,
     ) -> Result<(), ServiceError> {
-        if !points(&self.project).iter().any(|p| p.id == point) {
-            return Err(ServiceError::NoVfxPoint(point.to_owned()));
-        }
-
         let mut next = self.project.clone();
         let plan = self.plan_in(&mut next)?;
         let shot = plan
@@ -89,7 +130,7 @@ impl Session {
             .find(|s| s.id == id)
             .ok_or_else(|| ServiceError::NoShot(id.to_owned()))?;
 
-        if !change(shot) {
+        if !change(shot)? {
             return Ok(());
         }
 

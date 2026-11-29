@@ -2,7 +2,6 @@
 //! characters of a scene, and the element a set object stands for.
 
 mod looks;
-mod vfx;
 
 use klappe_model::{
     free_random_id, Element, ElementCategory, ElementStatus, IdCase, Project, Sheet, TextMark,
@@ -134,20 +133,6 @@ pub enum BreakdownEdit {
         scene: String,
         marks: Vec<TextMark>,
     },
-    /// Adds a point to the VFX checklist (LH-125); the id comes from the name. The first change
-    /// of the list makes the standard list the project's own.
-    AddVfxPoint {
-        name: String,
-    },
-    /// Renames a point of the VFX checklist; the id stays.
-    EditVfxPoint {
-        id: String,
-        name: String,
-    },
-    /// Refused while a shot needs the point.
-    RemoveVfxPoint {
-        id: String,
-    },
 }
 
 /// What marked words become.
@@ -226,9 +211,6 @@ pub(super) fn apply(project: &mut Project, edit: &BreakdownEdit) -> Result<(), S
         | BreakdownEdit::AddElementToLook { .. }
         | BreakdownEdit::RemoveLookElement { .. }
         | BreakdownEdit::SetSceneLook { .. } => looks::apply(project, edit),
-        BreakdownEdit::AddVfxPoint { .. }
-        | BreakdownEdit::EditVfxPoint { .. }
-        | BreakdownEdit::RemoveVfxPoint { .. } => vfx::apply(project, edit),
     }
 }
 

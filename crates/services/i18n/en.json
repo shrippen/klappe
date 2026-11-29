@@ -605,6 +605,7 @@
  "field.width": "Width (m)",
  "field.depth": "Depth (m)",
  "field.tilt": "Tilt (°)",
+ "field.effect": "Effect",
  "field.distance": "Distance (m)",
  "field.drawing": "Drawing",
  "field.hold_s": "Hold (s)",
