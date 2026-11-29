@@ -466,13 +466,18 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   letzten ` - `, ` – ` oder ` — `) und Szenennummer: `INT. SÄNGERSAAL – TAG #12#` hat den Ort
   `SÄNGERSAAL`. Er gehört zum Spielort, der ihn als `name` oder in `variants` trägt (Groß- und
   Kleinschreibung und Leerraum zählen nicht, `ß` gilt wie `SS`). Ein Ort, den kein Spielort trägt,
-  wird nicht still angelegt, sondern vorgelegt: neuer Spielort, Variante eines bekannten oder
-  Umbenennung eines bekannten (`name` ändert sich, `id` bleibt). Ein Name oder eine Variante
+  wird beim Import, beim Speichern und bei der Übernahme eines außen geänderten Buchs still ein
+  neuer Spielort, wenn er nicht zu verwechseln ist; sonst wird er vorgelegt: neuer Spielort,
+  Variante eines bekannten oder Umbenennung eines bekannten (`name` ändert sich, `id` bleibt).
+  Zu verwechseln ist er, wenn ein Spielort da ist, den kein Szenenkopf mehr nennt, oder wenn er
+  einem anderen Ort ähnelt: die Wörter des einen (Satzzeichen und Leerraum trennen nur, Groß- und
+  Kleinschreibung zählt nicht) stehen als Folge im anderen (`SAAL` und `SAAL NEBEN`, `SAAL` und
+  `WARTBURG/SAAL`). Ein Name oder eine Variante
   gehört genau einem Spielort, jede `id` kommt einmal vor, kein Name ist leer; sonst lehnt Laden
   das Projekt ab. Die Datei steht nur, wenn es Spielorte gibt. Eine Antwort schreibt nur diese
   Datei, ausgehend vom Stand auf der Platte (ein Programm daneben, etwa das TUI beim Fenster,
-  behält seine Änderungen); Speichern und die Sicherung schreiben sie nie (nur eine Antwort
-  tut es; eine Sicherung enthält keine `orte.toml`): der Stand auf der Platte gilt. Eine Frage, die
+  behält seine Änderungen); die Sicherung schreibt sie nie, Speichern nur, wenn es still Spielorte anlegt
+  (eine Sicherung enthält keine `orte.toml`): der Stand auf der Platte gilt. Eine Frage, die
   eine Antwort schon nicht mehr offen findet, verschwindet nach dem Neulesen der Platte. Eine Antwort ist
   ein Schritt von Rückgängig; sie und ihr Rückgängig und Wiederholen ändern nur ihren Eintrag in der
   Datei, wie sie auf der Platte steht (eine Umbenennung nimmt den alten Namen nur zurück, wenn der
@@ -490,10 +495,15 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   geschrieben, wenn nicht leer, jeder Eintrag nicht leer (Laden lehnt einen leeren ab). Eine
   Figurenzeile des Buchs gehört zur Figur, wenn sie ihren `name` oder einen Alias trägt
   (Groß- und Kleinschreibung zählt nicht, `ß` gilt wie `SS`; Erweiterung `(V.O.)` und Dual-Zeichen `^`
-  gehören nicht zum Namen). Ein Name, den keine Figur trägt, wird nicht still zur Figur, sondern
-  vorgelegt; die Antwort ist ein Alias oder eine neue Figur oder, für `ALLE` und `STIMME`, ein
-  Eintrag in `not_figures`, einer Liste am Anfang von `figuren.toml` vor den `[[figur]]` (nur
-  geschrieben, wenn nicht leer). Umbenennen in Klappe ändert `name`, nicht `id` und nicht
+  gehören nicht zum Namen). Ein Name, den keine Figur trägt, wird beim Import, beim Speichern und
+  bei der Übernahme eines außen geänderten Buchs still eine neue Figur, wenn er nicht zu
+  verwechseln ist: keine Figur ist da, die das Buch nicht mehr nennt, und er ähnelt keinem anderen
+  Namen des Buchs, keinem Namen oder Alias einer Figur und keinem Eintrag in `not_figures` (Regel
+  wie bei den Spielorten: `LUDWIG` und `LUDWIG IV.`). Sonst wird er vorgelegt; die Antwort ist ein
+  Alias oder eine neue Figur oder, für `ALLE` und `STIMME`, ein Eintrag in `not_figures`, einer
+  Liste am Anfang von `figuren.toml` vor den `[[figur]]` (nur geschrieben, wenn nicht leer). Wer eine
+  Figur entfernt, deren Namen das Buch noch nennt, trägt diese Namen in `not_figures` ein; eine neue
+  Figur oder ein Alias mit einem Namen aus `not_figures` nimmt ihn dort wieder heraus. Umbenennen in Klappe ändert `name`, nicht `id` und nicht
   `aliases`. Ein Name oder Alias gehört genau einer Figur: tragen zwei Figuren denselben (Groß- und
   Kleinschreibung zählt nicht), lehnt Laden das Projekt ab. Keine neue Formatversion: Schlüssel,
   die fehlen, gelten als leer. Eine zweite Sitzung (die TUI neben dem Fenster) kann
