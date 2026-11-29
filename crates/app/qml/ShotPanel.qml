@@ -5,6 +5,7 @@ import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
 import "ChoiceData.js" as ChoiceData
+import "ProjectData.js" as ProjectData
 import "TrackData.js" as TrackData
 
 // The shots of the plan, as storyboard tiles or as a table (D-05), and under them the selected
@@ -613,6 +614,21 @@ Item {
                         text: { panel.refused; return panel.shot && panel.shot.short_name ? panel.shot.short_name : "" }
                         onEditingFinished: panel.commit("short_name", text, panel.shot.short_name)
                     }
+                }
+
+                // The effect and the project's checklist of what the shot needs (LH-124, D-55).
+                ShotVfx {
+                    objectName: "shotVfx"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Kirigami.Units.largeSpacing
+                    Layout.rightMargin: Kirigami.Units.largeSpacing
+                    texts: panel.texts
+                    controller: panel.controller
+                    shot: panel.shot
+                    points: ProjectData.of(panel.controller.projectJson).vfx
+                    refused: panel.refused
+                    onEffectEdited: text => panel.send(panel.shot.id, "vfx_effect", text)
+                    onTurnedDown: panel.refused++
                 }
 
                 // Of the selected shot's camera, under the fields and smaller (D-49).

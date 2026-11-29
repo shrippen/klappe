@@ -1,0 +1,179 @@
+import QtQuick
+import QtTest
+import "../../qml"
+
+// VfxPoints (LH-125, D-55): the project's checklist as names that rename, crosses that remove
+// and a field that adds; a refusal shows its reason beside the list.
+TestCase {
+    id: tc
+    name: "VfxPoints"
+    width: 480
+    height: 800
+    visible: true
+    when: windowShown
+
+    QtObject {
+        id: fake
+        property string status: ""
+        property var calls: []
+        property bool accept: true
+
+        function answer(name, args, ok) {
+            calls.push([name].concat(args))
+            if (!accept) {
+                status = "In use"
+            }
+            return accept && ok
+        }
+        function clearStatus() { status = "" }
+        function addVfxPoint(name) { return answer("add", [name], true) ? "neu" : "" }
+        function renameVfxPoint(id, name) { return answer("rename", [id, name], true) }
+        function removeVfxPoint(id) { return answer("remove", [id], true) }
+    }
+
+    TestTexts { id: de; language: "de" }
+    TestTexts { id: en; language: "en" }
+
+    Component {
+        id: component
+        VfxPoints {
+            width: 480
+            texts: de
+            controller: fake
+            points: [{ id: "clean-plate", name: "Clean Plate" }, { id: "hdri", name: "HDRI" }]
+        }
+    }
+
+    function make() {
+        fake.calls = []
+        fake.status = ""
+        fake.accept = true
+        const section = createTemporaryObject(component, tc)
+        verify(section)
+        return section
+    }
+
+    function name(section, id) {
+        return findChild(findChild(section, "vfxRow_" + id), "vfxName")
+    }
+
+    function type(field, text) {
+        field.remove(0, field.length)
+        field.insert(0, text)
+    }
+
+    function test_the_points_show_in_the_projects_order() {
+        const section = make()
+
+        compare(name(section, "clean-plate").text, "Clean Plate")
+        compare(name(section, "hdri").text, "HDRI")
+        verify(findChild(section, "vfxRow_clean-plate").y < findChild(section, "vfxRow_hdri").y)
+        verify(!findChild(section, "vfxNone").visible)
+    }
+
+    function test_an_empty_list_says_so() {
+        const section = make()
+
+        section.points = []
+
+        verify(findChild(section, "vfxNone").visible)
+    }
+
+    function test_a_renamed_point_is_sent_and_an_unchanged_one_is_not() {
+        const section = make()
+        const field = name(section, "hdri")
+
+        field.editingFinished()
+        compare(fake.calls.length, 0)
+
+        type(field, "HDR-Bild")
+        field.editingFinished()
+        compare(fake.calls, [["rename", "hdri", "HDR-Bild"]])
+    }
+
+    function test_a_refused_rename_shows_the_reason_and_the_old_name() {
+        const section = make()
+        const field = name(section, "hdri")
+        fake.accept = false
+
+        type(field, "")
+        field.editingFinished()
+
+        compare(findChild(section, "vfxError").text, "In use")
+        verify(findChild(section, "vfxError").visible)
+        compare(field.text, "HDRI")
+        compare(fake.status, "")
+    }
+
+    function test_the_cross_removes_the_point() {
+        const section = make()
+
+        findChild(findChild(section, "vfxRow_hdri"), "vfxRemove").clicked()
+
+        compare(fake.calls, [["remove", "hdri"]])
+        verify(!findChild(section, "vfxError").visible)
+    }
+
+    function test_a_point_in_use_is_refused_with_the_service_text() {
+        const section = make()
+        fake.accept = false
+
+        findChild(findChild(section, "vfxRow_hdri"), "vfxRemove").clicked()
+
+        verify(findChild(section, "vfxError").visible)
+        compare(findChild(section, "vfxError").text, "In use")
+    }
+
+    function test_a_new_point_is_added_and_the_field_cleared() {
+        const section = make()
+        const field = findChild(section, "vfxAddField")
+
+        type(field, "Stunt-Doppel")
+        field.accepted()
+
+        compare(fake.calls, [["add", "Stunt-Doppel"]])
+        compare(field.text, "")
+    }
+
+    function test_an_empty_name_adds_nothing() {
+        const section = make()
+        const field = findChild(section, "vfxAddField")
+
+        type(field, "   ")
+        field.accepted()
+
+        compare(fake.calls.length, 0)
+    }
+
+    function test_a_refused_new_point_keeps_the_text_and_says_why() {
+        const section = make()
+        const field = findChild(section, "vfxAddField")
+        fake.accept = false
+
+        type(field, "HDRI")
+        field.accepted()
+
+        compare(field.text, "HDRI")
+        verify(findChild(section, "vfxError").visible)
+    }
+
+    function test_typing_clears_the_reason() {
+        const section = make()
+        const field = findChild(section, "vfxAddField")
+        fake.accept = false
+        type(field, "x")
+        field.accepted()
+        verify(findChild(section, "vfxError").visible)
+
+        field.textEdited()
+
+        verify(!findChild(section, "vfxError").visible)
+    }
+
+    function test_the_texts_exist_in_both_languages() {
+        for (const key of ["vfx.title", "vfx.hint", "vfx.add", "vfx.remove", "vfx.none"]) {
+            verify(de.t(key) !== key, "de " + key)
+            verify(en.t(key) !== key, "en " + key)
+        }
+    }
+}
