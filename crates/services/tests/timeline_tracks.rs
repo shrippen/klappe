@@ -19,10 +19,10 @@ fn tracks_name_their_lane_and_layer() {
     let lanes: Vec<_> = tracks.iter().filter_map(|t| t.lane).collect();
 
     assert_eq!(lanes, vec![1, 2]);
-    assert_eq!(layer(TrackKind::Cut), Some("cameras"));
-    assert_eq!(layer(TrackKind::Figure), Some("figures"));
-    assert_eq!(layer(TrackKind::Camera), Some("cameras"));
-    assert_eq!(layer(TrackKind::Light), Some("lights"));
+    assert_eq!(layer(TrackKind::Cut), "cameras");
+    assert_eq!(layer(TrackKind::Figure), "figures");
+    assert_eq!(layer(TrackKind::Camera), "cameras");
+    assert_eq!(layer(TrackKind::Light), "lights");
 }
 
 /// A grip or mark belongs to the track of its element; a wall to none.

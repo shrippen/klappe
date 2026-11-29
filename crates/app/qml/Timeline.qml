@@ -138,7 +138,7 @@ Item {
         name: tr.kind === "cut" ? line.cutLaneName(tr.lane) : tr.name,
         label: tr.label,
         shown: tr.shown,
-        locked: tr.layer !== null && line.locks[tr.layer] === true,
+        locked: line.locks[tr.layer] === true,
         // Only the edges of a shot are dragged, not the walks between marks or a light's span.
         segments: tr.segments.map(s => ({ from: s.from_s, to: s.to_s, text: s.text, selected: s.selected,
                                           locked: tr.kind !== "cut" })),

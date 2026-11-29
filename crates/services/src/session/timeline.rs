@@ -62,7 +62,7 @@ impl Session {
                 label: character.color.name().to_owned(),
                 shown: self.track_shown(&figure.character, Layer::Figures),
                 lane: None,
-                layer: Some(Layer::Figures.name()),
+                layer: Layer::Figures.name(),
                 selected: false,
                 segments: walks(figure.marks.iter().map(|m| (m.at_s, m.hold_s))),
                 markers: figure
@@ -85,7 +85,7 @@ impl Session {
                 label: CAMERA_LABELS[i % CAMERA_LABELS.len()].to_owned(),
                 shown: self.track_shown(&camera.id, Layer::Cameras),
                 lane: None,
-                layer: Some(Layer::Cameras.name()),
+                layer: Layer::Cameras.name(),
                 selected: false,
                 segments: walks(camera.marks.iter().map(|m| (m.at_s, m.hold_s))),
                 markers: camera
@@ -131,7 +131,7 @@ impl Session {
             label: LIGHT_LABEL.to_owned(),
             shown: self.track_shown(&light.id, Layer::Lights),
             lane: None,
-            layer: None,
+            layer: Layer::Lights.name(),
             selected: false,
             segments: vec![Segment {
                 from_s: 0.0,
@@ -192,7 +192,7 @@ impl Session {
                     kind: TrackKind::Cut,
                     shown: !self.plan_view.track_hidden(&id),
                     lane: Some(i + 1),
-                    layer: Some(Layer::Cameras.name()),
+                    layer: Layer::Cameras.name(),
                     selected: false,
                     id,
                     name: String::new(),
