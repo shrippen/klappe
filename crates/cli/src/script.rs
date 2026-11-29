@@ -8,7 +8,7 @@ use klappe_services::{
     ScriptPrint,
 };
 
-use crate::open::{open_project, LoadNotes};
+use crate::open::open_project;
 use crate::refuse;
 
 /// The flags of `script-pdf` that switch something on.
@@ -63,7 +63,7 @@ fn write_script_pdf(
     paper: Option<ScriptPaper>,
     print: &ScriptPrint,
 ) -> Result<(), String> {
-    let mut session = open_project(project, print.language, LoadNotes::Shown)?;
+    let mut session = open_project(project, print.language)?;
     if let Some(paper) = paper {
         // Only in memory: the CLI saves nothing.
         let mut setup = session.project().script;
@@ -84,7 +84,7 @@ pub(crate) fn sides_pdf(project: &Path, figure: &str, out: &Path, language: Lang
         language,
         revisions: Revisions::Off,
     };
-    let written = open_project(project, language, LoadNotes::Shown).and_then(|mut session| {
+    let written = open_project(project, language).and_then(|mut session| {
         session
             .export_sides_pdf(out, figure, &print)
             .map_err(|e| error_text(language, &e))
@@ -105,7 +105,7 @@ pub(crate) fn script_fdx(project: &Path, out: &Path, language: Language) -> Exit
 
 /// Writes the screenplay as FDX and notes on stderr what the file lacks.
 fn write_script_fdx(project: &Path, out: &Path, language: Language) -> Result<(), String> {
-    let session = open_project(project, language, LoadNotes::Shown)?;
+    let session = open_project(project, language)?;
 
     let loss = session
         .export_script_fdx(out)

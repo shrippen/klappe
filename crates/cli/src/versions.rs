@@ -11,7 +11,7 @@ use klappe_services::{
 
 use clap::Subcommand;
 
-use crate::open::{open_project, LoadNotes};
+use crate::open::open_project;
 use crate::{language_of, refuse, LanguageArg};
 use std::path::PathBuf;
 
@@ -97,7 +97,7 @@ impl VersionCommand {
 
 /// Locks the book as the version `name`; saves the project as Ctrl+S does.
 pub(crate) fn lock(project: &Path, name: &str, language: Language) -> ExitCode {
-    let locked = open_project(project, language, LoadNotes::Silent).and_then(|mut s| {
+    let locked = open_project(project, language).and_then(|mut s| {
         let saved = s
             .lock_version(name, language, OnOutside::Ask)
             .map_err(|e| error_text(language, &e))?;
@@ -124,7 +124,7 @@ pub(crate) fn lock(project: &Path, name: &str, language: Language) -> ExitCode {
 
 /// Deletes the version `id`.
 pub(crate) fn remove(project: &Path, id: &str, language: Language) -> ExitCode {
-    let removed = open_project(project, language, LoadNotes::Silent)
+    let removed = open_project(project, language)
         .and_then(|mut s| s.remove_version(id).map_err(|e| error_text(language, &e)));
 
     match removed {
@@ -142,7 +142,7 @@ pub(crate) fn remove(project: &Path, id: &str, language: Language) -> ExitCode {
 
 /// One line per version in the order of locking: id, name, date, colour.
 pub(crate) fn list(project: &Path, language: Language) -> ExitCode {
-    let session = match open_project(project, language, LoadNotes::Silent) {
+    let session = match open_project(project, language) {
         Ok(session) => session,
         Err(message) => return refuse(message),
     };
@@ -170,7 +170,7 @@ pub(crate) fn compare(
     to: Option<String>,
     language: Language,
 ) -> ExitCode {
-    let compared = open_project(project, language, LoadNotes::Silent)
+    let compared = open_project(project, language)
         .and_then(|s| draft_diff(&s, from, to).map_err(|e| error_text(language, &e)));
 
     match compared {

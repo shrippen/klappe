@@ -32,7 +32,7 @@ use klappe_services::{
     OnOutside, Orientation, Paper, PaperSetup, Range, Report, ReportFormat, Saved, ScriptPaper,
     Sensor, ShotOrder, Size, Unit,
 };
-use open::{open_project, LoadNotes};
+use open::open_project;
 use script::{print_of, script_fdx, script_pdf, sides_pdf, PrintFlags};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -320,7 +320,7 @@ fn export_command(args: ExportArgs) -> ExitCode {
 
 /// Renames the character `from` to `to` in the book and saves the project.
 fn rename_figure(project: &Path, (from, to): (&str, &str), language: Language) -> ExitCode {
-    let renamed = open_project(project, language, LoadNotes::Silent).and_then(|mut s| {
+    let renamed = open_project(project, language).and_then(|mut s| {
         let count = s
             .rename_figure(from, to)
             .map_err(|e| error_text(language, &e))?;
@@ -360,7 +360,7 @@ fn write_report(
         return refuse(language.text("cli.noReportFormat").replace("{path}", &path));
     };
 
-    let written = open_project(project, language, LoadNotes::Shown).and_then(|mut session| {
+    let written = open_project(project, language).and_then(|mut session| {
         let written = match report {
             Report::Dialogue => {
                 let id = session
@@ -415,7 +415,7 @@ fn export(job: &ExportJob) -> ExitCode {
 }
 
 fn write_export(job: &ExportJob) -> Result<(), String> {
-    let mut session = open_project(&job.project, job.language, LoadNotes::Shown)?;
+    let mut session = open_project(&job.project, job.language)?;
     let scene_id = session
         .project()
         .scenes
