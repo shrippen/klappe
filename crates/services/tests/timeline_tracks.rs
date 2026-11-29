@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use klappe_services::{track_of, Session, TrackKind};
+use klappe_services::{track_of, Role, Session, TrackKind, Visibility};
 use klappe_stellprobe::{LightGrip, Source};
 
 fn open() -> Session {
@@ -54,4 +54,25 @@ fn an_element_names_its_track() {
     );
     assert_eq!(own(Source::Wall(0)), None);
     assert_eq!(own(Source::Object("o".into())), None);
+}
+
+/// With the lamp's track hidden the lamp goes, its grips stay (as they always did).
+#[test]
+fn a_hidden_lamps_grips_stay() {
+    let mut s = open();
+    let lamp = Source::Light("led-1".into());
+    let count = |s: &Session, role: Role| {
+        s.display_list_for(Some(&lamp))
+            .items
+            .iter()
+            .filter(|i| i.role == role)
+            .count()
+    };
+    assert!(count(&s, Role::Light) > 0);
+    assert!(count(&s, Role::Handle) > 0);
+
+    s.set_track("led-1", Visibility::Hidden);
+
+    assert_eq!(count(&s, Role::Light), 0);
+    assert!(count(&s, Role::Handle) > 0);
 }

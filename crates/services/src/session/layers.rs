@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use klappe_model::Project;
 use klappe_stellprobe::{Role, Source};
 
+use super::timeline::track_of;
 use super::{Layer, Lock, Session, Visibility};
 use crate::error::ServiceError;
 use crate::plan_edit::{layer_of_source, PlanEdit};
@@ -134,11 +135,13 @@ pub(super) fn is_shown(
         return false;
     }
 
-    let id = match source {
-        Some(Source::Camera(id) | Source::Light(id) | Source::Figure(id)) => id,
-        Some(Source::Mark { character, .. } | Source::FigureVia { character, .. }) => character,
-        Some(Source::CameraVia { camera, .. }) => camera,
-        _ => return true,
+    // A lamp's grip stays on view with its track hidden.
+    if matches!(source, Some(Source::LightGrip { .. })) {
+        return true;
+    }
+
+    let Some((_, id)) = source.and_then(track_of) else {
+        return true;
     };
 
     !hidden_tracks.contains(id)
