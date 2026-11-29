@@ -19,6 +19,9 @@ ColumnLayout {
 
     signal addRequested()
 
+    // Before the rows below take the new array: where the view stands.
+    onItemsChanged: rows.keptY = rows.contentY
+
     spacing: Kirigami.Units.smallSpacing
 
     Component {
@@ -29,11 +32,12 @@ ColumnLayout {
             leadingText: modelData.number
             leadingWidth: Kirigami.Units.gridUnit * 3
             text: modelData.heading !== "" || modelData.inBook ? modelData.heading : list.texts.t("scene.notInBook")
-            meta: modelData.ownLocation ? "" : modelData.locationName
-            // A scene shot elsewhere than its scripted location says so (D-21).
+            // The location on the second line, where a long name is cut with "…" and leaves
+            // the heading its room (D-57). A scene shot elsewhere than its scripted location
+            // says so (D-21).
             subtitle: modelData.ownLocation
                 ? list.texts.t("scene.ownLocation", { location: modelData.locationName })
-                : ""
+                : modelData.locationName
             selected: modelData.id === list.currentId
             onClicked: list.currentId = modelData.id
         }
@@ -71,7 +75,11 @@ ColumnLayout {
             required property var modelData
             width: ListView.view.width
             text: modelData.name
-            subtitle: list.texts.t("location.size", {
+            // Its scripted locations before the size (D-57).
+            subtitle: list.texts.t("location.subtitle", {
+                places: (modelData.places || []).length > 0
+                    ? modelData.places.map(p => p.name).join(", ")
+                    : list.texts.t("location.noPlaces"),
                 width: list.texts.num(modelData.width, 2),
                 depth: list.texts.num(modelData.depth, 2)
             })
@@ -106,10 +114,18 @@ ColumnLayout {
         Layout.minimumHeight: Kirigami.Units.gridUnit * 12
 
         ListView {
+            id: rows
             objectName: "rows"
             anchors.fill: parent
             clip: true
             model: list.items
+
+            // A new array of rows (every edit sends the project again) resets the view to the
+            // top; it goes back to where it was, as far as the new rows reach.
+            property real keptY: 0
+            onModelChanged: Qt.callLater(() => {
+                contentY = Math.max(0, Math.min(keptY, contentHeight - height))
+            })
             delegate: list.kind === "scene" ? sceneRow
                 : list.kind === "place" ? placeRow
                 : list.kind === "location" ? locationRow : characterRow

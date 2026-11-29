@@ -205,7 +205,9 @@ kann auf ein Element zeigen; im Breakdown einer Szene erscheint es dann als **Vo
   zum Drehort bei einer Umbenennung erhalten. Ein Floorplan
   hält das Set fest, auf dem er gezeichnet ist; weicht es von der Ortsplanung ab, meldet Klappe
   das, statt die Marks still in einen anderen Raum zu legen. Drehorte werden nicht automatisch
-  angelegt; ein Spielort ohne Zuordnung heißt „noch kein Drehort“.
+  angelegt; ein Spielort ohne Zuordnung heißt „noch kein Drehort“. Ein Drehort lässt sich auch
+  löschen, wenn er genutzt wird (D-56): Spielorte und Szenen verlieren ihn, Pläne auf ihm gehen mit
+  ihrem Inhalt; ein Schritt von Rückgängig.
 
 ## 5. Ablage im Projektordner
 

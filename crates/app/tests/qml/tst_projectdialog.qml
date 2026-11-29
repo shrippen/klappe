@@ -67,6 +67,7 @@ TestCase {
         function addLocation(n, w, d, h, site) { return call("addLocation", [n, w, d, h, site]) }
         function editLocation(id, n, w, d, h, site) { return call("editLocation", [id, n, w, d, h, site]) }
         function removeLocation(id) { return call("removeLocation", [id]) }
+        function removeLocationAsk(id) { return "Drehort Burghof löschen? 1 Szene verliert ihren Drehort. Rückgängig mit Strg+Z." }
         function addCharacter(n, s, c, g, z) { return call("addCharacter", [n, s, c, g, z]) }
         function editCharacter(id, n, s, c, g, z, a) { return call("editCharacter", [id, n, s, c, g, z, a]) }
         function removeCharacter(id) { return call("removeCharacter", [id]) }
@@ -624,7 +625,7 @@ TestCase {
         showTab(pd, 2)
         const place = select(pd, "locationList", "locationForm", "hof")
         press(place, "remove")
-        compare(findChild(place, "removeAsk").text, "Drehort Burghof löschen?")
+        compare(findChild(place, "removeAsk").text, "Drehort Burghof löschen? 1 Szene verliert ihren Drehort. Rückgängig mit Strg+Z.")
         press(place, "confirmRemove")
 
         showTab(pd, 3)
@@ -684,6 +685,7 @@ TestCase {
     function test_the_numbering_scheme_is_chosen_in_the_project() {
         const pd = make()
         opened(pd)
+        showTab(pd, 4)
         const box = findChild(pd, "numberingBox")
 
         compare(box.count, 3)
@@ -700,6 +702,7 @@ TestCase {
     function test_the_vfx_checklist_is_in_the_project_form() {
         const pd = make()
         opened(pd)
+        showTab(pd, 4)
         const vfx = findChild(pd, "vfxPoints")
 
         compare(vfx.points.length, 0)
@@ -718,6 +721,7 @@ TestCase {
     function test_the_screenplay_setup_is_in_the_project_form() {
         const pd = make()
         opened(pd)
+        showTab(pd, 4)
         const form = findChild(pd, "scriptSetup")
 
         compare(findChild(form, "paperBox").model, ["A4", "Letter"])

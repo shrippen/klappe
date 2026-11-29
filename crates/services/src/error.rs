@@ -72,9 +72,6 @@ pub enum ServiceError {
     /// Scene numbers are unique within a project.
     #[error("scene number {0} is taken")]
     NumberTaken(String),
-    /// A location cannot go while scenes are set there.
-    #[error("location {id} is used by {scenes} scene(s)")]
-    LocationInUse { id: String, scenes: usize },
     /// A scripted location cannot go while scene headings name it (D-21).
     #[error("{headings} heading(s) name the scripted location")]
     PlaceInUse { headings: usize },

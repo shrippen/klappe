@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 
@@ -7,6 +8,9 @@ import Kante
 // LH-52, D-08). The set drawn there stays.
 EditorPane {
     id: form
+
+    // Clicking a scripted location here asks for it.
+    signal placeRequested(string id)
 
     // What a new location starts with, in metres.
     readonly property real defaultWidth: 10
@@ -16,7 +20,13 @@ EditorPane {
     title: texts.t(item ? "location.edit" : "location.new")
     applyText: texts.t(item ? "form.apply" : "form.add")
     canApply: nameField.text.trim() !== ""
-    removeQuestion: item ? texts.t("remove.location", { name: item.name.trim() }) : ""
+    removeQuestion: item ? question(asking) : ""
+
+    // The session counts what the delete changes; `asking` is a parameter so the binding asks
+    // again when the question opens.
+    function question(asking) {
+        return controller.removeLocationAsk(item.id)
+    }
 
     function load() {
         nameField.text = item ? item.name : ""
@@ -122,5 +132,34 @@ EditorPane {
         Layout.fillWidth: true
         kind: KanteCallout.Kind.Info
         text: form.texts.t("location.sunHint")
+    }
+
+    KanteSectionLabel {
+        visible: form.item !== null
+        text: form.texts.t("location.places")
+    }
+    Flow {
+        objectName: "placeChips"
+        Layout.fillWidth: true
+        visible: form.item !== null
+        spacing: Kirigami.Units.smallSpacing
+
+        Repeater {
+            model: form.item ? form.item.places || [] : []
+            delegate: KanteChip {
+                required property var modelData
+                objectName: "placeChip"
+                choice: true
+                text: modelData.name
+                onClicked: form.placeRequested(modelData.id)
+            }
+        }
+    }
+    QQC2.Label {
+        objectName: "noPlaces"
+        Layout.fillWidth: true
+        visible: form.item !== null && (form.item.places || []).length === 0
+        color: KanteStyle.mutedTextColor
+        text: form.texts.t("location.noPlaces")
     }
 }

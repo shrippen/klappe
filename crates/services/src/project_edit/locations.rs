@@ -64,23 +64,19 @@ pub(super) fn edit_location(
     Ok(())
 }
 
+/// The location goes; scenes shot there of their own choice lose it, and the plans drawn on
+/// it go with whatever they hold (D-56). The scripted locations (`orte.toml`) are the session's.
 pub(super) fn remove_location(project: &mut Project, id: &str) -> Result<(), ServiceError> {
     if project.location(id).is_none() {
         return Err(ServiceError::NoLocation(id.to_owned()));
     }
 
-    let scenes = project
-        .scenes
-        .iter()
-        .filter(|s| s.location.as_deref() == Some(id) || s.plans.iter().any(|p| p.location == id))
-        .count();
-    if scenes > 0 {
-        return Err(ServiceError::LocationInUse {
-            id: id.to_owned(),
-            scenes,
-        });
+    for scene in &mut project.scenes {
+        if scene.location.as_deref() == Some(id) {
+            scene.location = None;
+        }
+        scene.plans.retain(|p| p.location != id);
     }
-
     project.locations.retain(|l| l.id != id);
     Ok(())
 }

@@ -511,7 +511,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   ihres Spielorts. Jeder Floorplan hat `location`, den Drehort, auf dessen Set er gezeichnet ist;
   er bleibt, wenn die Szene später woanders gedreht wird (Marks wandern nie still in einen
   anderen Raum). Ein neuer Plan entsteht auf dem Drehort der Szene; ohne Drehort gibt es keinen.
-  Ein Drehort, auf dem ein Plan liegt oder den eine Szene als eigenen hat, lässt sich nicht löschen.
+  Wird ein Drehort gelöscht (D-56), verlieren die Spielorte und Szenen, die ihn nannten, den
+  Drehort (`location` entfällt), und die Pläne auf ihm werden mit ihrem Inhalt gelöscht.
 - **Aliasnamen und Nicht-Figuren (DB-50):** eine Figur in `figuren.toml` hat optional `aliases`,
   eine Liste weiterer Namen, unter denen das Buch sie nennt (`aliases = ["LIESL"]`); nur
   geschrieben, wenn nicht leer, jeder Eintrag nicht leer (Laden lehnt einen leeren ab). Eine
