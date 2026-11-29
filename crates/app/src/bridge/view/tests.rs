@@ -5,6 +5,59 @@ use crate::bridge::tests::example;
 use crate::catalog::Language;
 use klappe_services::{Lock, TrackKind, Visibility};
 
+const NONE_OPENING: &str = "const NONE = Object.freeze({";
+
+/// The top-level keys of the `NONE` object a data module of the pages (`qml/<file>`) declares.
+fn none_keys(file: &str) -> std::collections::BTreeSet<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qml").join(file);
+    let source = std::fs::read_to_string(path).unwrap();
+    let body = &source[source.find(NONE_OPENING).unwrap() + NONE_OPENING.len()..];
+
+    // A key is a word before a colon outside any nested brace, bracket or parenthesis.
+    let mut keys = std::collections::BTreeSet::new();
+    let mut depth = 0;
+    let mut word = String::new();
+    for c in body.chars() {
+        match c {
+            '{' | '[' | '(' => depth += 1,
+            '}' | ']' | ')' if depth == 0 => break,
+            '}' | ']' | ')' => depth -= 1,
+            ':' if depth == 0 => {
+                keys.insert(std::mem::take(&mut word));
+            }
+            c if c.is_alphanumeric() || c == '_' => word.push(c),
+            _ => word.clear(),
+        }
+    }
+    keys
+}
+
+fn keys_of(json: &str) -> std::collections::BTreeSet<String> {
+    let value: serde_json::Value = serde_json::from_str(json).unwrap();
+    value.as_object().unwrap().keys().cloned().collect()
+}
+
+/// A list the bridge adds or drops needs its default in `ChoiceData.js` (and the reverse), or a
+/// page without a project reads `undefined`.
+#[test]
+fn choice_data_defaults_match_the_choices() {
+    let s = example();
+
+    assert_eq!(none_keys("ChoiceData.js"), keys_of(&choices_json(&s)));
+}
+
+/// Every list `ProjectData.js` defaults must be in the overview; the overview may carry more
+/// (`script`, `questions`) that pages read only with a project.
+#[test]
+fn project_data_defaults_are_in_the_overview() {
+    let s = example();
+
+    let sent = keys_of(&crate::manage::project_json(&s, Language::German));
+
+    let missing: Vec<_> = none_keys("ProjectData.js").difference(&sent).cloned().collect();
+    assert!(missing.is_empty(), "defaults the overview lacks: {missing:?}");
+}
+
 /// The object tool lists the library: sizes in metres, built in first.
 #[test]
 fn the_object_list_is_the_library() {
