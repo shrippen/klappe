@@ -140,10 +140,17 @@ impl ControllerRust {
         self.snapping_on = snapping_on;
         self.backup_state = q(backup_state);
         self.backup_message = q(&backup_message);
-        // Every field of `Shown` is named: a new one fails to compile until it is set here.
+        // Every field is named: a new one fails to compile until it is set here.
         Shown {
-            grid_name: self.grid_name,
-            title: self.title,
+            project: Project {
+                grid_name: self.grid_name,
+                title: self.title,
+                duration: self.duration,
+                choices_json: self.choices_json,
+                project_json: self.project_json,
+                edit_revision: self.edit_revision,
+                scene_id: self.scene_id,
+            },
             plan_json: self.plan_json,
             tracks_json: self.tracks_json,
             shots_json: self.shots_json,
@@ -154,7 +161,6 @@ impl ControllerRust {
             locks_json: self.locks_json,
             fades_json: self.fades_json,
             time: self.time,
-            duration: self.duration,
             selected_shot: self.selected_shot,
             can_undo: self.can_undo,
             can_redo: self.can_redo,
@@ -171,10 +177,6 @@ impl ControllerRust {
             armed: self.armed,
             measuring: self.measuring,
             view_free: self.view_free,
-            choices_json: self.choices_json,
-            project_json: self.project_json,
-            edit_revision: self.edit_revision,
-            scene_id: self.scene_id,
         } = v;
     }
 
@@ -185,7 +187,16 @@ impl ControllerRust {
         let measure = self.measure_view();
 
         Some(Shown {
-            title: q(&s.project().title),
+            project: Project {
+                title: q(&s.project().title),
+                duration: s.duration_s(),
+                choices_json: q(&choices_json(s)),
+                grid_name: q(s.grid().name()),
+                project_json: q(&manage::project_json(s, self.language)),
+                // A name of the state, not a number to compare: it wraps.
+                edit_revision: i32::try_from(s.edits() & EDIT_MASK).unwrap_or_default(),
+                scene_id: q(s.scene().map(|sc| sc.id.as_str()).unwrap_or_default()),
+            },
             plan_json: q(&plan_json(
                 s,
                 &s.display_list_for(self.selected.handled()),
@@ -202,7 +213,6 @@ impl ControllerRust {
             locks_json: q(&locks_json(s)),
             fades_json: q(&fades_json(s)),
             time: s.time_s(),
-            duration: s.duration_s(),
             selected_shot: q(s.selected_shot().unwrap_or_default()),
             can_undo: s.can_undo(),
             can_redo: s.can_redo(),
@@ -219,23 +229,18 @@ impl ControllerRust {
             armed: q(self.arm.name()),
             measuring: self.measure != MeasureStep::Idle,
             view_free: s.view() == klappe_services::View::Free,
-            choices_json: q(&choices_json(s)),
-            grid_name: q(s.grid().name()),
-            project_json: q(&manage::project_json(s, self.language)),
-            // A name of the state, not a number to compare: it wraps.
-            edit_revision: i32::try_from(s.edits() & EDIT_MASK).unwrap_or_default(),
-            scene_id: q(s.scene().map(|sc| sc.id.as_str()).unwrap_or_default()),
         })
     }
 }
 
 /// What the window shows, one field per property that follows the session; a new one needs
-/// its property in `bridge.rs` and a field here; `collect`, `fill` and `show` take the struct
-/// whole, so the compiler names each line a new field still needs.
-/// The default is what the window shows without a project (closing feeds it to `show`).
+/// its property in `bridge.rs` and a field here (in `Project` if only the start used to set
+/// it); `collect`, `fill` and `show` take the structs whole, so the compiler names each line
+/// a new field still needs. The default is what the window shows without a project (closing
+/// feeds it to `show`).
 #[derive(Default)]
 pub(super) struct Shown {
-    title: QString,
+    project: Project,
     plan_json: QString,
     tracks_json: QString,
     shots_json: QString,
@@ -246,7 +251,6 @@ pub(super) struct Shown {
     locks_json: QString,
     fades_json: QString,
     time: f64,
-    duration: f64,
     selected_shot: QString,
     can_undo: bool,
     can_redo: bool,
@@ -263,11 +267,18 @@ pub(super) struct Shown {
     armed: QString,
     measuring: bool,
     view_free: bool,
-    choices_json: QString,
-    grid_name: QString,
+}
+
+/// The part of `Shown` that a backup or its undo can change, though only the start used to set it.
+#[derive(Default)]
+pub(super) struct Project {
     project_json: QString,
     edit_revision: i32,
     scene_id: QString,
+    title: QString,
+    duration: f64,
+    choices_json: QString,
+    grid_name: QString,
 }
 
 pub(super) fn to_json<T: serde::Serialize>(value: &T) -> String {
@@ -439,10 +450,9 @@ impl qobject::Controller {
 
     /// Sets the properties from `v`; each signals only when its value changed.
     pub(super) fn show(mut self: Pin<&mut Self>, v: Shown) {
-        // Every field of `Shown` is named: a new one fails to compile until it is set here.
+        // Every field is named: a new one fails to compile until it is set here.
         let Shown {
-            grid_name,
-            title,
+            project,
             plan_json,
             tracks_json,
             shots_json,
@@ -453,15 +463,14 @@ impl qobject::Controller {
             locks_json,
             fades_json,
             time,
-            duration,
             selected_shot,
+            selected_key,
+            selected_count,
             can_undo,
             can_redo,
             undo_step,
             redo_step,
             dirty,
-            selected_key,
-            selected_count,
             has_background,
             missing_heights,
             scale_points,
@@ -470,20 +479,9 @@ impl qobject::Controller {
             armed,
             measuring,
             view_free,
-            choices_json,
-            project_json,
-            edit_revision,
-            scene_id,
         } = v;
 
-        // Restoring a backup or undoing it can change what only the start used to set.
-        self.as_mut().set_project_json(project_json);
-        self.as_mut().set_edit_revision(edit_revision);
-        self.as_mut().set_scene_id(scene_id);
-        self.as_mut().set_title(title);
-        self.as_mut().set_duration(duration);
-        self.as_mut().set_choices_json(choices_json);
-        self.as_mut().set_grid_name(grid_name);
+        self.as_mut().show_project(project);
 
         self.as_mut().set_plan_json(plan_json);
         self.as_mut().set_tracks_json(tracks_json);
@@ -515,6 +513,27 @@ impl qobject::Controller {
         // The picture follows anything the session did.
         let revision = self.session_revision().wrapping_add(1);
         self.as_mut().set_session_revision(revision);
+    }
+
+    /// Restoring a backup or undoing it can change what only the start used to set.
+    fn show_project(mut self: Pin<&mut Self>, v: Project) {
+        let Project {
+            project_json,
+            edit_revision,
+            scene_id,
+            title,
+            duration,
+            choices_json,
+            grid_name,
+        } = v;
+
+        self.as_mut().set_project_json(project_json);
+        self.as_mut().set_edit_revision(edit_revision);
+        self.as_mut().set_scene_id(scene_id);
+        self.as_mut().set_title(title);
+        self.as_mut().set_duration(duration);
+        self.as_mut().set_choices_json(choices_json);
+        self.as_mut().set_grid_name(grid_name);
     }
 
     /// Shows `text` in the header until the project changes.
