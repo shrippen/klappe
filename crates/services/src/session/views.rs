@@ -17,8 +17,8 @@ use super::{Layer, Session, Visibility};
 use crate::library;
 use crate::scene_location;
 use crate::views::{
-    AxisChoice, CameraSpot, CharacterRow, ExportRow, Hint, LocationRow, Overview, PaperRow,
-    PlanRow, SceneRow, ScriptRow, SunTexts, ViewRow,
+    AxisChoice, CameraSpot, CharacterRow, ExportRow, Hint, LocationPlace, LocationRow, Overview,
+    PaperRow, PlanRow, SceneRow, ScriptRow, SunTexts, ViewRow,
 };
 use crate::{ExportFormat, Report, ReportFormat};
 
@@ -126,12 +126,9 @@ impl Session {
             .collect()
     }
 
-    /// The lists of the project view.
-    pub fn overview(&self) -> Overview {
-        let project = self.project();
-        let (places, shot) = self.shot_scenes();
-        let scenes = self.scene_rows(&places, &shot);
-        let locations = project.locations.iter().map(|l| LocationRow {
+    /// The row of location `l`; `shot` holds each scene's shooting location.
+    fn location_row(&self, l: &Location, shot: &[Option<&Location>]) -> LocationRow {
+        LocationRow {
             id: l.id.clone(),
             name: l.name.clone(),
             width_m: l.set.width_m,
@@ -140,8 +137,28 @@ impl Session {
             latitude: l.site.map(|s| s.latitude_deg),
             longitude: l.site.map(|s| s.longitude_deg),
             north: l.site.map_or(0.0, |s| s.north_deg),
-            scenes: scene_location::scenes_using(project, &shot, &l.id),
-        });
+            scenes: scene_location::scenes_using(self.project(), shot, &l.id),
+            places: self
+                .places
+                .iter()
+                .filter(|p| p.location.as_deref() == Some(l.id.as_str()))
+                .map(|p| LocationPlace {
+                    id: p.id.clone(),
+                    name: p.name.clone(),
+                })
+                .collect(),
+        }
+    }
+
+    /// The lists of the project view.
+    pub fn overview(&self) -> Overview {
+        let project = self.project();
+        let (places, shot) = self.shot_scenes();
+        let scenes = self.scene_rows(&places, &shot);
+        let locations = project
+            .locations
+            .iter()
+            .map(|l| self.location_row(l, &shot));
         let plans = self
             .scene()
             .map(|s| s.plans.as_slice())

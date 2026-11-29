@@ -230,4 +230,51 @@ TestCase {
         findChild(pd, "placeList").currentId = "saal"
         verify(!findChild(form, "newLocation").visible)
     }
+
+    // The new location takes the name the field holds, not the saved one, and the place keeps
+    // what was typed and not applied yet (a name, a spelling) once it has its location (#431).
+    function test_making_a_location_keeps_the_unsaved_edits_of_the_place() {
+        fake.calls = []
+        const pd = opened()
+        showTab(pd, 1)
+        findChild(pd, "placeList").currentId = "wald"
+        const form = findChild(pd, "placeForm")
+        findChild(form, "nameField").text = "Märchenwald"
+        findChild(form, "variantField").text = "WALD 2"
+        const make = findChild(form, "newLocation")
+
+        compare(make.text, "Drehort „Märchenwald“ anlegen")
+        make.clicked()
+
+        const location = findChild(pd, "locationForm")
+        compare(findChild(location, "nameField").text, "Märchenwald")
+        findChild(location, "apply").clicked()
+
+        compare(fake.calls[1], ["editPlace", "wald", "Märchenwald", '["WALD 2"]', "neu"])
+    }
+
+    Component {
+        id: sceneFormComponent
+        SceneEditor {
+            texts: de
+            controller: fake
+            locations: []
+            places: []
+            item: ({ id: "s", number: "1", heading: "INT. SAAL – TAG", place: "Saal", location: "", ownLocation: false })
+        }
+    }
+
+    // In a narrow window the scene form keeps to its width: the long label of the time zone
+    // wraps and the sun's hint with it, nothing is cut at the right (#431).
+    function test_the_scene_form_keeps_its_width_in_a_narrow_window() {
+        const form = createTemporaryObject(sceneFormComponent, tc, { width: 300 })
+        wait(50)
+
+        for (const name of ["sunOffsetLabel", "sunHint"]) {
+            const part = findChild(form, name)
+            const right = part.mapToItem(form, part.width, 0).x
+            verify(right <= form.width, name + " ends at " + right + " of " + form.width)
+        }
+        verify(findChild(form, "sunOffsetLabel").height > 2 * findChild(form, "sunOffsetLabel").contentHeight / 3)
+    }
 }

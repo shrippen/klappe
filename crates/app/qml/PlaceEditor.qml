@@ -15,8 +15,9 @@ EditorPane {
     // [{ id, name }]: the project's locations.
     property var locations: []
 
-    // Asks for a new location named `name`, to be this place's.
-    signal newLocationRequested(string name)
+    // Asks for a new location named `name`, to be this place's; `edit` is what the form holds,
+    // `{ name, variants }`, applied to the place along with the location.
+    signal newLocationRequested(string name, var edit)
 
     // The other spellings as the form holds them until Apply.
     property var variants: []
@@ -120,8 +121,8 @@ EditorPane {
     KanteButton {
         objectName: "newLocation"
         visible: form.item !== null && form.item.location === ""
-        text: form.texts.t("place.newLocation", { name: form.item ? form.item.name.trim() : "" })
-        onClicked: form.newLocationRequested(form.item.name.trim())
+        text: form.texts.t("place.newLocation", { name: nameField.text.trim() })
+        onClicked: form.newLocationRequested(nameField.text.trim(), { name: nameField.text, variants: form.allVariants() })
     }
 
     QQC2.Label {

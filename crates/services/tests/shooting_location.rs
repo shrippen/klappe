@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_model::{BookState, FloorPlan, Location, Place, Project, Scene, SetPlan};
-use klappe_services::{Language, PlaceEdit, ProjectEdit, ServiceError, Session};
+use klappe_services::{Language, LocationPlace, PlaceEdit, ProjectEdit, ServiceError, Session};
 
 const BOOK: &str = "INT. WACHRAUM – NACHT #14#\n\nNebel.\n\n\
 EXT. HAFEN – NACHT #23#\n\nWasser.\n\n";
@@ -101,6 +101,21 @@ fn a_scene_is_shot_where_its_scripted_location_is() {
     assert_eq!(places[0].location_name, "Leuchtturm");
     assert_eq!(places[0].scenes, ["14"]);
     assert_eq!(places[1].location, "");
+}
+
+#[test]
+fn a_location_lists_its_scripted_locations() {
+    let s = Session::open(&make("shoot-listed")).unwrap();
+    let locations = s.overview().locations;
+
+    assert_eq!(
+        locations[0].places,
+        [LocationPlace {
+            id: "wach".into(),
+            name: "WACHRAUM".into()
+        }]
+    );
+    assert!(locations[1].places.is_empty());
 }
 
 #[test]
