@@ -2,7 +2,6 @@
 //! never numbered gives every entry the number `""`, and two scenes may carry the same one.
 
 use klappe_model::Kind;
-use klappe_script::Element;
 
 use super::Session;
 use crate::book::{self, Plan};
@@ -54,10 +53,10 @@ impl Session {
 
         // The k-th heading of the text is the k-th scene that has one; text before the first
         // heading is a scene without a heading and counts no line.
-        let headings: Vec<usize> = klappe_script::parse_located(self.script_text())
+        let located = klappe_script::parse_located(self.script_text());
+        let headings: Vec<usize> = klappe_script::scene_spans(&located)
             .iter()
-            .filter(|l| matches!(l.element, Element::SceneHeading { .. }))
-            .filter_map(|l| l.lines.first().copied())
+            .filter_map(|span| located[span.head?].lines.first().copied())
             .collect();
         let line = at.iter().map(|scene| {
             let n = (*scene)?;

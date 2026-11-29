@@ -13,8 +13,9 @@
 use crate::lcs::{in_rising, unpaired};
 use crate::numbering::is_omitted;
 use crate::text::normal;
-use crate::{align, parse_located, scene_states, Alignment, Element, Outcome, Script};
+use crate::{align, parse_located, scene_spans, scene_states, Alignment, Element, Located};
 use crate::{numbered_head, plain_text};
+use crate::{Outcome, Script};
 
 /// What became of a scene between the two states.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -271,44 +272,27 @@ fn read(text: &str) -> Book {
     let located = parse_located(text);
     let mut scenes: Vec<Scene> = Vec::new();
 
-    for l in &located {
-        if let Element::SceneHeading { text, number } = &l.element {
-            scenes.push(Scene {
-                number: number.clone(),
-                heading: Some(text.clone()),
-                lines: Vec::new(),
-            });
-        } else if scenes.is_empty() {
-            // Text before the first heading is a scene without one.
-            scenes.push(Scene {
-                number: None,
-                heading: None,
-                lines: Vec::new(),
-            });
-        }
-
-        let Some(scene) = scenes.last_mut() else {
-            continue;
+    for span in scene_spans(&located) {
+        let mut scene = Scene {
+            number: None,
+            heading: None,
+            lines: Vec::new(),
         };
-        for (at, text) in printed(&l.element).iter().enumerate() {
-            let shown = plain_text(text);
-            if shown.is_empty() {
-                continue;
-            }
-
-            let line = l
-                .lines
-                .get(at)
-                .or(l.lines.last())
-                .copied()
-                .unwrap_or_default();
-            let key = match &l.element {
-                // The number is not part of what is compared.
-                Element::SceneHeading { text, .. } => normal(text),
-                _ => shown.clone(),
-            };
-            scene.lines.push(Row { line, key, shown });
+        if let Some(Element::SceneHeading { text, number }) = span.head.map(|i| &located[i].element)
+        {
+            scene.number = number.clone();
+            scene.heading = Some(text.clone());
         }
+
+        for l in span
+            .head
+            .iter()
+            .map(|&i| &located[i])
+            .chain(&located[span.body])
+        {
+            scene.lines.extend(rows(l));
+        }
+        scenes.push(scene);
     }
 
     // Shown as typed, not as compared.
@@ -318,6 +302,33 @@ fn read(text: &str) -> Book {
     };
 
     Book { script, scenes }
+}
+
+/// The compared rows of an element: one per printed line that shows anything.
+fn rows(l: &Located) -> Vec<Row> {
+    let mut rows = Vec::new();
+
+    for (at, text) in printed(&l.element).iter().enumerate() {
+        let shown = plain_text(text);
+        if shown.is_empty() {
+            continue;
+        }
+
+        let line = l
+            .lines
+            .get(at)
+            .or(l.lines.last())
+            .copied()
+            .unwrap_or_default();
+        let key = match &l.element {
+            // The number is not part of what is compared.
+            Element::SceneHeading { text, .. } => normal(text),
+            _ => shown.clone(),
+        };
+        rows.push(Row { line, key, shown });
+    }
+
+    rows
 }
 
 /// The lines the page prints for an element: none for what stays off the page (notes,
