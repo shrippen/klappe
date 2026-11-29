@@ -650,6 +650,22 @@ TestCase {
         compare(fake.drops, [])
     }
 
+    // Which layer's lock holds a row: the cut order and the cameras the cameras', a figure the
+    // figures'. A lamp's row is held by none (known gap).
+    function test_a_lock_holds_the_rows_of_its_layer() {
+        fake.tracksJson = tracksOfFour
+        fake.locksJson = JSON.stringify({ figures: true, cameras: true, lights: true })
+        const line = make(de)
+        const locked = () => findChild(line, "tracks").tracks.map(t => t.locked)
+
+        fake.selectedKey = "figure:anna"
+        compare(locked(), [true, true])
+        fake.selectedKey = "camera:a"
+        compare(locked(), [true, true])
+        fake.selectedKey = "light:l1"
+        compare(locked(), [true, false])
+    }
+
     function test_a_hidden_row_is_not_dragged() {
         fake.tracksJson = tracksOfTwo.replace('"shown":true,"segments":[],', '"shown":false,"segments":[],')
         const lanes = laneOf(make(de))
