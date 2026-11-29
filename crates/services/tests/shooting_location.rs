@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_model::{BookState, FloorPlan, Location, Place, Project, Scene, SetPlan};
-use klappe_services::{PlaceEdit, ProjectEdit, ServiceError, Session};
+use klappe_services::{Language, PlaceEdit, ProjectEdit, ServiceError, Session};
 
 const BOOK: &str = "INT. WACHRAUM – NACHT #14#\n\nNebel.\n\n\
 EXT. HAFEN – NACHT #23#\n\nWasser.\n\n";
@@ -218,21 +218,6 @@ fn a_new_scene_gets_plan_a_only_where_it_is_shot() {
 }
 
 #[test]
-fn a_location_with_a_plan_on_it_stays() {
-    let mut s = Session::open(&make("shoot-keep")).unwrap();
-
-    let err = s
-        .edit_project(ProjectEdit::RemoveLocation {
-            id: "leuchtturm".into(),
-        })
-        .unwrap_err();
-    assert!(
-        matches!(err, ServiceError::LocationInUse { scenes: 1, .. }),
-        "{err:?}"
-    );
-}
-
-#[test]
 fn choosing_the_place_s_own_location_keeps_none_of_its_own() {
     let mut s = Session::open(&make("shoot-same")).unwrap();
 
@@ -243,22 +228,137 @@ fn choosing_the_place_s_own_location_keeps_none_of_its_own() {
     assert!(!s.overview().scenes[0].own_location);
 }
 
+fn remove(s: &mut Session, id: &str) {
+    s.edit_project(ProjectEdit::RemoveLocation { id: id.into() })
+        .unwrap();
+}
+
+/// Scene 23 (HAFEN) is shot at the lighthouse by its own choice too.
+fn make_own(name: &str) -> Session {
+    let mut s = Session::open(&make(name)).unwrap();
+    s.select_scene("bbbb").unwrap();
+    s.shoot_scene_at(Some("leuchtturm")).unwrap();
+    s.select_scene("aaaa").unwrap();
+
+    s
+}
+
 #[test]
-fn a_location_a_scene_is_shot_at_stays_and_the_list_counts_alike() {
-    let mut s = Session::open(&make("shoot-count")).unwrap();
+fn a_used_location_goes_and_frees_its_places_scenes_and_plans() {
+    let dir = make("shoot-remove-used");
+    let mut s = Session::open(&dir).unwrap();
+
+    remove(&mut s, "leuchtturm");
+
+    assert!(s.project().location("leuchtturm").is_none());
+    assert_eq!(on_disk(&dir, "wach").location, None);
+    assert!(s.project().scenes[0].plans.is_empty());
+    assert_eq!(s.overview().scenes[0].location, "");
+    assert_eq!(s.places()[0].location, None);
+}
+
+#[test]
+fn a_scene_loses_its_own_location_when_it_goes() {
+    let mut s = make_own("shoot-remove-own");
+
+    remove(&mut s, "leuchtturm");
+
+    assert_eq!(s.project().scenes[1].location, None);
+    assert_eq!(s.overview().scenes[1].location, "");
+}
+
+#[test]
+fn a_place_pointing_elsewhere_keeps_its_location() {
+    let dir = make("shoot-remove-other");
+    let mut s = Session::open(&dir).unwrap();
     s.edit_place("hafen", &edit("HAFEN", &[], Some("studio")))
         .unwrap();
 
-    let listed = s.overview().locations[1].scenes;
-    let err = s
-        .edit_project(ProjectEdit::RemoveLocation {
-            id: "studio".into(),
-        })
-        .unwrap_err();
+    remove(&mut s, "leuchtturm");
 
-    assert_eq!(listed, 1);
-    assert!(
-        matches!(err, ServiceError::LocationInUse { scenes: 1, .. }),
-        "{err:?}"
+    assert_eq!(on_disk(&dir, "hafen").location.as_deref(), Some("studio"));
+}
+
+#[test]
+fn undo_brings_back_the_location_its_links_and_plans() {
+    let mut s = make_own("shoot-remove-undo");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("shoot-remove-undo");
+    let before = s.project().clone();
+
+    remove(&mut s, "leuchtturm");
+    s.undo();
+    s.save_answer_step().unwrap();
+
+    assert_eq!(s.project(), &before);
+    assert_eq!(
+        on_disk(&dir, "wach").location.as_deref(),
+        Some("leuchtturm")
+    );
+    assert_eq!(s.places()[0].location.as_deref(), Some("leuchtturm"));
+    assert_eq!(s.overview().scenes[0].location, "leuchtturm");
+
+    s.redo();
+    s.save_answer_step().unwrap();
+
+    assert!(s.project().location("leuchtturm").is_none());
+    assert_eq!(on_disk(&dir, "wach").location, None);
+}
+
+#[test]
+fn one_undo_step_takes_the_whole_removal_back() {
+    let mut s = make_own("shoot-remove-step");
+    let steps = s.undo_step().map(str::to_owned);
+
+    remove(&mut s, "leuchtturm");
+    assert_eq!(s.undo_step(), Some("RemoveLocation"));
+
+    s.undo();
+    assert_eq!(s.undo_step().map(str::to_owned), steps);
+}
+
+#[test]
+fn the_question_counts_what_changes() {
+    let s = make_own("shoot-question");
+
+    let removal = s.location_removal("leuchtturm").unwrap();
+
+    assert_eq!(removal.places, 1);
+    assert_eq!(removal.scenes, 2);
+    assert_eq!(removal.plans.len(), 1);
+    assert_eq!(removal.plans[0].scene, "14");
+    assert_eq!(removal.plans[0].plan, "Plan A");
+}
+
+#[test]
+fn the_question_of_an_unused_location_counts_nothing() {
+    let s = Session::open(&make("shoot-question-none")).unwrap();
+
+    let removal = s.location_removal("studio").unwrap();
+
+    assert_eq!((removal.places, removal.scenes), (0, 0));
+    assert!(removal.plans.is_empty());
+    assert!(s.location_removal("nirgends").is_none());
+}
+
+#[test]
+fn the_question_names_the_changes_in_words() {
+    let s = make_own("shoot-question-text");
+    let removal = s.location_removal("leuchtturm").unwrap();
+
+    assert_eq!(
+        removal.question(Language::German, "Leuchtturm"),
+        "Drehort Leuchtturm löschen? 1 Spielort und 2 Szenen verlieren ihren Drehort. \
+         1 Plan (Szene 14, Plan A) wird mit gelöscht. Rückgängig mit Strg+Z."
+    );
+    assert_eq!(
+        removal.question(Language::English, "Leuchtturm"),
+        "Delete location Leuchtturm? 1 scripted location and 2 scenes lose their location. \
+         1 plan (scene 14, Plan A) is deleted too. Undo with Ctrl+Z."
+    );
+
+    let none = s.location_removal("studio").unwrap();
+    assert_eq!(
+        none.question(Language::German, "Studio 2"),
+        "Drehort Studio 2 löschen?"
     );
 }

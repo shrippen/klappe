@@ -67,6 +67,7 @@ TestCase {
         function addLocation(n, w, d, h, site) { return call("addLocation", [n, w, d, h, site]) }
         function editLocation(id, n, w, d, h, site) { return call("editLocation", [id, n, w, d, h, site]) }
         function removeLocation(id) { return call("removeLocation", [id]) }
+        function removeLocationAsk(id) { return "Drehort Burghof löschen? 1 Szene verliert ihren Drehort." }
         function addCharacter(n, s, c, g, z) { return call("addCharacter", [n, s, c, g, z]) }
         function editCharacter(id, n, s, c, g, z, a) { return call("editCharacter", [id, n, s, c, g, z, a]) }
         function removeCharacter(id) { return call("removeCharacter", [id]) }
@@ -624,7 +625,7 @@ TestCase {
         showTab(pd, 2)
         const place = select(pd, "locationList", "locationForm", "hof")
         press(place, "remove")
-        compare(findChild(place, "removeAsk").text, "Drehort Burghof löschen?")
+        compare(findChild(place, "removeAsk").text, "Drehort Burghof löschen? 1 Szene verliert ihren Drehort.")
         press(place, "confirmRemove")
 
         showTab(pd, 3)

@@ -1409,6 +1409,13 @@ pub mod qobject {
         #[cxx_name = "removeLocation"]
         fn remove_location(self: Pin<&mut Self>, id: &QString) -> bool;
 
+        /// The question before deleting the location `id`, worded in the surface's language: it
+        /// names the scripted locations, scenes and plans the delete changes (D-56). Empty when
+        /// there is no such location.
+        #[qinvokable]
+        #[cxx_name = "removeLocationAsk"]
+        fn remove_location_ask(self: &Self, id: &QString) -> QString;
+
         /// `color` is a role name (`purple`, `blue` …); `group` is the head count of a group
         /// of extras, 0 for a single person; `size` the diameter as typed (LH-25), blank: standard.
         /// Answers with the new character's id, empty when refused.

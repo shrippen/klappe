@@ -414,20 +414,18 @@ fn renames_and_resizes_a_location_keeping_id_and_set() {
 }
 
 #[test]
-fn a_location_in_use_cannot_go() {
+fn a_location_in_use_goes_and_comes_back_with_undo() {
     let mut s = open("manage-location-in-use");
+    let before = s.project().clone();
 
-    let err = s
-        .edit_project(ProjectEdit::RemoveLocation {
-            id: "saengersaal".into(),
-        })
-        .unwrap_err();
+    s.edit_project(ProjectEdit::RemoveLocation {
+        id: "saengersaal".into(),
+    })
+    .unwrap();
+    assert!(s.project().location("saengersaal").is_none());
 
-    assert!(matches!(
-        err,
-        ServiceError::LocationInUse { id, scenes: 1 } if id == "saengersaal"
-    ));
-    assert!(s.project().location("saengersaal").is_some());
+    s.undo();
+    assert_eq!(s.project(), &before);
 }
 
 #[test]
