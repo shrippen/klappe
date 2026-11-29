@@ -6,7 +6,7 @@ import Kante
 // The input card of a typed measure, over the plan and over the selection's card. PlanArea decides
 // when it opens; this page holds the field and what Enter and Escape do in it.
 Item {
-    id: inputs
+    id: measure
 
     required property var texts
     required property var controller
@@ -19,7 +19,6 @@ Item {
     readonly property bool typing: measureField.activeFocus
     /// The height of the card when it is open, else 0 (the hint stands above it).
     readonly property real cardsHeight: measureCard.visible ? measureCard.height : 0
-    readonly property bool measureFocused: measureField.activeFocus
 
     /// The field gave up the keyboard, or Escape closes it.
     signal measureCloseRequested()
@@ -27,26 +26,26 @@ Item {
     PlanCard {
         id: measureCard
         objectName: "measureCard"
-        visible: inputs.asksMeasure !== ""
-        free: inputs
-        lift: inputs.lift
+        visible: measure.asksMeasure !== ""
+        free: measure
+        lift: measure.lift
 
-        KanteSectionLabel { text: inputs.asksMeasure === "" ? "" : inputs.texts.t("measure." + inputs.asksMeasure) }
+        KanteSectionLabel { text: measure.asksMeasure === "" ? "" : measure.texts.t("measure." + measure.asksMeasure) }
         KanteTextField {
             id: measureField
             Layout.fillWidth: true
             Layout.minimumWidth: Kirigami.Units.gridUnit * 4
             objectName: "measureField"
-            Accessible.name: inputs.texts.t("measure." + (inputs.asksMeasure || "height"))
+            Accessible.name: measure.texts.t("measure." + (measure.asksMeasure || "height"))
             inputMethodHints: Qt.ImhFormattedNumbersOnly
             onTextChanged: invalid = false
-            onAccepted: inputs.applyMeasure()
+            onAccepted: measure.applyMeasure()
             onActiveFocusChanged: {
                 if (!activeFocus) {
-                    inputs.measureCloseRequested()
+                    measure.measureCloseRequested()
                 }
             }
-            Keys.onEscapePressed: inputs.measureCloseRequested()
+            Keys.onEscapePressed: measure.measureCloseRequested()
         }
     }
 

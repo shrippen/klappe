@@ -478,7 +478,7 @@ Item {
         if (asksMeasure === "") {
             return
         }
-        const had = measure.measureFocused
+        const had = measure.typing
         asksMeasure = ""
         measure.clearMeasureField()
         if (had) {
