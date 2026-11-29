@@ -31,6 +31,9 @@ fn none_keys(file: &str) -> std::collections::BTreeSet<String> {
             _ => word.clear(),
         }
     }
+    // An empty set would let the subset test pass without saying anything.
+    assert!(!keys.is_empty(), "no keys read from {file}");
+
     keys
 }
 
@@ -48,8 +51,8 @@ fn choice_data_defaults_match_the_choices() {
     assert_eq!(none_keys("ChoiceData.js"), keys_of(&choices_json(&s)));
 }
 
-/// Every list `ProjectData.js` defaults must be in the overview; the overview may carry more
-/// (`script`, `questions`) that pages read only with a project.
+/// Every list `ProjectData.js` defaults must be in the overview; the overview carries more
+/// (e.g. `script`, `questions`, `papers`) that pages read only with a project.
 #[test]
 fn project_data_defaults_are_in_the_overview() {
     let s = example();
