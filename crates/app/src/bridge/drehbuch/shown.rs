@@ -97,6 +97,17 @@ fn flag(run: &Value, key: &str) -> bool {
     run[key].as_bool().unwrap_or_default()
 }
 
+/// The emphasis `{ bold, italic, underline }` the window sends, as marks of the source.
+fn emphasis_of(v: &Value) -> Marks {
+    Marks {
+        bold: flag(v, "bold"),
+        italic: flag(v, "italic"),
+        underline: flag(v, "underline"),
+        note: false,
+        boneyard: false,
+    }
+}
+
 /// The change `{ line, from, endLine, to, typed, runs }`; `endLine` is `line` when missing.
 fn read_change(source: &str, hide: &[Hide], change: &str) -> Option<ShownChange> {
     let change: Value = serde_json::from_str(change).ok()?;
@@ -112,13 +123,7 @@ fn read_change(source: &str, hide: &[Hide], change: &str) -> Option<ShownChange>
                 .map(|run| Run {
                     start: chars_at(typed, number(run, "from")),
                     end: chars_at(typed, number(run, "to")),
-                    marks: Marks {
-                        bold: flag(run, "bold"),
-                        italic: flag(run, "italic"),
-                        underline: flag(run, "underline"),
-                        note: false,
-                        boneyard: false,
-                    },
+                    marks: emphasis_of(run),
                 })
                 .collect()
         })
@@ -234,14 +239,7 @@ pub(in crate::bridge) fn marks_json(emphasis: &str) -> String {
     let Ok(emphasis) = serde_json::from_str::<Value>(emphasis) else {
         return String::new();
     };
-    let marks = Marks {
-        bold: flag(&emphasis, "bold"),
-        italic: flag(&emphasis, "italic"),
-        underline: flag(&emphasis, "underline"),
-        note: false,
-        boneyard: false,
-    };
-    let (open, close) = marks_around(marks);
+    let (open, close) = marks_around(emphasis_of(&emphasis));
 
     json!({ "open": open, "close": close }).to_string()
 }
