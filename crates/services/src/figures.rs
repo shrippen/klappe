@@ -71,7 +71,7 @@ pub(crate) fn candidates(project: &Project, script: &Script) -> Vec<String> {
 
 /// The names of the pending cues that become characters without a question: the project has
 /// no character the book no longer cues (a rename outside the program), and the cue is similar
-/// to no other cue of the book and to no name or alias of a character.
+/// to no other cue of the book and to no name or alias of a character or not-figure.
 pub(crate) fn clear(project: &Project, script: &Script) -> Vec<String> {
     let cues = script_refs::cue_names(script);
     let cued = |c: &Character| cues.iter().any(|cue| c.is_called(cue));
@@ -83,12 +83,17 @@ pub(crate) fn clear(project: &Project, script: &Script) -> Vec<String> {
         .characters
         .iter()
         .flat_map(|c| std::iter::once(&c.name).chain(&c.aliases));
-    let others: Vec<&String> = cues.iter().chain(own).collect();
+    let others: Vec<&String> = cues.iter().chain(own).chain(&project.not_figures).collect();
+    let mixed_up = |name: &String| {
+        others
+            .iter()
+            .any(|o| !same_character_name(o, name) && similar_names(o, name))
+    };
 
     pending(project, script)
         .into_iter()
         .map(|p| p.name)
-        .filter(|name| !others.iter().any(|o| similar_names(o, name)))
+        .filter(|name| !mixed_up(name))
         .collect()
 }
 

@@ -24,24 +24,34 @@ pub fn same_place_name(a: &str, b: &str) -> bool {
     fold(a) == fold(b)
 }
 
-/// Whether one name occurs inside the other as a run of whole words, in any case: `LUDWIG` in
-/// `LUDWIG IV.`, `SAAL` in `VOR DEM SAAL`; not `GAST 1` in `GAST 2`. Two names that are the
-/// same are not similar, they are one name. Place names and cues alike: a new one that is
-/// similar to another may be a variant of it, so the book asks (DATENMODELL principle 6).
+/// Whether one name occurs inside the other as a run of whole words: `LUDWIG` in `LUDWIG IV.`,
+/// `SAAL` in `VOR DEM SAAL`; not `GAST 1` in `GAST 2`. Case, white space and punctuation do not
+/// count (`MARIE-LUISE`, `MARIE LUISE`, `DR. MÜLLER`, `WARTBURG/SAAL`), so two names that differ
+/// only in them are similar too. The caller leaves out the name that is the same name
+/// (`same_place_name`, `same_character_name`). A new name that is similar to another may be a
+/// variant of it, so the book asks (DATENMODELL principle 6).
 pub fn similar_names(a: &str, b: &str) -> bool {
-    let (a, b) = (fold(a), fold(b));
-    if a == b {
+    let (a, b) = (words(a), words(b));
+    if a.is_empty() || b.is_empty() {
         return false;
     }
 
-    let words = |name: &str| name.split(' ').map(str::to_owned).collect::<Vec<_>>();
-    let (a, b) = (words(&a), words(&b));
     let (short, long) = match a.len() <= b.len() {
         true => (a, b),
         false => (b, a),
     };
 
     long.windows(short.len()).any(|run| run == short)
+}
+
+/// The words of a name in capitals: everything that is no letter or digit separates them.
+fn words(name: &str) -> Vec<String> {
+    let spaced: String = capitals(name)
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect();
+
+    spaced.split_whitespace().map(str::to_owned).collect()
 }
 
 fn fold(name: &str) -> String {

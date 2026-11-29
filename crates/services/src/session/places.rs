@@ -138,6 +138,10 @@ impl Session {
         if names.is_empty() {
             return Ok(Vec::new());
         }
+        // A file that cannot be read is no reason to refuse a save: the names stay questions.
+        if klappe_store::load_places(&self.dir).is_err() {
+            return Ok(Vec::new());
+        }
 
         let deltas = self.rewrite_places(|disk| {
             let mut deltas = Vec::new();

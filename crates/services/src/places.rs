@@ -90,10 +90,16 @@ pub(crate) fn clear(places: &[Place], script: &Script) -> Vec<String> {
         .chain(own.map(String::as_str))
         .collect();
 
+    let mixed_up = |name: &String| {
+        others
+            .iter()
+            .any(|o| !same_place_name(o, name) && similar_names(o, name))
+    };
+
     pending(places, script)
         .into_iter()
         .map(|p| p.name)
-        .filter(|name| !others.iter().any(|o| similar_names(o, name)))
+        .filter(|name| !mixed_up(name))
         .collect()
 }
 

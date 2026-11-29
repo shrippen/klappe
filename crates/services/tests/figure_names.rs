@@ -118,14 +118,9 @@ fn a_removed_name_is_asked_again_and_undo_brings_it_back() {
 fn a_name_taken_elsewhere_is_refused_as_another_name() {
     let mut s = Session::open(&make("names-taken")).unwrap();
 
-    // Bert's name, the character's own name, a mark "no character", twice, empty.
-    for list in [
-        &["BERT"][..],
-        &["anna"],
-        &["Alle"],
-        &["Frau A", "FRAU A"],
-        &[" "],
-    ] {
+    // Bert's name, the character's own name, twice, empty. A mark "no character" is no
+    // reason: the explicit alias wins (`an_explicit_name_takes_the_mark_away`).
+    for list in [&["BERT"][..], &["anna"], &["Frau A", "FRAU A"], &[" "]] {
         let err = s.edit_project(edit("Anna", list)).unwrap_err();
         assert!(
             matches!(
@@ -222,7 +217,7 @@ fn the_overview_carries_the_other_names_and_the_marks() {
 }
 
 #[test]
-fn a_new_or_renamed_character_cannot_take_a_name_marked_no_character() {
+fn an_explicit_name_takes_the_mark_away() {
     let mut s = Session::open(&make("names-marked")).unwrap();
     let add = ProjectEdit::AddCharacter {
         name: "Alle".into(),
@@ -232,19 +227,19 @@ fn a_new_or_renamed_character_cannot_take_a_name_marked_no_character() {
         size_m: None,
     };
 
-    for refused in [add, edit("Alle", &["ANNI"])] {
-        let err = s.edit_project(refused).unwrap_err();
-        assert!(
-            matches!(
-                err,
-                ServiceError::BadValue {
-                    field: Field::Name,
-                    ..
-                }
-            ),
-            "{err:?}"
-        );
-    }
-    assert_eq!(s.project().characters.len(), 2);
-    assert_eq!(s.project().characters[0].name, "Anna");
+    s.edit_project(add).unwrap();
+
+    assert!(s.project().not_figures.is_empty());
+    assert_eq!(s.project().characters.len(), 3);
+    s.undo();
+    assert_eq!(
+        s.project().not_figures,
+        ["ALLE"],
+        "one step brings the mark back"
+    );
+
+    s.edit_project(edit("Alle", &["ANNI"])).unwrap();
+
+    assert!(s.project().not_figures.is_empty());
+    assert_eq!(s.project().characters[0].name, "Alle");
 }

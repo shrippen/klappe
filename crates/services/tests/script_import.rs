@@ -121,7 +121,7 @@ fn the_import_is_one_undo_step_and_the_new_names_another() {
 
     s.save_answer_step().unwrap();
     assert_eq!(s.project().scenes.len(), 3);
-    assert!(s.places().is_empty());
+    assert_eq!(s.places().len(), 1, "only SAAL, which was there");
     s.undo();
 
     assert_eq!(s.project().scenes.len(), 1);

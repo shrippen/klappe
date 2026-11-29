@@ -143,6 +143,10 @@ impl Session {
         if figures::clear(&self.project, &self.script).is_empty() {
             return Ok(None);
         }
+        // A file that cannot be read is no reason to refuse a save: the names stay questions.
+        if klappe_store::load_figures(&self.dir).is_err() {
+            return Ok(None);
+        }
 
         let before = self.before(FIGURES_FILE)?;
         self.adopt_figures()?;
