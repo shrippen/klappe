@@ -588,4 +588,19 @@ mod tests {
             1
         );
     }
+
+    /// The renumbering replaces the number the heading carries: `12A` of the register is
+    /// `#12a#` in the book.
+    #[test]
+    fn a_renumber_replaces_the_number_in_its_case() {
+        let mut p = project();
+        let text = "INT. SAAL – TAG #12a#\n\nELISABETH\nGuten Tag.\n";
+        p.scenes[0].number = "12A".into();
+
+        let changes = scene_changes(&p, text, "m4djbtj6", "13", "INT. SAAL – NACHT");
+
+        let kinds: Vec<ChangeKind> = changes.iter().map(|c| c.kind).collect();
+        assert_eq!(kinds, [ChangeKind::Heading, ChangeKind::Number]);
+        assert_eq!(changes[1].from, "#12a#");
+    }
 }
