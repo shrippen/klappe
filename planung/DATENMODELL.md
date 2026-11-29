@@ -191,13 +191,16 @@ kann auf ein Element zeigen; im Breakdown einer Szene erscheint es dann als **Vo
 - **Marks bekommen eine Id** (kurz und zufällig); Verweise auf einen Mark nennen sie statt
   der Position in der Spur.
 - **Figuren (DB-50):** Die Figurenzeilen des Buchs sind die Quelle der Namen. Ein unbekannter
-  Name wird nicht still zur Figur (Tippfehler, „ALLE“, „STIMME“), sondern zum Anlegen oder
-  Zuordnen vorgelegt; Zuordnungen werden als Aliasnamen der Figur gemerkt. Umbenennen in Klappe
+  Name wird ohne Frage eine neue Figur, wenn er nicht zu verwechseln ist (Grundsatz 6); sonst
+  (eine Figur, die das Buch nicht mehr nennt, ein ähnlicher Name) wird er zum Anlegen oder
+  Zuordnen vorgelegt. Zuordnungen werden als Aliasnamen der Figur gemerkt; „ALLE“ und „STIMME“
+  werden als keine Figur gemerkt, auch wenn man eine still angelegte Figur dieses Namens entfernt. Umbenennen in Klappe
   (DB-04) behält die Id; fremdes Umbenennen ergibt einen Fall zum Vorlegen.
 - **Spielorte und Drehorte (DB-51):** Der Ort im Kopf (aus dem Buch oder in Klappe angelegt) ist ein Spielort.
   Ein Spielort hat eine stabile Id; der Ort im Kopf wird über Name und Varianten zugeordnet.
-  Ein unbekannter Ort (auch nach einer Umbenennung im Buch, etwa SÄNGERSAAL → FESTSAAL) wird
-  vorgelegt: neuer Spielort, Variante oder Umbenennung eines bekannten. So bleibt die Zuordnung
+  Ein unbekannter Ort wird ohne Frage ein neuer Spielort, wenn er nicht zu verwechseln ist;
+  sonst (auch nach einer Umbenennung im Buch, etwa SÄNGERSAAL → FESTSAAL, denn dann nennt kein
+  Kopf mehr SÄNGERSAAL) wird er vorgelegt: neuer Spielort, Variante oder Umbenennung eines bekannten. So bleibt die Zuordnung
   zum Drehort bei einer Umbenennung erhalten. Ein Floorplan
   hält das Set fest, auf dem er gezeichnet ist; weicht es von der Ortsplanung ab, meldet Klappe
   das, statt die Marks still in einen anderen Raum zu legen. Drehorte werden nicht automatisch
