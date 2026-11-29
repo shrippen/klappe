@@ -19,6 +19,12 @@ impl Vfx {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
+
+    /// Whether the shot asks for VFX: an effect or a needed point. Printed on the VFX sheet and
+    /// tagged on the plan (LH-126, LH-127).
+    pub fn is_set(&self) -> bool {
+        !self.effect.is_empty() || !self.needs.is_empty()
+    }
 }
 
 /// One point of the project's VFX checklist (LH-125).

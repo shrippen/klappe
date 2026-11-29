@@ -355,6 +355,7 @@ mod tests {
             (Role::GroupDot, "ground", "solid", "solid"),
             (Role::WallLength { cm: 661 }, "muted", "solid", "none"),
             (Role::ShotTag, "yellow", "solid", "none"),
+            (Role::VfxTag, "accent", "solid", "none"),
             (Role::CameraMark, "yellow", "solid", "none"),
         ];
         let drawings = [

@@ -1,4 +1,5 @@
 use super::*;
+use klappe_model::Vfx;
 
 const SCREEN: Detail = Detail {
     cones: Cones::Outline,
@@ -116,5 +117,94 @@ fn tag_and_numbers_belong_to_the_camera() {
         .filter(|i| matches!(i.role, Role::ShotTag | Role::CameraMark))
     {
         assert_eq!(item.source, Some(Source::Camera("a".into())));
+    }
+}
+
+/// Shots 14.1 and 14.3 shoot with camera `a`, 14.2 with `b`; the VFX of each is `vfx`.
+fn with_vfx(vfx: [Vfx; 3]) -> FloorPlan {
+    let mut p = plan();
+    let numbered = |number: &str, camera: &str, vfx: Vfx| Shot {
+        number: number.into(),
+        camera: camera.into(),
+        vfx,
+        ..shot(None, 0.0, 8.0)
+    };
+    let [first, second, third] = vfx;
+    p.shots = vec![
+        numbered("14.1", "a", first),
+        numbered("14.2", "b", second),
+        numbered("14.3", "a", third),
+    ];
+
+    p
+}
+
+fn effect(text: &str) -> Vfx {
+    Vfx {
+        effect: text.into(),
+        ..Vfx::default()
+    }
+}
+
+fn needs(id: &str) -> Vfx {
+    Vfx {
+        needs: vec![id.into()],
+        ..Vfx::default()
+    }
+}
+
+fn tags(list: &DisplayList) -> Vec<&Item> {
+    list.items
+        .iter()
+        .filter(|i| i.role == Role::VfxTag)
+        .collect()
+}
+
+/// LH-127: a camera that shoots one VFX shot carries "VFX" and its number, on screen and on
+/// paper.
+#[test]
+fn a_camera_with_one_vfx_shot_is_tagged() {
+    let plan = with_vfx([Vfx::default(), Vfx::default(), effect("Nebel")]);
+    let print = render(&project(), &set(), &plan, 0.0, &|_| None);
+    let screen = render_in(&project(), &set(), &plan, 0.0, &|_| None, SCREEN);
+
+    for list in [&print, &screen] {
+        let [tag] = tags(list)[..] else {
+            panic!("one tag expected, found {}", tags(list).len());
+        };
+        assert_eq!(tag.label.as_deref(), Some("VFX 14.3"));
+        assert_eq!(tag.source, Some(Source::Camera("a".into())));
+
+        let Shape::Circle { center, .. } = tag.shape else {
+            panic!("a tag is a caption on a point");
+        };
+        assert!(
+            center.y_m < 12.0,
+            "{center:?} is not above the body at y 12"
+        );
+    }
+}
+
+/// Two VFX shots of one camera: both numbers, in list order; a need alone counts.
+#[test]
+fn a_camera_with_two_vfx_shots_lists_both() {
+    let plan = with_vfx([needs("hdri"), Vfx::default(), effect("Nebel")]);
+    let list = render(&project(), &set(), &plan, 0.0, &|_| None);
+
+    let [tag] = tags(&list)[..] else {
+        panic!("one tag expected, found {}", tags(&list).len());
+    };
+    assert_eq!(tag.label.as_deref(), Some("VFX 14.1 · 14.3"));
+}
+
+/// No VFX shot, no tag: not for a camera whose shots ask for none, even when another camera's
+/// shot does.
+#[test]
+fn a_camera_without_vfx_shots_has_no_tag() {
+    let none = with_vfx([Vfx::default(), Vfx::default(), Vfx::default()]);
+    let other = with_vfx([Vfx::default(), effect("Rauch"), Vfx::default()]);
+
+    for plan in [none, other] {
+        assert!(tags(&render(&project(), &set(), &plan, 0.0, &|_| None)).is_empty());
     }
 }

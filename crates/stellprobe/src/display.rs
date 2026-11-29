@@ -144,6 +144,9 @@ pub enum Role {
     /// The shots that use a camera, "14.1 · 14.3" (D-48): a caption below its body. Only the
     /// window's list has it.
     ShotTag,
+    /// "VFX" and the numbers of the shots of a camera that ask for VFX (LH-127), "VFX 14.3": a
+    /// caption above its body, on screen and on paper.
+    VfxTag,
     /// The length of a wall in whole centimetres (D-48): a caption beside it, no shape; the
     /// surface words it in its language, as a `Height`. Only the window's list has it.
     WallLength {

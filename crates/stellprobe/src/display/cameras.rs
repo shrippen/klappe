@@ -1,5 +1,5 @@
-//! The cameras of the plan: view cone, path, body, and for the window its numbered marks and
-//! the tag with its shots (D-48).
+//! The cameras of the plan: view cone, path, body, the tag of its VFX shots (LH-127), and for the
+//! window its numbered marks and the tag with its shots (D-48).
 
 use klappe_model::{Camera, FloorPlan, Point};
 
@@ -15,6 +15,11 @@ use crate::rig::{rig_dash, rig_runs};
 const TAG_DROP_M: f64 = 0.15;
 /// Between the numbers of a camera's shots.
 const SHOT_JOIN: &str = " · ";
+/// The VFX tag's point lies this far above the body's top, so its caption, which hangs below
+/// the point, stands over the camera and clear of its name (right of the body) and of the shot
+/// tag (below it).
+const VFX_RISE_M: f64 = 0.3;
+const VFX_WORD: &str = "VFX";
 
 pub(super) fn camera_items(
     plan: &FloorPlan,
@@ -67,6 +72,7 @@ pub(super) fn camera_items(
             opacity: FULL_OPACITY,
         });
 
+        items.extend(vfx_tag(plan, camera, place.at, source.clone()));
         if detail.aids == Aids::On {
             items.extend(shot_tag(plan, camera, place.at, source));
         }
@@ -114,6 +120,34 @@ fn shot_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>
         role: Role::ShotTag,
         shape: Shape::Circle {
             center: below,
+            radius_m: 0.0,
+        },
+        label: Some(text),
+        source,
+        opacity: FULL_OPACITY,
+    })
+}
+
+/// "VFX" and the numbers of the shots shot with `camera` that ask for VFX, above its body at
+/// `at`; none when no such shot uses it. The same on screen and on paper.
+fn vfx_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>) -> Option<Item> {
+    let numbers: Vec<&str> = plan
+        .shots
+        .iter()
+        .filter(|s| s.camera == camera.id && s.vfx.is_set() && !s.number.is_empty())
+        .map(|s| s.number.as_str())
+        .collect();
+    if numbers.is_empty() {
+        return None;
+    }
+
+    let text = format!("{VFX_WORD} {}", numbers.join(SHOT_JOIN));
+    let above = Point::new(at.x_m, at.y_m - BODY_RADIUS_M - NOSE_M - VFX_RISE_M);
+
+    Some(Item {
+        role: Role::VfxTag,
+        shape: Shape::Circle {
+            center: above,
             radius_m: 0.0,
         },
         label: Some(text),

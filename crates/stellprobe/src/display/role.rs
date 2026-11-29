@@ -37,6 +37,7 @@ impl Role {
             | Role::GroupDot
             | Role::Height { .. }
             | Role::ShotTag
+            | Role::VfxTag
             | Role::WallLength { .. }
             | Role::CameraMark => false,
         }
@@ -48,6 +49,7 @@ impl Role {
             Role::Background
             | Role::Sketch
             | Role::ShotTag
+            | Role::VfxTag
             | Role::WallLength { .. }
             | Role::CameraMark
             | Role::Frustum

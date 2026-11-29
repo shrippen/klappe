@@ -57,6 +57,7 @@ fn coloured_class(role: Role) -> Option<(&'static str, FigureColor)> {
         | Role::Height { .. }
         | Role::WallLength { .. }
         | Role::ShotTag
+        | Role::VfxTag
         | Role::CameraMark
         | Role::GroupDot => None,
     }
@@ -87,6 +88,7 @@ fn plain_class(role: Role) -> Option<&'static str> {
         | Role::Height { .. }
         | Role::WallLength { .. }
         | Role::ShotTag
+        | Role::VfxTag
         | Role::CameraMark
         | Role::Drawing { .. }
         | Role::ArrowHead(_)
@@ -130,6 +132,7 @@ fn width_pt(role: Role) -> Option<f64> {
         | Role::Height { .. }
         | Role::WallLength { .. }
         | Role::ShotTag
+        | Role::VfxTag
         | Role::CameraMark
         | Role::FigureHandle(_)
         | Role::CameraHandle
@@ -185,6 +188,7 @@ fn tint_opacity(role: Role) -> f64 {
         | Role::Height { .. }
         | Role::WallLength { .. }
         | Role::ShotTag
+        | Role::VfxTag
         | Role::CameraMark
         | Role::GroupDot => AREA_OPACITY,
     }
