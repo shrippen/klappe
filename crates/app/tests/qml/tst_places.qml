@@ -120,8 +120,8 @@ TestCase {
     function test_the_tab_sits_between_the_scenes_and_the_locations() {
         const tabs = findChild(make(""), "tabs")
 
-        compare(tabs.model, ["Szenen", "Spielorte", "Drehorte", "Figuren"])
-        compare(tabs.counts, ["4", "2", "2", "0"])
+        compare(tabs.model, ["Szenen", "Spielorte", "Drehorte", "Figuren", "Einstellungen"])
+        compare(tabs.counts, ["4", "2", "2", "0", ""])
     }
 
     // Every tab shows whole at the width of the window of the screenshots (1440 x 900).
@@ -260,8 +260,8 @@ TestCase {
         findChild(pd, "tabs").activated(0)
         const rows = findChild(findChild(pd, "sceneList"), "rows")
 
-        compare(rows.itemAtIndex(0).meta, "Sängersaal")
-        compare(rows.itemAtIndex(0).subtitle, "")
+        compare(rows.itemAtIndex(0).meta, "")
+        compare(rows.itemAtIndex(0).subtitle, "Sängersaal")
         compare(rows.itemAtIndex(2).subtitle, "Burghof · eigener Drehort")
     }
 
