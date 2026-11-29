@@ -19,6 +19,9 @@ ColumnLayout {
 
     signal addRequested()
 
+    // Before the rows below take the new array: where the view stands.
+    onItemsChanged: rows.keptY = rows.contentY
+
     spacing: Kirigami.Units.smallSpacing
 
     Component {
@@ -111,10 +114,18 @@ ColumnLayout {
         Layout.minimumHeight: Kirigami.Units.gridUnit * 12
 
         ListView {
+            id: rows
             objectName: "rows"
             anchors.fill: parent
             clip: true
             model: list.items
+
+            // A new array of rows (every edit sends the project again) resets the view to the
+            // top; it goes back to where it was, as far as the new rows reach.
+            property real keptY: 0
+            onModelChanged: Qt.callLater(() => {
+                contentY = Math.max(0, Math.min(keptY, contentHeight - height))
+            })
             delegate: list.kind === "scene" ? sceneRow
                 : list.kind === "place" ? placeRow
                 : list.kind === "location" ? locationRow : characterRow
