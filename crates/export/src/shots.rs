@@ -164,7 +164,7 @@ pub(crate) fn table(plan: &FloorPlan, texts: &ShotTexts, order: ShotOrder) -> Ta
     let ordered = ordered_shots(plan, order);
     let shots: Vec<&Shot> = ordered.iter().map(|(_, shot)| *shot).collect();
     let points = needed_points(&shots, &texts.vfx.points);
-    let with_vfx = shots.iter().any(|s| s.vfx.is_set());
+    let with_vfx = shots.iter().any(|s| asks(s, &texts.vfx.points));
     if with_vfx {
         head.push(texts.vfx.column.clone());
         head.extend(points.iter().map(|(_, name)| name.clone()));
@@ -187,6 +187,14 @@ pub(crate) fn table(plan: &FloorPlan, texts: &ShotTexts, order: ShotOrder) -> Ta
     Table { head, rows, kinds }
 }
 
+/// Whether the shot asks for VFX: an effect, or a need on a point of `checklist`. A need on a
+/// point the list lacks (a merge took it out) asks for nothing.
+pub(crate) fn asks(shot: &Shot, checklist: &[(String, String)]) -> bool {
+    let known = |id: &String| checklist.iter().any(|(point, _)| point == id);
+
+    !shot.vfx.effect.is_empty() || shot.vfx.needs.iter().any(known)
+}
+
 /// The points of `checklist` that a shot with VFX needs, in the checklist's order: the columns
 /// of the VFX sheet and of the shot list as a table.
 pub(crate) fn needed_points<'a>(
@@ -198,7 +206,7 @@ pub(crate) fn needed_points<'a>(
         .filter(|(id, _)| {
             shots
                 .iter()
-                .any(|s| s.vfx.is_set() && s.vfx.needs.contains(id))
+                .any(|s| asks(s, checklist) && s.vfx.needs.contains(id))
         })
         .collect()
 }

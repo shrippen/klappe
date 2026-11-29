@@ -15,6 +15,7 @@ use klappe_store::ImageStamp;
 use super::fade::{fades_of, Fade};
 use super::layers::is_shown;
 use super::{Layer, PlanMode, Visibility};
+use crate::vfx::points;
 
 /// The pixel size of an image file and the stamp it was read at.
 type StampedSize = (ImageStamp, (u32, u32));
@@ -156,6 +157,7 @@ impl PlanView {
             t_s,
             &|file| self.image_size(dir, file),
             detail,
+            &project_vfx_ids(project),
         );
         sun_on(&mut list, location, scene);
         if let Some(selected) = selected {
@@ -216,4 +218,9 @@ fn sun_on(list: &mut DisplayList, location: &Location, scene: &Scene) {
     if let (Some(site), Some(time)) = (&location.site, &scene.sun) {
         add_sun(list, &location.set, site, time);
     }
+}
+
+/// The ids of the VFX checklist in use, for the tags on the plan.
+fn project_vfx_ids(project: &Project) -> Vec<String> {
+    points(project).into_iter().map(|p| p.id).collect()
 }

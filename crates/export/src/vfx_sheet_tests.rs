@@ -98,7 +98,7 @@ fn plan(shots: Vec<Shot>) -> FloorPlan {
 fn sheets_of(plan: &FloorPlan, page: &Page) -> Vec<Sheet> {
     let pal = palette(Theme::Light).unwrap();
 
-    vfx_sheet::sheets(plan, page, pal, ShotOrder::Cut).unwrap()
+    vfx_sheet::sheets(plan, page, pal, ShotOrder::Cut)
 }
 
 fn texts(sheet: &Sheet) -> Vec<&str> {
@@ -313,4 +313,64 @@ fn the_pdf_has_the_sheet_after_plan_and_list() {
 
     assert_eq!(pages(&without), 2, "plan and shot list");
     assert_eq!(pages(&with), 3, "plan, shot list and VFX sheet");
+}
+
+/// A need on a point the list lacks asks for nothing: no row, no sheet.
+#[test]
+fn a_need_the_list_lacks_has_no_sheet() {
+    let plan = plan(vec![shot(1, vfx("", &["alt"], &[]))]);
+
+    assert!(sheets_of(&plan, &page(Orientation::Portrait, standard())).is_empty());
+}
+
+fn twenty() -> Vec<(String, String)> {
+    (1..=20)
+        .map(|n| {
+            (
+                format!("p{n}"),
+                format!("Objektiv- und Kameradaten Nummer {n}"),
+            )
+        })
+        .collect()
+}
+
+/// More point columns than the page holds go on further sheets, each with the title, the shot
+/// and effect columns and the notes again; every point is printed on one of them.
+#[test]
+fn points_that_do_not_fit_spread_over_sheets() {
+    let names = twenty();
+    let needs: Vec<&str> = names.iter().map(|(id, _)| id.as_str()).collect();
+    let plan = plan(vec![
+        shot(1, vfx("Nebel", &needs, &[])),
+        shot(2, vfx("Rauch", &needs[..3], &needs[..1])),
+    ]);
+
+    let sheets = sheets_of(&plan, &page(Orientation::Portrait, names.clone()));
+
+    assert!(sheets.len() > 1, "{} sheets", sheets.len());
+    for (i, sheet) in sheets.iter().enumerate() {
+        for head in ["Nummer", "Effekt", "Notiz", "14.1", "14.2"] {
+            assert_eq!(count(sheet, head), 1, "sheet {i}: {head}");
+        }
+        let title = format!("VFX-Checkliste ({}/{})", i + 1, sheets.len());
+        assert!(texts(sheet).iter().any(|t| t.contains(&title)), "{title}");
+    }
+    let boxes: usize = sheets
+        .iter()
+        .map(|s| shapes(s, BOX) + shapes(s, DONE))
+        .sum();
+    assert_eq!(boxes, 20 + 3);
+}
+
+/// A name that does not fit two turned lines ends in an ellipsis, not silently short.
+#[test]
+fn a_cut_name_ends_in_an_ellipsis() {
+    let long = "Sehr langer Name eines Punktes der Checkliste mit vielen Wörtern darin \
+                die nicht in zwei Zeilen passen sondern weit darüber hinaus gehen";
+    let plan = plan(vec![shot(1, vfx("Nebel", &["a"], &[]))]);
+    let page = page(Orientation::Portrait, points(&[("a", long)]));
+
+    let sheets = sheets_of(&plan, &page);
+
+    assert!(texts(&sheets[0]).iter().any(|t| t.ends_with('\u{2026}')));
 }

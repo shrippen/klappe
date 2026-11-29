@@ -147,8 +147,7 @@ pub fn pdf_with_views(
     doc.sheets = table::sheets(plan, page, pal, order)?;
     doc.sheets
         .extend(camera_pages::sheets(plan, page, pal, order, views)?);
-    doc.sheets
-        .extend(vfx_sheet::sheets(plan, page, pal, order)?);
+    doc.sheets.extend(vfx_sheet::sheets(plan, page, pal, order));
 
     pdf::write(&doc)
 }
@@ -251,3 +250,6 @@ mod title_tests;
 
 #[cfg(test)]
 mod vfx_sheet_tests;
+
+#[cfg(test)]
+mod vfx_tag_tests;

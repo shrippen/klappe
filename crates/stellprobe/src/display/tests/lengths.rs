@@ -7,7 +7,7 @@ fn list_with(lengths: Lengths, aids: Aids) -> DisplayList {
         lengths,
     };
 
-    render_in(&project(), &set(), &plan(), 0.0, &|_| None, detail)
+    render_in(&project(), &set(), &plan(), 0.0, &|_| None, detail, &[])
 }
 
 fn lengths_of(list: &DisplayList) -> Vec<u32> {
@@ -31,7 +31,7 @@ fn every_wall_shows_its_length() {
         aids: Aids::Off,
         lengths: Lengths::Shown,
     };
-    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail);
+    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail, &[]);
 
     assert_eq!(lengths_of(&list), [2000, 500]);
 }
@@ -58,7 +58,7 @@ fn the_length_lies_beside_the_wall() {
         aids: Aids::Off,
         lengths: Lengths::Shown,
     };
-    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail);
+    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail, &[]);
     let points: Vec<Point> = list
         .items
         .iter()
@@ -86,7 +86,7 @@ fn a_short_wall_shows_no_length() {
         aids: Aids::Off,
         lengths: Lengths::Shown,
     };
-    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail);
+    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail, &[]);
 
     assert_eq!(lengths_of(&list), [2000]);
 }
@@ -101,7 +101,7 @@ fn a_wall_without_length_shows_none() {
         aids: Aids::Off,
         lengths: Lengths::Shown,
     };
-    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail);
+    let list = render_in(&project(), &set, &plan(), 0.0, &|_| None, detail, &[]);
 
     assert!(lengths_of(&list).is_empty());
 }

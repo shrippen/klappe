@@ -1,7 +1,7 @@
 //! The cameras of the plan: view cone, path, body, the tag of its VFX shots (LH-127), and for the
 //! window its numbered marks and the tag with its shots (D-48).
 
-use klappe_model::{Camera, FloorPlan, Point};
+use klappe_model::{Camera, FloorPlan, Point, Shot};
 
 use super::{
     cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, FULL_OPACITY,
@@ -15,10 +15,6 @@ use crate::rig::{rig_dash, rig_runs};
 const TAG_DROP_M: f64 = 0.15;
 /// Between the numbers of a camera's shots.
 const SHOT_JOIN: &str = " · ";
-/// The VFX tag's point lies this far above the body's top, so its caption, which hangs below
-/// the point, stands over the camera and clear of its name (right of the body) and of the shot
-/// tag (below it).
-const VFX_RISE_M: f64 = 0.3;
 const VFX_WORD: &str = "VFX";
 
 pub(super) fn camera_items(
@@ -26,6 +22,7 @@ pub(super) fn camera_items(
     t_s: f64,
     reach_m: f64,
     detail: Detail,
+    vfx: &[String],
     items: &mut Vec<Item>,
 ) {
     for camera in &plan.cameras {
@@ -72,7 +69,7 @@ pub(super) fn camera_items(
             opacity: FULL_OPACITY,
         });
 
-        items.extend(vfx_tag(plan, camera, place.at, source.clone()));
+        items.extend(vfx_tag(plan, camera, vfx, place.at, source.clone()));
         if detail.aids == Aids::On {
             items.extend(shot_tag(plan, camera, place.at, source));
         }
@@ -128,13 +125,20 @@ fn shot_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>
     })
 }
 
-/// "VFX" and the numbers of the shots shot with `camera` that ask for VFX, above its body at
-/// `at`; none when no such shot uses it. The same on screen and on paper.
-fn vfx_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>) -> Option<Item> {
+/// "VFX" and the numbers of the shots shot with `camera` that ask for VFX, on a ring around its
+/// body at `at`; none when no such shot uses it. The surface sets the caption off the ring in its
+/// own units: above it on paper, in points; the window has no points here, see `plan.rs`.
+fn vfx_tag(
+    plan: &FloorPlan,
+    camera: &Camera,
+    vfx: &[String],
+    at: Point,
+    source: Option<Source>,
+) -> Option<Item> {
     let numbers: Vec<&str> = plan
         .shots
         .iter()
-        .filter(|s| s.camera == camera.id && s.vfx.is_set() && !s.number.is_empty())
+        .filter(|s| s.camera == camera.id && asks_vfx(s, vfx) && !s.number.is_empty())
         .map(|s| s.number.as_str())
         .collect();
     if numbers.is_empty() {
@@ -142,16 +146,20 @@ fn vfx_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>)
     }
 
     let text = format!("{VFX_WORD} {}", numbers.join(SHOT_JOIN));
-    let above = Point::new(at.x_m, at.y_m - BODY_RADIUS_M - NOSE_M - VFX_RISE_M);
 
     Some(Item {
         role: Role::VfxTag,
         shape: Shape::Circle {
-            center: above,
-            radius_m: 0.0,
+            center: at,
+            radius_m: BODY_RADIUS_M + NOSE_M,
         },
         label: Some(text),
         source,
         opacity: FULL_OPACITY,
     })
+}
+
+/// Whether the shot asks for VFX: an effect, or a need on a point of the checklist in use.
+fn asks_vfx(shot: &Shot, vfx: &[String]) -> bool {
+    !shot.vfx.effect.is_empty() || shot.vfx.needs.iter().any(|id| vfx.contains(id))
 }
