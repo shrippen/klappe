@@ -1,7 +1,7 @@
 //! What stands in front of and behind the text of a written line, and which of the choices to
 //! try for a kind: the marks that force a kind or end a line.
 
-use super::Target;
+use super::edit::Target;
 use crate::inline::UNDERLINE;
 use crate::parse::{
     CENTER_END, DUAL_MARK, FORCE_ACTION, FORCE_CHARACTER, FORCE_HEADING, FORCE_TRANSITION, LYRICS,
