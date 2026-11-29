@@ -15,7 +15,7 @@ fn shapes_of(list: &DisplayList, role: Role) -> Vec<&Shape> {
 }
 
 fn list_in(detail: Detail) -> DisplayList {
-    render_in(&project(), &set(), &plan(), 0.0, &|_| None, detail)
+    render_in(&project(), &set(), &plan(), 0.0, &|_| None, detail, &[])
 }
 
 /// D-48: a printout draws cones filled, as a polygon each.

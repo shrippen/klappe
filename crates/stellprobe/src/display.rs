@@ -144,6 +144,9 @@ pub enum Role {
     /// The shots that use a camera, "14.1 · 14.3" (D-48): a caption below its body. Only the
     /// window's list has it.
     ShotTag,
+    /// "VFX" and the numbers of the shots of a camera that ask for VFX (LH-127), "VFX 14.3": a
+    /// caption above its body, on screen and on paper.
+    VfxTag,
     /// The length of a wall in whole centimetres (D-48): a caption beside it, no shape; the
     /// surface words it in its language, as a `Height`. Only the window's list has it.
     WallLength {
@@ -315,10 +318,11 @@ pub fn render(
     t_s: f64,
     image_px: &dyn Fn(&str) -> Option<(u32, u32)>,
 ) -> DisplayList {
-    render_in(project, set, plan, t_s, image_px, Detail::PRINT)
+    render_in(project, set, plan, t_s, image_px, Detail::PRINT, &[])
 }
 
-/// `render` with the parts of the plan `detail` says (D-48).
+/// `render` with the parts of the plan `detail` says (D-48). `vfx` are the ids of the VFX
+/// checklist in use: only a need on one of them makes a shot a VFX shot (LH-127).
 pub fn render_in(
     project: &Project,
     set: &SetPlan,
@@ -326,6 +330,7 @@ pub fn render_in(
     t_s: f64,
     image_px: &dyn Fn(&str) -> Option<(u32, u32)>,
     detail: Detail,
+    vfx: &[String],
 ) -> DisplayList {
     let mut items = Vec::new();
     let reach_m = set_diagonal_m(set).unwrap_or(VIEW_REACH_FALLBACK_M);
@@ -343,7 +348,7 @@ pub fn render_in(
     drawing_items(plan, &mut items);
     light_items(plan, detail.cones, &mut items);
     axis_items(plan, t_s, reach_m, &mut items);
-    camera_items(plan, t_s, reach_m, detail, &mut items);
+    camera_items(plan, t_s, reach_m, detail, vfx, &mut items);
     figure_items(project, plan, t_s, &mut items);
     note_items(set, plan, &mut items);
     sketch_items(plan, &mut items);

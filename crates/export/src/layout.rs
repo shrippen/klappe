@@ -432,6 +432,11 @@ fn label_spot(item: &Item, bounds: &[Pt], body_m: f64, scale: f64) -> (Pt, Ancho
             ),
             Anchor::Middle,
         ),
+        // A camera's VFX tag stands above the ring around the body, a gap in points off it.
+        (Role::VfxTag, Shape::Circle { .. }) => (
+            ((bounds[0].0 + right) / 2.0, top - LABEL_GAP_PT),
+            Anchor::Middle,
+        ),
         (_, Shape::Circle { .. }) => (
             (
                 (bounds[0].0 + right) / 2.0,

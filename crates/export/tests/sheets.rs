@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used)]
 
 use klappe_export::{
-    shots_ods, shots_xlsx, ExportError, Lamp, LampColumns, LampTexts, ShotColumns, ShotOrder,
-    ShotTexts,
+    shots_csv, shots_ods, shots_xlsx, ExportError, Lamp, LampColumns, LampTexts, ShotColumns,
+    ShotOrder, ShotTexts,
 };
 use klappe_model::{
     Camera, CameraMark, FloorPlan, LightKind, Movement, Point, Rig, Sensor, Shot, ShotSize,
@@ -37,6 +37,7 @@ fn texts() -> ShotTexts {
         angles: Vec::new(),
         movements: vec![(Movement::Pan, "Schwenk".into())],
         views: "Kamerablicke".into(),
+        vfx: Default::default(),
     }
 }
 
@@ -493,4 +494,115 @@ fn ods_and_xlsx_hand_the_zip_result_on() {
 
     assert!(ods.is_ok());
     assert!(xlsx.is_ok());
+}
+
+/// LH-85: ODS and XLSX carry the VFX columns the CSV has.
+#[test]
+fn ods_and_xlsx_have_the_vfx_columns() {
+    let mut plan = plan(2);
+    plan.shots[0].vfx = klappe_model::Vfx {
+        effect: "Nebel".into(),
+        needs: vec!["a".into()],
+        done: vec!["a".into()],
+    };
+    let texts = ShotTexts {
+        vfx: klappe_export::VfxTexts {
+            column: "VFX".into(),
+            open: "offen".into(),
+            done: "erledigt".into(),
+            points: vec![("a".into(), "Alpha".into())],
+            ..Default::default()
+        },
+        ..texts()
+    };
+    let words = LampTexts::default();
+
+    let ods = shots_ods(&plan, &texts, ShotOrder::Cut, &[], &words).unwrap();
+    let xlsx = shots_xlsx(&plan, &texts, ShotOrder::Cut, &[], &words).unwrap();
+
+    let content = text_of(&entries(&ods), "content.xml");
+    let sheet = text_of(&entries(&xlsx), "xl/worksheets/sheet1.xml");
+    for text in [&content, &sheet] {
+        for word in ["VFX", "Alpha", "erledigt", "Nebel"] {
+            assert!(text.contains(word), "{word}");
+        }
+    }
+}
+
+fn vfx_texts() -> ShotTexts {
+    let points = [("a", "Alpha"), ("b", "Beta"), ("c", "Gamma")];
+
+    ShotTexts {
+        vfx: klappe_export::VfxTexts {
+            title: "VFX-Checkliste".into(),
+            effect: "Effekt".into(),
+            column: "VFX".into(),
+            open: "offen".into(),
+            done: "erledigt".into(),
+            points: points
+                .iter()
+                .map(|(id, name)| ((*id).into(), (*name).into()))
+                .collect(),
+        },
+        ..texts()
+    }
+}
+
+fn vfx_plan() -> FloorPlan {
+    let mut plan = plan(3);
+    // A note with a line break would split a row in this test's lines.
+    plan.shots.iter_mut().for_each(|s| s.note.clear());
+    plan.shots[0].vfx = klappe_model::Vfx {
+        effect: "Nebel, dicht".into(),
+        needs: vec!["c".into(), "a".into()],
+        done: vec!["a".into()],
+    };
+    plan.shots[2].vfx = klappe_model::Vfx {
+        effect: String::new(),
+        needs: vec!["c".into()],
+        done: Vec::new(),
+    };
+
+    plan
+}
+
+/// LH-82: after the shot columns come the effect and one column per point a shot needs, in the
+/// checklist's order; a cell says done, open, or nothing.
+#[test]
+fn csv_has_the_vfx_columns_when_a_shot_has_vfx() {
+    let csv = shots_csv(&vfx_plan(), &vfx_texts(), ShotOrder::Cut);
+    let lines: Vec<&str> = csv.lines().collect();
+
+    assert!(
+        lines[0].ends_with(",Achsensprung gegen,VFX,Alpha,Gamma"),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        lines[1].ends_with(",\"Nebel, dicht\",erledigt,offen"),
+        "{}",
+        lines[1]
+    );
+    assert!(lines[2].ends_with(",,,"), "{}", lines[2]);
+    assert!(lines[3].ends_with(",,,offen"), "{}", lines[3]);
+}
+
+/// No shot with VFX, no VFX columns: the list is as it was.
+#[test]
+fn csv_without_vfx_is_unchanged() {
+    let plain = shots_csv(&plan(3), &texts(), ShotOrder::Cut);
+
+    assert_eq!(shots_csv(&plan(3), &vfx_texts(), ShotOrder::Cut), plain);
+    assert!(!plain.contains("VFX"));
+}
+
+/// A need on a point the list lacks asks for nothing: the table stays as it was.
+#[test]
+fn csv_ignores_a_need_the_list_lacks() {
+    let mut plan = plan(3);
+    plan.shots[0].vfx.needs = vec!["alt".into()];
+
+    let plain = shots_csv(&plan, &texts(), ShotOrder::Cut);
+
+    assert_eq!(shots_csv(&plan, &vfx_texts(), ShotOrder::Cut), plain);
 }

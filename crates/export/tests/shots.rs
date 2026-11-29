@@ -38,6 +38,7 @@ fn texts() -> ShotTexts {
         angles: vec![(Angle::Low, "Untersicht".into())],
         movements: vec![(Movement::Pan, "Schwenk".into())],
         views: "Kamerablicke".into(),
+        vfx: Default::default(),
     }
 }
 

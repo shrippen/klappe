@@ -1,4 +1,5 @@
 use super::*;
+use klappe_model::Vfx;
 
 const SCREEN: Detail = Detail {
     cones: Cones::Outline,
@@ -30,7 +31,7 @@ fn moving() -> FloorPlan {
 }
 
 fn on_screen(plan: &FloorPlan) -> DisplayList {
-    render_in(&project(), &set(), plan, 0.0, &|_| None, SCREEN)
+    render_in(&project(), &set(), plan, 0.0, &|_| None, SCREEN, &[])
 }
 
 /// D-48: the camera carries the numbers of its shots as the shot list shows them, in list order,
@@ -117,4 +118,137 @@ fn tag_and_numbers_belong_to_the_camera() {
     {
         assert_eq!(item.source, Some(Source::Camera("a".into())));
     }
+}
+
+/// Shots 14.1 and 14.3 shoot with camera `a`, 14.2 with `b`; the VFX of each is `vfx`.
+fn with_vfx(vfx: [Vfx; 3]) -> FloorPlan {
+    let mut p = plan();
+    let numbered = |number: &str, camera: &str, vfx: Vfx| Shot {
+        number: number.into(),
+        camera: camera.into(),
+        vfx,
+        ..shot(None, 0.0, 8.0)
+    };
+    let [first, second, third] = vfx;
+    p.shots = vec![
+        numbered("14.1", "a", first),
+        numbered("14.2", "b", second),
+        numbered("14.3", "a", third),
+    ];
+
+    p
+}
+
+fn effect(text: &str) -> Vfx {
+    Vfx {
+        effect: text.into(),
+        ..Vfx::default()
+    }
+}
+
+fn needs(id: &str) -> Vfx {
+    Vfx {
+        needs: vec![id.into()],
+        ..Vfx::default()
+    }
+}
+
+fn tags(list: &DisplayList) -> Vec<&Item> {
+    list.items
+        .iter()
+        .filter(|i| i.role == Role::VfxTag)
+        .collect()
+}
+
+/// The plan drawn for print, the checklist in use being `known`.
+fn printed(plan: &FloorPlan, known: &[&str]) -> DisplayList {
+    let known: Vec<String> = known.iter().map(|s| (*s).to_owned()).collect();
+
+    render_in(
+        &project(),
+        &set(),
+        plan,
+        0.0,
+        &|_| None,
+        Detail::PRINT,
+        &known,
+    )
+}
+
+/// LH-127: a camera that shoots one VFX shot carries "VFX" and its number, on screen and on
+/// paper.
+#[test]
+fn a_camera_with_one_vfx_shot_is_tagged() {
+    let plan = with_vfx([Vfx::default(), Vfx::default(), effect("Nebel")]);
+    let known = vec!["hdri".to_owned()];
+    let screen = render_in(&project(), &set(), &plan, 0.0, &|_| None, SCREEN, &known);
+
+    for list in [&printed(&plan, &["hdri"]), &screen] {
+        let [tag] = tags(list)[..] else {
+            panic!("one tag expected, found {}", tags(list).len());
+        };
+        assert_eq!(tag.label.as_deref(), Some("VFX 14.3"));
+        assert_eq!(tag.source, Some(Source::Camera("a".into())));
+    }
+}
+
+/// The tag belongs to a circle around the body, so a surface can set the caption off the body
+/// in its own units.
+#[test]
+fn the_tag_is_a_ring_around_the_body() {
+    let plan = with_vfx([Vfx::default(), Vfx::default(), effect("Nebel")]);
+    let list = printed(&plan, &[]);
+
+    let [tag] = tags(&list)[..] else {
+        panic!("one tag expected");
+    };
+    let Shape::Circle { center, radius_m } = tag.shape else {
+        panic!("a tag is a caption on a circle");
+    };
+    assert_eq!(center, Point::new(8.0, 12.0));
+    assert_eq!(radius_m, BODY_RADIUS_M + NOSE_M);
+}
+
+/// Two VFX shots of one camera: both numbers, in list order; a need on a point of the list
+/// counts alone.
+#[test]
+fn a_camera_with_two_vfx_shots_lists_both() {
+    let plan = with_vfx([needs("hdri"), Vfx::default(), effect("Nebel")]);
+    let list = printed(&plan, &["hdri"]);
+
+    let [tag] = tags(&list)[..] else {
+        panic!("one tag expected, found {}", tags(&list).len());
+    };
+    assert_eq!(tag.label.as_deref(), Some("VFX 14.1 · 14.3"));
+}
+
+/// No VFX shot, no tag: not for a camera whose shots ask for none, even when another camera's
+/// shot does.
+#[test]
+fn a_camera_without_vfx_shots_has_no_tag() {
+    let none = with_vfx([Vfx::default(), Vfx::default(), Vfx::default()]);
+    let other = with_vfx([Vfx::default(), effect("Rauch"), Vfx::default()]);
+
+    for plan in [none, other] {
+        assert!(tags(&printed(&plan, &["hdri"])).is_empty());
+    }
+}
+
+/// A need on a point the list does not know (a merge took it out) asks for nothing: no effect,
+/// no tag. With an effect the shot still counts.
+#[test]
+fn a_need_the_list_lacks_does_not_tag() {
+    let plan = with_vfx([needs("alt"), Vfx::default(), Vfx::default()]);
+    assert!(tags(&printed(&plan, &["hdri"])).is_empty());
+
+    let with_effect = with_vfx([
+        Vfx {
+            effect: "Nebel".into(),
+            needs: vec!["alt".into()],
+            ..Vfx::default()
+        },
+        Vfx::default(),
+        Vfx::default(),
+    ]);
+    assert_eq!(tags(&printed(&with_effect, &["hdri"])).len(), 1);
 }

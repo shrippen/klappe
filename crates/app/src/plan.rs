@@ -125,6 +125,9 @@ fn card_deg(shape: &Shape) -> f64 {
     first.bearing_deg(*second)
 }
 
+/// How far above the ring around a camera its VFX tag is put in the window, in metres.
+const VFX_TAG_RISE_M: f64 = 0.3;
+
 fn shape(
     dir: &Path,
     item: &Item,
@@ -146,6 +149,13 @@ fn shape(
         Shape::Line { from, to, width_m } => ("line", flat(&[*from, *to]), 0.0, *width_m),
         Shape::Polyline { points } => ("polyline", flat(points), 0.0, 0.0),
         Shape::Polygon { points } => ("polygon", flat(points), 0.0, 0.0),
+        // The window sets a caption right of a circle, at a metre scale: a VFX tag goes to a
+        // point above the ring around the body instead, where it clears body and name.
+        Shape::Circle { center, radius_m } if item.role == Role::VfxTag => {
+            let above = Point::new(center.x_m, center.y_m - radius_m - VFX_TAG_RISE_M);
+
+            ("circle", flat(&[above]), 0.0, 0.0)
+        }
         Shape::Circle { center, radius_m } => ("circle", flat(&[*center]), *radius_m, 0.0),
         Shape::Image { .. } => return None,
     };
@@ -355,6 +365,7 @@ mod tests {
             (Role::GroupDot, "ground", "solid", "solid"),
             (Role::WallLength { cm: 661 }, "muted", "solid", "none"),
             (Role::ShotTag, "yellow", "solid", "none"),
+            (Role::VfxTag, "accent", "solid", "none"),
             (Role::CameraMark, "yellow", "solid", "none"),
         ];
         let drawings = [

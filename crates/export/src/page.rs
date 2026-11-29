@@ -105,6 +105,23 @@ pub struct ShotTexts {
     pub movements: Vec<(Movement, String)>,
     /// e.g. "Kamerablicke"; follows the page title on the pages of the camera views.
     pub views: String,
+    pub vfx: VfxTexts,
+}
+
+/// The words of the VFX sheet (LH-126) and the checklist its columns come from.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct VfxTexts {
+    /// e.g. "VFX-Checkliste"; follows the page title on the VFX sheets.
+    pub title: String,
+    /// Head of the effect column on the sheet, e.g. "Effekt".
+    pub effect: String,
+    /// Head of the effect column of the shot list as a table, e.g. "VFX" (LH-82, LH-85).
+    pub column: String,
+    /// What a point's cell of that table says: needed and not done yet, and done.
+    pub open: String,
+    pub done: String,
+    /// The project's checklist in its order: each point's id and its name in the language.
+    pub points: Vec<(String, String)>,
 }
 
 /// A shot's camera view at the shot's start (`klappe_stellprobe::vector_view`), for the pages
