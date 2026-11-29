@@ -56,9 +56,9 @@ fn an_element_names_its_track() {
     assert_eq!(own(Source::Object("o".into())), None);
 }
 
-/// With the lamp's track hidden the lamp goes, its grips stay (as they always did).
+/// With the lamp's track hidden the lamp goes, and its grips with it.
 #[test]
-fn a_hidden_lamps_grips_stay() {
+fn a_hidden_lamps_grips_go() {
     let mut s = open();
     let lamp = Source::Light("led-1".into());
     let count = |s: &Session, role: Role| {
@@ -74,5 +74,5 @@ fn a_hidden_lamps_grips_stay() {
     s.set_track("led-1", Visibility::Hidden);
 
     assert_eq!(count(&s, Role::Light), 0);
-    assert!(count(&s, Role::Handle) > 0);
+    assert_eq!(count(&s, Role::Handle), 0);
 }
