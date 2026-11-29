@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use klappe_model::{Department, ElementCategory, FigureColor, FloorPlan, Project, Scene, Site};
 
-use super::undo::{next_edit, step_name};
+use super::undo::{next_edit, step_name, AnswerDelta};
 use super::Session;
 use crate::error::ServiceError;
 use crate::plan_edit::{self, PlanEdit};
@@ -122,7 +122,6 @@ impl Session {
     pub fn edit_project(&mut self, edit: ProjectEdit) -> Result<(), ServiceError> {
         let edit = self.plain_own(edit);
         self.check_script_number(&edit)?;
-        self.check_location_use(&edit)?;
         self.check_sheet_character(&edit)?;
         self.check_cast_number(&edit)?;
         self.check_figure_name(&edit)?;
@@ -140,11 +139,21 @@ impl Session {
             return Ok(());
         }
 
+        let unlinked = match &edit {
+            ProjectEdit::RemoveLocation { id } => self.unlink_places(id)?,
+            _ => Vec::new(),
+        };
+
         let on_view = self.scene().map(|s| s.id.clone());
         let plan_on_view = self.plan().map(|p| p.id.clone());
         match self.renamed_script(&edit) {
             Some(text) => self.commit_script(next, &text, &step),
-            None => self.commit_step(next, &step),
+            None if unlinked.is_empty() => self.commit_step(next, &step),
+            None => {
+                let delta =
+                    AnswerDelta::Many(unlinked.into_iter().map(AnswerDelta::Place).collect());
+                self.commit_answer(next, &step, delta);
+            }
         }
         self.follow_scene(on_view, plan_on_view);
         self.end_stale_look();

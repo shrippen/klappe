@@ -3,6 +3,7 @@
 use super::qobject;
 use crate::manage;
 use core::pin::Pin;
+use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
     read_site, read_sun_time, Field, FigureColor, NameEdit, ProjectEdit, ServiceError, Site,
@@ -93,6 +94,21 @@ impl qobject::Controller {
 
     pub(super) fn remove_location(self: Pin<&mut Self>, id: &QString) -> bool {
         self.commit_project(Ok(ProjectEdit::RemoveLocation { id: id.to_string() }))
+    }
+
+    pub(super) fn remove_location_ask(&self, id: &QString) -> QString {
+        let rust = self.rust();
+        let id = id.to_string();
+        let question = rust.session.as_ref().and_then(|s| {
+            let name = &s.project().location(&id)?.name;
+
+            Some(
+                s.location_removal(&id)?
+                    .question(rust.language, name.trim()),
+            )
+        });
+
+        QString::from(question.unwrap_or_default().as_str())
     }
 
     /// The new character's id; empty when it was refused.

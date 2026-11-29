@@ -45,9 +45,6 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
             "error.cameraInUse",
             &[("{camera}", camera), ("{shot}", shot)],
         ),
-        ServiceError::LocationInUse { scenes, .. } => {
-            with("error.locationInUse", &[("{count}", &scenes.to_string())])
-        }
         ServiceError::PlaceInUse { headings } => {
             with("error.placeInUse", &[("{count}", &headings.to_string())])
         }
@@ -533,18 +530,15 @@ mod tests {
 
     #[test]
     fn an_object_in_use_names_the_count() {
-        let error = ServiceError::LocationInUse {
-            id: "l".to_owned(),
-            scenes: 3,
-        };
+        let error = ServiceError::PlaceInUse { headings: 3 };
 
         assert_eq!(
             error_text(Language::German, &error),
-            "Der Drehort wird von 3 Szene(n) genutzt"
+            "3 Szenenkopf/-köpfe nennen den Spielort; er bleibt, solange das Buch ihn nennt"
         );
         assert_eq!(
             error_text(Language::English, &error),
-            "The location is used by 3 scene(s)"
+            "3 scene heading(s) name the scripted location; it stays while the book names it"
         );
     }
 
@@ -607,10 +601,6 @@ mod tests {
             ServiceError::NotLookElement("e".to_owned()),
             ServiceError::BadFdx("line 1".to_owned()),
             ServiceError::NumberTaken("12".to_owned()),
-            ServiceError::LocationInUse {
-                id: "l".to_owned(),
-                scenes: 2,
-            },
             ServiceError::PlaceInUse { headings: 2 },
             ServiceError::NoVfxPoint("p".to_owned()),
             ServiceError::VfxNotNeeded("p".to_owned()),

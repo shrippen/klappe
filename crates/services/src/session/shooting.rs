@@ -7,6 +7,7 @@ use klappe_model::{Location, Place, Scene};
 use super::Session;
 use crate::error::ServiceError;
 use crate::project_edit::ProjectEdit;
+use crate::removal::{LocationRemoval, RemovedPlan};
 use crate::scene_location;
 use crate::views::{Elsewhere, NotShot, PlaceRow};
 
@@ -93,20 +94,37 @@ impl Session {
         }
     }
 
-    /// A location the scenes are shot at, or with a plan on it, stays: the list counts alike.
-    pub(super) fn check_location_use(&self, edit: &ProjectEdit) -> Result<(), ServiceError> {
-        let ProjectEdit::RemoveLocation { id } = edit else {
-            return Ok(());
-        };
-        let (_, shot) = self.shot_scenes();
-        let scenes = scene_location::scenes_using(&self.project, &shot, id);
-        if scenes == 0 {
-            return Ok(());
-        }
+    /// What deleting the shooting location `id` changes: the scripted locations and scenes that
+    /// lose it and the plans on it that go (D-56); `None` for no such location.
+    pub fn location_removal(&self, id: &str) -> Option<LocationRemoval> {
+        self.project.location(id)?;
 
-        Err(ServiceError::LocationInUse {
-            id: id.clone(),
-            scenes,
+        let (_, shot) = self.shot_scenes();
+        let scenes = self.project.scenes.iter().zip(&shot);
+        let plans = scenes
+            .clone()
+            .flat_map(|(s, _)| {
+                s.plans
+                    .iter()
+                    .filter(|p| p.location == id)
+                    .map(move |p| (s, p))
+            })
+            .map(|(s, p)| RemovedPlan {
+                scene: s.number.clone(),
+                plan: p.name.clone(),
+            })
+            .collect();
+
+        Some(LocationRemoval {
+            places: self
+                .places
+                .iter()
+                .filter(|p| p.location.as_deref() == Some(id))
+                .count(),
+            scenes: scenes
+                .filter(|(_, at)| at.is_some_and(|l| l.id == id))
+                .count(),
+            plans,
         })
     }
 
