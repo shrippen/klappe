@@ -138,41 +138,44 @@ impl ControllerRust {
         self.loaded = true;
         self.shown = view;
         self.snapping_on = snapping_on;
-        self.grid_name = v.grid_name;
         self.backup_state = q(backup_state);
         self.backup_message = q(&backup_message);
-        self.title = v.title;
-        self.plan_json = v.plan_json;
-        self.tracks_json = v.tracks_json;
-        self.shots_json = v.shots_json;
-        self.shots_shooting_json = v.shots_shooting_json;
-        self.script_json = v.script_json;
-        self.script_text = v.script_text;
-        self.layers_json = v.layers_json;
-        self.locks_json = v.locks_json;
-        self.fades_json = v.fades_json;
-        self.time = v.time;
-        self.duration = v.duration;
-        self.selected_shot = v.selected_shot;
-        self.can_undo = v.can_undo;
-        self.can_redo = v.can_redo;
-        self.undo_step = v.undo_step;
-        self.redo_step = v.redo_step;
-        self.dirty = v.dirty;
-        self.selected_key = v.selected_key;
-        self.selected_count = v.selected_count;
-        self.has_background = v.has_background;
-        self.missing_heights = v.missing_heights;
-        self.scale_points = v.scale_points;
-        self.area_points = v.area_points;
-        self.asks_note = v.asks_note;
-        self.armed = v.armed;
-        self.measuring = v.measuring;
-        self.view_free = v.view_free;
-        self.choices_json = v.choices_json;
-        self.project_json = v.project_json;
-        self.edit_revision = v.edit_revision;
-        self.scene_id = v.scene_id;
+        // Every field of `Shown` is named: a new one fails to compile until it is set here.
+        Shown {
+            grid_name: self.grid_name,
+            title: self.title,
+            plan_json: self.plan_json,
+            tracks_json: self.tracks_json,
+            shots_json: self.shots_json,
+            shots_shooting_json: self.shots_shooting_json,
+            script_json: self.script_json,
+            script_text: self.script_text,
+            layers_json: self.layers_json,
+            locks_json: self.locks_json,
+            fades_json: self.fades_json,
+            time: self.time,
+            duration: self.duration,
+            selected_shot: self.selected_shot,
+            can_undo: self.can_undo,
+            can_redo: self.can_redo,
+            undo_step: self.undo_step,
+            redo_step: self.redo_step,
+            dirty: self.dirty,
+            selected_key: self.selected_key,
+            selected_count: self.selected_count,
+            has_background: self.has_background,
+            missing_heights: self.missing_heights,
+            scale_points: self.scale_points,
+            area_points: self.area_points,
+            asks_note: self.asks_note,
+            armed: self.armed,
+            measuring: self.measuring,
+            view_free: self.view_free,
+            choices_json: self.choices_json,
+            project_json: self.project_json,
+            edit_revision: self.edit_revision,
+            scene_id: self.scene_id,
+        } = v;
     }
 
     /// Every value the window shows, from the session and the tool state; `None` without a
@@ -227,7 +230,8 @@ impl ControllerRust {
 }
 
 /// What the window shows, one field per property that follows the session; a new one needs
-/// its property in `bridge.rs`, a field here and a line in `collect`, `fill` and `show`.
+/// its property in `bridge.rs` and a field here; `collect`, `fill` and `show` take the struct
+/// whole, so the compiler names each line a new field still needs.
 /// The default is what the window shows without a project (closing feeds it to `show`).
 #[derive(Default)]
 pub(super) struct Shown {
@@ -435,41 +439,78 @@ impl qobject::Controller {
 
     /// Sets the properties from `v`; each signals only when its value changed.
     pub(super) fn show(mut self: Pin<&mut Self>, v: Shown) {
-        // Restoring a backup or undoing it can change what only the start used to set.
-        self.as_mut().set_project_json(v.project_json);
-        self.as_mut().set_edit_revision(v.edit_revision);
-        self.as_mut().set_scene_id(v.scene_id);
-        self.as_mut().set_title(v.title);
-        self.as_mut().set_duration(v.duration);
-        self.as_mut().set_choices_json(v.choices_json);
-        self.as_mut().set_grid_name(v.grid_name);
+        // Every field of `Shown` is named: a new one fails to compile until it is set here.
+        let Shown {
+            grid_name,
+            title,
+            plan_json,
+            tracks_json,
+            shots_json,
+            shots_shooting_json,
+            script_json,
+            script_text,
+            layers_json,
+            locks_json,
+            fades_json,
+            time,
+            duration,
+            selected_shot,
+            can_undo,
+            can_redo,
+            undo_step,
+            redo_step,
+            dirty,
+            selected_key,
+            selected_count,
+            has_background,
+            missing_heights,
+            scale_points,
+            area_points,
+            asks_note,
+            armed,
+            measuring,
+            view_free,
+            choices_json,
+            project_json,
+            edit_revision,
+            scene_id,
+        } = v;
 
-        self.as_mut().set_plan_json(v.plan_json);
-        self.as_mut().set_tracks_json(v.tracks_json);
-        self.as_mut().set_shots_json(v.shots_json);
-        self.as_mut().set_shots_shooting_json(v.shots_shooting_json);
-        self.as_mut().set_script_json(v.script_json);
-        self.as_mut().set_script_text(v.script_text);
-        self.as_mut().set_layers_json(v.layers_json);
-        self.as_mut().set_locks_json(v.locks_json);
-        self.as_mut().set_fades_json(v.fades_json);
-        self.as_mut().set_time(v.time);
-        self.as_mut().set_selected_shot(v.selected_shot);
-        self.as_mut().set_selected_key(v.selected_key);
-        self.as_mut().set_selected_count(v.selected_count);
-        self.as_mut().set_can_undo(v.can_undo);
-        self.as_mut().set_can_redo(v.can_redo);
-        self.as_mut().set_undo_step(v.undo_step);
-        self.as_mut().set_redo_step(v.redo_step);
-        self.as_mut().set_dirty(v.dirty);
-        self.as_mut().set_has_background(v.has_background);
-        self.as_mut().set_missing_heights(v.missing_heights);
-        self.as_mut().set_scale_points(v.scale_points);
-        self.as_mut().set_area_points(v.area_points);
-        self.as_mut().set_asks_note(v.asks_note);
-        self.as_mut().set_armed(v.armed);
-        self.as_mut().set_measuring(v.measuring);
-        self.as_mut().set_view_free(v.view_free);
+        // Restoring a backup or undoing it can change what only the start used to set.
+        self.as_mut().set_project_json(project_json);
+        self.as_mut().set_edit_revision(edit_revision);
+        self.as_mut().set_scene_id(scene_id);
+        self.as_mut().set_title(title);
+        self.as_mut().set_duration(duration);
+        self.as_mut().set_choices_json(choices_json);
+        self.as_mut().set_grid_name(grid_name);
+
+        self.as_mut().set_plan_json(plan_json);
+        self.as_mut().set_tracks_json(tracks_json);
+        self.as_mut().set_shots_json(shots_json);
+        self.as_mut().set_shots_shooting_json(shots_shooting_json);
+        self.as_mut().set_script_json(script_json);
+        self.as_mut().set_script_text(script_text);
+        self.as_mut().set_layers_json(layers_json);
+        self.as_mut().set_locks_json(locks_json);
+        self.as_mut().set_fades_json(fades_json);
+        self.as_mut().set_time(time);
+        self.as_mut().set_selected_shot(selected_shot);
+        self.as_mut().set_selected_key(selected_key);
+        self.as_mut().set_selected_count(selected_count);
+        self.as_mut().set_can_undo(can_undo);
+        self.as_mut().set_can_redo(can_redo);
+        self.as_mut().set_undo_step(undo_step);
+        self.as_mut().set_redo_step(redo_step);
+        self.as_mut().set_dirty(dirty);
+        self.as_mut().set_has_background(has_background);
+        self.as_mut().set_missing_heights(missing_heights);
+        self.as_mut().set_scale_points(scale_points);
+        self.as_mut().set_area_points(area_points);
+        self.as_mut().set_asks_note(asks_note);
+        self.as_mut().set_armed(armed);
+        self.as_mut().set_measuring(measuring);
+        self.as_mut().set_view_free(view_free);
 
         // The picture follows anything the session did.
         let revision = self.session_revision().wrapping_add(1);
