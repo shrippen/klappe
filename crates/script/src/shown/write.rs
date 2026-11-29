@@ -237,6 +237,18 @@ fn open(out: &mut String, start: Marks, kept: Marks, tail: Tail) -> Marks {
     }
 }
 
+/// The marks that open and close the emphasis `marks` as the writer writes them around a
+/// stretch: `_***` and `***_` for all three, none for none.
+pub fn marks_around(marks: Marks) -> (String, String) {
+    let marks = marks.emphasis_only();
+    let (mut start, mut end) = (String::new(), String::new());
+
+    open(&mut start, marks, PLAIN, Tail::Free);
+    close(&mut end, marks);
+
+    (start, end)
+}
+
 /// Closes what `shut` names: the stars, then the underline.
 fn close(out: &mut String, shut: Marks) {
     out.push_str(stars(shut));

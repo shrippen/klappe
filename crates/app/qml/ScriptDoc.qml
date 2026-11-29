@@ -78,8 +78,6 @@ QtObject {
     /// The emphasis for what is typed next, `{ at, bold, italic, underline }`, set at the cursor
     /// (`at`, a position of the area) by a key without a selection; null for none.
     property var _pending: null
-    /// The marks of the source view, by the name of the emphasis.
-    readonly property var _fountainMarks: ({ bold: "**", italic: "*", underline: "_" })
 
     /// Text this long is compared in one go.
     readonly property int _chunk: 512
@@ -251,9 +249,15 @@ QtObject {
             return ""
         }
 
-        const stars = run.bold && run.italic ? "***" : run.bold ? "**" : run.italic ? "*" : ""
-        const underline = run.underline ? "_" : ""
-        return opening ? underline + stars : stars + underline
+        const marks = _marksFor(run)
+        return opening ? marks.open : marks.close
+    }
+
+    /// The marks that open and close the emphasis `emphasis` (`{ bold, italic, underline }`), as
+    /// the screenplay module writes them: `{ open, close }`.
+    function _marksFor(emphasis) {
+        const flags = { bold: !!emphasis.bold, italic: !!emphasis.italic, underline: !!emphasis.underline }
+        return JSON.parse(controller.scriptMarksJson(JSON.stringify(flags)))
     }
 
     // ---- emphasis ----
@@ -347,10 +351,10 @@ QtObject {
     /// The marks of `mark` in pairs at the cursor, which stands between them.
     function _insertMarks(mark) {
         const at = cursor
-        const marks = _fountainMarks[mark]
+        const marks = _marksFor({ [mark]: true })
 
-        replace(at, at, marks + marks)
-        setCursor(at + marks.length)
+        replace(at, at, marks.open + marks.close)
+        setCursor(at + marks.open.length)
     }
 
     /// The cursor moved: an emphasis chosen for the next typing is gone if it left its place.

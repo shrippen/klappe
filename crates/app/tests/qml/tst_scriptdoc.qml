@@ -41,6 +41,7 @@ TestCase {
         function scriptReplaceJson(source, line, from, endLine, to, text) {
             return Stub.replace(source, line, from, endLine, to, text)
         }
+        function scriptMarksJson(emphasis) { return Stub.marks(emphasis) }
     }
 
     Component {

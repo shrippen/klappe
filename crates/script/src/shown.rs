@@ -30,6 +30,7 @@ mod write;
 
 use lead::{behind, leads, End, Lead};
 use read::reads_right;
+pub use write::marks_around;
 use write::{write_body, Part};
 
 /// What the editor leaves out of the text of a line; what a line does not hide stays in the
@@ -305,7 +306,7 @@ fn read_body(line: &str, range: Range<usize>, hide: &[Hide]) -> Body {
 
         body.chars.push(seen.ch);
         body.marks.push(match emphasis_hidden {
-            true => emphasis(seen.marks),
+            true => seen.marks.emphasis_only(),
             false => Marks::default(),
         });
         body.escaped.push(emphasis_hidden && seen.escaped);
@@ -315,15 +316,6 @@ fn read_body(line: &str, range: Range<usize>, hide: &[Hide]) -> Body {
     body.cols.push(range.end);
 
     body
-}
-
-/// Only what shows on the page is a mark of the text.
-fn emphasis(marks: Marks) -> Marks {
-    Marks {
-        note: false,
-        boneyard: false,
-        ..marks
-    }
 }
 
 /// The notes in `raw` (`[[a]][[b]]`), put before character `at`; empties `raw`.
@@ -648,7 +640,7 @@ fn target_kind(
 
     let new = reads(&plan.chars);
     // A note line shows its marks: with emphasis in the text it cannot be one.
-    let emphasized = plan.marks.iter().any(|m| m.bold || m.italic || m.underline);
+    let emphasized = plan.marks.iter().any(Marks::has_emphasis);
     match new != reads(&before.chars) && !(new == TextKind::Note && emphasized) {
         true => (new, Above::Blank),
         false => (kind, Above::Blank),
@@ -722,7 +714,7 @@ pub(crate) fn marks_of(runs: &[Run], len: usize) -> Vec<Marks> {
 
     for run in runs {
         for mark in marks.iter_mut().take(run.end).skip(run.start) {
-            *mark = emphasis(run.marks);
+            *mark = run.marks.emphasis_only();
         }
     }
 

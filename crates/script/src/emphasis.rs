@@ -213,11 +213,7 @@ fn at_cursor(lines: &[&str], shown: &[ShownLine], spot: SourceSpot) -> EmphasisA
     let marks = marks_in(one).get(at).copied().filter(|_| len > 0);
 
     EmphasisAt {
-        marks: Marks {
-            note: false,
-            boneyard: false,
-            ..marks.unwrap_or_default()
-        },
+        marks: marks.unwrap_or_default().emphasis_only(),
         heading: one.kind == TextKind::Heading,
     }
 }

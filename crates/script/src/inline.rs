@@ -17,6 +17,23 @@ pub struct Marks {
     pub boneyard: bool,
 }
 
+impl Marks {
+    /// Only the emphasis (bold, italic, underline): what shows on a page. A note and a boneyard
+    /// are not emphasis.
+    pub fn emphasis_only(self) -> Marks {
+        Marks {
+            note: false,
+            boneyard: false,
+            ..self
+        }
+    }
+
+    /// Whether the characters are bold, italic or underlined.
+    pub fn has_emphasis(&self) -> bool {
+        self.bold || self.italic || self.underline
+    }
+}
+
 /// Characters `start..end` of the line share `marks`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Run {
@@ -432,5 +449,25 @@ mod tests {
         assert_eq!(runs.first().map(|r| r.start), Some(0));
         assert_eq!(runs.last().map(|r| r.end), Some(7));
         assert!(inline_runs("", false).0.is_empty());
+    }
+
+    #[test]
+    fn emphasis_is_bold_italic_underline_only() {
+        let all = Marks {
+            bold: true,
+            italic: true,
+            underline: true,
+            note: true,
+            boneyard: true,
+        };
+        let shown = all.emphasis_only();
+
+        assert!(shown.bold && shown.italic && shown.underline);
+        assert!(!shown.note && !shown.boneyard);
+        assert!(shown.has_emphasis());
+        assert!(!Marks::default().has_emphasis());
+        assert!(!only(|m| m.note = true).has_emphasis());
+        assert!(!only(|m| m.boneyard = true).has_emphasis());
+        assert!(only(|m| m.underline = true).has_emphasis());
     }
 }
