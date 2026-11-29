@@ -491,6 +491,14 @@ pub mod qobject {
             to: i32,
         ) -> QString;
 
+        /// The marks that open and close the emphasis `{ bold, italic, underline }`, as `{ open,
+        /// close }`: the ones Ctrl+B writes around a selection (`_***` and `***_` for all three,
+        /// empty for none). For a copy and for the marks the source view writes in pairs.
+        /// Empty for an emphasis that cannot be read.
+        #[qinvokable]
+        #[cxx_name = "scriptMarksJson"]
+        fn script_marks_json(self: &Self, emphasis: &QString) -> QString;
+
         /// `{ columns, looks: { <letter>: { kind, x, width, align } } }`: the kinds of
         /// `scriptKinds`, with the columns of the page (`x` from the left edge of `columns`);
         /// `x` and `width` are missing for what the page does not print.

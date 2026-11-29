@@ -63,7 +63,8 @@ pub use parse::{
 pub use quote::{find_quote, find_quotes, quote_at, Found, LineKind, Quote};
 pub use search::{find_all, replace_hits, Case, Hit, Query, Splice};
 pub use shown::{
-    edit_line, shown_lines, splice_lines, Hidden, Hide, LineEdit, Shape, ShownLine, ShownNote,
+    edit_line, marks_around, shown_lines, splice_lines, Hidden, Hide, LineEdit, Shape, ShownLine,
+    ShownNote,
 };
 pub use text::normal;
 pub use title::{set_title_fields, title_fields, TITLE_KEYS};

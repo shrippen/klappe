@@ -3,8 +3,8 @@
 //! characters; the functions of the section "Units" are the only place that converts.
 
 use klappe_services::{
-    edit_shown, emphasis_at, replace_source, shown_ends, shown_lines, toggle_mark, Hide, Mark,
-    Marks, Run, ShownChange, ShownEdit, ShownLine, ShownSpot, SourceSpot,
+    edit_shown, emphasis_at, marks_around, replace_source, shown_ends, shown_lines, toggle_mark,
+    Hide, Mark, Marks, Run, ShownChange, ShownEdit, ShownLine, ShownSpot, SourceSpot,
 };
 use serde_json::{json, Value};
 
@@ -50,7 +50,7 @@ fn line_json(line: &str, shown: &ShownLine) -> Value {
     let runs: Vec<Value> = shown
         .runs
         .iter()
-        .filter(|r| r.marks.bold || r.marks.italic || r.marks.underline)
+        .filter(|r| r.marks.has_emphasis())
         .map(|r| {
             json!({
                 "from": starts[r.start],
@@ -225,6 +225,25 @@ pub(in crate::bridge) fn emphasis_json(
         "heading": state.heading,
     })
     .to_string()
+}
+
+/// The marks that open and close the emphasis `{ bold, italic, underline }`, as `{ open,
+/// close }`: the ones Ctrl+B writes (`_***` and `***_` for all three). Empty for a text that
+/// cannot be read.
+pub(in crate::bridge) fn marks_json(emphasis: &str) -> String {
+    let Ok(emphasis) = serde_json::from_str::<Value>(emphasis) else {
+        return String::new();
+    };
+    let marks = Marks {
+        bold: flag(&emphasis, "bold"),
+        italic: flag(&emphasis, "italic"),
+        underline: flag(&emphasis, "underline"),
+        note: false,
+        boneyard: false,
+    };
+    let (open, close) = marks_around(marks);
+
+    json!({ "open": open, "close": close }).to_string()
 }
 
 // Units: the window counts UTF-16 units, the screenplay module characters.

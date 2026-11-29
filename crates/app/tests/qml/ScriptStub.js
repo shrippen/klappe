@@ -26,3 +26,13 @@ function edit(source, change) {
     const c = JSON.parse(change)
     return replace(source, c.line, c.from, c.endLine === undefined ? c.line : c.endLine, c.to, c.typed)
 }
+
+// The marks around an emphasis, `{ open, close }` (`scriptMarksJson`): the underline outside the
+// stars, as the module writes them.
+function marks(emphasis) {
+    const e = JSON.parse(emphasis)
+    const stars = e.bold && e.italic ? "***" : e.bold ? "**" : e.italic ? "*" : ""
+    const underline = e.underline ? "_" : ""
+
+    return JSON.stringify({ open: underline + stars, close: stars + underline })
+}

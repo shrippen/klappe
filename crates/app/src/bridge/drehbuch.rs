@@ -383,6 +383,10 @@ impl qobject::Controller {
         ))
     }
 
+    pub(super) fn script_marks_json(&self, emphasis: &QString) -> QString {
+        q(&shown::marks_json(&emphasis.to_string()))
+    }
+
     pub(super) fn script_emphasis_json(
         &self,
         source: &QString,

@@ -1,4 +1,6 @@
-use super::shown::{edit_json, emphasis_json, replace_json, shown_json, toggle_json, View};
+use super::shown::{
+    edit_json, emphasis_json, marks_json, replace_json, shown_json, toggle_json, View,
+};
 use super::{
     breaks_json, enter_json, kinds_text, looks_json, move_json, outline_json, print_json,
     report_json, suggest_json, tab_json, title_json, title_set, ImportReport,
@@ -533,4 +535,20 @@ fn a_selection_over_lines_counts_each_end_in_utf16_units() {
     // character column it would stand behind the `d`.
     let cursor = parsed(&emphasis_json(EMOJI_BOOK, ((1, 6), (1, 6))));
     assert_eq!(cursor["bold"], false);
+}
+
+/// The marks a copy and the source view write are the ones Ctrl+B writes: the underline outside
+/// the stars.
+#[test]
+fn the_marks_around_an_emphasis_come_from_the_module() {
+    let marks = |emphasis: &str| parsed(&marks_json(emphasis));
+
+    assert_eq!(marks(r#"{ "bold": true }"#)["open"], "**");
+    assert_eq!(marks(r#"{ "italic": true }"#)["close"], "*");
+    assert_eq!(marks(r#"{ "underline": true }"#)["open"], "_");
+    let all = marks(r#"{ "bold": true, "italic": true, "underline": true, "from": 3 }"#);
+    assert_eq!(all["open"], "_***");
+    assert_eq!(all["close"], "***_");
+    assert_eq!(marks("{}")["open"], "");
+    assert_eq!(marks_json("no json"), "");
 }

@@ -131,7 +131,7 @@ pub use klappe_script::{
 
 // The screenplay as the editor shows it (D-36) and a change of it as a change of the source.
 pub use klappe_script::{
-    edit_shown, emphasis_at, replace_source, shown_ends, shown_lines, toggle_mark,
+    edit_shown, emphasis_at, marks_around, replace_source, shown_ends, shown_lines, toggle_mark,
     Change as ShownChange, Edited as ShownEdit, EmphasisAt, Hide, Mark, ShownLine, ShownSpot,
     SourceSpot,
 };

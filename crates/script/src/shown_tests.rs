@@ -759,3 +759,41 @@ mod edit;
 mod source;
 
 use edit::{has_marks, moves_only_marks};
+
+#[test]
+fn the_marks_around_an_emphasis_are_the_ones_the_writer_writes() {
+    let marks = |bold, italic, underline| Marks {
+        bold,
+        italic,
+        underline,
+        note: false,
+        boneyard: false,
+    };
+    let around = |m: Marks| crate::marks_around(m);
+    let pair = |both: &str| (both.to_owned(), both.chars().rev().collect::<String>());
+
+    assert_eq!(
+        around(marks(false, false, false)),
+        (String::new(), String::new())
+    );
+    assert_eq!(around(marks(true, false, false)), pair("**"));
+    assert_eq!(around(marks(false, true, false)), pair("*"));
+    assert_eq!(around(marks(false, false, true)), pair("_"));
+    assert_eq!(around(marks(true, true, false)), pair("***"));
+    assert_eq!(
+        around(marks(true, false, true)),
+        ("_**".to_owned(), "**_".to_owned())
+    );
+    assert_eq!(
+        around(marks(true, true, true)),
+        ("_***".to_owned(), "***_".to_owned())
+    );
+
+    // A note and a boneyard are no emphasis.
+    let typed = Marks {
+        note: true,
+        boneyard: true,
+        ..marks(false, false, false)
+    };
+    assert_eq!(around(typed), (String::new(), String::new()));
+}

@@ -46,6 +46,7 @@ TestCase {
         function scriptEmphasisJson(source, line, from, endLine, to) {
             return JSON.stringify(emphasis)
         }
+        function scriptMarksJson(emphasis) { return Stub.marks(emphasis) }
         function versionsJson() { return JSON.stringify({ versions: [], next: null }) }
         function revisionJson() { return "[]" }
         function scriptKinds(text) { return text.split("\n").map(l => "a").join("") }

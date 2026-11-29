@@ -30,7 +30,7 @@ impl Shown {
                 shown.push('\n', Marks::default(), start - 1);
             }
             for seen in seen_chars(line) {
-                shown.push(seen.ch, emphasis(seen.marks), start + seen.at);
+                shown.push(seen.ch, seen.marks.emphasis_only(), start + seen.at);
             }
             start += line.len() + 1;
         }
@@ -74,16 +74,6 @@ impl Shown {
             .collect();
 
         runs(&marks)
-    }
-}
-
-/// Only the emphasis counts on a page; notes print as typed.
-fn emphasis(marks: Marks) -> Marks {
-    Marks {
-        bold: marks.bold,
-        italic: marks.italic,
-        underline: marks.underline,
-        ..Marks::default()
     }
 }
 
