@@ -372,6 +372,20 @@ fn scenes_group_elements() {
 }
 
 #[test]
+fn scene_spans_cut_where_scenes_do() {
+    let text = "Vorspann.\n\nINT. A - TAG #1#\n\nEins.\n\nINT. C - TAG\n\n";
+    let located = parse_located(text);
+    let spans = scene_spans(&located);
+
+    assert_eq!(spans.len(), 3);
+    assert_eq!((spans[0].head, spans[0].body.clone()), (None, 0..1));
+    assert_eq!((spans[1].head, spans[1].body.clone()), (Some(1), 2..3));
+    assert_eq!((spans[2].head, spans[2].body.clone()), (Some(3), 4..4));
+    assert_eq!(located[3].lines, [6]);
+    assert!(scene_spans(&[]).is_empty());
+}
+
+#[test]
 fn round_trip_all_kinds() {
     let text = "Title: Die Burg\nNotes:\n   a\n   b\n\n# Akt I\n\n= Kurz.\n\nINT. SÄNGERSAAL – TAG #12A#\n\nSie wartet.\nNoch immer.\n\nBURGVOGT (V.O.)\n(leise)\nEins.\nZwei.\n\nELISABETH^\nNein.\n\n[[Notiz]]\n\n===\n\n~Lied\n\nDISSOLVE TO:\n\n> ENDE <\n";
     let script = parse(text);
