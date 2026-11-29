@@ -165,7 +165,7 @@ dass ein neuer Shot einen anderen in der Zeitleiste verdeckt.
 - **Beleg:** P3 `shot-011`, `shot-016`
 - **Nachgeprüft:** ja
 - **Einordnung:** Beschriftung aus Kante (Großschreibung der Schrift)
-- **Status:** offen
+- **Status:** behoben (#404)
 
 ### Q3-12 Ein neuer Shot verdeckt einen anderen in der Zeitleiste
 - **Art:** Fehler · **Stufe:** hoch
