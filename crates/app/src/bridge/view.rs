@@ -142,7 +142,7 @@ impl ControllerRust {
         self.backup_message = q(&backup_message);
         // Every field is named: a new one fails to compile until it is set here.
         Shown {
-            project: Project {
+            project: ShownProject {
                 grid_name: self.grid_name,
                 title: self.title,
                 duration: self.duration,
@@ -187,7 +187,7 @@ impl ControllerRust {
         let measure = self.measure_view();
 
         Some(Shown {
-            project: Project {
+            project: ShownProject {
                 title: q(&s.project().title),
                 duration: s.duration_s(),
                 choices_json: q(&choices_json(s)),
@@ -234,13 +234,13 @@ impl ControllerRust {
 }
 
 /// What the window shows, one field per property that follows the session; a new one needs
-/// its property in `bridge.rs` and a field here (in `Project` if only the start used to set
+/// its property in `bridge.rs` and a field here (in `ShownProject` if only the start used to set
 /// it); `collect`, `fill` and `show` take the structs whole, so the compiler names each line
 /// a new field still needs. The default is what the window shows without a project (closing
 /// feeds it to `show`).
 #[derive(Default)]
 pub(super) struct Shown {
-    project: Project,
+    project: ShownProject,
     plan_json: QString,
     tracks_json: QString,
     shots_json: QString,
@@ -271,7 +271,7 @@ pub(super) struct Shown {
 
 /// The part of `Shown` that a backup or its undo can change, though only the start used to set it.
 #[derive(Default)]
-pub(super) struct Project {
+struct ShownProject {
     project_json: QString,
     edit_revision: i32,
     scene_id: QString,
@@ -516,8 +516,8 @@ impl qobject::Controller {
     }
 
     /// Restoring a backup or undoing it can change what only the start used to set.
-    fn show_project(mut self: Pin<&mut Self>, v: Project) {
-        let Project {
+    fn show_project(mut self: Pin<&mut Self>, v: ShownProject) {
+        let ShownProject {
             project_json,
             edit_revision,
             scene_id,
