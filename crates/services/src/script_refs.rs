@@ -610,4 +610,16 @@ mod tests {
         assert_eq!(kinds, [ChangeKind::Heading, ChangeKind::Number]);
         assert_eq!(changes[1].from, "#12a#");
     }
+
+    /// The book already carries the new spelling: nothing to change.
+    #[test]
+    fn a_renumber_to_the_spelling_the_book_has_changes_nothing() {
+        let mut p = project();
+        let text = "INT. SAAL – TAG #12a#\n\nELISABETH\nGuten Tag.\n";
+        p.scenes[0].number = "12A".into();
+
+        let changes = scene_changes(&p, text, "m4djbtj6", "12a", "INT. SAAL – TAG");
+
+        assert!(changes.is_empty(), "{changes:?}");
+    }
 }
