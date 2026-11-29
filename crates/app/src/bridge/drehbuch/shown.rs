@@ -3,8 +3,8 @@
 //! characters; the functions of the section "Units" are the only place that converts.
 
 use klappe_services::{
-    edit_shown, emphasis_at, replace_source, shown_at, shown_lines, toggle_mark, Hide, Mark, Marks,
-    Run, ShownChange, ShownEdit, ShownLine, ShownSpot, SourceSpot,
+    edit_shown, emphasis_at, replace_source, shown_ends, shown_lines, toggle_mark, Hide, Mark,
+    Marks, Run, ShownChange, ShownEdit, ShownLine, ShownSpot, SourceSpot,
 };
 use serde_json::{json, Value};
 
@@ -70,15 +70,7 @@ fn cols_json(line: &str, shown: &ShownLine) -> Value {
         return Value::Null;
     }
 
-    let units = unit_starts(line);
-    let mut cols = Vec::with_capacity(shown.cols.len());
-    for (ch, at) in shown.text.chars().zip(&shown.cols) {
-        cols.push(units[*at]);
-        if ch.len_utf16() == 2 {
-            cols.push(units[*at] + 1);
-        }
-    }
-    cols.push(units[shown.cols.last().copied().unwrap_or(0)]);
+    let cols = unit_cols(line, shown);
 
     json!(cols)
 }
@@ -133,11 +125,8 @@ fn read_change(source: &str, hide: &[Hide], change: &str) -> Option<ShownChange>
         .unwrap_or_default();
     let line_count = source.split('\n').count();
     let (first, last) = ends((line, end), line_count);
-    let head = shown_at(source, hide, first).text;
-    let tail = match last == first {
-        true => head.clone(),
-        false => shown_at(source, hide, last).text,
-    };
+    let (head, tail) = shown_ends(source, hide, (first, last));
+    let (head, tail) = (head.text, tail.text);
 
     Some(ShownChange {
         from: ShownSpot {
@@ -273,6 +262,23 @@ fn unit_starts(text: &str) -> Vec<usize> {
     starts.push(unit);
 
     starts
+}
+
+/// Per UTF-16 unit of the shown text the unit where it stands in the source line `line`, and the
+/// unit where the text ends.
+fn unit_cols(line: &str, shown: &ShownLine) -> Vec<usize> {
+    let units = unit_starts(line);
+    let mut cols = Vec::with_capacity(shown.cols.len());
+
+    for (ch, at) in shown.text.chars().zip(&shown.cols) {
+        cols.push(units[*at]);
+        if ch.len_utf16() == 2 {
+            cols.push(units[*at] + 1);
+        }
+    }
+    cols.push(units[shown.cols.last().copied().unwrap_or(0)]);
+
+    cols
 }
 
 /// The places `from` and `to` (line, UTF-16 unit of the source line) in characters.

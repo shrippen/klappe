@@ -497,7 +497,7 @@ const EMOJI_BOOK: &str = "A🎬 *b*\nC🎬 **d** e\nf";
 /// An edit over lines: both ends count UTF-16 units of the line they stand in, behind an emoji.
 #[test]
 fn an_edit_over_lines_counts_each_end_in_utf16_units() {
-    // Shown: `A🎬 b` (4 units) and `C🎬 d e`; from behind the `b` to behind the `d`.
+    // Shown: `A🎬 b` (4 characters, 5 units) and `C🎬 d e`; from behind the `b` to behind the `d`.
     let change = r#"{ "line": 0, "from": 5, "endLine": 1, "to": 5, "typed": "" }"#;
     let edited = parsed(&edit_json(EMOJI_BOOK, change, View::Shown));
 
@@ -526,8 +526,11 @@ fn a_selection_over_lines_counts_each_end_in_utf16_units() {
 
     assert_eq!(done["source"], "A🎬 _*b*_\n_C🎬 **d**_ e\nf");
 
-    let state = parsed(&emphasis_json(EMOJI_BOOK, ((0, 4), (0, 7))));
+    // Only the `b` (unit 5 to 6) is italic; read as characters the span holds a mark, no text.
+    let state = parsed(&emphasis_json(EMOJI_BOOK, ((0, 5), (0, 6))));
     assert_eq!(state["italic"], true);
-    let cursor = parsed(&emphasis_json(EMOJI_BOOK, ((1, 3), (1, 3))));
+    // The cursor before the `d` (unit 6) is behind the blank, which is not bold; read as a
+    // character column it would stand behind the `d`.
+    let cursor = parsed(&emphasis_json(EMOJI_BOOK, ((1, 6), (1, 6))));
     assert_eq!(cursor["bold"], false);
 }

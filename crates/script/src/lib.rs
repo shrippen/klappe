@@ -37,7 +37,7 @@ pub use assist::{
     can_suggest, heading_like, heading_place, suggest, Context, Stage, Suggestions, Vocabulary,
 };
 pub use caps::typed_caps;
-pub use change::{edit_shown, replace_source, shown_at, Change, Edited, ShownSpot, SourceSpot};
+pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSpot, SourceSpot};
 pub use compare::{compare, Comparison, Edit, LineChange, SceneDiff, ScenePlace, SceneStatus};
 pub use conflict::conflict_line;
 pub use emphasis::{emphasis_at, toggle_mark, EmphasisAt, Mark};

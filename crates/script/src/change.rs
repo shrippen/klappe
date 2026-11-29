@@ -72,13 +72,24 @@ struct Ends {
     tail: ShownLine,
 }
 
-/// Line `at` of `source` (the last line past the end) as the editor shows it.
-pub fn shown_at(source: &str, hide: &[Hide], at: usize) -> ShownLine {
+/// Lines `first` and `last` of `source` (the last line past the end) as the editor shows them;
+/// the book is read once.
+pub fn shown_ends(
+    source: &str,
+    hide: &[Hide],
+    (first, last): (usize, usize),
+) -> (ShownLine, ShownLine) {
     let lines: Vec<&str> = source.split('\n').collect();
-    let at = at.min(lines.len() - 1);
-    let in_boneyard = boneyard_lines(source).get(at).copied().unwrap_or(false);
+    let kinds = text_kinds(source);
+    let inside = boneyard_lines(source);
+    let show = |at: usize| {
+        let at = at.min(lines.len() - 1);
+        let in_boneyard = inside.get(at).copied().unwrap_or(false);
 
-    shown_line(lines[at], text_kinds(source)[at], in_boneyard, hide)
+        shown_line(lines[at], kinds[at], in_boneyard, hide)
+    };
+
+    (show(first), show(last))
 }
 
 /// `source` with `change` made, and the lines to show again.
