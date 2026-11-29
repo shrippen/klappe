@@ -6,11 +6,12 @@ use std::process::ExitCode;
 
 use klappe_services::{
     color_text, error_text, scene_heading_text, scene_status_text, Comparison, Draft, Edit,
-    Language, OnOutside, Saved, SceneDiff, SceneStatus, Session,
+    Language, OnOutside, Saved, SceneDiff, SceneStatus, ServiceError, Session,
 };
 
 use clap::Subcommand;
 
+use crate::open::{open_project, LoadNotes};
 use crate::{language_of, refuse, LanguageArg};
 use std::path::PathBuf;
 
@@ -96,13 +97,13 @@ impl VersionCommand {
 
 /// Locks the book as the version `name`; saves the project as Ctrl+S does.
 pub(crate) fn lock(project: &Path, name: &str, language: Language) -> ExitCode {
-    let locked = Session::open(project)
-        .and_then(|mut s| {
-            let saved = s.lock_version(name, language, OnOutside::Ask)?;
+    let locked = open_project(project, language, LoadNotes::Silent).and_then(|mut s| {
+        let saved = s
+            .lock_version(name, language, OnOutside::Ask)
+            .map_err(|e| error_text(language, &e))?;
 
-            Ok((saved, s.versions().last().cloned()))
-        })
-        .map_err(|e| error_text(language, &e));
+        Ok((saved, s.versions().last().cloned()))
+    });
 
     match locked {
         Ok((Saved::Done, Some(version))) => {
@@ -123,9 +124,8 @@ pub(crate) fn lock(project: &Path, name: &str, language: Language) -> ExitCode {
 
 /// Deletes the version `id`.
 pub(crate) fn remove(project: &Path, id: &str, language: Language) -> ExitCode {
-    let removed = Session::open(project)
-        .and_then(|mut s| s.remove_version(id))
-        .map_err(|e| error_text(language, &e));
+    let removed = open_project(project, language, LoadNotes::Silent)
+        .and_then(|mut s| s.remove_version(id).map_err(|e| error_text(language, &e)));
 
     match removed {
         Ok(()) => {
@@ -142,9 +142,9 @@ pub(crate) fn remove(project: &Path, id: &str, language: Language) -> ExitCode {
 
 /// One line per version in the order of locking: id, name, date, colour.
 pub(crate) fn list(project: &Path, language: Language) -> ExitCode {
-    let session = match Session::open(project) {
+    let session = match open_project(project, language, LoadNotes::Silent) {
         Ok(session) => session,
-        Err(e) => return refuse(error_text(language, &e)),
+        Err(message) => return refuse(message),
     };
 
     if session.versions().is_empty() {
@@ -170,18 +170,8 @@ pub(crate) fn compare(
     to: Option<String>,
     language: Language,
 ) -> ExitCode {
-    let compared = Session::open(project)
-        .and_then(|s| match (from, to) {
-            (None, None) => s.revision(),
-            (from, to) => {
-                let last = s.versions().last().map(|v| Draft::Version(v.id.clone()));
-                let from = from.map(Draft::Version).or(last);
-                let to = to.map_or(Draft::Current, Draft::Version);
-
-                s.compare_drafts(&from.ok_or(klappe_services::ServiceError::NoVersions)?, &to)
-            }
-        })
-        .map_err(|e| error_text(language, &e));
+    let compared = open_project(project, language, LoadNotes::Silent)
+        .and_then(|s| draft_diff(&s, from, to).map_err(|e| error_text(language, &e)));
 
     match compared {
         Ok(comparison) => {
@@ -191,6 +181,23 @@ pub(crate) fn compare(
         }
         Err(message) => refuse(message),
     }
+}
+
+/// The comparison the options ask for; the last version and the book now by default.
+fn draft_diff(
+    s: &Session,
+    from: Option<String>,
+    to: Option<String>,
+) -> Result<Comparison, ServiceError> {
+    let (None, None) = (&from, &to) else {
+        let last = s.versions().last().map(|v| Draft::Version(v.id.clone()));
+        let from = from.map(Draft::Version).or(last);
+        let to = to.map_or(Draft::Current, Draft::Version);
+
+        return s.compare_drafts(&from.ok_or(ServiceError::NoVersions)?, &to);
+    };
+
+    s.revision()
 }
 
 /// Per scene its number, heading and what became of it; under a changed scene its lines, `-`

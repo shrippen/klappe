@@ -5,10 +5,11 @@ use std::process::ExitCode;
 
 use klappe_services::{
     error_text, fdx_loss_text, HeaderLine, Language, Revisions, SceneNumbers, ScriptPaper,
-    ScriptPrint, Session,
+    ScriptPrint,
 };
 
-use crate::{refuse, warn_load_notes};
+use crate::open::{open_project, LoadNotes};
+use crate::refuse;
 
 /// The flags of `script-pdf` that switch something on.
 pub(crate) struct PrintFlags {
@@ -65,8 +66,7 @@ fn write_script_pdf(
     paper: Option<ScriptPaper>,
     print: &ScriptPrint,
 ) -> Result<(), String> {
-    let mut session = Session::open(project).map_err(|e| error_text(print.language, &e))?;
-    warn_load_notes(&session, print.language);
+    let mut session = open_project(project, print.language, LoadNotes::Shown)?;
     if let Some(paper) = paper {
         // Only in memory: the CLI saves nothing.
         let mut setup = session.project().script;
@@ -87,15 +87,11 @@ pub(crate) fn sides_pdf(project: &Path, figure: &str, out: &Path, language: Lang
         language,
         revisions: Revisions::Off,
     };
-    let written = Session::open(project)
-        .map_err(|e| error_text(language, &e))
-        .and_then(|mut session| {
-            warn_load_notes(&session, language);
-
-            session
-                .export_sides_pdf(out, figure, &print)
-                .map_err(|e| error_text(language, &e))
-        });
+    let written = open_project(project, language, LoadNotes::Shown).and_then(|mut session| {
+        session
+            .export_sides_pdf(out, figure, &print)
+            .map_err(|e| error_text(language, &e))
+    });
 
     match written {
         Ok(()) => ExitCode::SUCCESS,
@@ -112,8 +108,7 @@ pub(crate) fn script_fdx(project: &Path, out: &Path, language: Language) -> Exit
 
 /// Writes the screenplay as FDX and notes on stderr what the file lacks.
 fn write_script_fdx(project: &Path, out: &Path, language: Language) -> Result<(), String> {
-    let session = Session::open(project).map_err(|e| error_text(language, &e))?;
-    warn_load_notes(&session, language);
+    let session = open_project(project, language, LoadNotes::Shown)?;
 
     let loss = session
         .export_script_fdx(out)
