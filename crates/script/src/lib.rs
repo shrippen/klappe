@@ -47,7 +47,9 @@ pub use fdx_write::write_fdx;
 pub use flow::{enter_step, force_line, tab_step, upper, EnterStep, Forced, Gap, Slot, TabStep};
 pub use inline::{inline_runs, plain_text, Marks, Run};
 pub use kinds::{located_kinds, text_kinds, TextKind};
-pub use numbering::{is_omitted, number_scenes, NumberMode, NumberRules, OMITTED_DE, OMITTED_EN};
+pub use numbering::{
+    is_omitted, number_scenes, same_number, NumberMode, NumberRules, OMITTED_DE, OMITTED_EN,
+};
 pub use outline::{
     move_entry, outline, outline_of, sections_around, visible, Entry, EntryKind, Moved, Way,
 };
@@ -194,7 +196,9 @@ impl Script {
 
     /// The scene with this number, e.g. `"12"` or `"12A"`.
     pub fn scene(&self, number: &str) -> Option<SceneView<'_>> {
-        self.scenes().into_iter().find(|s| s.number == Some(number))
+        self.scenes()
+            .into_iter()
+            .find(|s| s.number.is_some_and(|n| same_number(n, number)))
     }
 }
 

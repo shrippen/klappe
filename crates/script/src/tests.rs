@@ -372,6 +372,15 @@ fn scenes_group_elements() {
 }
 
 #[test]
+fn a_scene_is_found_regardless_of_the_case_of_its_number() {
+    let script = parse("INT. A - TAG #12a#\n\nEins.\n");
+
+    assert!(script.scene("12a").is_some());
+    assert!(script.scene("12A").is_some());
+    assert!(script.scene("12b").is_none());
+}
+
+#[test]
 fn scene_spans_cut_where_scenes_do() {
     let text = "Vorspann.\n\nINT. A - TAG #1#\n\nEins.\n\nINT. C - TAG\n\n";
     let located = parse_located(text);

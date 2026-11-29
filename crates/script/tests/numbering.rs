@@ -315,3 +315,35 @@ fn a_number_replaces_only_a_closed_mark_at_the_end() {
         "INT. A - DAY #1#\n\nINT. #1 B #2#\n\nINT. C ## #3#\n\nINT. D #a b# #4#\n"
     );
 }
+
+#[test]
+fn a_letter_in_use_in_another_case_is_skipped() {
+    let text = "INT. A - DAY #12#\n\nINT. NEW - DAY\n\nINT. B - DAY #12a#\n";
+
+    assert!(numbered(text, NumberMode::Locked).contains("INT. NEW - DAY #12B#"));
+}
+
+#[test]
+fn a_copied_number_in_another_case_is_a_copy() {
+    let text = "INT. A - DAY #1#\n\nINT. B - DAY #12a#\n\nINT. B - DAY #12A#\n";
+    let rules = NumberRules {
+        holders: &[1],
+        ..rules(NumberMode::Locked, &[])
+    };
+
+    assert_eq!(
+        number_scenes(text, &rules),
+        "INT. A - DAY #1#\n\nINT. B - DAY #12a#\n\nINT. B - DAY #12B#\n"
+    );
+}
+
+#[test]
+fn a_locked_number_in_another_case_is_not_struck() {
+    let text = "INT. A - DAY #12a#\n";
+    let locked = lock(&["12A"]);
+
+    assert_eq!(
+        number_scenes(text, &rules(NumberMode::Locked, &locked)),
+        text
+    );
+}
