@@ -119,7 +119,7 @@ Item {
             ctl.setTool("select", "")
             ctl.drag(6.5, 6.5, 6.5, 8.5, true)
             if (!root.check("move", root.moved, {
-                planJson: 1, selectedKey: 1, selectedCount: 1, canUndo: 1, dirty: 1
+                planJson: 1, tracksJson: 1, selectedKey: 1, selectedCount: 1, canUndo: 1, dirty: 1
             })) {
                 return
             }
@@ -135,7 +135,7 @@ Item {
 
             ctl.copyPlan("Stand 1")
             if (!root.check("copy plan", root.copied, {
-                projectJson: 1, planJson: 1, time: 1, selectedKey: 1,
+                projectJson: 1, planJson: 1, tracksJson: 1, time: 1, selectedKey: 1,
                 selectedCount: 1
             })) {
                 return

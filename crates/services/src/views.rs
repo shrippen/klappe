@@ -139,6 +139,14 @@ pub struct Track {
     /// Kante label colour (`KanteStyle.labels`), `""` for text colour.
     pub label: String,
     pub shown: bool,
+    /// Number of the cut order's lane, from 1; `None` for the other tracks.
+    pub lane: Option<usize>,
+    /// Name of the layer whose lock keeps the track from being dragged. `None` for a light's
+    /// track: no lock holds it (known gap, a lamp is not held by the lights' lock).
+    pub layer: Option<&'static str>,
+    /// The track of the selected element; the window sets it, the session does not know the
+    /// selection.
+    pub selected: bool,
     pub segments: Vec<Segment>,
     pub markers: Vec<Marker>,
 }

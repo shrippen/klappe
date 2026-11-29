@@ -3,7 +3,7 @@
 use super::*;
 use crate::bridge::tests::example;
 use crate::catalog::Language;
-use klappe_services::{Lock, Visibility};
+use klappe_services::{Lock, TrackKind, Visibility};
 
 /// The object tool lists the library: sizes in metres, built in first.
 #[test]
@@ -124,6 +124,33 @@ fn layers_and_locks_are_listed_by_name() {
         assert_eq!(shown[name], name != "notes", "{name}");
         assert_eq!(locked[name], name == "cameras", "{name}");
     }
+}
+
+/// The track of the selected element is marked for the timeline, no other.
+#[test]
+fn the_selected_elements_track_is_marked() {
+    let s = example();
+    let camera = s
+        .tracks()
+        .into_iter()
+        .find(|t| t.kind == TrackKind::Camera)
+        .unwrap();
+    let selected = Source::Camera(camera.id.clone());
+    let marked = |source: Option<&Source>| -> Vec<String> {
+        let tracks: serde_json::Value = serde_json::from_str(&tracks_json(&s, source)).unwrap();
+
+        tracks
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|t| t["selected"] == true)
+            .map(|t| t["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    assert_eq!(marked(Some(&selected)), vec![camera.id]);
+    assert!(marked(Some(&Source::Wall(0))).is_empty());
+    assert!(marked(None).is_empty());
 }
 
 #[test]
