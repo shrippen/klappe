@@ -684,6 +684,7 @@ TestCase {
     function test_the_numbering_scheme_is_chosen_in_the_project() {
         const pd = make()
         opened(pd)
+        showTab(pd, 4)
         const box = findChild(pd, "numberingBox")
 
         compare(box.count, 3)
@@ -700,6 +701,7 @@ TestCase {
     function test_the_vfx_checklist_is_in_the_project_form() {
         const pd = make()
         opened(pd)
+        showTab(pd, 4)
         const vfx = findChild(pd, "vfxPoints")
 
         compare(vfx.points.length, 0)
@@ -718,6 +720,7 @@ TestCase {
     function test_the_screenplay_setup_is_in_the_project_form() {
         const pd = make()
         opened(pd)
+        showTab(pd, 4)
         const form = findChild(pd, "scriptSetup")
 
         compare(findChild(form, "paperBox").model, ["A4", "Letter"])

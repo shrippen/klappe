@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 
@@ -7,6 +8,9 @@ import Kante
 // LH-52, D-08). The set drawn there stays.
 EditorPane {
     id: form
+
+    // Clicking a scripted location here asks for it.
+    signal placeRequested(string id)
 
     // What a new location starts with, in metres.
     readonly property real defaultWidth: 10
@@ -122,5 +126,34 @@ EditorPane {
         Layout.fillWidth: true
         kind: KanteCallout.Kind.Info
         text: form.texts.t("location.sunHint")
+    }
+
+    KanteSectionLabel {
+        visible: form.item !== null
+        text: form.texts.t("location.places")
+    }
+    Flow {
+        objectName: "placeChips"
+        Layout.fillWidth: true
+        visible: form.item !== null
+        spacing: Kirigami.Units.smallSpacing
+
+        Repeater {
+            model: form.item ? form.item.places || [] : []
+            delegate: KanteChip {
+                required property var modelData
+                objectName: "placeChip"
+                choice: true
+                text: modelData.name
+                onClicked: form.placeRequested(modelData.id)
+            }
+        }
+    }
+    QQC2.Label {
+        objectName: "noPlaces"
+        Layout.fillWidth: true
+        visible: form.item !== null && (form.item.places || []).length === 0
+        color: KanteStyle.mutedTextColor
+        text: form.texts.t("location.noPlaces")
     }
 }

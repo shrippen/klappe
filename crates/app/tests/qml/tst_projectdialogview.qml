@@ -1,0 +1,190 @@
+import QtQuick
+import QtTest
+import "../../qml"
+
+// ProjectDialog (D-57): its size in a small window, the settings tab, the rows of the lists
+// (a long location name, the scripted locations of a location).
+TestCase {
+    id: tc
+    name: "ProjectDialogView"
+    width: 1280
+    height: 720
+    when: windowShown
+    visible: true
+
+    readonly property string longName: "Wartburg und Umgebung mit Burghof, Sängersaal, Vorburg und dem ganzen Wald dahinter bis hinunter zum Fluss und weiter in das Tal mit allen Wiesen"
+    readonly property int settingsTab: 4
+
+    QtObject {
+        id: fake
+        property string status: ""
+        property string sceneId: "s1"
+        property string projectJson: fixture
+        readonly property string fixture: JSON.stringify({
+            scenes: [
+                { id: "s1", number: "12", heading: "INT. SÄNGERSAAL – TAG", location: "lang", locationName: tc.longName, ownLocation: false, place: "Saal" },
+                { id: "s2", number: "13", heading: "EXT. HOF", location: "lang", locationName: tc.longName, ownLocation: true, place: "Hof" }
+            ],
+            places: [
+                { id: "saal", name: "Saal", variants: [], location: "lang", location_name: tc.longName, scenes: ["12"] },
+                { id: "hof", name: "Burghof", variants: [], location: "lang", location_name: tc.longName, scenes: ["13"] },
+                { id: "wald", name: "Wald", variants: [], location: "", location_name: "", scenes: [] }
+            ],
+            locations: [
+                { id: "lang", name: tc.longName, width: 10, depth: 8, height: 2.6, scenes: 2,
+                  places: [{ id: "saal", name: "Saal" }, { id: "hof", name: "Burghof" }] },
+                { id: "leer", name: "Keller", width: 6, depth: 6, height: 2.6, scenes: 0, places: [] }
+            ],
+            numbering: "scene",
+            numberings: ["scene", "camera", "group"],
+            papers: [{ id: "a4", label: "A4" }],
+            script_papers: ["a4"],
+            script: { language: "de", words: "local", paper: "a4", contd_after_action: false, scene_numbering: "locked", first_scene: 1 },
+            vfx: [{ id: "hdri", name: "HDRI" }],
+            characters: [{ id: "e", name: "Elisabeth", short: "E", color: "purple", group: 0, size: null, aliases: [] }]
+        })
+
+        function clearStatus() { status = "" }
+    }
+
+    TestTexts { id: de; language: "de" }
+
+    Component {
+        id: dialogComponent
+        ProjectDialog {
+            controller: fake
+            texts: de
+        }
+    }
+
+    function init() {
+        fake.projectJson = fake.fixture
+    }
+
+    function opened() {
+        const pd = createTemporaryObject(dialogComponent, tc)
+        verify(pd)
+        pd.open()
+        const dialog = findChild(pd, "dialog")
+        tryCompare(dialog, "opened", true)
+        return pd
+    }
+
+    function showTab(pd, index) {
+        findChild(pd, "tabs").activated(index)
+        wait(0)
+    }
+
+    // The rect of `item` in the window.
+    function rect(item) {
+        const at = item.mapToItem(null, 0, 0)
+        return { x: at.x, y: at.y, w: item.width, h: item.height }
+    }
+
+    function rectOf(popup) {
+        return { x: popup.x, y: popup.y, w: popup.width, h: popup.height }
+    }
+
+    function within(inner, outer) {
+        return inner.x >= outer.x && inner.y >= outer.y
+            && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h
+    }
+
+    function test_the_dialog_fits_a_small_window_with_its_close_button() {
+        // A long checklist makes the settings taller than the window.
+        const project = JSON.parse(fake.fixture)
+        project.vfx = Array.from({ length: 30 }, (_, i) => ({ id: "p" + i, name: "Point " + i }))
+        fake.projectJson = JSON.stringify(project)
+        const pd = opened()
+        const dialog = findChild(pd, "dialog")
+        const window = { x: 0, y: 0, w: tc.width, h: tc.height }
+
+        // The settings are the tallest content.
+        showTab(pd, settingsTab)
+        verify(dialog.height < dialog.implicitHeight, "the content is taller than the window")
+        verify(within(rectOf(dialog), window), JSON.stringify(rectOf(dialog)))
+        verify(rectOf(dialog).y > 0)
+        const close = dialog.rejectButton()
+        verify(close.visible)
+        verify(within(rect(close), window), JSON.stringify(rect(close)))
+        // The content scrolls, the button stays below it.
+        verify(rect(close).y >= rect(findChild(pd, "settings")).y)
+    }
+
+    function test_the_settings_tab_holds_numbering_vfx_and_script_setup() {
+        const pd = opened()
+
+        for (const name of ["numberingBox", "vfxPoints", "scriptSetup"]) {
+            verify(!findChild(pd, name).visible, name + " is not on the scene tab")
+        }
+
+        showTab(pd, settingsTab)
+        for (const name of ["numberingBox", "vfxPoints", "scriptSetup"]) {
+            verify(findChild(pd, name).visible, name)
+        }
+        verify(!findChild(pd, "sceneForm").visible)
+        verify(!findChild(pd, "pick").visible)
+        compare(findChild(pd, "tabs").model[settingsTab], "Einstellungen")
+        compare(findChild(pd, "tabs").counts[settingsTab], "")
+    }
+
+    function test_a_long_location_name_leaves_the_heading_its_room() {
+        const pd = opened()
+        const rows = findChild(findChild(pd, "sceneList"), "rows")
+
+        for (let i = 0; i < 2; i++) {
+            tryVerify(() => rows.itemAtIndex(i) !== null)
+            const row = rows.itemAtIndex(i)
+            const heading = findChild(row, "listRowText")
+            const second = findChild(row, "listRowSubtitle")
+
+            verify(heading.visible)
+            verify(heading.width > 0)
+            verify(heading.text.indexOf("INT.") === 0 || heading.text.indexOf("EXT.") === 0)
+            verify(second.visible)
+            verify(second.text.indexOf(tc.longName) >= 0)
+            // Cut with "…" and inside the list.
+            verify(second.truncated)
+            verify(within(rect(second), rect(rows)), JSON.stringify(rect(second)))
+            verify(within(rect(heading), rect(rows)))
+        }
+        // The own location keeps its wording; a scene at its scripted location only names it.
+        verify(findChild(rows.itemAtIndex(1), "listRowSubtitle").text.endsWith("eigener Drehort"))
+        verify(!findChild(rows.itemAtIndex(0), "listRowSubtitle").text.endsWith("eigener Drehort"))
+    }
+
+    function test_a_location_row_names_its_scripted_locations() {
+        const pd = opened()
+        showTab(pd, 2)
+        const rows = findChild(findChild(pd, "locationList"), "rows")
+
+        tryVerify(() => rows.itemAtIndex(1) !== null)
+        compare(findChild(rows.itemAtIndex(0), "listRowSubtitle").text, "Saal, Burghof · 10 × 8 m")
+        compare(findChild(rows.itemAtIndex(1), "listRowSubtitle").text, "keine Spielorte · 6 × 6 m")
+    }
+
+    function test_the_location_form_lists_its_places_and_a_click_opens_one() {
+        const pd = opened()
+        showTab(pd, 2)
+        const list = findChild(pd, "locationList")
+        list.currentId = "lang"
+        const form = findChild(pd, "locationForm")
+        const chips = findChild(form, "placeChips")
+
+        verify(chips.visible)
+        compare(chips.children.filter(c => c.objectName === "placeChip").map(c => c.text), ["Saal", "Burghof"])
+        verify(!findChild(form, "noPlaces").visible)
+
+        const chip = chips.children.find(c => c.text === "Burghof")
+        chip.clicked()
+
+        compare(findChild(pd, "tabs").currentIndex, 1)
+        compare(findChild(pd, "placeList").currentId, "hof")
+        verify(findChild(pd, "placeForm").visible)
+
+        showTab(pd, 2)
+        list.currentId = "leer"
+        verify(findChild(form, "noPlaces").visible)
+        verify(!findChild(form, "placeChips").children.some(c => c.objectName === "placeChip"))
+    }
+}
