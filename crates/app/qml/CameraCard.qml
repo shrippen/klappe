@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "SelectionData.js" as SelectionData
 import "ChoiceData.js" as ChoiceData
 
 // A camera is selected (LH-32, LH-38), a section of the selection card (D-04): its lens from
@@ -21,15 +22,10 @@ ColumnLayout {
     /// The button for "More"; the selection card has one for all its sections.
     property bool showMore: true
 
-    // Every edit raises the session revision; the plan may not change (a drag ends as
-    // previewed), and the key alone would not tell the new values.
+    /// What the bridge says of the selection; the selection card gives it to every section.
+    property var described: SelectionData.describe(card.controller)
     readonly property var info: {
-        card.controller.sessionRevision
-        const key = card.controller.selectedKey
-        if (!key || key.indexOf("camera:") !== 0) {
-            return null
-        }
-        const d = JSON.parse(card.controller.describe(key))
+        const d = card.described
         return d.kind === "camera" ? d : null
     }
     readonly property var presets: {

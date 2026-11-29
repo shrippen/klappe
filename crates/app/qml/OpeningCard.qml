@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
+import "SelectionData.js" as SelectionData
 
 // A door or window is selected (LH-10), a section of the selection card (D-04): its kind, its
 // width, and its sill and head (LH-90) as fields. Enter, or the keyboard leaving a field, sets that field. Sill and head show the opening's own value; without one the
@@ -13,15 +14,10 @@ ColumnLayout {
     required property var texts
     required property var controller
 
+    /// What the bridge says of the selection; the selection card gives it to every section.
+    property var described: SelectionData.describe(card.controller)
     readonly property var info: {
-        // Every edit raises the session revision; the plan may not change (a drag ends as
-        // previewed), and the key alone would not tell the new width.
-        card.controller.sessionRevision
-        const key = card.controller.selectedKey
-        if (!key || key.indexOf("opening:") !== 0) {
-            return null
-        }
-        const d = JSON.parse(card.controller.describe(key))
+        const d = card.described
         return d.kind === "opening" ? d : null
     }
     readonly property bool shown: info !== null

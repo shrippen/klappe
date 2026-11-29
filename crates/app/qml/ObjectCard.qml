@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "SelectionData.js" as SelectionData
 import "ProjectData.js" as ProjectData
 import "ChoiceData.js" as ChoiceData
 
@@ -24,15 +25,10 @@ ColumnLayout {
     /// The button for "More"; the selection card has one for all its sections.
     property bool showMore: true
 
+    /// What the bridge says of the selection; the selection card gives it to every section.
+    property var described: SelectionData.describe(card.controller)
     readonly property var info: {
-        // Every edit raises the session revision; the plan may not change (a drag ends as
-        // previewed), and the key alone would not tell the new size.
-        card.controller.sessionRevision
-        const key = card.controller.selectedKey
-        if (!key || key.indexOf("object:") !== 0) {
-            return null
-        }
-        const d = JSON.parse(card.controller.describe(key))
+        const d = card.described
         return d.kind === "object" ? d : null
     }
     readonly property bool shown: info !== null
