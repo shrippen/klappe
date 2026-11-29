@@ -144,6 +144,7 @@ fn main() {
             "qml/KeyNames.js",
             "qml/SelectionData.js",
             "qml/TrackData.js",
+            "qml/VfxRows.js",
         ])
         .qt_module("Quick")
         .qt_module("Widgets")

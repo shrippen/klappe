@@ -87,6 +87,26 @@ TestCase {
         verify(!findChild(section, "vfxNone").visible)
     }
 
+    function rowsOf(item, prefix) {
+        let found = []
+        for (const child of item.children) {
+            if (child.objectName.startsWith(prefix) && child.visible) {
+                found.push(child)
+            }
+            found = found.concat(rowsOf(child, prefix))
+        }
+        return found.sort((a, b) => a.mapToItem(null, 0, 0).y - b.mapToItem(null, 0, 0).y)
+    }
+
+    // Another project (or a merged list) holds the same points in another order.
+    function test_the_rows_follow_a_new_order() {
+        const section = make()
+
+        section.points = [{ id: "hdri", name: "HDRI" }, { id: "clean-plate", name: "Clean Plate" }]
+        const order = () => rowsOf(section, "vfxRow_").map(r => r.objectName).join(",")
+        tryCompare({ get value() { return order() } }, "value", "vfxRow_hdri,vfxRow_clean-plate")
+    }
+
     function test_an_empty_list_says_so() {
         const section = make()
 

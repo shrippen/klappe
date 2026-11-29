@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "VfxRows.js" as VfxRows
 
 // The project's VFX checklist (LH-125, D-55): the points every shot picks its needs from, in
 // their order. A name is a field that renames on Enter or when it loses the keyboard; a cross
@@ -55,18 +56,7 @@ ColumnLayout {
     ListModel { id: rows }
 
     function follow() {
-        for (let i = rows.count - 1; i >= 0; i--) {
-            if (!points.some(p => p.id === rows.get(i).pid)) {
-                rows.remove(i)
-            }
-        }
-        points.forEach((p, i) => {
-            if (i < rows.count && rows.get(i).pid === p.id) {
-                rows.setProperty(i, "label", p.name)
-                return
-            }
-            rows.insert(i, { pid: p.id, label: p.name })
-        })
+        VfxRows.follow(rows, points)
     }
 
     onPointsChanged: follow()
