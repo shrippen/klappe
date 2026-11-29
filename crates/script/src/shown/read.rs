@@ -2,7 +2,8 @@
 
 use std::ops::Range;
 
-use super::{marks_of, Part, ShownLine, ShownNote};
+use super::write::Part;
+use super::{marks_of, ShownLine, ShownNote};
 use crate::Marks;
 
 /// Whether `read` has the text, emphasis and notes of `part` before and behind what was typed

@@ -31,11 +31,9 @@ mod write;
 
 #[cfg(test)]
 pub(crate) use edit::edit;
-use edit::Target;
 pub use edit::{edit_line, splice_lines, LineEdit};
 pub(crate) use edit::{edit_notes, marks_of, Notes, Untouched};
 pub use write::marks_around;
-use write::Part;
 
 /// What the editor leaves out of the text of a line; what a line does not hide stays in the
 /// text as typed. Step by step the editor hides more.
