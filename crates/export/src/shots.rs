@@ -161,17 +161,60 @@ pub(crate) fn table(plan: &FloorPlan, texts: &ShotTexts, order: ShotOrder) -> Ta
         });
     }
 
+    let ordered = ordered_shots(plan, order);
+    let shots: Vec<&Shot> = ordered.iter().map(|(_, shot)| *shot).collect();
+    let points = needed_points(&shots, &texts.vfx.points);
+    let with_vfx = shots.iter().any(|s| s.vfx.is_set());
+    if with_vfx {
+        head.push(texts.vfx.column.clone());
+        head.extend(points.iter().map(|(_, name)| name.clone()));
+        kinds.resize(head.len(), Kind::Text);
+    }
+
     let jumps = axis_jumps(plan);
     let mut rows = Vec::new();
-    for (setup, shot) in ordered_shots(plan, order) {
+    for (setup, shot) in ordered {
         let mut cells = cells(shot, plan, &jumps, texts, POINT).to_vec();
         if with_setup {
             cells.insert(0, setup.to_string());
+        }
+        if with_vfx {
+            cells.extend(vfx_cells(shot, &points, texts));
         }
         rows.push(cells);
     }
 
     Table { head, rows, kinds }
+}
+
+/// The points of `checklist` that a shot with VFX needs, in the checklist's order: the columns
+/// of the VFX sheet and of the shot list as a table.
+pub(crate) fn needed_points<'a>(
+    shots: &[&Shot],
+    checklist: &'a [(String, String)],
+) -> Vec<&'a (String, String)> {
+    checklist
+        .iter()
+        .filter(|(id, _)| {
+            shots
+                .iter()
+                .any(|s| s.vfx.is_set() && s.vfx.needs.contains(id))
+        })
+        .collect()
+}
+
+/// A shot's VFX cells: its effect, then for each point "done", "open", or nothing when the shot
+/// does not need it.
+fn vfx_cells(shot: &Shot, points: &[&(String, String)], texts: &ShotTexts) -> Vec<String> {
+    let state = |id: &String| match (shot.vfx.needs.contains(id), shot.vfx.done.contains(id)) {
+        (false, _) => String::new(),
+        (true, true) => texts.vfx.done.clone(),
+        (true, false) => texts.vfx.open.clone(),
+    };
+    let mut cells = vec![shot.vfx.effect.clone()];
+    cells.extend(points.iter().map(|(id, _)| state(id)));
+
+    cells
 }
 
 /// The plan's shots as CSV: head row, then one row per shot in `order`.

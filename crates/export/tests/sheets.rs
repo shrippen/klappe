@@ -495,3 +495,36 @@ fn ods_and_xlsx_hand_the_zip_result_on() {
     assert!(ods.is_ok());
     assert!(xlsx.is_ok());
 }
+
+/// LH-85: ODS and XLSX carry the VFX columns the CSV has.
+#[test]
+fn ods_and_xlsx_have_the_vfx_columns() {
+    let mut plan = plan(2);
+    plan.shots[0].vfx = klappe_model::Vfx {
+        effect: "Nebel".into(),
+        needs: vec!["a".into()],
+        done: vec!["a".into()],
+    };
+    let texts = ShotTexts {
+        vfx: klappe_export::VfxTexts {
+            column: "VFX".into(),
+            open: "offen".into(),
+            done: "erledigt".into(),
+            points: vec![("a".into(), "Alpha".into())],
+            ..Default::default()
+        },
+        ..texts()
+    };
+    let words = LampTexts::default();
+
+    let ods = shots_ods(&plan, &texts, ShotOrder::Cut, &[], &words).unwrap();
+    let xlsx = shots_xlsx(&plan, &texts, ShotOrder::Cut, &[], &words).unwrap();
+
+    let content = text_of(&entries(&ods), "content.xml");
+    let sheet = text_of(&entries(&xlsx), "xl/worksheets/sheet1.xml");
+    for text in [&content, &sheet] {
+        for word in ["VFX", "Alpha", "erledigt", "Nebel"] {
+            assert!(text.contains(word), "{word}");
+        }
+    }
+}

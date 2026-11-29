@@ -1611,6 +1611,8 @@
  "vfx.witness": "Witness camera",
  "vfx.rig-removal": "Rig removal",
  "vfx.sheet": "VFX checklist",
+ "vfx.column": "VFX",
+ "vfx.open": "Open",
  "error.noVfxPoint": "VFX point not found: {detail}",
  "error.vfxNotNeeded": "The shot does not need the VFX point: {detail}",
  "error.vfxPointInUse": "The VFX point is needed by {count} shot(s)",

@@ -156,6 +156,9 @@ impl Language {
             vfx: VfxTexts {
                 title: t("vfx.sheet"),
                 effect: t("field.effect"),
+                column: t("vfx.column"),
+                open: t("vfx.open"),
+                done: t("vfx.done"),
                 points: builtin_vfx()
                     .iter()
                     .map(|p| (p.id.clone(), vfx_name(self, p)))

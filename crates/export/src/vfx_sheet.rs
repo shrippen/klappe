@@ -24,6 +24,7 @@ use crate::metrics::text_width_pt;
 use crate::page::Page;
 use crate::palette::Palette;
 use crate::sheet_writer::SheetWriter;
+use crate::shots::needed_points;
 use crate::table::{
     cell_lines, sheet_title, CELL_PT, HEAD_RULE_PT, LINE_PT, PAD_PT, ROW_PAD_PT, ROW_RULE_PT,
 };
@@ -71,12 +72,7 @@ pub(crate) fn sheets(
     }
 
     let texts = &page.texts.shots;
-    let points: Vec<&(String, String)> = texts
-        .vfx
-        .points
-        .iter()
-        .filter(|(id, _)| shots.iter().any(|s| s.vfx.needs.contains(id)))
-        .collect();
+    let points = needed_points(&shots, &texts.vfx.points);
 
     let (width_pt, height_pt) = sheet_size_pt(page);
     let margin = page.margin_mm.max(0.0) * PT_PER_MM;

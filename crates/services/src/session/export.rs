@@ -118,7 +118,7 @@ impl Session {
         texts: Texts,
         order: ShotOrder,
     ) -> Result<(), ServiceError> {
-        let (list, page) = self.printout(paper.into(), self.with_checklist(texts))?;
+        let (list, page) = self.printout(paper.into(), self.with_checklist(&texts))?;
         let bytes = match self.plan() {
             Some(plan) => {
                 let views = self.shot_views();
@@ -133,7 +133,8 @@ impl Session {
 
     /// `texts` with the project's VFX checklist (LH-126): its own names, else the names the
     /// texts carry for the standard points, in the language they were made in.
-    fn with_checklist(&self, mut texts: Texts) -> Texts {
+    fn with_checklist(&self, texts: &Texts) -> Texts {
+        let mut texts = texts.clone();
         let standard = std::mem::take(&mut texts.shots.vfx.points);
         let name = |id: &str| {
             let found = standard.iter().find(|(known, _)| known == id);
@@ -285,6 +286,7 @@ impl Session {
         order: ShotOrder,
     ) -> Result<(), ServiceError> {
         let empty = FloorPlan::new("", "");
+        let texts = self.with_checklist(texts);
         let csv = klappe_export::shots_csv(self.plan().unwrap_or(&empty), &texts.shots, order);
 
         write_file(path, csv.into_bytes())
@@ -309,6 +311,7 @@ impl Session {
         order: ShotOrder,
     ) -> Result<(), ServiceError> {
         let empty = FloorPlan::new("", "");
+        let texts = self.with_checklist(texts);
         let lamps = self.plan_lamps();
         let bytes = klappe_export::shots_ods(
             self.plan().unwrap_or(&empty),
@@ -329,6 +332,7 @@ impl Session {
         order: ShotOrder,
     ) -> Result<(), ServiceError> {
         let empty = FloorPlan::new("", "");
+        let texts = self.with_checklist(texts);
         let lamps = self.plan_lamps();
         let bytes = klappe_export::shots_xlsx(
             self.plan().unwrap_or(&empty),

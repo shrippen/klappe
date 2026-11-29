@@ -563,3 +563,28 @@ fn taking_back_a_point_not_needed_clears_a_stale_done() {
     assert!(stored.vfx.done.is_empty(), "{:?}", stored.vfx.done);
     assert_eq!(s.undo_step(), Some("SetVfxNeed"));
 }
+
+/// LH-82: the CSV has the VFX columns, with the project's own point names.
+#[test]
+fn the_csv_has_the_vfx_columns_with_the_projects_names() {
+    let mut s = open();
+    let shot = first_shot(&s);
+    s.edit_shot(&shot, ShotField::VfxEffect, "Drache").unwrap();
+    s.set_vfx_need(&shot, "hdri", Ticked::On).unwrap();
+    s.set_vfx_need(&shot, "clean-plate", Ticked::On).unwrap();
+    s.set_vfx_done(&shot, "clean-plate", Ticked::On).unwrap();
+    s.rename_vfx_point("hdri", "Himmelskugel").unwrap();
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("session-vfx.csv");
+
+    s.export_csv(&path, &Language::German.print_texts(), ShotOrder::Cut)
+        .unwrap();
+
+    let csv = std::fs::read_to_string(&path).unwrap();
+    let head = csv.lines().next().unwrap();
+    assert!(head.ends_with(",VFX,Clean Plate,Himmelskugel"), "{head}");
+    assert!(csv
+        .lines()
+        .nth(1)
+        .unwrap()
+        .ends_with(",Drache,Erledigt,Offen"));
+}

@@ -43,6 +43,9 @@ fn page(orientation: Orientation, points: Vec<(String, String)>) -> Page {
             vfx: VfxTexts {
                 title: "VFX-Checkliste".into(),
                 effect: "Effekt".into(),
+                column: "VFX".into(),
+                open: "offen".into(),
+                done: "erledigt".into(),
                 points,
             },
             ..Default::default()
