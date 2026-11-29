@@ -572,4 +572,25 @@ mod tests {
         );
         assert_eq!(cue_count("", p.scene("szene-013").unwrap(), elisabeth), 0);
     }
+
+    /// Audit 21, finding 3: the two lookups by scene number differ and stay as they are until
+    /// the owner decides. `has_number` ignores the case of the number, `cue_count` and
+    /// `speakers` (via `scene_range`) and `scene_changes` match it exactly.
+    #[test]
+    fn a_scene_number_is_matched_by_case_in_one_place_only() {
+        let mut p = project();
+        let text = "INT. SAAL – TAG #12a#\n\nELISABETH\nGuten Tag.\n";
+        let elisabeth = p.character("elisabeth").unwrap().clone();
+        p.scenes[0].number = "12A".into();
+
+        assert!(has_number(text, "12A"));
+        assert_eq!(cue_count(text, &p.scenes[0], &elisabeth), 0);
+        assert!(speakers(text, &p.scenes[0], &p).is_empty());
+        assert!(scene_changes(&p, text, "m4djbtj6", "12A", "INT. SAAL – NACHT").is_empty());
+
+        p.scenes[0].number = "12a".into();
+
+        assert_eq!(cue_count(text, &p.scenes[0], &elisabeth), 1);
+        assert_eq!(speakers(text, &p.scenes[0], &p), ["elisabeth"]);
+    }
 }
