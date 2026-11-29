@@ -247,7 +247,8 @@ fn scene_lines(
         // The number as the heading carries it: `12A` of the register may be `#12a#`.
         let carried = carried.as_deref().unwrap_or(&scene.number);
         let (from, to) = (number_token(carried), number_token(number));
-        if let Some(next) = replace_once(&new_line, &from, &to) {
+        let replaced = replace_once(&new_line, &from, &to).filter(|_| from != to);
+        if let Some(next) = replaced {
             new_line = next;
             changes.push((ChangeKind::Number, from, to));
         }
