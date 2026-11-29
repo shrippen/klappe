@@ -9,7 +9,7 @@ use klappe_services::{Language, OnOutside, Session};
 /// What the load note for an orphan scene file starts with, in English.
 const NOTE: &str = "Scene without a register entry";
 
-/// The example with one locked version and a register that lacks its scene file.
+/// The example with one locked version and a scene file without a register entry.
 fn project(name: &str) -> PathBuf {
     let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe");
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
