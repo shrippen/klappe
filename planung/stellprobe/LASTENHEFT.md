@@ -160,7 +160,7 @@ Priorität: **M** = Muss (erste Version), **S** = Soll, **K** = Kann (später).
 | Nr | Anforderung | Prio |
 |---|---|---|
 | LH-70 | Shots im Plan oder in der Shotliste anlegen; beide Ansichten sind wechselseitig verknüpft. Ein Setup kann mehrere Shots liefern. | M |
-| LH-71 | Felder je Shot: Nummer, Kamera, Objektiv, Einstellungsgröße (Weit bis Detail), Perspektive, Bewegung, Beschreibung, Dauer, Requisiten, Technik, Team, Notiz. | M |
+| LH-71 | Felder je Shot: Nummer, Kamera, Objektiv, Einstellungsgröße (Weit bis Detail), Perspektive, Bewegung, Beschreibung, Dauer, Requisiten, Technik, Team, Notiz; dazu VFX (LH-124). | M |
 | LH-72 | Shotliste der Szene; Reihenfolge nach Schnitt und nach Drehreihenfolge (Setups gruppiert). | M |
 | LH-73 | Shot im Plan markieren hebt Kamera, Weg und Sichtkegel hervor. | M |
 | LH-74 | Storyboard-Bild je Shot (importiert oder skizziert). | K |
@@ -174,7 +174,7 @@ Priorität: **M** = Muss (erste Version), **S** = Soll, **K** = Kann (später).
 
 | Nr | Anforderung | Prio |
 |---|---|---|
-| LH-80 | Druck und PDF: Floorplan mit Legende und Maßstab, Shotliste; A4 und A3. | M |
+| LH-80 | Druck und PDF: Floorplan mit Legende und Maßstab, Shotliste, VFX-Blatt (LH-126); A4 und A3. | M |
 | LH-81 | Floorplan als PNG und SVG. | M |
 | LH-82 | Shotliste als CSV. | M |
 | LH-83 | Plan je Mark als Bildfolge (Blocking zum Nachlesen am Set). | S |
