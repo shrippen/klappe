@@ -123,7 +123,9 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Nummer der nächsten Szene (A1), vor einer Nummer mit Buchstaben `A0`, dann `A0A`; zwischen
   `A1` und `B1` folgt `A1A`. Steht `12A` schon hinter der Stelle, wird es die nächste freie
   Nummer (12B), denn dazwischen sortiert nichts. Eine neue Szene nimmt nie eine Nummer, die im
-  Buch schon steht, auch nicht hinter einer Nummer ohne Muster (`I`, `1.1`). Zeilen behalten
+  Buch schon steht, auch nicht hinter einer Nummer ohne Muster (`I`, `1.1`).
+  `12a` und `12A` sind dieselbe Nummer, im Register, im Sperrstand und beim Abgleich der
+  Fassungen; stehen beide in `nummern.toml`, hält der erste Eintrag. Zeilen behalten
   ihr `\r` (CRLF), auch die eingefügten Köpfe `.ENTFÄLLT` mit ihrer Leerzeile.
   **Sperrstand (`nummern.toml`):** die Liste aller nummerierten Köpfe des zuletzt von Klappe
   gespeicherten Buchs in Textfolge, je `[[nummer]]` mit `number` und `id` (die Id des

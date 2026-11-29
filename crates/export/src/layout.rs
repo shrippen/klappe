@@ -187,7 +187,7 @@ fn plan_prims(
 
         let strength = page.fade.get(index).copied().unwrap_or(FULL_STRENGTH);
         fade_prims(&mut plan[first..], strength, pal.paper);
-        at_room.resize(plan.len(), extent::cut_at_room(item.role));
+        at_room.resize(plan.len(), item.role.cut_at_room());
     }
 
     Ok((plan, at_room))

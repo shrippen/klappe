@@ -23,13 +23,14 @@ impl Plan {
     /// the Sperrstand's entry of that number. None when there is no such heading, or when a
     /// heading with the number is a candidate of an open question (it may be the holder).
     pub(crate) fn holding(&self, project: &Project, lock: &[LockedNumber]) -> Holding {
-        let mut groups: HashMap<&str, Vec<usize>> = HashMap::new();
+        // Keyed by the lower-cased number: "12a" and "12A" are one number.
+        let mut groups: HashMap<String, Vec<usize>> = HashMap::new();
         for (n, state) in self.book.iter().enumerate() {
             let scene = state.heading.as_deref().is_some_and(|h| !is_omitted(h));
             let Some(number) = state.number.as_deref().filter(|_| scene) else {
                 continue;
             };
-            groups.entry(number).or_default().push(n);
+            groups.entry(number.to_lowercase()).or_default().push(n);
         }
 
         let mut out = Holding::default();
@@ -37,7 +38,10 @@ impl Plan {
         for (number, members) in groups.iter().filter(|(_, m)| m.len() > 1) {
             match self.holder_of(project, lock, number, members) {
                 Some(n) => out.holders.push(self.heading_index(n)),
-                None => twins.push((members[0], number)),
+                None => {
+                    let shown = self.book[members[0]].number.as_deref().unwrap_or_default();
+                    twins.push((members[0], shown));
+                }
             }
         }
 
@@ -67,7 +71,7 @@ impl Plan {
 
         let known = lock
             .iter()
-            .find(|l| l.number == number && !l.id.is_empty())?;
+            .find(|l| klappe_script::same_number(&l.number, number) && !l.id.is_empty())?;
         let matched = self.fates.iter().find_map(|(entry, fate)| match fate {
             Fate::Matched(n) if project.scenes[*entry].id == known.id => Some(*n),
             _ => None,

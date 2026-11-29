@@ -196,7 +196,11 @@ pub(crate) fn plan(project: &Project, script: &Script) -> Plan {
 
 /// Whether the entry and the book scene have the same number.
 fn same_number(scene: &Scene, book: &SceneState) -> bool {
-    !scene.number.is_empty() && book.number.as_deref() == Some(scene.number.as_str())
+    !scene.number.is_empty()
+        && book
+            .number
+            .as_deref()
+            .is_some_and(|n| klappe_script::same_number(n, &scene.number))
 }
 
 /// Whether the entry and the book scene have the same heading.
@@ -289,7 +293,8 @@ impl Plan {
                 .iter()
                 .map(|&e| &project.scenes[e])
                 .filter(|o| {
-                    o.number == scene.number && normal(&o.heading) == normal(&scene.heading)
+                    klappe_script::same_number(&o.number, &scene.number)
+                        && normal(&o.heading) == normal(&scene.heading)
                 })
                 .count();
             if let ([only], 1) = (&exact[..], twins) {

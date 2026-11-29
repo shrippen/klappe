@@ -47,7 +47,9 @@ pub use fdx_write::write_fdx;
 pub use flow::{enter_step, force_line, tab_step, upper, EnterStep, Forced, Gap, Slot, TabStep};
 pub use inline::{inline_runs, plain_text, Marks, Run};
 pub use kinds::{located_kinds, text_kinds, TextKind};
-pub use numbering::{is_omitted, number_scenes, NumberMode, NumberRules, OMITTED_DE, OMITTED_EN};
+pub use numbering::{
+    is_omitted, number_scenes, same_number, NumberMode, NumberRules, OMITTED_DE, OMITTED_EN,
+};
 pub use outline::{
     move_entry, outline, outline_of, sections_around, visible, Entry, EntryKind, Moved, Way,
 };
@@ -132,46 +134,86 @@ pub struct SceneView<'a> {
     pub elements: &'a [Element],
 }
 
+/// A scene as a stretch of a located book: its heading and the elements after it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SceneSpan {
+    /// The place of the heading; `None` for text before the first heading.
+    pub head: Option<usize>,
+    /// The places of the elements after the heading, up to the next heading.
+    pub body: std::ops::Range<usize>,
+}
+
+/// Splits a parsed book at its scene headings, the way `Script::scenes` does, and says where
+/// each scene stands, so a caller can reach its text lines (`Located::lines`).
+pub fn scene_spans(located: &[Located]) -> Vec<SceneSpan> {
+    split(located.iter().map(|l| &l.element))
+}
+
+/// The scenes of `elements`: text before the first heading is a scene without heading, if
+/// there is any.
+fn split<'a>(elements: impl Iterator<Item = &'a Element>) -> Vec<SceneSpan> {
+    let mut spans = Vec::new();
+    let mut start = 0;
+    let mut head: Option<usize> = None;
+    let mut len = 0;
+
+    for (i, el) in elements.enumerate() {
+        len = i + 1;
+        if !matches!(el, Element::SceneHeading { .. }) {
+            continue;
+        }
+
+        // Close the scene before this heading.
+        if head.is_some() || i > start {
+            spans.push(SceneSpan {
+                head,
+                body: start..i,
+            });
+        }
+        head = Some(i);
+        start = i + 1;
+    }
+
+    if head.is_some() || start < len {
+        spans.push(SceneSpan {
+            head,
+            body: start..len,
+        });
+    }
+
+    spans
+}
+
 impl Script {
     /// Splits the script at its scene headings.
     ///
     /// Text before the first heading forms a scene without heading, if there is any.
     pub fn scenes(&self) -> Vec<SceneView<'_>> {
-        let mut scenes = Vec::new();
-        let mut start = 0;
-        let mut head: Option<(&str, Option<&str>)> = None;
-
-        for (i, el) in self.elements.iter().enumerate() {
-            let Element::SceneHeading { text, number } = el else {
-                continue;
-            };
-
-            // Close the scene before this heading.
-            if head.is_some() || i > start {
-                scenes.push(view(head, &self.elements[start..i]));
-            }
-            head = Some((text, number.as_deref()));
-            start = i + 1;
-        }
-
-        if head.is_some() || start < self.elements.len() {
-            scenes.push(view(head, &self.elements[start..]));
-        }
-
-        scenes
+        split(self.elements.iter())
+            .into_iter()
+            .map(|span| view(&self.elements, span))
+            .collect()
     }
 
     /// The scene with this number, e.g. `"12"` or `"12A"`.
     pub fn scene(&self, number: &str) -> Option<SceneView<'_>> {
-        self.scenes().into_iter().find(|s| s.number == Some(number))
+        self.scenes()
+            .into_iter()
+            .find(|s| s.number.is_some_and(|n| same_number(n, number)))
     }
 }
 
-fn view<'a>(head: Option<(&'a str, Option<&'a str>)>, elements: &'a [Element]) -> SceneView<'a> {
+fn view(elements: &[Element], span: SceneSpan) -> SceneView<'_> {
+    let head = span.head.map(|i| &elements[i]);
+    let (heading, number) = match head {
+        Some(Element::SceneHeading { text, number }) => (Some(text.as_str()), number.as_deref()),
+        _ => (None, None),
+    };
+
     SceneView {
-        heading: head.map(|h| h.0),
-        number: head.and_then(|h| h.1),
-        elements,
+        heading,
+        number,
+        elements: &elements[span.body],
     }
 }
 

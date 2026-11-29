@@ -4,7 +4,10 @@
 //! meant differently.
 
 use klappe_model::{same_character_name, Character, Project, Scene};
-use klappe_script::{number_token, parse, parse_located, Element, Located, FORCE_CHARACTER};
+use klappe_script::{
+    number_token, parse, parse_located, same_number, scene_spans, Element, Located, SceneSpan,
+    FORCE_CHARACTER,
+};
 use serde::Serialize;
 
 const FORCE_HEADING: char = '.';
@@ -150,14 +153,10 @@ pub(crate) fn speakers(text: &str, scene: &Scene, project: &Project) -> Vec<Stri
 
 /// Whether a scene heading of the script carries `number` (the case of a number is style).
 pub(crate) fn has_number(text: &str, number: &str) -> bool {
-    let number = number.trim().to_lowercase();
+    let number = number.trim();
+    let located = parse_located(text);
 
-    parse_located(text).iter().any(|l| match &l.element {
-        Element::SceneHeading { number: n, .. } => {
-            n.as_deref().map(str::to_lowercase).as_deref() == Some(number.as_str())
-        }
-        _ => false,
-    })
+    scene_span(&located, number).is_some()
 }
 
 /// Whether the element is a cue the character answers to: its name or an alias (DB-50).
@@ -192,17 +191,19 @@ pub(crate) fn names(element: &Element, name: &str) -> bool {
 
 /// The elements after the heading numbered `number`, up to the next heading.
 fn scene_range(located: &[Located], number: &str) -> Option<std::ops::Range<usize>> {
-    let is_head = |l: &Located| matches!(l.element, Element::SceneHeading { .. });
-    let start = located.iter().position(|l| match &l.element {
-        Element::SceneHeading { number: n, .. } => n.as_deref() == Some(number),
-        _ => false,
-    })?;
-    let end = located[start + 1..]
-        .iter()
-        .position(is_head)
-        .map_or(located.len(), |i| start + 1 + i);
+    scene_span(located, number).map(|span| span.body)
+}
 
-    Some(start + 1..end)
+/// The first scene whose heading carries `number`.
+fn scene_span(located: &[Located], number: &str) -> Option<SceneSpan> {
+    scene_spans(located).into_iter().find(|span| {
+        let Some(Element::SceneHeading { number: n, .. }) = span.head.map(|h| &located[h].element)
+        else {
+            return false;
+        };
+
+        n.as_deref().is_some_and(|n| same_number(n, number))
+    })
 }
 
 fn scene_lines(
@@ -217,12 +218,15 @@ fn scene_lines(
     };
     let (number, heading) = (number.trim(), heading.trim());
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let head = parse_located(text).into_iter().find(|l| match &l.element {
-        Element::SceneHeading { number: n, .. } => n.as_deref() == Some(scene.number.as_str()),
-        _ => false,
-    });
-    let Some((Element::SceneHeading { text: old, .. }, line)) =
-        head.and_then(|h| Some((h.element, *h.lines.first()?)))
+    let located = parse_located(text);
+    let head = scene_span(&located, &scene.number).and_then(|span| located.get(span.head?));
+    let Some((
+        Element::SceneHeading {
+            text: old,
+            number: carried,
+        },
+        line,
+    )) = head.and_then(|h| Some((&h.element, *h.lines.first()?)))
     else {
         return Vec::new();
     };
@@ -234,14 +238,17 @@ fn scene_lines(
     let mut changes = Vec::new();
     // A heading the user wrote on their own is left alone.
     if heading != scene.heading && old.trim() == scene.heading {
-        if let Some(next) = replace_heading(&new_line, &old, heading) {
+        if let Some(next) = replace_heading(&new_line, old, heading) {
             new_line = next;
             changes.push((ChangeKind::Heading, old.clone(), heading.to_owned()));
         }
     }
     if number != scene.number {
-        let (from, to) = (number_token(&scene.number), number_token(number));
-        if let Some(next) = replace_once(&new_line, &from, &to) {
+        // The number as the heading carries it: `12A` of the register may be `#12a#`.
+        let carried = carried.as_deref().unwrap_or(&scene.number);
+        let (from, to) = (number_token(carried), number_token(number));
+        let replaced = replace_once(&new_line, &from, &to).filter(|_| from != to);
+        if let Some(next) = replaced {
             new_line = next;
             changes.push((ChangeKind::Number, from, to));
         }
@@ -571,5 +578,49 @@ mod tests {
             1
         );
         assert_eq!(cue_count("", p.scene("szene-013").unwrap(), elisabeth), 0);
+    }
+
+    /// The case of a scene number is style: every lookup by number treats "12a" as "12A".
+    #[test]
+    fn a_scene_number_is_matched_regardless_of_case() {
+        let mut p = project();
+        let text = "INT. SAAL – TAG #12a#\n\nELISABETH\nGuten Tag.\n";
+        let elisabeth = p.character("elisabeth").unwrap().clone();
+        p.scenes[0].number = "12A".into();
+
+        assert!(has_number(text, "12A"));
+        assert_eq!(cue_count(text, &p.scenes[0], &elisabeth), 1);
+        assert_eq!(speakers(text, &p.scenes[0], &p), ["elisabeth"]);
+        assert_eq!(
+            scene_changes(&p, text, "m4djbtj6", "12A", "INT. SAAL – NACHT").len(),
+            1
+        );
+    }
+
+    /// The renumbering replaces the number the heading carries: `12A` of the register is
+    /// `#12a#` in the book.
+    #[test]
+    fn a_renumber_replaces_the_number_in_its_case() {
+        let mut p = project();
+        let text = "INT. SAAL – TAG #12a#\n\nELISABETH\nGuten Tag.\n";
+        p.scenes[0].number = "12A".into();
+
+        let changes = scene_changes(&p, text, "m4djbtj6", "13", "INT. SAAL – NACHT");
+
+        let kinds: Vec<ChangeKind> = changes.iter().map(|c| c.kind).collect();
+        assert_eq!(kinds, [ChangeKind::Heading, ChangeKind::Number]);
+        assert_eq!(changes[1].from, "#12a#");
+    }
+
+    /// The book already carries the new spelling: nothing to change.
+    #[test]
+    fn a_renumber_to_the_spelling_the_book_has_changes_nothing() {
+        let mut p = project();
+        let text = "INT. SAAL – TAG #12a#\n\nELISABETH\nGuten Tag.\n";
+        p.scenes[0].number = "12A".into();
+
+        let changes = scene_changes(&p, text, "m4djbtj6", "12a", "INT. SAAL – TAG");
+
+        assert!(changes.is_empty(), "{changes:?}");
     }
 }

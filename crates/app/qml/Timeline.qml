@@ -33,20 +33,9 @@ Item {
     signal allTracksToggled(bool on)
 
     readonly property var everySource: controller.tracksJson ? JSON.parse(controller.tracksJson) : []
-    // The plan's selection as a track: `figure:a`, `camera:b` and `light:c` name theirs, a mark
-    // `mark:a:2` and a bend of the way `figurevia:a:2:at0` the figure's, `cameravia:b:…` the
-    // camera's, a grip `lightgrip:c:…` the light's.
-    readonly property var selectedTrack: {
-        const parts = (controller.selectedKey || "").split(":")
-        const kinds = {
-            figure: "figure", mark: "figure", figurevia: "figure",
-            camera: "camera", cameravia: "camera", light: "light", lightgrip: "light"
-        }
-        return kinds[parts[0]] ? { kind: kinds[parts[0]], id: parts[1] } : null
-    }
-    // The rows on view; the lanes' indexes point into this.
-    readonly property var source: allTracks ? everySource : everySource.filter(
-        tr => tr.kind === "cut" || (selectedTrack !== null && tr.kind === selectedTrack.kind && tr.id === selectedTrack.id))
+    // The rows on view; the lanes' indexes point into this. The session says which track holds the
+    // selected element.
+    readonly property var source: allTracks ? everySource : everySource.filter(tr => tr.kind === "cut" || tr.selected)
 
     readonly property var speedSteps: [0.25, 0.5, 1]
     readonly property int tickMs: 40
@@ -55,8 +44,6 @@ Item {
     readonly property real endEpsS: 0.05
 
     readonly property var locks: controller.locksJson ? JSON.parse(controller.locksJson) : ({})
-    // The layer whose lock keeps a row from being dragged, by kind of row.
-    readonly property var layerOfKind: ({ cut: "cameras", figure: "figures", camera: "cameras" })
 
     property bool playing: false
     property bool looping: false
@@ -140,19 +127,18 @@ Item {
         lanes.dragSeconds = controller.dragTime(key, seconds, shift ? "free" : "tenths")
     }
 
-    // The cut order's lanes (`cut`, `cut-2`, …) are named by their number, so each eye button
-    // and row says which one it is.
-    function cutLaneName(id) {
-        const lane = Number(id.split("-")[1] || 1)
+    // The cut order's lanes are named by their number, so each eye button and row says which one
+    // it is.
+    function cutLaneName(lane) {
         return lane === 1 ? texts.t("timeline.cut") : texts.t("timeline.cut") + " " + lane
     }
 
     // The services' tracks in KanteTrackTimeline's shape.
     readonly property var tracks: source.map(tr => ({
-        name: tr.kind === "cut" ? line.cutLaneName(tr.id) : tr.name,
+        name: tr.kind === "cut" ? line.cutLaneName(tr.lane) : tr.name,
         label: tr.label,
         shown: tr.shown,
-        locked: line.locks[line.layerOfKind[tr.kind]] === true,
+        locked: line.locks[tr.layer] === true,
         // Only the edges of a shot are dragged, not the walks between marks or a light's span.
         segments: tr.segments.map(s => ({ from: s.from_s, to: s.to_s, text: s.text, selected: s.selected,
                                           locked: tr.kind !== "cut" })),
