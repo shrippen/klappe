@@ -212,10 +212,10 @@ TestCase {
         const section = make(shot("", ["hdri"], []))
 
         section.points = tc.points.slice().reverse()
-        wait(0)
-
-        const ids = rowsOf(section, "vfxPoint_").map(r => r.objectName)
-        compare(ids, tc.points.slice().reverse().map(p => "vfxPoint_" + p.id))
+        // The layout places moved rows on its next polish.
+        const order = () => rowsOf(section, "vfxPoint_").map(r => r.objectName).join(",")
+        const wanted = tc.points.slice().reverse().map(p => "vfxPoint_" + p.id).join(",")
+        tryCompare({ get value() { return order() } }, "value", wanted)
     }
 
     function test_another_shot_starts_compact_again() {

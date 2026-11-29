@@ -103,6 +103,7 @@ TestCase {
         const section = make()
 
         section.points = [{ id: "hdri", name: "HDRI" }, { id: "clean-plate", name: "Clean Plate" }]
+        // The layout places moved rows on its next polish.
         const order = () => rowsOf(section, "vfxRow_").map(r => r.objectName).join(",")
         tryCompare({ get value() { return order() } }, "value", "vfxRow_hdri,vfxRow_clean-plate")
     }
