@@ -160,19 +160,21 @@ Priorität: **M** = Muss (erste Version), **S** = Soll, **K** = Kann (später).
 | Nr | Anforderung | Prio |
 |---|---|---|
 | LH-70 | Shots im Plan oder in der Shotliste anlegen; beide Ansichten sind wechselseitig verknüpft. Ein Setup kann mehrere Shots liefern. | M |
-| LH-71 | Felder je Shot: Nummer, Kamera, Objektiv, Einstellungsgröße (Weit bis Detail), Perspektive, Bewegung, Beschreibung, Dauer, Requisiten, Technik, Team, Notiz. | M |
+| LH-71 | Felder je Shot: Nummer, Kamera, Objektiv, Einstellungsgröße (Weit bis Detail), Perspektive, Bewegung, Beschreibung, Dauer, Requisiten, Technik, Team, Notiz; dazu VFX (Soll, LH-124). | M |
 | LH-72 | Shotliste der Szene; Reihenfolge nach Schnitt und nach Drehreihenfolge (Setups gruppiert). | M |
 | LH-73 | Shot im Plan markieren hebt Kamera, Weg und Sichtkegel hervor. | M |
 | LH-74 | Storyboard-Bild je Shot (importiert oder skizziert). | K |
 | LH-75 | Standbild aus dem Kamerablick als Storyboard-Bild übernehmen. | K |
 | LH-76 | Shot-Versionen (12, 12A, 12B) mit Umnummerieren; Nummernschema je Projekt wählbar: Standard Szene und laufende Nummer (12.3); daneben Schemata mit Kamerakennung oder Mehrkamera-Gruppe, die das Pflichtenheft festlegt. Kein Zeichen hat zwei Bedeutungen: Nutzt ein Schema Buchstaben für Kameras, stehen Versionen anders abgesetzt. | S |
 | LH-77 | Shot von seinem Setup lösen und einem anderen zuordnen. | S |
+| LH-124 | VFX je Shot: was der Effekt ist (Text) und welche Punkte der VFX-Checkliste der Shot braucht; erledigte Punkte werden am Shot abgehakt. | S |
+| LH-125 | VFX-Checkliste je Projekt: Klappe bringt eine Standardliste mit (Clean Plate, Tracking-Marker, Green-/Bluescreen, HDRI, Grau- und Chromkugel, Farbtafel, Objektiv- und Kameradaten, Set-Vermessung und Fotos, Witness-Kamera, Rigg-Entfernung); Punkte lassen sich im Projekt umbenennen, entfernen und ergänzen. | S |
 
 ### 6.9 Ausgabe
 
 | Nr | Anforderung | Prio |
 |---|---|---|
-| LH-80 | Druck und PDF: Floorplan mit Legende und Maßstab, Shotliste; A4 und A3. | M |
+| LH-80 | Druck und PDF: Floorplan mit Legende und Maßstab, Shotliste, VFX-Blatt (Soll, LH-126); A4 und A3. | M |
 | LH-81 | Floorplan als PNG und SVG. | M |
 | LH-82 | Shotliste als CSV. | M |
 | LH-83 | Plan je Mark als Bildfolge (Blocking zum Nachlesen am Set). | S |
@@ -180,6 +182,8 @@ Priorität: **M** = Muss (erste Version), **S** = Soll, **K** = Kann (später).
 | LH-85 | Shotliste als Tabelle (ODS, XLSX). | S |
 | LH-86 | 3D-Ansicht und Kamerablick als PNG; Kamerablick als Vektorgrafik im PDF. | S |
 | LH-87 | Ausgabe mit einer Seite je Shot oder je Kamera: deren Körper, Sichtkegel und Weg kräftig, Set und Figuren blass. | S |
+| LH-126 | VFX-Blatt je Szene, im PDF nach Plan und Shotliste: die Shots mit VFX als Zeilen (Nummer, Effekt), die Punkte der Checkliste als Spalten; ein gebrauchter Punkt ist ein Kästchen, gefüllt wenn abgehakt, ein nicht gebrauchter ein Strich; Platz für Notizen am Set. Szenen ohne VFX-Shot bekommen kein Blatt. | S |
+| LH-127 | Im Plan steht neben jeder Kamera, die einen VFX-Shot dreht, „VFX“ mit der Shotnummer (Bildschirm und Ausgabe). | S |
 
 ### 6.10 Plan und 3D
 

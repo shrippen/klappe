@@ -1,9 +1,9 @@
 //! Joins the project's scripted locations to the scene headings of the book (DB-51, DATENMODELL
 //! §4): which place names the headings use that no scripted location answers to, and what the
-//! user can make of each. Nothing here becomes a scripted location on its own: a misspelling is
-//! a place name too.
+//! user can make of each. A place name becomes a scripted location without a question only where
+//! it cannot be mixed up with another (`clear`): a misspelling is a place name too.
 
-use klappe_model::{free_random_id, same_place_name, IdCase, Place};
+use klappe_model::{free_random_id, same_place_name, similar_names, IdCase, Place};
 use klappe_script::{heading_place, is_omitted, Element, Script};
 
 /// A place name of the headings no scripted location is called by.
@@ -71,6 +71,35 @@ pub(crate) fn unused(places: &[Place], script: &Script) -> Vec<String> {
         .iter()
         .filter(|p| !named.iter().any(|n| p.is_called(n)))
         .map(|p| p.id.clone())
+        .collect()
+}
+
+/// The pending place names that become scripted locations without a question: the headings
+/// name every scripted location (none was renamed outside the program), and the name is
+/// similar to no other place name of the headings and to no name or variant of a location.
+pub(crate) fn clear(places: &[Place], script: &Script) -> Vec<String> {
+    if !unused(places, script).is_empty() {
+        return Vec::new();
+    }
+
+    let own = places
+        .iter()
+        .flat_map(|p| std::iter::once(&p.name).chain(&p.variants));
+    let others: Vec<&str> = heading_places(script)
+        .into_iter()
+        .chain(own.map(String::as_str))
+        .collect();
+
+    let mixed_up = |name: &String| {
+        others
+            .iter()
+            .any(|o| !same_place_name(o, name) && similar_names(o, name))
+    };
+
+    pending(places, script)
+        .into_iter()
+        .map(|p| p.name)
+        .filter(|name| !mixed_up(name))
         .collect()
 }
 

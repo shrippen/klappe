@@ -117,11 +117,14 @@ fn the_mapping_follows_text_import_undo_and_redo() {
     s.import_script(&file).unwrap();
     assert_eq!(lines(&s), [json!(0), json!(4), json!(8)]);
 
+    // The import settled the new place names in a step of its own.
+    s.undo();
     s.undo();
     assert_eq!(lines(&s), [json!(1), json!(5)]);
     let column = s.script_lines();
     assert!(column.iter().all(|l| l.text != "Hallo."));
 
+    s.redo();
     s.redo();
     assert_eq!(lines(&s), [json!(0), json!(4), json!(8)]);
 }

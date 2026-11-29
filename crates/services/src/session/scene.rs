@@ -130,6 +130,7 @@ impl Session {
         let step = project_step(&edit);
         let mut next = self.project.clone();
         project_edit::apply(&mut next, &edit)?;
+        self.keep_removed_cues(&edit, &mut next);
         if let ProjectEdit::AddScene { .. } = edit {
             self.seat_new_scene(&mut next);
         }

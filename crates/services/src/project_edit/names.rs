@@ -44,13 +44,17 @@ pub(super) fn set_aliases(
         let taken = alias.is_empty()
             || same_character_name(alias, &own.name)
             || kept.iter().any(|k| same_character_name(k, alias))
-            || is_taken(project, alias, Some(id));
+            || is_called_by_other(project, alias, id);
         if taken {
             return Err(bad_alias(alias));
         }
         kept.push(alias.to_owned());
     }
 
+    // An explicit alias wins over the mark: the cue is no longer "no character".
+    for alias in &kept {
+        forget_not_figure(project, alias);
+    }
     if let Some(character) = project.characters.iter_mut().find(|c| c.id == id) {
         character.aliases = kept;
     }
@@ -61,7 +65,11 @@ pub(super) fn set_aliases(
 /// already marked.
 fn add_not_figure(project: &mut Project, name: &str) -> Result<(), ServiceError> {
     let name = name.trim();
-    if name.is_empty() || is_taken(project, name, None) {
+    let marked = project
+        .not_figures
+        .iter()
+        .any(|n| same_character_name(n, name));
+    if name.is_empty() || marked || is_called_by_other(project, name, "") {
         return Err(ServiceError::BadValue {
             field: Field::Name,
             value: name.to_owned(),
@@ -79,19 +87,18 @@ fn remove_not_figure(project: &mut Project, name: &str) {
         .retain(|n| !same_character_name(n, name));
 }
 
-/// Whether a character other than `own` answers to `name`, or it is marked as no character.
-pub(super) fn is_taken(project: &Project, name: &str, own: Option<&str>) -> bool {
-    let character = project
+/// Whether a character other than `own` answers to `name`.
+pub(super) fn is_called_by_other(project: &Project, name: &str, own: &str) -> bool {
+    project
         .characters
         .iter()
-        .filter(|c| Some(c.id.as_str()) != own)
-        .any(|c| c.is_called(name));
+        .filter(|c| c.id != own)
+        .any(|c| c.is_called(name))
+}
 
-    character
-        || project
-            .not_figures
-            .iter()
-            .any(|n| same_character_name(n, name))
+/// Takes the mark of `name` away, when a character is now called so.
+pub(super) fn forget_not_figure(project: &mut Project, name: &str) {
+    remove_not_figure(project, name);
 }
 
 fn bad_alias(alias: &str) -> ServiceError {

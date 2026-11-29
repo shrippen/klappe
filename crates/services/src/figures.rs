@@ -1,8 +1,10 @@
 //! Joins the project's characters to the cues of the book (DB-50, DATENMODELL §4): which
 //! names the book has that no character answers to, and what the user can make of each.
-//! Nothing here becomes a character on its own: `ALLE` and `STIMME` are cues too.
+//! A cue becomes a character without a question only where it cannot be mixed up with another
+//! (`clear`): `ALLE` and `STIMME` are cues too, and a rename outside the program looks like a
+//! new name.
 
-use klappe_model::{same_character_name, Character, FigureColor, Project};
+use klappe_model::{same_character_name, similar_names, Character, FigureColor, Project};
 use klappe_script::Script;
 
 use crate::project_edit::{self, ProjectEdit};
@@ -64,6 +66,34 @@ pub(crate) fn candidates(project: &Project, script: &Script) -> Vec<String> {
         .iter()
         .chain(with.iter())
         .map(|c| c.id.clone())
+        .collect()
+}
+
+/// The names of the pending cues that become characters without a question: the project has
+/// no character the book no longer cues (a rename outside the program), and the cue is similar
+/// to no other cue of the book and to no name or alias of a character or not-figure.
+pub(crate) fn clear(project: &Project, script: &Script) -> Vec<String> {
+    let cues = script_refs::cue_names(script);
+    let cued = |c: &Character| cues.iter().any(|cue| c.is_called(cue));
+    if !project.characters.iter().all(cued) {
+        return Vec::new();
+    }
+
+    let own = project
+        .characters
+        .iter()
+        .flat_map(|c| std::iter::once(&c.name).chain(&c.aliases));
+    let others: Vec<&String> = cues.iter().chain(own).chain(&project.not_figures).collect();
+    let mixed_up = |name: &String| {
+        others
+            .iter()
+            .any(|o| !same_character_name(o, name) && similar_names(o, name))
+    };
+
+    pending(project, script)
+        .into_iter()
+        .map(|p| p.name)
+        .filter(|name| !mixed_up(name))
         .collect()
 }
 

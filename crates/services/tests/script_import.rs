@@ -79,6 +79,14 @@ fn with_saal(name: &str) -> (Session, PathBuf) {
     let dir = base.join("projekt");
     Session::create(&dir, "Film", Language::German).unwrap();
     fs::write(dir.join("drehbuch.fountain"), format!("{SAAL}\n\nAnna.\n")).unwrap();
+    // The place of its heading is known, so the same book asks and settles nothing.
+    let place = klappe_model::Place {
+        id: "saal".into(),
+        name: "SAAL".into(),
+        variants: Vec::new(),
+        location: None,
+    };
+    klappe_store::save_places(&dir, &[place]).unwrap();
     let session = Session::open(&dir).unwrap();
 
     (session, base)
@@ -101,13 +109,19 @@ fn the_register_follows_the_import_at_once() {
 }
 
 #[test]
-fn the_import_is_one_undo_step() {
+fn the_import_is_one_undo_step_and_the_new_names_another() {
     let (mut s, base) = with_saal("script-import-undo");
     let before = s.script_text().to_owned();
     let file = base.join("buch.fountain");
     fs::write(&file, THREE_SCENES).unwrap();
     s.import_script(&file).unwrap();
 
+    // The places of the headings are taken without a question, in a step of their own.
+    s.undo();
+
+    s.save_answer_step().unwrap();
+    assert_eq!(s.project().scenes.len(), 3);
+    assert_eq!(s.places().len(), 1, "only SAAL, which was there");
     s.undo();
 
     assert_eq!(s.project().scenes.len(), 1);

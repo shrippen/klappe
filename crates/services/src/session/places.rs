@@ -36,8 +36,9 @@ pub struct PlaceAnswer {
 }
 
 impl Session {
-    /// The place names of the headings no scripted location is called by (DATENMODELL principle 6):
-    /// asked, never made scripted locations on their own.
+    /// The place names of the headings no scripted location is called by (DATENMODELL principle 6)
+    /// and that `settle_book` has not made scripted locations: those that could be mixed up with
+    /// another name or location, or with a location the headings no longer name.
     pub fn pending_places(&self) -> &[PendingPlace] {
         &self.pending_places
     }
@@ -127,6 +128,35 @@ impl Session {
         self.follow_scene(scene, shown);
 
         Ok(Answered::Step)
+    }
+
+    /// Makes the place names that cannot be mixed up (`places::clear`) scripted locations: the
+    /// way `resolve_place` does it, written to `orte.toml` at once, from the file on disk, but
+    /// as one batch. The caller commits the step.
+    pub(super) fn make_clear_places(&mut self) -> Result<Vec<PlaceDelta>, ServiceError> {
+        let names = places::clear(&self.places, &self.script);
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        // A file that cannot be read is no reason to refuse a save: the names stay questions.
+        if klappe_store::load_places(&self.dir).is_err() {
+            return Ok(Vec::new());
+        }
+
+        let deltas = self.rewrite_places(|disk| {
+            let mut deltas = Vec::new();
+            for name in &names {
+                let before = disk.clone();
+                if !places::decide(disk, name, &PlaceChoice::Create) {
+                    continue;
+                }
+                deltas.extend(PlaceDelta::of(&before, &PlaceChoice::Create, disk));
+            }
+
+            (!deltas.is_empty()).then_some(deltas)
+        })?;
+
+        Ok(deltas.unwrap_or_default())
     }
 
     /// Changes scripted location `id` as the list of scripted locations says (D-21): its name,
