@@ -11,7 +11,7 @@ fn open() -> Session {
         .unwrap()
 }
 
-/// The lanes are numbered from 1; the lock that holds a row is its layer's, none for a light.
+/// The lanes are numbered from 1; the lock that holds a row is its layer's (a light's: the lights').
 #[test]
 fn tracks_name_their_lane_and_layer() {
     let tracks = open().tracks();
@@ -19,10 +19,10 @@ fn tracks_name_their_lane_and_layer() {
     let lanes: Vec<_> = tracks.iter().filter_map(|t| t.lane).collect();
 
     assert_eq!(lanes, vec![1, 2]);
-    assert_eq!(layer(TrackKind::Cut), Some("cameras"));
-    assert_eq!(layer(TrackKind::Figure), Some("figures"));
-    assert_eq!(layer(TrackKind::Camera), Some("cameras"));
-    assert_eq!(layer(TrackKind::Light), None);
+    assert_eq!(layer(TrackKind::Cut), "cameras");
+    assert_eq!(layer(TrackKind::Figure), "figures");
+    assert_eq!(layer(TrackKind::Camera), "cameras");
+    assert_eq!(layer(TrackKind::Light), "lights");
 }
 
 /// A grip or mark belongs to the track of its element; a wall to none.
@@ -56,9 +56,9 @@ fn an_element_names_its_track() {
     assert_eq!(own(Source::Object("o".into())), None);
 }
 
-/// With the lamp's track hidden the lamp goes, its grips stay (as they always did).
+/// With the lamp's track hidden the lamp goes, and its grips with it.
 #[test]
-fn a_hidden_lamps_grips_stay() {
+fn a_hidden_lamps_grips_go() {
     let mut s = open();
     let lamp = Source::Light("led-1".into());
     let count = |s: &Session, role: Role| {
@@ -74,5 +74,5 @@ fn a_hidden_lamps_grips_stay() {
     s.set_track("led-1", Visibility::Hidden);
 
     assert_eq!(count(&s, Role::Light), 0);
-    assert!(count(&s, Role::Handle) > 0);
+    assert_eq!(count(&s, Role::Handle), 0);
 }
