@@ -463,3 +463,28 @@ fn adding_a_point_returns_its_id() {
 
     assert_eq!(s.add_vfx_point("Drohnenflug").unwrap(), "drohnenflug");
 }
+
+/// A done the file holds without a need stays without effect when the point is needed again:
+/// nobody ticked it.
+#[test]
+fn needing_a_point_again_does_not_bring_back_a_stale_done() {
+    let dir = copy("vfx-stale-done");
+    let mut s = Session::open(&dir).unwrap();
+    let shot = first_shot(&s);
+    s.set_vfx_need(&shot, "screen", Ticked::On).unwrap();
+    s.set_vfx_done(&shot, "screen", Ticked::On).unwrap();
+    s.save(OnOutside::Overwrite).unwrap();
+    let scene = std::fs::read_dir(dir.join("szenen"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| std::fs::read_to_string(p).unwrap().contains("\"done\""))
+        .unwrap();
+    let text = std::fs::read_to_string(&scene).unwrap();
+    std::fs::write(&scene, text.replace("\"needs\"", "\"gone\"")).unwrap();
+    let mut again = Session::open(&dir).unwrap();
+
+    again.set_vfx_need(&shot, "screen", Ticked::On).unwrap();
+
+    assert_eq!(row(&again, &shot).1, ["screen".to_owned()]);
+    assert_eq!(row(&again, &shot).2, Vec::<String>::new());
+}

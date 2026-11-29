@@ -77,11 +77,12 @@ impl Session {
 
         self.edit_vfx(id, "SetVfxNeed", |shot| {
             let changed = set(&mut shot.vfx.needs, point, tick);
-            if tick == Ticked::Off {
-                set(&mut shot.vfx.done, point, Ticked::Off);
-            }
+            // Taken back or needed anew, the point starts open: a done the file held without
+            // a need was never ticked for this need.
+            let cleared =
+                (changed || tick == Ticked::Off) && set(&mut shot.vfx.done, point, Ticked::Off);
 
-            Ok(changed)
+            Ok(changed || cleared)
         })
     }
 
