@@ -71,7 +71,7 @@ pub use limits::{
 };
 pub use object_track::{ObjectMark, ObjectTrack};
 pub use paper::{Orientation, Paper, PaperSetup};
-pub use place::{same_place_name, Place};
+pub use place::{same_place_name, similar_names, Place};
 pub use plan::{
     Arrival, AxisPair, Camera, CameraMark, Departure, Drawing, DrawingShape, FigureTrack,
     FloorPlan, Light, LightKind, LinkTarget, Mark, Pose, Rig, ScriptLink, Sensor,

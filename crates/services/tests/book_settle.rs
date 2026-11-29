@@ -38,7 +38,11 @@ fn imported(name: &str) -> Session {
 }
 
 fn figure_names(s: &Session) -> Vec<String> {
-    s.project().characters.iter().map(|c| c.name.clone()).collect()
+    s.project()
+        .characters
+        .iter()
+        .map(|c| c.name.clone())
+        .collect()
 }
 
 fn place_names(s: &Session) -> Vec<String> {
@@ -112,7 +116,10 @@ fn a_cue_similar_to_a_character_of_the_project_is_asked() {
 
     // MAX lies inside the alias MAX JUNIOR; everyone is cued, so nothing is unused.
     assert_eq!(asked_figures(&s), ["MAX"]);
-    assert_eq!(figure_names(&s), ["Anna", "Bert", "Junior", "Gast 1", "Gast 2"]);
+    assert_eq!(
+        figure_names(&s),
+        ["Anna", "Bert", "Junior", "Gast 1", "Gast 2"]
+    );
 }
 
 #[test]
@@ -208,7 +215,11 @@ fn one_undo_takes_the_whole_batch_back_and_the_questions_return() {
     assert!(s.places().is_empty());
     assert_eq!(asked_figures(&s).len(), 6);
     assert_eq!(asked_places(&s).len(), 4);
-    assert!(klappe_store::load(s.dir()).unwrap().project.characters.is_empty());
+    assert!(klappe_store::load(s.dir())
+        .unwrap()
+        .project
+        .characters
+        .is_empty());
     assert!(klappe_store::load_places(s.dir()).unwrap().is_empty());
 
     s.redo();

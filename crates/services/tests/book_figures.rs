@@ -1,5 +1,6 @@
 //! The characters meet the book (DB-50): a name of the book no character answers to is asked
-//! about, never made a character on its own; answers are remembered.
+//! about when it could be mixed up (`book_settle.rs`: else it is taken without a question);
+//! answers are remembered.
 #![allow(clippy::unwrap_used)]
 
 use std::path::{Path, PathBuf};
@@ -422,7 +423,8 @@ fn a_save_writes_the_window_s_changes_and_keeps_an_answer() {
     gui.save(klappe_services::OnOutside::Overwrite).unwrap();
 
     assert_eq!(names(&dir), ["Annabelle"]);
-    assert_eq!(not_figures(&dir), ["ALLE"]);
+    // BERT is noted at the removal, so the save does not make him again.
+    assert_eq!(not_figures(&dir), ["BERT", "ALLE"]);
 }
 
 #[test]
@@ -510,6 +512,12 @@ fn rename(id: &str, name: &str) -> ProjectEdit {
     }
 }
 
+/// A character the book does not cue: while there is one, no cue is made a character at a
+/// save (it may be a rename), so the questions stay.
+fn unused() -> Character {
+    character("zora", "Zora", "Z", FigureColor::Green)
+}
+
 fn two(name: &str) -> PathBuf {
     let anna = character("anna", "Anna", "A", FigureColor::Red);
     let bert = character("bert", "Bert", "B", FigureColor::Blue);
@@ -557,11 +565,14 @@ fn an_undo_in_the_window_keeps_an_adopted_answer() {
     gui.edit_project(add("Erik")).unwrap();
     gui.save(klappe_services::OnOutside::Overwrite).unwrap();
 
+    // The save settled the place SAAL in a step of its own.
+    gui.undo();
     gui.undo();
     gui.undo();
     gui.save(klappe_services::OnOutside::Overwrite).unwrap();
 
-    assert_eq!(names(&dir), ["Anna", "Bert", "Carl"]);
+    // Dora and Erik are gone, so nothing is unused and the save makes ALLE and LIESL.
+    assert_eq!(names(&dir), ["Anna", "Bert", "Carl", "Alle", "Liesl"]);
 }
 
 #[test]
@@ -576,7 +587,8 @@ fn a_cue_the_window_took_for_a_name_gets_no_second_owner() {
 
     gui.save(klappe_services::OnOutside::Overwrite).unwrap();
 
-    assert_eq!(names(&dir), ["Anna", "Bert", "LIESL"]);
+    // The save makes ALLE and CARL, which nothing could be mixed up with.
+    assert_eq!(names(&dir), ["Anna", "Bert", "LIESL", "Alle", "Carl"]);
     assert!(aliases_of(&dir, "bert").is_empty());
 }
 
@@ -591,8 +603,9 @@ fn a_character_the_window_deleted_stays_deleted() {
 
     gui.save(klappe_services::OnOutside::Overwrite).unwrap();
 
-    assert_eq!(names(&dir), ["Anna"]);
-    assert_eq!(not_figures(&dir), ["ALLE"]);
+    // The save makes CARL and LIESL; BERT, removed, is noted and not made again.
+    assert_eq!(names(&dir), ["Anna", "Carl", "Liesl"]);
+    assert_eq!(not_figures(&dir), ["BERT", "ALLE"]);
 }
 
 #[test]
@@ -649,7 +662,8 @@ fn a_restored_backup_keeps_a_deleted_character_deleted() {
     gui.restore_backup().unwrap();
     gui.save(klappe_services::OnOutside::Overwrite).unwrap();
 
-    assert_eq!(names(&dir), ["Anna"]);
+    // The save makes ALLE, CARL and LIESL; BERT, removed, is noted and not made again.
+    assert_eq!(names(&dir), ["Anna", "Alle", "Carl", "Liesl"]);
 }
 
 #[test]
@@ -685,7 +699,7 @@ fn a_save_does_not_stop_at_an_unreadable_figures_file() {
 #[test]
 fn a_window_undo_of_an_alias_answer_stays_undone() {
     let anna = character("anna", "Anna", "A", FigureColor::Red);
-    let dir = make("fig-win-undo-alias", vec![anna], BOOK);
+    let dir = make("fig-win-undo-alias", vec![anna, unused()], BOOK);
     let mut gui = Session::open(&dir).unwrap();
     gui.resolve_figure("BERT", FigureChoice::Assign("anna".into()))
         .unwrap();
@@ -700,7 +714,7 @@ fn a_window_undo_of_an_alias_answer_stays_undone() {
 
 #[test]
 fn a_window_undo_of_a_not_figure_answer_stays_undone() {
-    let dir = make("fig-win-undo-none", Vec::new(), BOOK);
+    let dir = make("fig-win-undo-none", vec![unused()], BOOK);
     let mut gui = Session::open(&dir).unwrap();
     gui.resolve_figure("ALLE", FigureChoice::NotFigure).unwrap();
 
@@ -732,7 +746,7 @@ fn a_window_redo_writes_the_answer_again() {
 fn an_alias_for_a_character_the_file_lost_is_refused() {
     let anna = character("anna", "Anna", "A", FigureColor::Red);
     let bert = character("bert", "Bert", "B", FigureColor::Blue);
-    let dir = make("fig-lost-target", vec![anna, bert], BOOK_MORE);
+    let dir = make("fig-lost-target", vec![anna, bert, unused()], BOOK_MORE);
     let mut gui = Session::open(&dir).unwrap();
     let mut tui = Session::open(&dir).unwrap();
     gui.edit_project(ProjectEdit::RemoveCharacter { id: "bert".into() })

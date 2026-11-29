@@ -24,6 +24,26 @@ pub fn same_place_name(a: &str, b: &str) -> bool {
     fold(a) == fold(b)
 }
 
+/// Whether one name occurs inside the other as a run of whole words, in any case: `LUDWIG` in
+/// `LUDWIG IV.`, `SAAL` in `VOR DEM SAAL`; not `GAST 1` in `GAST 2`. Two names that are the
+/// same are not similar, they are one name. Place names and cues alike: a new one that is
+/// similar to another may be a variant of it, so the book asks (DATENMODELL principle 6).
+pub fn similar_names(a: &str, b: &str) -> bool {
+    let (a, b) = (fold(a), fold(b));
+    if a == b {
+        return false;
+    }
+
+    let words = |name: &str| name.split(' ').map(str::to_owned).collect::<Vec<_>>();
+    let (a, b) = (words(&a), words(&b));
+    let (short, long) = match a.len() <= b.len() {
+        true => (a, b),
+        false => (b, a),
+    };
+
+    long.windows(short.len()).any(|run| run == short)
+}
+
 fn fold(name: &str) -> String {
     let words: Vec<&str> = name.split_whitespace().collect();
 
@@ -45,6 +65,17 @@ impl Place {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_inside_another_as_whole_words_is_similar() {
+        assert!(similar_names("Ludwig", "LUDWIG IV."));
+        assert!(similar_names("VOR DEM SITZUNGSRAUM", "sitzungsraum"));
+        assert!(similar_names("WEG ZUR WARTBURG", "WEG ZUR WARTBURG 2"));
+        assert!(!similar_names("GAST 1", "GAST 2"));
+        assert!(!similar_names("WARTBURG UND UMGEBUNG", "WEG ZUR WARTBURG"));
+        assert!(!similar_names("SAAL", "SAALHOF"));
+        assert!(!similar_names("Saal", "SAAL"), "the same name is no other");
+    }
 
     #[test]
     fn both_sharp_s_agree_with_ss() {

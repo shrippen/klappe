@@ -53,7 +53,11 @@ Budget, Finanzierung, Reisen und Postproduktion gehören nicht zu Klappe.
    Funktion in `model/`), weil nur dort Buch und Projekt zusammen vorliegen.
 6. **Lieber fragen als falsch zuordnen.** Ein Abgleich, der nicht eindeutig ist, legt dem Nutzer
    vor; eine stille falsche Zuordnung (ein Floorplan unter fremdem Szenenkopf) ist der
-   schlimmste Fehler.
+   schlimmste Fehler. Ein neuer Name (Figur im Buch, Ort im Szenenkopf), der mit nichts
+   verwechselt werden kann, wird ohne Frage übernommen: als neue Figur, als neuer Spielort.
+   Verwechselbar ist er, wenn das Projekt eine Figur oder einen Spielort hat, den das Buch
+   nicht mehr nennt (Umbenennung?), oder wenn er einem anderen Namen ähnelt (einer steckt als
+   Wortfolge im anderen: `LUDWIG` und `LUDWIG IV.`).
 7. **Löschen** eines Dings, auf das andere verweisen, fragt nach oder ist gesperrt, solange
    Verweise bestehen (wie heute: eine Figur, die ein Plan nutzt, lässt sich nicht löschen).
 8. **Eine Datei je Szene** dort, wo mehrere Departments gleichzeitig schreiben, damit Git selten

@@ -3,7 +3,7 @@
 
 use klappe_model::{same_character_name, Project};
 
-use super::outside::FIGURES_FILE;
+use super::outside::{Before, FIGURES_FILE};
 use super::questions::Answered;
 use super::undo::AnswerDelta;
 use super::Session;
@@ -17,6 +17,15 @@ use crate::script_refs;
 /// Undo step of `resolve_figure`.
 pub(super) const RESOLVE_STEP: &str = "ResolveFigure";
 
+/// The characters `make_clear_figures` wrote to `figuren.toml`.
+pub(super) struct MadeFigures {
+    /// The project with them.
+    pub(super) project: Project,
+    pub(super) deltas: Vec<FigureDelta>,
+    /// Where the file stood before; `rebase` after the step is committed.
+    pub(super) before: Before,
+}
+
 /// One line of the dialog for an unknown cue: make it a character, take it for a character
 /// of the project, or none. Surfaces show the lines and hand back the position.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,8 +36,9 @@ pub struct FigureAnswer {
 }
 
 impl Session {
-    /// The names of the book no character answers to (DATENMODELL principle 6): asked, never
-    /// made characters on their own.
+    /// The names of the book no character answers to (DATENMODELL principle 6) and that
+    /// `settle_book` has not made characters: those that could be mixed up with another cue
+    /// or character, or with a character the book no longer cues.
     pub fn pending_figures(&self) -> &[PendingFigure] {
         &self.pending_figures
     }
@@ -126,6 +136,42 @@ impl Session {
         Ok(Answered::Step)
     }
 
+    /// Makes the cues that cannot be mixed up (`figures::clear`) characters: the way
+    /// `resolve_figure` does it, written to `figuren.toml` at once, from the file on disk, but
+    /// as one batch. The caller commits the step and calls `rebase` with `before`.
+    pub(super) fn make_clear_figures(&mut self) -> Result<Option<MadeFigures>, ServiceError> {
+        if figures::clear(&self.project, &self.script).is_empty() {
+            return Ok(None);
+        }
+
+        let before = self.before(FIGURES_FILE)?;
+        self.adopt_figures()?;
+        let mut next = self.project.clone();
+        let mut deltas = Vec::new();
+        for name in figures::clear(&self.project, &self.script) {
+            if !figures::decide(&mut next, &name, &FigureChoice::Create) {
+                continue;
+            }
+            deltas.extend(FigureDelta::of(&name, &FigureChoice::Create, &next));
+        }
+        if deltas.is_empty() {
+            return Ok(None);
+        }
+
+        let mut disk = self.project_with_disk_figures()?;
+        for delta in &deltas {
+            delta.run(&mut disk, Way::Apply);
+            self.file_figures = figure_file::with_delta(&self.file_figures, delta, Way::Apply);
+        }
+        klappe_store::save_characters(&self.dir, &disk)?;
+
+        Ok(Some(MadeFigures {
+            project: next,
+            deltas,
+            before,
+        }))
+    }
+
     /// Refuses the new name of an `EditCharacter` that the book would read wrongly: a cue the
     /// book still asks about (the rename would assign it silently, DB-50), one of the
     /// character's own other names, one that cannot be a cue (`Anna (jung)`).
@@ -163,6 +209,28 @@ impl Session {
         }
 
         Ok(())
+    }
+
+    /// A removed character's name or alias the book still cues becomes a not-figure, in the same
+    /// step: else the next `settle_book` would make the character again.
+    pub(super) fn keep_removed_cues(&self, edit: &ProjectEdit, next: &mut Project) {
+        let ProjectEdit::RemoveCharacter { id } = edit else {
+            return;
+        };
+        let Some(character) = self.project.character(id) else {
+            return;
+        };
+
+        let names = std::iter::once(&character.name).chain(&character.aliases);
+        let cues = script_refs::cue_names(&self.script);
+        for name in names {
+            let Some(cue) = cues.iter().find(|c| same_character_name(c, name)) else {
+                continue;
+            };
+            if !next.knows_cue(cue) {
+                next.not_figures.push(cue.clone());
+            }
+        }
     }
 
     /// Refuses an alias for a character the file had when the session last read it and has

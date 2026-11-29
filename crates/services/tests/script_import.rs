@@ -101,13 +101,19 @@ fn the_register_follows_the_import_at_once() {
 }
 
 #[test]
-fn the_import_is_one_undo_step() {
+fn the_import_is_one_undo_step_and_the_new_names_another() {
     let (mut s, base) = with_saal("script-import-undo");
     let before = s.script_text().to_owned();
     let file = base.join("buch.fountain");
     fs::write(&file, THREE_SCENES).unwrap();
     s.import_script(&file).unwrap();
 
+    // The places of the headings are taken without a question, in a step of their own.
+    s.undo();
+
+    s.save_answer_step().unwrap();
+    assert_eq!(s.project().scenes.len(), 3);
+    assert!(s.places().is_empty());
     s.undo();
 
     assert_eq!(s.project().scenes.len(), 1);
@@ -180,7 +186,9 @@ fn the_same_book_again_changes_nothing() {
 
     let report = s.import_script(&file).unwrap();
 
-    assert!(!s.is_dirty());
+    // Only the place SAAL, which no scripted location was called by yet, is taken.
+    assert_eq!(s.undo_step(), Some("SettleBook"));
+    s.undo();
     assert!(!s.can_undo());
     assert_eq!((report.scenes, report.created), (1, 0));
 }

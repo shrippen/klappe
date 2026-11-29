@@ -113,6 +113,9 @@ impl Session {
 
         let changed = self.take_outside(&scan)?;
         self.conflicts.clone_from(&both);
+        if changed {
+            self.settle_book()?;
+        }
 
         // A file written differently (another program's formatting) that reads the same is no
         // change to tell about.
@@ -174,6 +177,7 @@ impl Session {
         self.number_script();
         // So the register holds the book as saved: the next outside change aligns against it.
         self.reconcile();
+        self.settle_book()?;
         let now = self.encode()?;
         klappe_store::write_changes(&self.dir, &changes(&self.disk, &now))?;
         self.disk.clone_from(&now);
