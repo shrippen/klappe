@@ -9,7 +9,9 @@ const NONE_OPENING: &str = "const NONE = Object.freeze({";
 
 /// The top-level keys of the `NONE` object a data module of the pages (`qml/<file>`) declares.
 fn none_keys(file: &str) -> std::collections::BTreeSet<String> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qml").join(file);
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("qml")
+        .join(file);
     let source = std::fs::read_to_string(path).unwrap();
     let body = &source[source.find(NONE_OPENING).unwrap() + NONE_OPENING.len()..];
 
@@ -54,8 +56,14 @@ fn project_data_defaults_are_in_the_overview() {
 
     let sent = keys_of(&crate::manage::project_json(&s, Language::German));
 
-    let missing: Vec<_> = none_keys("ProjectData.js").difference(&sent).cloned().collect();
-    assert!(missing.is_empty(), "defaults the overview lacks: {missing:?}");
+    let missing: Vec<_> = none_keys("ProjectData.js")
+        .difference(&sent)
+        .cloned()
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "defaults the overview lacks: {missing:?}"
+    );
 }
 
 /// The object tool lists the library: sizes in metres, built in first.
