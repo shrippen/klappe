@@ -131,6 +131,11 @@ impl<'a> SheetWriter<'a> {
         self.rows = 0;
     }
 
+    /// A row drawn by the caller, not by `row`.
+    pub(crate) fn count_row(&mut self) {
+        self.rows += 1;
+    }
+
     pub(crate) fn set_title(&mut self, title: &str) {
         self.title = title.to_owned();
     }

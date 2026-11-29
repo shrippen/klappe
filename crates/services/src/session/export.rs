@@ -118,7 +118,7 @@ impl Session {
         texts: Texts,
         order: ShotOrder,
     ) -> Result<(), ServiceError> {
-        let (list, page) = self.printout(paper.into(), texts)?;
+        let (list, page) = self.printout(paper.into(), self.with_checklist(texts))?;
         let bytes = match self.plan() {
             Some(plan) => {
                 let views = self.shot_views();
@@ -129,6 +129,28 @@ impl Session {
         };
 
         write_file(path, bytes)
+    }
+
+    /// `texts` with the project's VFX checklist (LH-126): its own names, else the names the
+    /// texts carry for the standard points, in the language they were made in.
+    fn with_checklist(&self, mut texts: Texts) -> Texts {
+        let standard = std::mem::take(&mut texts.shots.vfx.points);
+        let name = |id: &str| {
+            let found = standard.iter().find(|(known, _)| known == id);
+
+            found.map_or_else(|| id.to_owned(), |(_, name)| name.clone())
+        };
+        texts.shots.vfx.points = self
+            .vfx_points()
+            .into_iter()
+            .map(|p| {
+                let shown = p.name.unwrap_or_else(|| name(&p.id));
+
+                (p.id, shown)
+            })
+            .collect();
+
+        texts
     }
 
     /// `picture` as print PNG, each body as strong as its layer's fade says (LH-15).

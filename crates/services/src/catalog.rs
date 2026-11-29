@@ -2,11 +2,16 @@
 //! to QML as JSON (`Texts.qml`); Rust reads single keys for what it prints, so does the CLI
 //! for its exports.
 
-use klappe_export::{DrawingTexts, LampColumns, LampTexts, ShotColumns, ShotTexts, Texts};
+use klappe_export::{
+    DrawingTexts, LampColumns, LampTexts, ShotColumns, ShotTexts, Texts, VfxTexts,
+};
 use klappe_model::{Angle, FigureColor, LightKind, Movement, ShotSize};
+use klappe_store::builtin_vfx;
 use std::sync::OnceLock;
 
 use serde_json::{Map, Value};
+
+use crate::vfx::vfx_name;
 
 const DE: &str = include_str!("../i18n/de.json");
 const EN: &str = include_str!("../i18n/en.json");
@@ -148,6 +153,14 @@ impl Language {
                 .map(|m| (*m, t(&format!("movement.{}", m.name()))))
                 .collect(),
             views: t("shots.views"),
+            vfx: VfxTexts {
+                title: t("vfx.sheet"),
+                effect: t("field.effect"),
+                points: builtin_vfx()
+                    .iter()
+                    .map(|p| (p.id.clone(), vfx_name(self, p)))
+                    .collect(),
+            },
         }
     }
 }

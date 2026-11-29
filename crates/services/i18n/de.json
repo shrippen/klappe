@@ -1610,6 +1610,7 @@
  "vfx.survey": "Set-Vermessung und Fotos",
  "vfx.witness": "Witness-Kamera",
  "vfx.rig-removal": "Rigg-Entfernung",
+ "vfx.sheet": "VFX-Checkliste",
  "error.noVfxPoint": "VFX-Punkt nicht gefunden: {detail}",
  "error.vfxNotNeeded": "Der Shot braucht den VFX-Punkt nicht: {detail}",
  "error.vfxPointInUse": "Der VFX-Punkt wird von {count} Shot(s) gebraucht",

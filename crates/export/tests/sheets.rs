@@ -37,6 +37,7 @@ fn texts() -> ShotTexts {
         angles: Vec::new(),
         movements: vec![(Movement::Pan, "Schwenk".into())],
         views: "Kamerablicke".into(),
+        vfx: Default::default(),
     }
 }
 

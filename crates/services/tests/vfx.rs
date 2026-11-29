@@ -4,6 +4,7 @@
 
 mod session_common;
 
+use klappe_services::ShotOrder;
 use klappe_services::{
     error_text, Language, OnOutside, ServiceError, Session, ShotField, Ticked, VfxPoint,
 };
@@ -487,4 +488,37 @@ fn needing_a_point_again_does_not_bring_back_a_stale_done() {
 
     assert_eq!(row(&again, &shot).1, ["screen".to_owned()]);
     assert_eq!(row(&again, &shot).2, Vec::<String>::new());
+}
+
+/// LH-126: the PDF has the VFX sheet after the shot list, with the project's own names for
+/// the points and the standard names in the language of the texts.
+#[test]
+fn the_pdf_prints_the_sheet_with_the_projects_names() {
+    let mut s = open();
+    let shot = first_shot(&s);
+    s.set_vfx_need(&shot, "hdri", Ticked::On).unwrap();
+    s.set_vfx_need(&shot, "clean-plate", Ticked::On).unwrap();
+    s.rename_vfx_point("hdri", "Himmelskugel").unwrap();
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("session-vfx.pdf");
+    let print = |language: Language| {
+        s.export_pdf(
+            &path,
+            klappe_services::Paper::A4,
+            language.print_texts(),
+            ShotOrder::Cut,
+        )
+        .unwrap();
+
+        String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned()
+    };
+
+    let german = print(Language::German);
+    let english = print(Language::English);
+
+    assert!(german.contains("VFX-Checkliste"));
+    assert!(german.contains("(Himmelskugel)"), "the project's own name");
+    assert!(german.contains("(Clean Plate)"), "a standard name");
+    assert!(english.contains("VFX checklist"));
+    assert!(english.contains("(Himmelskugel)"));
+    assert!(english.contains("(Clean plate)"));
 }

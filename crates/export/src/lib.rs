@@ -40,6 +40,7 @@ mod stroke;
 mod style;
 mod svg;
 mod table;
+mod vfx_sheet;
 mod video;
 mod xlsx;
 mod zip;
@@ -50,7 +51,7 @@ pub use error::ExportError;
 pub use klappe_model::{Orientation, Paper};
 pub use klappe_stellprobe::{DisplayList, Lamp, Picture, ShotOrder, VectorView};
 pub use page::{
-    DrawingTexts, LampColumns, LampTexts, Page, ShotColumns, ShotTexts, ShotView, Texts,
+    DrawingTexts, LampColumns, LampTexts, Page, ShotColumns, ShotTexts, ShotView, Texts, VfxTexts,
 };
 pub use palette::Theme;
 pub use report::{
@@ -146,6 +147,8 @@ pub fn pdf_with_views(
     doc.sheets = table::sheets(plan, page, pal, order)?;
     doc.sheets
         .extend(camera_pages::sheets(plan, page, pal, order, views)?);
+    doc.sheets
+        .extend(vfx_sheet::sheets(plan, page, pal, order)?);
 
     pdf::write(&doc)
 }
@@ -245,3 +248,6 @@ mod png_tests;
 
 #[cfg(test)]
 mod title_tests;
+
+#[cfg(test)]
+mod vfx_sheet_tests;

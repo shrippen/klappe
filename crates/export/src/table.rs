@@ -31,7 +31,7 @@ use crate::canvas::{Sheet, Weight};
 use crate::error::ExportError;
 use crate::layout::{sheet_size_pt, GAP_PT, MIN_TEXT_PT, PT_PER_MM, TITLE_BAND_PT};
 use crate::metrics::text_width_pt;
-use crate::page::{Page, ShotTexts};
+use crate::page::Page;
 use crate::palette::{Palette, Rgb};
 use crate::sheet_writer::{row_height, wrapped, SheetWriter};
 use crate::shots::{cells, heads, COLUMNS};
@@ -96,7 +96,7 @@ pub(crate) fn sheets(
     let head_extra = head_extra(&head, extra_w, orientation);
 
     let table_w = table_width(&widths, content_w, orientation);
-    let title = sheet_title(page, texts);
+    let title = sheet_title(page, &texts.title);
     let mut writer = SheetWriter::new(pal, (width_pt, height_pt), margin, &title);
     writer.set_rule_w(table_w);
     let mut ctx = Ctx {
@@ -159,12 +159,13 @@ fn shot_cells(plan: &FloorPlan, page: &Page, ordered: &[(usize, &Shot)]) -> Vec<
         .collect()
 }
 
-fn sheet_title(page: &Page, texts: &ShotTexts) -> String {
-    if texts.title.is_empty() {
+/// The page's title, then `title` when there is one.
+pub(crate) fn sheet_title(page: &Page, title: &str) -> String {
+    if title.is_empty() {
         return page.title.clone();
     }
 
-    format!("{}{TITLE_SEPARATOR}{}", page.title, texts.title)
+    format!("{}{TITLE_SEPARATOR}{title}", page.title)
 }
 
 /// The shot list's sheets: the shared writer, and the head and widths every sheet repeats.
