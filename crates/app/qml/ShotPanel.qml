@@ -5,6 +5,7 @@ import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
 import "ChoiceData.js" as ChoiceData
+import "TrackData.js" as TrackData
 
 // The shots of the plan, as storyboard tiles or as a table (D-05), and under them the selected
 // shot: the camera view (LH-36) and its fields, edited in place (LH-71). Every change is one
@@ -57,10 +58,10 @@ Item {
     }
 
     // Cameras of the plan (the timeline's camera tracks), for the camera chooser.
-    readonly property var cameras: controller.tracksJson ? JSON.parse(controller.tracksJson).filter(t => t.kind === "camera") : []
+    readonly property var cameras: TrackData.of(controller.tracksJson).filter(t => t.kind === "camera")
 
     // Figures of the plan, for the follow chooser.
-    readonly property var figures: controller.tracksJson ? JSON.parse(controller.tracksJson).filter(t => t.kind === "figure") : []
+    readonly property var figures: TrackData.of(controller.tracksJson).filter(t => t.kind === "figure")
 
     // The characters the 180° axis runs between: {a, b, own}, or null (LH-40).
     readonly property var axis: ChoiceData.of(controller.choicesJson).axis
