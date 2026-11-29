@@ -64,9 +64,9 @@ Item {
             }
 
             // Another playhead is another picture.
-            const revision = ctl.pictureRevision
+            const revision = ctl.sessionRevision
             ctl.seek(10)
-            if (ctl.pictureRevision === revision) {
+            if (ctl.sessionRevision === revision) {
                 return root.fail("the picture does not follow the playhead")
             }
             Qt.exit(0)

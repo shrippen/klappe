@@ -16,7 +16,7 @@ TestCase {
     QtObject {
         id: fake
         property string planJson: "{}"
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property string selectedKey: ""
         // Like the bridge's `describe`: reading it tells QML of no change.
         property var table: ({ depth: 0.9 })
@@ -126,14 +126,14 @@ TestCase {
     }
 
     // A drag shows its preview through the plan, and the edit at its end gives the same plan:
-    // the card reads the object again on the picture revision, which every edit raises.
+    // the card reads the object again on the session revision, which every edit raises.
     function test_the_card_follows_an_edit_that_leaves_the_plan_as_previewed() {
         const card = make()
         fake.selectedKey = "object:o1"
         fake.planJson = JSON.stringify({ preview: 1 })
 
         fake.table.depth = 1.75
-        fake.pictureRevision++
+        fake.sessionRevision++
 
         compare(findChild(card, "depthField").text, "1,75")
     }

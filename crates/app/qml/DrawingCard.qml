@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
+import "SelectionData.js" as SelectionData
 import "ChoiceData.js" as ChoiceData
 
 // A drawing is selected (LH-19), a section of the selection card (D-46): its colour, line and, for a shape with an inside, its fill.
@@ -16,15 +17,10 @@ ColumnLayout {
     readonly property var colors: choices.color
     readonly property var dashes: choices.dash
     readonly property var fills: choices.fill
+    /// What the bridge says of the selection; the selection card gives it to every section.
+    property var described: SelectionData.describe(card.controller)
     readonly property var info: {
-        // Every edit raises the picture revision; the plan may not change (a drag ends as
-        // previewed), and the key alone would not tell the new style.
-        card.controller.pictureRevision
-        const key = card.controller.selectedKey
-        if (!key || key.indexOf("drawing:") !== 0) {
-            return null
-        }
-        const d = JSON.parse(card.controller.describe(key))
+        const d = card.described
         return d.kind === "drawing" ? d : null
     }
 

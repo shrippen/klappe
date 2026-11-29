@@ -14,7 +14,7 @@ TestCase {
 
     QtObject {
         id: fake
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property var spots: [
             { id: "a", x_m: 100, y_m: 100, aspect: 2 },
             { id: "b", x_m: 5000, y_m: 100, aspect: 1.5 }
@@ -54,7 +54,7 @@ TestCase {
 
     function make() {
         fake.requests = []
-        fake.pictureRevision = 0
+        fake.sessionRevision = 0
         const thumbs = createTemporaryObject(thumbsComponent, tc)
         verify(thumbs)
         tryVerify(() => thumbs.ids.length > 0 && findChild(thumbs, "cameraThumb-" + thumbs.ids[0]) !== null)
@@ -88,7 +88,7 @@ TestCase {
         fake.requests = []
 
         for (let i = 0; i < 20; i++) {
-            fake.pictureRevision++
+            fake.sessionRevision++
         }
 
         wait(thumbs.interval * 3)
@@ -100,7 +100,7 @@ TestCase {
         thumbs.visible = false
         fake.requests = []
 
-        fake.pictureRevision++
+        fake.sessionRevision++
         wait(thumbs.interval * 3)
 
         compare(fake.requests.length, 0)
@@ -114,7 +114,7 @@ TestCase {
         const first = findChild(thumbs, "cameraThumb-c1")
         fake.requests = []
 
-        fake.pictureRevision++
+        fake.sessionRevision++
         wait(thumbs.interval * 1.5)
 
         verify(fake.requests.length < 4, "all at once: " + fake.requests.length)
@@ -128,7 +128,7 @@ TestCase {
         const thumbs = make()
 
         for (let i = 0; i < 40; i++) {
-            fake.pictureRevision++
+            fake.sessionRevision++
             wait(40)
         }
 

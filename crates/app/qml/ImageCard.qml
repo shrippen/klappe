@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
+import "SelectionData.js" as SelectionData
 
 // An image is selected (LH-18), a section of the selection card (D-46): its opacity in percent,
 // and a button that swaps its file. Enter in the field, or the keyboard leaving it with a
@@ -14,15 +15,10 @@ ColumnLayout {
     required property var texts
     required property var controller
 
+    /// What the bridge says of the selection; the selection card gives it to every section.
+    property var described: SelectionData.describe(card.controller)
     readonly property var info: {
-        // Every edit raises the picture revision; the plan may not change (a drag ends as
-        // previewed), and the key alone would not tell the new opacity.
-        card.controller.pictureRevision
-        const key = card.controller.selectedKey
-        if (!key || key.indexOf("image:") !== 0) {
-            return null
-        }
-        const d = JSON.parse(card.controller.describe(key))
+        const d = card.described
         return d.kind === "image" ? d : null
     }
     /// The field has the focus: letters and Delete are text, not keys for the selection.

@@ -22,7 +22,7 @@ Item {
     // The selected way (LH-108): its shape.
     readonly property bool planSelected: controller.loaded && !locked && !!controller.selectedKey
     readonly property string wayCurve: {
-        controller.pictureRevision
+        controller.sessionRevision
         controller.selectedKey
         return controller.wayCurve ? controller.wayCurve() : ""
     }

@@ -16,7 +16,7 @@ TestCase {
     // What the controller offers: a picture 4:2 and one name; `frameText` empty is no camera.
     QtObject {
         id: fake
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property string frameText: JSON.stringify({
             width: 400, height: 200,
             labels: [{ text: "Elisabeth", x: 200, y: 100 }]
@@ -100,7 +100,7 @@ TestCase {
         const before = fake.requests.length
         fake.frameText = JSON.stringify({ width: 400, height: 160, labels: [] })
 
-        fake.pictureRevision += 1
+        fake.sessionRevision += 1
 
         compare(fake.requests.length, before + 1)
         compare(view.implicitHeight, 160)
@@ -111,7 +111,7 @@ TestCase {
         const view = make()
 
         fake.frameText = ""
-        fake.pictureRevision += 1
+        fake.sessionRevision += 1
 
         const hint = findChild(view, "viewHint")
         verify(hint.visible)

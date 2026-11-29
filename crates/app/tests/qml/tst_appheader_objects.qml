@@ -80,7 +80,7 @@ TestCase {
         fake.selectedKey = "note:n1"
         verify(!command(header, "note.unbind").enabled)
         fake.noteBound = true
-        fake.pictureRevision++
+        fake.sessionRevision++
         verify(command(header, "note.unbind").enabled)
     }
 
@@ -98,7 +98,7 @@ TestCase {
         header.run("object.label")
         fake.selectedKey = "note:n1"
         fake.noteBound = true
-        fake.pictureRevision++
+        fake.sessionRevision++
         header.run("note.unbind")
 
         compare(fake.calls, [["changeSelected", "mirror", ""], ["changeSelected", "resetSize", ""],

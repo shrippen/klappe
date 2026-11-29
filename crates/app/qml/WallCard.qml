@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
+import "SelectionData.js" as SelectionData
 
 // A wall is selected (LH-90), a section of the selection card (D-04): its height as a field. The
 // field shows the wall's own height; without one it is empty and shows the room's greyed.
@@ -13,15 +14,10 @@ ColumnLayout {
     required property var texts
     required property var controller
 
+    /// What the bridge says of the selection; the selection card gives it to every section.
+    property var described: SelectionData.describe(card.controller)
     readonly property var info: {
-        // Every edit raises the picture revision; the plan may not change (a drag ends as
-        // previewed), and the key alone would not tell the new height.
-        card.controller.pictureRevision
-        const key = card.controller.selectedKey
-        if (!key || key.indexOf("wall:") !== 0) {
-            return null
-        }
-        const d = JSON.parse(card.controller.describe(key))
+        const d = card.described
         return d.kind === "wall" ? d : null
     }
     readonly property bool shown: info !== null

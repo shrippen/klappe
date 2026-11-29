@@ -17,7 +17,7 @@ TestCase {
 
     QtObject {
         id: fake
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property int freeRevision: 0
         property string selectedKey: ""
         property int selectedCount: 0
@@ -94,7 +94,7 @@ TestCase {
         fake.freeRevision += 1
         compare(fake.requests.length, before + 1)
 
-        fake.pictureRevision += 1
+        fake.sessionRevision += 1
         compare(fake.requests.length, before + 2)
     }
 

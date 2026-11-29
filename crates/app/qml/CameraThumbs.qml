@@ -98,7 +98,7 @@ Item {
 
     Connections {
         target: thumbs.canPaint ? thumbs.controller : null
-        function onPictureRevisionChanged() {
+        function onSessionRevisionChanged() {
             if (thumbs.visible) {
                 thumbs.refresh()
             }

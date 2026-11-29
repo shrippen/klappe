@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "SelectionData.js" as SelectionData
 import "ChoiceData.js" as ChoiceData
 
 // A mark is selected (LH-22, LH-63), a section of the selection card (D-04): the pose of a
@@ -36,11 +37,13 @@ ColumnLayout {
     readonly property var departures: choices.departure
     readonly property var rigs: choices.rig
     readonly property var curves: choices.curve
+    /// What the bridge says of the selection; the selection card gives it to every section.
+    property var described: SelectionData.describe(card.controller)
     readonly property var info: {
-        // Every edit raises the picture revision; the plan may not change (a drag ends as
+        // Every edit raises the session revision; the plan may not change (a drag ends as
         // previewed), and the key alone would not tell the new values. The plan too: playing
         // during a drag moves the playhead, and with it the mark shown, without an edit.
-        card.controller.pictureRevision
+        card.controller.sessionRevision
         card.controller.planJson
         card.controller.selectedKey
         const d = JSON.parse(card.controller.markInfo())
@@ -56,9 +59,7 @@ ColumnLayout {
     /// The head when the mark is the card's only section: a figure's mark as "Ilva · Mark 2 · 8,0 s",
     /// a figure at the playhead by its name, any other mark just "Mark".
     readonly property string title: {
-        card.controller.pictureRevision
-        const key = card.controller.selectedKey
-        const d = key ? JSON.parse(card.controller.describe(key)) : ({})
+        const d = card.described
         if (d.kind === "mark") {
             return card.texts.t("mark.head", { name: d.name, index: d.index, time: card.texts.fixed(d.time, 1) })
         }

@@ -70,9 +70,9 @@ Item {
             }
 
             // The playhead moves it.
-            revision = ctl.pictureRevision
+            revision = ctl.sessionRevision
             ctl.seek(10)
-            if (ctl.pictureRevision === revision) {
+            if (ctl.sessionRevision === revision) {
                 return fail("the playhead does not make the view through a camera again")
             }
             if (ctl.freeLook("") !== "camera") {
@@ -109,11 +109,11 @@ Item {
             if (ctl.freeLook("") !== "cut camera") {
                 return fail("the camera look did not start again: " + ctl.freeLook(""))
             }
-            revision = ctl.pictureRevision
+            revision = ctl.sessionRevision
             if (!ctl.addPlan("Leer")) {
                 return fail("the plan was not added")
             }
-            if (ctl.pictureRevision === revision) {
+            if (ctl.sessionRevision === revision) {
                 return fail("the header is not told that the plan changed")
             }
             if (ctl.freeLook("").split(" ").includes("camera")) {

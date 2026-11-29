@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import Kante
+import "SelectionData.js" as SelectionData
 
 // The card of the selection (D-04, D-46): the fields of the object, the door or window, the wall,
 // the camera, the lamp, the drawing, the image and the mark in one card beside the selected
@@ -24,6 +25,8 @@ KantePopover {
     property bool free: false
 
     readonly property string key: controller.selectedKey
+    /// What the bridge says of the selected element, asked once for all sections.
+    readonly property var described: SelectionData.describe(card.controller)
     /// A change of tool closes the card, the selection stays (a typed measure uses it): a new
     /// selection, or a click on the element, opens the card again.
     property bool dismissed: false
@@ -254,18 +257,21 @@ KantePopover {
         objectName: "objectCard"
         texts: card.texts
         controller: card.controller
+        described: card.described
     }
     OpeningCard {
         id: openingSection
         objectName: "openingCard"
         texts: card.texts
         controller: card.controller
+        described: card.described
     }
     WallCard {
         id: wallSection
         objectName: "wallCard"
         texts: card.texts
         controller: card.controller
+        described: card.described
     }
     CameraCard {
         id: cameraSection
@@ -274,24 +280,28 @@ KantePopover {
         objectName: "cameraCard"
         texts: card.texts
         controller: card.controller
+        described: card.described
     }
     LightCard {
         id: lightSection
         objectName: "lightCard"
         texts: card.texts
         controller: card.controller
+        described: card.described
     }
     DrawingCard {
         id: drawingSection
         objectName: "drawingCard"
         texts: card.texts
         controller: card.controller
+        described: card.described
     }
     ImageCard {
         id: imageSection
         objectName: "imageCard"
         texts: card.texts
         controller: card.controller
+        described: card.described
     }
     MarkCard {
         id: markSection
@@ -301,6 +311,7 @@ KantePopover {
         objectName: "markCard"
         texts: card.texts
         controller: card.controller
+        described: card.described
     }
 
     KanteButton {

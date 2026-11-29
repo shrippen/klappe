@@ -22,9 +22,9 @@ QtObject {
     // kind, and `menuInfo` is costly (it tries every edit of the menu).
     readonly property bool labellable: selectedKey !== ""
         && JSON.parse(controller.menuInfo()).label === true
-    // A note bound to an element; every edit raises the picture revision.
+    // A note bound to an element; every edit raises the session revision.
     readonly property bool noteBound: {
-        controller.pictureRevision
+        controller.sessionRevision
         if (selectedKey.indexOf("note:") !== 0 || typeof controller.describe !== "function") {
             return false
         }

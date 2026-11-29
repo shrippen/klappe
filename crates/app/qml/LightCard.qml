@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "SelectionData.js" as SelectionData
 import "ChoiceData.js" as ChoiceData
 
 // A lamp is selected (LH-50, LH-51), a section of the selection card (D-46): its kind, a lamp of
@@ -16,15 +17,10 @@ ColumnLayout {
     required property var texts
     required property var controller
 
-    // The picture revision rises with every edit; the plan does not draw colour and power,
-    // and the key alone would not tell the new values.
+    /// What the bridge says of the selection; the selection card gives it to every section.
+    property var described: SelectionData.describe(card.controller)
     readonly property var info: {
-        card.controller.pictureRevision
-        const key = card.controller.selectedKey
-        if (!key || key.indexOf("light:") !== 0) {
-            return null
-        }
-        const d = JSON.parse(card.controller.describe(key))
+        const d = card.described
         return d.kind === "light" ? d : null
     }
     readonly property var kinds: ChoiceData.of(card.controller.choicesJson).lightKind
@@ -43,7 +39,7 @@ ColumnLayout {
     onInfoChanged: card.fill()
     Component.onCompleted: card.fill()
 
-    // Whether an apply is running: each of its edits raises the picture revision, and `fill()`
+    // Whether an apply is running: each of its edits raises the session revision, and `fill()`
     // waits for the end.
     property bool applying: false
 

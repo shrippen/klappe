@@ -15,7 +15,7 @@ TestCase {
     QtObject {
         id: fake
         property string planJson: "{}"
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property string selectedKey: ""
         property bool fieldOk: true
         // A field the controller refuses without an edit, as it does a text that is no number.
@@ -54,9 +54,9 @@ TestCase {
             if (fieldOk && field === "sensor" && mm > 0) {
                 cam.sensor = mm
             }
-            // Like the bridge: every edit raises the picture revision, so the card reads the
+            // Like the bridge: every edit raises the session revision, so the card reads the
             // camera again; the plan may stay as it was previewed.
-            pictureRevision++
+            sessionRevision++
             return fieldOk
         }
     }
@@ -78,7 +78,7 @@ TestCase {
         fake.sets = []
         fake.fieldOk = true
         fake.cam = { sensor: 24.89 }
-        fake.pictureRevision = 0
+        fake.sessionRevision = 0
         fake.refused = ""
     }
 
@@ -238,14 +238,14 @@ TestCase {
     }
 
     // A drag shows its preview through the plan, and the edit at its end gives the same plan:
-    // the card reads the camera again on the picture revision, which every edit raises.
+    // the card reads the camera again on the session revision, which every edit raises.
     function test_the_card_follows_an_edit_that_leaves_the_plan_as_previewed() {
         const card = shown("camera:a")
         card.expanded = true
         fake.planJson = JSON.stringify({ preview: 1 })
 
         fake.cam.sensor = 36
-        fake.pictureRevision++
+        fake.sessionRevision++
 
         compare(findChild(card, "cameraSensorField").text, "36")
     }

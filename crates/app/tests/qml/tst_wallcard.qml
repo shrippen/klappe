@@ -14,7 +14,7 @@ TestCase {
     QtObject {
         id: fake
         property string planJson: "{}"
-        property int pictureRevision: 0
+        property int sessionRevision: 0
         property string selectedKey: ""
         // Like the bridge's `describe`: reading it tells QML of no change.
         property var wall: ({ height: 1.1 })
@@ -49,7 +49,7 @@ TestCase {
     function init() {
         fake.selectedKey = ""
         fake.wall = { height: 1.1 }
-        fake.pictureRevision = 0
+        fake.sessionRevision = 0
         fake.heights = []
         fake.heightOk = true
     }
@@ -90,14 +90,14 @@ TestCase {
     }
 
     // A drag shows its preview through the plan, and the edit at its end gives the same plan:
-    // the card reads the wall again on the picture revision, which every edit raises.
+    // the card reads the wall again on the session revision, which every edit raises.
     function test_the_card_follows_an_edit_that_leaves_the_plan_as_previewed() {
         const card = make()
         fake.selectedKey = "wall:1"
         fake.planJson = JSON.stringify({ preview: 1 })
 
         fake.wall.height = 2.2
-        fake.pictureRevision++
+        fake.sessionRevision++
 
         compare(findChild(card, "wallHeightField").text, "2,2")
     }

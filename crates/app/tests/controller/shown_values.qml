@@ -106,10 +106,10 @@ Item {
             }
 
             // A counter, not a value to check in each step: the camera's picture follows it.
-            const revision = ctl.pictureRevision
+            const revision = ctl.sessionRevision
             ctl.seek(4)
-            if (ctl.pictureRevision === revision) {
-                return root.fail("seek: the picture revision did not change")
+            if (ctl.sessionRevision === revision) {
+                return root.fail("seek: the session revision did not change")
             }
             if (!root.check("seek", Object.assign({}, root.opened, { time: 4 }),
                     { planJson: 1, time: 1 })) {
