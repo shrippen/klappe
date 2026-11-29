@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "SelectionData.js" as SelectionData
 import "ChoiceData.js" as ChoiceData
+import "TrackData.js" as TrackData
 
 // A mark is selected (LH-22, LH-63), a section of the selection card (D-04): the pose of a
 // figure's mark, the pause at it, and the pace of the way that leads to it. A figure's mark
@@ -53,8 +54,7 @@ ColumnLayout {
     readonly property bool isCamera: info !== null && info.kind === "camera"
     readonly property bool isObject: info !== null && info.kind === "object"
     /// The plan's figures: who can carry an object.
-    readonly property var carriers: card.controller.tracksJson
-        ? JSON.parse(card.controller.tracksJson).filter(t => t.kind === "figure") : []
+    readonly property var carriers: TrackData.of(card.controller.tracksJson).filter(t => t.kind === "figure")
     readonly property bool shown: info !== null
     /// The head when the mark is the card's only section: a figure's mark as "Ilva · Mark 2 · 8,0 s",
     /// a figure at the playhead by its name, any other mark just "Mark".

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
+import "TrackData.js" as TrackData
 
 // Timeline (round 2, design 1 and 5, D-06): cut order, then figures, cameras and lights, each
 // with its own visibility switch; above it the transport bar (LH-60). The layers are in
@@ -32,7 +33,7 @@ Item {
     property bool allTracks: false
     signal allTracksToggled(bool on)
 
-    readonly property var everySource: controller.tracksJson ? JSON.parse(controller.tracksJson) : []
+    readonly property var everySource: TrackData.of(controller.tracksJson)
     // The rows on view; the lanes' indexes point into this. The session says which track holds the
     // selected element.
     readonly property var source: allTracks ? everySource : everySource.filter(tr => tr.kind === "cut" || tr.selected)
