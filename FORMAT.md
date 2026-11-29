@@ -402,6 +402,23 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   3 cm Abstand aus). Die Striche liegen auf der Ebene „Skizzen“, über allem anderen, haben keine
   Id und sind nicht wählbar; ein Befehl löscht alle. Ohne Skizzen fehlt der Schlüssel; ältere
   Projekte laden und speichern unverändert. Keine neue Formatversion, wie bei den Notizen.
+- **VFX-Checkliste (LH-124, LH-125):** ein Shot hat optional `vfx` im Floorplan
+  (`szenen/<id>.json`) mit `effect` (freier Text: was der Effekt ist), `needs` (Ids der Punkte der
+  Checkliste, die der Shot braucht) und `done` (Ids der erledigten Punkte, immer eine Teilmenge
+  von `needs`); jeder Schlüssel nur geschrieben, wenn nicht leer, `vfx` selbst nur, wenn einer
+  gesetzt ist. Die Checkliste gehört dem Projekt: Klappe bringt eine Standardliste mit
+  (`crates/store/vfx/standard.toml`: `clean-plate`, `tracking-markers`, `screen`, `hdri`,
+  `balls`, `color-chart`, `lens-data`, `survey`, `witness`, `rig-removal`; Namen im Katalog unter
+  `vfx.<id>`, also in der Sprache der Oberfläche). Solange das Projekt sie nicht ändert, fehlt
+  `vfx` in `projekt.toml` und es gilt die Standardliste. Die erste Änderung (Punkt hinzufügen,
+  umbenennen, entfernen) schreibt die ganze Liste als `[[vfx]]` in `projekt.toml`, je Eintrag
+  `id` (eindeutig; neue Punkte bekommen sie aus dem Namen, Umbenennen ändert sie nicht) und
+  `name` (nur geschrieben für einen Punkt mit eigenem Namen; ohne `name` gilt der Katalogname,
+  das geht nur für eine Standard-`id`). Eine geleerte Liste ist `vfx = []` und bleibt leer.
+  Ein Punkt, den ein Shot braucht, wird nicht entfernt (das Programm lehnt es ab). Ein Eintrag
+  ohne Namen mit einer Id, die nicht zur Standardliste gehört, oder eine doppelte `id` lässt
+  das Projekt beim Öffnen mit Meldung ablehnen. Ältere Projekte laden und speichern
+  unverändert. Keine neue Formatversion, wie bei `setup_of`.
 - **Gespeicherte Ansichten (LH-119):** `[[ansicht]]` in `projekt.toml`, je Eintrag `id`
   (eindeutig, ohne Beachtung der Groß-/Kleinschreibung), `name`, `layers` (Namen der sichtbaren
   Ebenen: `set`, `figures`, `cameras`, `lights`, `notes`, `drawings`, `sketches`), `cameras` (Ids der

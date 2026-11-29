@@ -54,6 +54,11 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::CharacterInUse { plans, .. } => {
             with("error.characterInUse", &[("{count}", &plans.to_string())])
         }
+        ServiceError::NoVfxPoint(id) => named("error.noVfxPoint", id),
+        ServiceError::VfxNotNeeded(id) => named("error.vfxNotNeeded", id),
+        ServiceError::VfxPointInUse { shots, .. } => {
+            with("error.vfxPointInUse", &[("{count}", &shots.to_string())])
+        }
         ServiceError::PlanHasShots { shots, .. } => {
             with("error.planHasShots", &[("{count}", &shots.to_string())])
         }
@@ -607,6 +612,12 @@ mod tests {
                 scenes: 2,
             },
             ServiceError::PlaceInUse { headings: 2 },
+            ServiceError::NoVfxPoint("p".to_owned()),
+            ServiceError::VfxNotNeeded("p".to_owned()),
+            ServiceError::VfxPointInUse {
+                id: "p".to_owned(),
+                shots: 2,
+            },
             ServiceError::CharacterInUse {
                 id: "c".to_owned(),
                 plans: 1,

@@ -20,6 +20,8 @@ pub enum ShotField {
     Crew,
     Note,
     Setup,
+    /// What the shot's VFX is (LH-124).
+    VfxEffect,
 }
 
 impl ShotField {
@@ -39,6 +41,7 @@ impl ShotField {
             "crew" => Self::Crew,
             "note" => Self::Note,
             "setup" => Self::Setup,
+            "vfx_effect" => Self::VfxEffect,
             _ => return None,
         };
         Some(field)
@@ -59,6 +62,7 @@ impl ShotField {
             Self::Crew => Field::Crew,
             Self::Note => Field::Note,
             Self::Setup => Field::Setup,
+            Self::VfxEffect => Field::Description,
         }
     }
 }
@@ -100,7 +104,8 @@ pub(crate) fn apply(
         | ShotField::Gear
         | ShotField::Crew
         | ShotField::Note
-        | ShotField::ShortName => {}
+        | ShotField::ShortName
+        | ShotField::VfxEffect => {}
     }
 
     Ok(())
@@ -137,6 +142,7 @@ fn text_of(shot: &mut Shot, field: ShotField) -> Option<&mut String> {
         ShotField::Gear => Some(&mut shot.gear),
         ShotField::Crew => Some(&mut shot.crew),
         ShotField::Note => Some(&mut shot.note),
+        ShotField::VfxEffect => Some(&mut shot.vfx.effect),
         ShotField::Number
         | ShotField::Camera
         | ShotField::Size

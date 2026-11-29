@@ -35,6 +35,7 @@ mod team;
 mod template;
 mod tree;
 mod versions;
+mod vfx;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -42,8 +43,8 @@ use std::path::{Path, PathBuf};
 use klappe_model::{
     is_floor_offset_m, is_image_opacity, is_object_height_m, is_object_size_m, is_opening_width_m,
     is_outline, Binding, Element, Location, Look, Numbering, ObjectShape, Opening, PaperSetup,
-    Project, SavedView, Scene, ScriptSetup, Team, FORMAT_VERSION, MAX_OBJECT_M, MIN_IMAGE_OPACITY,
-    MIN_OBJECT_M, NOTE_MIN_WIDTH_M,
+    Project, SavedView, Scene, ScriptSetup, Team, VfxPoint, FORMAT_VERSION, MAX_OBJECT_M,
+    MIN_IMAGE_OPACITY, MIN_OBJECT_M, NOTE_MIN_WIDTH_M,
 };
 use serde::{Deserialize, Serialize};
 
@@ -71,6 +72,7 @@ pub use tree::{is_empty_dir, project_mtime, remove_prefixed, write_atomic, write
 pub use versions::{
     load_version_text, load_versions, remove_version_text, save_version_text, save_versions,
 };
+pub use vfx::builtin_vfx;
 
 /// Whether `id` may name a location or scene file on every system (FORMAT.md, Ids).
 pub fn is_safe_id(id: &str) -> bool {
@@ -151,6 +153,10 @@ struct Header {
     /// The saved views (LH-119), each an `[[ansicht]]`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ansicht: Vec<SavedView>,
+    /// The project's own VFX checklist (LH-125), each point a `[[vfx]]`; left out while the
+    /// project uses the standard list, so an emptied list is `vfx = []`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vfx: Option<Vec<VfxPoint>>,
 }
 
 fn is_default_numbering(numbering: &Numbering) -> bool {
@@ -176,7 +182,9 @@ struct Version {
 fn read_header(dir: &Path) -> Result<Header, StoreError> {
     let path = dir.join(PROJECT_FILE);
     let header: Header = files::read_toml(&path)?;
-    check_views(&header.ansicht).map_err(|message| StoreError::Parse { path, message })?;
+    let checked = check_views(&header.ansicht)
+        .and_then(|()| header.vfx.as_deref().map_or(Ok(()), vfx::check_vfx));
+    checked.map_err(|message| StoreError::Parse { path, message })?;
 
     Ok(header)
 }
@@ -233,6 +241,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             numbering: header.numbering,
             script: header.script,
             views: header.ansicht,
+            vfx: header.vfx,
             elements,
             team,
             looks,
@@ -329,8 +338,15 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
         numbering: project.numbering,
         script: project.script,
         ansicht: project.views.clone(),
+        vfx: project.vfx.clone(),
     };
     let path = dir.join(PROJECT_FILE);
+    if let Some(points) = &project.vfx {
+        vfx::check_vfx(points).map_err(|message| StoreError::Encode {
+            path: path.clone(),
+            message,
+        })?;
+    }
     let bytes = files::encode_toml(&path, &header)?;
 
     Ok((path, bytes))

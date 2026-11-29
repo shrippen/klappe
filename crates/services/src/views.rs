@@ -63,6 +63,11 @@ pub struct ShotRow {
     pub gear: String,
     pub crew: String,
     pub note: String,
+    /// What the shot's VFX is (LH-124); empty for none.
+    pub vfx_effect: String,
+    /// Ids of the checklist points the shot needs, and of those that are done.
+    pub vfx_needs: Vec<String>,
+    pub vfx_done: Vec<String>,
     /// The camera is on the other side of the axis than that of another shot (LH-41).
     pub axis_jump: bool,
     /// Numbers of those shots, comma separated; empty without a jump.

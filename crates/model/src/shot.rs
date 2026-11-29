@@ -1,6 +1,8 @@
 use serde::ser::Error;
 use serde::{Deserialize, Serialize, Serializer};
 
+use crate::vfx::Vfx;
+
 /// Refuses NaN and infinity: JSON would write them as `null`, which reads back as `None`.
 fn finite_or_none<S: Serializer>(value: &Option<f64>, serializer: S) -> Result<S::Ok, S::Error> {
     match value {
@@ -52,6 +54,9 @@ pub struct Shot {
     /// back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version_of: Option<VersionOf>,
+    /// The VFX the shot needs (LH-124); nothing is written for a shot without.
+    #[serde(default, skip_serializing_if = "Vfx::is_empty")]
+    pub vfx: Vfx,
 }
 
 /// What a version refers to: the id of its base shot in the same plan and its own place among

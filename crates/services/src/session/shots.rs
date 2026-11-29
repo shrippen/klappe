@@ -96,6 +96,9 @@ impl Session {
                     gear: shot.gear.clone(),
                     crew: shot.crew.clone(),
                     note: shot.note.clone(),
+                    vfx_effect: shot.vfx.effect.clone(),
+                    vfx_needs: shot.vfx.needs.clone(),
+                    vfx_done: shot.vfx.done.clone(),
                     axis_jump: jump.is_some(),
                     axis_against: jump.map(|j| against_numbers(plan, j)).unwrap_or_default(),
                     rig: camera
