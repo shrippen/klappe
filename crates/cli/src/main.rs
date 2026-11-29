@@ -21,16 +21,18 @@
 //! klappe-cli compare --project <folder> [--from <version id>] [--to <version id>] [--language de|en]
 //! ```
 
+mod open;
 mod script;
 mod versions;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use klappe_services::{
-    builtin_camera_presets, error_text, load_notes_text, read_number, ExportFormat, ExportOptions,
-    Field, Language, OnOutside, Orientation, Paper, PaperSetup, Range, Report, ReportFormat, Saved,
-    ScriptPaper, Sensor, Session, ShotOrder, Size, Unit,
+    builtin_camera_presets, error_text, read_number, ExportFormat, ExportOptions, Field, Language,
+    OnOutside, Orientation, Paper, PaperSetup, Range, Report, ReportFormat, Saved, ScriptPaper,
+    Sensor, ShotOrder, Size, Unit,
 };
+use open::{open_project, LoadNotes};
 use script::{print_of, script_fdx, script_pdf, sides_pdf, PrintFlags};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -318,14 +320,16 @@ fn export_command(args: ExportArgs) -> ExitCode {
 
 /// Renames the character `from` to `to` in the book and saves the project.
 fn rename_figure(project: &Path, (from, to): (&str, &str), language: Language) -> ExitCode {
-    let renamed = Session::open(project)
-        .and_then(|mut s| {
-            let count = s.rename_figure(from, to)?;
-            let saved = s.save(OnOutside::Ask)?;
+    let renamed = open_project(project, language, LoadNotes::Silent).and_then(|mut s| {
+        let count = s
+            .rename_figure(from, to)
+            .map_err(|e| error_text(language, &e))?;
+        let saved = s
+            .save(OnOutside::Ask)
+            .map_err(|e| error_text(language, &e))?;
 
-            Ok((count, saved))
-        })
-        .map_err(|e| error_text(language, &e));
+        Ok((count, saved))
+    });
 
     match renamed {
         Ok((count, Saved::Done)) => {
@@ -356,24 +360,20 @@ fn write_report(
         return refuse(language.text("cli.noReportFormat").replace("{path}", &path));
     };
 
-    let written = Session::open(project)
-        .map_err(|e| error_text(language, &e))
-        .and_then(|mut session| {
-            warn_load_notes(&session, language);
+    let written = open_project(project, language, LoadNotes::Shown).and_then(|mut session| {
+        let written = match report {
+            Report::Dialogue => {
+                let id = session
+                    .figure_named(figure)
+                    .unwrap_or_else(|| figure.to_owned());
 
-            let written = match report {
-                Report::Dialogue => {
-                    let id = session
-                        .figure_named(figure)
-                        .unwrap_or_else(|| figure.to_owned());
+                session.export_dialogue(&id, format, out, language)
+            }
+            _ => session.export_report(report, format, out, language),
+        };
 
-                    session.export_dialogue(&id, format, out, language)
-                }
-                _ => session.export_report(report, format, out, language),
-            };
-
-            written.map_err(|e| error_text(language, &e))
-        });
+        written.map_err(|e| error_text(language, &e))
+    });
     match written {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => refuse(message),
@@ -410,24 +410,12 @@ fn export(job: &ExportJob) -> ExitCode {
 
     match write_export(job) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("klappe-cli: {message}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
-/// What loaded but is odd in the project goes to stderr; the export goes on.
-fn warn_load_notes(session: &Session, language: Language) {
-    let notes = load_notes_text(language, session.load_notes());
-    if !notes.is_empty() {
-        eprintln!("{notes}");
+        Err(message) => refuse(message),
     }
 }
 
 fn write_export(job: &ExportJob) -> Result<(), String> {
-    let mut session = Session::open(&job.project).map_err(|e| error_text(job.language, &e))?;
-    warn_load_notes(&session, job.language);
+    let mut session = open_project(&job.project, job.language, LoadNotes::Shown)?;
     let scene_id = session
         .project()
         .scenes
