@@ -1313,6 +1313,7 @@
  "place.variantRemove": "Remove {name}",
  "place.location": "Location",
  "place.noneYet": "No location yet",
+ "place.newLocation": "Create location “{name}”",
  "place.scenes": "Scenes here: {numbers}",
  "place.noScenes": "No scene here.",
  "remove.place": "Delete scripted location {name}?",

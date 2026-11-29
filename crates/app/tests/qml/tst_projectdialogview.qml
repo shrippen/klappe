@@ -44,7 +44,17 @@ TestCase {
             characters: [{ id: "e", name: "Elisabeth", short: "E", color: "purple", group: 0, size: null, aliases: [] }]
         })
 
+        property var calls: []
         function clearStatus() { status = "" }
+        function samePlaceName(a, b) { return a === b }
+        function addLocation(n, w, d, h, site) {
+            calls.push(["addLocation", n, w, d, h, site])
+            return "neu"
+        }
+        function editPlace(id, n, v, l) {
+            calls.push(["editPlace", id, n, v, l])
+            return true
+        }
     }
 
     TestTexts { id: de; language: "de" }
@@ -186,5 +196,38 @@ TestCase {
         list.currentId = "leer"
         verify(findChild(form, "noPlaces").visible)
         verify(!findChild(form, "placeChips").children.some(c => c.objectName === "placeChip"))
+    }
+
+    // A scripted location without a location offers to make one named like itself; once
+    // made, it is the place's and the dialog stays on that place.
+    function test_a_place_without_a_location_makes_one_named_like_itself() {
+        fake.calls = []
+        const pd = opened()
+        showTab(pd, 1)
+        findChild(pd, "placeList").currentId = "wald"
+        const form = findChild(pd, "placeForm")
+        const make = findChild(form, "newLocation")
+
+        verify(make.visible)
+        compare(make.text, "Drehort „Wald“ anlegen")
+        make.clicked()
+
+        compare(findChild(pd, "tabs").currentIndex, 2)
+        const location = findChild(pd, "locationForm")
+        verify(location.visible)
+        compare(findChild(location, "nameField").text, "Wald")
+
+        findChild(location, "apply").clicked()
+        compare(fake.calls[0], ["addLocation", "Wald", "10", "8", "2,6", '["","",""]'])
+        // The controller answers with the id of the new location: the place gets it.
+        compare(fake.calls[1], ["editPlace", "wald", "Wald", "[]", "neu"])
+
+        verify(findChild(pd, "dialog").opened)
+        compare(findChild(pd, "tabs").currentIndex, 1)
+        compare(findChild(pd, "placeList").currentId, "wald")
+
+        // One with a location has no such button.
+        findChild(pd, "placeList").currentId = "saal"
+        verify(!findChild(form, "newLocation").visible)
     }
 }

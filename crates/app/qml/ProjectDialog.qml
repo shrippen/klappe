@@ -62,6 +62,10 @@ Item {
     property bool assigning: false
     property string assignPlace: ""
 
+    // The new location was asked for from the form of a scripted location: the dialog stays
+    // and shows that place afterwards (D-57), where the plan's empty state closes it.
+    property bool assignStays: false
+
     // The form is for a new entry, not for the selected one.
     property bool adding: false
 
@@ -86,6 +90,13 @@ Item {
         locationForm.preset(name)
         assigning = true
         assignPlace = place
+        assignStays = false
+    }
+
+    // Starts a new location for the scripted location `place` from its own form.
+    function newLocationFor(name, place) {
+        openNewLocation(name, place)
+        assignStays = true
     }
 
     // Gives the location `id` that was just added to what asked for it, and closes the dialog.
@@ -99,6 +110,11 @@ Item {
         const done = place
             ? controller.editPlace(place.id, place.name, JSON.stringify(place.variants), id)
             : controller.shootSceneAt(id)
+        if (done && assignStays) {
+            tabs.currentIndex = kinds.indexOf("place")
+            placeList.currentId = assignPlace
+            return
+        }
         if (done) {
             dialog.close()
         }
@@ -283,6 +299,7 @@ Item {
                             controller: root.controller
                             locations: root.project.locations
                             item: placeList.current
+                            onNewLocationRequested: name => root.newLocationFor(name, placeList.current.id)
                             onDone: root.finished(placeList)
                         }
                         LocationEditor {

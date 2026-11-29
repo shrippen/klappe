@@ -1313,6 +1313,7 @@
  "place.variantRemove": "{name} entfernen",
  "place.location": "Drehort",
  "place.noneYet": "Noch kein Drehort",
+ "place.newLocation": "Drehort „{name}“ anlegen",
  "place.scenes": "Szenen hier: {numbers}",
  "place.noScenes": "Keine Szene hier.",
  "remove.place": "Spielort {name} löschen?",
