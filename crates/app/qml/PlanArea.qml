@@ -366,9 +366,7 @@ Item {
         // the left: the hint stands above them.
         anchors.bottomMargin: Kirigami.Units.largeSpacing + freeView.cardsLift + (area.free ? freeView.throughHeight : 0)
             + (controls.shown ? controls.band - Kirigami.Units.largeSpacing : 0)
-        readonly property real cardsHeight: Math.max(lengthCard.visible ? lengthCard.height : 0,
-                                                     noteCard.visible ? noteCard.height : 0,
-                                                     measureCard.visible ? measureCard.height : 0)
+        readonly property real cardsHeight: Math.max(inputs.cardsHeight, measure.cardsHeight)
         implicitWidth: Math.min(hintLabel.implicitWidth, freeArea.width / 2) + Kirigami.Units.largeSpacing * 2
         implicitHeight: hintLabel.implicitHeight + Kirigami.Units.largeSpacing * 2
 
@@ -383,60 +381,14 @@ Item {
         }
     }
 
-    // Scale tool, two points picked: the length between them. Enter sets the scale, Escape
-    // drops the points (it drops them while the field has the focus, too).
-    readonly property bool asksLength: area.tool === "scale" && controller.scalePoints === 2
-    PlanCard {
-        id: lengthCard
-        objectName: "lengthCard"
-        visible: area.asksLength
-        free: freeArea
+    // The cards that ask for a length or a note: below the selection's card.
+    PlanInputs {
+        id: inputs
+        anchors.fill: freeArea
+        texts: area.texts
+        controller: area.controller
         lift: area.cardLift
-
-        KanteSectionLabel { text: area.texts.t("scale.distance") }
-        KanteTextField {
-            id: lengthField
-            Layout.fillWidth: true
-            Layout.minimumWidth: Kirigami.Units.gridUnit * 4
-            objectName: "lengthField"
-            Accessible.name: area.texts.t("scale.distance")
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            onTextChanged: invalid = false
-            onAccepted: area.setScale()
-            Keys.onEscapePressed: area.controller.cancelScale()
-        }
-        KanteButton {
-            text: area.texts.t("scale.apply")
-            onClicked: area.setScale()
-        }
-    }
-
-    // Note tool, or F2 on a selected note: the text of the note. Enter sets it, Escape drops
-    // the question; a blank text is refused.
-    PlanCard {
-        id: noteCard
-        objectName: "noteCard"
-        visible: area.controller.asksNote
-        free: freeArea
-        lift: area.cardLift
-
-        KanteSectionLabel { text: area.texts.t("note.text") }
-        KanteTextField {
-            id: noteField
-            objectName: "noteField"
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
-            Layout.fillWidth: true
-            Layout.minimumWidth: Kirigami.Units.gridUnit * 4
-            Accessible.name: area.texts.t("note.text")
-            onTextChanged: invalid = false
-            onAccepted: area.setNote()
-            Keys.onEscapePressed: area.controller.cancelNote()
-        }
-        KanteButton {
-            objectName: "noteApply"
-            text: area.texts.t("note.apply")
-            onClicked: area.setNote()
-        }
+        asksLength: area.asksLength
     }
 
     // The card of the selection, beside the element (D-04, D-46): an object's size, a camera's lens,
@@ -453,20 +405,19 @@ Item {
         pointerOver: pointerSpy.hovered
     }
 
+    // The card that asks for a measure: above the selection's card.
+    PlanMeasure {
+        id: measure
+        anchors.fill: freeArea
+        texts: area.texts
+        controller: area.controller
+        lift: area.cardLift
+        asksMeasure: area.asksMeasure
+        onMeasureCloseRequested: area.closeMeasure()
+    }
+
     // The card goes with the tool (Q1-04).
     onToolChanged: selection.dismissed = true
-
-    Connections {
-        target: area.controller
-        function onAsksNoteChanged() {
-            if (!area.controller.asksNote) {
-                return
-            }
-            noteField.text = area.controller.noteText
-            noteField.forceActiveFocus()
-            noteField.selectAll()
-        }
-    }
 
     /// The selected object's card takes the height (LH-93). In 3D there is no card.
     function focusHeight() {
@@ -478,11 +429,8 @@ Item {
         (area.free ? freeView : canvas).forceActiveFocus()
     }
 
-    function setNote() {
-        if (!controller.commitNote(noteField.text)) {
-            noteField.invalid = true
-        }
-    }
+    // Scale tool, two points picked: the length between them is asked (PlanInputs).
+    readonly property bool asksLength: area.tool === "scale" && controller.scalePoints === 2
 
     // Maßfeld (LH-95): Enter on the plan or in 3D opens an empty field: the length of the wall
     // being drawn, the width and depth of the room being drawn (`5;4`), else the height of the
@@ -501,32 +449,6 @@ Item {
     }
     // What the open field applies, fixed when it opens: empty while closed.
     property string asksMeasure: ""
-
-    PlanCard {
-        id: measureCard
-        objectName: "measureCard"
-        visible: area.asksMeasure !== ""
-        free: freeArea
-        lift: area.cardLift
-
-        KanteSectionLabel { text: area.asksMeasure === "" ? "" : area.texts.t("measure." + area.asksMeasure) }
-        KanteTextField {
-            id: measureField
-            Layout.fillWidth: true
-            Layout.minimumWidth: Kirigami.Units.gridUnit * 4
-            objectName: "measureField"
-            Accessible.name: area.texts.t("measure." + (area.asksMeasure || "height"))
-            inputMethodHints: Qt.ImhFormattedNumbersOnly
-            onTextChanged: invalid = false
-            onAccepted: area.applyMeasure()
-            onActiveFocusChanged: {
-                if (!activeFocus) {
-                    area.closeMeasure()
-                }
-            }
-            Keys.onEscapePressed: area.closeMeasure()
-        }
-    }
 
     // Enter, not a digit, opens it: 1 to 4 pick the mode and 0 fits the plan.
     Shortcut {
@@ -549,40 +471,18 @@ Item {
 
     function openMeasure() {
         asksMeasure = measureKind
-        measureField.text = ""
-        measureField.forceActiveFocus()
+        measure.openMeasureField()
     }
 
     function closeMeasure() {
         if (asksMeasure === "") {
             return
         }
-        const had = measureField.activeFocus
+        const had = measure.measureFocused
         asksMeasure = ""
-        measureField.text = ""
+        measure.clearMeasureField()
         if (had) {
             (area.free ? freeView : canvas).forceActiveFocus()
-        }
-    }
-
-    function applyMeasure() {
-        if (!controller.typeMeasure(measureField.text)) {
-            measureField.invalid = true
-            return
-        }
-        closeMeasure()
-    }
-
-    onAsksLengthChanged: {
-        lengthField.text = ""
-        if (asksLength) {
-            lengthField.forceActiveFocus()
-        }
-    }
-
-    function setScale() {
-        if (!controller.calibrate(lengthField.text)) {
-            lengthField.invalid = true
         }
     }
 
@@ -660,7 +560,7 @@ Item {
     // turn about their middle), Ctrl+D copies it, G makes its way straight.
     readonly property real turnStepDeg: 15
     // Not while a length is typed: Delete there edits the text.
-    readonly property bool hasSelection: (!!controller.selectedKey || controller.selectedCount > 0) && !lengthField.activeFocus && !noteField.activeFocus && !measureField.activeFocus
+    readonly property bool hasSelection: (!!controller.selectedKey || controller.selectedCount > 0) && !inputs.typing && !measure.typing
         && !selection.typing
     Shortcut {
         sequence: "Delete"
