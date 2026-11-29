@@ -1,9 +1,11 @@
 import QtQuick
 import QtTest
+import Kante
 import "../../qml"
 
-// CameraThumbs: a small picture beside each camera body in view (LH-113), made at the small
-// width and not more often than the interval allows (NF-05).
+// CameraThumbs: a small picture with a header and a frame in the camera's colour beside each
+// camera body in view (LH-113, D-59), made at the small width and not more often than the
+// interval allows (NF-05).
 TestCase {
     id: tc
     name: "CameraThumbs"
@@ -16,8 +18,8 @@ TestCase {
         id: fake
         property int sessionRevision: 0
         property var spots: [
-            { id: "a", x_m: 100, y_m: 100, aspect: 2 },
-            { id: "b", x_m: 5000, y_m: 100, aspect: 1.5 }
+            { id: "a", x_m: 100, y_m: 100, aspect: 2, label: "A", color: "orange", shot: "14.1" },
+            { id: "b", x_m: 5000, y_m: 100, aspect: 1.5, label: "B", color: "blue", shot: "" }
         ]
         property var requests: []
 
@@ -67,11 +69,48 @@ TestCase {
 
         tryVerify(() => a.shownRound === thumbs.round)
         verify(a.visible)
-        compare(a.x, 100 + thumbs.gap)
         compare(a.width, thumbs.pictureWidth)
-        compare(a.height, thumbs.pictureWidth / 2)
+        compare(a.height, thumbs.headerHeight + thumbs.pictureWidth / 2)
         compare(fake.requests[0][0], "a")
         compare(fake.requests[0][1], Math.round(thumbs.pictureWidth * Screen.devicePixelRatio))
+    }
+
+    // The picture was a big grey square the owner took for a stray label (D-59).
+    function test_the_picture_is_small() {
+        const thumbs = make()
+
+        verify(thumbs.pictureWidth <= KanteStyle.unit(72), "width " + thumbs.pictureWidth)
+    }
+
+    function test_the_header_names_the_camera_and_its_shot() {
+        const thumbs = make()
+
+        compare(findChild(thumbs, "cameraHeader-a").text, "A \u00b7 14.1")
+    }
+
+    function test_a_camera_without_a_shot_has_only_its_label() {
+        fake.spots = [{ id: "a", x_m: 100, y_m: 100, aspect: 2, label: "A", color: "orange", shot: "" }]
+        const thumbs = make()
+
+        compare(findChild(thumbs, "cameraHeader-a").text, "A")
+    }
+
+    function test_the_frame_has_the_colour_of_the_camera() {
+        const thumbs = make()
+
+        compare(findChild(thumbs, "cameraFrame-a").border.color, KanteStyle.labelColor("orange"))
+    }
+
+    function test_the_picture_clears_the_body_and_a_line_leads_to_it() {
+        const thumbs = make()
+        const a = findChild(thumbs, "cameraThumb-a")
+        const body = { x: 100, y: 100 }
+
+        // The body, its label and its tag lie within `reach` of its centre.
+        const clear = a.x > body.x + a.reach || a.x + a.width < body.x - a.reach
+                      || a.y + a.height < body.y - a.reach || a.y > body.y + a.reach
+        verify(clear, "picture " + a.x + "," + a.y + " on the body")
+        verify(findChild(thumbs, "cameraLeader-a").visible)
     }
 
     function test_a_camera_out_of_view_is_not_painted() {
@@ -108,7 +147,7 @@ TestCase {
 
     // NF-05: a round makes one picture per tick, not all at once, and keeps the items.
     function test_a_round_paints_one_camera_per_tick_and_keeps_the_items() {
-        fake.spots = [1, 2, 3, 4].map(n => ({ id: "c" + n, x_m: 50 * n, y_m: 100, aspect: 2 }))
+        fake.spots = [1, 2, 3, 4].map(n => ({ id: "c" + n, x_m: 50 * n, y_m: 100, aspect: 2, label: "C", color: "red", shot: "" }))
         const thumbs = make()
         wait(thumbs.interval * 8)
         const first = findChild(thumbs, "cameraThumb-c1")
@@ -124,7 +163,7 @@ TestCase {
 
     // Playback changes the picture every 40 ms: every camera still gets its turn.
     function test_every_camera_is_painted_while_changes_keep_coming() {
-        fake.spots = [1, 2, 3, 4].map(n => ({ id: "c" + n, x_m: 50 * n, y_m: 100, aspect: 2 }))
+        fake.spots = [1, 2, 3, 4].map(n => ({ id: "c" + n, x_m: 50 * n, y_m: 100, aspect: 2, label: "C", color: "red", shot: "" }))
         const thumbs = make()
 
         for (let i = 0; i < 40; i++) {
@@ -137,6 +176,9 @@ TestCase {
     }
 
     function cleanup() {
-        fake.spots = [{ id: "a", x_m: 100, y_m: 100, aspect: 2 }, { id: "b", x_m: 5000, y_m: 100, aspect: 1.5 }]
+        fake.spots = [
+            { id: "a", x_m: 100, y_m: 100, aspect: 2, label: "A", color: "orange", shot: "14.1" },
+            { id: "b", x_m: 5000, y_m: 100, aspect: 1.5, label: "B", color: "blue", shot: "" }
+        ]
     }
 }
