@@ -177,6 +177,24 @@ TestCase {
         compare(sent, ["Himmel"])
     }
 
+    // A click on a switch right after the effect field lost the keyboard: the refresh that the
+    // effect (or a new project list) brings must not rebuild the rows, or the click is lost.
+    function test_a_refresh_keeps_the_rows() {
+        const section = make(shot("", [], []))
+        findChild(section, "vfxToggle").clicked()
+        const before = point(section, "hdri")
+
+        section.shot = shot("Glas", [], [])
+        verify(point(section, "hdri") === before, "the effect rebuilt the rows")
+
+        section.points = tc.points.map(p => ({ id: p.id, name: p.name + "!" }))
+        verify(point(section, "hdri") === before, "a new list rebuilt the rows")
+        compare(findChild(before, "vfxNeed").text, "HDRI!")
+
+        section.shot = shot("Glas", ["hdri"], [])
+        verify(point(section, "hdri") === before, "a need rebuilt the rows")
+    }
+
     function test_another_shot_starts_compact_again() {
         const section = make(shot("", [], []))
         findChild(section, "vfxToggle").clicked()

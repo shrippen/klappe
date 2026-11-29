@@ -44,6 +44,31 @@ ColumnLayout {
     // Another shot starts compact; a refresh of the same one does not close the list.
     onShotIdChanged: opened = false
 
+    // The rows follow the list in place: a new list (every project change makes one) or a shot
+    // that turns "listed" on must not rebuild rows, or a click on a switch that made the
+    // effect field lose the keyboard is lost with its switch.
+    ListModel { id: rows }
+
+    function follow() {
+        const wanted = listed ? points : []
+        for (let i = rows.count - 1; i >= 0; i--) {
+            if (!wanted.some(p => p.id === rows.get(i).pid)) {
+                rows.remove(i)
+            }
+        }
+        wanted.forEach((p, i) => {
+            if (i < rows.count && rows.get(i).pid === p.id) {
+                rows.setProperty(i, "label", p.name)
+                return
+            }
+            rows.insert(i, { pid: p.id, label: p.name })
+        })
+    }
+
+    onPointsChanged: follow()
+    onListedChanged: follow()
+    Component.onCompleted: follow()
+
     function need(point, on) {
         opened = true
         if (!controller.setVfxNeed(shot.id, point, on)) {
@@ -83,14 +108,15 @@ ColumnLayout {
     }
 
     Repeater {
-        model: section.listed ? section.points : []
+        model: rows
         delegate: RowLayout {
             id: row
 
-            required property var modelData
-            readonly property bool needed: section.needs.includes(modelData.id)
+            required property string pid
+            required property string label
+            readonly property bool needed: section.needs.includes(pid)
 
-            objectName: "vfxPoint_" + modelData.id
+            objectName: "vfxPoint_" + pid
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
 
@@ -98,10 +124,10 @@ ColumnLayout {
                 objectName: "vfxNeed"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: row.modelData.name
+                text: row.label
                 checked: row.needed
                 onToggled: {
-                    section.need(row.modelData.id, checked)
+                    section.need(row.pid, checked)
                     // The switch flipped itself, which dropped the binding to the shot.
                     checked = Qt.binding(() => row.needed)
                 }
@@ -111,11 +137,11 @@ ColumnLayout {
                 objectName: "vfxDone"
                 visible: row.needed
                 text: section.texts.t("vfx.done")
-                Accessible.name: section.texts.t("vfx.done") + ": " + row.modelData.name
-                checked: section.done.includes(row.modelData.id)
+                Accessible.name: section.texts.t("vfx.done") + ": " + row.label
+                checked: section.done.includes(row.pid)
                 onToggled: {
-                    section.tick(row.modelData.id, checked)
-                    checked = Qt.binding(() => section.done.includes(row.modelData.id))
+                    section.tick(row.pid, checked)
+                    checked = Qt.binding(() => section.done.includes(row.pid))
                 }
 
                 KanteCheckSkin {

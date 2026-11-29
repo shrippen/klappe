@@ -49,6 +49,29 @@ ColumnLayout {
         settle(controller.renameVfxPoint(point.id, name))
     }
 
+    // The rows follow `points` in place: a new list (every project change makes one) must not
+    // rebuild the rows, or a click on a cross that made the name field lose the keyboard is
+    // lost with its button.
+    ListModel { id: rows }
+
+    function follow() {
+        for (let i = rows.count - 1; i >= 0; i--) {
+            if (!points.some(p => p.id === rows.get(i).pid)) {
+                rows.remove(i)
+            }
+        }
+        points.forEach((p, i) => {
+            if (i < rows.count && rows.get(i).pid === p.id) {
+                rows.setProperty(i, "label", p.name)
+                return
+            }
+            rows.insert(i, { pid: p.id, label: p.name })
+        })
+    }
+
+    onPointsChanged: follow()
+    Component.onCompleted: follow()
+
     spacing: Kirigami.Units.smallSpacing
 
     KanteSectionLabel { text: section.texts.t("vfx.title") }
@@ -60,13 +83,14 @@ ColumnLayout {
     }
 
     Repeater {
-        model: section.points
+        model: rows
         delegate: RowLayout {
             id: row
 
-            required property var modelData
+            required property string pid
+            required property string label
 
-            objectName: "vfxRow_" + modelData.id
+            objectName: "vfxRow_" + pid
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
@@ -75,16 +99,16 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Accessible.name: section.texts.t("vfx.title")
-                text: { section.snaps; return row.modelData.name }
-                onEditingFinished: section.rename(row.modelData, text)
+                text: { section.snaps; return row.label }
+                onEditingFinished: section.rename({ id: row.pid, name: row.label }, text)
             }
             KanteToolButton {
                 objectName: "vfxRemove"
                 display: QQC2.AbstractButton.IconOnly
                 icon.name: "window-close"
-                text: section.texts.t("vfx.remove", { name: row.modelData.name })
+                text: section.texts.t("vfx.remove", { name: row.label })
                 Accessible.name: text
-                onClicked: section.settle(section.controller.removeVfxPoint(row.modelData.id))
+                onClicked: section.settle(section.controller.removeVfxPoint(row.pid))
             }
         }
     }

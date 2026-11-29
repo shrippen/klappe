@@ -27,8 +27,23 @@ TestCase {
         }
         function clearStatus() { status = "" }
         function addVfxPoint(name) { return answer("add", [name], true) ? "neu" : "" }
-        function renameVfxPoint(id, name) { return answer("rename", [id, name], true) }
-        function removeVfxPoint(id) { return answer("remove", [id], true) }
+        // The section under test; a rename or a removal hands it a new list, as the controller
+        // does with every new projectJson.
+        property var section: null
+        function renameVfxPoint(id, name) {
+            const ok = answer("rename", [id, name], true)
+            if (ok && section) {
+                section.points = section.points.map(p => p.id === id ? { id: p.id, name: name } : { id: p.id, name: p.name })
+            }
+            return ok
+        }
+        function removeVfxPoint(id) {
+            const ok = answer("remove", [id], true)
+            if (ok && section) {
+                section.points = section.points.filter(p => p.id !== id).map(p => ({ id: p.id, name: p.name }))
+            }
+            return ok
+        }
     }
 
     TestTexts { id: de; language: "de" }
@@ -50,6 +65,7 @@ TestCase {
         fake.accept = true
         const section = createTemporaryObject(component, tc)
         verify(section)
+        fake.section = section
         return section
     }
 
@@ -112,6 +128,21 @@ TestCase {
 
         compare(fake.calls, [["remove", "hdri"]])
         verify(!findChild(section, "vfxError").visible)
+    }
+
+    // A click on a cross while another name is typed: the focus loss renames, the new list must
+    // not rebuild the cross that is being pressed.
+    function test_a_cross_clicked_while_another_name_is_typed_still_removes() {
+        const section = make()
+        const field = name(section, "clean-plate")
+        field.forceActiveFocus()
+        type(field, "Clean Plate 2")
+        const cross = findChild(findChild(section, "vfxRow_hdri"), "vfxRemove")
+
+        mouseClick(cross)
+
+        compare(fake.calls, [["rename", "clean-plate", "Clean Plate 2"], ["remove", "hdri"]])
+        compare(section.points.length, 1)
     }
 
     function test_a_point_in_use_is_refused_with_the_service_text() {
