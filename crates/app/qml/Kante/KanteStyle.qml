@@ -654,6 +654,18 @@ QtObject {
         })
     }
 
+    /**
+     * `text` for a Text drawn in `font`: with capitals, ß becomes SS (Qt keeps a lowercase ß,
+     * which looks like a B in Kante's fonts: "Größe" is "GRÖSSE"). Other fonts: unchanged.
+     * Only for display; screen readers keep the original text.
+     */
+    function caps(text, font) {
+        if (font.capitalization !== Font.AllUppercase) {
+            return text
+        }
+        return text.replace(/[ßẞ]/g, "SS")
+    }
+
     /** Small uppercase label with letter spacing (section titles, field labels). */
     function labelFont() {
         if (!active) {
