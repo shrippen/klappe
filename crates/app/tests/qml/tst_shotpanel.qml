@@ -670,4 +670,18 @@ TestCase {
         keyClick(Qt.Key_Return)
         compare(fake.axisCalls, [["elisabeth", "elisabeth"]])
     }
+
+    // The list opens on the current entry: Down then Enter picks it again and sends nothing.
+    function test_down_and_enter_in_the_follow_chooser_keep_the_figure() {
+        const box = field(make(null, "burgvogt"), "followBox")
+
+        box.forceActiveFocus()
+        verify(box.activeFocus)
+        keyClick(Qt.Key_Down)
+        verify(box.popupOpen)
+        compare(box.highlighted, 2)
+        keyClick(Qt.Key_Return)
+
+        compare(fake.follows.length, 0)
+    }
 }

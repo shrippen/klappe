@@ -385,6 +385,21 @@ TestCase {
         compare(table.editId, "")
     }
 
+    // The list opens on the shot's own camera: Enter picks that one again, which sends nothing.
+    function test_enter_in_the_camera_cell_keeps_the_camera() {
+        const panel = make("table", "cut", "s2")
+        const table = part(panel, "shotTable")
+
+        table.edit("s2", col(table, "camera"))
+        const box = part(panel, "cellEditor")
+        verify(box.popupOpen)
+        compare(box.highlighted, 1)
+        keyClick(Qt.Key_Return)
+
+        compare(fake.calls.length, 0)
+        compare(table.editId, "")
+    }
+
     function test_escape_ends_the_edit_of_the_camera_cell() {
         const panel = make("table", "cut", "s2")
         const table = part(panel, "shotTable")

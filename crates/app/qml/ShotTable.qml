@@ -174,6 +174,17 @@ FocusScope {
         return key === "camera" ? shot.camera : shot[key]
     }
 
+    // The three parts of a choice cell's editor, for the search field and the combo box alike.
+    function choiceNames(shot, key) {
+        return shot ? choicesOf(key).names : []
+    }
+    function choiceIndex(shot, key) {
+        return shot ? choicesOf(key).ids.indexOf(choiceNow(shot, key)) : -1
+    }
+    function pickChoice(shot, key, index) {
+        commit(shot, key, choicesOf(key).ids[index], choiceNow(shot, key))
+    }
+
     // Whether the cell can be edited: not the computed columns, nor a lens the marks give.
     function editable(shot, column) {
         const col = columns[column]
@@ -542,7 +553,6 @@ FocusScope {
             objectName: "cellEditor"
             property var shot: null
             property string key: ""
-            readonly property var choices: shot ? table.choicesOf(key) : ({ ids: [], names: [] })
 
             function start(row, col) {
                 shot = row
@@ -551,9 +561,9 @@ FocusScope {
                 openList()
             }
 
-            model: choices.names
-            currentIndex: shot ? choices.ids.indexOf(table.choiceNow(shot, key)) : -1
-            onActivated: index => table.commit(shot, key, choices.ids[index], table.choiceNow(shot, key))
+            model: table.choiceNames(shot, key)
+            currentIndex: table.choiceIndex(shot, key)
+            onActivated: index => table.pickChoice(shot, key, index)
             // Picked, dismissed or left: the edit ends, after a pick has been sent.
             onPopupOpenChanged: {
                 if (!popupOpen) {
@@ -571,7 +581,6 @@ FocusScope {
             objectName: "cellEditor"
             property var shot: null
             property string key: ""
-            readonly property var choices: shot ? table.choicesOf(key) : ({ ids: [], names: [] })
 
             function start(row, col) {
                 shot = row
@@ -580,9 +589,9 @@ FocusScope {
                 popup.open()
             }
 
-            model: choices.names
-            currentIndex: shot ? choices.ids.indexOf(table.choiceNow(shot, key)) : -1
-            onActivated: index => table.commit(shot, key, choices.ids[index], table.choiceNow(shot, key))
+            model: table.choiceNames(shot, key)
+            currentIndex: table.choiceIndex(shot, key)
+            onActivated: index => table.pickChoice(shot, key, index)
 
             Connections {
                 target: box.popup
