@@ -1,5 +1,5 @@
 use super::*;
-use klappe_model::Vfx;
+use klappe_model::{Rig, Vfx};
 
 const SCREEN: Detail = Detail {
     cones: Cones::Outline,
@@ -118,6 +118,58 @@ fn tag_and_numbers_belong_to_the_camera() {
     {
         assert_eq!(item.source, Some(Source::Camera("a".into())));
     }
+}
+
+/// The way of `moving` flown by a drone, 35.4 m high at its second mark.
+fn flown() -> FloorPlan {
+    let mut p = moving();
+    p.cameras[0].marks[1].rig = Rig::Drone;
+    p.cameras[0].marks[1].height_m = 35.4;
+
+    p
+}
+
+fn mark_labels(list: &DisplayList) -> Vec<Option<String>> {
+    list.items
+        .iter()
+        .filter(|i| i.role == Role::CameraMark)
+        .map(|i| i.label.clone())
+        .collect()
+}
+
+/// D-60: each mark of a drone's way says its height, with its number in the window.
+#[test]
+fn a_drone_mark_says_its_height_beside_its_number() {
+    let labels = mark_labels(&on_screen(&flown()));
+
+    // The first mark counts with the leg that leaves it: a drone's.
+    assert_eq!(labels, [Some("1 · 2 m".into()), Some("2 · 35 m".into())]);
+}
+
+/// D-60: the height is on paper too, where nothing else numbers the marks.
+#[test]
+fn a_printout_shows_the_height_of_a_drone_mark() {
+    let print = render(&project(), &set(), &flown(), 0.0, &|_| None);
+
+    assert_eq!(
+        mark_labels(&print),
+        [Some("2 m".into()), Some("35 m".into())]
+    );
+}
+
+/// A camera that is no drone shows no heights.
+#[test]
+fn other_rigs_show_no_height() {
+    let mut p = flown();
+    p.cameras[0].marks[1].rig = Rig::Crane;
+
+    assert_eq!(
+        count(
+            &render(&project(), &set(), &p, 0.0, &|_| None),
+            Role::CameraMark
+        ),
+        0
+    );
 }
 
 /// Shots 14.1 and 14.3 shoot with camera `a`, 14.2 with `b`; the VFX of each is `vfx`.

@@ -27,7 +27,7 @@ TestCase {
             pose: ["standing", "sitting", "lying"],
             arrival: ["walk", "appear"],
             departure: ["stay", "leave"],
-            rig: ["tripod", "dolly", "track", "crane", "handheld", "gimbal"],
+            rig: ["tripod", "dolly", "track", "crane", "handheld", "gimbal", "drone"],
             curve: ["smooth", "straight"]
         })
         property var info: ({})

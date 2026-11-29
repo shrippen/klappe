@@ -153,7 +153,8 @@ pub enum Role {
         cm: u32,
     },
     /// A mark of a camera that moves (D-48), numbered 1, 2, 3 … like a figure's, joined by its
-    /// path; the camera's, not a click's of its own. Only the window's list has them.
+    /// path; the camera's, not a click's of its own. Only the window's list numbers them. A
+    /// drone's marks say their height ("35 m"), numbered or not, on screen and on paper (D-60).
     CameraMark,
 }
 

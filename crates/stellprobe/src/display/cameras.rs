@@ -1,7 +1,7 @@
 //! The cameras of the plan: view cone, path, body, the tag of its VFX shots (LH-127), and for the
 //! window its numbered marks and the tag with its shots (D-48).
 
-use klappe_model::{Camera, FloorPlan, Point, Shot};
+use klappe_model::{leg_rig, Camera, FloorPlan, Point, Rig, Shot};
 
 use super::{
     cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, FULL_OPACITY,
@@ -42,9 +42,7 @@ pub(super) fn camera_items(
             });
         }
 
-        if detail.aids == Aids::On {
-            camera_mark_items(camera, source.clone(), items);
-        }
+        camera_mark_items(camera, detail.aids, source.clone(), items);
 
         let Some(place) = camera_at(camera, t_s) else {
             continue;
@@ -77,20 +75,29 @@ pub(super) fn camera_items(
 }
 
 /// The numbered marks of a camera that has a way: one mark is the camera's own place, and
-/// numbering it would only be noise. The path between them is drawn by the caller.
-fn camera_mark_items(camera: &Camera, source: Option<Source>, items: &mut Vec<Item>) {
-    if camera.marks.len() < 2 {
-        return;
-    }
+/// numbering it would only be noise. The path between them is drawn by the caller. A drone's
+/// mark also says its height, "2 · 35 m"; on paper, where marks are not numbered, "35 m" (D-60).
+fn camera_mark_items(camera: &Camera, aids: Aids, source: Option<Source>, items: &mut Vec<Item>) {
+    let numbered = aids == Aids::On && camera.marks.len() >= 2;
 
     for (index, mark) in camera.marks.iter().enumerate() {
+        let height = (leg_rig(&camera.marks, index) == Rig::Drone)
+            .then(|| format!("{:.0} m", mark.height_m));
+        let number = index + 1;
+        let label = match (numbered, height) {
+            (true, Some(height)) => format!("{number}{SHOT_JOIN}{height}"),
+            (true, None) => number.to_string(),
+            (false, Some(height)) => height,
+            (false, None) => continue,
+        };
+
         items.push(Item {
             role: Role::CameraMark,
             shape: Shape::Circle {
                 center: mark.at,
                 radius_m: MARK_RADIUS_M,
             },
-            label: Some((index + 1).to_string()),
+            label: Some(label),
             source: source.clone(),
             opacity: FULL_OPACITY,
         });

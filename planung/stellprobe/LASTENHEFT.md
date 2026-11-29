@@ -122,8 +122,8 @@ Priorität: **M** = Muss (erste Version), **S** = Soll, **K** = Kann (später).
 | LH-30 | Mehrere Kameras (A, B, C …) je Szene. | M |
 | LH-31 | Bildwinkel aus Brennweite und Sensorformat berechnen und als Sichtkegel zeigen. | M |
 | LH-32 | Kamerakörper und Objektive als Voreinstellung (z. B. Sensor Super 35, Vollformat; Festbrennweiten, Zoom). | M |
-| LH-33 | Kamerabewegung mit Marks: Schwenk, Fahrt (Dolly, Schiene), Kran, Handkamera, Steadicam/Gimbal, Zoom. | M |
-| LH-34 | Kamerahöhe und Neigung je Mark. | S |
+| LH-33 | Kamerabewegung mit Marks: Schwenk, Fahrt (Dolly, Schiene), Kran, Handkamera, Steadicam/Gimbal, Drohne (D-60), Zoom. | M |
+| LH-34 | Kamerahöhe und Neigung je Mark; bis 50 m, bei einer Drohne bis 120 m (D-60), die Höhe steht im Plan am Mark der Drohne. | S |
 | LH-35 | Schienen und Kranarme als Objekte im Plan (Länge, Platzbedarf). | S |
 | LH-36 | Kamerablick: Vorschau dessen, was die Kamera sieht (vereinfachte 3D-Sicht mit Figuren als Platzhalter). | S |
 | LH-37 | Kamera an Figur koppeln: wird die Figur verschoben, folgt die Kamera und behält Abstand und Winkel. | S |

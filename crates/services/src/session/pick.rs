@@ -92,7 +92,7 @@ impl Session {
             edit,
         )?;
         self.check_cameras(&next)?;
-        self.check_tripods(&next)?;
+        self.check_marks(&next)?;
 
         Ok(self.list_of(&next, selected))
     }

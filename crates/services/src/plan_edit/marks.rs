@@ -2,8 +2,8 @@
 //! shown for them (hold and mark info apply to cameras too); a camera mark's rig and lens.
 
 use klappe_model::{
-    Arrival, CameraMark, Curve, Departure, FigureTrack, FloorPlan, Mark, ObjectTrack, Point, Pose,
-    Rig,
+    is_camera_height_m, leg_rig, Arrival, CameraMark, Curve, Departure, FigureTrack, FloorPlan,
+    Mark, ObjectTrack, Point, Pose, Rig,
 };
 use klappe_stellprobe::{walked_ways, way_length_m, Source};
 
@@ -333,6 +333,47 @@ pub(crate) fn check_tripods(before: &FloorPlan, after: &FloorPlan) -> Result<(),
         true => Err(bad_mark(Field::Rig, Rig::Tripod.name())),
         false => Ok(()),
     }
+}
+
+/// The camera marks whose height their rig does not allow: a drone's up to 120 m, the others'
+/// up to 50 m (D-60). As camera id and index.
+fn too_high(plan: &FloorPlan) -> Vec<(&str, usize)> {
+    let mut found = Vec::new();
+
+    for camera in &plan.cameras {
+        for (i, mark) in camera.marks.iter().enumerate() {
+            if !is_camera_height_m(mark.height_m, leg_rig(&camera.marks, i)) {
+                found.push((camera.id.as_str(), i));
+            }
+        }
+    }
+
+    found
+}
+
+/// Refuses a plan `after` an edit in which a camera mark is higher than its rig allows, where
+/// it was not before: the edit lifted the mark or took the drone from it (or from the mark
+/// after the first).
+pub(crate) fn check_rig_heights(before: &FloorPlan, after: &FloorPlan) -> Result<(), ServiceError> {
+    let known = too_high(before);
+    let new = too_high(after).into_iter().find(|m| !known.contains(m));
+    let Some((id, index)) = new else {
+        return Ok(());
+    };
+    let Some(mark) = after.camera(id).and_then(|c| c.marks.get(index)) else {
+        return Ok(());
+    };
+
+    // Either the edit lifted the mark, or it took the drone from a mark that stays high.
+    let lifted = before
+        .camera(id)
+        .and_then(|c| c.marks.get(index))
+        .is_none_or(|was| was.height_m != mark.height_m);
+    if lifted {
+        return Err(bad_mark(Field::Height, &mark.height_m.to_string()));
+    }
+
+    Err(bad_mark(Field::Rig, mark.rig.name()))
 }
 
 fn set_pace(scope: &mut Scope<'_>, source: &Source, pace: Pace) -> Result<(), ServiceError> {

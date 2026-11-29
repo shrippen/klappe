@@ -8,7 +8,7 @@ pub(crate) fn rig_dash(rig: Rig) -> Dash {
     match rig {
         Rig::Tripod | Rig::Track => Dash::Solid,
         Rig::Dolly => Dash::Dashed,
-        Rig::Crane | Rig::Handheld | Rig::Gimbal => Dash::Dotted,
+        Rig::Crane | Rig::Handheld | Rig::Gimbal | Rig::Drone => Dash::Dotted,
     }
 }
 

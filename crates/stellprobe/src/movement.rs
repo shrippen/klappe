@@ -104,6 +104,7 @@ fn rig_movement(rig: Rig) -> Option<Movement> {
         Rig::Crane => Some(Movement::Crane),
         Rig::Handheld => Some(Movement::Handheld),
         Rig::Gimbal => Some(Movement::Gimbal),
+        Rig::Drone => Some(Movement::Drone),
     }
 }
 
@@ -189,6 +190,7 @@ mod tests {
         assert_eq!(with(Rig::Crane), Movement::Crane);
         assert_eq!(with(Rig::Handheld), Movement::Handheld);
         assert_eq!(with(Rig::Gimbal), Movement::Gimbal);
+        assert_eq!(with(Rig::Drone), Movement::Drone);
     }
 
     /// A place wins over a turn, a turn over a tilt, a tilt over a zoom.

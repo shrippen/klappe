@@ -2,7 +2,7 @@
 
 use klappe_model::{
     is_camera_height_m, is_floor_offset_m, is_hold_s, is_object_height_m, is_object_size_m,
-    is_opening_width_m, is_tilt_deg, DrawingShape, Point,
+    is_opening_width_m, is_tilt_deg, DrawingShape, Point, Rig,
 };
 
 use super::PlanEdit;
@@ -122,9 +122,10 @@ fn check_hold(hold_s: f64) -> Result<(), ServiceError> {
     })
 }
 
-/// A lens height from the floor up to a crane's, and a tilt within straight down and up.
+/// A lens height from the floor up to a drone's (which rig is for `check_rig_heights`), and a
+/// tilt within straight down and up.
 fn check_camera_aim(height_m: f64, tilt_deg: f64) -> Result<(), ServiceError> {
-    if !is_camera_height_m(height_m) {
+    if !is_camera_height_m(height_m, Rig::Drone) {
         return Err(ServiceError::BadValue {
             field: Field::Height,
             value: height_m.to_string(),
