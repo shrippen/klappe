@@ -208,7 +208,7 @@ TestCase {
     function test_the_camera_chooser_lists_the_cameras() {
         const box = field(make(null), "cameraBox")
 
-        compare(box.count, 2)
+        compare(box.model.length, 2)
         compare(box.currentIndex, 1)
 
         box.activated(0)
@@ -219,7 +219,7 @@ TestCase {
     function test_the_follow_chooser_lists_none_and_the_figures() {
         const box = field(make(null, "burgvogt"), "followBox")
 
-        compare(box.count, 3)
+        compare(box.model.length, 3)
         compare(box.currentIndex, 2)
         compare(box.model[0], "keine")
 
@@ -355,7 +355,7 @@ TestCase {
     function test_the_setup_chooser_lists_auto_and_the_setups() {
         const box = withSetup(make(null), {})
 
-        compare(box.count, 3)
+        compare(box.model.length, 3)
         compare(box.currentIndex, 0)
         compare(box.currentText, "automatisch")
         compare(box.textAt(2), "Setup 2 · B 50 mm (ab 12.2)")
@@ -631,5 +631,43 @@ TestCase {
 
         KanteStyle.kind = was
         compare(sticking, [])
+    }
+
+    // Types `text` key by key into the item that has the focus.
+    function typeKeys(text) {
+        for (const c of text) {
+            keyClick(c)
+        }
+    }
+
+    // D-62: the cameras and the figures narrow while typing, and a pick goes to the controller.
+    function test_typing_narrows_the_cameras_and_a_pick_is_sent() {
+        const box = field(make(null), "cameraBox")
+
+        box.forceActiveFocus()
+        verify(box.activeFocus)
+        typeKeys("a")
+        compare(box.matches, [0])
+        keyClick(Qt.Key_Return)
+
+        compare(fake.calls, [["s12-3", "camera", "a"]])
+    }
+
+    function test_typing_narrows_the_figures_of_the_follow_and_axis_choosers() {
+        const panel = make(null, "burgvogt")
+        const follow = field(panel, "followBox")
+
+        follow.forceActiveFocus()
+        typeKeys("keine")
+        compare(follow.matches, [0])
+        keyClick(Qt.Key_Return)
+        compare(fake.follows, [["b", ""]])
+
+        const axis = field(panel, "axisBox_b")
+        axis.forceActiveFocus()
+        typeKeys("eli")
+        compare(axis.matches, [0])
+        keyClick(Qt.Key_Return)
+        compare(fake.axisCalls, [["elisabeth", "elisabeth"]])
     }
 }

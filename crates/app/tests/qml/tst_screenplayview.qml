@@ -766,7 +766,7 @@ TestCase {
         fake.scriptText = "ANNA\nHallo Anna.\n\nEVA\nHallo Eva.\n"
         view.search.open()
         const box = findChild(view, "speakerBox")
-        compare(box.count, 3)
+        compare(box.model.length, 3)
         compare(box.textAt(0), "Alle Figuren")
         compare(box.textAt(1), "ANNA")
 
@@ -774,8 +774,12 @@ TestCase {
         view.search.from(0)
         compare(view.search.hits.length, 2)
 
-        box.currentIndex = 2
-        box.activated(2)
+        // D-62: typing narrows the cues; Enter picks the match.
+        box.forceActiveFocus()
+        keyClick("e")
+        keyClick("v")
+        compare(box.matches, [2])
+        keyClick(Qt.Key_Return)
         compare(view.search.speaker, "EVA")
         compare(view.search.hits.length, 1)
         compare(view.area.text.slice(view.area.selectionStart, view.area.selectionEnd), "Hallo")
@@ -783,7 +787,7 @@ TestCase {
 
         fake.speakers = ["ANNA"]
         view.search.open()
-        compare(box.count, 2)
+        compare(box.model.length, 2)
         compare(view.search.speaker, "")
         fake.speakers = []
     }

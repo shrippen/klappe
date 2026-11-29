@@ -527,4 +527,41 @@ TestCase {
         verify(findChild(form, "noPersons").visible)
         compare(findChild(form, "noPersons").text, "Noch keine Personen; sie entstehen im Modul Team.")
     }
+
+    // Types `text` key by key into the item that has the focus.
+    function typeKeys(text) {
+        for (const c of text) {
+            keyClick(c)
+        }
+    }
+
+    // D-62: the figures the scene lacks and the persons narrow while typing; a pick is sent.
+    function test_typing_narrows_the_figures_of_a_scene_and_a_pick_adds_it() {
+        const box = findChild(sheet(), "figureBox")
+
+        box.forceActiveFocus()
+        verify(box.activeFocus)
+        typeKeys("be")
+        compare(box.matches, [0])
+        keyClick(Qt.Key_Return)
+
+        compare(fake.calls, [["addSceneCharacter", "s1", "bert"]])
+    }
+
+    function test_typing_narrows_the_persons_of_the_responsible_box() {
+        const v = view()
+        showElements(v)
+
+        row(v, "e1").clicked()
+        const form = findChild(v, "elementForm")
+        const box = findChild(form, "responsibleBox")
+        box.forceActiveFocus()
+        verify(box.activeFocus)
+        typeKeys("ole")
+        compare(box.matches.map(i => box.textAt(i)), ["Ole Blau"])
+        keyClick(Qt.Key_Return)
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls, [["editElement", "e1", "prop", "Brief", "", "open", "p3"]])
+    }
 }

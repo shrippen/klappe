@@ -104,7 +104,7 @@ EditorPane {
         text: form.item && form.item.place !== "" ? form.item.place : "—"
     }
     KanteSectionLabel { text: form.texts.t("scene.location") }
-    KanteComboBox {
+    KanteSearchCombo {
         id: locationBox
         objectName: "locationBox"
         Layout.fillWidth: true

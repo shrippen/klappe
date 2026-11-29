@@ -491,7 +491,8 @@ FocusScope {
                         Loader {
                             anchors.fill: parent
                             active: cell.editing
-                            sourceComponent: cell.col.kind === ShotTable.Kind.Choice ? choiceEditor : textEditor
+                            sourceComponent: cell.col.kind !== ShotTable.Kind.Choice ? textEditor
+                                : (cell.col.key === "camera" ? cameraEditor : choiceEditor)
                             onLoaded: item.start(line.shot, cell.col)
                         }
                     }
@@ -528,6 +529,36 @@ FocusScope {
                     return
                 }
                 table.commit(shot, key, text, table.editText(shot, key))
+            }
+        }
+    }
+
+    // The cameras grow with the project: typing narrows them.
+    Component {
+        id: cameraEditor
+
+        KanteSearchCombo {
+            id: search
+            objectName: "cellEditor"
+            property var shot: null
+            property string key: ""
+            readonly property var choices: shot ? table.choicesOf(key) : ({ ids: [], names: [] })
+
+            function start(row, col) {
+                shot = row
+                key = col.key
+                forceActiveFocus()
+                openList()
+            }
+
+            model: choices.names
+            currentIndex: shot ? choices.ids.indexOf(table.choiceNow(shot, key)) : -1
+            onActivated: index => table.commit(shot, key, choices.ids[index], table.choiceNow(shot, key))
+            // Picked, dismissed or left: the edit ends, after a pick has been sent.
+            onPopupOpenChanged: {
+                if (!popupOpen) {
+                    Qt.callLater(table.stopEdit)
+                }
             }
         }
     }

@@ -231,7 +231,7 @@ Item {
                 text: bar.texts.t("search.speaker")
                 color: KanteStyle.mutedTextColor
             }
-            KanteComboBox {
+            KanteSearchCombo {
                 id: speakerBox
                 objectName: "speakerBox"
                 Layout.fillWidth: true

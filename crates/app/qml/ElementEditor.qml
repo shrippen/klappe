@@ -114,7 +114,7 @@ EditorPane {
         visible: form.item !== null
         text: form.texts.t("elements.responsible")
     }
-    KanteComboBox {
+    KanteSearchCombo {
         id: responsibleBox
         objectName: "responsibleBox"
         visible: form.item !== null

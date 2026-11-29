@@ -140,14 +140,20 @@ FormDialog {
     }
 
     KanteSectionLabel { visible: dialog.asksFigure; text: dialog.texts.t("report.figure") }
-    KanteComboBox {
+    KanteSearchCombo {
+        id: figureBox
         objectName: "figureBox"
         Layout.fillWidth: true
         visible: dialog.asksFigure
         model: dialog.figures.map(f => f.name + " (" + f.replies + ")")
-        currentIndex: dialog.figures.findIndex(f => f.id === dialog.figure)
         Accessible.name: dialog.texts.t("report.figure")
         onActivated: index => dialog.figure = dialog.figures[index].id
+    }
+    // A pick sets the index itself, which ends the binding; Binding keeps it.
+    Binding {
+        target: figureBox
+        property: "currentIndex"
+        value: dialog.figures.findIndex(f => f.id === dialog.figure)
     }
 
     KanteSectionLabel { visible: !dialog.asksFigure; text: dialog.texts.t("export.paper") }

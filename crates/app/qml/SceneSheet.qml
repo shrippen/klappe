@@ -255,19 +255,17 @@ Flickable {
                     }
                 }
             }
-            KanteComboBox {
+            // Typing narrows the figures the scene lacks; a pick adds one and the field is empty again.
+            KanteSearchCombo {
                 id: figureBox
                 objectName: "figureBox"
                 enabled: sheetView.otherFigures.length > 0
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+                keepText: false
                 Accessible.name: sheetView.texts.t("sheet.addCharacter")
-                displayText: sheetView.texts.t(enabled ? "sheet.addCharacter" : "sheet.noCharacterLeft")
+                placeholderText: sheetView.texts.t(enabled ? "sheet.addCharacter" : "sheet.noCharacterLeft")
                 model: sheetView.otherFigures.map(f => sheetView.nameOfFigure(f))
-                currentIndex: -1
-                onActivated: index => {
-                    sheetView.controller.addSceneCharacter(sheetView.scene.id, sheetView.otherFigures[index].id)
-                    currentIndex = -1
-                }
+                onActivated: index => sheetView.controller.addSceneCharacter(sheetView.scene.id, sheetView.otherFigures[index].id)
             }
         }
 
