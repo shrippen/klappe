@@ -2,7 +2,7 @@
 
 use klappe_model::{
     Dash, DoorSide, FigureColor, Fill, Hinge, LibraryItem, ObjectShape, OpeningKind, SunTime,
-    Template,
+    Template, Venue,
 };
 use klappe_stellprobe::SetupChoice;
 use serde::{Deserialize, Serialize};
@@ -404,6 +404,8 @@ pub struct NotShot {
 pub struct LocationRow {
     pub id: String,
     pub name: String,
+    /// A room or the open air (D-58); outdoors the room height is not used.
+    pub venue: Venue,
     #[serde(rename = "width")]
     pub width_m: f64,
     #[serde(rename = "depth")]

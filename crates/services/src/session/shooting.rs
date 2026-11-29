@@ -2,7 +2,8 @@
 //! shooting locations, a plan drawn on another set than the scene is shot at, a scene shot
 //! nowhere yet, and shooting one scene elsewhere.
 
-use klappe_model::{Location, Place, Scene};
+use klappe_model::{Location, Place, Scene, Venue};
+use klappe_script::heading_outdoor;
 
 use super::Session;
 use crate::error::ServiceError;
@@ -159,6 +160,30 @@ impl Session {
             place: place.map(|p| p.id.clone()).unwrap_or_default(),
             place_name: place.map(|p| p.name.clone()).unwrap_or_default(),
         })
+    }
+
+    /// The venue a new location starts with, made for the scripted location `place` (`""`: for
+    /// the scene on view): outdoors when every heading there says `EXT.` (D-58).
+    pub fn new_venue(&self, place: &str) -> Venue {
+        let headings: Vec<&str> = match self.places.iter().find(|p| p.id == place) {
+            Some(place) => self
+                .project
+                .scenes
+                .iter()
+                .filter(|s| scene_location::place_of(&self.places, s) == Some(place))
+                .map(|s| s.heading.as_str())
+                .collect(),
+            None => self
+                .scene()
+                .map(|s| s.heading.as_str())
+                .into_iter()
+                .collect(),
+        };
+        if headings.is_empty() || !headings.into_iter().all(heading_outdoor) {
+            return Venue::Indoor;
+        }
+
+        Venue::Outdoor
     }
 
     /// Shoots the scene on view at `location`, unlike its scripted location (`None`: as its

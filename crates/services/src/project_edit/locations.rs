@@ -1,7 +1,7 @@
 //! Edits of the project's shooting locations: add, change, remove.
 
 use klappe_model::{
-    is_object_height_m, normalize_deg, Location, Project, SetPlan, Site, MAX_SET_M,
+    is_object_height_m, normalize_deg, Location, Project, SetPlan, Site, Venue, MAX_SET_M,
 };
 
 use crate::error::ServiceError;
@@ -14,6 +14,7 @@ const LOCATION_ID_FALLBACK: &str = "drehort";
 pub(super) fn add_location(
     project: &mut Project,
     name: &str,
+    venue: Venue,
     (width_m, depth_m): (f64, f64),
     wall_height_m: f64,
     site: Option<Site>,
@@ -30,6 +31,7 @@ pub(super) fn add_location(
         name,
         site,
         set: SetPlan {
+            venue,
             width_m,
             depth_m,
             wall_height_m,
@@ -42,8 +44,8 @@ pub(super) fn add_location(
 
 pub(super) fn edit_location(
     project: &mut Project,
-    id: &str,
-    name: &str,
+    (id, name): (&str, &str),
+    venue: Venue,
     (width_m, depth_m): (f64, f64),
     wall_height_m: f64,
     site: Option<Site>,
@@ -57,6 +59,7 @@ pub(super) fn edit_location(
         return Err(ServiceError::NoLocation(id.to_owned()));
     };
     location.name = name;
+    location.set.venue = venue;
     location.set.width_m = width_m;
     location.set.depth_m = depth_m;
     location.set.wall_height_m = wall_height_m;

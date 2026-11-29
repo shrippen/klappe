@@ -50,6 +50,7 @@ fn set_location(s: &mut Session, site: Option<Site>) -> Result<(), ServiceError>
     s.edit_project(ProjectEdit::EditLocation {
         id: location.id,
         name: location.name,
+        venue: klappe_services::Venue::Indoor,
         width_m: location.set.width_m,
         depth_m: location.set.depth_m,
         wall_height_m: location.set.wall_height_m,
@@ -266,6 +267,7 @@ fn place_and_date_survive_saving() {
     let mut s = Session::create(&dir, "Sonne", Language::German).unwrap();
     s.edit_project(ProjectEdit::AddLocation {
         name: "Saal".into(),
+        venue: klappe_services::Venue::Indoor,
         width_m: 10.0,
         depth_m: 8.0,
         wall_height_m: 2.6,

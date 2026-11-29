@@ -551,6 +551,7 @@ fn a_figure_label_survives_a_new_mark() {
 fn scene_made_again(s: &mut Session, first: String, location: String) {
     s.edit_project(ProjectEdit::AddLocation {
         name: "Hof".into(),
+        venue: klappe_services::Venue::Indoor,
         width_m: 20.0,
         depth_m: 10.0,
         wall_height_m: 2.6,

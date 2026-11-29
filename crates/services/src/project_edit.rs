@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use klappe_model::{
     free_random_id, is_figure_size_m, same_character_name, BookState, Character, FigureColor,
-    FloorPlan, IdCase, Kind, Numbering, Project, Scene, Site, SunTime, MAX_GROUP, MIN_GROUP,
+    FloorPlan, IdCase, Kind, Numbering, Project, Scene, Site, SunTime, Venue, MAX_GROUP, MIN_GROUP,
 };
 
 use crate::error::ServiceError;
@@ -61,8 +61,10 @@ pub enum ProjectEdit {
         id: String,
     },
     /// `wall_height_m` is the set's room height (LH-90), `site` its place and north (LH-52).
+    /// Outdoors (`venue`) the room height is not used (D-58).
     AddLocation {
         name: String,
+        venue: Venue,
         width_m: f64,
         depth_m: f64,
         wall_height_m: f64,
@@ -72,6 +74,7 @@ pub enum ProjectEdit {
     EditLocation {
         id: String,
         name: String,
+        venue: Venue,
         width_m: f64,
         depth_m: f64,
         wall_height_m: f64,
@@ -158,22 +161,31 @@ pub(crate) fn apply(project: &mut Project, edit: &ProjectEdit) -> Result<(), Ser
         }
         ProjectEdit::AddLocation {
             name,
+            venue,
             width_m,
             depth_m,
             wall_height_m,
             site,
-        } => add_location(project, name, (*width_m, *depth_m), *wall_height_m, *site),
+        } => add_location(
+            project,
+            name,
+            *venue,
+            (*width_m, *depth_m),
+            *wall_height_m,
+            *site,
+        ),
         ProjectEdit::EditLocation {
             id,
             name,
+            venue,
             width_m,
             depth_m,
             wall_height_m,
             site,
         } => edit_location(
             project,
-            id,
-            name,
+            (id, name),
+            *venue,
             (*width_m, *depth_m),
             *wall_height_m,
             *site,

@@ -49,6 +49,7 @@ fn add_scene(number: &str, location: &str) -> ProjectEdit {
 fn add_location(name: &str) -> ProjectEdit {
     ProjectEdit::AddLocation {
         name: name.into(),
+        venue: klappe_services::Venue::Indoor,
         width_m: 8.0,
         depth_m: 5.5,
         wall_height_m: 2.6,
@@ -373,6 +374,7 @@ fn a_location_gets_a_name_and_a_size() {
         let err = s
             .edit_project(ProjectEdit::AddLocation {
                 name: "Halle".into(),
+                venue: klappe_services::Venue::Indoor,
                 width_m,
                 depth_m,
                 wall_height_m: 2.6,
@@ -393,6 +395,7 @@ fn renames_and_resizes_a_location_keeping_id_and_set() {
     s.edit_project(ProjectEdit::EditLocation {
         id: "saengersaal".into(),
         name: "Rittersaal".into(),
+        venue: klappe_services::Venue::Indoor,
         width_m: 22.0,
         depth_m: 14.0,
         wall_height_m: 3.2,

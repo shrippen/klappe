@@ -352,6 +352,7 @@ fn room(name: &str, wall_height_m: f64) -> [ProjectEdit; 2] {
     [
         ProjectEdit::AddLocation {
             name: name.into(),
+            venue: klappe_services::Venue::Indoor,
             width_m: 8.0,
             depth_m: 5.0,
             wall_height_m,
@@ -360,6 +361,7 @@ fn room(name: &str, wall_height_m: f64) -> [ProjectEdit; 2] {
         ProjectEdit::EditLocation {
             id: "saengersaal".into(),
             name: name.into(),
+            venue: klappe_services::Venue::Indoor,
             width_m: 8.0,
             depth_m: 5.0,
             wall_height_m,
