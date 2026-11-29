@@ -77,10 +77,9 @@ RowLayout {
     readonly property var scene: project.scenes.find(s => s.id === controller.sceneId) || null
     property alias commandPalette: palette
     /// The actions of the menus and buttons, in the order of the palette.
-    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf,
-                                    actFree, actWallCut, actThrough, actHeights,
-                                    actScript, actShot, actTimeline,
-                                    actUndo, actRedo].concat(moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
+    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf].concat(freeCommands.actions,
+                                    [actHeights, actScript, actShot, actTimeline, actUndo, actRedo],
+                                    moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
                                     playCommands.actions, navCommands.actions, armCommands.actions, jumpCommands.actions,
                                     versionCommands.actions, scriptView.actions)
@@ -225,9 +224,9 @@ RowLayout {
         KanteMenuItem { objectName: "saveView"; action: viewCommands.saveAction }
         KanteMenuItem { objectName: "removeView"; action: viewCommands.removeAction }
         KanteMenuSection { text: header.texts.t("menu.viewMode") }
-        KanteMenuItem { objectName: "free"; action: actFree }
-        KanteMenuItem { objectName: "wallCut"; action: actWallCut }
-        KanteMenuItem { objectName: "through"; action: actThrough }
+        KanteMenuItem { objectName: "free"; action: freeCommands.freeAction }
+        KanteMenuItem { objectName: "wallCut"; action: freeCommands.wallCutAction }
+        KanteMenuItem { objectName: "through"; action: freeCommands.throughAction }
         KanteMenuItem { objectName: "heights"; action: actHeights }
         KanteMenuItem { objectName: "sketchClear"; action: viewCommands.clearAction }
         KanteMenuItem { objectName: "cameraViews"; action: shotViews.cameraViewsAction }
@@ -427,60 +426,11 @@ RowLayout {
         dialog: exportDialog
     }
 
-    // Plan or 3D (J): the controller keeps which one shows.
-    CommandAction {
-        id: actFree
-        cmd: "view.free"
-        group: "view"
-        text: header.texts.t("view.free")
-        shortcut: "J"
-        keys: "J"
-        checkable: true
-        enabled: header.controller.loaded && !header.locked
-        onToggled: header.controller.toggleView()
-    }
-    // What the 3D view has on, as words (`freeLook`): "cut", "camera". It asks again whenever the
-    // 3D picture is made again, and after any change of the session (another plan, undo): those
-    // can end the look through a camera without a 3D command.
-    readonly property string look: {
-        header.controller.freeRevision
-        header.controller.pictureRevision
-        header.controller.viewFree
-        return typeof header.controller.freeLook === "function" ? header.controller.freeLook("") : ""
-    }
-    // Walls cut at the chest (Y, LH-98): only in 3D.
-    CommandAction {
-        id: actWallCut
-        cmd: "view.wallCut"
-        group: "view"
-        text: header.texts.t("view.wallCut")
-        shortcut: "Y"
-        keys: "Y"
-        checkable: true
-        enabled: header.controller.loaded && !header.locked && header.controller.viewFree === true
-        onToggled: header.controller.freeLook("cut")
-    }
-    // Look through the selected shot's camera (LH-99); from the plan it opens the 3D view and
-    // ending the look returns. No key: Z, the one letter left, means nothing here.
-    CommandAction {
-        id: actThrough
-        cmd: "view.through"
-        group: "view"
-        text: header.texts.t("view.through")
-        checkable: true
-        enabled: header.controller.loaded && !header.locked
-        // The entry shows what is true: a look that was refused leaves it unchecked.
-        onToggled: actThrough.checked = header.controller.freeLook("camera").split(" ").includes("camera")
-    }
-    Binding {
-        target: actWallCut
-        property: "checked"
-        value: header.look.split(" ").includes("cut")
-    }
-    Binding {
-        target: actThrough
-        property: "checked"
-        value: header.look.split(" ").includes("camera")
+    FreeCommands {
+        id: freeCommands
+        texts: header.texts
+        controller: header.controller
+        locked: header.locked
     }
     // Height missing (Shift+H, LH-93): selects the next object without one; its card takes the
     // typed height.
@@ -509,13 +459,6 @@ RowLayout {
         controller: header.controller
         locked: header.locked
     }
-    // The checkmark follows the controller, which also leaves 3D when another project opens.
-    Binding {
-        target: actFree
-        property: "checked"
-        value: header.controller.viewFree === true
-    }
-
     // The areas toggle; the window keeps what is shown and hands it back.
     CommandAction {
         id: actScript

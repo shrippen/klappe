@@ -1,6 +1,7 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // A locked layer shows a small lock with its name ("Set gesperrt"), so a plan that does not react
 // is not a mystery (D-50). A click opens the layers' list. The badges stand in rows at the left,
@@ -16,7 +17,7 @@ Flow {
 
     /// The layers that are locked, in the order of the list.
     readonly property var locked: {
-        const names = controller.choicesJson ? (JSON.parse(controller.choicesJson).layer || []) : []
+        const names = ChoiceData.of(controller.choicesJson).layer
         const state = controller.locksJson ? JSON.parse(controller.locksJson) : ({})
         return names.filter(n => state[n] === true)
     }

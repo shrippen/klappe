@@ -302,42 +302,9 @@ RowLayout {
         _replaying = false
     }
 
-    /// Up, Down and Esc while the choices are open (Enter and Tab take one: `flow`).
-    function suggestKey(event) {
-        const moves = { [Qt.Key_Down]: 1, [Qt.Key_Up]: -1 }
-        if (event.key === Qt.Key_Escape) {
-            flow.dismissSuggest()
-        } else if (event.key in moves) {
-            flow.moveSuggest(moves[event.key])
-        } else {
-            return false
-        }
-        return true
-    }
-
-    /// The keys of the text that are not typing: the element flow, the search, the text's undo.
+    /// The keys of the text that are not typing (ScriptKeys).
     function keyPressed(event) {
-        // The pad's Enter comes with the keypad modifier; it is a plain Enter all the same.
-        const plain = (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier
-        if (plain && flow.suggestions && suggestKey(event)) {
-            event.accepted = true
-            return
-        }
-        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
-        if (plain && enter) {
-            event.accepted = flow.enter()
-            return
-        }
-        event.accepted = true
-        if (plain && event.key === Qt.Key_Tab) {
-            flow.tab()
-        } else if (event.matches(StandardKey.Undo)) {
-            undoText()
-        } else if (event.matches(StandardKey.Redo)) {
-            redoText()
-        } else if (!clipboardKey(event) && !emphasisKey(event)) {
-            event.accepted = false
-        }
+        keys.pressed(event)
     }
 
     /// Toggles `mark` ("bold", "italic", "underline") for the selection, or for what is typed next.
@@ -346,17 +313,6 @@ RowLayout {
         _replaying = true
         doc.toggleMark(mark)
         _replaying = false
-    }
-
-    /// Ctrl+B, Ctrl+I and Ctrl+U; false for another key.
-    function emphasisKey(event) {
-        const marks = [[StandardKey.Bold, "bold"], [StandardKey.Italic, "italic"],
-                       [StandardKey.Underline, "underline"]]
-        const found = marks.find(m => event.matches(m[0]))
-        if (found) {
-            toggleMark(found[1])
-        }
-        return found !== undefined
     }
 
     /// The text shows the source as Fountain, nothing hidden (D-36); not kept with the project.
@@ -389,19 +345,6 @@ RowLayout {
         putText(from, end < 0 ? text.length : end, m.lines.join("\n") + (end < 0 ? "" : "\n"))
         flush()
         sceneList.focusAt(m.line)
-    }
-
-    /// Ctrl+C and Ctrl+X: the Fountain of the selection goes on the clipboard, as the text area
-    /// would copy what it shows; false for another key, or without a selection.
-    function clipboardKey(event) {
-        const cut = event.matches(StandardKey.Cut)
-        if ((!cut && !event.matches(StandardKey.Copy)) || !copySelection()) {
-            return false
-        }
-        if (cut) {
-            doc.cutSelection()
-        }
-        return true
     }
 
     /// Puts the source of the selection on the clipboard; false without a selection or tools.
@@ -509,6 +452,13 @@ RowLayout {
             view.flush()
             view.layOut()
         }
+    }
+
+    ScriptKeys {
+        id: keys
+        editor: view
+        doc: doc
+        flow: flow
     }
 
     ScriptVersions {

@@ -7,7 +7,7 @@
 //! ```
 
 use klappe_model::{same_character_name, Project};
-use klappe_script::{numbered_head, parse_located, Element, Located};
+use klappe_script::{numbered_head, parse_located, scene_spans, Element, Located};
 
 use crate::error::ServiceError;
 use crate::script_refs::names;
@@ -84,37 +84,34 @@ struct Chunk {
 
 /// The units in book order.
 fn scene_chunks(located: &[Located], line_count: usize) -> Vec<Chunk> {
-    let heads: Vec<usize> = (0..located.len())
-        .filter(|&i| matches!(located[i].element, Element::SceneHeading { .. }))
-        .collect();
-    let first = heads.first().copied().unwrap_or(located.len());
+    let spans = scene_spans(located);
+    let mut place = 0;
     let mut chunks = Vec::new();
 
-    if first > 0 {
-        let end = located.get(first).map_or(line_count, first_line);
+    for (i, span) in spans.iter().enumerate() {
+        let start = first_line(&located[span.head.unwrap_or_default()]);
+        let end = spans
+            .get(i + 1)
+            .and_then(|next| next.head)
+            .map_or(line_count, |h| first_line(&located[h]));
+        let mut unnumbered = None;
+
+        if let Some(head) = span.head {
+            place += 1;
+            let numbered = matches!(
+                &located[head].element,
+                Element::SceneHeading {
+                    number: Some(_),
+                    ..
+                }
+            );
+            unnumbered = (!numbered).then_some(place);
+        }
 
         chunks.push(Chunk {
-            elements: 0..first,
-            lines: first_line(&located[0])..end,
-            unnumbered: None,
-        });
-    }
-
-    for (n, &head) in heads.iter().enumerate() {
-        let next = heads.get(n + 1).copied();
-        let end = next.map_or(line_count, |i| first_line(&located[i]));
-        let numbered = matches!(
-            &located[head].element,
-            Element::SceneHeading {
-                number: Some(_),
-                ..
-            }
-        );
-
-        chunks.push(Chunk {
-            elements: head + 1..next.unwrap_or(located.len()),
-            lines: first_line(&located[head])..end,
-            unnumbered: (!numbered).then_some(n + 1),
+            elements: span.body.clone(),
+            lines: start..end,
+            unnumbered,
         });
     }
 

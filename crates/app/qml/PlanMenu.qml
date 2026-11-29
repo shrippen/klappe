@@ -4,6 +4,7 @@ import QtQml
 import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
+import "ChoiceData.js" as ChoiceData
 
 // The variants of the scene's plan (LH-04, D-03): the plan's name in the header's path is a
 // menu. It lists the variants (a tick on the one on view), then makes, copies, renames and
@@ -36,7 +37,7 @@ HeaderMenu {
     readonly property var plans: project.plans
     readonly property int index: plans.findIndex(p => p.id === project.plan)
     readonly property var current: index < 0 ? null : plans[index]
-    readonly property bool hasOwnTemplates: controller.choicesJson ? (JSON.parse(controller.choicesJson).template || []).some(t => t.custom) : false
+    readonly property bool hasOwnTemplates: ChoiceData.of(controller.choicesJson).template.some(t => t.custom)
     /// The actions, for the command palette too.
     readonly property var actions: [snapshotAction, newAction, renameAction, moveEarlierAction, moveLaterAction, templateAction, templateSaveAction,
                                       templateImportAction, templateExportAction, removeAction]

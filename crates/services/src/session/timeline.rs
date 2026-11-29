@@ -1,4 +1,4 @@
-use klappe_model::{FloorPlan, LinkTarget};
+use klappe_model::{FloorPlan, Light, LinkTarget};
 use klappe_script::Element;
 use klappe_stellprobe::Source;
 
@@ -18,6 +18,31 @@ const LIGHT_LABEL: &str = "orange";
 /// Colour of the cut track.
 const CUT_LABEL: &str = "yellow";
 
+/// Which track an element of the plan belongs to: a figure, its marks and the bends of its
+/// way to the figure's, likewise a camera's and a light's (a grip too); `None` for the rest.
+/// One line per source, with no wildcard: a new source does not compile until it is placed here.
+pub fn track_of(source: &Source) -> Option<(TrackKind, &str)> {
+    match source {
+        Source::Figure(id) | Source::Mark { character: id, .. } => Some((TrackKind::Figure, id)),
+        Source::FigureVia { character, .. } => Some((TrackKind::Figure, character)),
+        Source::Camera(id) | Source::CameraVia { camera: id, .. } => Some((TrackKind::Camera, id)),
+        Source::Light(id) | Source::LightGrip { light: id, .. } => Some((TrackKind::Light, id)),
+        Source::Object(_)
+        | Source::ObjectMark { .. }
+        | Source::Wall(_)
+        | Source::Opening { .. }
+        | Source::OpeningEdge { .. }
+        | Source::ObjectGrip { .. }
+        | Source::Note(_)
+        | Source::NoteWidth(_)
+        | Source::Image(_)
+        | Source::ImageSize(_)
+        | Source::Drawing(_)
+        | Source::DrawingPoint { .. }
+        | Source::DrawingEdge { .. } => None,
+    }
+}
+
 impl Session {
     /// The timeline: cut order first, then figures, cameras and lights.
     pub fn tracks(&self) -> Vec<Track> {
@@ -36,6 +61,9 @@ impl Session {
                 name: character.title(),
                 label: character.color.name().to_owned(),
                 shown: self.track_shown(&figure.character, Layer::Figures),
+                lane: None,
+                layer: Some(Layer::Figures.name()),
+                selected: false,
                 segments: walks(figure.marks.iter().map(|m| (m.at_s, m.hold_s))),
                 markers: figure
                     .marks
@@ -56,6 +84,9 @@ impl Session {
                 name: camera.label.clone(),
                 label: CAMERA_LABELS[i % CAMERA_LABELS.len()].to_owned(),
                 shown: self.track_shown(&camera.id, Layer::Cameras),
+                lane: None,
+                layer: Some(Layer::Cameras.name()),
+                selected: false,
                 segments: walks(camera.marks.iter().map(|m| (m.at_s, m.hold_s))),
                 markers: camera
                     .marks
@@ -69,29 +100,7 @@ impl Session {
             });
         }
 
-        for light in &plan.lights {
-            // Bounce and flag make no light: no colour to name.
-            let text = if light.kind.gives_light() {
-                format!("{:.0} K", light.color_temp_k)
-            } else {
-                String::new()
-            };
-            tracks.push(Track {
-                kind: TrackKind::Light,
-                id: light.id.clone(),
-                name: light.label.clone(),
-                label: LIGHT_LABEL.to_owned(),
-                shown: self.track_shown(&light.id, Layer::Lights),
-                segments: vec![Segment {
-                    from_s: 0.0,
-                    to_s: self.duration_s(),
-                    text,
-                    key: String::new(),
-                    selected: false,
-                }],
-                markers: Vec::new(),
-            });
-        }
+        tracks.extend(plan.lights.iter().map(|light| self.light_track(light)));
 
         tracks
     }
@@ -104,6 +113,35 @@ impl Session {
         let lanes = self.cut_tracks(plan).len();
 
         self.plan_view.forget_cut_lanes(lanes, CUT_TRACK);
+    }
+
+    /// The track of a light: one span over the whole scene.
+    fn light_track(&self, light: &Light) -> Track {
+        // Bounce and flag make no light: no colour to name.
+        let text = if light.kind.gives_light() {
+            format!("{:.0} K", light.color_temp_k)
+        } else {
+            String::new()
+        };
+
+        Track {
+            kind: TrackKind::Light,
+            id: light.id.clone(),
+            name: light.label.clone(),
+            label: LIGHT_LABEL.to_owned(),
+            shown: self.track_shown(&light.id, Layer::Lights),
+            lane: None,
+            layer: None,
+            selected: false,
+            segments: vec![Segment {
+                from_s: 0.0,
+                to_s: self.duration_s(),
+                text,
+                key: String::new(),
+                selected: false,
+            }],
+            markers: Vec::new(),
+        }
     }
 
     fn track_shown(&self, id: &str, layer: Layer) -> bool {
@@ -153,6 +191,9 @@ impl Session {
                 Track {
                     kind: TrackKind::Cut,
                     shown: !self.plan_view.track_hidden(&id),
+                    lane: Some(i + 1),
+                    layer: Some(Layer::Cameras.name()),
+                    selected: false,
                     id,
                     name: String::new(),
                     label: CUT_LABEL.to_owned(),

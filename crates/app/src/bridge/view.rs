@@ -18,8 +18,9 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    Angle, Arrival, Curve, Dash, Departure, DisplayList, Fade, FigureColor, Fill, Grid, Language,
-    Layer, LightKind, Movement, Point, Pose, Rig, Session, ShotOrder, ShotSize, Snapping, Source,
+    track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList, Fade, FigureColor, Fill, Grid,
+    Language, Layer, LightKind, Movement, Point, Pose, Rig, Session, ShotOrder, ShotSize, Snapping,
+    Source,
 };
 use serde_json::json;
 use std::path::Path;
@@ -189,7 +190,7 @@ impl ControllerRust {
                 self.language,
                 (&self.picked(), self.marquee.as_ref(), measure.as_ref()),
             )),
-            tracks_json: q(&to_json(&s.tracks())),
+            tracks_json: q(&tracks_json(s, self.selected.only())),
             shots_json: q(&to_json(&s.shots())),
             shots_shooting_json: q(&to_json(&s.shots_in(ShotOrder::Shooting))),
             script_json: q(&to_json(&s.script_lines())),
@@ -267,6 +268,17 @@ pub(super) struct Shown {
 
 pub(super) fn to_json<T: serde::Serialize>(value: &T) -> String {
     serde_json::to_string(value).unwrap_or_default()
+}
+
+/// The timeline's tracks, the one of the `selected` element marked.
+pub(super) fn tracks_json(s: &Session, selected: Option<&Source>) -> String {
+    let own = selected.and_then(track_of);
+    let mut tracks = s.tracks();
+    for track in &mut tracks {
+        track.selected = own == Some((track.kind, track.id.as_str()));
+    }
+
+    to_json(&tracks)
 }
 
 /// `list` (the session's, or a preview of an edit) with the selected shot's camera and the

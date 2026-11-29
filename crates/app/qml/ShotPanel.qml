@@ -4,6 +4,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // The shots of the plan, as storyboard tiles or as a table (D-05), and under them the selected
 // shot: the camera view (LH-36) and its fields, edited in place (LH-71). Every change is one
@@ -62,7 +63,7 @@ Item {
     readonly property var figures: controller.tracksJson ? JSON.parse(controller.tracksJson).filter(t => t.kind === "figure") : []
 
     // The characters the 180° axis runs between: {a, b, own}, or null (LH-40).
-    readonly property var axis: controller.choicesJson ? (JSON.parse(controller.choicesJson).axis || null) : null
+    readonly property var axis: ChoiceData.of(controller.choicesJson).axis
 
     // Counts refused values; the fields' text bindings read it, so they snap back to the model.
     property int refused: 0
@@ -116,8 +117,8 @@ Item {
         }
     }
 
-    readonly property var sizes: controller.choicesJson ? (JSON.parse(controller.choicesJson).size || []) : []
-    readonly property var angles: controller.choicesJson ? (JSON.parse(controller.choicesJson).angle || []) : []
+    readonly property var sizes: ChoiceData.of(controller.choicesJson).size
+    readonly property var angles: ChoiceData.of(controller.choicesJson).angle
     // The setups the shot can join (LH-77), counted without the shot itself.
     readonly property var setupChoices: shot ? JSON.parse(controller.setupChoices(shot.id)) : []
     readonly property string ownSetup: shot && shot.setup_of ? shot.setup_of : ""
@@ -137,7 +138,7 @@ Item {
         }
         return setupChoices.findIndex(c => c.setup === shot.setup) + 1 || -1
     }
-    readonly property var movements: controller.choicesJson ? (JSON.parse(controller.choicesJson).movement || []) : []
+    readonly property var movements: ChoiceData.of(controller.choicesJson).movement
 
     // New, copy, version, renumber and delete a shot (LH-70, LH-76). "New" takes the camera selected in the plan, else
     // the selected shot's. Key S is "new"; deleting asks first.

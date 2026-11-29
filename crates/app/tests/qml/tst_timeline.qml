@@ -46,7 +46,6 @@ TestCase {
         property var selected: []
         function selectShot(key) { selected.push(key) }
         property string locksJson: "{}"
-        property string selectedKey: ""
 
         property var drags: []
         property var drops: []
@@ -76,9 +75,11 @@ TestCase {
     // A cut row (shot s1 from 2 to 6 s) and a figure row (marks at 4 and 8 s).
     readonly property string tracksOfTwo: JSON.stringify([
         { kind: "cut", id: "cut", name: "", label: "yellow", shown: true,
-          segments: [{ from_s: 2, to_s: 6, text: "1", key: "s1", selected: false }], markers: [] },
+          segments: [{ from_s: 2, to_s: 6, text: "1", key: "s1", selected: false }], markers: [],
+          lane: 1, layer: "cameras", selected: false },
         { kind: "figure", id: "anna", name: "Anna", label: "red", shown: true,
-          segments: [], markers: [{ at_s: 4, text: "A 1" }, { at_s: 8, text: "A 2" }] }
+          segments: [], markers: [{ at_s: 4, text: "A 1" }, { at_s: 8, text: "A 2" }],
+          lane: null, layer: "figures", selected: true }
     ])
 
     function init() {
@@ -91,17 +92,26 @@ TestCase {
         fake.drops = []
         fake.selected = []
         fake.locksJson = "{}"
-        // The figure is selected, so its row is on view (D-45).
-        fake.selectedKey = "figure:anna"
     }
 
-    readonly property string tracksOfFour: JSON.stringify([
-        { kind: "cut", id: "cut", name: "", label: "yellow", shown: true, segments: [], markers: [] },
-        { kind: "figure", id: "anna", name: "Anna", label: "red", shown: true, segments: [], markers: [] },
-        { kind: "figure", id: "ben", name: "Ben", label: "blue", shown: true, segments: [], markers: [] },
-        { kind: "camera", id: "a", name: "A", label: "green", shown: true, segments: [], markers: [] },
-        { kind: "light", id: "l1", name: "L1", label: "orange", shown: true, segments: [], markers: [] }
-    ])
+    // The four kinds of row; the session says the layer of each and the window which one holds the
+    // selected element (`selecting`).
+    function fourTracks(selectedId) {
+        const track = (kind, id, name, label, lane, layer) => ({
+            kind: kind, id: id, name: name, label: label, shown: true, segments: [], markers: [],
+            lane: lane, layer: layer, selected: id === selectedId })
+        return [
+            track("cut", "cut", "", "yellow", 1, "cameras"),
+            track("figure", "anna", "Anna", "red", null, "figures"),
+            track("figure", "ben", "Ben", "blue", null, "figures"),
+            track("camera", "a", "A", "green", null, "cameras"),
+            track("light", "l1", "L1", "orange", null, null)
+        ]
+    }
+    readonly property string tracksOfFour: JSON.stringify(fourTracks(""))
+    function selecting(id) {
+        return JSON.stringify(fourTracks(id))
+    }
 
     function rows(line) {
         return findChild(line, "tracks").tracks.map(t => t.name)
@@ -110,14 +120,13 @@ TestCase {
     // D-45: the cut order alone, with the selected element's row; all of them on request.
     function test_folded_shows_the_cut_and_the_selected_row() {
         fake.tracksJson = tracksOfFour
-        fake.selectedKey = ""
         const line = make(de)
         compare(rows(line), ["Schnittfolge"])
-        fake.selectedKey = "camera:a"
+        fake.tracksJson = selecting("a")
         compare(rows(line), ["Schnittfolge", "A"])
-        fake.selectedKey = "mark:ben:2"
+        fake.tracksJson = selecting("ben")
         compare(rows(line), ["Schnittfolge", "Ben"])
-        fake.selectedKey = "light:l1"
+        fake.tracksJson = selecting("l1")
         compare(rows(line), ["Schnittfolge", "L1"])
     }
 
@@ -125,11 +134,13 @@ TestCase {
     // stays on view when the others are folded away (D-45).
     function test_cut_lanes_are_named_hide_and_stay_when_folded() {
         fake.tracksJson = JSON.stringify([
-            { kind: "cut", id: "cut", name: "", label: "yellow", shown: true, segments: [], markers: [] },
-            { kind: "cut", id: "cut-2", name: "", label: "yellow", shown: true, segments: [], markers: [] },
-            { kind: "figure", id: "anna", name: "Anna", label: "red", shown: true, segments: [], markers: [] }
+            { kind: "cut", id: "cut", name: "", label: "yellow", shown: true, segments: [], markers: [],
+              lane: 1, layer: "cameras", selected: false },
+            { kind: "cut", id: "cut-2", name: "", label: "yellow", shown: true, segments: [], markers: [],
+              lane: 2, layer: "cameras", selected: false },
+            { kind: "figure", id: "anna", name: "Anna", label: "red", shown: true, segments: [], markers: [],
+              lane: null, layer: "figures", selected: false }
         ])
-        fake.selectedKey = ""
         const line = make(de)
 
         compare(rows(line), ["Schnittfolge", "Schnittfolge 2"])
@@ -144,18 +155,17 @@ TestCase {
     function test_a_bend_or_grip_keeps_its_row() {
         fake.tracksJson = tracksOfFour
         const line = make(de)
-        fake.selectedKey = "figurevia:ben:1:at0"
+        fake.tracksJson = selecting("ben")
         compare(rows(line), ["Schnittfolge", "Ben"])
-        fake.selectedKey = "cameravia:a:1:at0"
+        fake.tracksJson = selecting("a")
         compare(rows(line), ["Schnittfolge", "A"])
-        fake.selectedKey = "lightgrip:l1:beam"
+        fake.tracksJson = selecting("l1")
         compare(rows(line), ["Schnittfolge", "L1"])
     }
 
     // Folded, the camera is the second row, not the fourth: its eye still hides the camera.
     function test_a_folded_row_hides_its_own_track() {
-        fake.tracksJson = tracksOfFour
-        fake.selectedKey = "camera:a"
+        fake.tracksJson = selecting("a")
         fake.trackSets = []
         const line = make(de)
         mouseClick(findChild(line, "toggle1"))
@@ -164,7 +174,6 @@ TestCase {
 
     function test_unfolded_shows_all_rows_and_folds_again() {
         fake.tracksJson = tracksOfFour
-        fake.selectedKey = ""
         const line = make(de)
         const lanes = findChild(line, "tracks")
         // The layout passes lazily: the height follows the rows, one track and then five.
@@ -319,7 +328,7 @@ TestCase {
         fakeVoice.said = []
         fake.tracksJson = JSON.stringify([
             { kind: "cut", id: "cut", name: "", label: "yellow", shown: true,
-              segments: [{ from_s: 2, to_s: 6, text: "1", key: "s1", selected: true }], markers: [] }])
+              segments: [{ from_s: 2, to_s: 6, text: "1", key: "s1", selected: true }], markers: [], lane: 1, layer: "cameras", selected: false }])
         fake.speech = JSON.stringify({ language: "de", lines: [
             { index: 1, at_s: 1, text: "Before." }, { index: 3, at_s: 2, text: "Shot." }] })
         fake.time = 5.9
@@ -361,7 +370,7 @@ TestCase {
         fakeVoice.said = []
         fake.tracksJson = JSON.stringify([
             { kind: "cut", id: "cut", name: "", label: "yellow", shown: true,
-              segments: [{ from_s: 2, to_s: 6, text: "1", key: "s1", selected: true }], markers: [] }])
+              segments: [{ from_s: 2, to_s: 6, text: "1", key: "s1", selected: true }], markers: [], lane: 1, layer: "cameras", selected: false }])
         fake.speech = JSON.stringify({ language: "de", lines: [
             { index: 1, at_s: 2, text: "Start." }, { index: 3, at_s: 3, text: "Middle." },
             { index: 5, at_s: 5.5, text: "Late." }] })
@@ -616,7 +625,8 @@ TestCase {
     function test_a_narrow_shot_is_picked_by_a_click() {
         fake.tracksJson = JSON.stringify([
             { kind: "cut", id: "cut", name: "", label: "yellow", shown: true,
-              segments: [{ from_s: 6, to_s: 6.2, text: "2", key: "s2", selected: false }], markers: [] }
+              segments: [{ from_s: 6, to_s: 6.2, text: "2", key: "s2", selected: false }], markers: [],
+              lane: 1, layer: "cameras", selected: false }
         ])
         const lanes = laneOf(make(de))
 
@@ -648,6 +658,22 @@ TestCase {
         verify(!lanes.dragging)
         mouseRelease(lanes, lanes.xAt(7), rowY(lanes, 0))
         compare(fake.drops, [])
+    }
+
+    // Which layer's lock holds a row: the cut order and the cameras the cameras', a figure the
+    // figures'. A lamp's row is held by none (known gap).
+    function test_a_lock_holds_the_rows_of_its_layer() {
+        fake.tracksJson = tracksOfFour
+        fake.locksJson = JSON.stringify({ figures: true, cameras: true, lights: true })
+        const line = make(de)
+        const locked = () => findChild(line, "tracks").tracks.map(t => t.locked)
+
+        fake.tracksJson = selecting("anna")
+        compare(locked(), [true, true])
+        fake.tracksJson = selecting("a")
+        compare(locked(), [true, true])
+        fake.tracksJson = selecting("l1")
+        compare(locked(), [true, false])
     }
 
     function test_a_hidden_row_is_not_dragged() {

@@ -16,6 +16,7 @@ const PAGES: &[&str] = &[
     "qml/ScriptPanel.qml",
     "qml/ScreenplayView.qml",
     "qml/ScriptVersions.qml",
+    "qml/ScriptKeys.qml",
     "qml/ScriptTools.qml",
     "qml/ScriptDoc.qml",
     "qml/ScriptFlow.qml",
@@ -73,6 +74,7 @@ const PAGES: &[&str] = &[
     "qml/ViewForm.qml",
     "qml/ShotViewCommands.qml",
     "qml/ViewCommands.qml",
+    "qml/FreeCommands.qml",
     "qml/PageExports.qml",
     "qml/ZoomCommands.qml",
     "qml/ExportCommands.qml",
@@ -132,7 +134,7 @@ const PAGES: &[&str] = &[
 fn main() {
     CxxQtBuilder::new_qml_module(QmlModule::new("io.github.shrippen.klappe").qml_files(PAGES))
         // Plain JavaScript is no QML file of the module; it goes in as a resource beside the pages.
-        .qrc_resources(["qml/ProjectData.js", "qml/KeyNames.js"])
+        .qrc_resources(["qml/ChoiceData.js", "qml/ProjectData.js", "qml/KeyNames.js"])
         .qt_module("Quick")
         .qt_module("Widgets")
         .files([
