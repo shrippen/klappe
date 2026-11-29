@@ -4,6 +4,7 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
+import "ChoiceData.js" as ChoiceData
 
 // An object is selected (LH-25, LH-12, LH-17, LH-90), a section of the selection card (D-04):
 // its size as two fields (its name or kind is the card's head); under "More" its height (empty
@@ -37,8 +38,7 @@ ColumnLayout {
     readonly property bool shown: info !== null
     /// The library as the kind list shows it: built in first, then the project's own.
     readonly property var kinds: {
-        const choices = card.controller.choicesJson ? JSON.parse(card.controller.choicesJson) : {}
-        return (choices.object || []).map(o => ({
+        return ChoiceData.of(card.controller.choicesJson).object.map(o => ({
             value: o.kind,
             text: o.custom ? (o.label || o.kind) : card.texts.t("objectKind." + o.kind),
             group: !o.custom ? card.texts.t("objectGroup." + o.group) : (o.group || card.texts.t("library.custom"))

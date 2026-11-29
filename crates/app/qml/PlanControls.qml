@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // The plan's controls (D-48): the scale bar at the bottom left, and at the bottom right zoom
 // out, the zoom in per cent (a click fits the plan), zoom in, the grid, the walls' lengths
@@ -38,7 +39,7 @@ Item {
     /// The height the controls take at the bottom, margins included.
     readonly property real band: (stacked ? scale.implicitHeight + cluster.implicitHeight + margin
                                           : Math.max(scale.implicitHeight, cluster.implicitHeight)) + 2 * margin
-    readonly property var _grids: controller.choicesJson ? (JSON.parse(controller.choicesJson).grid || []) : []
+    readonly property var _grids: ChoiceData.of(controller.choicesJson).grid
 
     signal zoomRequested(string how)
     signal gridToggled(bool shown)

@@ -1,5 +1,6 @@
 import QtQuick
 import "ProjectData.js" as ProjectData
+import "ChoiceData.js" as ChoiceData
 
 // The commands of the View menu that keep or clear what the plan shows: save and delete a
 // view (LH-119, each asks in the form), and the sketch pen's one command (LH-120). Choosing a
@@ -28,7 +29,7 @@ Item {
     /// and each layer to fade one step (LH-15). The header's `run` knows their ids.
     function palette() {
         const group = texts.t("palette.group.view")
-        const layers = controller.choicesJson ? (JSON.parse(controller.choicesJson).layer || []) : []
+        const layers = ChoiceData.of(controller.choicesJson).layer
         const enabled = controller.loaded && !locked
 
         return savedViews.map(v => ({ id: "savedView:" + v.id, text: texts.t("view.apply", { name: v.name }), group: group, enabled: enabled }))

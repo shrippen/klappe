@@ -4,6 +4,7 @@ import QtQml
 import QtQuick.Dialogs
 import Kante
 import "KeyNames.js" as KeyNames
+import "ChoiceData.js" as ChoiceData
 
 // The context menu of the plan (LH-100): right click, the Menu key or Shift+F10 on an element
 // (it is selected first) or on empty ground. The entries are the commands the keys of
@@ -43,7 +44,7 @@ QQC2.Menu {
 
     // Fade (LH-15): the level of the layer, and the one a click brings.
     readonly property var _fades: controller.fadesJson ? JSON.parse(controller.fadesJson) : ({})
-    readonly property var _fadeSteps: controller.choicesJson ? (JSON.parse(controller.choicesJson).fade || []) : []
+    readonly property var _fadeSteps: ChoiceData.of(controller.choicesJson).fade
     readonly property string fade: _fades[layer] || "100"
     readonly property string nextFade: _fadeSteps.length > 0 ? _fadeSteps[(_fadeSteps.indexOf(fade) + 1) % _fadeSteps.length] : fade
 
@@ -155,10 +156,7 @@ QQC2.Menu {
     }
     // The kinds of the library, built in first, then the project's own (as the palette lists them).
     readonly property var kinds: {
-        if (!controller.choicesJson) {
-            return []
-        }
-        return (JSON.parse(controller.choicesJson).object || []).map(o => ({
+        return ChoiceData.of(controller.choicesJson).object.map(o => ({
             kind: o.kind,
             text: o.custom ? (o.label || o.kind) : texts.t("objectKind." + o.kind)
         }))

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
+import "ChoiceData.js" as ChoiceData
 
 // The commands of an object and of a bound label (LH-114 to LH-116, LH-118): mirror (Shift+M),
 // reset size (Shift+G), label (Shift+L) and let a label go (Shift+U), and one command per
@@ -73,10 +74,10 @@ QtObject {
 
     // One entry per library kind while an object is selected: change its kind (LH-114).
     function kindCommands() {
-        if (!objectSelected || !controller.choicesJson) {
+        if (!objectSelected) {
             return []
         }
-        return (JSON.parse(controller.choicesJson).object || []).map(o => ({
+        return ChoiceData.of(controller.choicesJson).object.map(o => ({
             id: "kind:" + o.kind,
             text: texts.t("object.kindTo", { name: o.custom ? (o.label || o.kind) : texts.t("objectKind." + o.kind) }),
             group: texts.t("palette.group.edit"),

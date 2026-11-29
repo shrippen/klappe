@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // A camera is selected (LH-32, LH-38), a section of the selection card (D-04): its lens from
 // the chosen set or typed; under "More" its body, sensor width and frame. A body sets sensor
@@ -32,8 +33,7 @@ ColumnLayout {
         return d.kind === "camera" ? d : null
     }
     readonly property var presets: {
-        const choices = card.controller.choicesJson ? JSON.parse(card.controller.choicesJson) : {}
-        return choices.camera || { bodies: [], lens_sets: [] }
+        return ChoiceData.of(card.controller.choicesJson).camera
     }
     // The set the user picked; until then the first one that holds the camera's lens.
     property string pickedSet: ""

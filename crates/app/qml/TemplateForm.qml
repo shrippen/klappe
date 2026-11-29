@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // Puts a template on the plan on view, or files the plan as one (LH-07). Placing picks from the
 // list (built in first, then the project's own, in groups) and says what the template holds;
@@ -13,7 +14,7 @@ FormDialog {
     // "apply" or "save".
     property string mode: "apply"
     // [{ id, label, figures, cameras, custom }] as the controller lists them in `choicesJson`.
-    readonly property var templates: controller.choicesJson ? (JSON.parse(controller.choicesJson).template || []) : []
+    readonly property var templates: ChoiceData.of(controller.choicesJson).template
     readonly property bool saving: mode === "save"
     readonly property var entries: templates.map(t => ({
         value: t.id,
