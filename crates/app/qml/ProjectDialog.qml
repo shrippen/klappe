@@ -48,8 +48,9 @@ Item {
     // stand whole and the form keeps its room.
     readonly property real dialogUnits: 64
 
-    // The width of a list, in grid units; the form takes the rest.
-    readonly property real listUnits: 34
+    // The width of a list, in grid units (about the four list tabs side by side); the form
+    // takes the rest.
+    readonly property real listUnits: 24
 
     // The share of the window the dialog may take; the rest is its margin.
     readonly property real windowShare: 0.9
