@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // A drawing is selected (LH-19), a section of the selection card (D-46): its colour, line and, for a shape with an inside, its fill.
 // Each pick sets the drawing at once. The style comes from the session; no geometry here.
@@ -11,10 +12,10 @@ ColumnLayout {
     required property var texts
     required property var controller
 
-    readonly property var choices: controller.choicesJson ? JSON.parse(controller.choicesJson) : ({})
-    readonly property var colors: choices.color || []
-    readonly property var dashes: choices.dash || []
-    readonly property var fills: choices.fill || []
+    readonly property var choices: ChoiceData.of(controller.choicesJson)
+    readonly property var colors: choices.color
+    readonly property var dashes: choices.dash
+    readonly property var fills: choices.fill
     readonly property var info: {
         // Every edit raises the picture revision; the plan may not change (a drag ends as
         // previewed), and the key alone would not tell the new style.

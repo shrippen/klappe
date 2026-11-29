@@ -6,6 +6,7 @@ import QtCore
 import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
+import "ChoiceData.js" as ChoiceData
 
 // The drawing tools of the tool bar (LH-08 ff.): one tool at a time, a list for the tools that
 // need a choice (object from the library, figure, lamp). The object
@@ -79,7 +80,7 @@ RowLayout {
     /// The library as the list shows it: built in first, then the project's own, in groups. An
     /// own entry without a group is in "Own". Entries of one heading are put together.
     readonly property var _objects: {
-        const shown = (_choices.object || []).map(o => ({
+        const shown = _choices.object.map(o => ({
             value: o.kind,
             text: o.custom ? (o.label || o.kind) : texts.t("objectKind." + o.kind),
             group: !o.custom ? texts.t("objectGroup." + o.group) : (o.group || texts.t("library.custom"))
@@ -92,11 +93,11 @@ RowLayout {
         if (tool !== "object") {
             return ""
         }
-        const entry = (_choices.object || []).find(o => o.kind === choice)
+        const entry = _choices.object.find(o => o.kind === choice)
         return entry && entry.custom ? entry.kind : ""
     }
-    readonly property var pickedOwn: (_choices.object || []).find(o => o.kind === pickedOwnKind) || null
-    readonly property bool hasOwnObjects: (_choices.object || []).some(o => o.custom)
+    readonly property var pickedOwn: _choices.object.find(o => o.kind === pickedOwnKind) || null
+    readonly property bool hasOwnObjects: _choices.object.some(o => o.custom)
 
     /// How long the delete button waits for its second click.
     readonly property int _askMs: 5000
@@ -164,7 +165,7 @@ RowLayout {
         return entries
     }
 
-    readonly property var _choices: controller.choicesJson ? JSON.parse(controller.choicesJson) : { figure: [], object: [], light: [], color: [], dash: [], fill: [], grid: [] }
+    readonly property var _choices: ChoiceData.of(controller.choicesJson)
 
     spacing: Kirigami.Units.smallSpacing
 
@@ -394,7 +395,7 @@ RowLayout {
         textRole: "text"
         valueRole: "value"
         model: [{ value: "", text: tools.texts.t("tool.newCamera") }]
-            .concat((tools._choices.cameras || []).map(c => ({ value: c.id, text: c.label })))
+            .concat(tools._choices.cameras.map(c => ({ value: c.id, text: c.label })))
         property string picked: ""
         onActivated: {
             picked = String(currentValue)
@@ -540,9 +541,9 @@ RowLayout {
                 objectName: "colorPicker"
                 visible: tools.drawing
                 Accessible.name: tools.texts.t("draw.color")
-                colors: (tools._choices.color || []).map(n => KanteStyle.labelColor(n))
-                names: (tools._choices.color || []).map(n => tools.texts.t("color." + n))
-                currentIndex: (tools._choices.color || []).indexOf(tools.drawColor)
+                colors: tools._choices.color.map(n => KanteStyle.labelColor(n))
+                names: tools._choices.color.map(n => tools.texts.t("color." + n))
+                currentIndex: tools._choices.color.indexOf(tools.drawColor)
                 onPicked: index => tools.drawColor = tools._choices.color[index]
             }
             KanteComboBox {
@@ -552,8 +553,8 @@ RowLayout {
                 Accessible.name: tools.texts.t("draw.dash")
                 textRole: "text"
                 valueRole: "value"
-                model: (tools._choices.dash || []).map(k => ({ value: k, text: tools.texts.t("dash." + k) }))
-                currentIndex: Math.max(0, (tools._choices.dash || []).indexOf(tools.drawDash))
+                model: tools._choices.dash.map(k => ({ value: k, text: tools.texts.t("dash." + k) }))
+                currentIndex: Math.max(0, tools._choices.dash.indexOf(tools.drawDash))
                 onActivated: tools.drawDash = String(currentValue)
             }
             KanteComboBox {
@@ -563,8 +564,8 @@ RowLayout {
                 Accessible.name: tools.texts.t("draw.fill")
                 textRole: "text"
                 valueRole: "value"
-                model: (tools._choices.fill || []).map(k => ({ value: k, text: tools.texts.t("fill." + k) }))
-                currentIndex: Math.max(0, (tools._choices.fill || []).indexOf(tools.drawFill))
+                model: tools._choices.fill.map(k => ({ value: k, text: tools.texts.t("fill." + k) }))
+                currentIndex: Math.max(0, tools._choices.fill.indexOf(tools.drawFill))
                 onActivated: tools.drawFill = String(currentValue)
             }
         }

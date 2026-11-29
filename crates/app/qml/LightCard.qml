@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // A lamp is selected (LH-50, LH-51), a section of the selection card (D-46): its kind, a lamp of
 // the library, direction, beam angle, power and colour temperature. Enter in a field, or the
@@ -26,14 +27,8 @@ ColumnLayout {
         const d = JSON.parse(card.controller.describe(key))
         return d.kind === "light" ? d : null
     }
-    readonly property var kinds: {
-        const choices = card.controller.choicesJson ? JSON.parse(card.controller.choicesJson) : {}
-        return choices.lightKind || []
-    }
-    readonly property var presets: {
-        const choices = card.controller.choicesJson ? JSON.parse(card.controller.choicesJson) : {}
-        return choices.light || []
-    }
+    readonly property var kinds: ChoiceData.of(card.controller.choicesJson).lightKind
+    readonly property var presets: ChoiceData.of(card.controller.choicesJson).light
 
     readonly property bool shown: info !== null
     /// The head of the card: the lamp's label, else its kind.

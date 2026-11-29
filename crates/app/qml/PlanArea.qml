@@ -5,6 +5,7 @@ import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
+import "ChoiceData.js" as ChoiceData
 
 // The floor plan: Stellprobe's display list drawn by KanteShapeCanvas (no geometry here,
 // agent.md), with a tooltip for what the pointer is over (round 2, design 4). The drawing
@@ -38,7 +39,7 @@ Item {
     signal selectToolRequested()
     /// The grid drawn and snapped to, in metres: the one `gridName` names in `choicesJson`.
     readonly property real gridStepM: {
-        const grids = controller.choicesJson ? (JSON.parse(controller.choicesJson).grid || []) : []
+        const grids = ChoiceData.of(controller.choicesJson).grid
         const grid = grids.find(g => g.id === controller.gridName)
         return grid ? grid.step_m : 1
     }

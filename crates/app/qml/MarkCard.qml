@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // A mark is selected (LH-22, LH-63), a section of the selection card (D-04): the pose of a
 // figure's mark, the pause at it, and the pace of the way that leads to it. A figure's mark
@@ -29,12 +30,12 @@ ColumnLayout {
     /// The plan's pace as the field shows it, so an unchanged field sends nothing.
     property string shownPace: ""
 
-    readonly property var choices: controller.choicesJson ? JSON.parse(controller.choicesJson) : ({})
-    readonly property var poses: choices.pose || []
-    readonly property var arrivals: choices.arrival || []
-    readonly property var departures: choices.departure || []
-    readonly property var rigs: choices.rig || []
-    readonly property var curves: choices.curve || []
+    readonly property var choices: ChoiceData.of(controller.choicesJson)
+    readonly property var poses: choices.pose
+    readonly property var arrivals: choices.arrival
+    readonly property var departures: choices.departure
+    readonly property var rigs: choices.rig
+    readonly property var curves: choices.curve
     readonly property var info: {
         // Every edit raises the picture revision; the plan may not change (a drag ends as
         // previewed), and the key alone would not tell the new values. The plan too: playing
