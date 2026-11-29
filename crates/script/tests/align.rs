@@ -491,3 +491,18 @@ fn twins_with_a_scene_inserted_before_are_not_guessed() {
         al.old
     );
 }
+
+#[test]
+fn a_number_of_another_case_is_the_same_number() {
+    let old = old_of(&three().replace("#2#", "#2a#"));
+    let new = [
+        scene(Some("1"), "SAAL", A),
+        scene(Some("2A"), "KELLER", "Omega"),
+        scene(Some("3"), "HOF", C),
+    ]
+    .concat();
+    let al = align(&old, &parse(&new));
+
+    // As with `a_rewritten_scene_with_a_reworded_heading_keeps_only_the_number`.
+    assert_eq!(al.old[1], Outcome::Ambiguous(vec![1]));
+}
