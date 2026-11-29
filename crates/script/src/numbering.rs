@@ -10,6 +10,11 @@ use crate::{numbered_head, parse_located, split_number, Element};
 pub const OMITTED_DE: &str = "ENTFÄLLT";
 pub const OMITTED_EN: &str = "OMITTED";
 
+/// Whether two scene numbers are the same: the case of a number is style ("12a" is "12A").
+pub fn same_number(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
 /// Which numbers `number_scenes` may change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NumberMode {

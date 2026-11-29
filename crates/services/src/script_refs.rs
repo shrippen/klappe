@@ -5,7 +5,8 @@
 
 use klappe_model::{same_character_name, Character, Project, Scene};
 use klappe_script::{
-    number_token, parse, parse_located, scene_spans, Element, Located, SceneSpan, FORCE_CHARACTER,
+    number_token, parse, parse_located, same_number, scene_spans, Element, Located, SceneSpan,
+    FORCE_CHARACTER,
 };
 use serde::Serialize;
 
@@ -152,14 +153,10 @@ pub(crate) fn speakers(text: &str, scene: &Scene, project: &Project) -> Vec<Stri
 
 /// Whether a scene heading of the script carries `number` (the case of a number is style).
 pub(crate) fn has_number(text: &str, number: &str) -> bool {
-    let number = number.trim().to_lowercase();
+    let number = number.trim();
+    let located = parse_located(text);
 
-    parse_located(text).iter().any(|l| match &l.element {
-        Element::SceneHeading { number: n, .. } => {
-            n.as_deref().map(str::to_lowercase).as_deref() == Some(number.as_str())
-        }
-        _ => false,
-    })
+    scene_span(&located, number).is_some()
 }
 
 /// Whether the element is a cue the character answers to: its name or an alias (DB-50).
@@ -197,8 +194,7 @@ fn scene_range(located: &[Located], number: &str) -> Option<std::ops::Range<usiz
     scene_span(located, number).map(|span| span.body)
 }
 
-/// The first scene whose heading carries exactly `number` (the case counts here, unlike in
-/// `has_number`).
+/// The first scene whose heading carries `number`.
 fn scene_span(located: &[Located], number: &str) -> Option<SceneSpan> {
     scene_spans(located).into_iter().find(|span| {
         let Some(Element::SceneHeading { number: n, .. }) = span.head.map(|h| &located[h].element)
@@ -206,7 +202,7 @@ fn scene_span(located: &[Located], number: &str) -> Option<SceneSpan> {
             return false;
         };
 
-        n.as_deref() == Some(number)
+        n.as_deref().is_some_and(|n| same_number(n, number))
     })
 }
 
