@@ -11,7 +11,7 @@ fn open() -> Session {
         .unwrap()
 }
 
-/// The lanes are numbered from 1; the lock that holds a row is its layer's, none for a light.
+/// The lanes are numbered from 1; the lock that holds a row is its layer's (a light's: the lights').
 #[test]
 fn tracks_name_their_lane_and_layer() {
     let tracks = open().tracks();
@@ -22,7 +22,7 @@ fn tracks_name_their_lane_and_layer() {
     assert_eq!(layer(TrackKind::Cut), Some("cameras"));
     assert_eq!(layer(TrackKind::Figure), Some("figures"));
     assert_eq!(layer(TrackKind::Camera), Some("cameras"));
-    assert_eq!(layer(TrackKind::Light), None);
+    assert_eq!(layer(TrackKind::Light), Some("lights"));
 }
 
 /// A grip or mark belongs to the track of its element; a wall to none.

@@ -105,7 +105,7 @@ TestCase {
             track("figure", "anna", "Anna", "red", null, "figures"),
             track("figure", "ben", "Ben", "blue", null, "figures"),
             track("camera", "a", "A", "green", null, "cameras"),
-            track("light", "l1", "L1", "orange", null, null)
+            track("light", "l1", "L1", "orange", null, "lights")
         ]
     }
     readonly property string tracksOfFour: JSON.stringify(fourTracks(""))
@@ -661,7 +661,7 @@ TestCase {
     }
 
     // Which layer's lock holds a row: the cut order and the cameras the cameras', a figure the
-    // figures'. A lamp's row is held by none (known gap).
+    // figures', a lamp's the lights'.
     function test_a_lock_holds_the_rows_of_its_layer() {
         fake.tracksJson = tracksOfFour
         fake.locksJson = JSON.stringify({ figures: true, cameras: true, lights: true })
@@ -673,7 +673,7 @@ TestCase {
         fake.tracksJson = selecting("a")
         compare(locked(), [true, true])
         fake.tracksJson = selecting("l1")
-        compare(locked(), [true, false])
+        compare(locked(), [true, true])
     }
 
     function test_a_hidden_row_is_not_dragged() {
