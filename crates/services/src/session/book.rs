@@ -4,8 +4,10 @@
 use klappe_model::{BookState, Kind, Project, Scene};
 
 use super::figures::RESOLVE_STEP as FIGURE_STEP;
+use super::outside::FIGURES_FILE;
 use super::places::RESOLVE_STEP as PLACE_STEP;
 use super::questions::Answered;
+use super::undo::AnswerDelta;
 use super::Session;
 use crate::book::{self, BookReport, Choice, ImportReport, PendingScene};
 use crate::error::ServiceError;
@@ -13,9 +15,13 @@ use crate::error::ServiceError;
 /// Undo step of `resolve_scene`.
 const RESOLVE_STEP: &str = "ResolveScene";
 
-/// Whether the undo step `name` answers a question about the book: a scene, a figure or a place name.
+/// Undo step of `settle_book`.
+const SETTLE_STEP: &str = "SettleBook";
+
+/// Whether the undo step `name` answers a question about the book: a scene, a figure or a place
+/// name, or the names taken without one.
 fn is_answer_step(name: &str) -> bool {
-    [RESOLVE_STEP, FIGURE_STEP, PLACE_STEP].contains(&name)
+    [RESOLVE_STEP, FIGURE_STEP, PLACE_STEP, SETTLE_STEP].contains(&name)
 }
 
 /// Undo step of `import_script`.
@@ -130,13 +136,13 @@ impl Session {
 
     /// Takes `text` as the screenplay and aligns the register with it in one undo step (undo
     /// restores project and text). An empty book leaves the register alone, as `reconcile` does.
-    pub(super) fn import_book(&mut self, text: &str) -> ImportReport {
+    pub(super) fn import_book(&mut self, text: &str) -> Result<ImportReport, ServiceError> {
         let book = klappe_script::parse(text);
         let scenes = book::heading_count(&book);
         if book.scenes().is_empty() {
             self.set_script_text(text);
 
-            return ImportReport::default();
+            return Ok(ImportReport::default());
         }
 
         let mut next = self.project.clone();
@@ -154,14 +160,45 @@ impl Session {
             self.commit_script(next, text, IMPORT_STEP);
             self.follow_scene(scene, shown);
         }
+        self.settle_book()?;
         let report = self.book_report();
 
-        ImportReport {
+        Ok(ImportReport {
             scenes,
             created,
             pending: report.pending,
             not_in_book: report.not_in_book,
             styles_lost: 0,
+        })
+    }
+
+    /// Takes the new names of the book that cannot be mixed up with another as characters and
+    /// scripted locations, without a question (DATENMODELL principle 6): the answers of
+    /// `resolve_figure` and `resolve_place`, in one undo step. Run at import, save and when a
+    /// book changed outside is taken, never while typing: `LUD` is no character.
+    pub(super) fn settle_book(&mut self) -> Result<(), ServiceError> {
+        let figures = self.make_clear_figures()?;
+        let places = self.make_clear_places()?;
+        if figures.is_none() && places.is_empty() {
+            return Ok(());
+        }
+
+        let (scene, shown) = self.ids_on_view();
+        let mut next = self.project.clone();
+        let mut deltas: Vec<AnswerDelta> = places.into_iter().map(AnswerDelta::Place).collect();
+        let mut before = None;
+        if let Some(made) = figures {
+            next = made.project;
+            deltas.extend(made.deltas.into_iter().map(AnswerDelta::Figure));
+            before = Some(made.before);
+        }
+
+        self.commit_answer(next, SETTLE_STEP, AnswerDelta::Many(deltas));
+        self.follow_scene(scene, shown);
+        self.refresh_figures();
+        match before {
+            Some(before) => self.rebase(FIGURES_FILE, before),
+            None => Ok(()),
         }
     }
 

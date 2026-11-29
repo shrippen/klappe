@@ -1133,6 +1133,7 @@
  "step.ResolveScene": "Szene dem Buch zuordnen",
  "step.ResolveFigure": "Namen einer Figur zuordnen",
  "step.ResolvePlace": "Namen eines Spielorts zuordnen",
+ "step.SettleBook": "Neue Namen aus dem Buch übernehmen",
  "step.EditPlace": "Spielort ändern",
  "step.RemovePlace": "Spielort löschen",
  "step.RemoveScene": "Szene löschen",

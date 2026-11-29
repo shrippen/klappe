@@ -24,6 +24,36 @@ pub fn same_place_name(a: &str, b: &str) -> bool {
     fold(a) == fold(b)
 }
 
+/// Whether one name occurs inside the other as a run of whole words: `LUDWIG` in `LUDWIG IV.`,
+/// `SAAL` in `VOR DEM SAAL`; not `GAST 1` in `GAST 2`. Case, white space and punctuation do not
+/// count (`MARIE-LUISE`, `MARIE LUISE`, `DR. MÜLLER`, `WARTBURG/SAAL`), so two names that differ
+/// only in them are similar too. The caller leaves out the name that is the same name
+/// (`same_place_name`, `same_character_name`). A new name that is similar to another may be a
+/// variant of it, so the book asks (DATENMODELL principle 6).
+pub fn similar_names(a: &str, b: &str) -> bool {
+    let (a, b) = (words(a), words(b));
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+
+    let (short, long) = match a.len() <= b.len() {
+        true => (a, b),
+        false => (b, a),
+    };
+
+    long.windows(short.len()).any(|run| run == short)
+}
+
+/// The words of a name in capitals: everything that is no letter or digit separates them.
+fn words(name: &str) -> Vec<String> {
+    let spaced: String = capitals(name)
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect();
+
+    spaced.split_whitespace().map(str::to_owned).collect()
+}
+
 fn fold(name: &str) -> String {
     let words: Vec<&str> = name.split_whitespace().collect();
 
@@ -45,6 +75,27 @@ impl Place {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_inside_another_as_whole_words_is_similar() {
+        assert!(similar_names("Ludwig", "LUDWIG IV."));
+        assert!(similar_names("VOR DEM SITZUNGSRAUM", "sitzungsraum"));
+        assert!(similar_names("WEG ZUR WARTBURG", "WEG ZUR WARTBURG 2"));
+        assert!(!similar_names("GAST 1", "GAST 2"));
+        assert!(!similar_names("WARTBURG UND UMGEBUNG", "WEG ZUR WARTBURG"));
+        assert!(!similar_names("SAAL", "SAALHOF"));
+    }
+
+    #[test]
+    fn space_and_punctuation_do_not_tell_names_apart() {
+        assert!(similar_names("ANNA  MARIA", "ANNA MARIA"));
+        assert!(similar_names("ANNA\u{a0}MARIA", "ANNA MARIA"));
+        assert!(similar_names("LUDWIG IV", "LUDWIG IV."));
+        assert!(similar_names("MARIE-LUISE", "MARIE LUISE"));
+        assert!(similar_names("DR. MÜLLER", "DR MÜLLER"));
+        assert!(similar_names("WARTBURG/SAAL", "SAAL"));
+        assert!(!similar_names("...", "SAAL"), "no word, nothing to compare");
+    }
 
     #[test]
     fn both_sharp_s_agree_with_ss() {

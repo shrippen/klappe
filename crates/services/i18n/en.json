@@ -1133,6 +1133,7 @@
  "step.ResolveScene": "Match scene with the script",
  "step.ResolveFigure": "Match name with a character",
  "step.ResolvePlace": "Match name with a scripted location",
+ "step.SettleBook": "Take new names from the book",
  "step.EditPlace": "Edit scripted location",
  "step.RemovePlace": "Delete scripted location",
  "step.RemoveScene": "Delete scene",

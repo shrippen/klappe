@@ -10,10 +10,15 @@ use super::*;
 
 const BOOK: &str = "INT. SÄNGERSAAL – TAG #12#\n\nElisabeth tritt an den Tisch.\n\n";
 
-/// The example project without its scripted locations, so the headings of `book` ask.
+/// The example project with one scripted location the headings of `book` do not name, so they
+/// ask: with none unused, a save would take their names without a question.
 fn bare(book: &str) -> Scratch {
     let scratch = Scratch::new(book);
-    let _ = fs::remove_file(scratch.dir.join("orte.toml"));
+    fs::write(
+        scratch.dir.join("orte.toml"),
+        "[[ort]]\nid = \"kkkkkkkk\"\nname = \"KELLER\"\n",
+    )
+    .unwrap_or_else(|e| unreachable!("{e}"));
 
     scratch
 }

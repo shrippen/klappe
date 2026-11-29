@@ -113,6 +113,9 @@ impl Session {
 
         let changed = self.take_outside(&scan)?;
         self.conflicts.clone_from(&both);
+        if changed {
+            self.settle_book()?;
+        }
 
         // A file written differently (another program's formatting) that reads the same is no
         // change to tell about.
@@ -157,7 +160,9 @@ impl Session {
     /// Writes the project back to its folder and removes the backup: only the files that
     /// differ from what is on disk. A file changed outside and in the session is `Conflict`
     /// with `Ask` and written over with `Overwrite`; one changed outside only was taken over
-    /// first. An unanswered backup (`Found`, `Unreadable`) stays: the user decides on it.
+    /// first. Names of the book that cannot be mixed up become characters and scripted
+    /// locations first (`settle_book`), which writes `figuren.toml` and `orte.toml` at once.
+    /// An unanswered backup (`Found`, `Unreadable`) stays: the user decides on it.
     pub fn save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
         match (self.check(), on) {
             (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => {
@@ -174,6 +179,7 @@ impl Session {
         self.number_script();
         // So the register holds the book as saved: the next outside change aligns against it.
         self.reconcile();
+        self.settle_book()?;
         let now = self.encode()?;
         klappe_store::write_changes(&self.dir, &changes(&self.disk, &now))?;
         self.disk.clone_from(&now);

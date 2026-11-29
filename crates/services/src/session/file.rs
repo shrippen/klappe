@@ -170,8 +170,9 @@ impl Session {
     }
 
     /// Numbers the scenes (DB-33), aligns the register with the book, then writes the screenplay and the register file
-    /// `szenen.toml`, not the scene files with the plans; every other file of the folder stays
-    /// as it is on disk. The backup then no longer holds the screenplay as unsaved work: it
+    /// `szenen.toml`, not the scene files with the plans; names the book brings without a
+    /// mix-up are added to `figuren.toml` and `orte.toml` (`settle_book`); every other file of
+    /// the folder stays as it is on disk. The backup then no longer holds the screenplay as unsaved work: it
     /// is removed if only the screenplay was unsaved, else rewritten with the saved screenplay.
     /// An unanswered backup (`Found`, `Unreadable`) stays for the user to decide.
     /// A screenplay or register changed outside and in the session is `Conflict` with `Ask`,
@@ -183,6 +184,7 @@ impl Session {
 
         self.number_script();
         self.reconcile();
+        self.settle_book()?;
         let text = self.script_text.as_deref().unwrap_or_default();
         klappe_store::save_script(&self.dir, text)?;
         klappe_store::save_register(&self.dir, &self.project.scenes)?;
@@ -259,13 +261,13 @@ impl Session {
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case(FDX_EXTENSION));
         if !is_fdx {
-            return Ok(self.import_book(&text));
+            return self.import_book(&text);
         }
 
         // The book is kept as Fountain, whatever it was read from.
         let (script, loss) =
             klappe_script::read_fdx(&text).map_err(|e| ServiceError::BadFdx(e.to_string()))?;
-        let mut report = self.import_book(&klappe_script::write(&script));
+        let mut report = self.import_book(&klappe_script::write(&script))?;
         report.styles_lost = loss.styles;
 
         Ok(report)

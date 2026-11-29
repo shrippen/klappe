@@ -311,10 +311,12 @@ fn a_restored_backup_leaves_the_places_to_the_disk() {
 
     let mut s = Session::open(&dir).unwrap();
     s.restore_backup().unwrap();
-    s.save(klappe_services::OnOutside::Overwrite).unwrap();
 
     assert!(s.places().is_empty());
     assert_eq!(orte(&dir), "");
+    // A save then settles the clear names of the book, from the disk's places.
+    s.save(klappe_services::OnOutside::Overwrite).unwrap();
+    assert_eq!(s.places().len(), 2);
 }
 
 /// Audit 17, finding 1: the session words the questions, so window and terminal show the same.
@@ -386,7 +388,11 @@ fn the_places_of_an_older_backup_are_ignored() {
     assert!(s.places().is_empty());
     assert_eq!(names(&s).len(), 2, "HOF is still asked about");
     s.save(klappe_services::OnOutside::Overwrite).unwrap();
-    assert!(!dir.join("orte.toml").exists());
+    assert_eq!(
+        place_names(&dir),
+        ["SÄNGERSAAL", "HOF"],
+        "none from the backup"
+    );
 }
 
 const TWO: &str = "INT. SÄNGERSAAL - TAG #1#\n\nA.\n\nINT. HOF - NACHT #2#\n\nB.\n\n";

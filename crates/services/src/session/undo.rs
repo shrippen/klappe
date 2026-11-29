@@ -27,6 +27,8 @@ pub(super) fn next_edit() -> u64 {
 pub(super) enum AnswerDelta {
     Figure(FigureDelta),
     Place(PlaceDelta),
+    /// The entries of one batch of answers (`settle_book`): one undo step.
+    Many(Vec<AnswerDelta>),
 }
 
 /// A state an undo goes back to: the project, and the screenplay text when the step changed
@@ -254,18 +256,25 @@ impl Session {
         // next try (`run` leaves an entry already (not) there as it is).
         // Taken first: a take-over by `before` clears the history and with it the step.
         let step = self.disk_step.clone();
-        match step {
-            Some((AnswerDelta::Figure(delta), way)) => {
-                let before = self.before(FIGURES_FILE)?;
-                self.save_figure_delta(&delta, way)?;
-                self.rebase(FIGURES_FILE, before)?;
-            }
-            Some((AnswerDelta::Place(delta), way)) => self.save_place_delta(&delta, way)?,
-            None => {}
+        if let Some((delta, way)) = step {
+            self.write_answer(&delta, way)?;
         }
         self.disk_step = None;
 
         self.adopt_figures()
+    }
+
+    /// Writes the entry of `delta` (each of a batch) to its file, in `way`.
+    fn write_answer(&mut self, delta: &AnswerDelta, way: Way) -> Result<(), ServiceError> {
+        match delta {
+            AnswerDelta::Figure(delta) => {
+                let before = self.before(FIGURES_FILE)?;
+                self.save_figure_delta(delta, way)?;
+                self.rebase(FIGURES_FILE, before)
+            }
+            AnswerDelta::Place(delta) => self.save_place_delta(delta, way),
+            AnswerDelta::Many(deltas) => deltas.iter().try_for_each(|d| self.write_answer(d, way)),
+        }
     }
 
     /// Changes the project as it is and as every undo and redo step holds it, without a step of

@@ -292,9 +292,10 @@ fn free_character_name(
 
 /// Two characters of one name or alias (compared as cues are) would merge their cues; `own` is
 /// the character being renamed, which may keep its name.
-/// Refused: a name another character answers to, or one marked as no character (DB-50).
+/// Refused: a name another character answers to. One marked as no character is taken out of
+/// the marks by the caller: the explicit edit wins (DB-50).
 fn check_free_name(project: &Project, name: &str, own: Option<&str>) -> Result<(), ServiceError> {
-    if !names::is_taken(project, name, own) {
+    if !names::is_called_by_other(project, name, own.unwrap_or_default()) {
         return Ok(());
     }
 
@@ -317,6 +318,7 @@ fn add_character(
     check_figure_size(size_m)?;
     check_free_name(project, &name, None)?;
 
+    names::forget_not_figure(project, &name);
     let base = slug(&name, CHARACTER_ID_FALLBACK);
     let id = unique_id(&base, project.characters.iter().map(|c| c.id.as_str()));
     project.characters.push(Character {
@@ -368,6 +370,7 @@ fn edit_character(
 
     check_free_name(project, &name, Some(id))?;
 
+    names::forget_not_figure(project, &name);
     let Some(character) = project.characters.iter_mut().find(|c| c.id == id) else {
         return Err(ServiceError::NoCharacter(id.to_owned()));
     };
