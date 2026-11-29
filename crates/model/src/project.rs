@@ -13,6 +13,7 @@ use crate::shot::Numbering;
 use crate::site::{Site, SunTime};
 use crate::team::Team;
 use crate::template::Template;
+use crate::vfx::VfxPoint;
 
 /// One film: everything every module works on.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +43,9 @@ pub struct Project {
     pub numbering: Numbering,
     /// How the screenplay is paged and printed (DB-30, DB-31).
     pub script: ScriptSetup,
+    /// The project's own VFX checklist (LH-125); `None` is the standard list, which is not
+    /// copied into the project until the project changes it.
+    pub vfx: Option<Vec<VfxPoint>>,
 }
 
 impl Project {
@@ -61,6 +65,7 @@ impl Project {
             paper: PaperSetup::default(),
             numbering: Numbering::default(),
             script: ScriptSetup::default(),
+            vfx: None,
         }
     }
 

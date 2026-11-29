@@ -81,6 +81,15 @@ pub enum ServiceError {
     /// A character cannot go while a plan uses it.
     #[error("character {id} appears in {plans} plan(s)")]
     CharacterInUse { id: String, plans: usize },
+    /// No point of that id in the VFX checklist (LH-125).
+    #[error("no VFX point {0}")]
+    NoVfxPoint(String),
+    /// A point cannot go while shots need it.
+    #[error("VFX point {id} is needed by {shots} shot(s)")]
+    VfxPointInUse { id: String, shots: usize },
+    /// Only a point the shot needs can be done.
+    #[error("VFX point {0} is not needed by the shot")]
+    VfxNotNeeded(String),
     /// A scene keeps at least one plan.
     #[error("{0} is the scene's last plan")]
     LastPlan(String),

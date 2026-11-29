@@ -95,6 +95,7 @@ fn shot(
         short_name: String::new(),
         image: None,
         version_of: None,
+        vfx: Default::default(),
     }
 }
 

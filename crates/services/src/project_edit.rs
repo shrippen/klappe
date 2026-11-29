@@ -18,6 +18,7 @@ mod names;
 mod plans;
 mod team;
 pub(crate) mod templates;
+mod vfx;
 mod views;
 
 pub use breakdown::{BreakdownEdit, MarkTarget};
@@ -30,6 +31,7 @@ pub use plans::{PlanShift, ShotsGo};
 pub(crate) use team::store_numbers;
 pub use team::TeamEdit;
 pub use templates::TemplateEdit;
+pub(crate) use vfx::{add_point, remove_point, rename_point};
 pub(crate) use views::{remove_view, save_view};
 
 /// What the project view does. Ids are made from the name when something is added and never

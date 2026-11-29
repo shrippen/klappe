@@ -49,6 +49,7 @@ mod timeline;
 mod undo;
 mod uses;
 mod versions;
+mod vfx;
 mod video;
 mod views;
 

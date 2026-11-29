@@ -1,0 +1,31 @@
+# The built-in VFX checklist (LH-125). The names are in the catalogue (`vfx.<id>`); a project
+# that changes the list keeps its own in `projekt.toml`.
+[[vfx]]
+id = "clean-plate"
+
+[[vfx]]
+id = "tracking-markers"
+
+[[vfx]]
+id = "screen"
+
+[[vfx]]
+id = "hdri"
+
+[[vfx]]
+id = "balls"
+
+[[vfx]]
+id = "color-chart"
+
+[[vfx]]
+id = "lens-data"
+
+[[vfx]]
+id = "survey"
+
+[[vfx]]
+id = "witness"
+
+[[vfx]]
+id = "rig-removal"

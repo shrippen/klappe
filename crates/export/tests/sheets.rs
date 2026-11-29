@@ -83,6 +83,7 @@ fn plan(shots: usize) -> FloorPlan {
             short_name: String::new(),
             image: None,
             version_of: None,
+            vfx: Default::default(),
         })
         .collect();
 

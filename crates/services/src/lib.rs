@@ -46,6 +46,7 @@ mod start;
 mod sun_input;
 mod templates;
 mod versions;
+mod vfx;
 mod views;
 
 pub use book::{BookReport, Candidate, Choice, ImportReport, PendingScene};
@@ -84,6 +85,7 @@ pub use session::{
 pub use start::{project_card, CardState, ProjectCard};
 pub use sun_input::{read_site, read_sun_time};
 pub use versions::{color_text, scene_heading_text, scene_status_text};
+pub use vfx::{vfx_name, Ticked};
 pub use views::{
     AxisChoice, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow, Elsewhere, Hint,
     LibraryEntry, LinkKind, LocationRow, LookElement, LookRow, Marker, NotShot, Overview,
@@ -105,7 +107,7 @@ pub use klappe_model::{
     FigureColor, Fill, FloorPlan, Hinge, LensSet, LightKind, LightPreset, Movement, Numbering,
     ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, Point, Pose, Rig, SceneNumbering,
     ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor, ShotSize, Site, SunTime,
-    MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
+    VfxPoint, MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,

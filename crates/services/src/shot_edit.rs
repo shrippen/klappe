@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use klappe_model::{
-    Angle, FloorPlan, LinkTarget, Movement, Numbering, Project, Shot, ShotSize, VersionOf,
+    Angle, FloorPlan, LinkTarget, Movement, Numbering, Project, Shot, ShotSize, VersionOf, Vfx,
 };
 use klappe_stellprobe::is_setup_model;
 
@@ -211,6 +211,7 @@ pub(crate) fn add(
             setup_of: None,
             image: None,
             version_of: None,
+            vfx: Vfx::default(),
         },
     );
     id
