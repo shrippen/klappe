@@ -53,10 +53,7 @@ pub(crate) fn script_pdf(
 
     match written {
         Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("klappe-cli: {message}");
-            ExitCode::FAILURE
-        }
+        Err(message) => refuse(message),
     }
 }
 

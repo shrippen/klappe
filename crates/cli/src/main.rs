@@ -410,10 +410,7 @@ fn export(job: &ExportJob) -> ExitCode {
 
     match write_export(job) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("klappe-cli: {message}");
-            ExitCode::FAILURE
-        }
+        Err(message) => refuse(message),
     }
 }
 
