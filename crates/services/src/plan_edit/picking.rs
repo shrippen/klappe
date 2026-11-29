@@ -28,7 +28,7 @@ pub(crate) fn pick(items: &[Item], at: Point, locked: impl Fn(&Item) -> bool) ->
         .rev()
         // A caption that belongs to nothing (a height, a free form's name) does not hide
         // the body under it.
-        .filter(|item| grabbable(item.role) && !is_grip(item.role) && !locked(item))
+        .filter(|item| !item.role.view_only() && !is_grip(item.role) && !locked(item))
         .filter(|item| item.source.is_some())
         .find(|item| hit(item, at, PICK_RADIUS_M))
         .and_then(|item| item.source.clone())
@@ -111,7 +111,7 @@ pub(crate) fn pick_in(
 ) -> Vec<Source> {
     let mut found: Vec<(Source, bool)> = Vec::new();
 
-    for item in items.iter().filter(|i| grabbable(i.role) && !locked(i)) {
+    for item in items.iter().filter(|i| !i.role.view_only() && !locked(i)) {
         let Some(source) = &item.source else {
             continue;
         };
@@ -141,7 +141,7 @@ pub(crate) fn pick_lasso(
 ) -> Vec<Source> {
     let mut points: Vec<(Source, Option<Point>, bool)> = Vec::new();
 
-    for item in items.iter().filter(|i| grabbable(i.role) && !locked(i)) {
+    for item in items.iter().filter(|i| !i.role.view_only() && !locked(i)) {
         let Some(source) = &item.source else {
             continue;
         };
@@ -162,24 +162,4 @@ pub(crate) fn pick_lasso(
         .filter(|(_, at, _)| at.is_some_and(|at| in_lasso(lasso, at)))
         .map(|(source, _, _)| source)
         .collect()
-}
-
-/// What a click means to take: not the view cone, the axis or a path, which only show.
-fn grabbable(role: Role) -> bool {
-    !matches!(
-        role,
-        Role::Background
-            | Role::Sketch
-            | Role::ShotTag
-            | Role::WallLength { .. }
-            | Role::CameraMark
-            | Role::Frustum
-            | Role::Axis
-            | Role::CameraPath { .. }
-            | Role::FigurePath(_)
-            | Role::LightBeam
-            | Role::SunPatch
-            | Role::SunRay
-            | Role::North
-    )
 }

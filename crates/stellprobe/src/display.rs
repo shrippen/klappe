@@ -16,6 +16,7 @@ mod handles;
 mod images;
 mod lengths;
 mod objects;
+mod role;
 
 use cameras::camera_items;
 pub(crate) use detail::cone;
