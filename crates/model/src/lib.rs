@@ -37,6 +37,7 @@ mod geometry;
 mod library;
 mod light_preset;
 mod limits;
+mod mark_check;
 mod object_track;
 mod paper;
 mod place;
@@ -70,6 +71,7 @@ pub use limits::{
     leg_rig, MAX_ASPECT, MAX_CAMERA_HEIGHT_M, MAX_CAMERA_LENS_MM, MAX_DRONE_HEIGHT_M,
     MAX_SENSOR_WIDTH_MM, MAX_SET_M, MAX_TILT_DEG, MIN_CAMERA_LENS_MM,
 };
+pub use mark_check::{is_camera_mark, is_camera_mark_no_height, is_figure_mark, is_place};
 pub use object_track::{ObjectMark, ObjectTrack};
 pub use paper::{Orientation, Paper, PaperSetup};
 pub use place::{same_place_name, similar_names, Place};

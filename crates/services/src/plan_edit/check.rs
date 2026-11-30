@@ -1,8 +1,8 @@
 //! Checks of the values an edit brings before it applies: heights, tilts, holds, sizes, points.
 
 use klappe_model::{
-    is_camera_height_m, is_floor_offset_m, is_hold_s, is_object_height_m, is_object_size_m,
-    is_opening_width_m, is_tilt_deg, DrawingShape, Point, Rig,
+    is_floor_offset_m, is_hold_s, is_object_height_m, is_object_size_m, is_opening_width_m,
+    is_tilt_deg, DrawingShape, Point,
 };
 
 use super::PlanEdit;
@@ -55,9 +55,7 @@ pub(super) fn check(edit: &PlanEdit) -> Result<(), ServiceError> {
         | PlanEdit::SetLens { .. }
         | PlanEdit::SetAspect { .. } => camera_edit::check(edit),
         PlanEdit::SetHold { hold_s, .. } => check_hold(*hold_s),
-        PlanEdit::SetCameraAim {
-            height_m, tilt_deg, ..
-        } => check_camera_aim(*height_m, *tilt_deg),
+        PlanEdit::SetCameraAim { tilt_deg, .. } => check_camera_aim(*tilt_deg),
         PlanEdit::SetMarkLens { lens_mm, .. } => lens_mm.map_or(Ok(()), camera_edit::check_lens),
         PlanEdit::SetWallHeight { .. }
         | PlanEdit::SetOpeningHead { .. }
@@ -122,15 +120,8 @@ fn check_hold(hold_s: f64) -> Result<(), ServiceError> {
     })
 }
 
-/// A lens height from the floor up to a drone's (which rig is for `check_rig_heights`), and a
-/// tilt within straight down and up.
-fn check_camera_aim(height_m: f64, tilt_deg: f64) -> Result<(), ServiceError> {
-    if !is_camera_height_m(height_m, Rig::Drone) {
-        return Err(ServiceError::BadValue {
-            field: Field::Height,
-            value: height_m.to_string(),
-        });
-    }
+/// A tilt within straight down and up; the height is for `check_rig_heights`, which knows the rig.
+fn check_camera_aim(tilt_deg: f64) -> Result<(), ServiceError> {
     if !is_tilt_deg(tilt_deg) {
         return Err(ServiceError::BadValue {
             field: Field::Tilt,

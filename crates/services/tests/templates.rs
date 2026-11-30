@@ -391,8 +391,8 @@ fn nothing_to_file_and_no_name_are_refused() {
     assert!(s.project().templates.is_empty());
 }
 
-/// Rounding to the centimetre must not turn a far place into `inf`: such a plan is not filed,
-/// and the project stays saveable.
+/// A far place is refused by the edit (audit 22, finding 3), so no plan beyond the set can be
+/// filed, and the project stays saveable.
 #[test]
 fn a_plan_beyond_the_set_is_not_filed() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("services-templates-far");
@@ -400,31 +400,25 @@ fn a_plan_beyond_the_set_is_not_filed() {
     copy_dir(&example(), &dir);
 
     let mut s = Session::open(&dir).unwrap();
-    s.edit_plan(PlanEdit::Move {
-        source: Source::Mark {
-            character: "burgvogt".into(),
-            index: 1,
-        },
-        to: p(1e307, 0.0),
-    })
-    .unwrap();
-    s.edit_plan(PlanEdit::Move {
-        source: Source::Mark {
-            character: "burgvogt".into(),
-            index: 0,
-        },
-        to: p(-1e307, 0.0),
-    })
-    .unwrap();
+    for (index, x_m) in [(1, 1e307), (0, -1e307)] {
+        let far = s.edit_plan(PlanEdit::Move {
+            source: Source::Mark {
+                character: "burgvogt".into(),
+                index,
+            },
+            to: p(x_m, 0.0),
+        });
 
-    assert!(matches!(
-        s.save_template("Wieder"),
-        Err(ServiceError::BadValue {
-            field: Field::Point,
-            ..
-        })
-    ));
-    assert!(s.project().templates.is_empty());
+        assert!(matches!(
+            far,
+            Err(ServiceError::BadValue {
+                field: Field::Point,
+                ..
+            })
+        ));
+    }
+
+    s.save_template("Wieder").unwrap();
     s.save(klappe_services::OnOutside::Overwrite).unwrap();
 }
 
