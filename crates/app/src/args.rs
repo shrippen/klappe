@@ -5,6 +5,9 @@ use std::path::PathBuf;
 pub const USAGE: &str = "\
 klappe [--open FOLDER] [--language de|en] [--time SECONDS] [--shot ID]
        [--screenshot PNG] [--screenshot-after MS]
+klappe mcp
+
+  mcp                   serve an assistant (MCP on stdin and stdout) through the open window
 
   --open FOLDER         project folder (*.klappe) to open
   --language de|en      language of the app (default: from the system)
@@ -42,6 +45,8 @@ pub struct AppArgs {
     pub screenshot: Option<PathBuf>,
     pub screenshot_after_ms: i32,
     pub help: bool,
+    /// `klappe mcp`: the assistant's pipe to the open window, no window of its own (D-65).
+    pub mcp: bool,
     /// The first argument nobody understood.
     pub unknown: Option<String>,
 }
@@ -61,6 +66,7 @@ impl AppArgs {
         while let Some(arg) = args.next() {
             match arg.as_str() {
                 "--help" | "-h" => out.help = true,
+                "mcp" => out.mcp = true,
                 "--open" => out.open = args.next().map(PathBuf::from),
                 "--language" => out.language = args.next(),
                 "--time" => out.time_s = args.next().and_then(|t| t.parse().ok()).unwrap_or(0.0),
@@ -106,6 +112,12 @@ mod tests {
         assert_eq!(a.language.as_deref(), Some("en"));
         assert_eq!(a.time_s, 9.5);
         assert_eq!(a.screenshot_after_ms, SCREENSHOT_AFTER_MS);
+    }
+
+    #[test]
+    fn mcp_starts_the_pipe() {
+        assert!(parse(&["mcp"]).mcp);
+        assert!(!parse(&[]).mcp);
     }
 
     #[test]

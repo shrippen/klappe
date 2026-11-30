@@ -20,6 +20,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
 | `tui/` | The terminal program for writing the screenplay, beside the window's editor. |
 | `cli/` | The command line: exports and checks without a window. |
+| `mcp/` | The assistant's tools (MCP, D-65): the protocol, the tool list and each tool's answer on the session the window shows; the socket the window listens on, and the pipe `klappe mcp` that an assistant starts. |
 | `services/` | The project session, the one door for every surface: open, select, edit, undo, play, save, export. Hands out data ready to show and holds all texts (`i18n/`). |
 | `stellprobe/` | Stellprobe's calculations, without files or window: who stands where at a time, what a camera sees, the axis, the display list (what a plan shows, in metres, colours as roles), and the set as bodies (`scene`) with the picture a view of them gives (`picture`, through `raster/`). |
 | `raster/` | Fills triangles on the screen into a frame with depth: role, shade, source and edges per pixel, no colours; knows nothing of sets; depends on nothing. |
@@ -43,9 +44,9 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 ## Layers
 
 ```
- app/ (QML, cxx-qt)      tui/ (ratatui)      cli/
-    └───────────────────────┬─────────────────┘
-                            ▼
+ app/ (QML, cxx-qt) ──► mcp/      tui/ (ratatui)      cli/
+    └───────────────────────┴──────────┬─────────────────┘
+                                       ▼
  services/    project session                    demo/  tool beside services/;
                             ▼                           uses model/, script/, store/
  stellprobe/ ◄─ export/     script/     store/
@@ -57,8 +58,13 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 - A block depends only on the layer directly below it; the dependencies are the ones in
   its `Cargo.toml`. Nothing depends upwards.
 - Exception: `services/` also depends on `model/`, whose types it passes on.
-- Surfaces (`app/`, `tui/`, `cli/`) depend on `services/` only: never on files, export,
-  `stellprobe/` or `model/` directly. What they need, `services/` re-exports.
+- Surfaces (`app/`, `tui/`, `cli/`) depend on `services/` only (`app/` also on `mcp/`, below):
+  never on files, export, `stellprobe/` or `model/` directly. What they need, `services/`
+  re-exports.
+- `mcp/` is a surface without a window of its own: it depends on `services/` only, and only
+  `app/` uses it. The window owns the session, so it serves the tools: a thread per
+  connection hands each call to the Qt thread (`bridge/assistant.rs`), which answers it with
+  `mcp/` on the session. `klappe mcp` touches no project; it only pipes calls to the window.
 - `raster/` stands beside `imagehead/`: it depends on nothing, and only `stellprobe/` uses
   it. It gets triangles in pixels and returns a frame; projection and the scene stay in
   `stellprobe/`, colouring in the surfaces.
@@ -93,6 +99,7 @@ A change that needs more places than listed is a finding for the audit.
 
 | Change | Touch |
 |---|---|
+| New tool for the assistant (MCP) | `mcp/` `tools.rs` (its entry) and the module of its kind (`read.rs`); what it needs from the project comes from `services/` |
 | Change to how the register follows the book (alignment, order, new entries, open questions, the answer) | `script/` `align` only for the text search itself; `services/` `book.rs` (the plan: what becomes of each entry, how it is written into the register) and `session/book.rs` (when it runs: open, save, undo, and after an edit only when `register_moved`, whose `aligned` names every field of an entry, so a new field asks whether the alignment reads it; `resolve_scene`); `session/questions.rs` the open questions of all three kinds worded in the surface's language, scenes first (`book_questions`: title, question, answer lines), and the answer by position (`answer_question`, which says whether the answer made an undo step, `Answered`); `app/` and `tui/` the status line (`book_report_text`) and the question dialogs (`BookDialog.qml`, `tui/src/app/book.rs`), which only show the lines and hand back the position; the `tui/` also decides which of its two undo histories Ctrl+Z takes back first, the editor's or an answer of the session (`tui/src/app/book.rs` `undo`, `redo`; it asks `Session::undo_is_answer` and `redo_is_answer`); `FORMAT.md` if something stored changes; texts. The same for the cues of the book that no character answers to: `services/` `figures.rs` (which are open, what each answer makes of the project), `session/figures.rs` (`figure_answers`, `answer_figure`; the answer is written to `figuren.toml` at once, from the file on disk, and is one undo step; undo and redo of it, `save_answer` for the `tui/` and `save_answer_step` for the window (both in `session/undo.rs`, which hands the entry to `save_figure_delta` here or `save_place_delta` in `session/places.rs`), change only its entry: `figure_file.rs`, with `answer_way.rs` (`Way`: apply or take back, shared with `place_file.rs`); a save in the window first adopts what answers added to the file, `adopt_figures`, into the project and every undo step, where no name collides, then writes the file whole), `store/` `characters.rs` (`figuren.toml`), the aliases in `model/` `Character`, the cue matching in `script_refs.rs` `calls`. The same for the place names of the scene headings that no scripted location (`model/` `Place`, `orte.toml` in `store/` `places.rs`) is called by: `services/` `places.rs` (which are open, what each answer makes of the places) and `session/places.rs` (`place_answers`, `answer_place`; the answer is written to `orte.toml` at once, from the file on disk, and is one undo step carrying only its entry, `place_file.rs`; every write of `orte.toml` (answer, list edit, undo, redo) goes through `rewrite_places`; undo and redo of it go through `save_answer_step` like a figure answer, the places stay outside `Project`), `script/` `heading_place` (the place name of a heading); both dialogs show the figure questions after the scene questions and the place questions last, as `book_questions` lists them. |
 | New kind of element on the plan | `model/` (data) and `FORMAT.md`; `store/` its check on load (a `check_*` in `lib.rs`, refused values do not load); `stellprobe/` display list (role, source, shape, hit test) and its look (`look.rs`); `services/` plan edits (add, move, remove, copy in `plan_edit/group.rs`, check; the copy of an element that is a project character too goes through `project_edit/copy.rs`) and its layer; `app/` its key and kind (`plan/key.rs`), tool (`tools.rs`, `selection.rs` for what keys and drags do to the selection, `PlanTools.qml`) and the translation of the look to Kante (`plan.rs`); its tooltip (`Hint` and a `*_hint` in `services/` views, `bridge/hints.rs`, `tipLines` in `PlanArea.qml`); `export/` translation of the look to print (`style.rs`); texts. |
 | New grip on an element (drag a size, a point, an end) | `stellprobe/` `display/handles.rs` (where it sits; `Role::Handle` is the look of every grip) and its `Source` variant with the element it belongs to in `Source::owner` (`display.rs`: layer and selection read it); `services/` what dragging it changes (`plan_edit/target.rs`, `moving.rs`), `remove.rs` only if Delete does something; `plan_edit/picking.rs` `owner_of` only if the grip must catch inside its element too (it follows `Source::owner`; door and lamp grips are its two named exceptions); `app/` its key and kind (`plan/key.rs`), its tooltip: the text key in `grip_tip` (`plan/key.rs`, the bridge sends it as `kind: "grip"`, `PlanArea.qml` only shows it) and its `ElementKind` arm in `bridge/hints.rs` (a grip goes to `grip_hint`), and, where a click should select the grip itself, `Source::selected_itself` (`display.rs`; `selection.rs` and `bridge/view.rs` read it; the same grips are what a box or lasso over the selected element takes, `plan_edit/picking.rs` `point_grips`). Not in `export/`: grips are never printed. |

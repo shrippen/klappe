@@ -13,6 +13,7 @@ publish = false
 klappe-model = { path = "crates/model" }
 klappe-stellprobe = { path = "crates/stellprobe" }
 klappe-services = { path = "crates/services" }
+klappe-mcp = { path = "crates/mcp" }
 klappe-export = { path = "crates/export" }
 klappe-imagehead = { path = "crates/imagehead" }
 klappe-script = { path = "crates/script" }

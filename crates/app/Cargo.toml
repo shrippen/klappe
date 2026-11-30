@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 klappe-services.workspace = true
+klappe-mcp.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Qt bridge (MIT/Apache-2.0); Qt itself is linked dynamically (LGPL).

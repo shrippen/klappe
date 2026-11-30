@@ -1,0 +1,15 @@
+[package]
+name = "klappe-mcp"
+description = "Klappe for an assistant: the Model Context Protocol, served by the open window."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+klappe-services.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

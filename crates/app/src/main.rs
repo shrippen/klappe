@@ -50,6 +50,14 @@ fn main() {
         eprint!("klappe: unknown option {option}\n\n{}", args::USAGE);
         std::process::exit(EXIT_USAGE);
     }
+    if options.mcp {
+        let socket = klappe_mcp::socket_path();
+        if let Err(e) = klappe_mcp::run_pipe(socket.as_deref()) {
+            eprintln!("klappe mcp: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
 
     // Before Qt starts, which reads it once; a value the caller set stays.
     if std::env::var_os(GC_LIMIT_VAR).is_none() {
