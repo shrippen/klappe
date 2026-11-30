@@ -57,11 +57,7 @@ impl Session {
 
         // The k-th heading of the text is the k-th scene that has one; text before the first
         // heading is a scene without a heading and counts no line.
-        let located = klappe_script::parse_located(self.script_text());
-        let headings: Vec<usize> = klappe_script::scene_spans(&located)
-            .iter()
-            .filter_map(|span| located[span.head?].lines.first().copied())
-            .collect();
+        let headings = heading_lines_of(self.script_text());
         let line = at.iter().map(|scene| {
             let n = (*scene)?;
             scenes[n].heading?;
@@ -88,4 +84,14 @@ impl Session {
 
         lines
     }
+}
+
+/// The text line of every scene heading of the book, in order.
+pub(super) fn heading_lines_of(text: &str) -> Vec<usize> {
+    let located = klappe_script::parse_located(text);
+
+    klappe_script::scene_spans(&located)
+        .iter()
+        .filter_map(|span| located[span.head?].lines.first().copied())
+        .collect()
 }

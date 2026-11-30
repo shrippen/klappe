@@ -214,7 +214,7 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
             accent,
         ));
 
-        let counts = app.links.scene(scene.line).and_then(|l| l.counts);
+        let counts = app.links.scene(i).and_then(|l| l.counts);
         if let Some((shots, figures)) = counts {
             right = format!(
                 "{}{GAP}{} ",

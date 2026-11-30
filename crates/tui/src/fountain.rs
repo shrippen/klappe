@@ -36,7 +36,7 @@ pub(crate) struct Scene {
 pub(crate) struct ElementPos {
     /// The first text line the element stands on.
     pub line: usize,
-    /// The line of the heading of the scene it is in, `None` before the first heading.
+    /// The place of the scene it is in among the headings, `None` before the first heading.
     pub scene: Option<usize>,
     /// Position within the scene, as `ScriptLink::element` counts.
     pub index: usize,
@@ -67,7 +67,7 @@ pub(crate) struct Analysis {
     dual_now: bool,
     /// Per line: it starts inside a `/* … */` an earlier line opened.
     pub boneyard: Vec<bool>,
-    /// Heading line and element count of the scene the parsing is in.
+    /// Heading place and element count of the scene the parsing is in.
     current: (Option<usize>, usize),
 }
 
@@ -132,7 +132,7 @@ fn place(located: &Located, out: &mut Analysis) {
             number: number.clone(),
             heading: text.clone(),
         });
-        out.current = (Some(line), 0);
+        out.current = (Some(out.scenes.len() - 1), 0);
     } else {
         out.elements.push(ElementPos {
             line,
@@ -249,7 +249,7 @@ mod tests {
         assert_eq!(at(2), Some((Some(0), 0)));
         assert_eq!(at(4), Some((Some(0), 1)), "cue");
         assert_eq!(at(5), Some((Some(0), 2)), "dialogue");
-        assert_eq!(at(9), Some((Some(7), 0)), "counting restarts");
+        assert_eq!(at(9), Some((Some(1), 0)), "counting restarts");
         assert_eq!(at(0), None, "a heading is no element");
         assert_eq!(at(3), None);
     }
@@ -495,7 +495,7 @@ mod tests {
                 (7, Some(0), 1),
                 (8, Some(0), 2),
                 (10, Some(0), 3),
-                (14, Some(12), 0),
+                (14, Some(1), 0),
             ]
         );
         assert_eq!(at(0), Some(6));

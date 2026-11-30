@@ -89,3 +89,27 @@ fn an_answer_in_the_book_dialog_shows_the_new_links() {
     assert!(top.contains("INT. KELLER"), "{top}");
     assert!(top.contains("Shots: 5"), "{top}");
 }
+
+/// A line typed above the heading, not saved yet: the scene is the same.
+#[test]
+fn a_line_above_a_heading_keeps_its_links_on_the_scene() {
+    let mut app = app();
+    let _ = screen(&mut app, 120, 20);
+
+    press(&mut app, KeyCode::Home);
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Down);
+    assert!(
+        app.text().starts_with("\nINT. SÄNGERSAAL"),
+        "{}",
+        app.text()
+    );
+
+    let frame = screen(&mut app, 120, 20);
+    let top = frame.lines().next().unwrap_or_default();
+    assert!(top.contains("Shots: 5"), "{top}");
+
+    off_heading(&mut app);
+    let frame = screen(&mut app, 120, 20);
+    assert!(frame.contains("E · M1"), "{frame}");
+}

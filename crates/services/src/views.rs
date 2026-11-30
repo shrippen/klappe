@@ -217,7 +217,8 @@ pub struct ScriptLine {
     pub character: String,
 }
 
-/// The links of the project to the scenes of the book, by the line of each scene's heading.
+/// The links of the project to the scenes of the book, by each scene's place among the
+/// headings (0 is the first heading).
 #[derive(Debug, Default)]
 pub struct BookLinks {
     scenes: HashMap<usize, SceneLinks>,
@@ -228,9 +229,9 @@ impl BookLinks {
         Self { scenes }
     }
 
-    /// The links of the scene whose heading stands on this line of the book.
-    pub fn scene(&self, heading_line: usize) -> Option<&SceneLinks> {
-        self.scenes.get(&heading_line)
+    /// The links of the scene with the n-th heading of the book.
+    pub fn scene(&self, heading: usize) -> Option<&SceneLinks> {
+        self.scenes.get(&heading)
     }
 }
 
