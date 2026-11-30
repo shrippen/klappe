@@ -84,7 +84,7 @@ pub use session::{
     OutsideFile, Pages, PlaceAnswer, PlanMode, Playing, QuestionKey, Revisions, Saved, Session,
     Size, Speech, SpokenLine, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
 };
-pub use start::{project_card, CardState, ProjectCard};
+pub use start::{pending_card, project_card, CardState, ProjectCard};
 pub use sun_input::{read_site, read_sun_time};
 pub use versions::{color_text, scene_heading_text, scene_status_text};
 pub use vfx::{vfx_name, Ticked};
