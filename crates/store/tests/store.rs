@@ -77,25 +77,15 @@ fn shot(
     to_s: f64,
 ) -> Shot {
     Shot {
-        id: format!("s{}", number.replace('.', "-")),
-        number: number.into(),
-        camera: camera.into(),
         size,
-        angle: Default::default(),
         movement,
-        lens_mm: None,
-        from_s,
-        to_s,
-        description: String::new(),
-        props: String::new(),
-        gear: String::new(),
-        crew: String::new(),
-        note: String::new(),
-        setup_of: None,
-        short_name: String::new(),
-        image: None,
-        version_of: None,
-        vfx: Default::default(),
+        ..Shot::new(
+            format!("s{}", number.replace('.', "-")),
+            number,
+            camera,
+            from_s,
+            to_s,
+        )
     }
 }
 

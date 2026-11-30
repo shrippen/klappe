@@ -1259,6 +1259,12 @@ pub mod qobject {
         #[qinvokable]
         fn describe(self: &Self, key: &QString) -> QString;
 
+        /// Serves the assistant's tools (MCP, D-65) on the project shown, from a socket only
+        /// this user can open; does nothing while another window serves.
+        #[qinvokable]
+        #[cxx_name = "serveAssistant"]
+        fn serve_assistant(self: Pin<&mut Self>);
+
         /// Takes the list stored in the settings (`recentStore`) and shows it in `recentJson`.
         #[qinvokable]
         #[cxx_name = "loadRecent"]
@@ -1776,6 +1782,7 @@ use cxx_qt_lib::QString;
 pub use state::ControllerRust;
 
 mod arm;
+mod assistant;
 mod book;
 mod breakdown;
 mod draw;

@@ -7,6 +7,8 @@ use klappe_model::{
     FloorPlan, IdCase, Kind, Numbering, Project, Scene, Site, SunTime, Venue, MAX_GROUP, MIN_GROUP,
 };
 
+use klappe_script::same_number;
+
 use crate::error::ServiceError;
 use crate::field::Field;
 
@@ -465,7 +467,7 @@ fn free_number(project: &Project, number: &str, own: Option<&str>) -> Result<Str
         .scenes
         .iter()
         .filter(|s| Some(s.id.as_str()) != own)
-        .any(|s| s.number.to_lowercase() == number.to_lowercase());
+        .any(|s| same_number(&s.number, number));
     if taken {
         return Err(ServiceError::NumberTaken(number.to_owned()));
     }

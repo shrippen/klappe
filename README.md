@@ -7,6 +7,8 @@ Stand: Phase 0 (Gerüst). Arbeitsstand: [`planung/STAND.md`](planung/STAND.md).
 Bauen und prüfen: `make check` (Rust stable, `cargo-deny`, `pipx`, Qt 6 mit Kirigami).
 Starten: `./start.sh` (App), `./start.sh tui` oder `./start.sh cli`; mit dem Beispielprojekt: `make run`.
 
+Assistent (MCP): Klappe öffnen, dann im Assistenten eintragen, etwa `claude mcp add klappe -- klappe mcp`. Er liest das Projekt, das das Fenster zeigt.
+
 Drehbuch schreiben im Terminal: `cargo run -p klappe-tui -- testdata/beispiel.klappe` (F1 zeigt die Tasten,
 `--language de|en` wählt die Sprache).
 

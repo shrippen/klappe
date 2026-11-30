@@ -187,12 +187,14 @@ pub(crate) fn table(plan: &FloorPlan, texts: &ShotTexts, order: ShotOrder) -> Ta
     Table { head, rows, kinds }
 }
 
-/// Whether the shot asks for VFX: an effect, or a need on a point of `checklist`. A need on a
-/// point the list lacks (a merge took it out) asks for nothing.
-pub(crate) fn asks(shot: &Shot, checklist: &[(String, String)]) -> bool {
-    let known = |id: &String| checklist.iter().any(|(point, _)| point == id);
+/// The ids of `checklist`, as the model's VFX methods take them.
+fn ids_of(checklist: &[(String, String)]) -> Vec<String> {
+    checklist.iter().map(|(id, _)| id.clone()).collect()
+}
 
-    !shot.vfx.effect.is_empty() || shot.vfx.needs.iter().any(known)
+/// Whether the shot asks for VFX with `checklist`; see `Vfx::needs_vfx`.
+pub(crate) fn asks(shot: &Shot, checklist: &[(String, String)]) -> bool {
+    shot.vfx.needs_vfx(&ids_of(checklist))
 }
 
 /// The points of `checklist` that a shot with VFX needs, in the checklist's order: the columns
@@ -201,13 +203,15 @@ pub(crate) fn needed_points<'a>(
     shots: &[&Shot],
     checklist: &'a [(String, String)],
 ) -> Vec<&'a (String, String)> {
+    let ids = ids_of(checklist);
+    let needed: Vec<String> = shots
+        .iter()
+        .flat_map(|s| s.vfx.needed_points(&ids))
+        .collect();
+
     checklist
         .iter()
-        .filter(|(id, _)| {
-            shots
-                .iter()
-                .any(|s| asks(s, checklist) && s.vfx.needs.contains(id))
-        })
+        .filter(|(id, _)| needed.contains(id))
         .collect()
 }
 

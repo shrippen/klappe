@@ -1,7 +1,7 @@
 //! The VFX sheet (LH-126): which shots and points it has, the boxes, and the rows that run over.
 #![allow(clippy::unwrap_used)]
 
-use klappe_model::{FloorPlan, Movement, Shot, ShotSize, Vfx};
+use klappe_model::{FloorPlan, Shot, ShotSize, Vfx};
 use klappe_stellprobe::{DisplayList, ShotOrder};
 
 use crate::canvas::{Prim, Sheet};
@@ -58,25 +58,9 @@ fn page(orientation: Orientation, points: Vec<(String, String)>) -> Page {
 
 fn shot(n: usize, vfx: Vfx) -> Shot {
     Shot {
-        id: format!("s{n}"),
-        number: format!("14.{n}"),
-        camera: "a".into(),
         size: ShotSize::Wide,
-        angle: Default::default(),
-        movement: Movement::Static,
-        lens_mm: None,
-        from_s: 0.0,
-        to_s: 2.5,
-        description: String::new(),
-        props: String::new(),
-        gear: String::new(),
-        crew: String::new(),
-        note: String::new(),
-        setup_of: None,
-        short_name: String::new(),
-        image: None,
-        version_of: None,
         vfx,
+        ..Shot::new(format!("s{n}"), format!("14.{n}"), "a", 0.0, 2.5)
     }
 }
 

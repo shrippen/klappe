@@ -5,6 +5,7 @@
 
 use cxx::UniquePtr;
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QString, QUrl};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
@@ -44,6 +45,11 @@ const PLACE_OLD_NAME: &str = "FESTSAAL";
 const PLACE_ID: &str = "k3m9q2xa";
 /// Where the width sits in a PNG file; the height follows.
 const PNG_WIDTH_AT: usize = 16;
+
+/// The scenarios' runtime folder below the test folder, and the socket a window serves there.
+const RUNTIME_DIR: &str = "run";
+const MCP_SOCKET: &str = "klappe-mcp.sock";
+const USER_ONLY: u32 = 0o700;
 
 fn scenarios() -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/controller");
@@ -122,6 +128,12 @@ fn write_hervor_project(base: &Path) {
 
     assert!(session.is_ok());
     std::fs::write(dir.join("drehbuch.fountain"), HERVOR_SCRIPT).unwrap();
+}
+
+/// The windows of the scenarios served the assistant from the test folder, never from the
+/// user's runtime folder, where it would block the user's own window (D-65).
+fn check_runtime_socket(base: &Path) {
+    assert!(base.join(RUNTIME_DIR).join(MCP_SOCKET).exists());
 }
 
 /// `script_hervor.qml` typed in line 2 and saved: that line is another, every other line of the
@@ -276,6 +288,11 @@ fn controller_scenarios_hold() {
     ] {
         std::env::set_var(var, base.join(dir));
     }
+    // Its socket for the assistant too; the folder is the user's alone, as the real one.
+    let runtime = base.join(RUNTIME_DIR);
+    std::fs::create_dir_all(&runtime).unwrap();
+    std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(USER_ONLY)).unwrap();
+    std::env::set_var("XDG_RUNTIME_DIR", &runtime);
 
     for file in scenarios() {
         if run_scenario(&mut app, &file) != 0 {
@@ -288,6 +305,7 @@ fn controller_scenarios_hold() {
         check_picked_images(&base);
         check_place_answer(&base);
         check_hervor_file(&base);
+        check_runtime_socket(&base);
     }
     let _ = std::fs::remove_dir_all(&base);
     // Every scenario writes below `base`; other tests of this process (`manage.rs`) may still

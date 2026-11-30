@@ -174,7 +174,7 @@ pub fn ordered_shots(plan: &FloorPlan, order: ShotOrder) -> Vec<(usize, &Shot)> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use klappe_model::{Camera, CameraMark, Movement, Sensor, ShotSize};
+    use klappe_model::{Camera, CameraMark, Sensor, ShotSize};
 
     fn camera(id: &str, lens_mm: f64, places: &[(f64, f64, f64)]) -> Camera {
         Camera {
@@ -205,25 +205,9 @@ mod tests {
 
     fn shot(id: &str, camera: &str, lens_mm: Option<f64>, from_s: f64, to_s: f64) -> Shot {
         Shot {
-            id: id.into(),
-            number: id.into(),
-            camera: camera.into(),
             size: ShotSize::Wide,
-            angle: Default::default(),
-            movement: Movement::Static,
             lens_mm,
-            from_s,
-            to_s,
-            description: String::new(),
-            props: String::new(),
-            gear: String::new(),
-            crew: String::new(),
-            note: String::new(),
-            setup_of: None,
-            short_name: String::new(),
-            image: None,
-            version_of: None,
-            vfx: Default::default(),
+            ..Shot::new(id, id, camera, from_s, to_s)
         }
     }
 

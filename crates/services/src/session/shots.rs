@@ -71,13 +71,7 @@ impl Session {
                 let jump = jumps.iter().find(|j| j.shot == shot.id);
                 let lens = camera.map(|c| shot_lens(c, shot));
                 // What the list lacks has no effect (FORMAT.md).
-                let needs: Vec<String> = shot
-                    .vfx
-                    .needs
-                    .iter()
-                    .filter(|n| known.contains(n))
-                    .cloned()
-                    .collect();
+                let needs = shot.vfx.needed_points(&known);
                 ShotRow {
                     id: shot.id.clone(),
                     number: shot.number.clone(),

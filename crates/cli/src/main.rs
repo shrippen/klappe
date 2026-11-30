@@ -417,10 +417,7 @@ fn export(job: &ExportJob) -> ExitCode {
 fn write_export(job: &ExportJob) -> Result<(), String> {
     let mut session = open_project(&job.project, job.language)?;
     let scene_id = session
-        .project()
-        .scenes
-        .iter()
-        .find(|s| s.number == job.scene)
+        .scene_by_number(&job.scene)
         .map(|s| s.id.clone())
         .ok_or_else(|| {
             job.language

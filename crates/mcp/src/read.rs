@@ -1,0 +1,91 @@
+//! The tools that read the project; none of them changes it or what the window shows.
+
+use klappe_services::Session;
+use serde_json::{json, Value};
+
+use crate::tools::Outcome;
+
+/// Title, scenes with their plans, characters and locations, with ids for the other tools.
+pub(crate) fn overview(s: &Session, _: &Value) -> Outcome {
+    let project = s.project();
+    let scenes: Vec<Value> = project
+        .scenes
+        .iter()
+        .map(|scene| {
+            let plans: Vec<Value> = scene
+                .plans
+                .iter()
+                .map(|p| json!({ "id": p.id, "name": p.name, "location": p.location }))
+                .collect();
+            json!({
+                "id": scene.id,
+                "number": scene.number,
+                "heading": scene.heading,
+                "location": scene.location,
+                "plans": plans,
+            })
+        })
+        .collect();
+    let characters: Vec<Value> = project
+        .characters
+        .iter()
+        .map(|c| json!({ "id": c.id, "name": c.name }))
+        .collect();
+    let locations: Vec<Value> = project
+        .locations
+        .iter()
+        .map(|l| json!({ "id": l.id, "name": l.name }))
+        .collect();
+
+    pretty(&json!({
+        "title": project.title,
+        "scenes": scenes,
+        "characters": characters,
+        "locations": locations,
+    }))
+}
+
+pub(crate) fn script(s: &Session, _: &Value) -> Outcome {
+    Ok(s.script_text().to_owned())
+}
+
+pub(crate) fn plan(s: &Session, args: &Value) -> Outcome {
+    let scene_id = arg(args, "scene")?;
+    let plan_id = arg(args, "plan")?;
+    let scene = s
+        .project()
+        .scenes
+        .iter()
+        .find(|scene| scene.id == scene_id)
+        .ok_or_else(|| format!("No scene `{scene_id}`."))?;
+    let plan = scene
+        .plans
+        .iter()
+        .find(|plan| plan.id == plan_id)
+        .ok_or_else(|| format!("No plan `{plan_id}` in scene `{scene_id}`."))?;
+
+    serde_json::to_string_pretty(plan).map_err(|e| e.to_string())
+}
+
+pub(crate) fn location(s: &Session, args: &Value) -> Outcome {
+    let id = arg(args, "location")?;
+    let location = s
+        .project()
+        .locations
+        .iter()
+        .find(|location| location.id == id)
+        .ok_or_else(|| format!("No location `{id}`."))?;
+
+    serde_json::to_string_pretty(location).map_err(|e| e.to_string())
+}
+
+/// The string argument `name`.
+fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, String> {
+    args[name]
+        .as_str()
+        .ok_or_else(|| format!("Missing argument `{name}`."))
+}
+
+fn pretty(value: &Value) -> Outcome {
+    serde_json::to_string_pretty(value).map_err(|e| e.to_string())
+}

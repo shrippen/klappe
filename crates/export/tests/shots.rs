@@ -85,25 +85,20 @@ fn figure(id: &str, x: f64) -> FigureTrack {
 
 fn shot(n: usize) -> Shot {
     Shot {
-        id: format!("s{n}"),
-        number: format!("12.{n}"),
-        camera: "a".into(),
         size: ShotSize::Wide,
-        angle: Default::default(),
         movement: Movement::Pan,
-        lens_mm: None,
-        from_s: n as f64,
-        to_s: n as f64 + 2.5,
         description: format!("Elisabeth tritt an den Tisch und sieht auf den Brief {n}"),
         props: "Brief, Kerzenleuchter".into(),
         gear: "Dolly".into(),
         crew: "Kamera, Ton".into(),
         note: "Nach dem ersten Take neu ausleuchten".into(),
-        setup_of: None,
-        short_name: String::new(),
-        image: None,
-        version_of: None,
-        vfx: Default::default(),
+        ..Shot::new(
+            format!("s{n}"),
+            format!("12.{n}"),
+            "a",
+            n as f64,
+            n as f64 + 2.5,
+        )
     }
 }
 

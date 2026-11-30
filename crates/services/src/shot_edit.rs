@@ -1,8 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use klappe_model::{
-    Angle, FloorPlan, LinkTarget, Movement, Numbering, Project, Shot, ShotSize, VersionOf, Vfx,
-};
+use klappe_model::{FloorPlan, LinkTarget, Numbering, Project, Shot, VersionOf};
 use klappe_stellprobe::is_setup_model;
 
 use crate::error::ServiceError;
@@ -198,30 +196,7 @@ pub(crate) fn add(
     let (from_s, to_s) = span_at(plan, at_s);
     let number = next_number(plan, numbering, scene, camera, (from_s, to_s));
 
-    insert_by_start(
-        plan,
-        Shot {
-            id: id.clone(),
-            number,
-            camera: camera.to_owned(),
-            short_name: String::new(),
-            size: ShotSize::Medium,
-            angle: Angle::EyeLevel,
-            movement: Movement::Static,
-            lens_mm: None,
-            from_s,
-            to_s,
-            description: String::new(),
-            props: String::new(),
-            gear: String::new(),
-            crew: String::new(),
-            note: String::new(),
-            setup_of: None,
-            image: None,
-            version_of: None,
-            vfx: Vfx::default(),
-        },
-    );
+    insert_by_start(plan, Shot::new(id.clone(), number, camera, from_s, to_s));
     id
 }
 

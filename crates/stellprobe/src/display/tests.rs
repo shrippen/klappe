@@ -4,7 +4,7 @@ use crate::optics::{frustum, horizontal_fov_deg};
 use klappe_model::Note;
 use klappe_model::{
     Arrival, Camera, CameraMark, Character, Departure, Drawing, FigureTrack, Light, LightKind,
-    Mark, Movement, ObjectShape, Pose, Sensor, SetObject, Shot, ShotSize, Wall,
+    Mark, ObjectShape, Pose, Sensor, SetObject, Shot, ShotSize, Wall,
 };
 
 mod camera_aids;
@@ -457,25 +457,9 @@ fn axis_reaches_across_the_set() {
 
 fn shot(lens_mm: Option<f64>, from_s: f64, to_s: f64) -> Shot {
     Shot {
-        id: "s".into(),
-        number: "1.1".into(),
-        camera: "a".into(),
         size: ShotSize::Wide,
-        angle: Default::default(),
-        movement: Movement::Static,
         lens_mm,
-        from_s,
-        to_s,
-        description: String::new(),
-        props: String::new(),
-        gear: String::new(),
-        crew: String::new(),
-        note: String::new(),
-        setup_of: None,
-        short_name: String::new(),
-        image: None,
-        version_of: None,
-        vfx: Default::default(),
+        ..Shot::new("s", "1.1", "a", from_s, to_s)
     }
 }
 
