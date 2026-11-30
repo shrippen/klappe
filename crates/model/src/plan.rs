@@ -439,6 +439,15 @@ impl Rig {
         Self::ALL.into_iter().find(|r| r.name() == name)
     }
 
+    /// The rig of a new way that goes on from a way by `self`: the same, but a tripod does not
+    /// move, so a dolly.
+    pub fn onward(self) -> Rig {
+        match self {
+            Rig::Tripod => Rig::default(),
+            rig => rig,
+        }
+    }
+
     fn is_dolly(&self) -> bool {
         *self == Rig::Dolly
     }
