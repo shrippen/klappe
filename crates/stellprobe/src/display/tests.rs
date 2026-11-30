@@ -1,10 +1,11 @@
+use super::drawings::arrow_head;
 use super::*;
-use crate::figure::GROUP_DOTS;
+use crate::figure::{GROUP_DOTS, GROUP_DOT_RADIUS_M};
 use crate::optics::{frustum, horizontal_fov_deg};
 use klappe_model::Note;
 use klappe_model::{
-    Arrival, Camera, CameraMark, Character, Departure, Drawing, FigureTrack, Light, LightKind,
-    Mark, ObjectShape, Pose, Sensor, SetObject, Shot, ShotSize, Wall,
+    Arrival, Camera, CameraMark, Character, Departure, Drawing, DrawingShape, FigureTrack, Light,
+    LightKind, Mark, ObjectShape, Pose, Sensor, SetObject, Shot, ShotSize, Wall,
 };
 
 mod camera_aids;
