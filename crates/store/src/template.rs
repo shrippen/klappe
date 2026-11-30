@@ -4,8 +4,8 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use klappe_model::{
-    is_aspect, is_camera_height_m, is_camera_lens_mm, is_hold_s, is_sensor_width_mm, is_tilt_deg,
-    leg_rig, CameraMark, Mark, Point, Template, MAX_SET_M,
+    camera_mark_fault, figure_mark_fault, is_aspect, is_camera_lens_mm, is_sensor_width_mm,
+    Template,
 };
 use serde::{Deserialize, Serialize};
 
@@ -76,37 +76,6 @@ pub(crate) fn encode(path: &Path, templates: &[Template]) -> Result<Vec<u8>, Sto
     files::encode_toml(path, &file)
 }
 
-/// A place within the set's bounds, as the editor takes them.
-fn is_point(point: &Point) -> bool {
-    point.x_m.abs() <= MAX_SET_M && point.y_m.abs() <= MAX_SET_M
-}
-
-/// Whether every number of a figure's mark is one the editor takes: `nan`, `inf` and `1e307`
-/// are valid TOML but cannot be saved again or drawn.
-fn is_mark(mark: &Mark) -> bool {
-    mark.at_s.is_finite()
-        && mark.facing_deg.is_finite()
-        && is_hold_s(mark.hold_s)
-        && is_point(&mark.at)
-        && mark.via.iter().all(is_point)
-}
-
-/// Like `is_mark` for mark `index` of `marks`; the lens height from the floor up to a crane's
-/// (a drone's, up to the drone limit), the tilt within straight down and up, a lens set at the
-/// mark within the lens bounds.
-fn is_camera_mark(marks: &[CameraMark], index: usize) -> bool {
-    let mark = &marks[index];
-
-    mark.at_s.is_finite()
-        && mark.facing_deg.is_finite()
-        && is_tilt_deg(mark.tilt_deg)
-        && is_hold_s(mark.hold_s)
-        && is_camera_height_m(mark.height_m, leg_rig(marks, index))
-        && is_point(&mark.at)
-        && mark.via.iter().all(is_point)
-        && mark.lens_mm.is_none_or(is_camera_lens_mm)
-}
-
 /// The project's own templates: usable ones, each with a name to list it by.
 fn check_own(templates: &[Template]) -> Result<(), String> {
     check_templates(templates)?;
@@ -150,7 +119,7 @@ fn check_parts(template: &Template) -> Result<(), String> {
         if figure.slot.trim().is_empty()
             || twice
             || figure.marks.is_empty()
-            || !figure.marks.iter().all(is_mark)
+            || !figure.marks.iter().all(|m| figure_mark_fault(m).is_none())
         {
             return Err(format!("figure {} is not usable", at + 1));
         }
@@ -159,7 +128,7 @@ fn check_parts(template: &Template) -> Result<(), String> {
     for camera in &template.cameras {
         let slot_known = |slot: &String| template.figures.iter().any(|f| f.slot == *slot);
         let usable = !camera.marks.is_empty()
-            && (0..camera.marks.len()).all(|i| is_camera_mark(&camera.marks, i))
+            && (0..camera.marks.len()).all(|i| camera_mark_fault(&camera.marks, i).is_none())
             && is_camera_lens_mm(camera.lens_mm)
             && is_aspect(camera.aspect)
             && is_sensor_width_mm(camera.sensor.width_mm())

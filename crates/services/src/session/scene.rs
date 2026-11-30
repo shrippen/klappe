@@ -88,7 +88,8 @@ impl Session {
         };
 
         plan_edit::check_tripods(before, after)?;
-        plan_edit::check_rig_heights(before, after)
+        plan_edit::check_rig_heights(before, after)?;
+        plan_edit::check_mark_bounds(before, after)
     }
 
     /// The project after `edit`, with every check `edit_plan` makes; `None` when the edit

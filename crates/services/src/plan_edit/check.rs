@@ -122,8 +122,9 @@ fn check_hold(hold_s: f64) -> Result<(), ServiceError> {
     })
 }
 
-/// A lens height from the floor up to a drone's (which rig is for `check_rig_heights`), and a
-/// tilt within straight down and up.
+/// A lens height from the floor up to a drone's (which rig is for `check_rig_heights`, which
+/// tolerates an old violation, so NaN and the absurd stop here), and a tilt within straight
+/// down and up.
 fn check_camera_aim(height_m: f64, tilt_deg: f64) -> Result<(), ServiceError> {
     if !is_camera_height_m(height_m, Rig::Drone) {
         return Err(ServiceError::BadValue {
