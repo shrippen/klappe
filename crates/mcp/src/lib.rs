@@ -6,6 +6,10 @@
 //!  assistant ──stdio, MCP──► klappe mcp ──socket, one call per line──► window ──► services
 //!                            (pipe.rs)     (socket.rs)                  (tools.rs)
 //! ```
+//!
+//! Unix only: the socket is a Unix socket. Elsewhere the crate is empty; only the window,
+//! which is built for Linux, uses it.
+#![cfg(unix)]
 
 mod pipe;
 mod read;
