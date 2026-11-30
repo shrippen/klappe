@@ -1,7 +1,6 @@
 import QtQuick
 import QtTest
 import "../../qml"
-import "ScriptStub.js" as Stub
 
 // ScreenplayView (E-09, D-15): the scene list shows the project's scenes (D-13), a click shows
 // the scene and moves the cursor to its heading when the text holds it, typing reaches the
@@ -24,104 +23,7 @@ TestCase {
         { id: "s3", number: "3", heading: "INT. KELLER", inBook: false, plans: 0, shots: 0, line: null }
     ]
 
-    QtObject {
-        id: fake
-        property string scriptText: tc.book
-        property string sceneId: ""
-        property string projectJson: JSON.stringify({ scenes: tc.scenes })
-        property var selected: []
-        property var edits: []
-        function selectScene(id) {
-            selected.push(id)
-            sceneId = id
-            return true
-        }
-        function editScript(text) {
-            edits.push(text)
-            scriptText = text
-        }
-        property int layouts: 0
-        function paginateScript() { layouts += 1 }
-        // The last layout: page 2 starts at the text's line 6 (the second heading); two pages.
-        property var pages: ({ pages: 2, breaks: [{ page: 2, label: "2", line: 6 }],
-                               scenes: [{ line: 2, page: 1 }, { line: 6, page: 2 }] })
-        function scriptBreaksJson() { return JSON.stringify(pages) }
-        function scriptOutlineJson() { return "[]" }
-        // The projection of the text: no emphasis, the shown text is the source (ScriptStub.js).
-        function scriptShownJson(source) { return Stub.shown(source) }
-        function scriptEditJson(source, change) { return Stub.edit(source, change) }
-        function scriptReplaceJson(source, line, from, endLine, to, text) {
-            return Stub.replace(source, line, from, endLine, to, text)
-        }
-        function versionsJson() { return JSON.stringify({ versions: [], next: null }) }
-        function revisionJson() { return "[]" }
-        // A heading's line is "h", every other line "a": enough to see the kinds arrive.
-        function scriptKinds(text) {
-            return text.split("\n").map(l => l.startsWith("INT.") || l.startsWith("EXT.") ? "h" : "a").join("")
-        }
-        property int prints: 0
-        property string printLine: "INT. SAAL - TAG"
-        // One page: a heading in bold where the PDF puts it.
-        function scriptPrintJson() {
-            prints += 1
-            return JSON.stringify({ fontPt: 12, ascentPt: 10, pages: [
-                { width: 595, height: 842, texts: [{ x: 108, y: 82, bold: true, text: printLine }] }
-            ] })
-        }
-        // The element flow is the real controller's (tests/controller/script_flow.qml).
-        property int enters: 0
-        function enterStep(line, col, kind, below) {
-            enters += 1
-            return JSON.stringify({ step: "break" })
-        }
-        function tabStep(line, kind) { return "" }
-        function typedCaps(text, at, pending) { return "" }
-        // The title is the text's first line after "Title: ", if there is one.
-        function titleFields(text) { return JSON.stringify({ "Title": text.startsWith("Title: ") ? text.split("\n")[0].slice(7) : "", "Credit": "", "Author": "", "Source": "", "Draft date": "", "Contact": "" }) }
-        function scriptSuggest(text, line, kind, pending) { return "" }
-        // Search (DB-07) by a plain `indexOf` without case; the rules are `script/`'s, tested there.
-        // A speaker keeps the hits below their cue: the last line in capitals above the hit.
-        function cueAt(text, at) {
-            const lines = text.slice(0, at).split("\n")
-            return lines.reverse().find(l => l !== "" && l === l.toUpperCase()) || ""
-        }
-        // The session's rules, as far as the tests need them.
-        function sameFigureName(a, b) { return a.trim().toUpperCase() === b.trim().toUpperCase() }
-        function scriptSpeakers(text) {
-            return JSON.stringify(speakers)
-        }
-        property var speakers: []
-        function findInScript(text, find, matching, speaker) {
-            const hits = []
-            const low = text.toLowerCase(), key = find.toLowerCase()
-            for (let at = low.indexOf(key); at >= 0; at = low.indexOf(key, at + key.length)) {
-                if (speaker === "" || cueAt(text, at) === speaker) {
-                    hits.push([at, at + key.length])
-                }
-            }
-            return JSON.stringify(hits)
-        }
-        function replaceInScript(text, find, matching, speaker, replacement, index) {
-            const hits = JSON.parse(findInScript(text, find, matching, speaker))
-            const chosen = index < 0 ? hits : hits.slice(index, index + 1)
-            if (chosen.length === 0) {
-                return ""
-            }
-            const from = chosen[0][0], to = chosen[chosen.length - 1][1]
-            let out = "", at = from
-            chosen.forEach(h => { out += text.slice(at, h[0]) + replacement; at = h[1] })
-            return JSON.stringify({ from: from, to: to, text: out })
-        }
-        function scriptLooks() {
-            return JSON.stringify({ columns: 60, looks: {
-                "h": { kind: "heading", x: 0, width: 60, align: "left" },
-                "a": { kind: "action", x: 0, width: 60, align: "left" },
-                "c": { kind: "character", x: 22, width: 38, align: "left" },
-                "r": { kind: "transition", x: 0, width: 60, align: "right" },
-                "n": { kind: "note" }
-            }, letters: { blank: " ", heading: "h", action: "a" } })
-        }
-    }
+    ScreenplayFake { id: fake }
 
     TestTexts { id: de; language: "de" }
 
