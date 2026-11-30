@@ -65,7 +65,7 @@ pub(super) fn sketch_items(plan: &FloorPlan, items: &mut Vec<Item>) {
 }
 
 /// A hairline: the stroke width comes from the role.
-pub(super) fn line(from: Point, to: Point) -> Shape {
+fn line(from: Point, to: Point) -> Shape {
     Shape::Line {
         from,
         to,
@@ -75,7 +75,7 @@ pub(super) fn line(from: Point, to: Point) -> Shape {
 
 /// A filled shape is a polygon, taken by a click anywhere inside. An outline is a path back
 /// to its first point, taken only on its stroke: a click inside it reaches what lies below.
-pub(super) fn closed(mut points: Vec<Point>, fill: Fill) -> Shape {
+fn closed(mut points: Vec<Point>, fill: Fill) -> Shape {
     if fill == Fill::Filled {
         return Shape::Polygon { points };
     }
@@ -124,7 +124,7 @@ pub(super) fn rect_corners(a: Point, b: Point) -> Vec<Point> {
 }
 
 /// The ellipse inscribed in the rectangle between `a` and `b`, from its rightmost point on.
-pub(super) fn ellipse_corners(a: Point, b: Point) -> Vec<Point> {
+fn ellipse_corners(a: Point, b: Point) -> Vec<Point> {
     let middle = a.lerp(b, 0.5);
     let (rx_m, ry_m) = ((b.x_m - a.x_m).abs() / 2.0, (b.y_m - a.y_m).abs() / 2.0);
 

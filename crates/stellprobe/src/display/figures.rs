@@ -11,7 +11,7 @@ use super::{
 };
 
 /// The way of a figure and its numbered marks.
-pub(super) fn way_items(track: &FigureTrack, color: FigureColor, items: &mut Vec<Item>) {
+fn way_items(track: &FigureTrack, color: FigureColor, items: &mut Vec<Item>) {
     // A way the figure does not walk (to a mark it appears at, or after it left) is not
     // drawn: the path breaks there (LH-26).
     let walked = walked_ways(track);
@@ -113,7 +113,7 @@ pub(super) fn figure_items(project: &Project, plan: &FloorPlan, t_s: f64, items:
 
 /// The chevrons of a mark (LH-26): one behind the ring pointing at it where the figure
 /// appears, one in front pointing away from it where it leaves, along the mark's facing.
-pub(super) fn sign_items(mark: &Mark, color: FigureColor, source: &Option<Source>) -> Vec<Item> {
+fn sign_items(mark: &Mark, color: FigureColor, source: &Option<Source>) -> Vec<Item> {
     let mut signs = Vec::new();
     let heading = mark.facing_deg.to_radians();
     let at = |reach_m: f64| {
@@ -153,7 +153,7 @@ pub(super) fn sign_items(mark: &Mark, color: FigureColor, source: &Option<Source
 }
 
 /// A `>` pointing where `facing_deg` says, its tip at `tip`.
-pub(super) fn chevron(tip: Point, facing_deg: f64) -> Vec<Point> {
+fn chevron(tip: Point, facing_deg: f64) -> Vec<Point> {
     let arm = |deg: f64| {
         let a = deg.to_radians();
         Point::new(
