@@ -424,6 +424,29 @@ fn fov_takes_the_preset_bodies() {
     assert!(stderr(&refused).contains("aps-c"), "{}", stderr(&refused));
 }
 
+/// The case of a scene number is style: "12a" finds scene "12A".
+#[test]
+fn the_scene_number_ignores_case() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-case-project");
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_dir(Path::new(EXAMPLE), &dir);
+    let scenes = dir.join("szenen.toml");
+    let text = std::fs::read_to_string(&scenes).unwrap();
+    std::fs::write(&scenes, text.replace("number = \"12\"", "number = \"12A\"")).unwrap();
+    let out = out_file("cli-case.svg");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_klappe-cli"))
+        .args(["export", "--project"])
+        .arg(&dir)
+        .args(["--scene", "12a", "--language", "en", "--out"])
+        .arg(&out)
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(out.exists());
+}
+
 /// Every catalogue key the command line names is in both catalogues; a missing one would print
 /// the key itself (no scene with a plan missing is in the example to show `cli.noPlan`).
 #[test]
