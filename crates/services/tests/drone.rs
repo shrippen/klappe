@@ -109,7 +109,11 @@ fn a_mark_cannot_leave_the_drone_while_it_is_too_high() {
     set_aim(&mut s, 100.0, 0.0).unwrap();
     s.set_time(LEG_S);
     set_aim(&mut s, 40.0, 0.0).unwrap();
-    assert!(is_bad(set_rig(&mut s, Rig::Dolly), Field::Rig));
+    let refused = set_rig(&mut s, Rig::Crane);
+    assert!(
+        matches!(&refused, Err(ServiceError::BadValue { value, .. }) if value == "crane"),
+        "{refused:?}"
+    );
 }
 
 #[test]

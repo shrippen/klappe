@@ -84,6 +84,12 @@ mod tests {
         );
     }
 
+    /// A rickshaw rolls on wheels like a dolly: dashed.
+    #[test]
+    fn a_rickshaw_is_dashed() {
+        assert_eq!(rig_dash(Rig::Rickshaw), Dash::Dashed);
+    }
+
     #[test]
     fn one_mark_has_no_way() {
         assert!(runs(&[Rig::Dolly]).is_empty());

@@ -192,6 +192,7 @@ mod tests {
         assert_eq!(with(Rig::Handheld), Movement::Handheld);
         assert_eq!(with(Rig::Gimbal), Movement::Gimbal);
         assert_eq!(with(Rig::Drone), Movement::Drone);
+        assert_eq!(with(Rig::Rickshaw), Movement::Rickshaw);
     }
 
     /// A place wins over a turn, a turn over a tilt, a tilt over a zoom.

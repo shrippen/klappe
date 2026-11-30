@@ -336,8 +336,8 @@ pub(crate) fn check_tripods(before: &FloorPlan, after: &FloorPlan) -> Result<(),
 }
 
 /// The camera marks whose height their rig does not allow: a drone's up to 120 m, the others'
-/// up to 50 m (D-60). As camera id and the marks themselves.
-fn too_high(plan: &FloorPlan) -> Vec<(&str, Vec<&CameraMark>)> {
+/// up to 50 m (D-60). As camera id and the marks themselves, each with the rig it counts with.
+fn too_high(plan: &FloorPlan) -> Vec<(&str, Vec<(&CameraMark, Rig)>)> {
     plan.cameras
         .iter()
         .map(|camera| {
@@ -345,7 +345,7 @@ fn too_high(plan: &FloorPlan) -> Vec<(&str, Vec<&CameraMark>)> {
                 .filter(|&i| {
                     !is_camera_height_m(camera.marks[i].height_m, leg_rig(&camera.marks, i))
                 })
-                .map(|i| &camera.marks[i])
+                .map(|i| (&camera.marks[i], leg_rig(&camera.marks, i)))
                 .collect();
 
             (camera.id.as_str(), marks)
@@ -376,11 +376,11 @@ pub(crate) fn check_rig_heights(before: &FloorPlan, after: &FloorPlan) -> Result
                 .camera(id)
                 .is_some_and(|c| c.marks.iter().any(|m| m.height_m == height_m))
         };
-        let new = marks.iter().find(|m| !was_high(m.height_m));
+        let new = marks.iter().find(|(m, _)| !was_high(m.height_m));
 
         return Err(match new {
-            Some(mark) => bad_mark(Field::Height, &mark.height_m.to_string()),
-            None => bad_mark(Field::Rig, marks[0].rig.name()),
+            Some((mark, _)) => bad_mark(Field::Height, &mark.height_m.to_string()),
+            None => bad_mark(Field::Rig, marks[0].1.name()),
         });
     }
 
