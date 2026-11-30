@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    FigureColor, Layer, Numbering, PlanEdit, ProjectEdit, Session, ShotField, Visibility,
+    FigureColor, Layer, Lock, Numbering, PlanEdit, ProjectEdit, Session, ShotField, Visibility,
 };
 
 fn example() -> PathBuf {
@@ -124,6 +124,19 @@ fn a_short_name_is_a_field_and_an_undo_step() {
     s.undo();
     let row = s.shots().into_iter().find(|r| r.id == "s12-2").unwrap();
     assert_eq!(row.short_name, "");
+}
+
+/// A picture is shot-list data: the locked camera layer does not stop it (D-66).
+#[test]
+fn a_locked_camera_layer_still_allows_a_storyboard_picture() {
+    let (mut s, _) = open("numbering-image-locked");
+    s.set_lock(Layer::Cameras, Lock::Locked);
+
+    s.set_shot_image("s12-1", Some(&example().join("../skizze.png")))
+        .unwrap();
+
+    let row = s.shots().into_iter().find(|r| r.id == "s12-1").unwrap();
+    assert_eq!(row.image, "bilder/skizze.png");
 }
 
 #[test]

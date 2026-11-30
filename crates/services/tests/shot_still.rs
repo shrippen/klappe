@@ -108,12 +108,20 @@ fn outside_the_shot_the_still_is_the_shots_start() {
 }
 
 #[test]
-fn a_locked_camera_layer_or_an_unknown_shot_refuses() {
+fn an_unknown_shot_refuses() {
     let (mut s, _) = open("still-refused");
-    assert!(s.shot_still("nope").is_err());
 
+    assert!(s.shot_still("nope").is_err());
+    assert_eq!(image_of(&s), "");
+}
+
+/// A still is shot-list data: the locked camera layer does not stop it (D-66).
+#[test]
+fn a_locked_camera_layer_still_allows_a_still() {
+    let (mut s, _) = open("still-locked");
     s.set_lock(Layer::Cameras, Lock::Locked);
 
-    assert!(s.shot_still(SHOT).is_err());
-    assert_eq!(image_of(&s), "");
+    s.shot_still(SHOT).unwrap();
+
+    assert_eq!(image_of(&s), STILL_FILE);
 }

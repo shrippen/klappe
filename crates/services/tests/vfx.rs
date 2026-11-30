@@ -6,7 +6,8 @@ mod session_common;
 
 use klappe_services::ShotOrder;
 use klappe_services::{
-    error_text, Language, OnOutside, ServiceError, Session, ShotField, Ticked, VfxPoint,
+    error_text, Language, Layer, Lock, OnOutside, ServiceError, Session, ShotField, Ticked,
+    VfxPoint,
 };
 use session_common::{copy, open};
 
@@ -587,4 +588,24 @@ fn the_csv_has_the_vfx_columns_with_the_projects_names() {
         .nth(1)
         .unwrap()
         .ends_with(",Drache,Erledigt,Offen"));
+}
+
+/// Needs and ticks are shot-list data: the locked camera layer does not stop them (D-66).
+#[test]
+fn a_locked_camera_layer_still_allows_vfx_needs_and_ticks() {
+    let mut s = open();
+    let shot = first_shot(&s);
+    s.set_lock(Layer::Cameras, Lock::Locked);
+
+    s.set_vfx_need(&shot, "clean-plate", Ticked::On).unwrap();
+    s.set_vfx_done(&shot, "clean-plate", Ticked::On).unwrap();
+
+    assert_eq!(
+        row(&s, &shot),
+        (
+            String::new(),
+            vec!["clean-plate".into()],
+            vec!["clean-plate".into()]
+        )
+    );
 }
