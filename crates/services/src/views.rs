@@ -419,6 +419,15 @@ pub struct LocationRow {
     pub north: f64,
     /// How many scenes play here.
     pub scenes: usize,
+    /// The scripted locations that are shot here (D-57).
+    pub places: Vec<LocationPlace>,
+}
+
+/// A scripted location in the row of the location it is shot at.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LocationPlace {
+    pub id: String,
+    pub name: String,
 }
 
 /// One character in the project lists.

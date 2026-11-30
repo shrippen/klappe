@@ -104,6 +104,25 @@ TestCase {
         verify(notice.height > 0 && notice.y >= 0)
     }
 
+    // A long location name wraps the text and shortens the buttons: everything stays inside the
+    // plan's area (#431).
+    function test_the_notice_with_long_names_stays_inside_the_plan() {
+        const long = "Wartburg und Umgebung mit Burghof, Sängersaal, Vorburg und dem ganzen Wald dahinter bis hinunter zum Fluss und weiter in das Tal mit allen Wiesen"
+        const a = area(project({
+            plans: [{ id: "p1", name: "Plan A", shots: 0 }],
+            plan: "p1",
+            elsewhere: { drawn_on: "hof", drawn_on_name: long, shot_at: "saal", shot_at_name: long }
+        }))
+        const notice = findChild(a, "planElsewhere")
+
+        for (const name of ["newPlanThere", "shootThere"]) {
+            const button = findChild(notice, name)
+            const right = button.mapToItem(a, button.width, 0).x
+            verify(right <= a.width, name + " ends at " + right + " of " + a.width)
+            verify(right <= notice.mapToItem(a, notice.width, 0).x, name + " ends outside the notice")
+        }
+    }
+
     function test_no_notice_when_the_plan_lies_where_the_scene_is_shot() {
         const a = area(project({ plans: [{ id: "p1", name: "Plan A", shots: 0 }], plan: "p1" }))
 

@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_model::{BookState, FloorPlan, Location, Place, Project, Scene, SetPlan};
-use klappe_services::{Language, PlaceEdit, ProjectEdit, ServiceError, Session};
+use klappe_services::{Language, LocationPlace, PlaceEdit, ProjectEdit, ServiceError, Session};
 
 const BOOK: &str = "INT. WACHRAUM – NACHT #14#\n\nNebel.\n\n\
 EXT. HAFEN – NACHT #23#\n\nWasser.\n\n";
@@ -101,6 +101,51 @@ fn a_scene_is_shot_where_its_scripted_location_is() {
     assert_eq!(places[0].location_name, "Leuchtturm");
     assert_eq!(places[0].scenes, ["14"]);
     assert_eq!(places[1].location, "");
+}
+
+#[test]
+fn a_location_lists_its_scripted_locations() {
+    let s = Session::open(&make("shoot-listed")).unwrap();
+    let locations = s.overview().locations;
+
+    assert_eq!(
+        locations[0].places,
+        [LocationPlace {
+            id: "wach".into(),
+            name: "WACHRAUM".into()
+        }]
+    );
+    assert!(locations[1].places.is_empty());
+}
+
+// What `edit_place` would refuse, asked before: the window enables a button on it (#435).
+#[test]
+fn the_session_says_whether_a_place_takes_an_edit() {
+    let mut s = Session::open(&make("shoot-edit-ok")).unwrap();
+    s.edit_place(
+        "wach",
+        &edit("WACHRAUM", &["WACHRAUM 2"], Some("leuchtturm")),
+    )
+    .unwrap();
+
+    assert!(s.place_edit_ok("wach", &edit("Wachturm", &["WACHRAUM 2"], None)));
+    assert!(!s.place_edit_ok("wach", &edit("", &[], None)), "empty");
+    assert!(
+        !s.place_edit_ok("wach", &edit("hafen", &[], None)),
+        "another place's"
+    );
+    assert!(
+        !s.place_edit_ok("wach", &edit("Wachraum 2", &["WACHRAUM 2"], None)),
+        "the name is a spelling too"
+    );
+    assert!(
+        !s.place_edit_ok("wach", &edit("Wachturm", &["Wachturm"], None)),
+        "a spelling typed twice"
+    );
+    assert!(
+        !s.place_edit_ok("gone", &edit("Wachturm", &[], None)),
+        "no such place"
+    );
 }
 
 #[test]

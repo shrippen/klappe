@@ -62,6 +62,9 @@ Item {
     // the scene on view when `""`.
     property bool assigning: false
     property string assignPlace: ""
+    // What the place's form held, unsaved, when it asked: `{ name, variants }`; the place's own
+    // when null.
+    property var assignEdit: null
 
     // The new location was asked for from the form of a scripted location: the dialog stays
     // and shows that place afterwards (D-57), where the plan's empty state closes it.
@@ -91,12 +94,15 @@ Item {
         locationForm.preset(name, controller.newVenue(place))
         assigning = true
         assignPlace = place
+        assignEdit = null
         assignStays = false
     }
 
-    // Starts a new location for the scripted location `place` from its own form.
-    function newLocationFor(name, place) {
+    // Starts a new location for the scripted location `place` from its own form, whose
+    // unsaved `edit` the place keeps.
+    function newLocationFor(name, place, edit) {
         openNewLocation(name, place)
+        assignEdit = edit
         assignStays = true
     }
 
@@ -109,7 +115,7 @@ Item {
         }
         const place = places.find(p => p.id === assignPlace)
         const done = place
-            ? controller.editPlace(place.id, place.name, JSON.stringify(place.variants), id)
+            ? controller.editPlace(place.id, (assignEdit || place).name, JSON.stringify((assignEdit || place).variants), id)
             : controller.shootSceneAt(id)
         if (done && assignStays) {
             tabs.currentIndex = kinds.indexOf("place")
@@ -300,7 +306,7 @@ Item {
                             controller: root.controller
                             locations: root.project.locations
                             item: placeList.current
-                            onNewLocationRequested: name => root.newLocationFor(name, placeList.current.id)
+                            onNewLocationRequested: (name, edit) => root.newLocationFor(name, placeList.current.id, edit)
                             onDone: root.finished(placeList)
                         }
                         LocationEditor {

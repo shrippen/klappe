@@ -729,7 +729,6 @@
  "location.venue": "Setting",
  "location.indoor": "Indoors",
  "location.outdoor": "Outdoors",
- "location.size": "{width} × {depth} m",
  "character.new": "New character",
  "character.edit": "Edit character",
  "character.name": "Name",

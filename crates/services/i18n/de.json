@@ -729,7 +729,6 @@
  "location.venue": "Lage",
  "location.indoor": "Innen",
  "location.outdoor": "Außen",
- "location.size": "{width} × {depth} m",
  "character.new": "Neue Figur",
  "character.edit": "Figur bearbeiten",
  "character.name": "Name",
