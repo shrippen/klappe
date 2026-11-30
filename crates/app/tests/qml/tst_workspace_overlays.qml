@@ -77,7 +77,7 @@ TestCase {
         fake.planJson = JSON.stringify({ width: 10, depth: 8, shapes: [] })
     }
 
-    // The box of `child` in the work area, for `apart`.
+    // The box of `child` in the work area, for `overlaps`.
     function boxOfItem(work, item, name) {
         const at = item.mapToItem(work, 0, 0)
         return { name: name, x: at.x, y: at.y, w: item.width, h: item.height }

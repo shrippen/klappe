@@ -12,6 +12,7 @@ use common::*;
 
 const PALETTE_JSON: &str = include_str!("../kante/palette.json");
 
+/// A colour of the embedded palette, looked up the way a designer would.
 fn colour(theme: Theme, group: &str, key: &str) -> String {
     let root: Value = serde_json::from_str(PALETTE_JSON).unwrap();
     let (scope, dark) = match theme {

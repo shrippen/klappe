@@ -137,7 +137,6 @@ pub fn page() -> Page {
     Page::new(Paper::A4, Orientation::Landscape, TITLE, german())
 }
 
-/// A colour of the embedded palette, looked up the way a designer would.
 pub fn lines_with<'a>(svg: &'a str, class: &str) -> Vec<&'a str> {
     let needle = format!("class=\"{class}\"");
     svg.lines().filter(|l| l.contains(&needle)).collect()
