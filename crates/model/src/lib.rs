@@ -67,8 +67,8 @@ pub use library::{
 pub use light_preset::{is_beam_deg, is_power_w, is_temp_k, LightPreset, MIN_BEAM_DEG};
 pub use limits::{
     is_aspect, is_camera_height_m, is_camera_lens_mm, is_hold_s, is_sensor_width_mm, is_tilt_deg,
-    MAX_ASPECT, MAX_CAMERA_HEIGHT_M, MAX_CAMERA_LENS_MM, MAX_SENSOR_WIDTH_MM, MAX_SET_M,
-    MAX_TILT_DEG, MIN_CAMERA_LENS_MM,
+    leg_rig, MAX_ASPECT, MAX_CAMERA_HEIGHT_M, MAX_CAMERA_LENS_MM, MAX_DRONE_HEIGHT_M,
+    MAX_SENSOR_WIDTH_MM, MAX_SET_M, MAX_TILT_DEG, MIN_CAMERA_LENS_MM,
 };
 pub use object_track::{ObjectMark, ObjectTrack};
 pub use paper::{Orientation, Paper, PaperSetup};

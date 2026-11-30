@@ -27,7 +27,7 @@ TestCase {
             pose: ["standing", "sitting", "lying"],
             arrival: ["walk", "appear"],
             departure: ["stay", "leave"],
-            rig: ["tripod", "dolly", "track", "crane", "handheld", "gimbal"],
+            rig: ["tripod", "dolly", "track", "rickshaw", "crane", "handheld", "gimbal", "drone"],
             curve: ["smooth", "straight"]
         })
         property var info: ({})
@@ -412,7 +412,7 @@ TestCase {
         cameraMark()
 
         verify(findChild(card, "gearRow").visible)
-        compare(findChild(card, "rigChoice").currentIndex, 3)
+        compare(findChild(card, "rigChoice").currentIndex, 4)
         compare(findChild(card, "lensField").text, "85")
 
         cameraMark({ rig: "dolly", lens: null })
@@ -433,7 +433,7 @@ TestCase {
         const card = createTemporaryObject(cardComponent, tc)
         cameraMark()
 
-        findChild(card, "rigChoice").activated(4)
+        findChild(card, "rigChoice").activated(5)
 
         compare(fake.rigs, ["handheld"])
     }
@@ -447,7 +447,7 @@ TestCase {
         findChild(card, "rigChoice").currentIndex = 0
         findChild(card, "rigChoice").activated(0)
 
-        compare(findChild(card, "rigChoice").currentIndex, 3)
+        compare(findChild(card, "rigChoice").currentIndex, 4)
     }
 
     function test_a_lens_goes_to_the_controller_and_a_refusal_marks_the_field() {

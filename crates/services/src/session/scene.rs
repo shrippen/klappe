@@ -70,14 +70,16 @@ impl Session {
             .ok_or(ServiceError::Gone)
     }
 
-    /// Refuses a result `next` that moves a camera mark off its tripod (LH-33).
-    pub(super) fn check_tripods(&self, next: &Project) -> Result<(), ServiceError> {
+    /// Refuses a result `next` that moves a camera mark off its tripod (LH-33) or lifts one
+    /// higher than its rig flies (D-60).
+    pub(super) fn check_marks(&self, next: &Project) -> Result<(), ServiceError> {
         let at = (self.scene, self.plan);
         let (Some(before), Some(after)) = (plan_at(&self.project, at), plan_at(next, at)) else {
             return Ok(());
         };
 
-        plan_edit::check_tripods(before, after)
+        plan_edit::check_tripods(before, after)?;
+        plan_edit::check_rig_heights(before, after)
     }
 
     /// The project after `edit`, with every check `edit_plan` makes; `None` when the edit
@@ -98,7 +100,7 @@ impl Session {
         )?;
         self.check_cameras(&next)?;
         self.check_notes(&next)?;
-        self.check_tripods(&next)?;
+        self.check_marks(&next)?;
 
         Ok((next != self.project).then_some(next))
     }

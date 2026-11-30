@@ -149,7 +149,7 @@ fn the_tool_lists_are_the_file_names() {
     assert_eq!(choices["fill"], json!(["outline", "filled"]));
     assert_eq!(
         choices["rig"],
-        json!(["tripod", "dolly", "track", "crane", "handheld", "gimbal"])
+        json!(["tripod", "dolly", "track", "rickshaw", "crane", "handheld", "gimbal", "drone"])
     );
     assert_eq!(choices["size"][0], "extreme-wide");
     assert_eq!(

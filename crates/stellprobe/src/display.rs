@@ -42,6 +42,9 @@ pub struct DisplayList {
     pub depth_m: f64,
 }
 
+/// Between the parts of a caption, e.g. a mark's number and its height: "2 · 35 m".
+const CAPTION_JOIN: &str = " · ";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
     pub role: Role,
@@ -52,6 +55,26 @@ pub struct Item {
     pub source: Option<Source>,
     /// How strongly it is drawn, 0 to 1: below 1 for a figure fading in or out (LH-26).
     pub opacity: f64,
+}
+
+impl Item {
+    /// The text to draw next to the shape: the label, and for a drone's mark its height with
+    /// `unit_m` ("2 · 35 m", or "35 m" without a number); `None` for no text.
+    pub fn caption(&self, unit_m: &str) -> Option<String> {
+        let label = self.label.as_ref().filter(|l| !l.is_empty());
+        let Role::CameraMark {
+            height_m: Some(height_m),
+        } = self.role
+        else {
+            return label.cloned();
+        };
+        let height = format!("{height_m} {unit_m}");
+
+        Some(match label {
+            Some(label) => format!("{label}{CAPTION_JOIN}{height}"),
+            None => height,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -153,8 +176,12 @@ pub enum Role {
         cm: u32,
     },
     /// A mark of a camera that moves (D-48), numbered 1, 2, 3 … like a figure's, joined by its
-    /// path; the camera's, not a click's of its own. Only the window's list has them.
-    CameraMark,
+    /// path; the camera's, not a click's of its own. Only the window's list numbers them (the
+    /// label). A drone's marks carry their height in whole metres, numbered or not, on screen
+    /// and on paper (D-60); the surface words it with its unit (`Item::caption`).
+    CameraMark {
+        height_m: Option<u32>,
+    },
 }
 
 impl Source {

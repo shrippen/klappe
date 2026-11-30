@@ -39,7 +39,7 @@ impl Role {
             | Role::ShotTag
             | Role::VfxTag
             | Role::WallLength { .. }
-            | Role::CameraMark => false,
+            | Role::CameraMark { .. } => false,
         }
     }
 
@@ -51,7 +51,7 @@ impl Role {
             | Role::ShotTag
             | Role::VfxTag
             | Role::WallLength { .. }
-            | Role::CameraMark
+            | Role::CameraMark { .. }
             | Role::Frustum
             | Role::Axis
             | Role::CameraPath { .. }

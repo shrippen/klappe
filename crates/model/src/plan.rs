@@ -401,21 +401,27 @@ pub enum Rig {
     Dolly,
     /// A dolly on a rail.
     Track,
+    /// A rickshaw: rolls freely, without rails.
+    Rickshaw,
     Crane,
     Handheld,
     /// Steadicam or gimbal.
     Gimbal,
+    /// A drone: flies higher than the other rigs (D-60).
+    Drone,
 }
 
 impl Rig {
     /// Every rig.
-    pub const ALL: [Rig; 6] = [
+    pub const ALL: [Rig; 8] = [
         Rig::Tripod,
         Rig::Dolly,
         Rig::Track,
+        Rig::Rickshaw,
         Rig::Crane,
         Rig::Handheld,
         Rig::Gimbal,
+        Rig::Drone,
     ];
 
     /// The name the file format uses, e.g. `track`; also the end of the text key.
@@ -424,15 +430,26 @@ impl Rig {
             Rig::Tripod => "tripod",
             Rig::Dolly => "dolly",
             Rig::Track => "track",
+            Rig::Rickshaw => "rickshaw",
             Rig::Crane => "crane",
             Rig::Handheld => "handheld",
             Rig::Gimbal => "gimbal",
+            Rig::Drone => "drone",
         }
     }
 
     /// The rig `name` names; `None` for any other text.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|r| r.name() == name)
+    }
+
+    /// The rig of a new way that goes on from a way by `self`: the same, but a tripod does not
+    /// move, so a dolly.
+    pub fn onward(self) -> Rig {
+        match self {
+            Rig::Tripod => Rig::default(),
+            rig => rig,
+        }
     }
 
     fn is_dolly(&self) -> bool {
@@ -763,7 +780,8 @@ mod tests {
             assert_eq!(json, format!("\"{}\"", rig.name()));
             assert_eq!(Rig::from_name(rig.name()), Some(rig));
         }
-        assert_eq!(Rig::from_name("drone"), None);
+        assert_eq!(Rig::from_name("drone"), Some(Rig::Drone));
+        assert_eq!(Rig::from_name("hovercraft"), None);
     }
 
     /// A known width gets its named format, any other stays as typed.

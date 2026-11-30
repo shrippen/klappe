@@ -275,7 +275,14 @@ mod tests {
                 rig: Rig::Crane
             })
         );
-        assert_eq!(rig_edit(Some(&camera), "drone"), None);
+        assert_eq!(
+            rig_edit(Some(&camera), "drone"),
+            Some(PlanEdit::SetRig {
+                source: camera.clone(),
+                rig: Rig::Drone
+            })
+        );
+        assert_eq!(rig_edit(Some(&camera), "hovercraft"), None);
         assert_eq!(rig_edit(Some(&Source::Figure("e".into())), "crane"), None);
         assert_eq!(rig_edit(None, "crane"), None);
     }

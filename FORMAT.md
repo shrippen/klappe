@@ -163,7 +163,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   in der Groß-/Kleinschreibung unterscheiden, gelten als gleich.
 - **Reihenfolge:** Drehorte werden nach Id sortiert gelesen. Die Reihenfolge der Szenen steht in
   `szenen.toml`, die der Figuren in `figuren.toml`, die der Shots (Schnittfolge) im Floorplan.
-- **Shots:** `size` (Einstellungsgröße), `angle` (Perspektive) und `movement` sind Namen in
+- **Shots:** `size` (Einstellungsgröße), `angle` (Perspektive) und `movement` (auch `drone`, `rickshaw`) sind Namen in
   Kleinschreibung mit Bindestrich. `angle`: `eye-level` (Normalsicht), `high` (Aufsicht), `low`
   (Untersicht), `birds-eye` (Vogelperspektive), `worms-eye` (Froschperspektive), `dutch`
   (gekippt). Fehlt `angle`, gilt `eye-level`. Die Drehreihenfolge (Setups gruppiert) steht nicht
@@ -318,14 +318,15 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   oder größer als 1000 m ab (Drehort mit Meldung,
   Bibliotheksdatei als Ganzes). Keine neue Formatversion (noch kein Release).
 - **Kamerahöhe und Neigung (LH-34):** jeder Kamera-Mark (`marks` in `szenen/<id>.json`) hat
-  `height_m` (Höhe des Objektivs über dem Boden, 0 bis 50) und `tilt_deg` (Standard 0, −90 bis
+  `height_m` (Höhe des Objektivs über dem Boden, 0 bis 50, bei einer Drohne bis 120, siehe `rig`) und `tilt_deg` (Standard 0, −90 bis
   90). Die Neigung gilt vom Horizont aus: positiv blickt nach oben, negativ nach unten, 0 ist
   waagerecht. Beides gab es schon im Format; neu sind die Grenzen und die Bedienung. Keine
   neue Formatversion.
 - **Gerät und Brennweite je Kamera-Mark (LH-33):** jeder Kamera-Mark (`marks` in
   `szenen/<id>.json`) hat optional `rig`, das Gerät, mit dem die Kamera vom vorigen Mark hierher
   kommt: `tripod` (Stativ: nur Schwenk und Neigung, der Ort bleibt der des vorigen Marks),
-  `dolly` (Standard), `track` (Schiene), `crane`, `handheld`, `gimbal` (Steadicam oder Gimbal),
+  `dolly` (Standard), `track` (Schiene), `rickshaw` (Rikscha), `crane`, `handheld`, `gimbal` (Steadicam oder Gimbal),
+  `drone` (Drohne; seit D-60),
   und optional `lens_mm`, die Brennweite an diesem Mark (größer als 0, höchstens 5000). Am ersten
   Mark zählt `rig` nicht. Zwischen zwei Marks mit `lens_mm` läuft die Brennweite linear mit der
   Zeit (nach der Pause des ersten bis zur Ankunft am zweiten, wie der Ort); davor und danach
@@ -335,6 +336,11 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   wird nicht geschrieben; ältere Projekte laden und speichern unverändert. Ein Mark mit
   `tripod` an einem anderen Ort als der vorige lässt die Bearbeitung nicht zu; eine Datei mit
   einem solchen Mark lädt, der Ort gilt. Keine neue Formatversion, wie bei den Notizen.
+  Die Höhe eines Marks gilt gegen das Gerät seiner Strecke: bei `drone` bis 120 m, sonst bis 50 m;
+  der erste Mark zählt mit dem Gerät der Strecke, die von ihm wegführt (ein einzelner Mark mit
+  seinem eigenen). Die Bearbeitung lässt eine höhere Höhe nicht zu und nimmt einem hohen Mark
+  die Drohne nicht; eine Datei mit einem solchen Mark lädt, die Höhe gilt. Der Plan nennt an
+  jedem Mark einer Drohne die Höhe in ganzen Metern („35 m“), im Fenster und im Export.
 - **Notizen (LH-16):** `[[set.notes]]` im Drehort: `id` (`n1`, `n2` …, innerhalb des Drehorts),
   Ort `at` in Metern, `text` und die Breite `width_m` des Kärtchens in Metern (mindestens 0,6,
   schmaler lädt nicht; fehlt sie, gilt 2,4) und optional `rotation_deg` (Grad im Uhrzeigersinn um

@@ -73,7 +73,7 @@ pub fn look(role: Role) -> Look {
         | Role::Picture
         | Role::ShotTag
         | Role::VfxTag
-        | Role::CameraMark
+        | Role::CameraMark { .. }
         | Role::Height { .. }
         | Role::WallLength { .. } => quiet_look(role),
         Role::Wall | Role::Door | Role::Window | Role::North => {
@@ -106,7 +106,7 @@ pub fn look(role: Role) -> Look {
 /// the camera, its VFX badge the accent.
 fn quiet_look(role: Role) -> Look {
     match role {
-        Role::ShotTag | Role::CameraMark => plain(YELLOW, Dash::Solid, Area::None),
+        Role::ShotTag | Role::CameraMark { .. } => plain(YELLOW, Dash::Solid, Area::None),
         // The accent picks the badge out from the camera's yellow.
         Role::VfxTag => plain(Hue::Accent, Dash::Solid, Area::None),
         _ => plain(Hue::Muted, Dash::Solid, Area::None),
@@ -185,7 +185,7 @@ mod tests {
             Role::GroupDot,
             Role::ShotTag,
             Role::VfxTag,
-            Role::CameraMark,
+            Role::CameraMark { height_m: None },
             Role::WallLength { cm: 661 },
         ];
 

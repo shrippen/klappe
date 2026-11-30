@@ -1,10 +1,10 @@
 //! The cameras of the plan: view cone, path, body, the tag of its VFX shots (LH-127), and for the
 //! window its numbered marks and the tag with its shots (D-48).
 
-use klappe_model::{Camera, FloorPlan, Point, Shot};
+use klappe_model::{leg_rig, Camera, FloorPlan, Point, Rig, Shot};
 
 use super::{
-    cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, FULL_OPACITY,
+    cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, CAPTION_JOIN, FULL_OPACITY,
     MARK_RADIUS_M, NOSE_M,
 };
 use crate::motion::{camera_at, path};
@@ -13,8 +13,6 @@ use crate::rig::{rig_dash, rig_runs};
 
 /// How far the tag's point lies below the camera's wedge; the caption starts right of it.
 const TAG_DROP_M: f64 = 0.15;
-/// Between the numbers of a camera's shots.
-const SHOT_JOIN: &str = " · ";
 const VFX_WORD: &str = "VFX";
 
 pub(super) fn camera_items(
@@ -42,9 +40,7 @@ pub(super) fn camera_items(
             });
         }
 
-        if detail.aids == Aids::On {
-            camera_mark_items(camera, source.clone(), items);
-        }
+        camera_mark_items(camera, detail.aids, source.clone(), items);
 
         let Some(place) = camera_at(camera, t_s) else {
             continue;
@@ -77,20 +73,26 @@ pub(super) fn camera_items(
 }
 
 /// The numbered marks of a camera that has a way: one mark is the camera's own place, and
-/// numbering it would only be noise. The path between them is drawn by the caller.
-fn camera_mark_items(camera: &Camera, source: Option<Source>, items: &mut Vec<Item>) {
-    if camera.marks.len() < 2 {
-        return;
-    }
+/// numbering it would only be noise. The path between them is drawn by the caller. A drone's
+/// mark also carries its height, numbered or not (D-60).
+fn camera_mark_items(camera: &Camera, aids: Aids, source: Option<Source>, items: &mut Vec<Item>) {
+    let numbered = aids == Aids::On && camera.marks.len() >= 2;
 
     for (index, mark) in camera.marks.iter().enumerate() {
+        let drone = leg_rig(&camera.marks, index) == Rig::Drone;
+        if !numbered && !drone {
+            continue;
+        }
+
         items.push(Item {
-            role: Role::CameraMark,
+            role: Role::CameraMark {
+                height_m: drone.then(|| mark.height_m.round() as u32),
+            },
             shape: Shape::Circle {
                 center: mark.at,
                 radius_m: MARK_RADIUS_M,
             },
-            label: Some((index + 1).to_string()),
+            label: numbered.then(|| (index + 1).to_string()),
             source: source.clone(),
             opacity: FULL_OPACITY,
         });
@@ -110,7 +112,7 @@ fn shot_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>
         return None;
     }
 
-    let text = numbers.join(SHOT_JOIN);
+    let text = numbers.join(CAPTION_JOIN);
     let below = Point::new(at.x_m, at.y_m + BODY_RADIUS_M + NOSE_M + TAG_DROP_M);
 
     Some(Item {
@@ -145,7 +147,7 @@ fn vfx_tag(
         return None;
     }
 
-    let text = format!("{VFX_WORD} {}", numbers.join(SHOT_JOIN));
+    let text = format!("{VFX_WORD} {}", numbers.join(CAPTION_JOIN));
 
     Some(Item {
         role: Role::VfxTag,

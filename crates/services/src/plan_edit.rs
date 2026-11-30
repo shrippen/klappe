@@ -45,7 +45,7 @@ pub use grid::Grid;
 use heights::edit_height;
 use images::edit_image;
 use marks::edit_field;
-pub(crate) use marks::{check_tripods, mark_info, way_curve};
+pub(crate) use marks::{check_rig_heights, check_tripods, mark_info, way_curve};
 pub use marks::{MarkInfo, Pace};
 use moving::{anchor_pair, carry_cameras, edit_way, move_to, place_edit, points_mut, turn};
 pub use object::ObjectChange;

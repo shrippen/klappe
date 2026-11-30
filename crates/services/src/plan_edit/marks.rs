@@ -2,8 +2,8 @@
 //! shown for them (hold and mark info apply to cameras too); a camera mark's rig and lens.
 
 use klappe_model::{
-    Arrival, CameraMark, Curve, Departure, FigureTrack, FloorPlan, Mark, ObjectTrack, Point, Pose,
-    Rig,
+    is_camera_height_m, leg_rig, Arrival, CameraMark, Curve, Departure, FigureTrack, FloorPlan,
+    Mark, ObjectTrack, Point, Pose, Rig,
 };
 use klappe_stellprobe::{walked_ways, way_length_m, Source};
 
@@ -333,6 +333,58 @@ pub(crate) fn check_tripods(before: &FloorPlan, after: &FloorPlan) -> Result<(),
         true => Err(bad_mark(Field::Rig, Rig::Tripod.name())),
         false => Ok(()),
     }
+}
+
+/// The camera marks whose height their rig does not allow: a drone's up to 120 m, the others'
+/// up to 50 m (D-60). As camera id and the marks themselves, each with the rig it counts with.
+fn too_high(plan: &FloorPlan) -> Vec<(&str, Vec<(&CameraMark, Rig)>)> {
+    plan.cameras
+        .iter()
+        .map(|camera| {
+            let marks = (0..camera.marks.len())
+                .filter(|&i| {
+                    !is_camera_height_m(camera.marks[i].height_m, leg_rig(&camera.marks, i))
+                })
+                .map(|i| (&camera.marks[i], leg_rig(&camera.marks, i)))
+                .collect();
+
+            (camera.id.as_str(), marks)
+        })
+        .collect()
+}
+
+/// Refuses a plan `after` an edit in which a camera has more marks higher than their rig
+/// allows than before: the edit lifted a mark or took the drone from one. Counted per camera,
+/// so an old violation that an insert moves along the list is not new.
+pub(crate) fn check_rig_heights(before: &FloorPlan, after: &FloorPlan) -> Result<(), ServiceError> {
+    let known = too_high(before);
+    let known_count = |id: &str| {
+        known
+            .iter()
+            .find(|(known_id, _)| *known_id == id)
+            .map_or(0, |(_, marks)| marks.len())
+    };
+
+    for (id, marks) in too_high(after) {
+        if marks.len() <= known_count(id) {
+            continue;
+        }
+
+        // Either the edit lifted a mark, or it took the drone from a mark that stays high.
+        let was_high = |height_m: f64| {
+            before
+                .camera(id)
+                .is_some_and(|c| c.marks.iter().any(|m| m.height_m == height_m))
+        };
+        let new = marks.iter().find(|(m, _)| !was_high(m.height_m));
+
+        return Err(match new {
+            Some((mark, _)) => bad_mark(Field::Height, &mark.height_m.to_string()),
+            None => bad_mark(Field::Rig, marks[0].1.name()),
+        });
+    }
+
+    Ok(())
 }
 
 fn set_pace(scope: &mut Scope<'_>, source: &Source, pace: Pace) -> Result<(), ServiceError> {

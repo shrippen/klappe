@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 use klappe_model::{
     is_aspect, is_camera_height_m, is_camera_lens_mm, is_hold_s, is_sensor_width_mm, is_tilt_deg,
-    CameraMark, Mark, Point, Template, MAX_SET_M,
+    leg_rig, CameraMark, Mark, Point, Template, MAX_SET_M,
 };
 use serde::{Deserialize, Serialize};
 
@@ -91,14 +91,17 @@ fn is_mark(mark: &Mark) -> bool {
         && mark.via.iter().all(is_point)
 }
 
-/// Like `is_mark`; the lens height from the floor up to a crane's, the tilt within straight down
-/// and up, a lens set at the mark within the lens bounds.
-fn is_camera_mark(mark: &CameraMark) -> bool {
+/// Like `is_mark` for mark `index` of `marks`; the lens height from the floor up to a crane's
+/// (a drone's, up to the drone limit), the tilt within straight down and up, a lens set at the
+/// mark within the lens bounds.
+fn is_camera_mark(marks: &[CameraMark], index: usize) -> bool {
+    let mark = &marks[index];
+
     mark.at_s.is_finite()
         && mark.facing_deg.is_finite()
         && is_tilt_deg(mark.tilt_deg)
         && is_hold_s(mark.hold_s)
-        && is_camera_height_m(mark.height_m)
+        && is_camera_height_m(mark.height_m, leg_rig(marks, index))
         && is_point(&mark.at)
         && mark.via.iter().all(is_point)
         && mark.lens_mm.is_none_or(is_camera_lens_mm)
@@ -156,7 +159,7 @@ fn check_parts(template: &Template) -> Result<(), String> {
     for camera in &template.cameras {
         let slot_known = |slot: &String| template.figures.iter().any(|f| f.slot == *slot);
         let usable = !camera.marks.is_empty()
-            && camera.marks.iter().all(is_camera_mark)
+            && (0..camera.marks.len()).all(|i| is_camera_mark(&camera.marks, i))
             && is_camera_lens_mm(camera.lens_mm)
             && is_aspect(camera.aspect)
             && is_sensor_width_mm(camera.sensor.width_mm())
@@ -225,5 +228,21 @@ mod tests {
 
         let first = builtin_templates()[0].clone();
         assert!(check_templates(&[first.clone(), first]).is_err());
+    }
+
+    /// D-60: a mark may be 120 m high on a drone's leg (the first mark with the leg that leaves
+    /// it), 50 m on any other.
+    #[test]
+    fn a_template_camera_flies_as_high_as_its_rig_allows() {
+        let mut take = builtin_templates()[2].clone();
+        let marks = &mut take.cameras[0].marks;
+        marks[0].height_m = 100.0;
+        assert!(check_templates(&[take.clone()]).is_err());
+
+        take.cameras[0].marks[1].rig = klappe_model::Rig::Drone;
+        assert_eq!(check_templates(&[take.clone()]), Ok(()));
+
+        take.cameras[0].marks[1].height_m = 121.0;
+        assert!(check_templates(&[take]).is_err());
     }
 }

@@ -1,7 +1,7 @@
 //! Ways of marks: a mark before the first one, a whole way moved at once, a way's shape.
 //! A way is the path to mark `index` of a figure or camera; the first mark has none.
 
-use klappe_model::{CameraMark, Curve, LinkTarget, Mark, Point};
+use klappe_model::{leg_rig, CameraMark, Curve, LinkTarget, Mark, Point};
 use klappe_stellprobe::Source;
 
 use super::{
@@ -211,9 +211,11 @@ fn add_before(scope: &mut Scope<'_>, source: &Source, at: Point) -> Result<(), S
         Owner::Camera(id) => {
             let camera = scope.plan.cameras.iter_mut().find(|c| c.id == id);
             let marks = &mut camera.ok_or(ServiceError::Gone)?.marks;
+            // The first mark counted with the leg that leaves it (D-60); the new way to it goes
+            // on with that rig, a crane's by crane. A tripod does not move: by dolly.
+            let leg = leg_rig(marks, 0).onward();
             let first = marks.first_mut().ok_or(ServiceError::Gone)?;
-            // The rig did not count on the first mark; now it is the way to it, by dolly.
-            first.rig = Default::default();
+            first.rig = leg;
             let new = CameraMark {
                 at,
                 hold_s: 0.0,
