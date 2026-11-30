@@ -10,6 +10,13 @@ use std::path::Path;
 /// The variants of `ProjectEdit` that hold the edits of one area.
 const AREAS: [&str; 5] = ["Names", "Library", "Template", "Breakdown", "Team"];
 
+/// What comes right before a step's name in the source.
+const STEP_CALLS: [&str; 3] = [
+    "commit_step(next, \"",
+    "shot_step(ShotEdit::Plan, \"",
+    "shot_step(ShotEdit::List, \"",
+];
+
 fn read(path: &str) -> String {
     fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
 }
@@ -42,15 +49,17 @@ fn variants(path: &str, name: &str) -> Vec<String> {
         .collect()
 }
 
-/// The names `Session` passes to `commit_step`, also by constant.
+/// The names `Session` passes to `commit_step` or `shot_step`, also by constant.
 fn session_steps() -> Vec<String> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/session");
     let mut names = Vec::new();
     for entry in fs::read_dir(dir).unwrap() {
         let text = fs::read_to_string(entry.unwrap().path()).unwrap();
-        for part in text.split("commit_step(next, \"").skip(1) {
-            // `commit` names nothing: an unnamed step.
-            names.push(part.split('"').next().unwrap().to_owned());
+        for call in STEP_CALLS {
+            for part in text.split(call).skip(1) {
+                // `commit` names nothing: an unnamed step.
+                names.push(part.split('"').next().unwrap().to_owned());
+            }
         }
         // Names kept in a constant, as `const RESOLVE_STEP: &str = "ResolveScene";`.
         for line in text.lines().filter(|l| l.contains("_STEP: &str = \"")) {

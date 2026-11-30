@@ -24,7 +24,34 @@ pub enum ShotField {
     VfxEffect,
 }
 
+/// What a shot edit touches, which decides whether a locked camera layer refuses it (D-66).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ShotEdit {
+    /// What the plan draws or an edit changes in it: camera, number, setup, lens, adding,
+    /// copying, versioning, renumbering, deleting.
+    Plan,
+    /// Shot-list data only: names, texts, size, angle, movement, picture, VFX.
+    List,
+}
+
 impl ShotField {
+    /// Whether an edit of this field belongs to the plan.
+    pub(crate) fn edit_kind(self) -> ShotEdit {
+        match self {
+            Self::Number | Self::Camera | Self::Lens | Self::Setup => ShotEdit::Plan,
+            Self::ShortName
+            | Self::Size
+            | Self::Angle
+            | Self::Movement
+            | Self::Description
+            | Self::Props
+            | Self::Gear
+            | Self::Crew
+            | Self::Note
+            | Self::VfxEffect => ShotEdit::List,
+        }
+    }
+
     /// By its name as the GUI sends it, e.g. `"lens"`.
     pub fn from_name(name: &str) -> Option<Self> {
         let field = match name {

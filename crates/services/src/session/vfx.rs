@@ -1,11 +1,12 @@
 //! A shot's needs of the VFX checklist (LH-124).
 
-use klappe_model::{Shot, VfxPoint};
+use klappe_model::VfxPoint;
 
 use super::Session;
+use crate::edit::ShotEdit;
 use crate::error::ServiceError;
-use crate::project_edit;
 use crate::vfx::{points, Ticked};
+use crate::{project_edit, shot_edit};
 
 /// Puts `id` into `ids` or takes it out; `true` if that changed the list.
 fn set(ids: &mut Vec<String>, id: &str, tick: Ticked) -> bool {
@@ -75,14 +76,16 @@ impl Session {
             self.check_vfx_point(point)?;
         }
 
-        self.edit_vfx(id, "SetVfxNeed", |shot| {
+        self.shot_step(ShotEdit::List, "SetVfxNeed", |plan| {
+            let shot = shot_edit::shot_mut(&mut plan.shots, id)?;
             let changed = set(&mut shot.vfx.needs, point, tick);
             // Taken back or needed anew, the point starts open: a done the file held without
             // a need was never ticked for this need.
-            let cleared =
-                (changed || tick == Ticked::Off) && set(&mut shot.vfx.done, point, Ticked::Off);
+            if changed || tick == Ticked::Off {
+                set(&mut shot.vfx.done, point, Ticked::Off);
+            }
 
-            Ok(changed || cleared)
+            Ok(())
         })
     }
 
@@ -98,13 +101,15 @@ impl Session {
             self.check_vfx_point(point)?;
         }
 
-        self.edit_vfx(id, "SetVfxDone", |shot| {
+        self.shot_step(ShotEdit::List, "SetVfxDone", |plan| {
+            let shot = shot_edit::shot_mut(&mut plan.shots, id)?;
             let needed = shot.vfx.needs.iter().any(|n| n == point);
             if tick == Ticked::On && !needed {
                 return Err(ServiceError::VfxNotNeeded(point.to_owned()));
             }
 
-            Ok(set(&mut shot.vfx.done, point, tick))
+            set(&mut shot.vfx.done, point, tick);
+            Ok(())
         })
     }
 
@@ -113,29 +118,5 @@ impl Session {
             true => Ok(()),
             false => Err(ServiceError::NoVfxPoint(point.to_owned())),
         }
-    }
-
-    /// Runs `change` on shot `id` as one undo step named `step`; nothing happens when it
-    /// reports no change.
-    fn edit_vfx(
-        &mut self,
-        id: &str,
-        step: &'static str,
-        change: impl FnOnce(&mut Shot) -> Result<bool, ServiceError>,
-    ) -> Result<(), ServiceError> {
-        let mut next = self.project.clone();
-        let plan = self.plan_in(&mut next)?;
-        let shot = plan
-            .shots
-            .iter_mut()
-            .find(|s| s.id == id)
-            .ok_or_else(|| ServiceError::NoShot(id.to_owned()))?;
-
-        if !change(shot)? {
-            return Ok(());
-        }
-
-        self.commit_step(next, step);
-        Ok(())
     }
 }
