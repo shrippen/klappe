@@ -4,7 +4,8 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use klappe_model::{
-    is_aspect, is_camera_lens_mm, is_camera_mark, is_figure_mark, is_sensor_width_mm, Template,
+    camera_mark_fault, figure_mark_fault, is_aspect, is_camera_lens_mm, is_sensor_width_mm,
+    Template,
 };
 use serde::{Deserialize, Serialize};
 
@@ -118,7 +119,7 @@ fn check_parts(template: &Template) -> Result<(), String> {
         if figure.slot.trim().is_empty()
             || twice
             || figure.marks.is_empty()
-            || !figure.marks.iter().all(is_figure_mark)
+            || !figure.marks.iter().all(|m| figure_mark_fault(m).is_none())
         {
             return Err(format!("figure {} is not usable", at + 1));
         }
@@ -127,7 +128,7 @@ fn check_parts(template: &Template) -> Result<(), String> {
     for camera in &template.cameras {
         let slot_known = |slot: &String| template.figures.iter().any(|f| f.slot == *slot);
         let usable = !camera.marks.is_empty()
-            && (0..camera.marks.len()).all(|i| is_camera_mark(&camera.marks, i))
+            && (0..camera.marks.len()).all(|i| camera_mark_fault(&camera.marks, i).is_none())
             && is_camera_lens_mm(camera.lens_mm)
             && is_aspect(camera.aspect)
             && is_sensor_width_mm(camera.sensor.width_mm())

@@ -45,7 +45,7 @@ pub(crate) use grid::snap;
 pub use grid::Grid;
 use heights::edit_height;
 use images::edit_image;
-pub(crate) use mark_bounds::check_mark_bounds;
+pub(crate) use mark_bounds::{check_mark_bounds, refused};
 use marks::edit_field;
 pub(crate) use marks::{check_rig_heights, check_tripods, mark_info, way_curve};
 pub use marks::{MarkInfo, Pace};

@@ -7,51 +7,118 @@ use crate::limits::{
 };
 use crate::{CameraMark, Mark, Point};
 
+/// The part of a mark that is out of bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkFault {
+    /// The place or a bend of the way.
+    Place,
+    /// The time of arrival.
+    Time,
+    Facing,
+    Hold,
+    Tilt,
+    Height,
+    Lens,
+}
+
 /// A place within the set's bounds. Excludes NaN.
-pub fn is_place(point: &Point) -> bool {
+fn is_place(point: &Point) -> bool {
     point.x_m.abs() <= MAX_SET_M && point.y_m.abs() <= MAX_SET_M
 }
 
-/// Whether every number of a figure's mark is one the editor takes: `nan`, `inf` and `1e307`
-/// are valid TOML but cannot be saved again or drawn.
-pub fn is_figure_mark(mark: &Mark) -> bool {
-    mark.at_s.is_finite()
-        && mark.facing_deg.is_finite()
-        && is_hold_s(mark.hold_s)
-        && is_place(&mark.at)
-        && mark.via.iter().all(is_place)
+/// What the figure's and the camera's mark have in common.
+fn common_fault(
+    at_s: f64,
+    facing_deg: f64,
+    hold_s: f64,
+    at: &Point,
+    via: &[Point],
+) -> Option<MarkFault> {
+    if !at_s.is_finite() {
+        return Some(MarkFault::Time);
+    }
+    if !facing_deg.is_finite() {
+        return Some(MarkFault::Facing);
+    }
+    if !is_hold_s(hold_s) {
+        return Some(MarkFault::Hold);
+    }
+    if !is_place(at) || !via.iter().all(is_place) {
+        return Some(MarkFault::Place);
+    }
+
+    None
 }
 
-/// Like `is_figure_mark` for a camera's mark, but for its height (which rig it counts with
+/// What is wrong with a figure's mark, if anything: `nan`, `inf` and `1e307` are valid TOML
+/// but cannot be saved again or drawn.
+pub fn figure_mark_fault(mark: &Mark) -> Option<MarkFault> {
+    common_fault(mark.at_s, mark.facing_deg, mark.hold_s, &mark.at, &mark.via)
+}
+
+/// Like `figure_mark_fault` for a camera's mark, but for its height (which rig it counts with
 /// depends on the marks around it): the tilt within straight down and up, a lens set at the
 /// mark within the lens bounds.
-pub fn is_camera_mark_no_height(mark: &CameraMark) -> bool {
-    mark.at_s.is_finite()
-        && mark.facing_deg.is_finite()
-        && is_tilt_deg(mark.tilt_deg)
-        && is_hold_s(mark.hold_s)
-        && is_place(&mark.at)
-        && mark.via.iter().all(is_place)
-        && mark.lens_mm.is_none_or(is_camera_lens_mm)
+pub fn camera_mark_fault_no_height(mark: &CameraMark) -> Option<MarkFault> {
+    let common = common_fault(mark.at_s, mark.facing_deg, mark.hold_s, &mark.at, &mark.via);
+    if common.is_some() {
+        return common;
+    }
+    if !is_tilt_deg(mark.tilt_deg) {
+        return Some(MarkFault::Tilt);
+    }
+    if !mark.lens_mm.is_none_or(is_camera_lens_mm) {
+        return Some(MarkFault::Lens);
+    }
+
+    None
 }
 
-/// Whether mark `index` of `marks` is one a template file takes: `is_camera_mark_no_height`,
-/// and the lens height from the floor up to a crane's (a drone's, up to the drone limit).
-pub fn is_camera_mark(marks: &[CameraMark], index: usize) -> bool {
+/// What is wrong with mark `index` of `marks` for a template file: as
+/// `camera_mark_fault_no_height`, and the lens height from the floor up to a crane's (a
+/// drone's, up to the drone limit).
+pub fn camera_mark_fault(marks: &[CameraMark], index: usize) -> Option<MarkFault> {
     let mark = &marks[index];
 
-    is_camera_mark_no_height(mark) && is_camera_height_m(mark.height_m, leg_rig(marks, index))
+    camera_mark_fault_no_height(mark).or_else(|| {
+        let fits = is_camera_height_m(mark.height_m, leg_rig(marks, index));
+
+        (!fits).then_some(MarkFault::Height)
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn mark_at(x_m: f64, y_m: f64) -> Mark {
+        Mark {
+            at_s: 0.0,
+            at: Point::new(x_m, y_m),
+            facing_deg: 0.0,
+            pose: Default::default(),
+            hold_s: 0.0,
+            via: Vec::new(),
+            curve: Default::default(),
+            arrival: Default::default(),
+            departure: Default::default(),
+        }
+    }
+
     #[test]
     fn a_place_is_finite_and_within_the_set() {
-        assert!(is_place(&Point::new(MAX_SET_M, -MAX_SET_M)));
-        assert!(!is_place(&Point::new(MAX_SET_M + 1.0, 0.0)));
-        assert!(!is_place(&Point::new(f64::NAN, 0.0)));
-        assert!(!is_place(&Point::new(0.0, f64::INFINITY)));
+        assert_eq!(figure_mark_fault(&mark_at(MAX_SET_M, -MAX_SET_M)), None);
+        assert_eq!(
+            figure_mark_fault(&mark_at(MAX_SET_M + 1.0, 0.0)),
+            Some(MarkFault::Place)
+        );
+        assert_eq!(
+            figure_mark_fault(&mark_at(f64::NAN, 0.0)),
+            Some(MarkFault::Place)
+        );
+        assert_eq!(
+            figure_mark_fault(&mark_at(0.0, f64::INFINITY)),
+            Some(MarkFault::Place)
+        );
     }
 }

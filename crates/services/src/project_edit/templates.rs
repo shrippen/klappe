@@ -2,15 +2,15 @@
 //! placeholder stands for (LH-07).
 
 use klappe_model::{
-    Camera, CameraMark, FigureColor, FigureTrack, FloorPlan, Mark, Point, Project, Template,
-    TemplateFigure,
+    camera_mark_fault, figure_mark_fault, Camera, CameraMark, FigureColor, FigureTrack, FloorPlan,
+    Mark, Point, Project, Template, TemplateFigure,
 };
 use klappe_store::{builtin_templates, check_template};
 
 use super::{add_character, free_character_name, name_of, slug, unique_id, Numbered};
 use crate::error::ServiceError;
 use crate::field::Field;
-use crate::plan_edit::free_letter;
+use crate::plan_edit::{free_letter, refused};
 use crate::templates;
 
 const TEMPLATE_ID_FALLBACK: &str = "vorlage";
@@ -64,6 +64,8 @@ pub(crate) fn place(
             field: Field::Kind,
             value: id.to_owned(),
         })?;
+    check_inserted(&template, at)?;
+
     let (scene, plan) = indices(project, scene, plan)?;
     let mut taken = on_plan(project, scene, plan)?
         .figures
@@ -118,6 +120,28 @@ pub(crate) fn place(
             follows,
             ..camera.clone()
         });
+    }
+
+    Ok(())
+}
+
+/// Refuses a template that moved to `at` would hold a mark outside the bounds a template file
+/// keeps: what the plan holds can be filed again.
+fn check_inserted(template: &Template, at: Point) -> Result<(), ServiceError> {
+    for figure in &template.figures {
+        let marks: Vec<_> = figure.marks.iter().map(|m| moved_mark(m, at)).collect();
+
+        if let Some(fault) = marks.iter().find_map(figure_mark_fault) {
+            return Err(refused(fault));
+        }
+    }
+
+    for camera in &template.cameras {
+        let marks: Vec<_> = camera.marks.iter().map(|m| moved_camera(m, at)).collect();
+
+        if let Some(fault) = (0..marks.len()).find_map(|i| camera_mark_fault(&marks, i)) {
+            return Err(refused(fault));
+        }
     }
 
     Ok(())
