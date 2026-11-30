@@ -42,11 +42,11 @@ RowLayout {
     property string mode: "build"
     /// The value picked in the current tool's list: library kind, character id, camera id (empty: a new camera) or lamp kind.
     readonly property string choice: {
-        if (tool === "object") {
+        const box = _tool(tool).box
+        if (box === objectBox) {
             const entry = objectBox.model[objectBox.currentIndex]
             return entry ? entry.value : ""
         }
-        const box = tool === "figure" ? figureBox : tool === "camera" ? cameraBox : tool === "light" ? lightBox : null
         const picked = box ? box.model[box.currentIndex] : undefined
         const value = picked ? String(picked.value) : ""
         return value === newFigure ? "" : value
@@ -57,11 +57,11 @@ RowLayout {
 
     /// What the picked entry is called, for the hint line.
     readonly property string choiceName: {
-        if (tool === "object") {
+        const box = _tool(tool).box
+        if (box === objectBox) {
             const entry = objectBox.model[objectBox.currentIndex]
             return entry ? entry.text : ""
         }
-        const box = tool === "figure" ? figureBox : tool === "camera" ? cameraBox : tool === "light" ? lightBox : null
         return box && box.currentIndex >= 0 && choice !== "" ? box.currentText : ""
     }
     /// LH-101, LH-122: what the next click of the tool does, and that the tool stays.
@@ -69,12 +69,12 @@ RowLayout {
         if (tool === "select") {
             return ""
         }
-        const named = ["object", "figure", "light"].indexOf(tool) >= 0
+        const named = !!_tool(tool).named
         const key = tool === "camera" && choice === "" ? "hint.cameraNew" : "hint." + tool
         if (named && choice === "") {
             return texts.t("hint.noChoice")
         }
-        const stays = ["height", "scale", "measure"].indexOf(tool) < 0
+        const stays = !_tool(tool).once
         return texts.t(key, { name: choiceName }) + " " + texts.t(stays ? "hint.stays" : "hint.esc")
     }
 
@@ -110,37 +110,48 @@ RowLayout {
     property string drawColor: "red"
     property string drawDash: "solid"
     property string drawFill: "outline"
-    readonly property bool drawing: ["line", "arrow", "rect", "ellipse", "area"].indexOf(tool) >= 0
+    readonly property bool drawing: !!_tool(tool).draws
     /// Rectangle, ellipse and area have an inside to fill.
-    readonly property bool closedShape: ["rect", "ellipse", "area"].indexOf(tool) >= 0
+    readonly property bool closedShape: !!_tool(tool).closed
 
-    // Tool, key, theme icon. The order is the palette's.
+    // Tool, key, theme icon; the order is the palette's. The tool's other properties are here too,
+    // read through `_tool(name)`; a missing one is false:
+    //   box      the list of its choice (`choice`, `choiceName`)
+    //   named    needs a choice to name what it places (the hint asks for one)
+    //   once     ends after one use (the hint says Esc); the others stay
+    //   draws    a drawing tool (colour, line style); `closed`: with an inside to fill
+    //   options  shows the options (the library for the object tool, the pen's, the drawing's)
+    //   ownTip   has a tooltip text of its own (`tool.<name>Tip`)
     readonly property var _tools: [
         { name: "select", key: "V", icon: "edit-select" },
         { name: "wall", key: "W", icon: "view-grid" },
-        { name: "room", key: "Q", icon: "draw-square-inverted-corners" },
-        { name: "door", key: "T", icon: "application-exit" },
-        { name: "window", key: "X", icon: "window-new" },
-        { name: "object", key: "O", icon: "draw-cuboid" },
-        { name: "freeform", key: "U", icon: "draw-path" },
-        { name: "height", key: "H", icon: "transform-move-vertical" },
-        { name: "figure", key: "F", icon: "user" },
-        { name: "camera", key: "C", icon: "camera-video" },
-        { name: "light", key: "L", icon: "flashlight-on" },
-        { name: "scale", key: "M", icon: "transform-scale" },
-        { name: "measure", key: "D", icon: "measure" },
-        { name: "note", key: "N", icon: "view-pim-notes" },
+        { name: "room", key: "Q", icon: "draw-square-inverted-corners", ownTip: true },
+        { name: "door", key: "T", icon: "application-exit", ownTip: true },
+        { name: "window", key: "X", icon: "window-new", ownTip: true },
+        { name: "object", key: "O", icon: "draw-cuboid", box: objectBox, named: true, options: true },
+        { name: "freeform", key: "U", icon: "draw-path", ownTip: true },
+        { name: "height", key: "H", icon: "transform-move-vertical", once: true, ownTip: true },
+        { name: "figure", key: "F", icon: "user", box: figureBox, named: true },
+        { name: "camera", key: "C", icon: "camera-video", box: cameraBox },
+        { name: "light", key: "L", icon: "flashlight-on", box: lightBox, named: true },
+        { name: "scale", key: "M", icon: "transform-scale", once: true, ownTip: true },
+        { name: "measure", key: "D", icon: "measure", once: true, ownTip: true },
+        { name: "note", key: "N", icon: "view-pim-notes", ownTip: true },
         // Shift+B: every letter is taken, and B is the rectangle.
-        { name: "image", key: "Shift+B", icon: "insert-image" },
-        { name: "line", key: "I", icon: "draw-line" },
-        { name: "arrow", key: "A", icon: "draw-arrow" },
-        { name: "rect", key: "B", icon: "draw-rectangle" },
-        { name: "ellipse", key: "E", icon: "draw-ellipse" },
-        { name: "area", key: "P", icon: "draw-polygon" },
+        { name: "image", key: "Shift+B", icon: "insert-image", ownTip: true },
+        { name: "line", key: "I", icon: "draw-line", draws: true, options: true },
+        { name: "arrow", key: "A", icon: "draw-arrow", draws: true, options: true },
+        { name: "rect", key: "B", icon: "draw-rectangle", draws: true, closed: true, options: true },
+        { name: "ellipse", key: "E", icon: "draw-ellipse", draws: true, closed: true, options: true },
+        { name: "area", key: "P", icon: "draw-polygon", draws: true, closed: true, options: true, ownTip: true },
         // Shift+P: the pen next to the polygon (P); its mode is the stage's, where the bar has room
         // (in the draw mode the colour, line and fill lists leave none at the wide step).
-        { name: "sketch", key: "Shift+P", icon: "draw-freehand" }
+        { name: "sketch", key: "Shift+P", icon: "draw-freehand", options: true, ownTip: true }
     ]
+    /// The entry of tool `name` in `_tools`; empty for an unknown name.
+    function _tool(name) {
+        return _tools.find(t => t.name === name) || ({})
+    }
     /// The modes (D-01) with the tools of each in groups, separated in the bar. A tool in two modes
     /// (selecting, measuring) belongs to the first; the others show it too.
     readonly property var _modes: [
@@ -160,7 +171,7 @@ RowLayout {
         const entries = []
         const mode = _modes.find(m => m.id === tools.mode) || _modes[0]
         mode.groups.forEach((group, g) => group.forEach((name, i) => entries.push({
-            tool: _tools.find(t => t.name === name),
+            tool: _tool(name),
             gap: g > 0 && i === 0
         })))
         return entries
@@ -249,8 +260,7 @@ RowLayout {
     onCompactChanged: _fit()
     /// Name and key of a tool; the tools with more to say have a text of their own.
     function toolTip(name, key) {
-        const own = ["scale", "measure", "note", "image", "area", "door", "window", "height", "room", "freeform", "sketch"]
-        if (own.indexOf(name) >= 0) {
+        if (_tool(name).ownTip) {
             return texts.t("tool." + name + "Tip", { key: key })
         }
         return texts.t("tool.tip", { name: texts.t("tool." + name), key: key })
@@ -424,7 +434,7 @@ RowLayout {
     }
 
     // Whether any option has something to show: snapping and the grid are with the plan (D-48).
-    readonly property bool hasOptions: pickedOwn !== null || tool === "object" || tool === "sketch" || drawing
+    readonly property bool hasOptions: pickedOwn !== null || !!_tool(tool).options
 
     // D-09: the buttons of the options, inline while wide, in a popover below that.
     Component {
