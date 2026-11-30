@@ -2,7 +2,7 @@
 //! never numbered gives every entry the number `""`, and two scenes may carry the same one.
 
 use klappe_model::Kind;
-use klappe_script::same_number;
+use klappe_script::{same_number, Element};
 
 use super::Session;
 use crate::book::{self, Plan};
@@ -57,7 +57,10 @@ impl Session {
 
         // The k-th heading of the text is the k-th scene that has one; text before the first
         // heading is a scene without a heading and counts no line.
-        let headings = heading_lines_of(self.script_text());
+        let headings: Vec<usize> = headings_of(self.script_text())
+            .iter()
+            .map(|h| h.line)
+            .collect();
         let line = at.iter().map(|scene| {
             let n = (*scene)?;
             scenes[n].heading?;
@@ -86,12 +89,30 @@ impl Session {
     }
 }
 
-/// The text line of every scene heading of the book, in order.
-pub(super) fn heading_lines_of(text: &str) -> Vec<usize> {
+/// A scene heading of the book: where it stands and what it says.
+pub(super) struct BookHeading {
+    pub line: usize,
+    pub text: String,
+    pub number: Option<String>,
+}
+
+/// Every scene heading of the book, in order.
+pub(super) fn headings_of(text: &str) -> Vec<BookHeading> {
     let located = klappe_script::parse_located(text);
 
     klappe_script::scene_spans(&located)
         .iter()
-        .filter_map(|span| located[span.head?].lines.first().copied())
+        .filter_map(|span| {
+            let head = &located[span.head?];
+            let Element::SceneHeading { text, number } = &head.element else {
+                return None;
+            };
+
+            Some(BookHeading {
+                line: *head.lines.first()?,
+                text: text.clone(),
+                number: number.clone(),
+            })
+        })
         .collect()
 }

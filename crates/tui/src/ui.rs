@@ -214,7 +214,10 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
             accent,
         ));
 
-        let counts = app.links.scene(i).and_then(|l| l.counts);
+        let counts = app
+            .links
+            .scene(i, &scene.heading, scene.number.as_deref())
+            .and_then(|l| l.counts);
         if let Some((shots, figures)) = counts {
             right = format!(
                 "{}{GAP}{} ",
@@ -376,7 +379,16 @@ fn draw_chips(frame: &mut Frame, app: &App, row: Row, rect: Rect) {
     let Some(pos) = app.analysis.element_at(row.line).filter(|_| row.start == 0) else {
         return;
     };
-    let Some(scene) = pos.scene.and_then(|line| app.links.scene(line)) else {
+    let Some(place) = pos.scene else {
+        return;
+    };
+    let Some(head) = app.analysis.scenes.get(place) else {
+        return;
+    };
+    let Some(scene) = app
+        .links
+        .scene(place, &head.heading, head.number.as_deref())
+    else {
         return;
     };
     let chips = scene.chips(pos.index);

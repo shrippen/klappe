@@ -229,9 +229,18 @@ impl BookLinks {
         Self { scenes }
     }
 
-    /// The links of the scene with the n-th heading of the book.
-    pub fn scene(&self, heading: usize) -> Option<&SceneLinks> {
-        self.scenes.get(&heading)
+    /// The links of the scene with the n-th heading of the book, if the heading at that
+    /// place is still the one they were read from: the same number (any case) or, for
+    /// unnumbered headings, the same text. Else `None`: the text moved under them.
+    pub fn scene(&self, place: usize, heading: &str, number: Option<&str>) -> Option<&SceneLinks> {
+        let links = self.scenes.get(&place)?;
+        let same = match (&links.number, number) {
+            (Some(read), Some(now)) => klappe_script::same_number(read, now),
+            (None, None) => links.heading == heading,
+            _ => false,
+        };
+
+        same.then_some(links)
     }
 }
 
@@ -242,6 +251,9 @@ pub struct SceneLinks {
     pub counts: Option<(usize, usize)>,
     /// The chips of its elements, by index within the scene (`ScriptLine::index`).
     pub(crate) chips: HashMap<usize, Vec<Chip>>,
+    /// The heading these were read from.
+    pub(crate) heading: String,
+    pub(crate) number: Option<String>,
 }
 
 impl SceneLinks {

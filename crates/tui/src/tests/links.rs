@@ -113,3 +113,40 @@ fn a_line_above_a_heading_keeps_its_links_on_the_scene() {
     let frame = screen(&mut app, 120, 20);
     assert!(frame.contains("E · M1"), "{frame}");
 }
+
+/// A numbered book of three scenes, the plan on the second (`12`), and a heading typed
+/// between the first and the second, not saved: the scenes below it show nothing, not the
+/// links of their neighbour.
+#[test]
+fn a_heading_typed_between_scenes_shows_no_foreign_links() {
+    let book =
+        "INT. A #11#\n\nEins.\n\nINT. SÄNGERSAAL – TAG #12#\n\nZwei.\n\nINT. C #13#\n\nDrei.\n";
+    let scratch = Scratch::new(book);
+    let mut app = scratch.app();
+    let _ = screen(&mut app, 120, 20);
+
+    for _ in 0..4 {
+        press(&mut app, KeyCode::Down);
+    }
+    typed(&mut app, "INT. NEU\n\n");
+    assert!(
+        app.text().contains("INT. NEU\n\nINT. SÄNGERSAAL"),
+        "{}",
+        app.text()
+    );
+
+    // The cursor is in the new scene: it shows none of its neighbour's links.
+    let frame = screen(&mut app, 120, 20);
+    let top = frame.lines().next().unwrap_or_default();
+    assert!(top.contains("INT. NEU"), "{top}");
+    assert!(!top.contains("Shots"), "{top}");
+
+    // The scene below, now at the third place, shows nothing of the third scene's either.
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Down);
+    }
+    let frame = screen(&mut app, 120, 20);
+    let top = frame.lines().next().unwrap_or_default();
+    assert!(top.contains("12  INT. SÄNGERSAAL"), "{top}");
+    assert!(!top.contains("Shots"), "{top}");
+}
