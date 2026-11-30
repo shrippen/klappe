@@ -216,7 +216,7 @@ ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
 
         KanteSectionLabel { text: card.texts.t("mark.carrier") }
-        KanteComboBox {
+        KanteSearchCombo {
             id: carrierChoice
             objectName: "carrierChoice"
             Layout.preferredWidth: Kirigami.Units.gridUnit * 9
@@ -227,8 +227,9 @@ ColumnLayout {
                     card.fill()
                 }
             }
+            HoverHandler { id: carrierHover }
             QQC2.ToolTip.text: card.texts.t("mark.carrierTip")
-            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.visible: carrierHover.hovered
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
         }
     }

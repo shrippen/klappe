@@ -91,6 +91,7 @@ beiden sich unterscheiden (Werkzeugleiste, Shot-Bereich, Ebenen, Plan-Auswahl).
 | D-57 | Projektdialog | Shotnummern, VFX-Checkliste und Drehbuch-Einrichtung stehen im eigenen Reiter „Einstellungen“; der Dialog passt sich der Fensterhöhe an, nur der Inhalt scrollt, „Schließen“ bleibt sichtbar. Die Szenenliste zeigt den Drehort in der zweiten Zeile, gekürzt. Drehorte nennen ihre Spielorte in der Liste und im Formular „Spielorte hier“; ein Klick öffnet den Spielort. Entschieden am 29.11.2026 (Seite „Klappe Projektdialog“, https://claude.ai/artifact/JT6tk5RzTUThBcmnpMXgLW). |
 | D-58 | Drehort draußen | Ein Drehort ist innen oder außen; außen hat er keine Raumhöhe, eine Wand ohne eigene Höhe gilt dort als 2 m hoch (Wandkarte ändert sie). Ein Drehort, der aus einem EXT-Spielort angelegt wird, beginnt außen. Entschieden am 29.11.2026 (Frage im Chat). |
 | D-59 | Kamerablick im Plan | An jeder Kamera ein kleines Bild mit Rahmen in der Kamerafarbe und Kopfzeile „A · 14.1“ (Kamera · Shot), ein Strich zur Kamera; der Schalter unter Ansicht bleibt. Entschieden am 29.11.2026 (Seite „Klappe Plan-Bedienung“, https://claude.ai/artifact/2V9TDYFKXspNRDQNWFkd6C). |
+| D-62 | Suche in Auswahlfeldern | Jede Auswahl, deren Einträge aus dem Projekt kommen und wachsen (Drehorte, Spielorte, Figuren, Personen, Kameras, Szenen, Pläne), hat ein Suchfeld; kurze feste Listen bleiben Klapplisten. Entschieden am 29.11.2026 (Seite „Klappe Plan-Bedienung“, https://claude.ai/artifact/2V9TDYFKXspNRDQNWFkd6C). |
 
 ## Werkzeuge je Modus
 

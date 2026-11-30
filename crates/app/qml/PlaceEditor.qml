@@ -107,7 +107,7 @@ EditorPane {
     }
 
     KanteSectionLabel { text: form.texts.t("place.location") }
-    KanteComboBox {
+    KanteSearchCombo {
         id: locationBox
         objectName: "locationBox"
         Layout.fillWidth: true

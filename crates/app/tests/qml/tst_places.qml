@@ -323,4 +323,49 @@ TestCase {
 
         compare(fake.calls, [["addLocation", "Keller", "indoor"], ["shootSceneAt", "neu"]])
     }
+
+    // Types `text` key by key into the item that has the focus.
+    function typeKeys(text) {
+        for (const c of text) {
+            keyClick(c)
+        }
+    }
+
+    // D-62: typing narrows the locations; Enter takes the first match, Apply sends it.
+    function test_typing_narrows_the_locations_of_a_place_and_a_pick_is_sent() {
+        const form = findChild(make("saal-ort"), "placeForm")
+        const box = findChild(form, "locationBox")
+
+        box.forceActiveFocus()
+        verify(box.activeFocus)
+        typeKeys("hof")
+        compare(box.matches.map(i => box.textAt(i)), ["Burghof"])
+        keyClick(Qt.Key_Return)
+        compare(box.currentText, "Burghof")
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls, [["editPlace", "saal-ort", "Sängersaal", JSON.stringify(["SAAL"]), "hof"]])
+    }
+
+    // D-62: "Wie Spielort" stays in the list and can be picked back by typing.
+    function test_typing_narrows_the_locations_of_a_scene_and_the_first_entry_stays_pickable() {
+        const form = sceneForm("s14")
+        const box = findChild(form, "locationBox")
+
+        box.forceActiveFocus()
+        typeKeys("saal")
+        compare(box.matches.map(i => box.textAt(i)), ["Sängersaal"])
+        keyClick(Qt.Key_Return)
+        findChild(form, "apply").clicked()
+        compare(fake.calls, [["editScene", "s14", "saal"]])
+
+        fake.calls = []
+        box.forceActiveFocus()
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        typeKeys("wie")
+        compare(box.matches.map(i => box.textAt(i)), ["Wie Spielort (noch kein Drehort)"])
+        keyClick(Qt.Key_Return)
+        findChild(form, "apply").clicked()
+        compare(fake.calls, [["editScene", "s14", ""]])
+    }
 }

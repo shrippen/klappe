@@ -47,7 +47,8 @@ RowLayout {
             return entry ? entry.value : ""
         }
         const box = tool === "figure" ? figureBox : tool === "camera" ? cameraBox : tool === "light" ? lightBox : null
-        const value = box && box.currentValue !== undefined ? String(box.currentValue) : ""
+        const picked = box ? box.model[box.currentIndex] : undefined
+        const value = picked ? String(picked.value) : ""
         return value === newFigure ? "" : value
     }
 
@@ -346,15 +347,15 @@ RowLayout {
         }
         onModelChanged: currentIndex = Math.max(0, model.findIndex(o => o.value === pickedKind))
     }
-    KanteComboBox {
+    // Type to narrow the figures; "New figure …" stays in the list.
+    KanteSearchCombo {
         id: figureBox
         objectName: "figureBox"
         onVisibleChanged: tools._fit()
         visible: tools.tool === "figure"
         Accessible.name: tools.texts.t("tool.pick.figure")
+        placeholderText: tools._choices.figure.length > 0 ? tools.texts.t("tool.pick.figure") : tools.texts.t("tool.noFigures")
         textRole: "text"
-        valueRole: "value"
-        displayText: tools._choices.figure.length > 0 ? currentText : tools.texts.t("tool.noFigures")
         model: tools._choices.figure.map(f => ({ value: f.id, text: f.name }))
             .concat([{ value: tools.newFigure, text: tools.texts.t("tool.newFigure") }])
         // LH-123: the pick outlives a new list and a restart.
@@ -364,13 +365,14 @@ RowLayout {
             const index = model.findIndex(m => m.value === picked)
             currentIndex = tools._choices.figure.length === 0 ? -1 : Math.max(0, index)
         }
-        onActivated: {
-            if (String(currentValue) === tools.newFigure) {
+        onActivated: index => {
+            const value = String(model[index].value)
+            if (value === tools.newFigure) {
                 restore()
                 figureDialog.open()
                 return
             }
-            picked = String(currentValue)
+            picked = value
             store.figure = picked
         }
         onModelChanged: restore()
@@ -387,18 +389,19 @@ RowLayout {
             figureBox.restore()
         }
     }
-    KanteComboBox {
+    // Type to narrow the cameras; "New camera" stays in the list.
+    KanteSearchCombo {
         id: cameraBox
         objectName: "cameraBox"
         visible: tools.tool === "camera"
         Accessible.name: tools.texts.t("tool.pick.camera")
+        placeholderText: tools.texts.t("tool.pick.camera")
         textRole: "text"
-        valueRole: "value"
         model: [{ value: "", text: tools.texts.t("tool.newCamera") }]
             .concat(tools._choices.cameras.map(c => ({ value: c.id, text: c.label })))
         property string picked: ""
-        onActivated: {
-            picked = String(currentValue)
+        onActivated: index => {
+            picked = String(model[index].value)
             store.camera = picked
         }
         onModelChanged: currentIndex = Math.max(0, model.findIndex(m => m.value === picked))

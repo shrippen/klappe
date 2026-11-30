@@ -502,4 +502,22 @@ TestCase {
         box.activated(0)
         compare(fake.elementCalls[1], ["saal", "o2", ""])
     }
+
+    // D-62: typing narrows the elements; Enter picks the match.
+    function test_typing_narrows_the_elements_of_the_element_box() {
+        const card = make()
+        card.expanded = true
+        const box = findChild(card, "elementBox")
+        fake.selectedKey = "object:o1"
+
+        box.forceActiveFocus()
+        verify(box.activeFocus)
+        for (const c of "ball") {
+            keyClick(c)
+        }
+        compare(box.matches, [2])
+        keyClick(Qt.Key_Return)
+
+        compare(fake.elementCalls, [["saal", "o1", "e2"]])
+    }
 }

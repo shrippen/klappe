@@ -53,7 +53,7 @@ FormDialog {
         visible: form.character === ""
         text: form.texts.t("looks.character")
     }
-    KanteComboBox {
+    KanteSearchCombo {
         id: characterBox
         objectName: "characterBox"
         visible: form.character === ""

@@ -367,6 +367,51 @@ TestCase {
         compare(table.editId, "")
     }
 
+    // D-62: the camera cell is a search field; typing narrows the cameras and a pick is sent.
+    function test_a_typed_text_narrows_the_cameras_of_the_camera_cell() {
+        const panel = make("table", "cut", "s2")
+        const table = part(panel, "shotTable")
+
+        table.edit("s2", col(table, "camera"))
+        const box = part(panel, "cellEditor")
+        verify(box.activeFocus)
+        verify(box.popupOpen)
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        keyClick("a")
+        compare(box.matches.map(i => box.textAt(i)), ["A"])
+        keyClick(Qt.Key_Return)
+
+        compare(fake.calls, [["s2", "camera", "a"]])
+        compare(table.editId, "")
+    }
+
+    // The list opens on the shot's own camera: Enter picks that one again, which sends nothing.
+    function test_enter_in_the_camera_cell_keeps_the_camera() {
+        const panel = make("table", "cut", "s2")
+        const table = part(panel, "shotTable")
+
+        table.edit("s2", col(table, "camera"))
+        const box = part(panel, "cellEditor")
+        verify(box.popupOpen)
+        compare(box.highlighted, 1)
+        keyClick(Qt.Key_Return)
+
+        compare(fake.calls.length, 0)
+        compare(table.editId, "")
+    }
+
+    function test_escape_ends_the_edit_of_the_camera_cell() {
+        const panel = make("table", "cut", "s2")
+        const table = part(panel, "shotTable")
+
+        table.edit("s2", col(table, "camera"))
+        verify(part(panel, "cellEditor").popupOpen)
+        keyClick(Qt.Key_Escape)
+
+        tryCompare(table, "editId", "")
+        compare(fake.calls.length, 0)
+    }
+
     function test_the_movement_cell_offers_the_movements_of_the_controller() {
         const panel = make("table", "cut", "s2")
 
