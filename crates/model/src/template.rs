@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use crate::plan::{Camera, Mark};
+use crate::camera::Camera;
+use crate::plan::Mark;
 
 /// A set of figures and cameras for a typical set-up (LH-07), e.g. shot and reverse shot.
 /// Places are in metres from the insertion point, which is where the template is put down.
