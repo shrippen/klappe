@@ -329,3 +329,84 @@ fn the_plan_edits_are_listed() {
     assert!(!failed);
     assert!(text.contains("Shift {"), "{text}");
 }
+
+/// The example with a second plan beside `plan-a`, which stays on view: (session, new plan id).
+fn with_second_plan() -> (Option<Session>, String) {
+    let mut session = open();
+    let id = session
+        .as_mut()
+        .and_then(|s| {
+            let id = s.add_plan("B").ok()?;
+            s.select_plan(PLAN).ok()?;
+            Some(id)
+        })
+        .unwrap_or_default();
+
+    (session, id)
+}
+
+fn on_view(session: &Option<Session>) -> (String, String) {
+    let id = |s: &Session| {
+        (
+            s.scene().map(|x| x.id.clone()).unwrap_or_default(),
+            s.plan().map(|x| x.id.clone()).unwrap_or_default(),
+        )
+    };
+
+    session.as_ref().map(id).unwrap_or_default()
+}
+
+#[test]
+fn a_refused_edit_leaves_the_view_where_it_was() {
+    let (mut session, other) = with_second_plan();
+    assert!(!other.is_empty());
+    let view = on_view(&session);
+
+    let gone = json!({ "Remove": { "source": { "Figure": "nobody" } } });
+    let args = json!({ "scene": SCENE, "plan": other, "edit": gone });
+    let (text, failed) = call_on(&mut session, "edit_plan", args);
+
+    assert!(failed, "{text}");
+    assert_eq!(on_view(&session), view);
+}
+
+#[test]
+fn a_refused_shot_call_leaves_the_view_where_it_was() {
+    let (mut session, other) = with_second_plan();
+    let view = on_view(&session);
+
+    let args = json!({ "scene": SCENE, "plan": other, "shot": "nope" });
+    let (text, failed) = call_on(&mut session, "delete_shot", args);
+    assert!(failed, "{text}");
+    assert_eq!(on_view(&session), view);
+
+    let args = json!({ "scene": SCENE, "plan": other });
+    let (text, failed) = call_on(&mut session, "delete_shot", args);
+    assert_eq!(text, "Missing argument `shot`.");
+    assert!(failed);
+    assert_eq!(on_view(&session), view);
+}
+
+#[test]
+fn an_add_shot_without_a_camera_leaves_the_view_where_it_was() {
+    let (mut session, other) = with_second_plan();
+    let view = on_view(&session);
+
+    // The new plan has no camera, so the shot is refused.
+    let args = json!({ "scene": SCENE, "plan": other, "short_name": "Neu" });
+    let (text, failed) = call_on(&mut session, "add_shot", args);
+
+    assert!(failed, "{text}");
+    assert_eq!(on_view(&session), view);
+}
+
+#[test]
+fn a_file_that_is_no_image_is_refused() {
+    let mut session = open();
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+
+    let edit = json!({ "SetBackground": { "source": file } });
+    let (text, failed) = plan_edit(&mut session, edit);
+
+    assert!(failed, "{text}");
+}

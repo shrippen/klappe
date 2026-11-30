@@ -36,12 +36,34 @@ fn show(s: &mut Session, args: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// Shows the plan the arguments name and runs `change` on it. When the session refuses, the
+/// scene and plan that were on view are shown again: a refused call changes nothing.
+fn on_plan<T>(
+    s: &mut Session,
+    args: &Value,
+    change: impl FnOnce(&mut Session) -> Result<T, ServiceError>,
+) -> Result<T, String> {
+    let ids = |s: &Session| {
+        let id = |id: Option<&String>| id.cloned().unwrap_or_default();
+        (id(s.scene().map(|x| &x.id)), id(s.plan().map(|x| &x.id)))
+    };
+    let (scene, plan) = ids(s);
+
+    show(s, args)?;
+    let result = change(s);
+    if result.is_err() && ids(s) != (scene.clone(), plan.clone()) {
+        // Both were on view a moment ago, so this cannot fail.
+        let _ = s.select_scene(&scene).and_then(|()| s.select_plan(&plan));
+    }
+
+    result.map_err(refused)
+}
+
 pub(crate) fn edit_plan(s: &mut Session, args: &Value) -> Outcome {
     let edit: PlanEdit = serde_json::from_value(args["edit"].clone())
         .map_err(|e| format!("Not an edit: {e}. `plan_edits` lists them."))?;
 
-    show(s, args)?;
-    s.edit_plan(edit).map_err(refused)?;
+    on_plan(s, args, |s| s.edit_plan(edit))?;
 
     Ok(DONE.to_owned())
 }
@@ -49,50 +71,47 @@ pub(crate) fn edit_plan(s: &mut Session, args: &Value) -> Outcome {
 pub(crate) fn edit_shot(s: &mut Session, args: &Value) -> Outcome {
     let name = arg(args, "field")?;
     let field = ShotField::from_name(name).ok_or_else(|| format!("No shot field `{name}`."))?;
-    let value = arg(args, "value")?;
+    let (shot, value) = (arg(args, "shot")?, arg(args, "value")?);
 
-    show(s, args)?;
-    s.edit_shot(arg(args, "shot")?, field, value)
-        .map_err(refused)?;
+    on_plan(s, args, |s| s.edit_shot(shot, field, value))?;
 
     Ok(DONE.to_owned())
 }
 
 pub(crate) fn add_shot(s: &mut Session, args: &Value) -> Outcome {
-    show(s, args)?;
     let short_name = opt(args, "short_name").unwrap_or_default();
     let description = opt(args, "description").unwrap_or_default();
-    let id = s
-        .add_shot_named(opt(args, "camera"), short_name, description)
-        .map_err(refused)?;
+    let camera = opt(args, "camera");
+    let id = on_plan(s, args, |s| {
+        s.add_shot_named(camera, short_name, description)
+    })?;
 
     Ok(format!("Added shot `{id}`."))
 }
 
 pub(crate) fn copy_shot(s: &mut Session, args: &Value) -> Outcome {
-    show(s, args)?;
-    let id = s.copy_shot(arg(args, "shot")?).map_err(refused)?;
+    let shot = arg(args, "shot")?;
+    let id = on_plan(s, args, |s| s.copy_shot(shot))?;
 
     Ok(format!("Copied to shot `{id}`."))
 }
 
 pub(crate) fn version_shot(s: &mut Session, args: &Value) -> Outcome {
-    show(s, args)?;
-    let id = s.version_shot(arg(args, "shot")?).map_err(refused)?;
+    let shot = arg(args, "shot")?;
+    let id = on_plan(s, args, |s| s.version_shot(shot))?;
 
     Ok(format!("New version is shot `{id}`."))
 }
 
 pub(crate) fn renumber_shots(s: &mut Session, args: &Value) -> Outcome {
-    show(s, args)?;
-    s.renumber_shots().map_err(refused)?;
+    on_plan(s, args, Session::renumber_shots)?;
 
     Ok(DONE.to_owned())
 }
 
 pub(crate) fn delete_shot(s: &mut Session, args: &Value) -> Outcome {
-    show(s, args)?;
-    s.delete_shot(arg(args, "shot")?).map_err(refused)?;
+    let shot = arg(args, "shot")?;
+    on_plan(s, args, |s| s.delete_shot(shot))?;
 
     Ok(DONE.to_owned())
 }

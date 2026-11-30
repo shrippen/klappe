@@ -9,8 +9,8 @@
 
 use super::qobject;
 use core::pin::Pin;
-use klappe_services::Session;
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
+use klappe_services::Session;
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
