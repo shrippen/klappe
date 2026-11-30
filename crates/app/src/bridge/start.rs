@@ -9,7 +9,6 @@ use crate::arm::Armed;
 use crate::catalog::Language;
 use crate::notice::Status;
 use crate::selection::Selection;
-use crate::tools::{AreaDraft, DrawStyle, Grip, MeasureStep, NoteDraft, Preview, ScaleStep, Tool};
 use klappe_services::{error_text, load_notes_text};
 
 /// Seconds between two backups of unsaved changes while a project is open.
@@ -76,6 +75,7 @@ impl ControllerRust {
             view_free: false,
             free_frame: String::new(),
             free: Default::default(),
+            tools: Default::default(),
             tracks_json: QString::default(),
             shots_json: QString::default(),
             shots_shooting_json: QString::default(),
@@ -102,27 +102,16 @@ impl ControllerRust {
             grid_name: QString::default(),
             choices_json: QString::default(),
             selected: Selection::default(),
-            marquee: None,
-            sketch: Vec::new(),
-            tool: Tool::Select,
-            scale: ScaleStep::Idle,
-            measure: MeasureStep::Idle,
             measuring: false,
-            draw: DrawStyle::default(),
-            area: AreaDraft::default(),
             shown: String::new(),
             area_points: 0,
             has_background: false,
             missing_heights: 0,
             scale_points: 0,
-            note: NoteDraft::Idle,
             asks_note: false,
             note_text: QString::default(),
             arm: Armed::Idle,
             armed: QString::default(),
-            preview: Preview::Hidden,
-            drag_step: None,
-            grip: Grip::Free,
             backup_state: QString::default(),
             backup_message: QString::default(),
             outside_files: QString::default(),

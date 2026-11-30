@@ -55,8 +55,9 @@ impl qobject::Controller {
         // release will store it.
         let drag = self
             .rust()
+            .tools
             .drag_step
-            .filter(|_| self.rust().preview == Preview::Shown);
+            .filter(|_| self.rust().tools.preview == Preview::Shown);
         if let Some([from_x, from_y, x, y]) = drag {
             self.as_mut().set_time(time);
             self.drag(from_x, from_y, x, y, false);

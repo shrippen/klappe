@@ -173,7 +173,7 @@ impl qobject::Controller {
 
     pub(super) fn free_place(mut self: Pin<&mut Self>, x: f64, y: f64) -> bool {
         let size = self.rust().free.size;
-        let tool = self.rust().tool.clone();
+        let tool = self.rust().tools.tool.clone();
 
         // The select tool takes what is seen there, also over the horizon (a wall's top).
         if tool == Tool::Select {
@@ -217,11 +217,11 @@ impl qobject::Controller {
         done: bool,
     ) -> bool {
         let size = self.rust().free.size;
-        let tool = self.rust().tool.clone();
+        let tool = self.rust().tools.tool.clone();
 
         // The element a drag moves is the one seen where it starts, taken once with the height
         // it is held at; other tools drag on the floor.
-        if self.rust().grip == Grip::Free {
+        if self.rust().tools.grip == Grip::Free {
             let grabbed = match tool {
                 Tool::Select | Tool::Height => {
                     let this = self.as_ref();
@@ -235,10 +235,10 @@ impl qobject::Controller {
             let state = self.as_mut().rust_mut().get_mut();
             state.free.held_m = grabbed.as_ref().map_or(0.0, |(_, held_m)| *held_m);
             if matches!(tool, Tool::Select | Tool::Height) {
-                state.grip = Grip::Held(grabbed.map(|(source, _)| source));
+                state.tools.grip = Grip::Held(grabbed.map(|(source, _)| source));
             }
         }
-        let nothing_held = self.rust().grip == Grip::Held(None);
+        let nothing_held = self.rust().tools.grip == Grip::Held(None);
         let held_m = self.rust().free.held_m;
         if tool == Tool::Height {
             return self.lift_drag(((from_x, from_y), (x, y)), nothing_held, done);

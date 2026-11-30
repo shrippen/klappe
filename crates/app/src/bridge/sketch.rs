@@ -17,21 +17,21 @@ impl qobject::Controller {
         done: bool,
     ) -> bool {
         let state = self.as_mut().rust_mut().get_mut();
-        if state.sketch.is_empty() {
-            state.sketch.push(Point::new(from_x, from_y));
+        if state.tools.sketch.is_empty() {
+            state.tools.sketch.push(Point::new(from_x, from_y));
         }
-        state.sketch.push(Point::new(x, y));
+        state.tools.sketch.push(Point::new(x, y));
 
         // The pen draws as it goes: the stroke so far shows as the lasso does.
         if !done {
-            let so_far = Sweep::Lasso(state.sketch.clone());
+            let so_far = Sweep::Lasso(state.tools.sketch.clone());
             self.as_mut().show_sweep(&so_far);
             return false;
         }
 
         let state = self.as_mut().rust_mut().get_mut();
-        let stroke = std::mem::take(&mut state.sketch);
-        state.marquee = None;
+        let stroke = std::mem::take(&mut state.tools.sketch);
+        state.tools.marquee = None;
         let result = self.as_mut().session().map(|s| s.add_sketch(&stroke));
         self.report(result)
     }

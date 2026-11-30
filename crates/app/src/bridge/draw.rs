@@ -156,12 +156,13 @@ impl qobject::Controller {
         };
 
         // Points picked for a scale do not outlast the tool.
-        let leaves_scale = tool != Tool::Scale && self.rust().scale != ScaleStep::Idle;
-        let leaves_measure = tool != Tool::Measure && self.rust().measure != MeasureStep::Idle;
-        let leaves_note = tool != Tool::Note && self.rust().note != NoteDraft::Idle;
-        let leaves_area = tool != self.rust().tool && !self.rust().area.is_empty();
-        let changes_tool = tool != self.rust().tool;
-        self.as_mut().rust_mut().get_mut().tool = tool;
+        let leaves_scale = tool != Tool::Scale && self.rust().tools.scale != ScaleStep::Idle;
+        let leaves_measure =
+            tool != Tool::Measure && self.rust().tools.measure != MeasureStep::Idle;
+        let leaves_note = tool != Tool::Note && self.rust().tools.note != NoteDraft::Idle;
+        let leaves_area = tool != self.rust().tools.tool && !self.rust().tools.area.is_empty();
+        let changes_tool = tool != self.rust().tools.tool;
+        self.as_mut().rust_mut().get_mut().tools.tool = tool;
         // What a key armed for the next click does not outlast the tool either.
         if changes_tool {
             self.as_mut().cancel_arm();
@@ -189,14 +190,14 @@ impl qobject::Controller {
         y: f64,
         done: bool,
     ) -> bool {
-        if self.rust().grip == Grip::Spent {
+        if self.rust().tools.grip == Grip::Spent {
             return self.skip_spent(done);
         }
         let step = (!done).then_some([from_x, from_y, x, y]);
-        self.as_mut().rust_mut().get_mut().drag_step = step;
+        self.as_mut().rust_mut().get_mut().tools.drag_step = step;
 
-        let tool = self.rust().tool.clone();
-        let style = self.rust().draw;
+        let tool = self.rust().tools.tool.clone();
+        let style = self.rust().tools.draw;
         let selected = self.rust().selected.clone();
         let how = self.rust().pick_mode();
 
@@ -208,7 +209,7 @@ impl qobject::Controller {
             true => Hold::Ctrl,
             false => Hold::Nothing,
         };
-        let grip = std::mem::take(&mut self.as_mut().rust_mut().get_mut().grip);
+        let grip = std::mem::take(&mut self.as_mut().rust_mut().get_mut().tools.grip);
         let Some(s) = self.as_mut().session() else {
             return false;
         };
@@ -229,13 +230,13 @@ impl qobject::Controller {
             (from, to),
             style,
         );
-        let preview = self.rust().preview;
+        let preview = self.rust().tools.preview;
         let phase = if done {
             DragPhase::Done
         } else {
             DragPhase::Moving
         };
-        self.as_mut().rust_mut().get_mut().grip = grip.after(phase);
+        self.as_mut().rust_mut().get_mut().tools.grip = grip.after(phase);
         let caption = self
             .as_mut()
             .rust_mut()
@@ -271,9 +272,10 @@ impl qobject::Controller {
             return false;
         }
 
-        let tool = self.rust().tool.clone();
+        let tool = self.rust().tools.tool.clone();
         let step = self
             .rust()
+            .tools
             .drag_step
             .filter(|_| tool == Tool::Wall || tool == Tool::Room);
         if let Some(step) = step {
@@ -290,7 +292,7 @@ impl qobject::Controller {
     /// A typed length finished the wall: the rest of the drag adds nothing, the release frees it.
     fn skip_spent(mut self: Pin<&mut Self>, done: bool) -> bool {
         if done {
-            self.as_mut().rust_mut().get_mut().grip = Grip::Free;
+            self.as_mut().rust_mut().get_mut().tools.grip = Grip::Free;
         }
 
         false
@@ -304,7 +306,7 @@ impl qobject::Controller {
             return false;
         };
         let (from, toward) = (s.snap(Point::new(from_x, from_y)), s.snap(Point::new(x, y)));
-        let typed = match self.rust().tool {
+        let typed = match self.rust().tools.tool {
             Tool::Room => tools::room_of_size(from, toward, text),
             _ => tools::wall_of_length(from, toward, text),
         };
@@ -313,8 +315,8 @@ impl qobject::Controller {
         }
 
         let state = self.rust_mut().get_mut();
-        state.grip = Grip::Spent;
-        state.drag_step = None;
+        state.tools.grip = Grip::Spent;
+        state.tools.drag_step = None;
         true
     }
 
@@ -323,7 +325,7 @@ impl qobject::Controller {
             return self.place_armed(x, y);
         }
 
-        let tool = self.rust().tool.clone();
+        let tool = self.rust().tools.tool.clone();
         let selected = self.rust().selected.clone();
         let how = self.rust().pick_mode();
         let Some(s) = self.as_mut().session() else {
@@ -392,15 +394,15 @@ impl qobject::Controller {
             return false;
         };
 
-        self.as_mut().rust_mut().get_mut().draw = style;
+        self.as_mut().rust_mut().get_mut().tools.draw = style;
         true
     }
 
     pub(super) fn finish_area(mut self: Pin<&mut Self>) -> bool {
-        let style = self.rust().draw;
-        let edit = match self.rust().tool {
-            Tool::FreeForm => tools::form_edit(&self.rust().area),
-            _ => tools::area_edit(&self.rust().area, style),
+        let style = self.rust().tools.draw;
+        let edit = match self.rust().tools.tool {
+            Tool::FreeForm => tools::form_edit(&self.rust().tools.area),
+            _ => tools::area_edit(&self.rust().tools.area, style),
         };
         let Some(edit) = edit else {
             return false;
@@ -411,13 +413,13 @@ impl qobject::Controller {
             return false;
         }
 
-        self.as_mut().rust_mut().get_mut().area = AreaDraft::default();
+        self.as_mut().rust_mut().get_mut().tools.area = AreaDraft::default();
         self.refresh();
         true
     }
 
     pub(super) fn cancel_area(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().get_mut().area = AreaDraft::default();
+        self.as_mut().rust_mut().get_mut().tools.area = AreaDraft::default();
         self.refresh();
     }
 
@@ -448,7 +450,7 @@ impl qobject::Controller {
         how: Pick,
     ) -> bool {
         let reach = self.rust().reach();
-        let sweep = match (reach, self.rust().marquee.clone()) {
+        let sweep = match (reach, self.rust().tools.marquee.clone()) {
             (Reach::Box, _) => Sweep::Box(from, to),
             (Reach::Lasso, Some(Sweep::Lasso(mut path))) => {
                 path.push(to);
@@ -474,7 +476,7 @@ impl qobject::Controller {
         };
         let any = !found.is_empty();
         let selected = self.rust().selected.clone().boxed(found, how);
-        self.as_mut().rust_mut().get_mut().marquee = None;
+        self.as_mut().rust_mut().get_mut().tools.marquee = None;
         self.as_mut().rust_mut().get_mut().selected = selected;
         self.refresh();
         any
@@ -482,7 +484,7 @@ impl qobject::Controller {
 
     /// Shows `sweep` over the plan while the drag goes on, without the work of a refresh.
     pub(super) fn show_sweep(mut self: Pin<&mut Self>, sweep: &Sweep) {
-        self.as_mut().rust_mut().get_mut().marquee = Some(sweep.clone());
+        self.as_mut().rust_mut().get_mut().tools.marquee = Some(sweep.clone());
         let json = {
             let this = self.as_ref();
             this.rust().session.as_ref().map(|s| {
@@ -504,12 +506,12 @@ impl qobject::Controller {
     }
 
     pub(super) fn cancel_drag(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().get_mut().grip = Grip::Free;
+        self.as_mut().rust_mut().get_mut().tools.grip = Grip::Free;
         // No drag runs any more: a typed measure must not end it as a wall.
-        self.as_mut().rust_mut().get_mut().drag_step = None;
+        self.as_mut().rust_mut().get_mut().tools.drag_step = None;
         self.as_mut().rust_mut().get_mut().free.caption.clear();
-        self.as_mut().rust_mut().get_mut().marquee = None;
-        self.as_mut().rust_mut().get_mut().sketch.clear();
+        self.as_mut().rust_mut().get_mut().tools.marquee = None;
+        self.as_mut().rust_mut().get_mut().tools.sketch.clear();
         self.refresh();
     }
 
@@ -517,14 +519,14 @@ impl qobject::Controller {
     /// one.
     fn click_area(mut self: Pin<&mut Self>, at: Point) -> bool {
         let language = self.rust().language;
-        let layer = tools::draft_layer(&self.rust().tool);
+        let layer = tools::draft_layer(&self.rust().tools.tool);
         let lock = self.rust().session.as_ref().map(|s| s.lock(layer));
         if let Some(Err(e)) = lock.map(|lock| tools::layer_open(layer, lock)) {
             self.as_mut().say(error_text(language, &e));
             return false;
         }
 
-        let draft = self.rust().area.clone();
+        let draft = self.rust().tools.area.clone();
         let closing = self
             .rust()
             .session
@@ -535,7 +537,7 @@ impl qobject::Controller {
             return self.finish_area();
         }
 
-        self.as_mut().rust_mut().get_mut().area = draft.click(at);
+        self.as_mut().rust_mut().get_mut().tools.area = draft.click(at);
         self.refresh();
         true
     }
@@ -553,7 +555,7 @@ impl qobject::Controller {
                     this.rust().language,
                     (
                         &this.rust().picked(),
-                        this.rust().marquee.as_ref(),
+                        this.rust().tools.marquee.as_ref(),
                         measure.as_ref(),
                     ),
                 )
@@ -588,7 +590,7 @@ impl qobject::Controller {
             self.refresh();
             return false;
         };
-        self.as_mut().rust_mut().get_mut().preview = Preview::Shown;
+        self.as_mut().rust_mut().get_mut().tools.preview = Preview::Shown;
         self.set_plan_json(q(&json));
         true
     }

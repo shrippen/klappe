@@ -15,7 +15,7 @@ use klappe_services::{Layer, Point, Source};
 
 impl qobject::Controller {
     pub(super) fn commit_note(mut self: Pin<&mut Self>, text: &QString) -> bool {
-        let draft = self.rust().note.clone();
+        let draft = self.rust().tools.note.clone();
         let Some(edit) = tools::note_edit(&draft, &text.to_string()) else {
             return false;
         };
@@ -25,13 +25,13 @@ impl qobject::Controller {
             return false;
         }
 
-        self.as_mut().rust_mut().get_mut().note = NoteDraft::Idle;
+        self.as_mut().rust_mut().get_mut().tools.note = NoteDraft::Idle;
         self.refresh();
         true
     }
 
     pub(super) fn cancel_note(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().get_mut().note = NoteDraft::Idle;
+        self.as_mut().rust_mut().get_mut().tools.note = NoteDraft::Idle;
         self.refresh();
     }
 
@@ -120,7 +120,7 @@ impl qobject::Controller {
             _ => String::new(),
         };
 
-        self.as_mut().rust_mut().get_mut().note = draft;
+        self.as_mut().rust_mut().get_mut().tools.note = draft;
         self.as_mut().set_note_text(q(&text));
         self.refresh();
         true
