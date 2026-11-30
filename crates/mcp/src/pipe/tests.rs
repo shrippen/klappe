@@ -32,11 +32,10 @@ fn an_unknown_version_gets_the_newest() {
 }
 
 #[test]
-fn a_notification_gets_no_answer() {
-    assert_eq!(
-        ask(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#),
-        None
-    );
+fn a_notification_and_a_clients_answer_get_no_answer() {
+    let notification = r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#;
+    assert_eq!(ask(notification), None);
+    assert_eq!(ask(r#"{"jsonrpc":"2.0","id":9,"result":{}}"#), None);
 }
 
 #[test]
@@ -62,6 +61,10 @@ fn a_tool_call_goes_to_the_window() {
 fn an_unknown_method_and_broken_json_are_errors() {
     let unknown = ask(r#"{"jsonrpc":"2.0","id":3,"method":"resources/list"}"#).unwrap_or_default();
     assert_eq!(unknown["error"]["code"], METHOD_NOT_FOUND);
+
+    let tool =
+        ask(r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"teleport"}}"#);
+    assert_eq!(tool.unwrap_or_default()["error"]["code"], INVALID_PARAMS);
 
     let broken = ask("{not json").unwrap_or_default();
     assert_eq!(broken["error"]["code"], PARSE_ERROR);
@@ -97,6 +100,7 @@ fn a_call_crosses_the_socket() {
     });
 
     let answer = ask_window(Some(&path), &json!({ "name": "script" }));
+    let _ = std::fs::remove_dir_all(&dir);
 
     assert_eq!(answer["isError"], true);
     assert!(answer["content"][0]["text"]

@@ -67,6 +67,11 @@ pub(crate) fn list() -> Value {
     json!({ "tools": tools })
 }
 
+/// Whether a tool is called `name`.
+pub(crate) fn exists(name: &str) -> bool {
+    TOOLS.iter().any(|tool| tool.name == name)
+}
+
 /// A JSON schema of string arguments that are all required.
 fn schema(args: &[(&str, &str)]) -> Value {
     let properties: serde_json::Map<String, Value> = args

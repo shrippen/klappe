@@ -36,17 +36,27 @@ pub fn listen(path: &Path) -> io::Result<UnixListener> {
 mod tests {
     use super::*;
 
-    fn fresh(name: &str) -> PathBuf {
+    /// A fresh folder of this run for a test's socket; removed when the guard goes.
+    struct Fresh(PathBuf);
+
+    impl Drop for Fresh {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn fresh(name: &str) -> (Fresh, PathBuf) {
         let dir = std::env::temp_dir().join(format!("klappe-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap_or_default();
+        let path = dir.join(SOCKET_NAME);
 
-        dir.join(SOCKET_NAME)
+        (Fresh(dir), path)
     }
 
     #[test]
     fn only_the_user_may_open_the_socket() {
-        let path = fresh("socket-mode");
+        let (_dir, path) = fresh("socket-mode");
         let _listener = listen(&path);
 
         let mode = std::fs::metadata(&path).map(|m| m.permissions().mode() & 0o777);
@@ -55,7 +65,7 @@ mod tests {
 
     #[test]
     fn a_second_window_does_not_take_the_socket() {
-        let path = fresh("socket-second");
+        let (_dir, path) = fresh("socket-second");
         let first = listen(&path);
         assert!(first.is_ok());
 
@@ -65,7 +75,7 @@ mod tests {
 
     #[test]
     fn a_socket_left_behind_is_replaced() {
-        let path = fresh("socket-stale");
+        let (_dir, path) = fresh("socket-stale");
         drop(listen(&path));
         assert!(path.exists());
 
