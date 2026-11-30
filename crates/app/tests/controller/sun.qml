@@ -47,7 +47,7 @@ Item {
             const location = project().locations[0]
             const scene = project().scenes[0]
             const place = (lat, lon, north) => ctl.editLocation(
-                location.id, location.name, "20", "13", "2,6", JSON.stringify([lat, lon, north]))
+                location.id, location.name, "indoor", "20", "13", "2,6", JSON.stringify([lat, lon, north]))
             const when = (date, time, offset) => ctl.editScene(
                 scene.id, scene.number, scene.heading, scene.location, JSON.stringify([date, time, offset]))
 

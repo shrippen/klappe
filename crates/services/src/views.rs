@@ -2,7 +2,7 @@
 
 use klappe_model::{
     Dash, DoorSide, FigureColor, Fill, Hinge, LibraryItem, ObjectShape, OpeningKind, SunTime,
-    Template,
+    Template, Venue,
 };
 use klappe_stellprobe::SetupChoice;
 use serde::{Deserialize, Serialize};
@@ -404,6 +404,8 @@ pub struct NotShot {
 pub struct LocationRow {
     pub id: String,
     pub name: String,
+    /// A room or the open air (D-58); outdoors the room height is not used.
+    pub venue: Venue,
     #[serde(rename = "width")]
     pub width_m: f64,
     #[serde(rename = "depth")]
@@ -533,6 +535,14 @@ pub struct CameraSpot {
     pub y_m: f64,
     /// Width to height of the camera's frame, for the picture beside it.
     pub aspect: f64,
+    pub label: String,
+    /// How far the body reaches from `x_m`, `y_m`, in metres; the picture keeps clear of it.
+    pub reach_m: f64,
+    /// The camera's colour role (`FigureColor::name`), for the picture's frame.
+    pub color: String,
+    /// Number of the camera's shot now, else the selected shot if it is this camera's; empty
+    /// for none (D-59).
+    pub shot: String,
 }
 
 /// One paper size of the export dialog: `id` is `a4`, `label` what the dialog shows.

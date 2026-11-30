@@ -76,6 +76,7 @@ fn the_overview_lists_scenes_locations_and_plans() {
         LocationRow {
             id: s.project().locations[0].id.clone(),
             name: s.project().locations[0].name.clone(),
+            venue: s.project().locations[0].set.venue,
             width_m: s.project().locations[0].set.width_m,
             depth_m: s.project().locations[0].set.depth_m,
             wall_height_m: s.project().locations[0].set.wall_height_m,

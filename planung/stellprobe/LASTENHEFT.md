@@ -193,7 +193,7 @@ zeichnet, legt die Grundlagen für 3D schon mit an. Umsetzung:
 
 | Nr | Anforderung | Prio |
 |---|---|---|
-| LH-90 | Raumhöhe je Set; Höhe je Wand (ohne Angabe: Raumhöhe); Brüstung und Sturz je Tür und Fenster. | S |
+| LH-90 | Raumhöhe je Set (nur im Innenraum; ein Drehort draußen hat keine, D-58); Höhe je Wand (ohne Angabe: Raumhöhe, draußen 2 m); Brüstung und Sturz je Tür und Fenster. | S |
 | LH-91 | Jedes Element hat beim Zeichnen schon eine Höhe aus Vorgaben (Raumhöhe, Bibliothek, Haltung der Figur, Art der Öffnung). Ein Objekt steht auf dem Objekt darunter (Stuhl auf Podest) oder auf einer eigenen Unterkante. | S |
 | LH-92 | Freie Form: Umriss frei klicken; sie ist ein Objekt mit Höhe, die ergänzt werden kann. | S |
 | LH-93 | Höhen ergänzen: der Plan zeigt Höhen und markiert fehlende; ein Befehl führt nacheinander durch alle Objekte ohne Höhe, die Höhe wird getippt. | S |
@@ -222,7 +222,7 @@ Eigene Entwürfe, angeregt durch die Beobachtung von Shot Designer (Anhang A); d
 | LH-110 | Jeder Shot bekommt einen Kurznamen (neues Feld neben denen aus LH-71); ein neuer Shot öffnet Kurzname und Beschreibung zum Tippen, Enter schließt ab. | S |
 | LH-111 | Jede Kamera hat eine Farbe (neues Feld, Vorgabe nach Reihenfolge aus der Kante-Palette, LH-30); die Nummer des Shots steht in Shotliste und Kacheln in der Farbe seiner Kamera, der Kamera-Name daneben (Farbe nie allein). | S |
 | LH-112 | Beschreibung eines Shots aufklappbar als zweite Zeile am gewählten Shot. | S |
-| LH-113 | Kamerablick als kleines Bild neben dem Kamerakörper im Plan, abschaltbar (LH-36). | S |
+| LH-113 | Kamerablick als kleines Bild an jeder Kamera im Plan, mit Rahmen in der Kamerafarbe, Kopfzeile „A · 14.1“ (Kamera · Shot) und einem Strich zur Kamera, abschaltbar (LH-36, D-59). | S |
 | LH-114 | Art eines Objekts tauschen: Ort, Drehung und Ebene bleiben. | S |
 | LH-115 | Objekt spiegeln (links und rechts). | S |
 | LH-116 | Maße eines Objekts auf die Bibliothek zurücksetzen. | S |

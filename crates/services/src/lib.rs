@@ -108,7 +108,7 @@ pub use klappe_model::{
     Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory, ElementStatus,
     FigureColor, Fill, FloorPlan, Hinge, LensSet, LightKind, LightPreset, Movement, Numbering,
     ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, Point, Pose, Rig, SceneNumbering,
-    ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor, ShotSize, Site, SunTime,
+    ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor, ShotSize, Site, SunTime, Venue,
     VfxPoint, MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{

@@ -459,6 +459,7 @@ fn adding_or_renaming_an_entry_refreshes_the_questions() {
     let mut s = open_hof("book-edit-open");
     s.edit_project(ProjectEdit::AddLocation {
         name: "Halle".into(),
+        venue: klappe_services::Venue::Indoor,
         width_m: 8.0,
         depth_m: 5.5,
         wall_height_m: 2.6,

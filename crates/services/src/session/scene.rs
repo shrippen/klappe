@@ -1,6 +1,8 @@
 use std::collections::HashSet;
 
-use klappe_model::{Department, ElementCategory, FigureColor, FloorPlan, Project, Scene, Site};
+use klappe_model::{
+    Department, ElementCategory, FigureColor, FloorPlan, Project, Scene, Site, Venue,
+};
 
 use super::undo::{next_edit, step_name, AnswerDelta};
 use super::Session;
@@ -232,12 +234,14 @@ impl Session {
     pub fn add_location(
         &mut self,
         name: &str,
+        venue: Venue,
         size_m: (f64, f64),
         wall_height_m: f64,
         site: Option<Site>,
     ) -> Result<String, ServiceError> {
         let edit = ProjectEdit::AddLocation {
             name: name.to_owned(),
+            venue,
             width_m: size_m.0,
             depth_m: size_m.1,
             wall_height_m,
