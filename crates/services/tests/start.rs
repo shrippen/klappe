@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use klappe_services::{project_card, CardState, Language, Session};
+use klappe_services::{pending_card, project_card, CardState, Language, Session};
 
 const PNG_MAGIC: &[u8] = b"\x89PNG";
 
@@ -131,4 +131,20 @@ fn a_gone_folder_is_missing_and_a_broken_one_unreadable() {
     assert_eq!(missing.name, "weg");
     assert_eq!(unreadable.state, CardState::Unreadable);
     assert_eq!(unreadable.preview, None);
+}
+
+#[test]
+fn a_pending_card_is_loading_or_missing_by_its_folder() {
+    let base = scratch("start-pending");
+    let gone = base.join("weg");
+    fs::create_dir_all(&base).unwrap();
+
+    let loading = pending_card(&base);
+    let missing = pending_card(&gone);
+
+    assert_eq!(loading.state, CardState::Loading);
+    assert_eq!(loading.name, base.file_name().unwrap().to_string_lossy());
+    assert_eq!(missing.state, CardState::Missing);
+    assert_eq!(missing.name, "weg");
+    assert_eq!(missing.path, gone);
 }

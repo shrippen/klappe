@@ -20,6 +20,8 @@ const FNV_PRIME: u64 = 0x0100_0000_01b3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardState {
+    /// The folder is there, its project is not read yet (`pending_card`).
+    Loading,
     Ready,
     /// The folder is gone.
     Missing,
@@ -40,18 +42,28 @@ pub struct ProjectCard {
     pub state: CardState,
 }
 
-/// The card of the project in `dir`; makes or renews its preview in `cache`.
-pub fn project_card(dir: &Path, cache: &Path, language: Language) -> ProjectCard {
-    let name = folder_name(dir);
-    let mut card = ProjectCard {
+/// The card of `dir` before its project is read: the folder's name, `Loading` while the folder
+/// is there and `Missing` while it is not.
+pub fn pending_card(dir: &Path) -> ProjectCard {
+    let state = match dir.is_dir() {
+        true => CardState::Loading,
+        false => CardState::Missing,
+    };
+
+    ProjectCard {
         path: dir.to_owned(),
-        name,
+        name: folder_name(dir),
         scenes: 0,
         modified_s: 0,
         preview: None,
-        state: CardState::Missing,
-    };
-    if !dir.is_dir() {
+        state,
+    }
+}
+
+/// The card of the project in `dir`; makes or renews its preview in `cache`.
+pub fn project_card(dir: &Path, cache: &Path, language: Language) -> ProjectCard {
+    let mut card = pending_card(dir);
+    if card.state == CardState::Missing {
         return card;
     }
 
