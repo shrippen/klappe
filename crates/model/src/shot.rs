@@ -68,6 +68,38 @@ pub struct VersionOf {
 }
 
 impl Shot {
+    /// A new shot over `from_s..to_s`: medium size, eye level, static, nothing else filled in.
+    /// Every place that makes a shot names only what differs from this.
+    pub fn new(
+        id: impl Into<String>,
+        number: impl Into<String>,
+        camera: impl Into<String>,
+        from_s: f64,
+        to_s: f64,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            number: number.into(),
+            camera: camera.into(),
+            short_name: String::new(),
+            size: ShotSize::Medium,
+            angle: Angle::EyeLevel,
+            movement: Movement::Static,
+            lens_mm: None,
+            from_s,
+            to_s,
+            description: String::new(),
+            props: String::new(),
+            gear: String::new(),
+            crew: String::new(),
+            note: String::new(),
+            setup_of: None,
+            image: None,
+            version_of: None,
+            vfx: Vfx::default(),
+        }
+    }
+
     pub fn duration_s(&self) -> f64 {
         (self.to_s - self.from_s).max(0.0)
     }

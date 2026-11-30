@@ -129,8 +129,7 @@ fn shot_side(plan: &FloorPlan, shot: &Shot) -> Option<Side> {
 mod tests {
     use super::*;
     use klappe_model::{
-        Arrival, AxisPair, Camera, CameraMark, Departure, FigureTrack, Mark, Movement, Pose,
-        Sensor, Shot, ShotSize,
+        Arrival, AxisPair, Camera, CameraMark, Departure, FigureTrack, Mark, Pose, Sensor, Shot,
     };
 
     fn figure(id: &str, x: f64) -> FigureTrack {
@@ -181,27 +180,7 @@ mod tests {
     }
 
     fn shot(id: &str, camera: &str) -> Shot {
-        Shot {
-            id: id.into(),
-            number: id.into(),
-            camera: camera.into(),
-            size: ShotSize::Medium,
-            angle: Default::default(),
-            movement: Movement::Static,
-            lens_mm: None,
-            from_s: 0.0,
-            to_s: 1.0,
-            description: String::new(),
-            props: String::new(),
-            gear: String::new(),
-            crew: String::new(),
-            note: String::new(),
-            setup_of: None,
-            short_name: String::new(),
-            image: None,
-            version_of: None,
-            vfx: Default::default(),
-        }
+        Shot::new(id, id, camera, 0.0, 1.0)
     }
 
     /// Two figures on y = 5; camera `a` above the line, `b` above too, `c` below.

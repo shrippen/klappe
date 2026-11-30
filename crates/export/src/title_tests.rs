@@ -60,25 +60,9 @@ fn plan() -> FloorPlan {
         color: None,
     }];
     plan.shots = vec![Shot {
-        id: "s1".into(),
-        number: "12.1".into(),
-        camera: "a".into(),
         size: ShotSize::Wide,
-        angle: Default::default(),
         movement: Movement::Pan,
-        lens_mm: None,
-        from_s: 0.0,
-        to_s: 2.5,
-        description: String::new(),
-        props: String::new(),
-        gear: String::new(),
-        crew: String::new(),
-        note: String::new(),
-        setup_of: None,
-        short_name: String::new(),
-        image: None,
-        version_of: None,
-        vfx: Default::default(),
+        ..Shot::new("s1", "12.1", "a", 0.0, 2.5)
     }];
 
     plan
