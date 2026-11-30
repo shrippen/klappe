@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use klappe_model::{
     Department, ElementCategory, FigureColor, FloorPlan, Project, Scene, Site, Venue,
 };
+use klappe_script::same_number;
 
 use super::undo::{next_edit, step_name, AnswerDelta};
 use super::Session;
@@ -15,6 +16,14 @@ use crate::script_refs;
 impl Session {
     pub fn scene(&self) -> Option<&Scene> {
         self.project.scenes.get(self.scene)
+    }
+
+    /// The scene with this number; the case of a number does not count ("12a" is "12A").
+    pub fn scene_by_number(&self, number: &str) -> Option<&Scene> {
+        self.project
+            .scenes
+            .iter()
+            .find(|s| same_number(&s.number, number))
     }
 
     /// The plan on view in the current scene.
@@ -324,7 +333,7 @@ impl Session {
         let Some(scene) = self.project.scene(id) else {
             return Ok(());
         };
-        let same = number.trim().to_lowercase() == scene.number.to_lowercase();
+        let same = same_number(number.trim(), &scene.number);
         if same || !script_refs::has_number(self.script_text(), number) {
             return Ok(());
         }
