@@ -1,0 +1,148 @@
+//! The text of the `plan_edits` tool: the `edit` argument of `edit_plan`, by variant.
+
+use klappe_services::Session;
+use serde_json::Value;
+
+use crate::tools::Outcome;
+
+/// The shapes and the variants. Every variant of `PlanEdit` has a line; a test keeps it so.
+const TEXT: &str = r#"An edit is externally tagged JSON: {"Variant": {fields}}. A variant without fields is
+just {"Variant": null}. Metres, degrees, seconds. Names are Rust's.
+
+Point: {"x_m": 1.5, "y_m": 2.0}
+Source (names the element; ids from `plan`):
+  {"Figure": "id"} {"Camera": "id"} {"Light": "id"} {"Object": "id"} {"Note": "id"}
+  {"Image": "id"} {"Drawing": "id"} {"Wall": 0} {"Mark": {"character": "id", "index": 1}}
+  {"ObjectMark": {"object": "id", "index": 0}} {"Opening": {"wall": 0, "index": 0}}
+Enum values (OpeningKind, Curve, Pose, Rig, ...) are spelled as in the plan JSON.
+
+Variants:
+Move { source, to: Point }
+Shift { source, dx_m, dy_m }
+Spin { source, by_deg }
+Turn { source, facing_deg }
+Remove { source }
+ShiftGroup { sources: [Source], dx_m, dy_m }
+SpinGroup { sources: [Source], by_deg }
+RemoveGroup { sources: [Source] }
+Duplicate { sources: [Source], dx_m, dy_m }
+Straighten { source }
+AddMark { character, at: Point }
+AddCamera { at: Point, facing_deg }
+AddCameraMark { camera, at: Point }
+AddObjectMark { object, at: Point }
+SetCarrier { source, figure: id or null }
+AddMarkBefore { source, at: Point }
+ShiftWay { source, dx_m, dy_m }
+SetCurve { source, curve }
+AddLight { preset, at: Point }
+SetLight { light, change: {"Kind": k} | {"Preset": id} | {"Beam": deg} | {"Power": n} | {"Temp": kelvin} }
+AddObject { kind, at: Point }
+AddShape { points: [Point] }
+Resize { source, width_m, depth_m }
+SetObject { source, change: {"Kind": k} | "Mirror" | "ResetSize" | {"Label": text} | "Unbind" }
+SetObjectHeight { source, height_m: number or null }
+SetWallHeight { source, height_m: number or null }
+SetObjectBase { source, base_m: number or null }
+AddWall { from: Point, to: Point }
+AddRoom { from: Point, to: Point }
+AddOpening { kind, at: Point }
+SetOpeningWidth { source, width_m }
+SetOpeningSwing { source, side: or null, hinge: or null }
+SetOpeningSill { source, sill_m: number or null }
+SetOpeningHead { source, head_m: number or null }
+AddNote { at: Point, text }
+AddImage { source: file path, at: Point }
+SetImageOpacity { source, opacity }
+ReplaceImage { source, with: file path }
+EditNote { id, text }
+AddDrawing { shape, color, dash, fill }
+SetDrawingStyle { source, color, dash, fill }
+SetBackground { source: file path }
+Calibrate { from: Point, to: Point, distance_m }
+MoveBackground { dx_m, dy_m }
+RemoveBackground
+SetPose { source, pose }
+SetArrival { source, arrival }
+SetDeparture { source, departure }
+SetHold { source, hold_s }
+SetCameraAim { source, height_m, tilt_deg }
+SetRig { source, rig }
+SetMarkLens { source, lens_mm: number or null }
+SetPace { source, pace: "Walk" | "Run" | {"Speed": m_per_s} }
+Follow { camera, figure: id or null }
+SetSensor { camera, width_mm, aspect: number or null }
+SetLens { camera, lens_mm }
+SetAspect { camera, aspect }
+SetCameraColor { camera, color: or null }
+"#;
+
+pub(crate) fn plan_edits(_: &Session, _: &Value) -> Outcome {
+    Ok(TEXT.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The variants of `PlanEdit` with their fields, read from its source.
+    fn variants() -> Vec<(String, Vec<String>)> {
+        let source = include_str!("../../services/src/plan_edit.rs");
+        let body = source
+            .split("pub enum PlanEdit {")
+            .nth(1)
+            .and_then(|rest| rest.split("\n}\n").next())
+            .unwrap_or_default();
+        let mut found: Vec<(String, Vec<String>)> = Vec::new();
+
+        for line in body.lines() {
+            let indent = line.len() - line.trim_start().len();
+            let word = line.trim_start();
+            if indent == 4 && word.starts_with(|c: char| c.is_ascii_uppercase()) {
+                let name = word.split([' ', ',', '{']).next().unwrap_or_default();
+                found.push((name.to_owned(), Vec::new()));
+            }
+            if indent == 8 && word.contains(": ") && !word.starts_with("//") {
+                let field = word.split(':').next().unwrap_or_default();
+                if let Some(last) = found.last_mut() {
+                    last.1.push(field.to_owned());
+                }
+            }
+        }
+
+        found
+    }
+
+    fn listed(name: &str) -> Option<&'static str> {
+        TEXT.lines()
+            .skip_while(|l| *l != "Variants:")
+            .find(|l| l.split([' ', '{']).next() == Some(name))
+    }
+
+    #[test]
+    fn the_list_names_every_variant_and_field() {
+        let found = variants();
+
+        assert!(found.len() > 50, "parsed {} variants", found.len());
+        for (name, fields) in found {
+            let line = listed(&name).unwrap_or_else(|| panic!("`{name}` is not listed"));
+            for field in fields {
+                assert!(
+                    line.contains(field.as_str()),
+                    "`{name}`: field `{field}` missing in `{line}`"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_list_names_no_variant_that_is_gone() {
+        let names: Vec<String> = variants().into_iter().map(|(n, _)| n).collect();
+        let lines = TEXT.lines().skip_while(|l| *l != "Variants:").skip(1);
+
+        for line in lines {
+            let name = line.split([' ', '{']).next().unwrap_or_default();
+            assert!(names.iter().any(|n| n == name), "`{name}` is not a variant");
+        }
+    }
+}

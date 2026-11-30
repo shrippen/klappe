@@ -11,7 +11,9 @@
 //! which is built for Linux, uses it.
 #![cfg(unix)]
 
+mod edit;
 mod pipe;
+mod plan_edits;
 mod read;
 mod socket;
 mod tools;

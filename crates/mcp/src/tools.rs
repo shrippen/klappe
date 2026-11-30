@@ -3,51 +3,186 @@
 use klappe_services::Session;
 use serde_json::{json, Value};
 
-use crate::read;
+use crate::plan_edits::plan_edits;
+use crate::{edit, read};
 
 /// What a tool gives back: its text, or why it could not.
 pub(crate) type Outcome = Result<String, String>;
 
 const NO_PROJECT: &str = "No project is open in Klappe: open one in the window first.";
 
+/// What a tool does: reading takes the session as it is, changing needs it mutable.
+enum Run {
+    Read(fn(&Session, &Value) -> Outcome),
+    Edit(fn(&mut Session, &Value) -> Outcome),
+}
+
 struct Tool {
     name: &'static str,
     description: &'static str,
-    /// The arguments as (name, description); each is a string and required.
-    args: &'static [(&'static str, &'static str)],
-    run: fn(&Session, &Value) -> Outcome,
+    args: &'static [Arg],
+    run: Run,
 }
 
-const SCENE_ARG: (&str, &str) = ("scene", "Scene id, from `overview`.");
+/// The type of an argument, and whether a call may leave it out.
+#[derive(PartialEq)]
+enum Kind {
+    Text,
+    OptionalText,
+    /// A JSON object.
+    Object,
+}
 
+struct Arg {
+    name: &'static str,
+    text: &'static str,
+    kind: Kind,
+}
+
+const fn text(name: &'static str, text: &'static str) -> Arg {
+    Arg {
+        name,
+        text,
+        kind: Kind::Text,
+    }
+}
+
+const fn optional(name: &'static str, text: &'static str) -> Arg {
+    Arg {
+        name,
+        text,
+        kind: Kind::OptionalText,
+    }
+}
+
+const SCENE_ARG: Arg = text("scene", "Scene id, from `overview`.");
+const PLAN_ARG: Arg = text("plan", "Plan id, from `overview`.");
+const SHOT_ARG: Arg = text("shot", "Shot id, from `plan`.");
 const TOOLS: &[Tool] = &[
     Tool {
         name: "overview",
         description: "The open project: title, scenes with their plans, characters and \
             shooting locations, each with the id the other tools take.",
         args: &[],
-        run: read::overview,
+        run: Run::Read(read::overview),
     },
     Tool {
         name: "script",
         description: "The whole screenplay as Fountain text.",
         args: &[],
-        run: read::script,
+        run: Run::Read(read::script),
     },
     Tool {
         name: "plan",
         description: "One floor plan of a scene as JSON, as Klappe stores it (FORMAT.md): \
             figures with their marks, cameras with marks, lights, shots, notes. Metres, \
             seconds, degrees.",
-        args: &[SCENE_ARG, ("plan", "Plan id, from `overview`.")],
-        run: read::plan,
+        args: &[SCENE_ARG, PLAN_ARG],
+        run: Run::Read(read::plan),
     },
     Tool {
         name: "location",
         description: "One shooting location as JSON: its set (walls, openings, objects) \
             and where it lies.",
-        args: &[("location", "Location id, from `overview`.")],
-        run: read::location,
+        args: &[text("location", "Location id, from `overview`.")],
+        run: Run::Read(read::location),
+    },
+    Tool {
+        name: "plan_edits",
+        description: "The edits `edit_plan` takes: JSON shapes and every variant with its fields.",
+        args: &[],
+        run: Run::Read(plan_edits),
+    },
+    Tool {
+        name: "edit_plan",
+        description: concat!(
+            "Changes a floor plan: moves figures, cameras, marks, lamps, objects, walls, notes. \
+            `edit` is one JSON object, externally tagged, e.g. \
+            {\"Shift\": {\"source\": {\"Figure\": \"id\"}, \"dx_m\": 0.5, \"dy_m\": 0}}; \
+            `plan_edits` lists the variants.",
+            " Shows that scene and plan in the window first; one undo step; \
+            refused edits (locked layer, bad id) change nothing and say why."
+        ),
+        args: &[
+            SCENE_ARG,
+            PLAN_ARG,
+            Arg {
+                name: "edit",
+                text: "The edit, see `plan_edits`.",
+                kind: Kind::Object,
+            },
+        ],
+        run: Run::Edit(edit::edit_plan),
+    },
+    Tool {
+        name: "edit_shot",
+        description: concat!(
+            "Sets one field of a shot, as text. Fields: number, short_name, camera (camera id), \
+            size, angle, movement, lens (mm, empty = camera's), description, props, gear, crew, \
+            note, setup, vfx_effect. A locked camera layer refuses number, camera, lens, setup.",
+            " Shows that scene and plan in the window first; one undo step."
+        ),
+        args: &[
+            SCENE_ARG,
+            PLAN_ARG,
+            SHOT_ARG,
+            text("field", "The field, lowercase as listed."),
+            text("value", "The new value."),
+        ],
+        run: Run::Edit(edit::edit_shot),
+    },
+    Tool {
+        name: "add_shot",
+        description: concat!(
+            "Adds a shot at the playhead and returns its id. Without `camera`: the selected \
+            shot's, else the first.",
+            " Shows that scene and plan in the window first; one undo step."
+        ),
+        args: &[
+            SCENE_ARG,
+            PLAN_ARG,
+            optional("camera", "Camera id of the plan."),
+            optional("short_name", "Short name of the shot."),
+            optional("description", "Description of the shot."),
+        ],
+        run: Run::Edit(edit::add_shot),
+    },
+    Tool {
+        name: "copy_shot",
+        description: concat!(
+            "Copies a shot with a new number and returns the copy's id.",
+            " Shows that scene and plan in the window first; one undo step."
+        ),
+        args: &[SCENE_ARG, PLAN_ARG, SHOT_ARG],
+        run: Run::Edit(edit::copy_shot),
+    },
+    Tool {
+        name: "version_shot",
+        description: concat!(
+            "Copies a shot as the next version of its number (12.3 to 12.3A) and returns the \
+            copy's id.",
+            " Shows that scene and plan in the window first; one undo step."
+        ),
+        args: &[SCENE_ARG, PLAN_ARG, SHOT_ARG],
+        run: Run::Edit(edit::version_shot),
+    },
+    Tool {
+        name: "renumber_shots",
+        description: concat!(
+            "Numbers the shots of the plan one after the other in cut order.",
+            " Shows that scene and plan in the window first; one undo step."
+        ),
+        args: &[SCENE_ARG, PLAN_ARG],
+        run: Run::Edit(edit::renumber_shots),
+    },
+    Tool {
+        name: "delete_shot",
+        description: concat!(
+            "Deletes a shot and the script links to it.",
+            " Shows that scene and plan in the window first; one undo step."
+        ),
+        args: &[SCENE_ARG, PLAN_ARG, SHOT_ARG],
+        run: Run::Edit(edit::delete_shot),
     },
 ];
 
@@ -72,29 +207,39 @@ pub(crate) fn exists(name: &str) -> bool {
     TOOLS.iter().any(|tool| tool.name == name)
 }
 
-/// A JSON schema of string arguments that are all required.
-fn schema(args: &[(&str, &str)]) -> Value {
+/// A JSON schema of the arguments; all are required but the optional ones.
+fn schema(args: &[Arg]) -> Value {
     let properties: serde_json::Map<String, Value> = args
         .iter()
-        .map(|(name, text)| {
+        .map(|arg| {
+            let kind = if arg.kind == Kind::Object {
+                "object"
+            } else {
+                "string"
+            };
             (
-                name.to_string(),
-                json!({ "type": "string", "description": text }),
+                arg.name.to_string(),
+                json!({ "type": kind, "description": arg.text }),
             )
         })
         .collect();
-    let required: Vec<&str> = args.iter().map(|(name, _)| *name).collect();
+    let required: Vec<&str> = args
+        .iter()
+        .filter(|arg| arg.kind != Kind::OptionalText)
+        .map(|arg| arg.name)
+        .collect();
 
     json!({ "type": "object", "properties": properties, "required": required })
 }
 
 /// Answers one tool call, `{"name": …, "arguments": {…}}` as `tools/call` sends it, with what
-/// `tools/call` returns: the text, and `isError` when the tool could not.
-pub fn answer(session: Option<&Session>, call: &str) -> String {
+/// `tools/call` returns: the text, and `isError` when the tool could not. A tool that changes
+/// the project does it on `session`.
+pub fn answer(session: Option<&mut Session>, call: &str) -> String {
     result(run(session, call)).to_string()
 }
 
-fn run(session: Option<&Session>, call: &str) -> Outcome {
+fn run(session: Option<&mut Session>, call: &str) -> Outcome {
     let call: Value = serde_json::from_str(call).map_err(|e| format!("Not a tool call: {e}"))?;
     let name = call["name"].as_str().unwrap_or_default();
     let tool = TOOLS
@@ -103,7 +248,10 @@ fn run(session: Option<&Session>, call: &str) -> Outcome {
         .ok_or_else(|| format!("No tool named `{name}`."))?;
     let session = session.ok_or(NO_PROJECT)?;
 
-    (tool.run)(session, &call["arguments"])
+    match tool.run {
+        Run::Read(read) => read(session, &call["arguments"]),
+        Run::Edit(edit) => edit(session, &call["arguments"]),
+    }
 }
 
 /// A `tools/call` result for `outcome`.
