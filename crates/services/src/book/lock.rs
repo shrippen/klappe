@@ -30,7 +30,10 @@ impl Plan {
             let Some(number) = state.number.as_deref().filter(|_| scene) else {
                 continue;
             };
-            groups.entry(number.to_lowercase()).or_default().push(n);
+            groups
+                .entry(klappe_script::number_key(number))
+                .or_default()
+                .push(n);
         }
 
         let mut out = Holding::default();
