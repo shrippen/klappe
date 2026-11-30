@@ -139,11 +139,11 @@ RowLayout {
         { name: "note", key: "N", icon: "view-pim-notes", ownTip: true },
         // Shift+B: every letter is taken, and B is the rectangle.
         { name: "image", key: "Shift+B", icon: "insert-image", ownTip: true },
-        { name: "line", key: "I", icon: "draw-line", draws: true, options: true },
-        { name: "arrow", key: "A", icon: "draw-arrow", draws: true, options: true },
-        { name: "rect", key: "B", icon: "draw-rectangle", draws: true, closed: true, options: true },
-        { name: "ellipse", key: "E", icon: "draw-ellipse", draws: true, closed: true, options: true },
-        { name: "area", key: "P", icon: "draw-polygon", draws: true, closed: true, options: true, ownTip: true },
+        { name: "line", key: "I", icon: "draw-line", draws: true },
+        { name: "arrow", key: "A", icon: "draw-arrow", draws: true },
+        { name: "rect", key: "B", icon: "draw-rectangle", draws: true, closed: true },
+        { name: "ellipse", key: "E", icon: "draw-ellipse", draws: true, closed: true },
+        { name: "area", key: "P", icon: "draw-polygon", draws: true, closed: true, ownTip: true },
         // Shift+P: the pen next to the polygon (P); its mode is the stage's, where the bar has room
         // (in the draw mode the colour, line and fill lists leave none at the wide step).
         { name: "sketch", key: "Shift+P", icon: "draw-freehand", options: true, ownTip: true }
@@ -434,7 +434,7 @@ RowLayout {
     }
 
     // Whether any option has something to show: snapping and the grid are with the plan (D-48).
-    readonly property bool hasOptions: pickedOwn !== null || !!_tool(tool).options
+    readonly property bool hasOptions: pickedOwn !== null || drawing || !!_tool(tool).options
 
     // D-09: the buttons of the options, inline while wide, in a popover below that.
     Component {
