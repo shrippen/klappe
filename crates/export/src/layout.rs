@@ -182,7 +182,7 @@ fn plan_prims(
             (Shape::Image { .. }, _) => image_prim(item, map, &page.images, &mut plan)?,
             (_, Role::Note) => note::prims(item, map, pal, body_m, &mut plan)?,
             (_, Role::North | Role::SunRay) => arrow::prims(item, map, pal, body_m, &mut plan)?,
-            _ => item_prims(item, map, pal, body_m, &mut plan)?,
+            _ => item_prims(item, map, (pal, &page.texts.unit), body_m, &mut plan)?,
         }
 
         let strength = page.fade.get(index).copied().unwrap_or(FULL_STRENGTH);
@@ -334,10 +334,13 @@ fn body_radius_m(list: &DisplayList, item: &Item) -> f64 {
         .unwrap_or(FIGURE_RADIUS_M)
 }
 
+/// For items whose caption has no unit: arrows and notes.
+const NO_UNIT: &str = "";
+
 fn item_prims(
     item: &Item,
     map: &Map,
-    pal: &Palette,
+    (pal, unit): (&Palette, &str),
     body_m: f64,
     out: &mut Vec<Prim>,
 ) -> Result<(), ExportError> {
@@ -396,7 +399,7 @@ fn item_prims(
         stroke,
     });
 
-    let Some(label) = item.label.as_ref().filter(|l| !l.is_empty()) else {
+    let Some(label) = item.caption(unit) else {
         return Ok(());
     };
     let (at, anchor) = label_spot(item, &bounds, body_m, map.scale);
@@ -409,7 +412,7 @@ fn item_prims(
         size_pt: LABEL_PT,
         weight: Weight::Regular,
         rgb: pal.foreground,
-        text: label.clone(),
+        text: label,
     });
 
     Ok(())

@@ -169,7 +169,7 @@ pub(super) fn layer_of(role: Role, source: Option<&Source>) -> Layer {
         | Role::CameraHandle
         | Role::ShotTag
         | Role::VfxTag
-        | Role::CameraMark => Layer::Cameras,
+        | Role::CameraMark { .. } => Layer::Cameras,
         Role::Note | Role::Picture => Layer::Notes,
         Role::Drawing { .. } | Role::ArrowHead(_) => Layer::Drawings,
         Role::Sketch => Layer::Sketches,

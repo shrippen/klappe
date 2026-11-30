@@ -77,7 +77,7 @@ fn the_marks_of_a_camera_way_are_numbered() {
     let marks: Vec<_> = list
         .items
         .iter()
-        .filter(|i| i.role == Role::CameraMark)
+        .filter(|i| matches!(i.role, Role::CameraMark { .. }))
         .map(|i| (i.label.clone(), i.shape.clone()))
         .collect();
 
@@ -102,8 +102,8 @@ fn the_marks_of_a_camera_way_are_numbered() {
 fn a_camera_on_one_mark_has_no_numbers() {
     let print = render(&project(), &set(), &moving(), 0.0, &|_| None);
 
-    assert_eq!(count(&on_screen(&plan()), Role::CameraMark), 0);
-    assert_eq!(count(&print, Role::CameraMark), 0);
+    assert_eq!(marks(&on_screen(&plan())), 0);
+    assert_eq!(marks(&print), 0);
 }
 
 /// Neither tag nor mark is taken by a click: the camera is picked by its body.
@@ -114,7 +114,7 @@ fn tag_and_numbers_belong_to_the_camera() {
     for item in list
         .items
         .iter()
-        .filter(|i| matches!(i.role, Role::ShotTag | Role::CameraMark))
+        .filter(|i| matches!(i.role, Role::ShotTag | Role::CameraMark { .. }))
     {
         assert_eq!(item.source, Some(Source::Camera("a".into())));
     }
@@ -129,21 +129,29 @@ fn flown() -> FloorPlan {
     p
 }
 
-fn mark_labels(list: &DisplayList) -> Vec<Option<String>> {
+fn marks(list: &DisplayList) -> usize {
     list.items
         .iter()
-        .filter(|i| i.role == Role::CameraMark)
-        .map(|i| i.label.clone())
+        .filter(|i| matches!(i.role, Role::CameraMark { .. }))
+        .count()
+}
+
+fn captions(list: &DisplayList) -> Vec<Option<String>> {
+    list.items
+        .iter()
+        .filter(|i| matches!(i.role, Role::CameraMark { .. }))
+        .map(|i| i.caption("m"))
         .collect()
 }
 
-/// D-60: each mark of a drone's way says its height, with its number in the window.
+/// D-60: each mark of a drone's way carries its height, with its number in the window.
 #[test]
 fn a_drone_mark_says_its_height_beside_its_number() {
-    let labels = mark_labels(&on_screen(&flown()));
-
     // The first mark counts with the leg that leaves it: a drone's.
-    assert_eq!(labels, [Some("1 · 2 m".into()), Some("2 · 35 m".into())]);
+    assert_eq!(
+        captions(&on_screen(&flown())),
+        [Some("1 · 2 m".into()), Some("2 · 35 m".into())]
+    );
 }
 
 /// D-60: the height is on paper too, where nothing else numbers the marks.
@@ -151,10 +159,21 @@ fn a_drone_mark_says_its_height_beside_its_number() {
 fn a_printout_shows_the_height_of_a_drone_mark() {
     let print = render(&project(), &set(), &flown(), 0.0, &|_| None);
 
-    assert_eq!(
-        mark_labels(&print),
-        [Some("2 m".into()), Some("35 m".into())]
-    );
+    assert_eq!(captions(&print), [Some("2 m".into()), Some("35 m".into())]);
+}
+
+/// The unit is the caller's, from its language.
+#[test]
+fn the_unit_of_a_height_is_the_callers() {
+    let print = render(&project(), &set(), &flown(), 0.0, &|_| None);
+
+    assert!(captions(&print).iter().flatten().all(|c| c.ends_with('m')));
+    let last = print
+        .items
+        .iter()
+        .rfind(|i| matches!(i.role, Role::CameraMark { .. }))
+        .unwrap();
+    assert_eq!(last.caption("ft").as_deref(), Some("35 ft"));
 }
 
 /// A camera that is no drone shows no heights.
@@ -166,7 +185,7 @@ fn other_rigs_show_no_height() {
     assert_eq!(
         count(
             &render(&project(), &set(), &p, 0.0, &|_| None),
-            Role::CameraMark
+            Role::CameraMark { height_m: None }
         ),
         0
     );

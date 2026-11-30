@@ -19,6 +19,11 @@ pub struct HeightTexts {
 }
 
 impl HeightTexts {
+    /// The unit of metres, "m".
+    pub(super) fn unit(&self) -> &str {
+        &self.unit
+    }
+
     pub fn of(language: Language) -> Self {
         Self {
             decimal: language.text("unit.decimal"),

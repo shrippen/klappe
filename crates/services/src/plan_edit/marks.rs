@@ -336,44 +336,55 @@ pub(crate) fn check_tripods(before: &FloorPlan, after: &FloorPlan) -> Result<(),
 }
 
 /// The camera marks whose height their rig does not allow: a drone's up to 120 m, the others'
-/// up to 50 m (D-60). As camera id and index.
-fn too_high(plan: &FloorPlan) -> Vec<(&str, usize)> {
-    let mut found = Vec::new();
+/// up to 50 m (D-60). As camera id and the marks themselves.
+fn too_high(plan: &FloorPlan) -> Vec<(&str, Vec<&CameraMark>)> {
+    plan.cameras
+        .iter()
+        .map(|camera| {
+            let marks = (0..camera.marks.len())
+                .filter(|&i| {
+                    !is_camera_height_m(camera.marks[i].height_m, leg_rig(&camera.marks, i))
+                })
+                .map(|i| &camera.marks[i])
+                .collect();
 
-    for camera in &plan.cameras {
-        for (i, mark) in camera.marks.iter().enumerate() {
-            if !is_camera_height_m(mark.height_m, leg_rig(&camera.marks, i)) {
-                found.push((camera.id.as_str(), i));
-            }
-        }
-    }
-
-    found
+            (camera.id.as_str(), marks)
+        })
+        .collect()
 }
 
-/// Refuses a plan `after` an edit in which a camera mark is higher than its rig allows, where
-/// it was not before: the edit lifted the mark or took the drone from it (or from the mark
-/// after the first).
+/// Refuses a plan `after` an edit in which a camera has more marks higher than their rig
+/// allows than before: the edit lifted a mark or took the drone from one. Counted per camera,
+/// so an old violation that an insert moves along the list is not new.
 pub(crate) fn check_rig_heights(before: &FloorPlan, after: &FloorPlan) -> Result<(), ServiceError> {
     let known = too_high(before);
-    let new = too_high(after).into_iter().find(|m| !known.contains(m));
-    let Some((id, index)) = new else {
-        return Ok(());
-    };
-    let Some(mark) = after.camera(id).and_then(|c| c.marks.get(index)) else {
-        return Ok(());
+    let known_count = |id: &str| {
+        known
+            .iter()
+            .find(|(known_id, _)| *known_id == id)
+            .map_or(0, |(_, marks)| marks.len())
     };
 
-    // Either the edit lifted the mark, or it took the drone from a mark that stays high.
-    let lifted = before
-        .camera(id)
-        .and_then(|c| c.marks.get(index))
-        .is_none_or(|was| was.height_m != mark.height_m);
-    if lifted {
-        return Err(bad_mark(Field::Height, &mark.height_m.to_string()));
+    for (id, marks) in too_high(after) {
+        if marks.len() <= known_count(id) {
+            continue;
+        }
+
+        // Either the edit lifted a mark, or it took the drone from a mark that stays high.
+        let was_high = |height_m: f64| {
+            before
+                .camera(id)
+                .is_some_and(|c| c.marks.iter().any(|m| m.height_m == height_m))
+        };
+        let new = marks.iter().find(|m| !was_high(m.height_m));
+
+        return Err(match new {
+            Some(mark) => bad_mark(Field::Height, &mark.height_m.to_string()),
+            None => bad_mark(Field::Rig, marks[0].rig.name()),
+        });
     }
 
-    Err(bad_mark(Field::Rig, mark.rig.name()))
+    Ok(())
 }
 
 fn set_pace(scope: &mut Scope<'_>, source: &Source, pace: Pace) -> Result<(), ServiceError> {

@@ -27,12 +27,12 @@ fn texts() -> Texts {
 fn a_drone_mark_prints_its_height() {
     let list = DisplayList {
         items: vec![Item {
-            role: Role::CameraMark,
+            role: Role::CameraMark { height_m: Some(35) },
             shape: Shape::Circle {
                 center: Point::new(4.0, 3.0),
                 radius_m: 0.22,
             },
-            label: Some("35 m".into()),
+            label: None,
             source: None,
             opacity: 1.0,
         }],
@@ -47,6 +47,15 @@ fn a_drone_mark_prints_its_height() {
         Theme::Light,
     )
     .unwrap();
-
     assert!(out.contains(">35 m<"), "{out}");
+
+    let mut english = texts();
+    english.unit = "metres".into();
+    let out = svg(
+        &list,
+        &Page::new(Paper::A4, Orientation::Landscape, "T", english),
+        Theme::Light,
+    )
+    .unwrap();
+    assert!(out.contains(">35 metres<"), "{out}");
 }

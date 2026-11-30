@@ -3,7 +3,7 @@
 
 use klappe_model::{
     is_outline, outline_box, Arrival, Camera, CameraMark, Departure, Drawing, DrawingShape,
-    FigureTrack, Light, Mark, Note, ObjectShape, Point, Pose, Sensor, SetObject, Wall,
+    FigureTrack, Light, Mark, Note, ObjectShape, Point, Pose, Rig, Sensor, SetObject, Wall,
     FREE_FORM_KIND, NOTE_WIDTH_M,
 };
 
@@ -160,6 +160,12 @@ pub(super) fn add_camera_mark(
         .ok_or(ServiceError::Gone)?;
     let prev = camera.marks.last().ok_or(ServiceError::Gone)?;
     let at_s = prev.at_s + prev.hold_s + prev.at.distance_m(at) / DOLLY_SPEED_M_S;
+    // The way goes on with the rig of the way before (a drone stays a drone and keeps its
+    // height limit), except a tripod, which does not move.
+    let rig = match prev.rig {
+        Rig::Tripod => Rig::default(),
+        rig => rig,
+    };
 
     camera.marks.push(CameraMark {
         at_s,
@@ -170,7 +176,7 @@ pub(super) fn add_camera_mark(
         hold_s: 0.0,
         via: Vec::new(),
         curve: Default::default(),
-        rig: Default::default(),
+        rig,
         lens_mm: prev.lens_mm,
     });
 

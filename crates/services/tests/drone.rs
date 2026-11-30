@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_model::Rig;
-use klappe_services::{Field, PlanEdit, SceneRole, ServiceError, Session, Source};
+use klappe_services::{Field, PlanEdit, Point, SceneRole, ServiceError, Session, Source};
 
 const WIDTH_PX: usize = 120;
 const LEG_S: f64 = 6.0;
@@ -129,4 +129,90 @@ fn a_drone_at_100_m_looking_down_sees_the_floor() {
     let picture = s.camera_picture(Some("a"), WIDTH_PX).unwrap();
 
     assert!(picture.frame.role.contains(&SceneRole::Floor.code()));
+}
+
+fn heights_and_rigs(s: &Session) -> Vec<(f64, Rig)> {
+    let camera = s.plan().unwrap().camera("a").unwrap();
+
+    camera.marks.iter().map(|m| (m.height_m, m.rig)).collect()
+}
+
+/// A drone at 100 m: the next mark continues the leg, so it is a drone's too.
+#[test]
+fn a_mark_added_after_a_high_drone_mark_stays_a_drone() {
+    let mut s = drone_leg();
+    set_aim(&mut s, 100.0, 0.0).unwrap();
+
+    s.edit_plan(PlanEdit::AddCameraMark {
+        camera: "a".into(),
+        at: Point::new(9.0, 5.2),
+    })
+    .unwrap();
+
+    let marks = heights_and_rigs(&s);
+    assert_eq!(marks.len(), 3);
+    assert_eq!(marks[2], (100.0, Rig::Drone));
+}
+
+/// The first mark counts with the leg that leaves it; a mark set before it is where the drone
+/// comes from, so the old first mark is reached by drone.
+#[test]
+fn a_mark_set_before_a_high_first_mark_works() {
+    let mut s = drone_leg();
+    s.set_time(0.0);
+    set_aim(&mut s, 100.0, 0.0).unwrap();
+
+    s.edit_plan(PlanEdit::AddMarkBefore {
+        source: camera(),
+        at: Point::new(7.0, 12.0),
+    })
+    .unwrap();
+
+    let marks = heights_and_rigs(&s);
+    assert_eq!(marks.len(), 3);
+    assert_eq!(marks[0].0, 100.0);
+    assert_eq!(marks[1], (100.0, Rig::Drone));
+}
+
+/// A project that was saved too high stays editable: its old mark moving to another place in the
+/// list is no new violation.
+#[test]
+fn an_old_violation_does_not_block_an_insert_in_front() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("drone-old-violation");
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_dir(&example(), &dir);
+    let file = dir.join("szenen/m4djbtj6.json");
+    let text = std::fs::read_to_string(&file).unwrap();
+    // The second mark of camera a (the second 1.6 in the file).
+    let first = text.find("\"height_m\": 1.6").unwrap();
+    let second = first + 1 + text[first + 1..].find("\"height_m\": 1.6").unwrap();
+    let high = format!(
+        "{}\"height_m\": 100.0{}",
+        &text[..second],
+        &text[second + 15..]
+    );
+    std::fs::write(&file, high).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    assert_eq!(heights_and_rigs(&s)[1].0, 100.0);
+
+    s.edit_plan(PlanEdit::AddMarkBefore {
+        source: camera(),
+        at: Point::new(7.0, 12.0),
+    })
+    .unwrap();
+
+    assert_eq!(heights_and_rigs(&s).len(), 3);
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+            continue;
+        }
+        std::fs::copy(entry.path(), target).unwrap();
+    }
 }

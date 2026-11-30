@@ -1,6 +1,6 @@
 //! The labels of the sun and north arrows (LH-52).
 
-use super::{item_prims, Map, BASELINE_SHIFT, LABEL_PT};
+use super::{item_prims, Map, BASELINE_SHIFT, LABEL_PT, NO_UNIT};
 use crate::canvas::{Anchor, Prim, Pt, Weight};
 use crate::error::ExportError;
 use crate::metrics::text_width_pt;
@@ -60,7 +60,7 @@ pub(super) fn prims(
         label: None,
         ..item.clone()
     };
-    item_prims(&bare, map, pal, body_m, out)?;
+    item_prims(&bare, map, (pal, NO_UNIT), body_m, out)?;
 
     let (Some(text), Shape::Polygon { points }) = (&item.label, &item.shape) else {
         return Ok(());

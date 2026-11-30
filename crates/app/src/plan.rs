@@ -278,6 +278,12 @@ pub fn shapes_json(
                 caption["opacity"] = json!(drawn.strength(n));
                 caption
             }),
+            Role::CameraMark {
+                height_m: Some(_), ..
+            } => shape(dir, i, drawn.strength(n), selected).map(|mut mark| {
+                mark["text"] = json!(i.caption(heights.unit()).unwrap_or_default());
+                mark
+            }),
             _ => shape(dir, i, drawn.strength(n), selected),
         })
         .collect();
@@ -366,7 +372,12 @@ mod tests {
             (Role::WallLength { cm: 661 }, "muted", "solid", "none"),
             (Role::ShotTag, "yellow", "solid", "none"),
             (Role::VfxTag, "accent", "solid", "none"),
-            (Role::CameraMark, "yellow", "solid", "none"),
+            (
+                Role::CameraMark { height_m: None },
+                "yellow",
+                "solid",
+                "none",
+            ),
         ];
         let drawings = [
             (Dash::Solid, Fill::Outline, "solid", "none"),

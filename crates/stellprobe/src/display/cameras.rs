@@ -76,28 +76,25 @@ pub(super) fn camera_items(
 
 /// The numbered marks of a camera that has a way: one mark is the camera's own place, and
 /// numbering it would only be noise. The path between them is drawn by the caller. A drone's
-/// mark also says its height, "2 · 35 m"; on paper, where marks are not numbered, "35 m" (D-60).
+/// mark also carries its height, numbered or not (D-60).
 fn camera_mark_items(camera: &Camera, aids: Aids, source: Option<Source>, items: &mut Vec<Item>) {
     let numbered = aids == Aids::On && camera.marks.len() >= 2;
 
     for (index, mark) in camera.marks.iter().enumerate() {
-        let height = (leg_rig(&camera.marks, index) == Rig::Drone)
-            .then(|| format!("{:.0} m", mark.height_m));
-        let number = index + 1;
-        let label = match (numbered, height) {
-            (true, Some(height)) => format!("{number}{SHOT_JOIN}{height}"),
-            (true, None) => number.to_string(),
-            (false, Some(height)) => height,
-            (false, None) => continue,
-        };
+        let drone = leg_rig(&camera.marks, index) == Rig::Drone;
+        if !numbered && !drone {
+            continue;
+        }
 
         items.push(Item {
-            role: Role::CameraMark,
+            role: Role::CameraMark {
+                height_m: drone.then(|| mark.height_m.round() as u32),
+            },
             shape: Shape::Circle {
                 center: mark.at,
                 radius_m: MARK_RADIUS_M,
             },
-            label: Some(label),
+            label: numbered.then(|| (index + 1).to_string()),
             source: source.clone(),
             opacity: FULL_OPACITY,
         });
