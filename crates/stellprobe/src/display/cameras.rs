@@ -1,7 +1,7 @@
 //! The cameras of the plan: view cone, path, body, the tag of its VFX shots (LH-127), and for the
 //! window its numbered marks and the tag with its shots (D-48).
 
-use klappe_model::{leg_rig, Camera, FloorPlan, Point, Rig, Shot};
+use klappe_model::{leg_rig, Camera, FloorPlan, Point, Rig};
 
 use super::{
     cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, CAPTION_JOIN, FULL_OPACITY,
@@ -140,7 +140,7 @@ fn vfx_tag(
     let numbers: Vec<&str> = plan
         .shots
         .iter()
-        .filter(|s| s.camera == camera.id && asks_vfx(s, vfx) && !s.number.is_empty())
+        .filter(|s| s.camera == camera.id && s.vfx.needs_vfx(vfx) && !s.number.is_empty())
         .map(|s| s.number.as_str())
         .collect();
     if numbers.is_empty() {
@@ -159,9 +159,4 @@ fn vfx_tag(
         source,
         opacity: FULL_OPACITY,
     })
-}
-
-/// Whether the shot asks for VFX: an effect, or a need on a point of the checklist in use.
-fn asks_vfx(shot: &Shot, vfx: &[String]) -> bool {
-    !shot.vfx.effect.is_empty() || shot.vfx.needs.iter().any(|id| vfx.contains(id))
 }
