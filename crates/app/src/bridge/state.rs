@@ -30,6 +30,8 @@ pub struct ControllerRust {
     pub(super) free_frame: String,
     /// The 3D view's size and what a drag in it holds.
     pub(super) free: free::FreeState,
+    /// What the drawing tools hold: the tool, its steps and drafts, the drag in progress.
+    pub(super) tools: ToolState,
     pub(super) tracks_json: QString,
     pub(super) shots_json: QString,
     pub(super) shots_shooting_json: QString,
@@ -59,18 +61,7 @@ pub struct ControllerRust {
     pub(super) choices_json: QString,
     /// What the select tool has picked; the canvas frames it.
     pub(super) selected: Selection,
-    /// The box or lasso a drag on empty ground is pulling up, in metres.
-    pub(super) marquee: Option<Sweep>,
-    /// The points of the stroke the sketch pen is drawing, in metres (LH-120).
-    pub(super) sketch: Vec<Point>,
-    pub(super) tool: Tool,
-    pub(super) scale: ScaleStep,
-    /// The measurement of the measuring tool: a tool state of the session, not the plan's.
-    pub(super) measure: MeasureStep,
     pub(super) measuring: bool,
-    /// What the drawing tools draw with, and the area they are drawing.
-    pub(super) draw: DrawStyle,
-    pub(super) area: AreaDraft,
     /// The scene and plan on screen (`scene/plan`), to tell when undo, redo or a project
     /// edit changes them.
     pub(super) shown: String,
@@ -78,19 +69,11 @@ pub struct ControllerRust {
     pub(super) has_background: bool,
     pub(super) missing_heights: i32,
     pub(super) scale_points: i32,
-    /// The note whose text is asked, if any.
-    pub(super) note: NoteDraft,
     pub(super) asks_note: bool,
     pub(super) note_text: QString,
     /// What the next click on the plan does for the selection, and its name for QML.
     pub(super) arm: Armed,
     pub(super) armed: QString,
-    /// What the plan on screen shows: a drag preview or the project.
-    pub(super) preview: Preview,
-    /// The last step of the drag in progress (`from_x, from_y, x, y`), shown again as time moves.
-    pub(super) drag_step: Option<[f64; 4]>,
-    /// What the drag in progress moves; `Free` between drags.
-    pub(super) grip: Grip,
     pub(super) status: QString,
     pub(super) status_path: QString,
     pub(super) example_aside: QString,
@@ -107,4 +90,45 @@ pub struct ControllerRust {
     pub(super) screenshot_after: i32,
     /// Stops a video that is being written when the controller goes with the window.
     pub(super) _video_stop: super::export::VideoStop,
+}
+
+/// What the drawing tools hold, apart from the properties QML reads.
+pub(super) struct ToolState {
+    pub(super) tool: Tool,
+    pub(super) scale: ScaleStep,
+    /// The measurement of the measuring tool: a tool state of the session, not the plan's.
+    pub(super) measure: MeasureStep,
+    /// What the drawing tools draw with, and the area they are drawing.
+    pub(super) draw: DrawStyle,
+    pub(super) area: AreaDraft,
+    /// The note whose text is asked, if any.
+    pub(super) note: NoteDraft,
+    /// What the plan on screen shows: a drag preview or the project.
+    pub(super) preview: Preview,
+    /// The last step of the drag in progress (`from_x, from_y, x, y`), shown again as time moves.
+    pub(super) drag_step: Option<[f64; 4]>,
+    /// What the drag in progress moves; `Free` between drags.
+    pub(super) grip: Grip,
+    /// The box or lasso a drag on empty ground is pulling up, in metres.
+    pub(super) marquee: Option<Sweep>,
+    /// The points of the stroke the sketch pen is drawing, in metres (LH-120).
+    pub(super) sketch: Vec<Point>,
+}
+
+impl Default for ToolState {
+    fn default() -> Self {
+        Self {
+            tool: Tool::Select,
+            scale: ScaleStep::Idle,
+            measure: MeasureStep::Idle,
+            draw: DrawStyle::default(),
+            area: AreaDraft::default(),
+            note: NoteDraft::Idle,
+            preview: Preview::Hidden,
+            drag_step: None,
+            grip: Grip::Free,
+            marquee: None,
+            sketch: Vec::new(),
+        }
+    }
 }

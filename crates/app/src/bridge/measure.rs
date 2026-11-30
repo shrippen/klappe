@@ -26,28 +26,28 @@ impl qobject::Controller {
     }
 
     pub(super) fn remove_background(mut self: Pin<&mut Self>) -> bool {
-        self.as_mut().rust_mut().get_mut().scale = ScaleStep::Idle;
+        self.as_mut().rust_mut().get_mut().tools.scale = ScaleStep::Idle;
         self.commit_edit(PlanEdit::RemoveBackground)
     }
 
     pub(super) fn calibrate(mut self: Pin<&mut Self>, distance: &QString) -> bool {
-        let step = self.rust().scale;
+        let step = self.rust().tools.scale;
         let edit = match tools::scale_edit(step, &distance.to_string()) {
             Some(Ok(edit)) => edit,
             typed => return self.commit_typed(typed),
         };
 
-        self.as_mut().rust_mut().get_mut().scale = ScaleStep::Idle;
+        self.as_mut().rust_mut().get_mut().tools.scale = ScaleStep::Idle;
         self.commit_edit(edit)
     }
 
     pub(super) fn hover(mut self: Pin<&mut Self>, x: f64, y: f64) -> bool {
-        if self.rust().tool != Tool::Measure {
+        if self.rust().tools.tool != Tool::Measure {
             return false;
         }
 
         // Only an open end follows the pointer; skip the snapping otherwise.
-        let step = self.rust().measure;
+        let step = self.rust().tools.measure;
         if !matches!(step, MeasureStep::Start(_) | MeasureStep::Live(..)) {
             return false;
         }
@@ -61,25 +61,25 @@ impl qobject::Controller {
             return false;
         }
 
-        self.as_mut().rust_mut().get_mut().measure = live;
+        self.as_mut().rust_mut().get_mut().tools.measure = live;
         self.show_plan();
         true
     }
 
     pub(super) fn cancel_measure(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().get_mut().measure = MeasureStep::Idle;
+        self.as_mut().rust_mut().get_mut().tools.measure = MeasureStep::Idle;
         self.refresh();
     }
 
     pub(super) fn cancel_scale(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().get_mut().scale = ScaleStep::Idle;
+        self.as_mut().rust_mut().get_mut().tools.scale = ScaleStep::Idle;
         self.refresh();
     }
 
     /// A click of the measuring tool: the first or the second point, or a new start.
     pub(super) fn click_measure(mut self: Pin<&mut Self>, at: Point) -> bool {
-        let step = self.rust().measure.click(at);
-        self.as_mut().rust_mut().get_mut().measure = step;
+        let step = self.rust().tools.measure.click(at);
+        self.as_mut().rust_mut().get_mut().tools.measure = step;
         self.refresh();
         true
     }
@@ -96,8 +96,8 @@ impl qobject::Controller {
             return false;
         }
 
-        let step = self.rust().scale.click(at);
-        self.as_mut().rust_mut().get_mut().scale = step;
+        let step = self.rust().tools.scale.click(at);
+        self.as_mut().rust_mut().get_mut().tools.scale = step;
         self.refresh();
         true
     }

@@ -40,12 +40,12 @@ impl ControllerRust {
     /// next scene or project.
     pub(super) fn drop_drafts(&mut self) {
         self.selected = Selection::default();
-        self.marquee = None;
-        self.scale = ScaleStep::Idle;
-        self.measure = MeasureStep::Idle;
-        self.note = NoteDraft::Idle;
+        self.tools.marquee = None;
+        self.tools.scale = ScaleStep::Idle;
+        self.tools.measure = MeasureStep::Idle;
+        self.tools.note = NoteDraft::Idle;
         self.arm = Armed::Idle;
-        self.area = AreaDraft::default();
+        self.tools.area = AreaDraft::default();
     }
 
     /// Notes the scene and plan on screen; when they changed, the drafts made on the old
@@ -93,23 +93,23 @@ impl ControllerRust {
 
     /// The points picked for a scale or an area: a preview on top of the plan.
     pub(super) fn picked(&self) -> Vec<Point> {
-        let mut points = self.scale.points();
-        points.extend_from_slice(self.area.points());
+        let mut points = self.tools.scale.points();
+        points.extend_from_slice(self.tools.area.points());
 
         points
     }
 
     /// The measurement to draw: its points, and the length once there are two.
     pub(super) fn measure_view(&self) -> Option<Measure> {
-        let points = self.measure.points();
+        let points = self.tools.measure.points();
         if points.is_empty() {
             return None;
         }
 
-        let caption = self.measure.length_m().map(|length_m| {
+        let caption = self.tools.measure.length_m().map(|length_m| {
             let decimal = self.language.text("unit.decimal");
             let length = tools::length_text(length_m, &decimal, &self.language.text("unit.m"));
-            let Some(angle_deg) = self.measure.angle_deg() else {
+            let Some(angle_deg) = self.tools.measure.angle_deg() else {
                 return length;
             };
 
@@ -202,7 +202,11 @@ impl ControllerRust {
                 &s.display_list_for(self.selected.handled()),
                 &self.selected,
                 self.language,
-                (&self.picked(), self.marquee.as_ref(), measure.as_ref()),
+                (
+                    &self.picked(),
+                    self.tools.marquee.as_ref(),
+                    measure.as_ref(),
+                ),
             )),
             tracks_json: q(&tracks_json(s, self.selected.only())),
             shots_json: q(&to_json(&s.shots())),
@@ -223,11 +227,11 @@ impl ControllerRust {
             selected_count: i32::try_from(self.selected.len()).unwrap_or_default(),
             has_background: s.has_background(),
             missing_heights: i32::try_from(s.missing_heights()).unwrap_or_default(),
-            scale_points: i32::try_from(self.scale.points().len()).unwrap_or_default(),
-            area_points: i32::try_from(self.area.points().len()).unwrap_or_default(),
-            asks_note: self.note != NoteDraft::Idle,
+            scale_points: i32::try_from(self.tools.scale.points().len()).unwrap_or_default(),
+            area_points: i32::try_from(self.tools.area.points().len()).unwrap_or_default(),
+            asks_note: self.tools.note != NoteDraft::Idle,
             armed: q(self.arm.name()),
-            measuring: self.measure != MeasureStep::Idle,
+            measuring: self.tools.measure != MeasureStep::Idle,
             view_free: s.view() == klappe_services::View::Free,
         })
     }
@@ -436,15 +440,15 @@ impl qobject::Controller {
         } else {
             Backdrop::Missing
         };
-        let scale = self.rust().scale.under(backdrop);
-        self.as_mut().rust_mut().get_mut().scale = scale;
+        let scale = self.rust().tools.scale.under(backdrop);
+        self.as_mut().rust_mut().get_mut().tools.scale = scale;
 
         let Some(values) = self.rust().collect() else {
             return;
         };
 
         // The plan set here is the project's: a preview is gone.
-        self.as_mut().rust_mut().get_mut().preview = Preview::Hidden;
+        self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
         self.show(values);
     }
 

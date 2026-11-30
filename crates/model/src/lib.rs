@@ -29,12 +29,14 @@
 
 mod binding;
 mod breakdown;
+mod camera;
 mod camera_color;
 mod camera_preset;
 mod curve;
 mod drawing_style;
 mod geometry;
 mod library;
+mod light;
 mod light_preset;
 mod limits;
 mod mark_check;
@@ -56,6 +58,7 @@ mod vfx;
 
 pub use binding::Binding;
 pub use breakdown::{Element, ElementCategory, ElementStatus, Look, Sheet, TextMark};
+pub use camera::{Camera, CameraMark, Rig, Sensor};
 pub use camera_preset::{CameraBody, CameraPresets, LensSet};
 pub use curve::Curve;
 pub use drawing_style::{Dash, Fill};
@@ -65,6 +68,7 @@ pub use library::{
     outline_box, outline_label_point, BodyForm, FormBox, LibraryItem, ObjectShape, FREE_FORM_KIND,
     MAX_OBJECT_HEIGHT_M, MAX_OBJECT_M, MIN_OBJECT_HEIGHT_M, MIN_OBJECT_M,
 };
+pub use light::{Light, LightKind};
 pub use light_preset::{is_beam_deg, is_power_w, is_temp_k, LightPreset, MIN_BEAM_DEG};
 pub use limits::{
     is_aspect, is_camera_height_m, is_camera_lens_mm, is_hold_s, is_sensor_width_mm, is_tilt_deg,
@@ -78,8 +82,8 @@ pub use object_track::{ObjectMark, ObjectTrack};
 pub use paper::{Orientation, Paper, PaperSetup};
 pub use place::{same_place_name, similar_names, Place};
 pub use plan::{
-    Arrival, AxisPair, Camera, CameraMark, Departure, Drawing, DrawingShape, FigureTrack,
-    FloorPlan, Light, LightKind, LinkTarget, Mark, Pose, Rig, ScriptLink, Sensor,
+    Arrival, AxisPair, Departure, Drawing, DrawingShape, FigureTrack, FloorPlan, LinkTarget, Mark,
+    Pose, ScriptLink,
 };
 pub use project::{
     is_figure_size_m, is_image_opacity, is_opening_width_m, same_character_name, Background,

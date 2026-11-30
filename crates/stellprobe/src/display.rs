@@ -1,17 +1,14 @@
-use klappe_model::{
-    Arrival, Background, Dash, Departure, DrawingShape, FigureColor, FigureTrack, Fill, FloorPlan,
-    Mark, Point, Project, SetPlan,
-};
+use klappe_model::{Background, Dash, FigureColor, Fill, FloorPlan, Point, Project, SetPlan};
 
 use crate::axis::axis_at;
 use crate::card::note_card;
-use crate::figure::{body_radius_m, group_dots, GROUP_DOT_RADIUS_M, GROUP_RADIUS_M};
 use crate::light::{lamps, light_items, Lamp};
-use crate::motion::{figure_at, figure_opacity_at, path, walked_ways};
 use crate::prop::set_at;
 
 mod cameras;
 mod detail;
+mod drawings;
+mod figures;
 mod handles;
 mod images;
 mod lengths;
@@ -21,6 +18,8 @@ mod role;
 use cameras::camera_items;
 pub(crate) use detail::cone;
 pub use detail::{Aids, Cones, Detail, Lengths};
+use drawings::{drawing_items, sketch_items};
+use figures::{figure_items, nose};
 pub use handles::{
     drawing_edge_places, drawing_handle_places, handles, image_grip_place, object_grip_place, Bend,
     LightGrip, ObjectGrip, OpeningEnd,
@@ -418,139 +417,6 @@ fn background_item(background: &Background, px: (u32, u32), items: &mut Vec<Item
     });
 }
 
-/// Drawings lie on the set but under everything that moves, so a figure stays pickable on
-/// an area.
-fn drawing_items(plan: &FloorPlan, items: &mut Vec<Item>) {
-    for drawing in &plan.drawings {
-        let role = Role::Drawing {
-            color: drawing.color,
-            dash: drawing.dash,
-            fill: drawing.fill,
-        };
-        let source = Some(Source::Drawing(drawing.id.clone()));
-        let at = |p: Point| drawing.placed(p);
-        let all = |points: Vec<Point>| points.into_iter().map(at).collect::<Vec<_>>();
-        let mut push = |role, shape| {
-            items.push(Item {
-                role,
-                shape,
-                label: None,
-                source: source.clone(),
-                opacity: FULL_OPACITY,
-            });
-        };
-
-        match &drawing.shape {
-            DrawingShape::Line { from, to } => push(role, line(at(*from), at(*to))),
-            DrawingShape::Arrow { from, to } => {
-                let (from, to) = (at(*from), at(*to));
-                push(role, line(from, to));
-                if let Some(head) = arrow_head(from, to) {
-                    push(Role::ArrowHead(drawing.color), head);
-                }
-            }
-            DrawingShape::Rect { from, to } => {
-                push(role, closed(all(rect_corners(*from, *to)), drawing.fill));
-            }
-            DrawingShape::Ellipse { from, to } => {
-                push(role, closed(all(ellipse_corners(*from, *to)), drawing.fill));
-            }
-            DrawingShape::Area { points } => push(role, closed(all(points.clone()), drawing.fill)),
-        }
-    }
-}
-
-/// The pen's strokes lie over everything and belong to no element, so a click goes through
-/// them: only the clear command takes them away.
-fn sketch_items(plan: &FloorPlan, items: &mut Vec<Item>) {
-    for sketch in &plan.sketches {
-        items.push(Item {
-            role: Role::Sketch,
-            shape: Shape::Polyline {
-                points: sketch.points.clone(),
-            },
-            label: None,
-            source: None,
-            opacity: FULL_OPACITY,
-        });
-    }
-}
-
-/// A hairline: the stroke width comes from the role.
-fn line(from: Point, to: Point) -> Shape {
-    Shape::Line {
-        from,
-        to,
-        width_m: 0.0,
-    }
-}
-
-/// A filled shape is a polygon, taken by a click anywhere inside. An outline is a path back
-/// to its first point, taken only on its stroke: a click inside it reaches what lies below.
-fn closed(mut points: Vec<Point>, fill: Fill) -> Shape {
-    if fill == Fill::Filled {
-        return Shape::Polygon { points };
-    }
-
-    if let Some(first) = points.first().copied() {
-        points.push(first);
-    }
-    Shape::Polyline { points }
-}
-
-/// The two wings and the tip at `to`; none for an arrow of no length. A short arrow gets a
-/// head of half its length, so the head never outgrows the shaft.
-fn arrow_head(from: Point, to: Point) -> Option<Shape> {
-    let length_m = from.distance_m(to);
-    if length_m == 0.0 {
-        return None;
-    }
-
-    let head_m = ARROW_HEAD_M.min(length_m / 2.0);
-    let back_deg = from.bearing_deg(to) + 180.0;
-    let wing = |deg: f64| {
-        let a = deg.to_radians();
-        Point::new(to.x_m + head_m * a.cos(), to.y_m + head_m * a.sin())
-    };
-
-    Some(Shape::Polygon {
-        points: vec![
-            wing(back_deg - ARROW_HEAD_HALF_DEG),
-            to,
-            wing(back_deg + ARROW_HEAD_HALF_DEG),
-        ],
-    })
-}
-
-/// Clockwise from the top left, whichever way the corners were dragged.
-fn rect_corners(a: Point, b: Point) -> Vec<Point> {
-    let (x0, x1) = (a.x_m.min(b.x_m), a.x_m.max(b.x_m));
-    let (y0, y1) = (a.y_m.min(b.y_m), a.y_m.max(b.y_m));
-
-    vec![
-        Point::new(x0, y0),
-        Point::new(x1, y0),
-        Point::new(x1, y1),
-        Point::new(x0, y1),
-    ]
-}
-
-/// The ellipse inscribed in the rectangle between `a` and `b`, from its rightmost point on.
-fn ellipse_corners(a: Point, b: Point) -> Vec<Point> {
-    let middle = a.lerp(b, 0.5);
-    let (rx_m, ry_m) = ((b.x_m - a.x_m).abs() / 2.0, (b.y_m - a.y_m).abs() / 2.0);
-
-    (0..ELLIPSE_CORNERS)
-        .map(|i| {
-            let turn = std::f64::consts::TAU * i as f64 / ELLIPSE_CORNERS as f64;
-            Point::new(
-                middle.x_m + rx_m * turn.cos(),
-                middle.y_m + ry_m * turn.sin(),
-            )
-        })
-        .collect()
-}
-
 /// Notes lie on top of everything, so a figure never hides one. The plan's labels of figures
 /// and marks (LH-118) are drawn as notes are.
 fn note_items(set: &SetPlan, plan: &FloorPlan, items: &mut Vec<Item>) {
@@ -590,179 +456,6 @@ fn axis_items(plan: &FloorPlan, t_s: f64, reach_m: f64, items: &mut Vec<Item>) {
         source: None,
         opacity: FULL_OPACITY,
     });
-}
-
-/// The way of a figure and its numbered marks.
-fn way_items(track: &FigureTrack, color: FigureColor, items: &mut Vec<Item>) {
-    // A way the figure does not walk (to a mark it appears at, or after it left) is not
-    // drawn: the path breaks there (LH-26).
-    let walked = walked_ways(track);
-    let marks: Vec<_> = track.marks.iter().zip(&walked).collect();
-    for way in marks.chunk_by(|_, (_, walked)| **walked) {
-        if way.len() < 2 {
-            continue;
-        }
-
-        items.push(Item {
-            role: Role::FigurePath(color),
-            shape: Shape::Polyline {
-                points: path(way.iter().map(|(m, _)| (m.at, m.via.as_slice(), m.curve))),
-            },
-            label: None,
-            source: Some(Source::Figure(track.character.clone())),
-            opacity: FULL_OPACITY,
-        });
-    }
-
-    // Numbered marks 1, 2, 3 …, with a chevron towards an appearing one and away from a
-    // leaving one.
-    for (index, mark) in track.marks.iter().enumerate() {
-        let source = Some(Source::Mark {
-            character: track.character.clone(),
-            index,
-        });
-        items.extend(sign_items(mark, color, &source));
-        items.push(Item {
-            role: Role::Mark(color),
-            shape: Shape::Circle {
-                center: mark.at,
-                radius_m: MARK_RADIUS_M,
-            },
-            label: Some((index + 1).to_string()),
-            source,
-            opacity: FULL_OPACITY,
-        });
-    }
-}
-
-fn figure_items(project: &Project, plan: &FloorPlan, t_s: f64, items: &mut Vec<Item>) {
-    for track in &plan.figures {
-        let Some(character) = project.character(&track.character) else {
-            continue;
-        };
-        let color = character.color;
-
-        way_items(track, color, items);
-
-        let Some(place) = figure_at(track, t_s) else {
-            continue;
-        };
-        let opacity = figure_opacity_at(track, t_s);
-        if opacity <= 0.0 {
-            continue;
-        }
-        let source = Some(Source::Figure(track.character.clone()));
-        let radius_m = body_radius_m(character);
-        items.push(Item {
-            role: Role::Figure(color),
-            shape: Shape::Polygon {
-                points: nose(place.at, place.facing_deg, radius_m),
-            },
-            label: None,
-            source: source.clone(),
-            opacity,
-        });
-        items.push(Item {
-            role: Role::Figure(color),
-            shape: Shape::Circle {
-                center: place.at,
-                radius_m,
-            },
-            label: Some(character.title()),
-            source: source.clone(),
-            opacity,
-        });
-
-        // Dots inside the body mark a group; a click on one still takes the whole group.
-        if character.group.is_none() {
-            continue;
-        }
-        let scale = radius_m / GROUP_RADIUS_M;
-        for center in group_dots(place.at, scale) {
-            items.push(Item {
-                role: Role::GroupDot,
-                shape: Shape::Circle {
-                    center,
-                    radius_m: GROUP_DOT_RADIUS_M * scale,
-                },
-                label: None,
-                source: source.clone(),
-                opacity,
-            });
-        }
-    }
-}
-
-/// The chevrons of a mark (LH-26): one behind the ring pointing at it where the figure
-/// appears, one in front pointing away from it where it leaves, along the mark's facing.
-fn sign_items(mark: &Mark, color: FigureColor, source: &Option<Source>) -> Vec<Item> {
-    let mut signs = Vec::new();
-    let heading = mark.facing_deg.to_radians();
-    let at = |reach_m: f64| {
-        Point::new(
-            mark.at.x_m + reach_m * heading.cos(),
-            mark.at.y_m + reach_m * heading.sin(),
-        )
-    };
-    let tips = [
-        (
-            mark.arrival == Arrival::Appear,
-            -(MARK_RADIUS_M + SIGN_GAP_M),
-        ),
-        (
-            mark.departure == Departure::Leave,
-            MARK_RADIUS_M + SIGN_GAP_M + SIGN_ARM_M,
-        ),
-    ];
-
-    for (shown, reach_m) in tips {
-        if !shown {
-            continue;
-        }
-
-        signs.push(Item {
-            role: Role::Mark(color),
-            shape: Shape::Polyline {
-                points: chevron(at(reach_m), mark.facing_deg),
-            },
-            label: None,
-            source: source.clone(),
-            opacity: FULL_OPACITY,
-        });
-    }
-
-    signs
-}
-
-/// A `>` pointing where `facing_deg` says, its tip at `tip`.
-fn chevron(tip: Point, facing_deg: f64) -> Vec<Point> {
-    let arm = |deg: f64| {
-        let a = deg.to_radians();
-        Point::new(
-            tip.x_m - SIGN_ARM_M * a.cos(),
-            tip.y_m - SIGN_ARM_M * a.sin(),
-        )
-    };
-
-    vec![
-        arm(facing_deg - CHEVRON_DEG),
-        tip,
-        arm(facing_deg + CHEVRON_DEG),
-    ]
-}
-
-/// A wedge in front of a body of `radius_m`, pointing where it faces.
-fn nose(at: Point, facing_deg: f64, radius_m: f64) -> Vec<Point> {
-    let point = |deg: f64, r: f64| {
-        let a = deg.to_radians();
-        Point::new(at.x_m + r * a.cos(), at.y_m + r * a.sin())
-    };
-
-    vec![
-        point(facing_deg - NOSE_HALF_DEG, radius_m),
-        point(facing_deg, radius_m + NOSE_M),
-        point(facing_deg + NOSE_HALF_DEG, radius_m),
-    ]
 }
 
 #[cfg(test)]

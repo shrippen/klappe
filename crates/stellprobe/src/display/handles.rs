@@ -5,8 +5,9 @@ use klappe_model::{
     SetObject, SetPlan,
 };
 
+use super::drawings::rect_corners;
 use super::objects::object_corners;
-use super::{rect_corners, Item, Role, Shape, Source};
+use super::{Item, Role, Shape, Source};
 use crate::card::note_card;
 use crate::light::light_grip_place;
 use crate::motion::{bend_grips, walked_ways};

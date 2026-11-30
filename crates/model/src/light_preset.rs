@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::plan::LightKind;
+use crate::light::LightKind;
 
 /// Widest beam is the full circle.
 pub const MAX_BEAM_DEG: f64 = 360.0;

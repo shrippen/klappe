@@ -110,7 +110,7 @@ impl qobject::Controller {
 
         // The start page stays, and no live page reads anything of the old project.
         self.as_mut().rust_mut().get_mut().shown = String::new();
-        self.as_mut().rust_mut().get_mut().preview = Preview::Hidden;
+        self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
         self.as_mut().set_loaded(false);
         self.as_mut().set_status(QString::default());
         self.as_mut().set_example_aside(QString::default());

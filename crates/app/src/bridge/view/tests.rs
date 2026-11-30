@@ -1,6 +1,7 @@
 //! Tests of what the controller shows.
 
 use super::*;
+use crate::bridge::state::ToolState;
 use crate::bridge::tests::example;
 use crate::catalog::Language;
 use klappe_services::{Lock, TrackKind, Visibility};
@@ -246,10 +247,10 @@ fn the_measurement_caption_has_length_and_angle() {
     };
     let (a, b) = (Point::new(0.0, 0.0), Point::new(3.0, 3.0));
 
-    c.measure = MeasureStep::Start(a);
+    c.tools.measure = MeasureStep::Start(a);
     assert_eq!(c.measure_view().unwrap().caption, "");
 
-    c.measure = MeasureStep::Held(a, b);
+    c.tools.measure = MeasureStep::Held(a, b);
     assert_eq!(c.measure_view().unwrap().caption, "4,24 m · 45°");
 }
 
@@ -258,20 +259,23 @@ fn the_measurement_caption_has_length_and_angle() {
 #[test]
 fn drafts_go_with_the_plan() {
     let mut c = ControllerRust {
-        area: AreaDraft::default().click(Point::new(1.0, 1.0)),
-        scale: ScaleStep::Idle.click(Point::new(2.0, 2.0)),
-        measure: MeasureStep::Idle.click(Point::new(4.0, 4.0)),
-        note: NoteDraft::New(Point::new(3.0, 3.0)),
+        tools: ToolState {
+            area: AreaDraft::default().click(Point::new(1.0, 1.0)),
+            scale: ScaleStep::Idle.click(Point::new(2.0, 2.0)),
+            measure: MeasureStep::Idle.click(Point::new(4.0, 4.0)),
+            note: NoteDraft::New(Point::new(3.0, 3.0)),
+            ..ToolState::default()
+        },
         selected: Selection::of(Some(Source::Wall(0))),
         ..ControllerRust::default()
     };
 
     c.drop_drafts();
 
-    assert_eq!(c.measure, MeasureStep::Idle);
-    assert!(c.area.is_empty());
-    assert_eq!(c.scale, ScaleStep::Idle);
-    assert_eq!(c.note, NoteDraft::Idle);
+    assert_eq!(c.tools.measure, MeasureStep::Idle);
+    assert!(c.tools.area.is_empty());
+    assert_eq!(c.tools.scale, ScaleStep::Idle);
+    assert_eq!(c.tools.note, NoteDraft::Idle);
     assert!(c.selected.is_empty());
 }
 
@@ -327,12 +331,12 @@ fn the_first_refresh_keeps_its_draft() {
         ..ControllerRust::default()
     };
     c.fill();
-    c.area = AreaDraft::default().click(Point::new(1.0, 1.0));
+    c.tools.area = AreaDraft::default().click(Point::new(1.0, 1.0));
 
     let shown = shown_view(c.session.as_ref().unwrap());
     c.follow_view(shown);
 
-    assert!(!c.area.is_empty());
+    assert!(!c.tools.area.is_empty());
 }
 
 /// LH-04: choosing, adding or copying a plan changes the plan on screen; a draft made on
@@ -344,16 +348,19 @@ fn drafts_go_when_another_plan_is_shown() {
     let mut session = Session::open(&dir).unwrap();
     let mut c = ControllerRust {
         shown: shown_view(&session),
-        area: AreaDraft::default().click(Point::new(1.0, 1.0)),
+        tools: ToolState {
+            area: AreaDraft::default().click(Point::new(1.0, 1.0)),
+            ..ToolState::default()
+        },
         ..ControllerRust::default()
     };
     c.follow_view(shown_view(&session));
-    assert!(!c.area.is_empty());
+    assert!(!c.tools.area.is_empty());
 
     session.copy_plan("Stand 1").unwrap();
     c.follow_view(shown_view(&session));
 
-    assert!(c.area.is_empty());
+    assert!(c.tools.area.is_empty());
     assert_eq!(c.shown, "m4djbtj6/stand-1");
 }
 
@@ -364,15 +371,18 @@ fn drafts_go_when_another_plan_is_shown() {
 fn drafts_go_when_the_view_changes() {
     let mut c = ControllerRust {
         shown: "m4djbtj6/a".into(),
-        area: AreaDraft::default().click(Point::new(1.0, 1.0)),
+        tools: ToolState {
+            area: AreaDraft::default().click(Point::new(1.0, 1.0)),
+            ..ToolState::default()
+        },
         ..ControllerRust::default()
     };
 
     c.follow_view("m4djbtj6/a".into());
-    assert!(!c.area.is_empty());
+    assert!(!c.tools.area.is_empty());
 
     c.follow_view("szene-013/a".into());
-    assert!(c.area.is_empty());
+    assert!(c.tools.area.is_empty());
     assert_eq!(c.shown, "szene-013/a");
 }
 
