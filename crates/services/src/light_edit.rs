@@ -7,7 +7,7 @@ use crate::error::ServiceError;
 use crate::field::Field;
 
 /// What a lamp's card can change.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum LightChange {
     /// Only the kind; beam and power stay. A kind with a fixed colour brings it; bounce and
     /// flag have no power.

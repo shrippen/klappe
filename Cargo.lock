@@ -1000,6 +1000,7 @@ version = "0.0.1"
 dependencies = [
  "klappe-model",
  "klappe-raster",
+ "serde",
 ]
 
 [[package]]

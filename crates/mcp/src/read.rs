@@ -1,6 +1,6 @@
 //! The tools that read the project; none of them changes it or what the window shows.
 
-use klappe_services::Session;
+use klappe_services::{FloorPlan, Session};
 use serde_json::{json, Value};
 
 use crate::tools::Outcome;
@@ -50,6 +50,13 @@ pub(crate) fn script(s: &Session, _: &Value) -> Outcome {
 }
 
 pub(crate) fn plan(s: &Session, args: &Value) -> Outcome {
+    let plan = plan_of(s, args)?;
+
+    serde_json::to_string_pretty(plan).map_err(|e| e.to_string())
+}
+
+/// The plan the arguments `scene` and `plan` name.
+pub(crate) fn plan_of<'a>(s: &'a Session, args: &Value) -> Result<&'a FloorPlan, String> {
     let scene_id = arg(args, "scene")?;
     let plan_id = arg(args, "plan")?;
     let scene = s
@@ -58,13 +65,12 @@ pub(crate) fn plan(s: &Session, args: &Value) -> Outcome {
         .iter()
         .find(|scene| scene.id == scene_id)
         .ok_or_else(|| format!("No scene `{scene_id}`."))?;
-    let plan = scene
+
+    scene
         .plans
         .iter()
         .find(|plan| plan.id == plan_id)
-        .ok_or_else(|| format!("No plan `{plan_id}` in scene `{scene_id}`."))?;
-
-    serde_json::to_string_pretty(plan).map_err(|e| e.to_string())
+        .ok_or_else(|| format!("No plan `{plan_id}` in scene `{scene_id}`."))
 }
 
 pub(crate) fn location(s: &Session, args: &Value) -> Outcome {
@@ -80,7 +86,7 @@ pub(crate) fn location(s: &Session, args: &Value) -> Outcome {
 }
 
 /// The string argument `name`.
-fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, String> {
+pub(crate) fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, String> {
     args[name]
         .as_str()
         .ok_or_else(|| format!("Missing argument `{name}`."))

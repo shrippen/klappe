@@ -10,6 +10,7 @@
 use super::qobject;
 use core::pin::Pin;
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
+use klappe_services::Session;
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
@@ -43,6 +44,23 @@ impl qobject::Controller {
     }
 }
 
+impl qobject::Controller {
+    /// Answers one call on the session. What an edit changed, or a scene or plan it showed, is
+    /// pushed to the window the way an edit from the window is.
+    fn answer_call(mut self: Pin<&mut Self>, call: &str) -> String {
+        let edits = |this: &Self| this.rust().session.as_ref().map(Session::edits);
+        let before = edits(&self);
+        let answer = klappe_mcp::answer(self.as_mut().session(), call);
+
+        if edits(&self) != before {
+            self.as_mut().changed();
+            self.refresh();
+        }
+
+        answer
+    }
+}
+
 /// Listens at `path`. While another window serves there, tries again until that one is gone
 /// or this one is; `None` when this window is gone or the folder refuses.
 fn wait_for_socket(path: &Path, qt: &CxxQtThread<qobject::Controller>) -> Option<UnixListener> {
@@ -67,8 +85,7 @@ fn serve(stream: UnixStream, qt: CxxQtThread<qobject::Controller>) {
     for call in BufReader::new(&stream).lines().map_while(Result::ok) {
         let (send, take) = mpsc::channel();
         let asked = qt.queue(move |this| {
-            let answer = klappe_mcp::answer(this.rust().session.as_ref(), &call);
-            let _ = send.send(answer);
+            let _ = send.send(this.answer_call(&call));
         });
         let Ok(answer) = asked.map_err(drop).and_then(|()| take.recv().map_err(drop)) else {
             return;

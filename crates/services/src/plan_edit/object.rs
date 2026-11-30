@@ -11,7 +11,7 @@ use crate::field::Field;
 use crate::library;
 
 /// What `PlanEdit::SetObject` does to the element `source` names.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum ObjectChange {
     /// Makes the object an object of library entry `kind` (LH-114); place, turn, layer and
     /// base stay. Size, height and name follow the new entry unless the user changed them (they
