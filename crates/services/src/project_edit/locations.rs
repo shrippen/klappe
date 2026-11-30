@@ -1,7 +1,7 @@
 //! Edits of the project's shooting locations: add, change, remove.
 
 use klappe_model::{
-    is_object_height_m, normalize_deg, Location, Project, SetPlan, Site, MAX_SET_M,
+    is_object_height_m, normalize_deg, Location, Project, SetPlan, Site, Venue, MAX_SET_M,
 };
 
 use crate::error::ServiceError;
@@ -14,13 +14,14 @@ const LOCATION_ID_FALLBACK: &str = "drehort";
 pub(super) fn add_location(
     project: &mut Project,
     name: &str,
+    venue: Venue,
     (width_m, depth_m): (f64, f64),
     wall_height_m: f64,
     site: Option<Site>,
 ) -> Result<(), ServiceError> {
     let name = name_of(name)?;
     check_size(width_m, depth_m)?;
-    check_room_height(wall_height_m)?;
+    let wall_height_m = room_height(venue, wall_height_m, SetPlan::default().wall_height_m)?;
     let site = check_site(site)?;
 
     let base = slug(&name, LOCATION_ID_FALLBACK);
@@ -30,6 +31,7 @@ pub(super) fn add_location(
         name,
         site,
         set: SetPlan {
+            venue,
             width_m,
             depth_m,
             wall_height_m,
@@ -42,24 +44,26 @@ pub(super) fn add_location(
 
 pub(super) fn edit_location(
     project: &mut Project,
-    id: &str,
-    name: &str,
+    (id, name): (&str, &str),
+    venue: Venue,
     (width_m, depth_m): (f64, f64),
     wall_height_m: f64,
     site: Option<Site>,
 ) -> Result<(), ServiceError> {
     let name = name_of(name)?;
     check_size(width_m, depth_m)?;
-    check_room_height(wall_height_m)?;
+    let kept_m = project.location(id).map_or(0.0, |l| l.set.wall_height_m);
+    let wall_height_m = room_height(venue, wall_height_m, kept_m)?;
     let site = check_site(site)?;
 
     let Some(location) = project.locations.iter_mut().find(|l| l.id == id) else {
         return Err(ServiceError::NoLocation(id.to_owned()));
     };
     location.name = name;
+    location.set.wall_height_m = wall_height_m;
+    location.set.venue = venue;
     location.set.width_m = width_m;
     location.set.depth_m = depth_m;
-    location.set.wall_height_m = wall_height_m;
     location.site = site;
     Ok(())
 }
@@ -94,6 +98,17 @@ pub(super) fn check_size(width_m: f64, depth_m: f64) -> Result<(), ServiceError>
         }
     }
     Ok(())
+}
+
+/// The room height a location ends up with: `given` for a room, after the check; `kept` outdoors,
+/// where the height is not used (D-58) and `given` is neither checked nor stored.
+fn room_height(venue: Venue, given: f64, kept: f64) -> Result<f64, ServiceError> {
+    if venue == Venue::Outdoor {
+        return Ok(kept);
+    }
+    check_room_height(given)?;
+
+    Ok(given)
 }
 
 /// The room height: a number, not under the least height, not absurd.

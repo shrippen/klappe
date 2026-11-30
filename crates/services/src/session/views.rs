@@ -134,6 +134,7 @@ impl Session {
         let locations = project.locations.iter().map(|l| LocationRow {
             id: l.id.clone(),
             name: l.name.clone(),
+            venue: l.set.venue,
             width_m: l.set.width_m,
             depth_m: l.set.depth_m,
             wall_height_m: l.set.wall_height_m,

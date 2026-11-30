@@ -736,14 +736,9 @@ mod tests {
             .unwrap_or_default();
         let _ = std::fs::remove_dir_all(&dir);
         let mut session = Session::create(&dir, "Film", Language::German).unwrap();
+        let venue = klappe_services::Venue::Indoor;
         session
-            .edit_project(ProjectEdit::AddLocation {
-                name: "Halle".to_owned(),
-                width_m: 8.0,
-                depth_m: 5.0,
-                wall_height_m: 2.6,
-                site: None,
-            })
+            .add_location("Halle", venue, (8.0, 5.0), 2.6, None)
             .unwrap();
         session
             .edit_project(ProjectEdit::AddScene {

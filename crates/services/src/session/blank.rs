@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use klappe_model::SetPlan;
+use klappe_model::{SetPlan, Venue};
 
 use super::{OnOutside, Session};
 use crate::catalog::Language;
@@ -29,6 +29,7 @@ impl Session {
         // A scene needs a location: one room of a plain size, which the user may change.
         session.edit_project(ProjectEdit::AddLocation {
             name: language.text("start.blankSet"),
+            venue: Venue::Indoor,
             width_m: BLANK_SET_WIDTH_M,
             depth_m: BLANK_SET_DEPTH_M,
             wall_height_m: SetPlan::default().wall_height_m,

@@ -64,8 +64,8 @@ TestCase {
         function addScene(n, h, l) { return call("addScene", [n, h, l]) }
         function editScene(id, n, h, l, sun) { return call("editScene", [id, n, h, l, sun]) }
         function removeScene(id) { return call("removeScene", [id]) }
-        function addLocation(n, w, d, h, site) { return call("addLocation", [n, w, d, h, site]) }
-        function editLocation(id, n, w, d, h, site) { return call("editLocation", [id, n, w, d, h, site]) }
+        function addLocation(n, v, w, d, h, site) { return call("addLocation", [n, v, w, d, h, site]) }
+        function editLocation(id, n, v, w, d, h, site) { return call("editLocation", [id, n, v, w, d, h, site]) }
         function removeLocation(id) { return call("removeLocation", [id]) }
         function removeLocationAsk(id) { return "Drehort Burghof löschen? 1 Szene verliert ihren Drehort. Rückgängig mit Strg+Z." }
         function addCharacter(n, s, c, g, z) { return call("addCharacter", [n, s, c, g, z]) }
@@ -299,7 +299,7 @@ TestCase {
         findChild(form, "roomHeightField").text = "3"
         press(form, "apply")
 
-        compare(fake.calls, [["addLocation", "Keller", "6,5", "8", "3", '["","",""]']])
+        compare(fake.calls, [["addLocation", "Keller", "indoor", "6,5", "8", "3", '["","",""]']])
     }
 
     function test_a_location_edit_starts_with_its_values() {
@@ -314,7 +314,26 @@ TestCase {
         compare(findChild(form, "depthField").text, "20,5")
         compare(findChild(form, "roomHeightField").text, "3,2")
         press(form, "apply")
-        compare(fake.calls, [["editLocation", "hof", "Burghof", "30", "20,5", "3,2", '["","",""]']])
+        compare(fake.calls, [["editLocation", "hof", "Burghof", "indoor", "30", "20,5", "3,2", '["","",""]']])
+    }
+
+    // D-58: a location outdoors has no room height; the form hides the field and sends the venue.
+    function test_an_outdoor_location_has_no_room_height_field() {
+        const pd = make()
+        opened(pd)
+        showTab(pd, 2)
+
+        const form = select(pd, "locationList", "locationForm", "hof")
+        const field = findChild(form, "roomHeightField")
+        const venue = findChild(form, "venueBox")
+
+        compare(venue.currentIndex, 0)
+        verify(field.visible)
+        venue.currentIndex = 1
+        verify(!field.visible)
+        press(form, "apply")
+
+        compare(fake.calls, [["editLocation", "hof", "Burghof", "outdoor", "30", "20,5", "3,2", '["","",""]']])
     }
 
     // LH-52: the place of a location and its north are text; blank is no place.
@@ -335,7 +354,7 @@ TestCase {
 
         findChild(form, "northField").text = "-30"
         press(form, "apply")
-        compare(fake.calls, [["editLocation", "hof", "Burghof", "30", "20,5", "3,2", '["52,52","13,405","-30"]']])
+        compare(fake.calls, [["editLocation", "hof", "Burghof", "indoor", "30", "20,5", "3,2", '["52,52","13,405","-30"]']])
 
         const other = select(pd, "locationList", "locationForm", "saengersaal")
         compare(findChild(other, "latitudeField").text, "")
@@ -356,7 +375,7 @@ TestCase {
         const form = select(pd, "locationList", "locationForm", "hof")
         findChild(form, "nameField").text = "Burghof 2"
         press(form, "apply")
-        compare(fake.calls, [["editLocation", "hof", "Burghof 2", "30", "20,5", "3,2", '["52,520008","12,34","33,25"]']])
+        compare(fake.calls, [["editLocation", "hof", "Burghof 2", "indoor", "30", "20,5", "3,2", '["52,520008","12,34","33,25"]']])
     }
 
     // LH-52: date, time and offset of a scene are sent as typed.

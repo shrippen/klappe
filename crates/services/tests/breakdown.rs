@@ -582,7 +582,15 @@ fn a_refused_element_returns_no_id() {
 fn adding_a_location_returns_its_id() {
     let mut s = open("add-loc-id");
 
-    let id = s.add_location("Halle", (8.0, 5.5), 2.6, None).unwrap();
+    let id = s
+        .add_location(
+            "Halle",
+            klappe_services::Venue::Indoor,
+            (8.0, 5.5),
+            2.6,
+            None,
+        )
+        .unwrap();
 
     let found = s.project().locations.iter().find(|l| l.id == id).unwrap();
     assert_eq!(found.name, "Halle");

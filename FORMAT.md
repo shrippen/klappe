@@ -300,6 +300,11 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Brüstung unter dem Sturz; sonst wird der Drehort beim Öffnen abgelehnt.
   Formatversion 1 lädt unverändert (Raumhöhe 2,6, die feste Wandhöhe von früher) und wird als
   2 gespeichert; eine Fassung für Version 1 lehnt das Projekt danach ab.
+- **Drehort draußen (D-58):** `[set]` hat optional `venue`, `"outdoor"` für einen Drehort im
+  Freien; fehlt der Schlüssel, ist der Drehort ein Raum (`"indoor"`, wird nicht geschrieben), ältere
+  Projekte laden unverändert. Draußen gilt `wall_height_m` nicht: eine Wand ohne eigene
+  `height_m` ist 2 m hoch (Gartenmauer, Zaun). `wall_height_m` bleibt gespeichert und gilt wieder,
+  wenn der Drehort zum Raum wird. Keine neue Formatversion.
 - **Freie Form (LH-92):** ein Objekt mit `shape` `polygon`: ein Umriss aus Punkten statt Rechteck
   oder Ellipse. Im Drehort steht es als Tabelle `[set.objects.shape.polygon]` mit der Liste
   `[[set.objects.shape.polygon.points]]`, je Punkt `x_m` und `y_m`. Die Punkte liegen in Metern

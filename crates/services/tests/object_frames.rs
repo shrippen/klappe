@@ -157,6 +157,7 @@ fn changing_the_location_of_a_scene_keeps_its_object_ways() {
     .unwrap();
     s.edit_project(ProjectEdit::AddLocation {
         name: "Halle".into(),
+        venue: klappe_services::Venue::Indoor,
         width_m: 8.0,
         depth_m: 5.5,
         wall_height_m: 2.6,

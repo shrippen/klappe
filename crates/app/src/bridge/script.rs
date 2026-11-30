@@ -7,7 +7,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
     read_site, read_sun_time, Field, FigureColor, NameEdit, ProjectEdit, ServiceError, Site,
-    SunTime,
+    SunTime, Venue,
 };
 
 impl qobject::Controller {
@@ -50,22 +50,30 @@ impl qobject::Controller {
     pub(super) fn add_location(
         mut self: Pin<&mut Self>,
         name: &QString,
+        venue: &QString,
         width: &QString,
         depth: &QString,
         height: &QString,
         site: &QString,
     ) -> QString {
-        let input = sizes(width, depth, height).and_then(|(width_m, depth_m, wall_height_m)| {
-            Ok((width_m, depth_m, wall_height_m, site_of(site)?))
-        });
+        let input = sizes(width, depth, height, venue_of(venue)).and_then(
+            |(width_m, depth_m, wall_height_m)| {
+                Ok((width_m, depth_m, wall_height_m, site_of(site)?))
+            },
+        );
         let (width_m, depth_m, wall_height_m, site) = match input {
             Ok(input) => input,
             Err(e) => return self.made(Some(Err(e))),
         };
-        let result = self
-            .as_mut()
-            .session()
-            .map(|s| s.add_location(&name.to_string(), (width_m, depth_m), wall_height_m, site));
+        let result = self.as_mut().session().map(|s| {
+            s.add_location(
+                &name.to_string(),
+                venue_of(venue),
+                (width_m, depth_m),
+                wall_height_m,
+                site,
+            )
+        });
 
         self.made(result)
     }
@@ -74,26 +82,43 @@ impl qobject::Controller {
         self: Pin<&mut Self>,
         id: &QString,
         name: &QString,
+        venue: &QString,
         width: &QString,
         depth: &QString,
         height: &QString,
         site: &QString,
     ) -> bool {
-        let edit = sizes(width, depth, height).and_then(|(width_m, depth_m, wall_height_m)| {
-            Ok(ProjectEdit::EditLocation {
-                id: id.to_string(),
-                name: name.to_string(),
-                width_m,
-                depth_m,
-                wall_height_m,
-                site: site_of(site)?,
-            })
-        });
+        let edit = sizes(width, depth, height, venue_of(venue)).and_then(
+            |(width_m, depth_m, wall_height_m)| {
+                Ok(ProjectEdit::EditLocation {
+                    id: id.to_string(),
+                    name: name.to_string(),
+                    venue: venue_of(venue),
+                    width_m,
+                    depth_m,
+                    wall_height_m,
+                    site: site_of(site)?,
+                })
+            },
+        );
         self.commit_project(edit)
     }
 
     pub(super) fn remove_location(self: Pin<&mut Self>, id: &QString) -> bool {
         self.commit_project(Ok(ProjectEdit::RemoveLocation { id: id.to_string() }))
+    }
+
+    pub(super) fn new_venue(&self, place: &QString) -> QString {
+        let venue = self
+            .rust()
+            .session
+            .as_ref()
+            .map_or(Venue::Indoor, |s| s.new_venue(&place.to_string()));
+
+        QString::from(match venue {
+            Venue::Indoor => "indoor",
+            Venue::Outdoor => "outdoor",
+        })
     }
 
     pub(super) fn remove_location_ask(&self, id: &QString) -> QString {
@@ -180,13 +205,22 @@ impl qobject::Controller {
     }
 }
 
-/// Width, depth and room height typed in the location form.
+/// What the room height reads as outdoors, where the form hides it and the session ignores it.
+const UNUSED_HEIGHT: &str = "0";
+
+/// Width, depth and room height typed in the location form; outdoors the height is not read.
 fn sizes(
     width: &QString,
     depth: &QString,
     height: &QString,
+    venue: Venue,
 ) -> Result<(f64, f64, f64), ServiceError> {
-    manage::sizes(&width.to_string(), &depth.to_string(), &height.to_string())
+    let height = match venue {
+        Venue::Indoor => height.to_string(),
+        Venue::Outdoor => UNUSED_HEIGHT.to_owned(),
+    };
+
+    manage::sizes(&width.to_string(), &depth.to_string(), &height)
 }
 
 /// The three texts of a field group (LH-52): a JSON array of strings, as the form sends it.
@@ -203,6 +237,14 @@ pub(super) fn aliases_of(json: &QString) -> Result<Vec<String>, ServiceError> {
         field: Field::Alias,
         value: json.to_string(),
     })
+}
+
+/// The venue the form sends: `outdoor`, else a room.
+fn venue_of(venue: &QString) -> Venue {
+    match venue.to_string().as_str() {
+        "outdoor" => Venue::Outdoor,
+        _ => Venue::Indoor,
+    }
 }
 
 /// Latitude, longitude and north typed in the location form.

@@ -129,6 +129,7 @@ fn a_narrow_set_closes_the_row_up() {
     .unwrap();
     s.edit_project(ProjectEdit::AddLocation {
         name: "Flur".into(),
+        venue: klappe_services::Venue::Indoor,
         width_m: 2.6,
         depth_m: 5.0,
         wall_height_m: 2.6,
