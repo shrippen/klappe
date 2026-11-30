@@ -1,90 +1,117 @@
-# Code-Audit Klappe, 29.11.2026, Stand b9eca92a
+# Code-Audit Klappe, 30.11.2026, Stand da72481e
 
 ## Urteil
-Das Repo ist wartbar: Die Schichten halten, und alle zehn Funde des 20. Audits sind behoben, Fund 8 bis auf zwei Dateien an der Grenze. Seitdem sind rund 14 000 Zeilen dazugekommen, vor allem der neue Aufbau des Plans (D-44 bis D-54), die Zeitleiste und Karte der Auswahl und die Ansicht des Drehbuchs für den Editor (D-36). Dabei kehrt das bekannte Muster zurück: Neue Teile bauen Regeln nach, die es an anderer Stelle schon gibt (Funde 2, 3, 4, 9). Fund 1 hängt direkt an den nächsten Schritten von D-36 und sollte vor ihnen behoben werden.
+Das Repo ist wartbar: Die Schichten halten, die Abhängigkeiten stimmen mit `ARCHITECTURE.md` überein, und von den zehn Funden des 21. Audits sind acht ganz behoben, zwei zum Teil. In den 30 PRs seitdem (Projektdialog, Drehorte im Freien, VFX-Liste, Kamerablick, Drohne) ist ein Muster zurückgekehrt: Eine Regel wird an der Stelle neu geschrieben, an der sie gebraucht wird, statt die vorhandene zu rufen. So prüfen vier Stellen auf eigene Art, ob zwei Szenennummern gleich sind (Fund 1, die Kommandozeile weicht schon ab), drei Wege, was eine Kameramarke darf (Fund 3), und drei Bausteine, ob ein Schuss VFX verlangt (Fund 4). Dazu stehen so viele Dateien knapp unter der Längengrenze, dass der nächste PR an der Planfläche, am Drehbuch oder an der Karte der Auswahl an der CI scheitern kann (Fund 2).
 
 ## Kennzahlen
 | | letztes Audit | jetzt |
 |---|---|---|
-| Quelldateien | 808 (Kern 478 Rust-Dateien, Fenster 330, davon 144 Tests) | 880 (Kern 513 Rust-Dateien, Fenster 367 mit JS- und C++-Dateien, davon 163 Tests; gezählt wie beim letzten Audit) |
-| Einträge in der Bestandsliste | 22 | 23 (neu: `services/src/error_text.rs` `error_text`, die flache, vollständige Liste aus Fund 2 des letzten Audits) |
-| größte Datei (Zeilen) | 883 (`export/src/jpeg.rs`) | 883, dieselbe Datei |
-| längste Funktion (Zeilen) | 125 (Testhilfe), im Programmcode 119 (`plan_edit.rs` `apply`) | unverändert |
-
-Begriffe: Die „Sitzung“ ist der Teil, der das offene Projekt hält und alle Regeln kennt. Die „Brücke“ gibt dem Fenster ihre Daten und nimmt seine Befehle entgegen. Eine „Seite“ ist eine Datei des Fensters. Die „Quelle“ ist der Drehbuchtext, wie er gespeichert wird (mit Zeichen wie `*` für kursiv); der „gezeigte Text“ ist das, was der Editor nach D-36 davon zeigt. Die „Bestandsliste“ führt die Stellen, die die Größengrenzen der Strukturprüfung (Datei 800 Zeilen, Funktion 80 Zeilen) bewusst überschreiten. Die „CI“ ist die automatische Prüfung jedes PR. Der „Compiler“ übersetzt den Code und meldet dabei, was nicht zusammenpasst; ein „Typ“ ist die Art eines Werts, die er prüft. „Bytes“, „Zeichen“ und die Zählweise des Fensters sind drei Arten, Stellen in einem Text zu zählen, die bei Umlauten und Sonderzeichen verschieden ausfallen. „Zufallstests“ probieren viele erzeugte Eingaben durch. „Decoder“ lesen Bilddateien, „Packer“ schreiben sie.
+| Quelldateien | 880 (davon 381 Tests) | 929 (davon 409 Tests) |
+| Einträge in der Bestandsliste | 23 | 22 |
+| größte Datei (Zeilen) | 883 (`export/src/jpeg.rs`) | 847 (`store/tests/store.rs`, in der Bestandsliste); im Programmcode 795 (`model/src/plan.rs`); `app/src/bridge.rs` ist ausgenommen und hat 1822 |
+| längste Funktion (Zeilen) | 125 (Testhilfe `plan` in `store/tests/store.rs`), im Programmcode 119 (`plan_edit.rs` `apply`) | unverändert |
 
 ## Funde
 
-### 1. Eine Stelle im Drehbuchtext wird auf drei Arten gezählt, und ein Typ meint mal den gezeigten Text, mal die Quelle
-Die Ansicht des Editors gibt Stellen in Bytes an, ihre Hervorhebungen zählt sie in Zeichen, und zurück nimmt sie Stellen in der Zählweise des Fensters, bei der manche Zeichen doppelt zählen. Hin rechnet die Brücke um, zurück das Drehbuchmodul. Dazu steht derselbe Typ „Stelle“ mal für eine Stelle im gezeigten Text (so liest ihn die Eingabe beim Tippen), mal für eine in der Quelle (Hervorheben, Ersetzen). Heute fällt das kaum auf, weil der Editor nur die Zeichen der Hervorhebung ausblendet.
-Was es kostet: Die nächsten Schritte von D-36 blenden Szenennummer, erzwingende Zeichen und Notizen aus; dann liegen gezeigter Text und Quelle weiter auseinander. Gibt ein Aufruf die falsche Art Stelle weiter, merken das weder der Compiler noch ein Test ohne Hervorhebung. Vorschlag: zwei Typen, „Stelle im gezeigten Text“ und „Stelle in der Quelle“, in einer Zählweise; in die Zählweise des Fensters wird nur noch an einer Stelle in der Brücke umgerechnet. Aufwand klein bis mittel, Risiko gering (Tests und Zufallstests vorhanden). Beleg: `crates/script/src/change.rs:22`, `:102`, `:124`, `:203`, `crates/script/src/emphasis.rs:98`, `:180`, `:229`, `crates/script/src/shown.rs:93`, `crates/services/src/lib.rs:135`, `crates/app/src/bridge/drehbuch/shown.rs:47`, `:75`, `:190`, `:231`.
+### 1. Ob zwei Szenennummern gleich sind, prüfen vier Stellen auf eigene Art, und die Kommandozeile weicht schon ab
+Das Drehbuchmodul hat die Regel: Groß- und Kleinschreibung zählen nicht, „12a“ ist „12A“ (#412). Die Sitzung schreibt sie an zwei Stellen selbst nach und gibt sie den Oberflächen nicht weiter. Die Kommandozeile vergleicht deshalb Buchstabe für Buchstabe: `export --scene 12a` findet die Szene „12A“ nicht.
+Was es kostet: Ändert sich, was als gleiche Nummer gilt (Leerzeichen, A-Nummern), sind drei Stellen in zwei Bausteinen nachzuziehen, und kein Test bemerkt die vergessene.
+Vorschlag: Die Sitzung bietet „Szene mit dieser Nummer“ an; alle Stellen rufen die Regel des Drehbuchmoduls.
+Aufwand klein. Risiko gering (Tests `services/tests/scene_case.rs`, `cli/tests/export.rs`; einer für eine Nummer in Kleinbuchstaben auf der Kommandozeile fehlt).
+Beleg: `crates/script/src/numbering.rs:14`, `crates/services/src/session/scene.rs:327`, `crates/services/src/project_edit.rs:468`, `crates/cli/src/main.rs:423`, `crates/services/src/lib.rs:129`.
 
-### 2. Was Hervorhebung ist und wie sie geschrieben wird, regeln acht Stellen je für sich
-Ein Zeichen trägt fünf Merkmale: fett, kursiv, unterstrichen und zwei, die keine Hervorhebung sind (in einer Notiz, auskommentiert). Wo nur die Hervorhebung zählt, nehmen sechs Stellen im Drehbuchmodul die beiden anderen je auf eigene Art heraus. Dazu schreibt der Editor beim Kopieren und in der Quelltext-Ansicht die Zeichen `**`, `*`, `_` selbst, mit eigener Reihenfolge und ohne die Ausnahmen, die das Drehbuchmodul kennt.
-Was es kostet: Kommt ein Merkmal hinzu oder ändert sich die Schreibweise, verhalten sich Editor, Druck und Kopieren verschieden, ohne Meldung. Kopierter Text kann anders aussehen als derselbe Text nach Strg+B. Vorschlag: Das Merkmal bekommt „nur die Hervorhebung“ und „hat Hervorhebung“, und Kopieren und Einfügen der Zeichen gehen wie Strg+B über das Drehbuchmodul. Aufwand klein, Risiko gering (Tests vorhanden). Beleg: `crates/script/src/inline.rs:12`, `crates/script/src/shown.rs:309`, `:639`, `crates/script/src/pages/shown.rs:81`, `crates/script/src/emphasis.rs:30`, `:196`, `:215`, `crates/script/src/shown/write.rs:27`, `:204`, `crates/app/src/bridge/drehbuch/shown.rs:60`, `:183`, `crates/app/qml/ScriptDoc.qml:82`, `:218`, `:249`, `:348`.
+### 2. Viele Dateien und zwei Funktionen stehen an der Längengrenze, gerade dort, wo am meisten gearbeitet wird
+Die Startwerte des Fensters zählen alle rund 75 Felder einzeln auf und haben genau 80 Zeilen; jeder neue angezeigte Wert braucht dort eine Zeile (Rest von Fund 7 des letzten Audits). Knapp unter 800 Zeilen stehen:
+- die drei Dateien, die jedes neue Plan-Element ändert: Modell `model/src/plan.rs` (795), Prüfung beim Laden `store/src/lib.rs` (781), Anzeigeliste `stellprobe/src/display.rs` (769);
+- drei Rust-Dateien des Fensters, je zur Hälfte Tests: `manage.rs` (766), `plan.rs` (750), `selection.rs` (747);
+- sieben Testdateien: `stellprobe/src/display/tests.rs` (800), `script/src/shown_tests.rs` (799), `export/tests/export.rs` (795), `script/src/fdx_tests.rs` (794), `tst_screenplayview.qml` (794), `tst_appheader.qml` (784), `tst_workspace_columns.qml` (776).
+Dazu die Funktion `drag` in `bridge/draw.rs` mit 79 Zeilen.
+Was es kostet: Der nächste PR an einer dieser Stellen scheitert an der Strukturprüfung und wird dann getrennt, wie es gerade passt, nicht nach Aufgaben. Zuletzt geschah das mit #433.
+Vorschlag, je eine Naht: Die Felder der Zeichenwerkzeuge bekommen einen eigenen Zustand mit eigenem Startwert, wie die 3D-Ansicht schon. Im Modell kommen Kamera, Kamerawagen und Lampe in eine eigene Datei. In der Ablage kommen die Prüfungen der Sets und des Registers in eine eigene Datei. In der Anzeigeliste werden Zeichnungen und Figuren je eine Datei. Die eingebauten Tests der Fenster-Dateien wandern in eigene Testdateien, die Testdateien werden nach Themen geteilt. In `drag` kommt die Wahl zwischen Rahmen, Vorschau und Übernahme in eine eigene Funktion. `ARCHITECTURE.md` („Where new things go“) wird dabei angepasst.
+Aufwand klein je Schritt, mehrere kleine PRs (reines Verschieben). Risiko keins (Tests vorhanden).
+Beleg: `crates/app/src/bridge/start.rs:59`, `crates/app/src/bridge/state.rs:62`, `crates/model/src/plan.rs:347`, `:397`, `:495`, `crates/store/src/lib.rs:515`, `:707`, `crates/stellprobe/src/display.rs:239`, `:423`, `crates/app/src/manage.rs:299`, `crates/app/src/plan.rs:297`, `crates/app/src/selection.rs:293`, `crates/app/src/bridge/draw.rs:184`, `ARCHITECTURE.md:97`, `:105`.
 
-### 3. Das Buch in Szenen samt Zeilen teilen fünf Stellen je mit eigener Schleife
-Das Drehbuchmodul teilt das Buch in Szenen, verliert dabei aber, auf welchen Zeilen jede Szene steht. Darum teilen Fassungsvergleich, Auszüge, Verweise und die Zuordnung der Szenenköpfe selbst. Die Regeln weichen schon ab: Die Verweise suchen eine Szene einmal mit, einmal ohne Rücksicht auf Groß- und Kleinschreibung der Nummer („12a“ gegen „12A“).
-Was es kostet: Ändert sich, was eine Szene ist (Text vor dem ersten Kopf, ein auskommentierter Kopf, Nummern am Rand nach D-36), sind fünf Schleifen in zwei Bausteinen gleich zu ändern. Vorschlag: Das Drehbuchmodul liefert die Szenen auch mit ihren Zeilen, die vier anderen Stellen rufen das. Aufwand klein bis mittel, Risiko gering (Tests vorhanden). Beleg: `crates/script/src/lib.rs:138`, `crates/script/src/compare.rs:268`, `crates/services/src/sides.rs:86`, `crates/services/src/script_refs.rs:151`, `:194`, `:221`, `crates/services/src/session/scene_book.rs:57`.
+### 3. Was eine Kameramarke darf, prüfen drei Wege je für sich, mit verschiedenen Ergebnissen
+Eine Vorlage prüft jede Marke ganz (Ort höchstens 1000 m vom Ursprung, Höhe nach Kamerawagen, Neigung, Objektiv). Eine Änderung im Plan verlangt für den Ort nur eine endliche Zahl und prüft die Höhe an zwei Stellen nacheinander. Beim Laden prüft niemand die Kameramarken; die Sitzung muss deshalb zu hohe Marken dulden, die schon im Projekt stehen. Folge: Eine Figur lässt sich auf 5000 m ziehen, und wer den Plan danach als Vorlage ablegt, bekommt „Wert ungültig“. Dasselbe Muster ist für Öffnungen (7. Audit Fund 3) und Bibliothekseinträge (8. Audit Fund 2) gemeldet und offen.
+Was es kostet: Jedes neue Feld oder jede neue Grenze einer Marke muss an drei Stellen in zwei Bausteinen gleich eingetragen werden. `ARCHITECTURE.md` nennt nur die Prüfung beim Laden, und gerade die fehlt für Kameras.
+Vorschlag: Die zusammengesetzten Prüfungen (Punkt, Marke, Kameramarke, Öffnung, Bibliothekseintrag) stehen einmal im Modell neben den Grenzen; Laden, Vorlagen und Sitzung rufen sie.
+Aufwand mittel. Risiko gering (`store/tests/templates.rs`, `services/tests/plan_edit.rs`).
+Beleg: `crates/store/src/template.rs:80`, `:86`, `:97`, `crates/store/src/lib.rs:566`, `crates/services/src/plan_edit/check.rs:127`, `:242`, `crates/services/src/plan_edit/marks.rs:359`, `crates/services/src/project_edit/templates.rs:234`, `crates/model/src/limits.rs:1`, `ARCHITECTURE.md:97`.
 
-### 4. Die Zeitleiste führt drei Regeln der Sitzung selbst
-Welche Spur zum gewählten Element gehört, liest die Zeitleiste aus der Schreibweise des Auswahl-Schlüssels, mit eigener Liste der Schlüsselarten; die Sitzung kennt dieselbe Zuordnung schon. Welche Ebene welche Spur sperrt, steht in einer eigenen Liste, in der Lampen fehlen. Die Namen der Schnittspuren zwei und folgende baut sie aus deren Kennung („cut-2“).
-Was es kostet: Ein neuer Griff, eine neue Art Spur oder eine andere Kennung braucht eine Änderung in der Zeitleiste, ohne Hilfe des Compilers; vergessen, zeigt sie still die falsche Spur. Vorschlag: Die Sitzung liefert je Spur Namen und Ebene, die Brücke sagt, welche Spur zur Auswahl gehört; die Zeitleiste zeigt nur an. Aufwand klein, Risiko gering (`tst_timeline.qml`). Beleg: `crates/app/qml/Timeline.qml:39`, `:59`, `:145`, `crates/app/src/plan/key.rs:31`, `crates/services/src/session/layers.rs:137`, `crates/services/src/session/timeline.rs:148`, `:157`, `crates/services/src/session/plan_view.rs:106`.
+### 4. Ob ein Schuss VFX verlangt, entscheiden drei Bausteine je selbst
+Die Regel lautet: ein Effekt, oder ein Punkt, der auf der gültigen Checkliste steht. Sie steht in der Stellprobe (Kennzeichen im Plan), im Export (VFX-Blatt, Spalten der Shotliste) und in der Sitzung (Punkte der Karte). Der Export hängt schon an der Stellprobe und könnte ihre Regel nutzen.
+Was es kostet: Ändert sich, wann ein Schuss als VFX-Schuss gilt (etwa nur mit offenen Punkten), zeigen Plan, Druck und Karte ohne Meldung Verschiedenes.
+Vorschlag: Die VFX-Angaben im Modell bekommen „verlangt VFX bei dieser Liste“ und „benötigte Punkte dieser Liste“; alle drei Stellen rufen das.
+Aufwand klein. Risiko gering (`vfx_sheet_tests.rs`, `vfx_tag_tests.rs`, `display/tests/camera_aids.rs`).
+Beleg: `crates/stellprobe/src/display/cameras.rs:143`, `:165`, `crates/export/src/shots.rs:192`, `:200`, `crates/services/src/session/shots.rs:74`, `crates/model/src/vfx.rs:5`.
 
-### 5. Die Auswahllisten des Plans liest jede Seite selbst ein, an 21 Stellen in 16 Dateien
-Posen, Größen, Ebenen, Raster, Bibliothek und Vorlagen kommen als ein Text aus der Brücke. Jede Seite wandelt ihn selbst um und entscheidet selbst, was sie annimmt, solange er fehlt. Die Schusstafel liest ihn viermal. Für die Projektdaten hat #377 genau dieses Muster schon behoben.
-Was es kostet: Jede neue Liste muss jede Seite selbst absichern; ändert sich, wann die Listen gültig sind, sind 16 Dateien betroffen. Vorschlag: wie bei den Projektdaten eine gemeinsame Hilfe mit einem einzigen leeren Ersatz; sie kann auch die Spuren übernehmen, die vier Seiten ebenso selbst einlesen. Aufwand klein, Risiko gering (Tests vorhanden). Beleg: `crates/app/qml/ProjectData.js:7` (Vorbild), `crates/app/qml/PlanTools.qml:167`, `crates/app/qml/ShotPanel.qml:65`, `:119`, `:120`, `:140`, `crates/app/qml/LightCard.qml:30`, `:34`, `crates/app/qml/CameraCard.qml:35`, `crates/app/qml/PlanArea.qml:41`, `crates/app/qml/PlanControls.qml:41`, `crates/app/qml/LayerPopover.qml:16`, `crates/app/src/bridge/view.rs:301`.
+### 5. Jede Änderung an einer Einstellung sucht sie selbst und entscheidet selbst, ob die gesperrte Kamera-Ebene sie verbietet
+Zwölf Funktionen der Sitzung suchen den Schuss je mit eigenem Block. Neun lehnen ab, solange die Kamera-Ebene gesperrt ist; das Ändern eines Felds und die beiden VFX-Häkchen nicht. Der Kommentar beim Bild sagt „wie jede Änderung einer Einstellung“, das stimmt also nicht.
+Was es kostet: Jede neue Änderung an einem Schuss entscheidet neu, ob die Sperre gilt, und niemand merkt die Abweichung.
+Vorschlag: eine gemeinsame Funktion, die den Schuss holt, die Sperre nach einer festen Regel prüft und den Schritt merkt. Welche Regel gilt (Sperre für alle Änderungen am Schuss oder nur für die im Plan sichtbaren), entscheidet der Eigentümer.
+Aufwand klein. Risiko gering (`services/tests/shots.rs`, `vfx.rs`, `shot_still.rs`).
+Beleg: `crates/services/src/session/shots.rs:44`, `:161`, `:197`, `:220`, `:404`, `crates/services/src/session/vfx.rs:68`, `:91`, `:120`, `crates/services/src/shot_edit.rs:232`, `:280`.
 
-### 6. Die eine Karte der Auswahl hat acht Abschnitte, und jeder holt das gewählte Element mit demselben kopierten Block
-Jeder Abschnitt hängt am selben Zähler, prüft die Art, fragt die Brücke und prüft noch einmal; nach jeder Änderung wird achtmal nach demselben Element gefragt. Der Zähler heißt „Stand des Kamerabilds“, zählt aber jede Änderung. Das sind zwei offene Funde (13. Audit Fund 3, 10. Audit Fund 2), die seit D-46 billiger zu beheben sind, weil es nur noch eine Karte gibt.
-Was es kostet: Jede neue Art Element ist eine neunte Abschrift; wer den Zähler nach seinem Namen umbaut, lässt alle Karten veraltete Werte zeigen. Vorschlag: Die Karte fragt einmal und gibt die Beschreibung dem passenden Abschnitt; der Zähler bekommt einen Namen, der sagt, was er zählt. Aufwand klein bis mittel, Risiko gering (Tests vorhanden). Beleg: `crates/app/qml/SelectionCard.qml:35`, `crates/app/qml/ObjectCard.qml:26`, `crates/app/qml/OpeningCard.qml:16`, `crates/app/qml/WallCard.qml:16`, `crates/app/qml/CameraCard.qml:25`, `crates/app/qml/LightCard.qml:20`, `crates/app/qml/DrawingCard.qml:18`, `crates/app/qml/ImageCard.qml:17`, `crates/app/qml/MarkCard.qml:38`, `:55`, `crates/app/src/bridge.rs:29`, `crates/app/src/bridge/view.rs:463`.
+### 6. Ein Schuss wird an 13 Stellen Feld für Feld gebaut
+Der Schuss hat 19 Felder und keinen Startwert. Die Sitzung baut einen neuen mit allen Feldern, zwölf Testhilfen in vier Bausteinen tun dasselbe.
+Was es kostet: Jedes neue Feld am Schuss sind mindestens 13 Änderungen, die `ARCHITECTURE.md` („New field on a card“) nicht nennt; beim VFX-Feld waren es neun Dateien.
+Vorschlag: Das Modell bekommt einen Schuss mit Startwerten (das, was die Sitzung heute anlegt); alle Stellen nennen nur, was abweicht.
+Aufwand klein. Risiko keins (bis auf eine Stelle nur Tests).
+Beleg: `crates/model/src/shot.rs:16`, `crates/services/src/shot_edit.rs:195`, `crates/store/tests/store.rs:97`, `crates/export/tests/shots.rs:105`, `crates/stellprobe/src/display/tests.rs:477`, `ARCHITECTURE.md:101`.
 
-### 7. Ein Wert, den das Fenster zeigt, steht in der Brücke an sieben Stellen, zwei davon prüft niemand
-Für jeden angezeigten Wert braucht es Erklärung, Feld, Startwert, Feld in der Sammlung, Zeile beim Sammeln, beim ersten Füllen und beim Aktualisieren. Erstes Füllen und Aktualisieren sind zwei Abschriften derselben Liste mit 33 Zeilen; fehlt ein Wert in einer davon, baut das Programm trotzdem, und der Wert fehlt beim Start oder bleibt stehen. Die Funktion mit den Startwerten hat 80 Zeilen, genau die Grenze.
-Was es kostet: Der nächste neue Wert lässt die CI scheitern, und jeder neue Wert ist sieben Änderungen. Vorschlag: Füllen und Aktualisieren nehmen die Sammlung vollständig auseinander, dann meldet der Compiler eine fehlende Zeile; die Startwerte nennen nur, was nicht leer beginnt. Aufwand klein, Risiko gering (Tests vorhanden). Beleg: `ARCHITECTURE.md:106`, `crates/app/src/bridge/start.rs:59`, `crates/app/src/bridge/state.rs:15`, `crates/app/src/bridge/view.rs:126`, `:179`, `:232`, `:425`.
+### 7. Welche Vorschläge eine Drehbuchzeile bekommt und was danach folgt, regeln Fenster und Terminal je selbst
+Unverändert seit der Beobachtung des letzten Audits. Beide bestimmen aus der Art der Zeile, ob ein Ort, eine Figur oder nichts vorgeschlagen wird, und beide legen fest, welches Element nach einem gewählten Vorschlag folgt. Die Bausteine liegen im Drehbuchmodul, nur die Verknüpfung ist zweimal geschrieben.
+Was es kostet: Eine neue Art Vorschlag (etwa für Übergänge) muss in beiden Oberflächen gleich nachgebaut werden; vergessen, schlagen die Editoren still Verschiedenes vor.
+Vorschlag: Das Drehbuchmodul liefert aus Zeile und Art die Vorschläge samt dem Element danach; Fenster und Terminal rufen nur das.
+Aufwand klein. Risiko gering (`bridge/drehbuch/tests.rs`, `tui/src/tests/flow.rs`, `tst_scriptsuggest.qml`).
+Beleg: `crates/app/src/bridge/drehbuch.rs:92`, `:109`, `crates/tui/src/app/compose.rs:38`, `:180`, `:258`.
 
-### 8. Acht Dateien stehen wieder an der Längengrenze
-Drei Seiten des Fensters liegen 12 bis 17 Zeilen unter 800: die Kopfzeile (hält die Befehle der 3D-Ansicht selbst, alle anderen Befehlsgruppen haben eigene Dateien), die Planfläche (drei Eingabefelder) und die Drehbuchansicht (die ganze Tastenbehandlung des Editors; #376 hatte sie auf 699 gebracht). Die Ansicht des Drehbuchs (`shown.rs`) hat zwei Aufgaben, Ansicht und Zurückschreiben, und wird von jedem Schritt von D-36 ergänzt. PNG-Zeichner (798) und Bewegung (800) sind nur durch ihre Tests so lang, der JPEG-Leser (883) steht ihretwegen in der Bestandsliste. Die Testdatei der Sitzung hat genau 800 Zeilen.
-Was es kostet: Der nächste PR an einer dieser Stellen scheitert an der CI und trennt dann, wie es gerade passt, nicht entlang der Aufgaben. Vorschlag: 3D-Befehle, die Eingabefelder der Planfläche und die Tasten des Editors je in eine eigene Datei; das Zurückschreiben neben `shown/write.rs`; die Tests der drei Exportdateien in eigene Testdateien (danach entfällt der Eintrag von `jpeg.rs`); die Testdatei der Sitzung nach Themen teilen. Aufwand klein (reines Verschieben, mehrere kleine PRs), Risiko keins (Tests vorhanden). Beleg: `crates/app/qml/AppHeader.qml:430`, `:500`, `crates/app/qml/PlanArea.qml:388`, `:415`, `:504`, `crates/app/qml/ScreenplayView.qml:306`, `:420`, `crates/script/src/shown.rs:117`, `:338`, `:648`, `crates/export/src/raster.rs:342`, `crates/stellprobe/src/motion.rs:402`, `crates/export/src/jpeg.rs:750`, `crates/services/tests/session.rs:800`, `structure.baseline:10`.
+### 8. Was ein Zeichenwerkzeug kann, steht in der Werkzeugleiste in acht verstreuten Listen
+Die 21 Werkzeuge stehen einmal mit Taste und Symbol. Daneben listen weitere Stellen dieselben Namen: welches eine Wahl braucht (zweimal), einen Namen verlangt, aktiv bleibt, zeichnet, eine Innenfläche hat, einen eigenen Tooltip hat, Optionen zeigt, in welchem Modus es steht. Die Planfläche und die Rust-Seite nennen die Namen noch einmal.
+Was es kostet: Ein neues Werkzeug braucht Einträge in bis zu acht Listen in zwei Dateien; fehlt einer, bekommt die Form etwa keine Wahl für die Füllung, und weder Compiler noch Test melden es.
+Vorschlag: Jeder Eintrag der Werkzeugliste trägt seine Eigenschaften selbst; die übrigen Stellen lesen sie von dort.
+Aufwand klein. Risiko gering (`tst_plantools.qml`, `tst_planarea*.qml`).
+Beleg: `crates/app/qml/PlanTools.qml:45`, `:60`, `:72`, `:77`, `:113`, `:118`, `:252`, `:427`, `crates/app/qml/PlanArea.qml:439`, `:504`, `crates/app/src/tools.rs:121`, `:144`.
 
-### 9. Welche Plan-Elemente über das Set hinausreichen, steht als offene Liste im Export und ein zweites Mal in der Sitzung
-Sichtkegel, Achse, Lichtkegel, Sonne und Nordpfeil reichen über das Set hinaus; der Druck schneidet sie am Raum ab. Die Liste endet mit „alle anderen nicht“: Ein neues Element, das ebenso weit reicht, verbreitert still das Blatt. Genau dieser Fehler wurde im Review von #390 gefunden. Die Sitzung hat eine zweite offene Liste derselben Elemente („nur zum Ansehen“).
-Was es kostet: Jede neue Art Element auf dem Plan muss in beiden Listen bedacht werden, ohne Compiler. Vorschlag: Die Eigenschaft wird einmal bei den Plan-Elementen in Stellprobe festgelegt, mit einer Zeile je Element, die der Compiler erzwingt. Aufwand klein, Risiko gering (`tests/outside.rs`). Beleg: `crates/export/src/layout/extent.rs:52`, `crates/export/src/layout.rs:190`, `crates/services/src/plan_edit/picking.rs:168`, `crates/stellprobe/src/display.rs:86`.
+### 9. Eine Datei namens „manage“ hat vier Aufgaben, und die Kacheln der Startseite werden zweimal gebaut
+`app/src/manage.rs` liefert die Projektübersicht, liest getippte Maße, führt die zuletzt geöffneten Projekte samt Kacheln und kennt die Ordner im Benutzerverzeichnis. Für die Kacheln entscheidet sie selbst, ob ein Ordner fehlt und wie er heißt; die Sitzung entscheidet dasselbe noch einmal.
+Was es kostet: Wer an Kacheln oder Übersicht arbeitet, muss die ganze Datei lesen (sie steht zudem an der Grenze, Fund 2); ändert sich, wann ein Projekt als fehlend gilt, sind zwei Bausteine zu ändern.
+Vorschlag: Die Datei nach ihren vier Aufgaben teilen; die Kachel eines Projekts, auch eines fehlenden, liefert nur die Sitzung.
+Aufwand klein. Risiko gering (Tests in der Datei).
+Beleg: `crates/app/src/manage.rs:41`, `:104`, `:127`, `:166`, `:231`, `:264`, `crates/services/src/start.rs:44`, `:130`.
 
-### 10. Jeder Befehl der Kommandozeile öffnet das Projekt selbst, und die Hälfte verschweigt, was beim Laden auffiel
-Fünf Befehle geben die Hinweise beim Laden aus, fünf schweigen, zwei davon speichern danach sogar. Zwei melden ihren Fehler mit eigenem Code statt über die gemeinsame Funktion.
-Was es kostet: Jeder neue Befehl entscheidet neu, ob er die Hinweise zeigt; ändert sich die Fehlermeldung der Kommandozeile, sind zwölf Stellen zu ändern. Vorschlag: eine Funktion „Projekt für einen Befehl öffnen“, die öffnet, den Fehler in Worte fasst und die Hinweise ausgibt. Aufwand klein, Risiko gering (Tests vorhanden). Beleg: `crates/cli/src/main.rs:321`, `:359`, `:414`, `:429`, `crates/cli/src/script.rs:56`, `:68`, `:90`, `:115`, `crates/cli/src/versions.rs:99`, `:126`, `:145`, `:173`.
+### 10. Das Terminal ordnet die Szenen des Buchs über den Text der Nummer zu, obwohl die Sitzung das zuverlässig kann
+Das Terminal wählt beim Lesen jede Szene einmal in der Sitzung aus, legt Einstellungen und Marken unter der Szenennummer ab und sucht später mit der Nummer aus dem Buch. Die Sitzung sagt ausdrücklich, dass die Nummer dafür nicht reicht (Buch ohne Nummern, doppelte Nummer), und kennt die Zeile jeder Szene im Buch schon. Die Ablage wird an vier Stellen von Hand neu gelesen, nach einer Antwort im Buch-Dialog nicht.
+Was es kostet: Jede Änderung daran, wie Buch und Projekt zusammenfinden, muss das Terminal getrennt nachbauen; fehlt es, zeigt es still fremde oder keine Einstellungen.
+Vorschlag: Die Sitzung liefert Einstellungen und Zählungen je Szene des Buchs; das Terminal zeigt sie nur.
+Aufwand klein bis mittel. Risiko gering (`tui/src/tests.rs`).
+Beleg: `crates/tui/src/links.rs:17`, `:43`, `crates/tui/src/app.rs:189`, `:608`, `crates/tui/src/app/book.rs:102`, `crates/services/src/session/scene_book.rs:1`, `crates/services/src/views.rs:325`.
 
 ### Beobachtungen ohne Platz unter den Funden
-- Vorschläge beim Tippen: welche Zeile welche Vorschläge bekommt und was danach folgt, regeln Fenster und Terminal je selbst (`crates/app/src/bridge/drehbuch.rs:92`, `:113`, `crates/tui/src/app/compose.rs:38`, `:180`, `:258`).
-- Das Einrasten des Messwerkzeugs rechnet Wand-Geometrie in der Sitzung, die Stellprobe schon hat (`crates/services/src/plan_edit/edge_snap.rs:9`, `crates/stellprobe/src/hit.rs:97`, `crates/stellprobe/src/scene/walls.rs:203`).
-- Die gemeinsame Tabelle aller Tabellenausgaben und der Zellumbruch liegen in Dateien der Shotliste; zwei Typen heißen `Sheet` (`crates/export/src/shots.rs:131`, `crates/export/src/table.rs:39`, `crates/export/src/sheet.rs:6`, `crates/export/src/canvas.rs:150`).
-- Eine Zahl mit dem Dezimalzeichen der Sprache wird auf fünf Arten geschrieben; die Statistik setzt das deutsche Komma als eigene Konstante (`crates/export/src/layout.rs:489`, `:708`, `crates/export/src/shots.rs:54`, `crates/app/src/tools.rs:477`, `crates/services/src/session/statistics.rs:28`).
-- Das Terminal hält bei jedem Formular Modus und Formular als zwei Werte, die von Hand gleich gehalten werden (`crates/tui/src/app.rs:77`, `:159`, `crates/tui/src/ui_overlay.rs:155`).
-- Welche Figuren eine Kamera sieht, rechnet mit eigener Winkelrechnung (`crates/stellprobe/src/seen.rs:35`, `crates/model/src/geometry.rs:44`, `crates/stellprobe/src/movement.rs:111`).
+- Die Namen der Rückgängig-Schritte prüft ein Test, der den Quelltext nach einem Muster durchsucht; vier Schritte, die über Hilfsfunktionen laufen, sieht er nicht (`crates/services/tests/step_texts.rs:46`, `crates/services/src/session/vfx.rs:78`, `crates/services/src/session/shots.rs:206`).
+- Das Terminal hält bei jedem Formular Modus und Formular als zwei Werte, die von Hand zusammenpassen müssen (`crates/tui/src/app.rs:77`, `:128`).
+- Das Terminal kopiert gut 60 Texte beim Start in eine eigene Ablage, aus einem Grund, den es nicht mehr gibt; die Startfunktion steht bei 69 von 80 Zeilen (`crates/tui/src/i18n.rs:52`, `:199`).
+- Kopf, Rand und Kürzen eines Druckblatts baut jedes Blatt selbst (`crates/export/src/table.rs:61`, `crates/export/src/camera_pages.rs:38`, `crates/export/src/vfx_sheet.rs:50`).
+- Die Eigenschaft „Lasso-Auswahl“ meldet in Wahrheit „Strg gehalten“ und steuert auch das Verschieben ganzer Wege (`crates/app/src/bridge.rs:68`, `crates/app/src/bridge/draw.rs:207`).
+- Dezimalzeichen und Einsetzen von Namen in Texte stehen weiter auf mehrere Arten (`crates/app/src/tools.rs:477`, `crates/app/qml/Texts.qml:8`, `crates/export/src/layout.rs:497`, `crates/services/src/session/statistics.rs:28`).
 
 ## Seit dem letzten Audit
-Behoben aus dem 20. Audit: Fund 1 (#371), Fund 2 (#372, jetzt als flache Liste in der Bestandsliste), Fund 3 (#378), Fund 4 (#379), Fund 5 (#373), Fund 6 (#375), Fund 7 (#374), Fund 9 (#370), Fund 10 (#377). Fund 8 ist für Kommandozeile und `views.rs` behoben (#376); `ScreenplayView.qml` ist wieder gewachsen, PNG-Zeichner und Bewegung standen nicht im Vorschlag (Fund 8 oben).
+Behoben aus dem 21. Audit: Fund 1 (#409), Fund 2 (#418), Fund 3 (#406, #412), Fund 4 (#410, #415), Fund 5 (#413), Fund 6 (#417), Fund 9 (#407), Fund 10 (#408, #411). Fund 7 ist zum Teil behoben (#420; die Startwerte stehen jetzt in Fund 2), Fund 8 für Ansicht des Drehbuchs, Kopfzeile, Planfläche und die Tests von Rasterbild und Bewegung (#405, #414, #419, #421; die übrigen Stellen an der Grenze stehen in Fund 2).
 
 Weiter offen (nachgeprüft, wo nicht anders gesagt):
-- 3. Audit Fund 1, Rest: englische Meldungen der Kommandozeile bei falschen Angaben (`crates/cli/src/main.rs:480`, `:486`, `:492`, `:518`, `:524`).
-- 5. Audit Fund 4: Marks verschieben und Mitte einer Gruppe (`crates/services/src/plan_edit/group.rs`), ohne neue Prüfung.
-- 6. Audit Fund 3: Spalte „Achsensprung gegen“ in Sitzung und Ausgabe, ohne neue Prüfung.
-- 7. Audit Fund 3: Regeln der Öffnungen in Ablage und Sitzung (`crates/store/src/lib.rs:691`, `crates/services/src/plan_edit/heights.rs:94`).
-- 7. Audit Fund 5: Raumhöhe 2,6 m in Formular und Modell (`crates/app/qml/LocationEditor.qml:14`, `crates/model/src/project.rs:242`).
-- 8. Audit Fund 2: Regeln eines Bibliothekseintrags in Ablage und Sitzung (`crates/store/src/library.rs:108`, `crates/services/src/project_edit/library.rs:132`).
-- 8. Audit Fund 5: „Punkt in Fläche“ zweimal (`crates/stellprobe/src/hit.rs:109`, `crates/model/src/library.rs:147`).
-- 10. Audit Fund 1: eine Funktion schaltet die 3D-Ansicht und fragt sie zugleich ab (`crates/app/src/bridge/free.rs:89`, `crates/app/qml/AppHeader.qml:449`).
+- 3. Audit Fund 1, Rest: englische Meldungen der Kommandozeile bei falschen Angaben (`crates/cli/src/main.rs:468`, `:474`, `:480`, `:506`, `:512`).
+- 5. Audit Fund 4 (`plan_edit/group.rs`) und 10. Audit Fund 4, Rest (`plan_edit/drawings.rs`, `moving/forms.rs`, `display/handles.rs`): ohne neue Prüfung.
+- 7. Audit Fund 3 und 8. Audit Fund 2: jetzt Teil von Fund 3 oben.
+- 7. Audit Fund 5: Raumhöhe 2,6 m in Formular und Modell (`crates/app/qml/LocationEditor.qml:18`, `crates/model/src/project.rs:280`).
+- 8. Audit Fund 5: „Punkt in Fläche“ zweimal (`crates/stellprobe/src/hit.rs:110`, `crates/model/src/library.rs:147`).
+- 10. Audit Fund 1: eine Funktion schaltet die 3D-Ansicht und fragt sie zugleich ab (`crates/app/src/bridge/free.rs:89`).
 - 10. Audit Fund 3, Rest: Farbmischung eines Bildpunkts in Kamerabild und Ausgabe (`crates/app/src/plan/picture.rs:16`, `crates/export/src/style.rs:21`).
-- 10. Audit Fund 4, Rest: Punkte von freier Form und gezeichneter Fläche je für sich (`crates/services/src/plan_edit/drawings.rs`, `crates/services/src/plan_edit/moving/forms.rs`, `crates/stellprobe/src/display/handles.rs`), ohne neue Prüfung.
 - 10. Audit Fund 5, Teil Fenster: „die eine gewählte Kamera“ viermal (`crates/app/src/bridge/shots.rs:99`, `free.rs:92`, `export.rs:180`, `picture.rs:94`).
-- 13. Audit Fund 3 und 10. Audit Fund 2: jetzt Fund 6 oben.
-- 14. Audit Fund 2, Rest: `script/src/flow.rs:226` legt `/*` und `*/` noch einmal an.
-- 14. Audit Fund 4: zwei Papierlisten, die die Kommandozeile je selbst einliest (`crates/model/src/paper.rs:5`, `crates/model/src/script_setup.rs:29`, `crates/cli/src/main.rs:477`).
+- 14. Audit Fund 2, Rest: `crates/script/src/flow.rs:226` legt `/*` und `*/` noch einmal an.
+- 14. Audit Fund 4: zwei Papierlisten, die die Kommandozeile mit drei gleichen Einlesefunktionen liest (`crates/model/src/paper.rs:14`, `crates/model/src/script_setup.rs:36`, `crates/cli/src/main.rs:465`).
 - 17. Audit Fund 8, Rest: den Weg vom Plan zurück zur Drehbuchzeile baut die Brücke selbst (`crates/app/src/bridge/jump.rs:17`).
-
-Abgeschlossen: 3. Audit Fund 5 (`item_prims` ist geteilt; `scan` ist ein dichter Rechenweg und steht zu Recht in der Bestandsliste).
+- Beobachtung des 21. Audits zu den Vorschlägen beim Tippen: jetzt Fund 7 oben.
 
 Abgelehnt und nicht neu gemeldet: 12. Audit Fund 5.
 
-Bestandsliste: Die Decoder und Packer im Export, `imagehead` `jpeg_frame`, `stellprobe/src/look.rs` `look`, `plan/key.rs` `key`, `error_text`, `field.rs` `name` und `model/src/team.rs` `name` sind dichte Rechenwege nach Spezifikation oder flache Listen und in Ordnung, wie sie sind. `plan_edit.rs` `apply` (119 Zeilen) trennt sich nach Bereichen; `store/tests/store.rs` (846) und `services/tests/plan_edit.rs` (841) trennen sich nach Art der Tests. `bridge.rs` ist zu Recht ausgenommen (das Werkzeug, das Rust und Qt verbindet, verlangt alle Erklärungen in einer Datei) und von 1675 auf 1761 Zeilen gewachsen.
+Bestandsliste: Die Decoder und Packer im Export, `imagehead` `jpeg_frame`, `stellprobe/src/look.rs` `look`, `plan/key.rs` `key`, `error_text`, `field.rs` `name`, `model/src/team.rs` `name` und `script/src/write.rs` `render` sind dichte Rechenwege nach Spezifikation oder flache Listen und in Ordnung, wie sie sind; `error_text` kann kleiner eingetragen werden. `plan_edit.rs` `apply` (119 Zeilen) trennt sich nach Bereichen; `plan_edit.rs` steht bei 777 Zeilen. `store/tests/store.rs` (847) und `services/tests/plan_edit.rs` (841) trennen sich nach Art der Tests. `bridge.rs` ist zu Recht ausgenommen und von 1761 auf 1822 Zeilen gewachsen.
