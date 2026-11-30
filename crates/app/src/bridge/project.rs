@@ -4,8 +4,8 @@ use super::q;
 use super::qobject;
 use super::view::{to_json, Shown};
 use crate::fileurl;
-use crate::manage;
 use crate::tools::Preview;
+use crate::{folders, overview, recent};
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
@@ -15,18 +15,18 @@ use std::path::Path;
 
 impl qobject::Controller {
     pub(super) fn load_recent(self: Pin<&mut Self>, stored: &QString) {
-        let mut list = manage::parse_recent(&stored.to_string());
+        let mut list = recent::parse_recent(&stored.to_string());
         // A project opened from the command line counts as opened last.
         if let Some(s) = self.rust().session.as_ref() {
-            list = manage::push_recent(&list, &s.dir().to_string_lossy());
+            list = recent::push_recent(&list, &s.dir().to_string_lossy());
         }
 
         self.show_recent(&list);
     }
 
     pub(super) fn forget_recent(self: Pin<&mut Self>, path: &QString) {
-        let list = manage::parse_recent(&self.rust().recent_store.to_string());
-        let list = manage::forget_recent(&list, &path.to_string());
+        let list = recent::parse_recent(&self.rust().recent_store.to_string());
+        let list = recent::forget_recent(&list, &path.to_string());
 
         self.show_recent(&list);
     }
@@ -39,7 +39,7 @@ impl qobject::Controller {
         }
 
         // The card is read again: the tile shows the new title.
-        let list = manage::parse_recent(&self.rust().recent_store.to_string());
+        let list = recent::parse_recent(&self.rust().recent_store.to_string());
         self.show_recent(&list);
         true
     }
@@ -127,12 +127,12 @@ impl qobject::Controller {
         let language = self.rust().language;
 
         // Without a data folder the copy would land in a temporary one and vanish unnoticed.
-        let Some(data) = manage::data_dir() else {
+        let Some(data) = folders::data_dir() else {
             self.say(language.text("start.noDataDir"));
             return false;
         };
 
-        let dir = manage::example_dir(language, &data);
+        let dir = folders::example_dir(language, &data);
         let aside = match klappe_services::ensure_example(language, &dir) {
             Ok(aside) => aside,
             Err(e) => {
@@ -156,12 +156,12 @@ impl qobject::Controller {
     pub(super) fn open_blank(self: Pin<&mut Self>) -> bool {
         let language = self.rust().language;
 
-        let Some(data) = manage::data_dir() else {
+        let Some(data) = folders::data_dir() else {
             self.say(language.text("start.noDataDirBlank"));
             return false;
         };
 
-        let blank = manage::blank_project(language, &data);
+        let blank = folders::blank_project(language, &data);
         self.switch_to(blank)
     }
 
@@ -184,7 +184,7 @@ impl qobject::Controller {
             return QString::default();
         };
 
-        q(&manage::uses_json(s, &kind.to_string(), &id.to_string()))
+        q(&overview::uses_json(s, &kind.to_string(), &id.to_string()))
     }
 
     pub(super) fn scene_changes(
@@ -334,8 +334,8 @@ impl qobject::Controller {
 
     /// Puts the folder first in the list of recent projects.
     fn remember(self: Pin<&mut Self>, dir: &str) {
-        let list = manage::parse_recent(&self.rust().recent_store.to_string());
-        let list = manage::push_recent(&list, dir);
+        let list = recent::parse_recent(&self.rust().recent_store.to_string());
+        let list = recent::push_recent(&list, dir);
 
         self.show_recent(&list);
     }
@@ -344,15 +344,15 @@ impl qobject::Controller {
     /// their own: a preview takes a rendering and must not hold up the window. Each finished
     /// card reaches `recentJson` through the Qt thread, unless the list has changed since.
     fn show_recent(mut self: Pin<&mut Self>, list: &[String]) {
-        let store = manage::recent_store(list);
-        self.as_mut().set_recent_json(q(&manage::recent_view(list)));
+        let store = recent::recent_store(list);
+        self.as_mut().set_recent_json(q(&recent::recent_view(list)));
         self.as_mut().set_recent_store(q(&store));
 
         let qt = self.qt_thread();
         let language = self.rust().language;
         let list = list.to_vec();
         std::thread::spawn(move || {
-            let cache = manage::cache_dir().unwrap_or_else(std::env::temp_dir);
+            let cache = folders::cache_dir().unwrap_or_else(std::env::temp_dir);
             let mut cards = Vec::new();
             for path in &list {
                 cards.push(klappe_services::project_card(
@@ -360,7 +360,7 @@ impl qobject::Controller {
                     &cache,
                     language,
                 ));
-                let json = manage::cards_view(&list, &cards);
+                let json = recent::cards_view(&list, &cards);
                 let store = store.clone();
                 // Fails only when the window is gone; then nobody waits for the cards.
                 let _ = qt.queue(move |mut this| {

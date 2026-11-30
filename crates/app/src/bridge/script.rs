@@ -1,7 +1,7 @@
 //! Scenes, locations and characters of the project.
 
 use super::qobject;
-use crate::manage;
+use crate::typed;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
@@ -145,8 +145,8 @@ impl qobject::Controller {
         group: u32,
         size: &QString,
     ) -> QString {
-        let input = color_edit(color)
-            .and_then(|color| Ok((color, manage::figure_size(&size.to_string())?)));
+        let input =
+            color_edit(color).and_then(|color| Ok((color, typed::figure_size(&size.to_string())?)));
         let (color, size_m) = match input {
             Ok(input) => input,
             Err(e) => return self.made(Some(Err(e))),
@@ -156,7 +156,7 @@ impl qobject::Controller {
                 &name.to_string(),
                 &label.to_string(),
                 color,
-                manage::group_of(group),
+                typed::group_of(group),
                 size_m,
             )
         });
@@ -180,8 +180,8 @@ impl qobject::Controller {
                 name: name.to_string(),
                 short: label.to_string(),
                 color,
-                group: manage::group_of(group),
-                size_m: manage::figure_size(&size.to_string())?,
+                group: typed::group_of(group),
+                size_m: typed::figure_size(&size.to_string())?,
                 aliases: Some(aliases_of(aliases)?),
             })
         });
@@ -220,7 +220,7 @@ fn sizes(
         Venue::Outdoor => UNUSED_HEIGHT.to_owned(),
     };
 
-    manage::sizes(&width.to_string(), &depth.to_string(), &height)
+    typed::sizes(&width.to_string(), &depth.to_string(), &height)
 }
 
 /// The three texts of a field group (LH-52): a JSON array of strings, as the form sends it.

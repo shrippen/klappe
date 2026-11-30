@@ -290,7 +290,7 @@ fn controller_scenarios_hold() {
         check_hervor_file(&base);
     }
     let _ = std::fs::remove_dir_all(&base);
-    // Every scenario writes below `base`; other tests of this process (`manage.rs`) may still
+    // Every scenario writes below `base`; other tests of this process (`overview/tests.rs`) may still
     // keep folders here and remove their own, so only an empty folder goes.
     let _ = std::fs::remove_dir(&own);
 
