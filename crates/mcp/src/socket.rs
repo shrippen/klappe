@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 const RUNTIME_DIR_VAR: &str = "XDG_RUNTIME_DIR";
 const SOCKET_NAME: &str = "klappe-mcp.sock";
+const LOCK_EXTENSION: &str = "lock";
 /// Read and write for the user, nothing for anyone else.
 const USER_ONLY: u32 = 0o600;
 
@@ -17,8 +18,12 @@ pub fn socket_path() -> Option<PathBuf> {
 }
 
 /// Listens at `path` for the pipe. Fails with `AddrInUse` while another window serves there;
-/// a socket left by a window that is gone is replaced.
+/// a socket left by a window that is gone is replaced. A lock file beside it keeps two windows
+/// that start together from both taking it.
 pub fn listen(path: &Path) -> io::Result<UnixListener> {
+    let lock = std::fs::File::create(path.with_extension(LOCK_EXTENSION))?;
+    lock.lock()?;
+
     if UnixStream::connect(path).is_ok() {
         return Err(io::ErrorKind::AddrInUse.into());
     }
@@ -71,6 +76,29 @@ mod tests {
 
         let second = listen(&path).map(|_| ()).map_err(|e| e.kind());
         assert_eq!(second, Err(io::ErrorKind::AddrInUse));
+    }
+
+    /// Windows that start together: one serves, the others find it taken.
+    #[test]
+    fn of_windows_starting_together_one_serves() {
+        const WINDOWS: usize = 64;
+        let (_dir, path) = fresh("socket-together");
+        let together = std::sync::Arc::new(std::sync::Barrier::new(WINDOWS));
+        let starts: Vec<_> = (0..WINDOWS)
+            .map(|_| {
+                let (path, together) = (path.clone(), together.clone());
+                std::thread::spawn(move || {
+                    together.wait();
+                    listen(&path)
+                })
+            })
+            .collect();
+
+        let listeners: Vec<_> = starts.into_iter().filter_map(|t| t.join().ok()).collect();
+        let serving = listeners.iter().filter(|l| l.is_ok()).count();
+
+        assert_eq!(serving, 1);
+        assert!(UnixStream::connect(&path).is_ok());
     }
 
     #[test]

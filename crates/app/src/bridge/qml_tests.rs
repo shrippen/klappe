@@ -130,14 +130,14 @@ fn write_hervor_project(base: &Path) {
     std::fs::write(dir.join("drehbuch.fountain"), HERVOR_SCRIPT).unwrap();
 }
 
-/// `script_hervor.qml` typed in line 2 and saved: that line is another, every other line of the
-/// file is as it was.
 /// The windows of the scenarios served the assistant from the test folder, never from the
 /// user's runtime folder, where it would block the user's own window (D-65).
 fn check_runtime_socket(base: &Path) {
     assert!(base.join(RUNTIME_DIR).join(MCP_SOCKET).exists());
 }
 
+/// `script_hervor.qml` typed in line 2 and saved: that line is another, every other line of the
+/// file is as it was.
 fn check_hervor_file(base: &Path) {
     let saved =
         std::fs::read_to_string(base.join(HERVOR_PROJECT).join("drehbuch.fountain")).unwrap();
