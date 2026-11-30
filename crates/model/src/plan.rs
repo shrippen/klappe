@@ -401,6 +401,8 @@ pub enum Rig {
     Dolly,
     /// A dolly on a rail.
     Track,
+    /// A rickshaw: rolls freely, without rails.
+    Rickshaw,
     Crane,
     Handheld,
     /// Steadicam or gimbal.
@@ -411,10 +413,11 @@ pub enum Rig {
 
 impl Rig {
     /// Every rig.
-    pub const ALL: [Rig; 7] = [
+    pub const ALL: [Rig; 8] = [
         Rig::Tripod,
         Rig::Dolly,
         Rig::Track,
+        Rig::Rickshaw,
         Rig::Crane,
         Rig::Handheld,
         Rig::Gimbal,
@@ -427,6 +430,7 @@ impl Rig {
             Rig::Tripod => "tripod",
             Rig::Dolly => "dolly",
             Rig::Track => "track",
+            Rig::Rickshaw => "rickshaw",
             Rig::Crane => "crane",
             Rig::Handheld => "handheld",
             Rig::Gimbal => "gimbal",

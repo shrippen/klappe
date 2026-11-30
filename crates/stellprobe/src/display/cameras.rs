@@ -4,7 +4,7 @@
 use klappe_model::{leg_rig, Camera, FloorPlan, Point, Rig, Shot};
 
 use super::{
-    cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, FULL_OPACITY,
+    cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, CAPTION_JOIN, FULL_OPACITY,
     MARK_RADIUS_M, NOSE_M,
 };
 use crate::motion::{camera_at, path};
@@ -13,8 +13,6 @@ use crate::rig::{rig_dash, rig_runs};
 
 /// How far the tag's point lies below the camera's wedge; the caption starts right of it.
 const TAG_DROP_M: f64 = 0.15;
-/// Between the numbers of a camera's shots.
-const SHOT_JOIN: &str = " · ";
 const VFX_WORD: &str = "VFX";
 
 pub(super) fn camera_items(
@@ -114,7 +112,7 @@ fn shot_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>
         return None;
     }
 
-    let text = numbers.join(SHOT_JOIN);
+    let text = numbers.join(CAPTION_JOIN);
     let below = Point::new(at.x_m, at.y_m + BODY_RADIUS_M + NOSE_M + TAG_DROP_M);
 
     Some(Item {
@@ -149,7 +147,7 @@ fn vfx_tag(
         return None;
     }
 
-    let text = format!("{VFX_WORD} {}", numbers.join(SHOT_JOIN));
+    let text = format!("{VFX_WORD} {}", numbers.join(CAPTION_JOIN));
 
     Some(Item {
         role: Role::VfxTag,

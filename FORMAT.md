@@ -163,7 +163,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   in der Groß-/Kleinschreibung unterscheiden, gelten als gleich.
 - **Reihenfolge:** Drehorte werden nach Id sortiert gelesen. Die Reihenfolge der Szenen steht in
   `szenen.toml`, die der Figuren in `figuren.toml`, die der Shots (Schnittfolge) im Floorplan.
-- **Shots:** `size` (Einstellungsgröße), `angle` (Perspektive) und `movement` (auch `drone`) sind Namen in
+- **Shots:** `size` (Einstellungsgröße), `angle` (Perspektive) und `movement` (auch `drone`, `rickshaw`) sind Namen in
   Kleinschreibung mit Bindestrich. `angle`: `eye-level` (Normalsicht), `high` (Aufsicht), `low`
   (Untersicht), `birds-eye` (Vogelperspektive), `worms-eye` (Froschperspektive), `dutch`
   (gekippt). Fehlt `angle`, gilt `eye-level`. Die Drehreihenfolge (Setups gruppiert) steht nicht
@@ -325,7 +325,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 - **Gerät und Brennweite je Kamera-Mark (LH-33):** jeder Kamera-Mark (`marks` in
   `szenen/<id>.json`) hat optional `rig`, das Gerät, mit dem die Kamera vom vorigen Mark hierher
   kommt: `tripod` (Stativ: nur Schwenk und Neigung, der Ort bleibt der des vorigen Marks),
-  `dolly` (Standard), `track` (Schiene), `crane`, `handheld`, `gimbal` (Steadicam oder Gimbal),
+  `dolly` (Standard), `track` (Schiene), `rickshaw` (Rikscha), `crane`, `handheld`, `gimbal` (Steadicam oder Gimbal),
   `drone` (Drohne; seit D-60),
   und optional `lens_mm`, die Brennweite an diesem Mark (größer als 0, höchstens 5000). Am ersten
   Mark zählt `rig` nicht. Zwischen zwei Marks mit `lens_mm` läuft die Brennweite linear mit der

@@ -327,6 +327,8 @@ mod tests {
     #[test]
     fn every_role_has_its_look() {
         let red = FigureColor::Red;
+        let path = |dash| Role::CameraPath { dash };
+        let camera_mark = Role::CameraMark { height_m: None };
         let rows = [
             (Role::Background, "muted", "solid", "none"),
             (Role::Picture, "muted", "solid", "none"),
@@ -342,24 +344,9 @@ mod tests {
             (Role::Window, "text", "solid", "none"),
             (Role::ArrowHead(red), "red", "solid", "solid"),
             (Role::Axis, "orange", "dashed", "none"),
-            (
-                Role::CameraPath { dash: Dash::Solid },
-                "yellow",
-                "solid",
-                "none",
-            ),
-            (
-                Role::CameraPath { dash: Dash::Dashed },
-                "yellow",
-                "dashed",
-                "none",
-            ),
-            (
-                Role::CameraPath { dash: Dash::Dotted },
-                "yellow",
-                "dotted",
-                "none",
-            ),
+            (path(Dash::Solid), "yellow", "solid", "none"),
+            (path(Dash::Dashed), "yellow", "dashed", "none"),
+            (path(Dash::Dotted), "yellow", "dotted", "none"),
             (Role::Frustum, "yellow", "solid", "tint"),
             (Role::Camera, "yellow", "solid", "solid"),
             (Role::FigurePath(red), "red", "dotted", "none"),
@@ -372,12 +359,7 @@ mod tests {
             (Role::WallLength { cm: 661 }, "muted", "solid", "none"),
             (Role::ShotTag, "yellow", "solid", "none"),
             (Role::VfxTag, "accent", "solid", "none"),
-            (
-                Role::CameraMark { height_m: None },
-                "yellow",
-                "solid",
-                "none",
-            ),
+            (camera_mark, "yellow", "solid", "none"),
         ];
         let drawings = [
             (Dash::Solid, Fill::Outline, "solid", "none"),

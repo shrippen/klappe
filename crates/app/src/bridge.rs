@@ -1060,8 +1060,8 @@ pub mod qobject {
         #[cxx_name = "setMarkDeparture"]
         fn set_mark_departure(self: Pin<&mut Self>, departure: &QString) -> bool;
 
-        /// Sets the rig (`tripod`, `dolly`, `track`, `crane`, `handheld`, `gimbal`, `drone`) of the
-        /// selected camera mark (LH-33). False for another selection or name; a refusal by the
+        /// Sets the rig (`tripod`, `dolly`, `track`, `rickshaw`, `crane`, `handheld`, `gimbal`,
+        /// `drone`) of the selected camera mark (LH-33). False for another selection or name; a refusal by the
         /// session (a tripod that would have to move) goes to `status`.
         #[qinvokable]
         #[cxx_name = "setMarkRig"]

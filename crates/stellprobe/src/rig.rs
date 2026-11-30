@@ -2,12 +2,12 @@
 
 use klappe_model::{CameraMark, Dash, Rig};
 
-/// How a rig's way is drawn: a rail solid, a dolly dashed, everything freer dotted (LH-33).
+/// How a rig's way is drawn: a rail solid, wheels dashed, everything freer dotted (LH-33).
 /// Decided here once; screen and printout only translate the dash.
 pub(crate) fn rig_dash(rig: Rig) -> Dash {
     match rig {
         Rig::Tripod | Rig::Track => Dash::Solid,
-        Rig::Dolly => Dash::Dashed,
+        Rig::Dolly | Rig::Rickshaw => Dash::Dashed,
         Rig::Crane | Rig::Handheld | Rig::Gimbal | Rig::Drone => Dash::Dotted,
     }
 }

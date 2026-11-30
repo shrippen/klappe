@@ -198,6 +198,7 @@ pub enum Movement {
     Pan,
     Tilt,
     Dolly,
+    Rickshaw,
     Crane,
     Handheld,
     Gimbal,
@@ -206,11 +207,12 @@ pub enum Movement {
 }
 
 impl Movement {
-    pub const ALL: [Movement; 9] = [
+    pub const ALL: [Movement; 10] = [
         Movement::Static,
         Movement::Pan,
         Movement::Tilt,
         Movement::Dolly,
+        Movement::Rickshaw,
         Movement::Crane,
         Movement::Handheld,
         Movement::Gimbal,
@@ -225,6 +227,7 @@ impl Movement {
             Movement::Pan => "pan",
             Movement::Tilt => "tilt",
             Movement::Dolly => "dolly",
+            Movement::Rickshaw => "rickshaw",
             Movement::Crane => "crane",
             Movement::Handheld => "handheld",
             Movement::Gimbal => "gimbal",

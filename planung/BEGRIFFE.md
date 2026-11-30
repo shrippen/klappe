@@ -43,7 +43,7 @@ Stand: 2026-11-18.
 | Shotliste | shot list | Ausgabe, Bereich | |
 | Einstellungsgröße | shot size | Shotkarte | Weit, Totale, Halbtotale, Amerikanisch, Halbnah, Nah, Groß, Detail / extreme wide, wide, medium wide, cowboy, medium, medium close-up, close-up, extreme close-up |
 | Perspektive | camera angle | Shotkarte | Normalsicht, Aufsicht, Untersicht, Vogel-, Froschperspektive, Gekippt / eye level, high, low, bird's eye, worm's eye, Dutch angle |
-| Bewegung | movement | Shotkarte | Statisch, Schwenk, Neigung, Fahrt, Kran, Handkamera, Gimbal, Zoom / static, pan, tilt, dolly, crane, handheld, gimbal, zoom |
+| Bewegung | movement | Shotkarte | Statisch, Schwenk, Neigung, Fahrt, Rikscha, Kran, Handkamera, Gimbal, Drohne, Zoom / static, pan, tilt, dolly, rickshaw, crane, handheld, gimbal, drone, zoom |
 | Achse, Achsensprung | axis, crossing the line | Plan, Shotliste | 180°-Linie |
 | Schuss-Gegenschuss | shot and reverse shot | Vorlage | |
 | Plansequenz | long take | Vorlage | |
@@ -51,7 +51,7 @@ Stand: 2026-11-18.
 | Brennweite | focal length | Kamera, Mark, Shotliste | die Zahl in mm; auch das Shotfeld (nicht „Objektiv“) |
 | Objektiv, Objektivsatz | lens, lens set | Kamerakarte | das Glas; Festbrennweiten / primes |
 | Sensorbreite, Seitenverhältnis | sensor width, aspect ratio | Kamerakarte | |
-| Stativ, Dolly, Schiene, Kran, Handkamera, Gimbal | tripod, dolly, track, crane, handheld, gimbal | Gerät | |
+| Stativ, Dolly, Schiene, Rikscha, Kran, Handkamera, Gimbal, Drohne | tripod, dolly, track, rickshaw, crane, handheld, gimbal, drone | Gerät | |
 | Gerät | rig | Mark, Shot | Träger der Kamera (Stativ, Dolly …); auch im Verlaufstext („Gerät ändern“) |
 | Technik | gear | Shot | |
 | Team | crew | Shotliste, Objektgruppe | deutsch „Team“ für Shotfeld und Objektgruppe |

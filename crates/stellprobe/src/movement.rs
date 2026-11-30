@@ -101,6 +101,7 @@ fn rig_movement(rig: Rig) -> Option<Movement> {
     match rig {
         Rig::Tripod => None,
         Rig::Dolly | Rig::Track => Some(Movement::Dolly),
+        Rig::Rickshaw => Some(Movement::Rickshaw),
         Rig::Crane => Some(Movement::Crane),
         Rig::Handheld => Some(Movement::Handheld),
         Rig::Gimbal => Some(Movement::Gimbal),
