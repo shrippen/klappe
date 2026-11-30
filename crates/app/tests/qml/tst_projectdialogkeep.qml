@@ -84,7 +84,12 @@ TestCase {
         findChild(pd, list).currentId = id
         verify(rows.contentY > 0)
         // The dialog takes the form's height once it is laid out; the position is read after.
-        wait(50)
+        let height = -1
+        tryVerify(() => {
+            const same = rows.height === height
+            height = rows.height
+            return same
+        })
         rows.positionViewAtIndex(tc.far, ListView.Beginning)
         return { pd: pd, rows: rows, list: findChild(pd, list), y: rows.contentY }
     }
