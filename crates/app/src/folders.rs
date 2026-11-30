@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use klappe_services::{Language, ServiceError, Session};
 
 const CACHE_VAR: &str = "XDG_CACHE_HOME";
-const HOME_VAR: &str = "HOME";
+pub(crate) const HOME_VAR: &str = "HOME";
 const CACHE_FALLBACK: &str = ".cache";
 const DATA_FALLBACK: &str = ".local/share";
 const CACHE_APP_DIR: &str = "klappe";
@@ -95,7 +95,7 @@ mod tests {
     #[test]
     fn a_blank_project_has_one_scene_with_its_plan_and_is_saved() {
         let data = std::env::current_exe()
-            .map(|e| e.with_file_name("manage-blank"))
+            .map(|e| e.with_file_name("folders-blank"))
             .unwrap_or_default();
         let _ = std::fs::remove_dir_all(&data);
 

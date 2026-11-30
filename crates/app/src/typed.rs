@@ -36,7 +36,6 @@ pub fn sizes(width: &str, depth: &str, height: &str) -> Result<(f64, f64, f64), 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use klappe_services::FigureColor;
 
     #[test]
     fn lengths_take_commas_and_units() {
@@ -65,13 +64,6 @@ mod tests {
         assert!(sizes("inf", "1", "1").is_err());
         assert!(sizes("8 s", "1", "1").is_err());
         assert!(sizes("1", "1", "").is_err());
-    }
-
-    #[test]
-    fn colours_go_by_their_role_name() {
-        assert_eq!(FigureColor::from_name("purple"), Some(FigureColor::Purple));
-        assert_eq!(FigureColor::from_name("magenta"), None);
-        assert_eq!(FigureColor::Cyan.name(), "cyan");
     }
 
     /// LH-25: a blank size field is the standard, a number is metres, anything else is refused.

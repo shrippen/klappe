@@ -8,7 +8,6 @@ use serde_json::{json, Value};
 
 use crate::fileurl;
 
-const HOME_VAR: &str = "HOME";
 const HOME_SHORT: &str = "~";
 
 /// Projects the start page remembers.
@@ -86,7 +85,7 @@ fn tilde(path: &str, home: &Path) -> String {
 }
 
 fn short_path(path: &str) -> String {
-    match std::env::var_os(HOME_VAR) {
+    match std::env::var_os(crate::folders::HOME_VAR) {
         Some(home) if !home.is_empty() => tilde(path, Path::new(&home)),
         _ => path.to_owned(),
     }

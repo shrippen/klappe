@@ -27,7 +27,7 @@ fn asked(name: &str) -> (Session, Scratch) {
     names.push(name.to_owned());
     drop(names);
 
-    let dir = std::env::temp_dir().join(format!("klappe-manage-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("klappe-overview-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     klappe_services::copy_example(Language::German, &dir).unwrap();
     std::fs::write(
@@ -212,7 +212,7 @@ fn uses_carry_the_card_and_the_scenes() {
 fn the_project_lists_carry_what_the_view_shows() {
     // Next to the test binary, in the target folder.
     let dir = std::env::current_exe()
-        .map(|e| e.with_file_name("manage-json"))
+        .map(|e| e.with_file_name("overview-json"))
         .unwrap_or_default();
     let _ = std::fs::remove_dir_all(&dir);
     let mut session = Session::create(&dir, "Film", Language::German).unwrap();
@@ -257,4 +257,14 @@ fn the_project_lists_carry_what_the_view_shows() {
     assert_eq!(value["characters"][0]["group"], 12);
     assert_eq!(value["characters"][0]["size"], Value::Null);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The colour goes to the pages by its role name (`project_json`).
+#[test]
+fn colours_go_by_their_role_name() {
+    use klappe_services::FigureColor;
+
+    assert_eq!(FigureColor::from_name("purple"), Some(FigureColor::Purple));
+    assert_eq!(FigureColor::from_name("magenta"), None);
+    assert_eq!(FigureColor::Cyan.name(), "cyan");
 }
