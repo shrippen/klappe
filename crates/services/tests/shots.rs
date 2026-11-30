@@ -331,6 +331,50 @@ fn a_locked_camera_layer_refuses_all_three() {
     s.add_shot_named(None, "", "").unwrap();
 }
 
+/// What the plan draws: the shot's camera, number, lens and setup (D-66).
+#[test]
+fn a_locked_camera_layer_refuses_the_plan_fields_of_a_shot() {
+    let mut s = open();
+    s.set_lock(Layer::Cameras, Lock::Locked);
+
+    for (field, value) in [
+        (ShotField::Camera, "b"),
+        (ShotField::Number, "12.9"),
+        (ShotField::Lens, "85"),
+        (ShotField::Setup, "s12-3"),
+    ] {
+        let result = s.edit_shot("s12-1", field, value);
+
+        assert!(
+            matches!(result, Err(ServiceError::Locked(Layer::Cameras))),
+            "{field:?}"
+        );
+    }
+    assert!(!s.can_undo());
+}
+
+/// Shot-list data stays free while the camera layer is locked (D-66).
+#[test]
+fn a_locked_camera_layer_leaves_the_list_fields_of_a_shot_free() {
+    let mut s = open();
+    s.set_lock(Layer::Cameras, Lock::Locked);
+
+    for (field, value) in [
+        (ShotField::ShortName, "Tür"),
+        (ShotField::Size, "close-up"),
+        (ShotField::Angle, "high"),
+        (ShotField::Movement, "pan"),
+        (ShotField::Description, "Blick zur Tür"),
+        (ShotField::Props, "Schlüssel"),
+        (ShotField::Gear, "Slider"),
+        (ShotField::Crew, "Ton"),
+        (ShotField::Note, "Nachdreh"),
+        (ShotField::VfxEffect, "Funken"),
+    ] {
+        s.edit_shot("s12-1", field, value).unwrap();
+    }
+}
+
 #[test]
 fn other_locks_do_not_stop_shots() {
     let mut s = open();

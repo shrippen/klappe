@@ -8,7 +8,7 @@ use klappe_stellprobe::{
 
 use super::export::VIEW_WIDTH_PX;
 use super::{Layer, Lock, Session};
-use crate::edit::{self, ShotField};
+use crate::edit::{self, ShotEdit, ShotField};
 use crate::error::ServiceError;
 use crate::field::Field;
 use crate::shot_edit;
@@ -151,47 +151,33 @@ impl Session {
             .collect()
     }
 
-    /// Changes one field of a shot; undoable (LH-06).
+    /// Changes one field of a shot; undoable (LH-06). Refused while the camera layer is
+    /// locked, for the fields the plan draws (`ShotField::edit_kind`).
     pub fn edit_shot(
         &mut self,
         id: &str,
         field: ShotField,
         value: &str,
     ) -> Result<(), ServiceError> {
-        let mut next = self.project.clone();
-        let plan = next
-            .scenes
-            .get_mut(self.scene)
-            .and_then(|s| s.plans.get_mut(self.plan))
-            .ok_or_else(|| ServiceError::NoShot(id.to_owned()))?;
-        if field == ShotField::Setup {
-            shot_edit::check_setup(plan, id, value)?;
-        }
-        if field == ShotField::Camera {
-            shot_edit::check_camera(plan, id)?;
-        }
-        let shot = plan
-            .shots
-            .iter_mut()
-            .find(|s| s.id == id)
-            .ok_or_else(|| ServiceError::NoShot(id.to_owned()))?;
+        self.shot_step(field.edit_kind(), "EditShot", |plan| {
+            if field == ShotField::Setup {
+                shot_edit::check_setup(plan, id, value)?;
+            }
+            if field == ShotField::Camera {
+                shot_edit::check_camera(plan, id)?;
+            }
+            let shot = shot_edit::shot_mut(&mut plan.shots, id)?;
 
-        edit::apply(shot, &plan.cameras, field, value)?;
-        shot_edit::follow_camera(plan, id);
-        if next == self.project {
-            return Ok(());
-        }
-
-        self.commit_step(next, "EditShot");
-        Ok(())
+            edit::apply(shot, &plan.cameras, field, value)?;
+            shot_edit::follow_camera(plan, id);
+            Ok(())
+        })
     }
 
     /// Gives shot `id` the storyboard picture `file` (PNG or JPEG), copied into the project's
     /// `bilder/`, or takes it away with `None`; undoable (LH-74). The copy stays in `bilder/`,
-    /// it is the user's file. Refused while the camera layer is locked, like any edit of a shot.
+    /// it is the user's file. Shot-list data, so free while the camera layer is locked.
     pub fn set_shot_image(&mut self, id: &str, file: Option<&Path>) -> Result<(), ServiceError> {
-        self.check_shot_lock()?;
-
         let image = match file {
             Some(file) => Some(klappe_store::add_image(&self.dir, file)?),
             None => None,
@@ -204,10 +190,8 @@ impl Session {
     /// wide as the camera view's PNG) and its storyboard picture; one undo step (LH-75). The
     /// time is the playhead if it lies within the shot, else the shot's start. Undo takes the
     /// reference away; the file stays, like a replaced picture of `set_shot_image`. Refused
-    /// while the camera layer is locked, and for a camera that sees nothing.
+    /// for a camera that sees nothing; free while the camera layer is locked, like the picture.
     pub fn shot_still(&mut self, id: &str) -> Result<(), ServiceError> {
-        self.check_shot_lock()?;
-
         let shot = self
             .plan()
             .and_then(|p| p.shots.iter().find(|s| s.id == id))
@@ -232,21 +216,10 @@ impl Session {
         image: Option<String>,
         step: &'static str,
     ) -> Result<(), ServiceError> {
-        let mut next = self.project.clone();
-        let plan = self.plan_in(&mut next)?;
-        let shot = plan
-            .shots
-            .iter_mut()
-            .find(|s| s.id == id)
-            .ok_or_else(|| ServiceError::NoShot(id.to_owned()))?;
-
-        shot.image = image;
-        if next == self.project {
-            return Ok(());
-        }
-
-        self.commit_step(next, step);
-        Ok(())
+        self.shot_step(ShotEdit::List, step, |plan| {
+            shot_edit::shot_mut(&mut plan.shots, id)?.image = image;
+            Ok(())
+        })
     }
 
     /// The path of a picture file of the project (`bilder/…`, as `ShotRow::image`); `None` for
@@ -258,7 +231,7 @@ impl Session {
     /// Whether `add_shot_named(camera, ..)` would be refused, so the dialog that asks for the
     /// names can say so before it opens.
     pub fn can_add_shot(&self, camera: Option<&str>) -> Result<(), ServiceError> {
-        self.check_shot_lock()?;
+        self.check_shot_lock(ShotEdit::Plan)?;
         self.camera_for_shot(camera).map(drop)
     }
 
@@ -272,21 +245,20 @@ impl Session {
         short_name: &str,
         description: &str,
     ) -> Result<String, ServiceError> {
-        self.check_shot_lock()?;
-
-        let camera = self.camera_for_shot(camera)?;
+        // Asked inside the step, so a locked layer is reported first.
+        let camera = self.camera_for_shot(camera);
         let scene = self.scene_number();
         let numbering = self.project.numbering;
         let at_s = self.time_s;
-        let mut next = self.project.clone();
-        let plan = self.plan_in(&mut next)?;
+        let mut id = String::new();
 
-        let id = shot_edit::add(plan, numbering, &scene, &camera, at_s);
-        if let Some(shot) = plan.shots.iter_mut().find(|s| s.id == id) {
+        self.shot_step(ShotEdit::Plan, "AddShot", |plan| {
+            id = shot_edit::add(plan, numbering, &scene, &camera?, at_s);
+            let shot = shot_edit::shot_mut(&mut plan.shots, &id)?;
             shot.short_name = short_name.to_owned();
             shot.description = description.to_owned();
-        }
-        self.commit_step(next, "AddShot");
+            Ok(())
+        })?;
         self.selected_shot = Some(id.clone());
         Ok(id)
     }
@@ -294,15 +266,14 @@ impl Session {
     /// Copies a shot with a new number and selects the copy; undoable. A copy is how one
     /// setup yields several shots (LH-70).
     pub fn copy_shot(&mut self, id: &str) -> Result<String, ServiceError> {
-        self.check_shot_lock()?;
-
         let scene = self.scene_number();
         let numbering = self.project.numbering;
-        let mut next = self.project.clone();
-        let plan = self.plan_in(&mut next)?;
+        let mut copy = String::new();
 
-        let copy = shot_edit::copy(plan, numbering, &scene, id)?;
-        self.commit_step(next, "CopyShot");
+        self.shot_step(ShotEdit::Plan, "CopyShot", |plan| {
+            copy = shot_edit::copy(plan, numbering, &scene, id)?;
+            Ok(())
+        })?;
         self.selected_shot = Some(copy.clone());
         Ok(copy)
     }
@@ -310,15 +281,14 @@ impl Session {
     /// Copies a shot as the next version of its number (12.3 to 12.3A) and selects the copy;
     /// undoable (LH-76).
     pub fn version_shot(&mut self, id: &str) -> Result<String, ServiceError> {
-        self.check_shot_lock()?;
-
         let scene = self.scene_number();
         let numbering = self.project.numbering;
-        let mut next = self.project.clone();
-        let plan = self.plan_in(&mut next)?;
+        let mut copy = String::new();
 
-        let copy = shot_edit::version(plan, numbering, &scene, id)?;
-        self.commit_step(next, "VersionShot");
+        self.shot_step(ShotEdit::Plan, "VersionShot", |plan| {
+            copy = shot_edit::version(plan, numbering, &scene, id)?;
+            Ok(())
+        })?;
         self.selected_shot = Some(copy.clone());
         Ok(copy)
     }
@@ -326,33 +296,25 @@ impl Session {
     /// Numbers the shots of the plan one after the other in cut order, versions keeping their
     /// letters; one undo step (LH-76).
     pub fn renumber_shots(&mut self) -> Result<(), ServiceError> {
-        self.check_shot_lock()?;
-
         let scene = self.scene_number();
         let numbering = self.project.numbering;
-        let mut next = self.project.clone();
-        let plan = self.plan_in(&mut next)?;
 
-        shot_edit::renumber(plan, numbering, &scene);
-        if next == self.project {
-            return Ok(());
-        }
-
-        self.commit_step(next, "RenumberShots");
-        Ok(())
+        self.shot_step(ShotEdit::Plan, "RenumberShots", |plan| {
+            shot_edit::renumber(plan, numbering, &scene);
+            Ok(())
+        })
     }
 
     /// Deletes a shot and the script links to it; undoable. If it was selected, the next
     /// shot in the list is, else the previous.
     pub fn delete_shot(&mut self, id: &str) -> Result<(), ServiceError> {
-        self.check_shot_lock()?;
-
         let numbering = self.project.numbering;
-        let mut next = self.project.clone();
-        let plan = self.plan_in(&mut next)?;
+        let mut neighbour = None;
 
-        let neighbour = shot_edit::remove(plan, numbering, id)?;
-        self.commit_step(next, "DeleteShot");
+        self.shot_step(ShotEdit::Plan, "DeleteShot", |plan| {
+            neighbour = shot_edit::remove(plan, numbering, id)?;
+            Ok(())
+        })?;
         if self.selected_shot.as_deref() == Some(id) {
             self.selected_shot = neighbour;
         }
@@ -394,12 +356,36 @@ impl Session {
         Ok(())
     }
 
-    /// Shots belong to cameras: no new, copied or deleted shot while they are locked.
-    fn check_shot_lock(&self) -> Result<(), ServiceError> {
-        if self.lock(Layer::Cameras) == Lock::Locked {
+    /// The one place that decides whether the locked camera layer refuses a shot edit
+    /// (D-66): what belongs to the plan is refused, shot-list data is free.
+    fn check_shot_lock(&self, edit: ShotEdit) -> Result<(), ServiceError> {
+        let locked = self.lock(Layer::Cameras) == Lock::Locked;
+        if edit == ShotEdit::Plan && locked {
             return Err(ServiceError::Locked(Layer::Cameras));
         }
 
+        Ok(())
+    }
+
+    /// Runs `change` on the current plan as one undo step named `step`, after the lock check
+    /// for `edit`; nothing happens when it changes nothing. Every edit of a shot's data goes
+    /// through here; dragging a shot's start or end in the timeline checks the same lock in
+    /// `retime.rs`.
+    pub(super) fn shot_step(
+        &mut self,
+        edit: ShotEdit,
+        step: &'static str,
+        change: impl FnOnce(&mut FloorPlan) -> Result<(), ServiceError>,
+    ) -> Result<(), ServiceError> {
+        self.check_shot_lock(edit)?;
+
+        let mut next = self.project.clone();
+        change(self.plan_in(&mut next)?)?;
+        if next == self.project {
+            return Ok(());
+        }
+
+        self.commit_step(next, step);
         Ok(())
     }
 

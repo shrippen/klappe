@@ -10,6 +10,11 @@ use std::path::Path;
 /// The variants of `ProjectEdit` that hold the edits of one area.
 const AREAS: [&str; 5] = ["Names", "Library", "Template", "Breakdown", "Team"];
 
+/// The calls that take a step's name; the name is the first text in quotes on the call's line,
+/// as `shot_step(field.edit_kind(), "EditShot", |plan| {`. A call that passes the name on in
+/// a variable has none there.
+const STEP_CALLS: [&str; 3] = ["commit_step(next, ", "shot_step(", "assign_image("];
+
 fn read(path: &str) -> String {
     fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
 }
@@ -42,15 +47,20 @@ fn variants(path: &str, name: &str) -> Vec<String> {
         .collect()
 }
 
-/// The names `Session` passes to `commit_step`, also by constant.
+/// The names `Session` passes to `commit_step` or `shot_step`, also by constant.
 fn session_steps() -> Vec<String> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/session");
     let mut names = Vec::new();
     for entry in fs::read_dir(dir).unwrap() {
         let text = fs::read_to_string(entry.unwrap().path()).unwrap();
-        for part in text.split("commit_step(next, \"").skip(1) {
-            // `commit` names nothing: an unnamed step.
-            names.push(part.split('"').next().unwrap().to_owned());
+        for call in STEP_CALLS {
+            for part in text.split(call).skip(1) {
+                // `commit` names nothing: an unnamed step.
+                let line = part.lines().next().unwrap_or_default();
+                if let Some(name) = line.split('"').nth(1) {
+                    names.push(name.to_owned());
+                }
+            }
         }
         // Names kept in a constant, as `const RESOLVE_STEP: &str = "ResolveScene";`.
         for line in text.lines().filter(|l| l.contains("_STEP: &str = \"")) {
@@ -102,7 +112,14 @@ fn every_step_has_a_text_in_both_languages() {
                 .into_iter()
                 .filter(|n| !n.is_empty())
                 .collect(),
-            &["AddShot", "RenamePlan", "Retime"],
+            &[
+                "AddShot",
+                "EditShot",
+                "ShotImage",
+                "ShotStill",
+                "RenamePlan",
+                "Retime",
+            ],
         ),
     ];
     let mut names: BTreeSet<String> = BTreeSet::new();

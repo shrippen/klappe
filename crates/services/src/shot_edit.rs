@@ -55,6 +55,14 @@ fn base_of<'a>(plan: &'a FloorPlan, shot: &Shot) -> Option<&'a Shot> {
         .find(|s| s.id == of.shot && s.version_of.is_none())
 }
 
+/// Shot `id` of `shots`.
+pub(crate) fn shot_mut<'a>(shots: &'a mut [Shot], id: &str) -> Result<&'a mut Shot, ServiceError> {
+    shots
+        .iter_mut()
+        .find(|s| s.id == id)
+        .ok_or_else(|| ServiceError::NoShot(id.to_owned()))
+}
+
 /// A shot that is no version, or whose base is gone, counts as a base.
 pub(crate) fn is_base(plan: &FloorPlan, shot: &Shot) -> bool {
     base_of(plan, shot).is_none()
