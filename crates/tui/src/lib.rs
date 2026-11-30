@@ -15,7 +15,6 @@ mod fountain;
 mod history;
 mod i18n;
 mod layout;
-mod links;
 mod terminal;
 mod theme;
 mod ui;
