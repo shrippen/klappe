@@ -5,7 +5,7 @@
 //! cursor leaves it.
 
 use klappe_services::{
-    enter_step, force_line, heading_like, suggest, tab_step, Context, EnterStep, Gap, Slot, Stage,
+    enter_step, force_line, heading_like, suggest, tab_step, Context, EnterStep, Gap, Slot,
     Suggestions,
 };
 
@@ -178,11 +178,7 @@ impl App {
 
     /// What the line at the cursor is for completion.
     fn context_at(&self, line: usize) -> Context {
-        match self.analysis.kind(line) {
-            TextKind::Heading => Context::Heading,
-            TextKind::Character => Context::Cue,
-            _ => Context::Line,
-        }
+        Context::of_slot(self.analysis.kind(line).slot())
     }
 
     /// Looks for suggestions at the end of the cursor line; none while one was dismissed for
@@ -242,7 +238,7 @@ impl App {
         let text = format!("{head}{choice}");
 
         let next = match open.items.stage.finishes() && self.next_is_blank(line) {
-            true => Some(self.after_stage(open.items.stage)),
+            true => Some(open.items.stage.next_element()),
             false => None,
         };
         let Some((slot, gap)) = next else {
@@ -252,13 +248,5 @@ impl App {
             return;
         };
         self.open_line(line, text, slot, gap);
-    }
-
-    /// The element after a finished stage: a time ends a heading, a name or extension a cue.
-    fn after_stage(&self, stage: Stage) -> (Slot, Gap) {
-        match stage {
-            Stage::Time => Slot::Heading.after_enter(),
-            _ => Slot::Character.after_enter(),
-        }
     }
 }

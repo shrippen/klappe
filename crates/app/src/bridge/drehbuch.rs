@@ -11,7 +11,7 @@ use klappe_services::{
     typed_caps, visible_entries, Align, Context, EnterStep, Gap, HeaderLine, ImportReport, Laid,
     MoveWay, OutlineEntry, OutlineKind, PrintUnderline, Revisions, SceneNumbering, SceneNumbers,
     ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage,
-    Slot, Stage, TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
+    Slot, TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -95,9 +95,7 @@ pub(super) fn suggest_json(text: &str, line: usize, kind: &str, pending: &str) -
     let slot = slot_of(if open { pending } else { kind });
     let context = match slot {
         Some(Slot::Heading) if open && !heading_like(row) => Context::Line,
-        Some(Slot::Heading) => Context::Heading,
-        Some(Slot::Character) => Context::Cue,
-        _ => Context::Line,
+        _ => Context::of_slot(slot),
     };
     // Plain text gets none: no need to read the whole book for it.
     if !can_suggest(row, context) {
@@ -109,10 +107,7 @@ pub(super) fn suggest_json(text: &str, line: usize, kind: &str, pending: &str) -
     };
 
     // A time of day ends a heading, a name or extension a cue: the next element follows.
-    let (next, gap) = match found.stage {
-        Stage::Time => Slot::Heading.after_enter(),
-        _ => Slot::Character.after_enter(),
-    };
+    let (next, gap) = found.stage.next_element();
     let head_utf16: usize = row.chars().take(found.from).map(char::len_utf16).sum();
     let options: Vec<_> = found.options.iter().take(MAX_SUGGESTIONS).collect();
 

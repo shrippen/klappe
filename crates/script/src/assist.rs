@@ -4,6 +4,7 @@
 
 use klappe_model::same_character_name;
 
+use crate::flow::{Gap, Slot};
 use crate::parse::{heading_prefix, DUAL_MARK, FORCE_CHARACTER, FORCE_HEADING, NUMBER_MARK};
 use crate::{Element, Located};
 
@@ -179,6 +180,18 @@ pub enum Context {
     Line,
 }
 
+impl Context {
+    /// What suggestions the element `slot` of a line gets: a place for a heading, a name for a
+    /// cue, else only what the line itself shows.
+    pub fn of_slot(slot: Option<Slot>) -> Self {
+        match slot {
+            Some(Slot::Heading) => Self::Heading,
+            Some(Slot::Character) => Self::Cue,
+            _ => Self::Line,
+        }
+    }
+}
+
 /// What part of the line a suggestion completes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
@@ -203,6 +216,15 @@ impl Stage {
     /// with the next one (a time of day ends a heading, a name or extension a cue).
     pub fn finishes(self) -> bool {
         matches!(self, Self::Time | Self::Name | Self::Extension)
+    }
+
+    /// The element that follows a finished stage and the gap before it: a time ends a heading,
+    /// a name or extension a cue.
+    pub fn next_element(self) -> (Slot, Gap) {
+        match self {
+            Self::Time => Slot::Heading.after_enter(),
+            _ => Slot::Character.after_enter(),
+        }
     }
 }
 
@@ -404,6 +426,23 @@ mod tests {
     }
 
     const SAMPLE: &str = "INT. KÜCHE - TAG\n\nA.\n\nANNA\nHi.\n\nBEN\nHo.\n\nANNA\nNa.\n\nEXT. HOF - NACHT\n\nCARL\nHm.\n\nINT. KÜCHE - NACHT\n\nB.\n";
+
+    #[test]
+    fn context_follows_slot() {
+        assert_eq!(Context::of_slot(Some(Slot::Heading)), Context::Heading);
+        assert_eq!(Context::of_slot(Some(Slot::Character)), Context::Cue);
+        assert_eq!(Context::of_slot(Some(Slot::Dialogue)), Context::Line);
+        assert_eq!(Context::of_slot(None), Context::Line);
+    }
+
+    #[test]
+    fn next_after_stage() {
+        let heading = (Slot::Action, Gap::Blank);
+        let cue = (Slot::Dialogue, Gap::None);
+        assert_eq!(Stage::Time.next_element(), heading);
+        assert_eq!(Stage::Name.next_element(), cue);
+        assert_eq!(Stage::Extension.next_element(), cue);
+    }
 
     fn options(v: &Vocabulary, line: &str, ctx: Context) -> Vec<String> {
         suggest(v, line, 99, ctx)
