@@ -374,8 +374,9 @@ impl Session {
     }
 
     /// Runs `change` on the current plan as one undo step named `step`, after the lock check
-    /// for `edit`; nothing happens when it changes nothing. Every edit of a shot goes
-    /// through here, so none decides the lock on its own.
+    /// for `edit`; nothing happens when it changes nothing. Every edit of a shot's data goes
+    /// through here; dragging a shot's start or end in the timeline checks the same lock in
+    /// `retime.rs`.
     pub(super) fn shot_step(
         &mut self,
         edit: ShotEdit,
