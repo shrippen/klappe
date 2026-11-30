@@ -434,7 +434,10 @@ Kirigami.ApplicationWindow {
             recent.projects = ctl.recentStore
         }
     }
-    Component.onCompleted: ctl.loadRecent(recent.projects)
+    Component.onCompleted: {
+        ctl.loadRecent(recent.projects)
+        ctl.serveAssistant()
+    }
 
     // Closing keeps the last seconds too: they go to the backup, offered at the next open.
     onClosing: {

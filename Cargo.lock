@@ -912,6 +912,7 @@ dependencies = [
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+ "klappe-mcp",
  "klappe-services",
  "serde",
  "serde_json",
@@ -951,6 +952,14 @@ dependencies = [
 [[package]]
 name = "klappe-imagehead"
 version = "0.0.1"
+
+[[package]]
+name = "klappe-mcp"
+version = "0.0.1"
+dependencies = [
+ "klappe-services",
+ "serde_json",
+]
 
 [[package]]
 name = "klappe-model"
