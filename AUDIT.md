@@ -1,7 +1,7 @@
 # Code-Audit Klappe, 30.11.2026, Stand da72481e
 
 ## Urteil
-Das Repo ist wartbar: Die Schichten halten, die Abhängigkeiten stimmen mit `ARCHITECTURE.md` überein, und von den zehn Funden des 21. Audits sind acht ganz behoben, zwei zum Teil. In den 30 PRs seitdem (Projektdialog, Drehorte im Freien, VFX-Liste, Kamerablick, Drohne) ist ein Muster zurückgekehrt: Eine Regel wird an der Stelle neu geschrieben, an der sie gebraucht wird, statt die vorhandene zu rufen. So prüfen vier Stellen auf eigene Art, ob zwei Szenennummern gleich sind (Fund 1, die Kommandozeile weicht schon ab), drei Wege, was eine Kameramarke darf (Fund 3), und drei Bausteine, ob ein Schuss VFX verlangt (Fund 4). Dazu stehen so viele Dateien knapp unter der Längengrenze, dass der nächste PR an der Planfläche, am Drehbuch oder an der Karte der Auswahl an der CI scheitern kann (Fund 2).
+Das Repo ist wartbar: Die Schichten halten, die Abhängigkeiten stimmen mit `ARCHITECTURE.md` überein, und von den zehn Funden des 21. Audits sind acht ganz behoben, zwei zum Teil. In den 30 PRs seitdem (Projektdialog, Drehorte im Freien, VFX-Liste, Kamerablick, Drohne) ist ein Muster zurückgekehrt: Eine Regel wird an der Stelle neu geschrieben, an der sie gebraucht wird, statt die vorhandene zu rufen. So prüfen vier Stellen auf eigene Art, ob zwei Szenennummern gleich sind (Fund 1, die Kommandozeile weicht schon ab), drei Wege, was eine Kameramarke darf (Fund 3), und drei Bausteine, ob ein Shot VFX verlangt (Fund 4). Dazu stehen so viele Dateien knapp unter der Längengrenze, dass der nächste PR an der Planfläche, am Drehbuch oder an der Karte der Auswahl an der automatischen Prüfung (CI) scheitern kann (Fund 2).
 
 ## Kennzahlen
 | | letztes Audit | jetzt |
@@ -32,30 +32,30 @@ Aufwand klein je Schritt, mehrere kleine PRs (reines Verschieben). Risiko keins 
 Beleg: `crates/app/src/bridge/start.rs:59`, `crates/app/src/bridge/state.rs:62`, `crates/model/src/plan.rs:347`, `:397`, `:495`, `crates/store/src/lib.rs:515`, `:707`, `crates/stellprobe/src/display.rs:239`, `:423`, `crates/app/src/manage.rs:299`, `crates/app/src/plan.rs:297`, `crates/app/src/selection.rs:293`, `crates/app/src/bridge/draw.rs:184`, `ARCHITECTURE.md:97`, `:105`.
 
 ### 3. Was eine Kameramarke darf, prüfen drei Wege je für sich, mit verschiedenen Ergebnissen
-Eine Vorlage prüft jede Marke ganz (Ort höchstens 1000 m vom Ursprung, Höhe nach Kamerawagen, Neigung, Objektiv). Eine Änderung im Plan verlangt für den Ort nur eine endliche Zahl und prüft die Höhe an zwei Stellen nacheinander. Beim Laden prüft niemand die Kameramarken; die Sitzung muss deshalb zu hohe Marken dulden, die schon im Projekt stehen. Folge: Eine Figur lässt sich auf 5000 m ziehen, und wer den Plan danach als Vorlage ablegt, bekommt „Wert ungültig“. Dasselbe Muster ist für Öffnungen (7. Audit Fund 3) und Bibliothekseinträge (8. Audit Fund 2) gemeldet und offen.
+Eine Vorlage prüft jede Marke ganz (Ort höchstens 1000 m vom Ursprung, Höhe nach Kamerawagen, Neigung, Objektiv). Eine Änderung im Plan verlangt für den Ort nur eine endliche Zahl und prüft die Höhe an zwei Stellen nacheinander. Beim Laden prüft niemand die Kameramarken; die Sitzung muss deshalb zu hohe Marken dulden, die schon im Projekt stehen. Folge: Eine Figur lässt sich auf 5000 m ziehen, und wer den Plan danach als Vorlage ablegt, bekommt „Ungültiger Wert für Punkt“. Dasselbe Muster ist für Öffnungen (7. Audit Fund 3) und Bibliothekseinträge (8. Audit Fund 2) gemeldet und offen.
 Was es kostet: Jedes neue Feld oder jede neue Grenze einer Marke muss an drei Stellen in zwei Bausteinen gleich eingetragen werden. `ARCHITECTURE.md` nennt nur die Prüfung beim Laden, und gerade die fehlt für Kameras.
 Vorschlag: Die zusammengesetzten Prüfungen (Punkt, Marke, Kameramarke, Öffnung, Bibliothekseintrag) stehen einmal im Modell neben den Grenzen; Laden, Vorlagen und Sitzung rufen sie.
 Aufwand mittel. Risiko gering (`store/tests/templates.rs`, `services/tests/plan_edit.rs`).
 Beleg: `crates/store/src/template.rs:80`, `:86`, `:97`, `crates/store/src/lib.rs:566`, `crates/services/src/plan_edit/check.rs:127`, `:242`, `crates/services/src/plan_edit/marks.rs:359`, `crates/services/src/project_edit/templates.rs:234`, `crates/model/src/limits.rs:1`, `ARCHITECTURE.md:97`.
 
-### 4. Ob ein Schuss VFX verlangt, entscheiden drei Bausteine je selbst
+### 4. Ob ein Shot VFX verlangt, entscheiden drei Bausteine je selbst
 Die Regel lautet: ein Effekt, oder ein Punkt, der auf der gültigen Checkliste steht. Sie steht in der Stellprobe (Kennzeichen im Plan), im Export (VFX-Blatt, Spalten der Shotliste) und in der Sitzung (Punkte der Karte). Der Export hängt schon an der Stellprobe und könnte ihre Regel nutzen.
-Was es kostet: Ändert sich, wann ein Schuss als VFX-Schuss gilt (etwa nur mit offenen Punkten), zeigen Plan, Druck und Karte ohne Meldung Verschiedenes.
+Was es kostet: Ändert sich, wann ein Shot als VFX-Shot gilt (etwa nur mit offenen Punkten), zeigen Plan, Druck und Karte ohne Meldung Verschiedenes.
 Vorschlag: Die VFX-Angaben im Modell bekommen „verlangt VFX bei dieser Liste“ und „benötigte Punkte dieser Liste“; alle drei Stellen rufen das.
 Aufwand klein. Risiko gering (`vfx_sheet_tests.rs`, `vfx_tag_tests.rs`, `display/tests/camera_aids.rs`).
 Beleg: `crates/stellprobe/src/display/cameras.rs:143`, `:165`, `crates/export/src/shots.rs:192`, `:200`, `crates/services/src/session/shots.rs:74`, `crates/model/src/vfx.rs:5`.
 
-### 5. Jede Änderung an einer Einstellung sucht sie selbst und entscheidet selbst, ob die gesperrte Kamera-Ebene sie verbietet
-Zwölf Funktionen der Sitzung suchen den Schuss je mit eigenem Block. Neun lehnen ab, solange die Kamera-Ebene gesperrt ist; das Ändern eines Felds und die beiden VFX-Häkchen nicht. Der Kommentar beim Bild sagt „wie jede Änderung einer Einstellung“, das stimmt also nicht.
-Was es kostet: Jede neue Änderung an einem Schuss entscheidet neu, ob die Sperre gilt, und niemand merkt die Abweichung.
-Vorschlag: eine gemeinsame Funktion, die den Schuss holt, die Sperre nach einer festen Regel prüft und den Schritt merkt. Welche Regel gilt (Sperre für alle Änderungen am Schuss oder nur für die im Plan sichtbaren), entscheidet der Eigentümer.
+### 5. Jede Änderung an einem Shot sucht sie selbst und entscheidet selbst, ob die gesperrte Kamera-Ebene sie verbietet
+Zwölf Funktionen der Sitzung suchen den Shot je mit eigenem Block. Acht lehnen ab, solange die Kamera-Ebene gesperrt ist; das Ändern eines Felds und die beiden VFX-Häkchen nicht. Der Kommentar beim Bild sagt „wie jede Änderung eines Shots“, das stimmt also nicht.
+Was es kostet: Jede neue Änderung an einem Shot entscheidet neu, ob die Sperre gilt, und niemand merkt die Abweichung.
+Vorschlag: eine gemeinsame Funktion, die den Shot holt, die Sperre nach einer festen Regel prüft und den Schritt merkt. Welche Regel gilt (Sperre für alle Änderungen am Shot oder nur für die im Plan sichtbaren), entscheidet der Eigentümer.
 Aufwand klein. Risiko gering (`services/tests/shots.rs`, `vfx.rs`, `shot_still.rs`).
 Beleg: `crates/services/src/session/shots.rs:44`, `:161`, `:197`, `:220`, `:404`, `crates/services/src/session/vfx.rs:68`, `:91`, `:120`, `crates/services/src/shot_edit.rs:232`, `:280`.
 
-### 6. Ein Schuss wird an 13 Stellen Feld für Feld gebaut
-Der Schuss hat 19 Felder und keinen Startwert. Die Sitzung baut einen neuen mit allen Feldern, zwölf Testhilfen in vier Bausteinen tun dasselbe.
-Was es kostet: Jedes neue Feld am Schuss sind mindestens 13 Änderungen, die `ARCHITECTURE.md` („New field on a card“) nicht nennt; beim VFX-Feld waren es neun Dateien.
-Vorschlag: Das Modell bekommt einen Schuss mit Startwerten (das, was die Sitzung heute anlegt); alle Stellen nennen nur, was abweicht.
+### 6. Ein Shot wird an 13 Stellen Feld für Feld gebaut
+Der Shot hat 19 Felder und keinen Startwert. Die Sitzung baut einen neuen mit allen Feldern, zwölf Testhilfen in vier Bausteinen tun dasselbe.
+Was es kostet: Jedes neue Feld am Shot sind mindestens 13 Änderungen, die `ARCHITECTURE.md` („New field on a card“) nicht nennt; beim VFX-Feld waren es neun Dateien.
+Vorschlag: Das Modell bekommt einen Shot mit Startwerten (das, was die Sitzung heute anlegt); alle Stellen nennen nur, was abweicht.
 Aufwand klein. Risiko keins (bis auf eine Stelle nur Tests).
 Beleg: `crates/model/src/shot.rs:16`, `crates/services/src/shot_edit.rs:195`, `crates/store/tests/store.rs:97`, `crates/export/tests/shots.rs:105`, `crates/stellprobe/src/display/tests.rs:477`, `ARCHITECTURE.md:101`.
 
@@ -81,9 +81,9 @@ Aufwand klein. Risiko gering (Tests in der Datei).
 Beleg: `crates/app/src/manage.rs:41`, `:104`, `:127`, `:166`, `:231`, `:264`, `crates/services/src/start.rs:44`, `:130`.
 
 ### 10. Das Terminal ordnet die Szenen des Buchs über den Text der Nummer zu, obwohl die Sitzung das zuverlässig kann
-Das Terminal wählt beim Lesen jede Szene einmal in der Sitzung aus, legt Einstellungen und Marken unter der Szenennummer ab und sucht später mit der Nummer aus dem Buch. Die Sitzung sagt ausdrücklich, dass die Nummer dafür nicht reicht (Buch ohne Nummern, doppelte Nummer), und kennt die Zeile jeder Szene im Buch schon. Die Ablage wird an vier Stellen von Hand neu gelesen, nach einer Antwort im Buch-Dialog nicht.
-Was es kostet: Jede Änderung daran, wie Buch und Projekt zusammenfinden, muss das Terminal getrennt nachbauen; fehlt es, zeigt es still fremde oder keine Einstellungen.
-Vorschlag: Die Sitzung liefert Einstellungen und Zählungen je Szene des Buchs; das Terminal zeigt sie nur.
+Das Terminal wählt beim Lesen jede Szene einmal in der Sitzung aus, legt Shots und Marken unter der Szenennummer ab und sucht später mit der Nummer aus dem Buch. Die Sitzung sagt ausdrücklich, dass die Nummer dafür nicht reicht (Buch ohne Nummern, doppelte Nummer), und kennt die Zeile jeder Szene im Buch schon. Die Ablage wird an vier Stellen von Hand neu gelesen, nach einer Antwort im Buch-Dialog nicht.
+Was es kostet: Jede Änderung daran, wie Buch und Projekt zusammenfinden, muss das Terminal getrennt nachbauen; fehlt es, zeigt es still fremde oder keine Shots.
+Vorschlag: Die Sitzung liefert Shots und Zählungen je Szene des Buchs; das Terminal zeigt sie nur.
 Aufwand klein bis mittel. Risiko gering (`tui/src/tests.rs`).
 Beleg: `crates/tui/src/links.rs:17`, `:43`, `crates/tui/src/app.rs:189`, `:608`, `crates/tui/src/app/book.rs:102`, `crates/services/src/session/scene_book.rs:1`, `crates/services/src/views.rs:325`.
 
