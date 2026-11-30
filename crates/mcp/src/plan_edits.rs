@@ -145,4 +145,98 @@ mod tests {
             assert!(names.iter().any(|n| n == name), "`{name}` is not a variant");
         }
     }
+
+    /// One example edit for every form the text shows of the nested enums.
+    fn nested_examples() -> Vec<serde_json::Value> {
+        use serde_json::json;
+
+        let at = json!({ "x_m": 1.0, "y_m": 2.0 });
+        let mark = json!({ "Mark": { "character": "id", "index": 1 } });
+        let sources = [
+            json!({ "Figure": "id" }),
+            json!({ "Camera": "id" }),
+            json!({ "Light": "id" }),
+            json!({ "Object": "id" }),
+            json!({ "Note": "id" }),
+            json!({ "Image": "id" }),
+            json!({ "Drawing": "id" }),
+            json!({ "Wall": 0 }),
+            mark.clone(),
+            json!({ "ObjectMark": { "object": "id", "index": 0 } }),
+            json!({ "Opening": { "wall": 0, "index": 0 } }),
+        ];
+        let lights = [
+            json!({ "Kind": "fresnel" }),
+            json!({ "Preset": "id" }),
+            json!({ "Beam": 40.0 }),
+            json!({ "Power": 100.0 }),
+            json!({ "Temp": 5600.0 }),
+        ];
+        let objects = [
+            json!({ "Kind": "table" }),
+            json!("Mirror"),
+            json!("ResetSize"),
+            json!({ "Label": "text" }),
+            json!("Unbind"),
+        ];
+        let paces = [json!("Walk"), json!("Run"), json!({ "Speed": 2.0 })];
+        let mut edits = vec![json!({ "RemoveBackground": null })];
+
+        for source in &sources {
+            edits.push(json!({ "Move": { "source": source, "to": at } }));
+        }
+        for change in &lights {
+            edits.push(json!({ "SetLight": { "light": "id", "change": change } }));
+        }
+        for change in &objects {
+            let source = &sources[3];
+            edits.push(json!({ "SetObject": { "source": source, "change": change } }));
+        }
+        for pace in &paces {
+            edits.push(json!({ "SetPace": { "source": mark, "pace": pace } }));
+        }
+
+        edits
+    }
+
+    /// Every form the text shows for a nested enum is one serde reads as a `PlanEdit`, so
+    /// renaming an inner variant breaks this test.
+    #[test]
+    fn the_nested_forms_parse() {
+        use klappe_services::PlanEdit;
+
+        for edit in nested_examples() {
+            let parsed = serde_json::from_value::<PlanEdit>(edit.clone());
+
+            assert!(parsed.is_ok(), "{edit}: {:?}", parsed.err());
+        }
+        // The text shows each tag.
+        for tag in [
+            "Figure",
+            "Camera",
+            "Light",
+            "Object",
+            "Note",
+            "Image",
+            "Drawing",
+            "Wall",
+            "Mark",
+            "ObjectMark",
+            "Opening",
+            "Kind",
+            "Preset",
+            "Beam",
+            "Power",
+            "Temp",
+            "Mirror",
+            "ResetSize",
+            "Label",
+            "Unbind",
+            "Walk",
+            "Run",
+            "Speed",
+        ] {
+            assert!(TEXT.contains(tag), "`{tag}` is not in the text");
+        }
+    }
 }
