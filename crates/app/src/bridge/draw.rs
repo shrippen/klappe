@@ -251,8 +251,20 @@ impl qobject::Controller {
         if tool == Tool::Select && edit.is_some() {
             self.as_mut().rust_mut().get_mut().selected = selected.grab(grabbed);
         }
-        match tools::drag_step(edit, phase, preview) {
-            DragStep::Preview(edit) => self.preview_edit(&edit, caption.as_ref()),
+        let step = tools::drag_step(edit, phase, preview);
+        self.settle_drag(step, caption.as_ref(), tool)
+    }
+
+    /// What the drag does to the plan on screen: show the preview, commit the edit, or put the
+    /// project back.
+    fn settle_drag(
+        self: Pin<&mut Self>,
+        step: DragStep,
+        caption: Option<&Measure>,
+        tool: Tool,
+    ) -> bool {
+        match step {
+            DragStep::Preview(edit) => self.preview_edit(&edit, caption),
             DragStep::Commit(edit) => self.commit_grabbed(edit, tool),
             DragStep::Restore => {
                 self.refresh();
