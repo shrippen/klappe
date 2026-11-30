@@ -5,7 +5,7 @@
 //! cursor leaves it.
 
 use klappe_services::{
-    enter_step, force_line, heading_like, suggest, tab_step, Context, EnterStep, Gap, Slot,
+    enter_step, force_line, line_slot, suggest, tab_step, Context, EnterStep, Gap, Slot,
     Suggestions,
 };
 
@@ -30,17 +30,16 @@ impl App {
         self.slot_of(line) == Some(Slot::Parenthetical)
     }
 
-    fn heading_like_at(&self, line: usize) -> bool {
-        heading_like(self.editor.lines().get(line).map_or("", String::as_str))
-    }
-
     /// The kind of the pending line, if `line` is it and still looks like its slot.
     pub(super) fn pending_kind(&self, line: usize) -> Option<TextKind> {
-        match self.pending {
-            Some((at, Slot::Heading)) if at == line && !self.heading_like_at(line) => None,
-            Some((at, slot)) if at == line => Some(TextKind::of_slot(slot)),
-            _ => None,
+        let (at, slot) = self.pending?;
+        if at != line {
+            return None;
         }
+
+        // A blank line is plain text to the reader: only the pending slot is left.
+        let row = self.editor.lines().get(line).map_or("", String::as_str);
+        line_slot(TextKind::Blank, Some(slot), row).map(TextKind::of_slot)
     }
 
     fn set_pending(&mut self, line: usize, slot: Slot) {
@@ -64,13 +63,11 @@ impl App {
         let Some((line, slot)) = self.pending else {
             return;
         };
-        if self.pending_kind(line).is_none() {
-            return;
-        }
         let Some(kind) = self.analysis.kinds.get_mut(line) else {
             return;
         };
-        if matches!(kind, TextKind::Blank | TextKind::Action) {
+        let row = self.editor.lines().get(line).map_or("", String::as_str);
+        if let Some(slot) = line_slot(*kind, Some(slot), row) {
             *kind = TextKind::of_slot(slot);
         }
     }

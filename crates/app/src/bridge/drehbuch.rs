@@ -6,7 +6,7 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    can_suggest, enter_step, error_text, heading_like, move_entry, outline, outline_info,
+    can_suggest, enter_step, error_text, line_slot, move_entry, outline, outline_info,
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
     typed_caps, visible_entries, Align, Context, EnterStep, Gap, HeaderLine, ImportReport, Laid,
     MoveWay, OutlineEntry, OutlineKind, PrintUnderline, Revisions, SceneNumbering, SceneNumbers,
@@ -44,6 +44,12 @@ fn letter(kind: TextKind) -> char {
         .iter()
         .find(|(k, _, _)| *k == kind)
         .map_or(' ', |(_, letter, _)| *letter)
+}
+
+fn kind_of(letter: &str) -> Option<TextKind> {
+    let first = letter.chars().next()?;
+
+    Some(KINDS.iter().find(|(_, l, _)| *l == first)?.0)
 }
 
 fn slot_of(letter: &str) -> Option<Slot> {
@@ -89,14 +95,8 @@ pub(super) fn suggest_json(text: &str, line: usize, kind: &str, pending: &str) -
     let Some(row) = text.split('\n').nth(line) else {
         return String::new();
     };
-    // The open element counts while the reader sees plain text there, as in the terminal.
-    let plain = kind == letter(TextKind::Blank).to_string() || slot_of(kind) == Some(Slot::Action);
-    let open = !pending.is_empty() && plain;
-    let slot = slot_of(if open { pending } else { kind });
-    let context = match slot {
-        Some(Slot::Heading) if open && !heading_like(row) => Context::Line,
-        _ => Context::of_slot(slot),
-    };
+    let slot = kind_of(kind).and_then(|k| line_slot(k, slot_of(pending), row));
+    let context = Context::of_slot(slot);
     // Plain text gets none: no need to read the whole book for it.
     if !can_suggest(row, context) {
         return String::new();
@@ -106,7 +106,6 @@ pub(super) fn suggest_json(text: &str, line: usize, kind: &str, pending: &str) -
         return String::new();
     };
 
-    // A time of day ends a heading, a name or extension a cue: the next element follows.
     let (next, gap) = found.stage.next_element();
     let head_utf16: usize = row.chars().take(found.from).map(char::len_utf16).sum();
     let options: Vec<_> = found.options.iter().take(MAX_SUGGESTIONS).collect();

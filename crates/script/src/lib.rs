@@ -34,7 +34,7 @@ mod xml;
 
 pub use align::{align, heading_print, scene_states, Alignment, Fingerprint, Outcome, SceneState};
 pub use assist::{
-    can_suggest, heading_like, heading_outdoor, heading_place, suggest, Context, Stage,
+    can_suggest, heading_like, heading_outdoor, heading_place, line_slot, suggest, Context, Stage,
     Suggestions, Vocabulary,
 };
 pub use caps::typed_caps;
