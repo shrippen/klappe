@@ -1,7 +1,5 @@
 import QtQuick
-import QtQuick.Layouts
 import QtTest
-import QtCore
 import "../../qml"
 
 // What the workspace places over the plan (D-44, D-50): the hint, the notice, the cards, the
@@ -74,52 +72,9 @@ TestCase {
         return { name: name, x: at.x, y: at.y, w: item.width, h: item.height }
     }
 
-    function inside(work, b) {
-        verify(b.x >= -tolerance && b.y >= -tolerance, b.name + " starts outside")
-        verify(b.x + b.w <= work.width + tolerance, b.name + " ends right of the window: " + (b.x + b.w))
-        verify(b.y + b.h <= work.height + tolerance, b.name + " ends below the window: " + (b.y + b.h))
-        verify(b.w > 0 && b.h > 0, b.name + " is empty")
-    }
-
-    function apart(a, b) {
-        const overlap = a.x < b.x + b.w - tolerance && b.x < a.x + a.w - tolerance
-                     && a.y < b.y + b.h - tolerance && b.y < a.y + a.h - tolerance
-        verify(!overlap, a.name + " lies on " + b.name)
-    }
-
-    // The shown columns and grips are whole inside the work area; the columns lie on the plan
-    // (that is the point of D-44) but not on each other.
-    function columnsInside(work, step) {
-        const boxes = ["scriptColumn", "shotColumn"].map(n => box(work, n)).filter(b => b !== null)
-        boxes.forEach(b => inside(work, b))
-        for (const g of ["scriptGrip", "shotGrip"]) {
-            inside(work, box(work, g))
-        }
-        if (boxes.length === 2) {
-            apart(boxes[0], boxes[1])
-        }
-    }
-
     // A plan to draw: without one the plan's controls stay hidden.
     function withPlan() {
         fake.planJson = JSON.stringify({ width: 10, depth: 8, shapes: [] })
-    }
-
-    function shoot(work, step) {
-        const dir = StandardPaths.writableLocation(StandardPaths.TempLocation).toString().replace("file://", "")
-        const image = grabImage(win)
-        image.save(dir + "/klappe-workspace-" + step + ".png")
-    }
-
-    // The settings of a name nobody used: what a first start finds.
-    property int fresh: 0
-    function freshWindow(w) {
-        fresh++
-        Qt.application.organization = "klappe-test-fresh-" + Date.now() + "-" + fresh
-        const work = createTemporaryObject(windowComponent, tc, { width: w, height: 800 })
-        win = work
-        waitForRendering(work.workspace)
-        return work.workspace
     }
 
     // The box of `child` in the work area, for `apart`.

@@ -105,10 +105,6 @@ TestCase {
         header.children.forEach(c => { if (c.menu) { c.menu.close() } })
     }
 
-    function names(header) {
-        return header.commandPalette.entries.map(c => c.text)
-    }
-
     function test_the_path_names_project_scene_and_plan() {
         const header = make()
 
