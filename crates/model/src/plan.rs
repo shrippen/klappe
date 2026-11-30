@@ -772,14 +772,6 @@ mod tests {
         assert_eq!(back, mark);
     }
 
-    /// A new way goes on by the rig of the last, but a tripod does not move.
-    #[test]
-    fn a_way_goes_on_by_its_rig() {
-        assert_eq!(Rig::Tripod.onward(), Rig::Dolly);
-        assert_eq!(Rig::Rickshaw.onward(), Rig::Rickshaw);
-        assert_eq!(Rig::Drone.onward(), Rig::Drone);
-    }
-
     /// `name` is what the file holds and `from_name` reads it back.
     #[test]
     fn rig_names_are_the_file_names() {

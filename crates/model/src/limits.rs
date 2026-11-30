@@ -123,4 +123,12 @@ mod tests {
         let alone = marks(&[Rig::Drone]);
         assert_eq!(leg_rig(&alone, 0), Rig::Drone);
     }
+
+    /// A new way goes on by the rig of the last, but a tripod does not move.
+    #[test]
+    fn a_way_goes_on_by_its_rig() {
+        assert_eq!(Rig::Tripod.onward(), Rig::Dolly);
+        assert_eq!(Rig::Rickshaw.onward(), Rig::Rickshaw);
+        assert_eq!(Rig::Drone.onward(), Rig::Drone);
+    }
 }
