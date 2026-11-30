@@ -10,9 +10,14 @@ use crate::{numbered_head, parse_located, split_number, Element};
 pub const OMITTED_DE: &str = "ENTFÄLLT";
 pub const OMITTED_EN: &str = "OMITTED";
 
-/// Whether two scene numbers are the same: the case of a number is style ("12a" is "12A").
+/// What two scene numbers are compared by: the case of a number is style ("12a" is "12A").
+pub fn number_key(number: &str) -> String {
+    number.to_lowercase()
+}
+
+/// Whether two scene numbers are the same.
 pub fn same_number(a: &str, b: &str) -> bool {
-    a.to_lowercase() == b.to_lowercase()
+    number_key(a) == number_key(b)
 }
 
 /// Which numbers `number_scenes` may change.
@@ -137,7 +142,7 @@ fn assign(heads: &[Heading], rules: &NumberRules) -> Vec<String> {
 
     let mut used: HashSet<String> = heads
         .iter()
-        .filter_map(|h| h.number.as_deref().map(str::to_lowercase))
+        .filter_map(|h| h.number.as_deref().map(number_key))
         .collect();
     let mut last: Option<Parts> = None;
     let mut out = Vec::new();
@@ -158,7 +163,7 @@ fn assign(heads: &[Heading], rules: &NumberRules) -> Vec<String> {
             None => {
                 let later = heads[i..].iter().find_map(|h| h.number.as_deref());
                 let number = next_free(last.as_ref(), later, &used);
-                used.insert(number.to_lowercase());
+                used.insert(number_key(&number));
                 number
             }
         };
@@ -285,7 +290,7 @@ fn next_free(last: Option<&Parts>, later: Option<&str>, used: &HashSet<String>) 
         None => later_plain,
         Some(_) => !parts.before.is_empty() && later_plain,
     };
-    if last.is_none() && !later_plain && !used.contains(&parts.text().to_lowercase()) {
+    if last.is_none() && !later_plain && !used.contains(&number_key(&parts.text())) {
         return parts.text();
     }
 
@@ -294,7 +299,7 @@ fn next_free(last: Option<&Parts>, later: Option<&str>, used: &HashSet<String>) 
             true => parts.before = bump(&parts.before),
             false => parts.after = bump(&parts.after),
         }
-        if !used.contains(&parts.text().to_lowercase()) {
+        if !used.contains(&number_key(&parts.text())) {
             return parts.text();
         }
     }

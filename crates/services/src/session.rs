@@ -13,6 +13,7 @@ use undo::Snapshot;
 
 mod blank;
 mod book;
+mod book_links;
 mod breakdown;
 mod export;
 mod fade;

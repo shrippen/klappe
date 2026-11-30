@@ -127,6 +127,7 @@ impl App {
             self.unanswered.clear();
         }
         self.book_sel = 0;
+        self.read_links();
         self.refresh_book_note();
         if !self.book_asks() {
             self.mode = Mode::Normal;
@@ -186,6 +187,7 @@ impl App {
             self.notice = Some(Notice::SaveFailed(error_text(self.lang, &e)));
         }
         self.book_sel = 0;
+        self.read_links();
         self.refresh_book_note();
 
         Flow::Continue

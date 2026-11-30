@@ -89,11 +89,12 @@ pub use sun_input::{read_site, read_sun_time};
 pub use versions::{color_text, scene_heading_text, scene_status_text};
 pub use vfx::{vfx_name, Ticked};
 pub use views::{
-    AxisChoice, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow, Elsewhere, Hint,
-    LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow, Marker, NotShot,
-    Overview, PersonRow, PlaceRow, PlanRow, SceneCard, SceneRef, SceneRow, SceneUse, ScriptLine,
-    ScriptRow, Segment, SetupOption, SheetCategory, SheetElement, SheetFigure, SheetLookElement,
-    SheetView, ShotFigure, ShotRow, Suggestion, SunTexts, TemplateEntry, Track, TrackKind, ViewRow,
+    AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow,
+    Elsewhere, Hint, LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow,
+    Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, SceneCard, SceneLinks, SceneRef,
+    SceneRow, SceneUse, ScriptLine, ScriptRow, Segment, SetupOption, SheetCategory, SheetElement,
+    SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, Suggestion, SunTexts,
+    TemplateEntry, Track, TrackKind, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.

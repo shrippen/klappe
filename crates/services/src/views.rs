@@ -1,5 +1,7 @@
 //! Plain data for the surfaces: what a row, a track or a script line shows.
 
+use std::collections::HashMap;
+
 use klappe_model::{
     Dash, DoorSide, FigureColor, Fill, Hinge, LibraryItem, ObjectShape, OpeningKind, SunTime,
     Template, Venue,
@@ -213,6 +215,52 @@ pub struct ScriptLine {
     pub current: bool,
     /// Id of the character a cue names (D-08); empty for any other line.
     pub character: String,
+}
+
+/// The links of the project to the scenes of the book, by each scene's place among the
+/// headings (0 is the first heading).
+#[derive(Debug, Default)]
+pub struct BookLinks {
+    scenes: HashMap<usize, SceneLinks>,
+}
+
+impl BookLinks {
+    pub(crate) fn new(scenes: HashMap<usize, SceneLinks>) -> Self {
+        Self { scenes }
+    }
+
+    /// The links of the scene with the n-th heading of the book, if the heading at that
+    /// place is still the one they were read from: the same number (any case) or, for
+    /// unnumbered headings, the same text. Else `None`: the text moved under them.
+    pub fn scene(&self, place: usize, heading: &str, number: Option<&str>) -> Option<&SceneLinks> {
+        let links = self.scenes.get(&place)?;
+        let same = match (&links.number, number) {
+            (Some(read), Some(now)) => klappe_script::same_number(read, now),
+            (None, None) => links.heading == heading,
+            _ => false,
+        };
+
+        same.then_some(links)
+    }
+}
+
+/// What one scene of the book is linked to.
+#[derive(Debug, Default)]
+pub struct SceneLinks {
+    /// Shots and figures of its first plan; `None` without a plan.
+    pub counts: Option<(usize, usize)>,
+    /// The chips of its elements, by index within the scene (`ScriptLine::index`).
+    pub(crate) chips: HashMap<usize, Vec<Chip>>,
+    /// The heading these were read from.
+    pub(crate) heading: String,
+    pub(crate) number: Option<String>,
+}
+
+impl SceneLinks {
+    /// The shots and marks linked to the element at this index of the scene.
+    pub fn chips(&self, index: usize) -> &[Chip] {
+        self.chips.get(&index).map_or(&[], Vec::as_slice)
+    }
 }
 
 /// A scene a character plays in (D-08): how often it speaks there and in how many plans it
