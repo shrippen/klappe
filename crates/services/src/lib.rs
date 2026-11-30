@@ -128,7 +128,7 @@ pub use klappe_script::{Comparison, Edit, LineChange, SceneDiff, ScenePlace, Sce
 // marks), for the screenplay editors of the surfaces.
 pub use klappe_script::{
     boneyard_lines, can_suggest, enter_step, find_all, force_line, heading_like, inline_runs,
-    replace_hits, set_title_fields, split_number, suggest, tab_step, title_fields,
+    line_slot, replace_hits, set_title_fields, split_number, suggest, tab_step, title_fields,
     title_page_lines, typed_caps, upper, Case, Context, EnterStep, Forced, Gap, Hit, Marks, Query,
     Run, Slot, Splice, Stage, Suggestions, TabStep, Vocabulary, FORCE_CHARACTER, NUMBER_MARK,
     TITLE_KEYS,
