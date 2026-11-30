@@ -118,6 +118,36 @@ fn a_location_lists_its_scripted_locations() {
     assert!(locations[1].places.is_empty());
 }
 
+// What `edit_place` would refuse, asked before: the window enables a button on it (#435).
+#[test]
+fn the_session_says_whether_a_place_takes_an_edit() {
+    let mut s = Session::open(&make("shoot-edit-ok")).unwrap();
+    s.edit_place(
+        "wach",
+        &edit("WACHRAUM", &["WACHRAUM 2"], Some("leuchtturm")),
+    )
+    .unwrap();
+
+    assert!(s.place_edit_ok("wach", &edit("Wachturm", &["WACHRAUM 2"], None)));
+    assert!(!s.place_edit_ok("wach", &edit("", &[], None)), "empty");
+    assert!(
+        !s.place_edit_ok("wach", &edit("hafen", &[], None)),
+        "another place's"
+    );
+    assert!(
+        !s.place_edit_ok("wach", &edit("Wachraum 2", &["WACHRAUM 2"], None)),
+        "the name is a spelling too"
+    );
+    assert!(
+        !s.place_edit_ok("wach", &edit("Wachturm", &["Wachturm"], None)),
+        "a spelling typed twice"
+    );
+    assert!(
+        !s.place_edit_ok("gone", &edit("Wachturm", &[], None)),
+        "no such place"
+    );
+}
+
 #[test]
 fn a_scene_shot_nowhere_has_no_plan_until_its_place_gets_a_location() {
     let dir = make("shoot-nowhere");

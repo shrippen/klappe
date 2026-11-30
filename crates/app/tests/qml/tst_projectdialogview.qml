@@ -47,6 +47,13 @@ TestCase {
         property var calls: []
         function clearStatus() { status = "" }
         function samePlaceName(a, b) { return a === b }
+        // The session's verdict on an edit of a place, as `placeEditOk` gives it.
+        property bool editOk: true
+        property var editAsked: []
+        function placeEditOk(id, name, variants) {
+            editAsked.push([id, name, variants])
+            return editOk
+        }
         function addLocation(n, w, d, h, site) {
             calls.push(["addLocation", n, w, d, h, site])
             return "neu"
@@ -253,9 +260,10 @@ TestCase {
         compare(fake.calls[1], ["editPlace", "wald", "Märchenwald", '["WALD 2"]', "neu"])
     }
 
-    // The button is only for an edit the place can take: else the location would be made and
-    // the assignment refused (#435).
-    function test_the_new_location_button_needs_a_valid_edit() {
+    // The button is only for an edit the session takes: else the location would be made and
+    // the assignment refused (#435). The form asks with what it holds, a spelling typed and not
+    // yet entered included.
+    function test_the_new_location_button_follows_the_sessions_verdict() {
         const pd = opened()
         showTab(pd, 1)
         findChild(pd, "placeList").currentId = "wald"
@@ -263,17 +271,14 @@ TestCase {
         const make = findChild(form, "newLocation")
         verify(make.enabled)
 
-        findChild(form, "nameField").text = ""
-        verify(!make.enabled, "empty name")
+        findChild(form, "nameField").text = "Wald 2"
+        findChild(form, "variantField").text = "Wald 2"
+        fake.editAsked = []
+        fake.editOk = false
+        verify(!make.enabled)
+        compare(fake.editAsked[fake.editAsked.length - 1], ["wald", "Wald 2", '["Wald 2"]'])
 
-        findChild(form, "nameField").text = "Burghof"
-        verify(!make.enabled, "name of another place")
-
-        findChild(form, "nameField").text = "Märchenwald"
-        findChild(form, "variantField").text = "Burghof"
-        verify(!make.enabled, "spelling of another place")
-
-        findChild(form, "variantField").text = ""
+        fake.editOk = true
         verify(make.enabled)
     }
 

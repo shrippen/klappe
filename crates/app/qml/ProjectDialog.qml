@@ -305,7 +305,6 @@ Item {
                             texts: root.texts
                             controller: root.controller
                             locations: root.project.locations
-                            places: root.places
                             item: placeList.current
                             onNewLocationRequested: (name, edit) => root.newLocationFor(name, placeList.current.id, edit)
                             onDone: root.finished(placeList)

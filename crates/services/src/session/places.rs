@@ -188,6 +188,16 @@ impl Session {
         self.write_place(PlaceDelta::Edited { before, after }, EDIT_STEP)
     }
 
+    /// Whether `edit_place` would take `edit` for place `id`: the name and the spellings are
+    /// neither empty, nor given twice, nor another place's, as `orte.toml` has them now.
+    pub fn place_edit_ok(&self, id: &str, edit: &PlaceEdit) -> bool {
+        let Ok(disk) = klappe_store::load_places(&self.dir) else {
+            return false;
+        };
+
+        places::edited(&disk, &self.script, id, edit).is_ok()
+    }
+
     /// Takes scripted location `id` out of the list; refused while a heading names it. One undo
     /// step, written to `orte.toml` at once.
     pub fn remove_place(&mut self, id: &str) -> Result<(), ServiceError> {

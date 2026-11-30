@@ -4,6 +4,7 @@
 use super::qobject;
 use super::script::{aliases_of, own_location};
 use core::pin::Pin;
+use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::PlaceEdit;
 
@@ -28,6 +29,22 @@ impl qobject::Controller {
         });
 
         self.report(Some(result))
+    }
+
+    pub(super) fn place_edit_ok(&self, id: &QString, name: &QString, variants: &QString) -> bool {
+        let Ok(variants) = aliases_of(variants) else {
+            return false;
+        };
+        let edit = PlaceEdit {
+            name: name.to_string(),
+            variants,
+            location: None,
+        };
+
+        self.rust()
+            .session
+            .as_ref()
+            .is_some_and(|s| s.place_edit_ok(&id.to_string(), &edit))
     }
 
     pub(super) fn remove_place(mut self: Pin<&mut Self>, id: &QString) -> bool {

@@ -1483,6 +1483,12 @@ pub mod qobject {
             location: &QString,
         ) -> bool;
 
+        /// Whether `editPlace` would take this name and these spellings (a JSON array) for place
+        /// `id`: none empty, given twice or another place's.
+        #[qinvokable]
+        #[cxx_name = "placeEditOk"]
+        fn place_edit_ok(self: &Self, id: &QString, name: &QString, variants: &QString) -> bool;
+
         /// Takes scripted location `id` out of the list; refused while a heading names it.
         #[qinvokable]
         #[cxx_name = "removePlace"]
