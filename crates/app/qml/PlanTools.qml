@@ -119,8 +119,9 @@ RowLayout {
     //   box      the list of its choice (`choice`, `choiceName`)
     //   named    needs a choice to name what it places (the hint asks for one)
     //   once     ends after one use (the hint says Esc); the others stay
-    //   draws    a drawing tool (colour, line style); `closed`: with an inside to fill
-    //   options  shows the options (the library for the object tool, the pen's, the drawing's)
+    //   draws    a drawing tool (colour, line style), also shows the options; `closed`: with an
+    //            inside to fill
+    //   options  shows the options without drawing (the library for the object tool, the pen's)
     //   ownTip   has a tooltip text of its own (`tool.<name>Tip`)
     readonly property var _tools: [
         { name: "select", key: "V", icon: "edit-select" },
