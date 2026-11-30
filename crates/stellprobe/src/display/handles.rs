@@ -13,7 +13,7 @@ use crate::light::light_grip_place;
 use crate::motion::{bend_grips, walked_ways};
 
 /// A grip on a way (LH-21): a bend the way passes, or a spot to pull a new bend out of.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 pub enum Bend {
     /// Bend `n` of the way: drag to move it, remove it to take it out.
     At(usize),
@@ -23,7 +23,7 @@ pub enum Bend {
 }
 
 /// The end of an opening a grip sits at, seen from its wall's `from` towards `to`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 pub enum OpeningEnd {
     /// The end nearer `from`.
     Start,
@@ -32,7 +32,7 @@ pub enum OpeningEnd {
 }
 
 /// A grip on a lamp's beam (LH-50), both at the beam's reach.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 pub enum LightGrip {
     /// On the lamp's facing: drag to turn the lamp towards the pointer.
     Direction,
@@ -41,7 +41,7 @@ pub enum LightGrip {
 }
 
 /// A grip on a set object, in the object's own turned frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 pub enum ObjectGrip {
     /// Just outside the middle of the right edge: sets the width.
     Width,

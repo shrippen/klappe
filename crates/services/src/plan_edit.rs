@@ -57,7 +57,7 @@ use remove::remove;
 pub(crate) use picking::{pick, pick_in, pick_lasso, point_grips};
 
 /// What a tool or a drag does to the current plan.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum PlanEdit {
     /// Moves what `source` names to `to`.
     Move {

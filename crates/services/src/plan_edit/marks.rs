@@ -12,7 +12,7 @@ use crate::error::ServiceError;
 use crate::field::Field;
 
 /// How fast a figure goes along a way (LH-63).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
 pub enum Pace {
     Walk,
     Run,
