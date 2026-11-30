@@ -88,7 +88,7 @@ Budget, Finanzierung, Reisen und Postproduktion gehören nicht zu Klappe.
 | Figur ↔ Szene | abgeleitet: Figurenzeilen + Spuren im Floorplan + Szenenblatt | – | | Drehplan, Day out of Days, Dispo |
 | Spielort | Projekt (`orte.toml`); entsteht aus dem Ort im Kopf, mit und ohne Buch (DB-51) | zufällig, stabil | Name, Varianten (andere Schreibweisen im Kopf) | Breakdown, Drehplan |
 | Spielort → Drehort | Projekt (Ortsplanung) | – | Vorgabe je Spielort; Abweichung je Szene im Szenenblatt | Stellprobe, Drehplan, Dispo |
-| Drehort | Stellprobe (Raum mit Set), Produktion (Adresse, später eigenes Ding) | stabil | Name, Set | Drehplan, Dispo |
+| Drehort | Stellprobe (Raum mit Set), Produktion (Adresse, später eigenes Ding) | stabil | Name, Art (innen oder außen, D-58), Set | Drehplan, Dispo |
 | Floorplan | Stellprobe | je Szene stabil | **Set, auf dem er gezeichnet ist** (ersetzt `Scene.location`); Marks (mit Id), Kameras, Licht | Storyboard, Breakdown |
 | Shot | Stellprobe | stabil | wie heute; Storyboard-Bild und Notiz | Storyboard, Drehplan, Dispo |
 | Element | Breakdown | zufällig | Kategorie, Name, Beschreibung, verantwortliche Person, Status | Dispo, Stellprobe |

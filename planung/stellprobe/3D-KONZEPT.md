@@ -42,7 +42,7 @@ Beispielprojekte werden migriert, keine Kompatibilitätsschicht.
 
 | Typ | Neu | Bedeutung |
 |---|---|---|
-| `SetPlan` | `wall_height_m: f64` (Standard 2,60) | Raumhöhe; Vorgabe aller Wände |
+| `SetPlan` | `wall_height_m: f64` (Standard 2,60) | Raumhöhe; Vorgabe aller Wände; draußen (`venue`, D-58) gilt stattdessen 2 m |
 | `Wall` | `height_m: Option<f64>` | eigene Höhe, sonst Raumhöhe |
 | `Opening` | `sill_m: Option<f64>`, `head_m: Option<f64>` | Brüstung, Sturz; leer = Vorgabe der Art (Tür 0/2,10, Fenster 0,90/2,10) |
 | `SetObject` | `base_m: Option<f64>` | Unterkante; leer = stapeln |

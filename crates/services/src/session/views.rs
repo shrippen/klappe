@@ -5,12 +5,12 @@ use std::borrow::Cow;
 
 use klappe_model::{
     BookState, CameraPresets, Character, Department, DrawingShape, ElementCategory, ElementStatus,
-    Location, Numbering, Orientation, Paper, Place, Scene, ScriptPaper, SetPlan,
+    FloorPlan, Location, Numbering, Orientation, Paper, Place, Scene, ScriptPaper, SetPlan,
 };
 use klappe_script::{Element, SceneView};
 use klappe_stellprobe::{
     aim_at, axis_pair, camera_at, horizontal_fov_deg, object_extent, opening_span, picture, set_at,
-    wall_top, Cut, Eye, Picture, Source,
+    wall_top, Cut, Eye, Picture, Source, CAMERA_REACH_M,
 };
 
 use super::{Layer, Session, Visibility};
@@ -131,6 +131,7 @@ impl Session {
         LocationRow {
             id: l.id.clone(),
             name: l.name.clone(),
+            venue: l.set.venue,
             width_m: l.set.width_m,
             depth_m: l.set.depth_m,
             wall_height_m: l.set.wall_height_m,
@@ -269,9 +270,28 @@ impl Session {
                     x_m: place.at.x_m,
                     y_m: place.at.y_m,
                     aspect: c.aspect,
+                    label: c.label.clone(),
+                    reach_m: CAMERA_REACH_M,
+                    color: plan
+                        .camera_color(&c.id)
+                        .map(|color| color.name().to_owned())
+                        .unwrap_or_default(),
+                    shot: self.shot_number_now(plan, &c.id),
                 })
             })
             .collect()
+    }
+
+    /// The number of camera `id`'s shot at the playhead (the end belongs to the next shot), else
+    /// of the selected shot if it is this camera's; empty for none.
+    fn shot_number_now(&self, plan: &FloorPlan, id: &str) -> String {
+        let of_camera = || plan.shots.iter().filter(|s| s.camera == id);
+        let now = of_camera().find(|s| s.from_s <= self.time_s && self.time_s < s.to_s);
+        let selected = of_camera().find(|s| Some(s.id.as_str()) == self.selected_shot());
+
+        now.or(selected)
+            .map(|s| s.number.clone())
+            .unwrap_or_default()
     }
 
     /// What camera `camera` sees at `t_s`, `width_px` wide.

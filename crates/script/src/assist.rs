@@ -116,6 +116,14 @@ pub fn heading_place(heading: &str) -> &str {
     split_heading(heading).0
 }
 
+/// Whether the heading says the scene is outdoors only: `EXT.`, `AUSSEN`; `INT./EXT.` is both.
+pub fn heading_outdoor(heading: &str) -> bool {
+    matches!(
+        heading_prefix(heading.trim()),
+        Some("ext" | "aussen" | "außen")
+    )
+}
+
 impl Vocabulary {
     /// Reads the names from the elements of a located screenplay.
     pub fn from_located(located: &[Located]) -> Self {
@@ -497,6 +505,24 @@ mod tests {
             [".INNEN ", ".INNEN/AUSSEN "]
         );
         assert!(options(&v, "", Context::Heading).len() >= 5);
+    }
+
+    #[test]
+    fn only_an_exterior_heading_is_outdoor() {
+        for (heading, outdoor) in [
+            ("EXT. HOF - NACHT", true),
+            ("ext. hof", true),
+            ("AUSSEN WIESE - TAG", true),
+            ("AUẞEN WIESE - TAG", true),
+            ("INT. SÄNGERSAAL - TAG", false),
+            ("INNEN KÜCHE", false),
+            ("INT./EXT. AUTO", false),
+            ("INNEN/AUSSEN AUTO", false),
+            ("EST. BURG - TAG", false),
+            (".WALD", false),
+        ] {
+            assert_eq!(heading_outdoor(heading), outdoor, "{heading}");
+        }
     }
 
     #[test]

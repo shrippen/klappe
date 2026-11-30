@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klappe_model::{Opening, OpeningKind, Project};
+use klappe_model::{Opening, OpeningKind, Project, Venue};
 use klappe_store::{load, save, StoreError};
 
 const EXAMPLE: &str = concat!(
@@ -74,6 +74,25 @@ fn a_set_without_a_room_height_loads_with_the_default() {
     let project = load(&dir).unwrap().project;
 
     assert_eq!(project.locations[0].set.wall_height_m, 2.6);
+}
+
+/// A file without a venue is a room; an outdoor location writes its venue and reads it back,
+/// a room writes none (D-58).
+#[test]
+fn a_venue_is_written_only_outdoors() {
+    let dir = test_dir("set-venue");
+    let mut project = example();
+    assert_eq!(project.locations[0].set.venue, Venue::Indoor);
+    save(&dir, &project, None).unwrap();
+    let text = fs::read_to_string(dir.join(LOCATION)).unwrap();
+    assert!(!text.contains("venue"), "{text}");
+
+    project.locations[0].set.venue = Venue::Outdoor;
+    save(&dir, &project, None).unwrap();
+    let text = fs::read_to_string(dir.join(LOCATION)).unwrap();
+
+    assert!(text.contains("venue = \"outdoor\""), "{text}");
+    assert_eq!(load(&dir).unwrap().project, project);
 }
 
 /// Makes one height of the example unusable.
