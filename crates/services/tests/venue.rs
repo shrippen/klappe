@@ -111,3 +111,37 @@ fn a_new_location_for_the_scene_on_view_follows_its_heading() {
         assert_eq!(s.new_venue("") == Venue::Outdoor, outdoor, "{heading}");
     }
 }
+
+/// Outdoors the room height is not used: whatever the edit carries is neither checked nor
+/// stored, so an empty form field cannot block saving and the stored height stays.
+#[test]
+fn an_outdoor_location_ignores_the_room_height() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("venue-height");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut s = Session::create(&dir, "Test", klappe_services::Language::German).unwrap();
+    let with_height = |mut edit: ProjectEdit, height_m: f64| {
+        match &mut edit {
+            ProjectEdit::AddLocation { wall_height_m, .. }
+            | ProjectEdit::EditLocation { wall_height_m, .. } => *wall_height_m = height_m,
+            _ => {}
+        }
+
+        edit
+    };
+    let height = |s: &Session| s.project().location("burghof").unwrap().set.wall_height_m;
+
+    s.edit_project(with_height(add(Venue::Outdoor), f64::NAN))
+        .unwrap();
+    assert_eq!(height(&s), 2.6);
+
+    s.edit_project(with_height(edit("burghof", Venue::Indoor), 3.1))
+        .unwrap();
+    s.edit_project(with_height(edit("burghof", Venue::Outdoor), 0.0))
+        .unwrap();
+    assert_eq!(height(&s), 3.1);
+
+    // A room still checks it.
+    assert!(s
+        .edit_project(with_height(edit("burghof", Venue::Indoor), 0.0))
+        .is_err());
+}

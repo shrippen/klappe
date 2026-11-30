@@ -34,6 +34,11 @@ Item {
                 return root.fail("an edit must leave the project unsaved: " + ctl.status)
             }
 
+            // Outdoors the room height is hidden: an empty text must not block the add (D-58).
+            if (!ctl.addLocation("Freiluft", "outdoor", "8", "6", "", "[\"\",\"\",\"\"]")) {
+                return root.fail("an outdoor location needs no room height: " + ctl.status)
+            }
+
             if (ctl.gridName === "") {
                 return root.fail("an open project must show its grid")
             }
