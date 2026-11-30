@@ -1379,7 +1379,8 @@ pub mod qobject {
         #[cxx_name = "removeScene"]
         fn remove_scene(self: Pin<&mut Self>, id: &QString) -> bool;
 
-        /// Sizes and the room height are text in metres (`8,5`); `site` is a JSON array of the
+        /// `venue` is `indoor` or `outdoor` (D-58). Sizes and the room height are text in
+        /// metres (`8,5`); `site` is a JSON array of the
         /// texts latitude, longitude and north in degrees, all blank is no place (LH-52). Returns the
         /// new location's id, empty when refused.
         #[qinvokable]
@@ -1387,6 +1388,7 @@ pub mod qobject {
         fn add_location(
             self: Pin<&mut Self>,
             name: &QString,
+            venue: &QString,
             width: &QString,
             depth: &QString,
             height: &QString,
@@ -1399,11 +1401,18 @@ pub mod qobject {
             self: Pin<&mut Self>,
             id: &QString,
             name: &QString,
+            venue: &QString,
             width: &QString,
             depth: &QString,
             height: &QString,
             site: &QString,
         ) -> bool;
+
+        /// What a new location made for the scripted location `place` (`""`: for the scene on
+        /// view) starts as, `indoor` or `outdoor` (D-58).
+        #[qinvokable]
+        #[cxx_name = "newVenue"]
+        fn new_venue(self: &Self, place: &QString) -> QString;
 
         #[qinvokable]
         #[cxx_name = "removeLocation"]
@@ -1482,6 +1491,12 @@ pub mod qobject {
             variants: &QString,
             location: &QString,
         ) -> bool;
+
+        /// Whether `editPlace` would take this name and these spellings (a JSON array) for place
+        /// `id`: none empty, given twice or another place's.
+        #[qinvokable]
+        #[cxx_name = "placeEditOk"]
+        fn place_edit_ok(self: &Self, id: &QString, name: &QString, variants: &QString) -> bool;
 
         /// Takes scripted location `id` out of the list; refused while a heading names it.
         #[qinvokable]

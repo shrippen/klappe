@@ -57,7 +57,7 @@ TestCase {
             assigned[id] = l
             return again()
         }
-        function editLocation(id, n, w, d, h, site) { assigned[id] = "x"; return again() }
+        function editLocation(id, n, v, w, d, h, site) { assigned[id] = "x"; return again() }
         function editCharacter(id, n, s, c, g, z, a) { assigned[id] = "x"; return again() }
     }
 
@@ -83,6 +83,14 @@ TestCase {
         rows.positionViewAtIndex(tc.far, ListView.Beginning)
         findChild(pd, list).currentId = id
         verify(rows.contentY > 0)
+        // The dialog takes the form's height once it is laid out; the position is read after.
+        let height = -1
+        tryVerify(() => {
+            const same = rows.height === height
+            height = rows.height
+            return same
+        })
+        rows.positionViewAtIndex(tc.far, ListView.Beginning)
         return { pd: pd, rows: rows, list: findChild(pd, list), y: rows.contentY }
     }
 

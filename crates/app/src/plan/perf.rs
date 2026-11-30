@@ -33,6 +33,7 @@ fn big_session(dir: &Path) -> Session {
     let mut project = |edit| session.edit_project(edit).unwrap_or_else(|e| panic!("{e}"));
     project(ProjectEdit::AddLocation {
         name: "Halle".to_owned(),
+        venue: klappe_services::Venue::Indoor,
         width_m: SET_M,
         depth_m: SET_M,
         wall_height_m: 2.6,

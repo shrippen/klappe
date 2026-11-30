@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    CharacterRow, FigureColor, Hint, Language, LocationRow, PlanEdit, PlanRow, ProjectEdit,
-    SceneRow, Session, SunTexts, TrackKind,
+    CharacterRow, FigureColor, Hint, Language, LocationPlace, LocationRow, PlanEdit, PlanRow,
+    ProjectEdit, SceneRow, Session, SunTexts, TrackKind,
 };
 use serde_json::json;
 
@@ -76,6 +76,7 @@ fn the_overview_lists_scenes_locations_and_plans() {
         LocationRow {
             id: s.project().locations[0].id.clone(),
             name: s.project().locations[0].name.clone(),
+            venue: s.project().locations[0].set.venue,
             width_m: s.project().locations[0].set.width_m,
             depth_m: s.project().locations[0].set.depth_m,
             wall_height_m: s.project().locations[0].set.wall_height_m,
@@ -83,6 +84,10 @@ fn the_overview_lists_scenes_locations_and_plans() {
             longitude: None,
             north: 0.0,
             scenes: s.project().scenes.len(),
+            places: vec![LocationPlace {
+                id: o.places[0].id.clone(),
+                name: "SÄNGERSAAL".into(),
+            }],
         }
     );
     assert_eq!(

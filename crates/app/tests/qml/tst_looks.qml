@@ -474,4 +474,31 @@ TestCase {
         verify(findChild(v, "noLooks").visible)
         compare(findChild(v, "noLooks").text, "Noch keine Looks.")
     }
+
+    // Types `text` key by key into the item that has the focus.
+    function typeKeys(text) {
+        for (const c of text) {
+            keyClick(c)
+        }
+    }
+
+    // D-62: typing narrows the characters of the new look.
+    function test_typing_narrows_the_characters_of_a_new_look() {
+        const v = view()
+        showLooks(v)
+
+        findChild(v, "newLook").clicked()
+        const form = findChild(v, "listLookForm")
+        tryCompare(form, "opened", true)
+        const box = findChild(form, "characterBox")
+        box.forceActiveFocus()
+        verify(box.activeFocus)
+        typeKeys("fis")
+        compare(box.matches, [2])
+        keyClick(Qt.Key_Return)
+        findChild(form, "nameField").text = "Frack"
+        form.accept()
+
+        compare(fake.calls, [["addLook", "fischer", "Frack"]])
+    }
 }

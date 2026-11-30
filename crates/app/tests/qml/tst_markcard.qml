@@ -161,7 +161,7 @@ TestCase {
         verify(card.visible)
         verify(findChild(card, "carrierRow").visible)
         verify(!findChild(card, "poseChoice").visible)
-        compare(choice.count, 3)
+        compare(choice.model.length, 3)
         compare(choice.currentIndex, 2)
 
         choice.activated(1)
@@ -627,5 +627,28 @@ TestCase {
         figureMark({ hasWay: false, curve: "" })
 
         verify(!findChild(card, "curveRow").visible)
+    }
+
+    // Types `text` key by key into the item that has the focus.
+    function typeKeys(text) {
+        for (const c of text) {
+            keyClick(c)
+        }
+    }
+
+    // D-62: typing narrows the figures that can carry the object.
+    function test_typing_narrows_the_carriers_and_a_pick_is_sent() {
+        const card = createTemporaryObject(cardComponent, tc)
+        fake.info = { kind: "object", pose: "", arrival: "", departure: "", hold: 1, hasWay: false, pace: null, carriedBy: "" }
+        fake.selectedKey = "objectmark:saeule-1:0"
+
+        const choice = findChild(card, "carrierChoice")
+        choice.forceActiveFocus()
+        verify(choice.activeFocus)
+        typeKeys("burg")
+        compare(choice.matches, [2])
+        keyClick(Qt.Key_Return)
+
+        compare(fake.carriers, ["burgvogt"])
     }
 }

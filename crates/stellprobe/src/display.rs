@@ -332,6 +332,8 @@ const CHEVRON_DEG: f64 = 40.0;
 pub(crate) const FULL_OPACITY: f64 = 1.0;
 /// The facing wedge: how far it reaches beyond the body and how wide it is.
 const NOSE_M: f64 = 0.25;
+/// How far a camera's body reaches from its place, nose included, in metres.
+pub const CAMERA_REACH_M: f64 = BODY_RADIUS_M + NOSE_M;
 const NOSE_HALF_DEG: f64 = 35.0;
 
 /// The display list of a floor plan on its location's set at time `t_s` (LH-60).

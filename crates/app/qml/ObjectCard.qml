@@ -185,7 +185,7 @@ ColumnLayout {
         visible: card.expanded
         text: card.texts.t("object.element")
     }
-    KanteComboBox {
+    KanteSearchCombo {
         id: elementBox
         objectName: "elementBox"
         visible: card.expanded

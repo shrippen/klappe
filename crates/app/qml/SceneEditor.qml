@@ -104,7 +104,7 @@ EditorPane {
         text: form.item && form.item.place !== "" ? form.item.place : "—"
     }
     KanteSectionLabel { text: form.texts.t("scene.location") }
-    KanteComboBox {
+    KanteSearchCombo {
         id: locationBox
         objectName: "locationBox"
         Layout.fillWidth: true
@@ -138,7 +138,12 @@ EditorPane {
             }
         }
     }
+    // A long label wraps; unbroken it widens the whole form past the dialog.
     KanteSectionLabel {
+        objectName: "sunOffsetLabel"
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        wrapMode: Text.Wrap
         text: form.texts.t("scene.sunOffset")
         visible: form.item !== null
     }
@@ -149,6 +154,7 @@ EditorPane {
         visible: form.item !== null
     }
     KanteCallout {
+        objectName: "sunHint"
         Layout.fillWidth: true
         visible: form.item !== null
         kind: KanteCallout.Kind.Info

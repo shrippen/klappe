@@ -417,15 +417,21 @@ Item {
                         text: { panel.refused; return panel.shot ? panel.shot.number : "" }
                         onEditingFinished: panel.commit("number", text, panel.shot.number)
                     }
-                    KanteComboBox {
+                    KanteSearchCombo {
+                        id: cameraBox
                         objectName: "cameraBox"
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         // A version has the camera of its base (LH-76).
                         enabled: !!panel.shot && !panel.shot.is_version
                         model: panel.cameras.map(c => c.name)
-                        currentIndex: panel.shot ? panel.cameras.findIndex(c => c.id === panel.shot.camera) : -1
                         onActivated: index => panel.commit("camera", panel.cameras[index].id, panel.shot.camera)
+                    }
+                    // A pick sets the index itself, which ends the binding; Binding keeps it.
+                    Binding {
+                        target: cameraBox
+                        property: "currentIndex"
+                        value: panel.shot ? panel.cameras.findIndex(c => c.id === panel.shot.camera) : -1
                     }
                 }
 
@@ -512,13 +518,18 @@ Item {
                     }
                     // The shot's camera follows a figure, keeping distance and angle (LH-37).
                     // Index 0 is "none"; the figures come after it.
-                    KanteComboBox {
+                    KanteSearchCombo {
+                        id: followBox
                         objectName: "followBox"
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         model: [panel.texts.t("follows.none")].concat(panel.figures.map(f => f.name))
-                        currentIndex: { panel.refused; return panel.shot ? 1 + panel.figures.findIndex(f => f.id === panel.shot.follows) : -1 }
                         onActivated: index => panel.follow(index === 0 ? "" : panel.figures[index - 1].id)
+                    }
+                    Binding {
+                        target: followBox
+                        property: "currentIndex"
+                        value: { panel.refused; return panel.shot ? 1 + panel.figures.findIndex(f => f.id === panel.shot.follows) : -1 }
                     }
                 }
 
@@ -582,14 +593,19 @@ Item {
                         spacing: Kirigami.Units.smallSpacing
                         Repeater {
                             model: ["a", "b"]
-                            delegate: KanteComboBox {
+                            delegate: KanteSearchCombo {
+                                id: axisBox
                                 required property string modelData
                                 objectName: "axisBox_" + modelData
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 model: panel.figures.map(f => f.name)
-                                currentIndex: { panel.refused; return panel.axis ? panel.figures.findIndex(f => f.id === panel.axis[modelData]) : -1 }
                                 onActivated: index => panel.setAxisEnd(modelData, panel.figures[index].id)
+                                Binding {
+                                    target: axisBox
+                                    property: "currentIndex"
+                                    value: { panel.refused; return panel.axis ? panel.figures.findIndex(f => f.id === panel.axis[axisBox.modelData]) : -1 }
+                                }
                             }
                         }
                     }

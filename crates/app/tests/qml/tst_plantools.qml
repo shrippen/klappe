@@ -592,6 +592,38 @@ TestCase {
 
         compare(box.model.length, 1)
         compare(bar.choice, "")
-        compare(box.displayText, "Keine Figuren im Projekt")
+        compare(box.placeholderText, "Keine Figuren im Projekt")
+    }
+
+    // Types `text` key by key into the item that has the focus.
+    function typeKeys(text) {
+        for (const c of text) {
+            keyClick(c)
+        }
+    }
+
+    // D-62: the figures and the cameras narrow while typing; the pick is the tool's choice.
+    function test_typing_narrows_the_figures_and_the_cameras() {
+        const bar = make()
+        bar.tool = "figure"
+        const figures = findChild(bar, "figureBox")
+        figures.forceActiveFocus()
+        verify(figures.activeFocus)
+        typeKeys("burg")
+        compare(figures.matches, [1])
+        keyClick(Qt.Key_Return)
+        compare(bar.choice, "burgvogt")
+        compare(fake.tools[fake.tools.length - 1], ["figure", "burgvogt"])
+
+        bar.tool = "camera"
+        const cameras = findChild(bar, "cameraBox")
+        cameras.forceActiveFocus()
+        verify(cameras.activeFocus)
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        typeKeys("b")
+        compare(cameras.matches.map(i => cameras.textAt(i)), ["B"])
+        keyClick(Qt.Key_Return)
+        compare(bar.choice, "b")
+        compare(fake.tools[fake.tools.length - 1], ["camera", "b"])
     }
 }

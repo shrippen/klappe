@@ -15,8 +15,9 @@ EditorPane {
     // [{ id, name }]: the project's locations.
     property var locations: []
 
-    // Asks for a new location named `name`, to be this place's.
-    signal newLocationRequested(string name)
+    // Asks for a new location named `name`, to be this place's; `edit` is what the form holds,
+    // `{ name, variants }`, applied to the place along with the location.
+    signal newLocationRequested(string name, var edit)
 
     // The other spellings as the form holds them until Apply.
     property var variants: []
@@ -29,6 +30,12 @@ EditorPane {
     // Whether `name` is in the list already, as the session compares place names.
     function hasVariant(name) {
         return variants.some(v => controller.samePlaceName(v, name))
+    }
+
+    // Whether the session would take the name and the spellings the form holds.
+    function nameOk() {
+        return item !== null
+            && controller.placeEditOk(item.id, nameField.text, JSON.stringify(allVariants()))
     }
 
     function addVariant() {
@@ -107,7 +114,7 @@ EditorPane {
     }
 
     KanteSectionLabel { text: form.texts.t("place.location") }
-    KanteComboBox {
+    KanteSearchCombo {
         id: locationBox
         objectName: "locationBox"
         Layout.fillWidth: true
@@ -120,8 +127,11 @@ EditorPane {
     KanteButton {
         objectName: "newLocation"
         visible: form.item !== null && form.item.location === ""
-        text: form.texts.t("place.newLocation", { name: form.item ? form.item.name.trim() : "" })
-        onClicked: form.newLocationRequested(form.item.name.trim())
+        // The location is made first and the edit applied after: an edit the place refuses
+        // would leave a location nobody asked for.
+        enabled: form.nameOk()
+        text: form.texts.t("place.newLocation", { name: nameField.text.trim() })
+        onClicked: form.newLocationRequested(nameField.text.trim(), { name: nameField.text, variants: form.allVariants() })
     }
 
     QQC2.Label {

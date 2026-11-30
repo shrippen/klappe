@@ -67,6 +67,33 @@ TestCase {
         return dialog
     }
 
+    // Types `text` key by key into the item that has the focus.
+    function typeKeys(text) {
+        for (const c of text) {
+            keyClick(c)
+        }
+    }
+
+    // D-62: typing narrows the characters of the dialogue report. The name sorts before
+    // `test_the_shot_list_asks_for_the_file_only`, whose native file dialog takes the window's focus.
+    function test_a_typed_text_narrows_the_characters_and_a_pick_is_the_report_figure() {
+        const dialog = make()
+        const box = findChild(dialog.contentItem, "figureBox")
+
+        dialog.requestReport("dialog")
+        tryCompare(dialog, "opened", true)
+        // An earlier test's closed dialog can leave the window without a focus item.
+        tc.forceActiveFocus()
+        box.forceActiveFocus()
+        verify(box.activeFocus)
+        typeKeys("bo")
+        compare(box.matches, [1])
+        keyClick(Qt.Key_Return)
+
+        compare(dialog.figure, "bob")
+        compare(box.currentIndex, 1)
+    }
+
     function test_a_plan_export_asks_for_the_paper_first() {
         const dialog = make()
 

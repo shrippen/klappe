@@ -58,7 +58,9 @@ TestCase {
         function removePlace(id) { return call("removePlace", [id]) }
         function shootSceneAt(l) { return call("shootSceneAt", [l]) }
         // Makes the location, as the project then lists it.
-        function addLocation(n, w, d, h, site) {
+        // The venue a new location starts with: a place named so is outdoors.
+        function newVenue(place) { return place === "wiese-ort" ? "outdoor" : "indoor" }
+        function addLocation(n, v, w, d, h, site) {
             const project = JSON.parse(projectJson)
             if (outside) {
                 project.locations.push({ id: "fremd", name: "Fremd", width: 10, depth: 8, height: 2.6, scenes: 0 })
@@ -66,7 +68,7 @@ TestCase {
             project.locations.push({ id: "neu", name: n, width: 10, depth: 8, height: 2.6, scenes: 0 })
             projectJson = JSON.stringify(project)
 
-            return call("addLocation", [n]) ? "neu" : ""
+            return call("addLocation", [n, v]) ? "neu" : ""
         }
         function setNumbering(name) { return call("setNumbering", [name]) }
     }
@@ -278,8 +280,22 @@ TestCase {
         compare(findChild(form, "nameField").text, "Burg")
 
         findChild(form, "apply").clicked()
-        compare(fake.calls, [["addLocation", "Burg"], ["editPlace", "burg-ort", "Burg", "[]", "neu"]])
+        compare(fake.calls, [["addLocation", "Burg", "indoor"], ["editPlace", "burg-ort", "Burg", "[]", "neu"]])
         tryCompare(findChild(pd, "dialog"), "opened", false)
+    }
+
+    // D-58: the venue the session names for the scripted location is the form's start.
+    function test_a_new_location_from_an_exterior_place_starts_outdoors() {
+        const pd = createTemporaryObject(dialogComponent, tc)
+        pd.openNewLocation("Wiese", "wiese-ort")
+        tryCompare(findChild(pd, "dialog"), "opened", true)
+        const form = findChild(pd, "locationForm")
+
+        compare(findChild(form, "venueBox").currentIndex, 1)
+        verify(!findChild(form, "roomHeightField").visible)
+
+        findChild(form, "apply").clicked()
+        compare(fake.calls[0], ["addLocation", "Wiese", "outdoor"])
     }
 
     function test_a_new_location_without_a_place_goes_to_the_scene() {
@@ -291,7 +307,7 @@ TestCase {
         findChild(form, "nameField").text = "Keller"
         findChild(form, "apply").clicked()
 
-        compare(fake.calls, [["addLocation", "Keller"], ["shootSceneAt", "neu"]])
+        compare(fake.calls, [["addLocation", "Keller", "indoor"], ["shootSceneAt", "neu"]])
     }
 
     // A location another program added while the form is open is not the one made.
@@ -305,6 +321,51 @@ TestCase {
         findChild(form, "nameField").text = "Keller"
         findChild(form, "apply").clicked()
 
-        compare(fake.calls, [["addLocation", "Keller"], ["shootSceneAt", "neu"]])
+        compare(fake.calls, [["addLocation", "Keller", "indoor"], ["shootSceneAt", "neu"]])
+    }
+
+    // Types `text` key by key into the item that has the focus.
+    function typeKeys(text) {
+        for (const c of text) {
+            keyClick(c)
+        }
+    }
+
+    // D-62: typing narrows the locations; Enter takes the first match, Apply sends it.
+    function test_typing_narrows_the_locations_of_a_place_and_a_pick_is_sent() {
+        const form = findChild(make("saal-ort"), "placeForm")
+        const box = findChild(form, "locationBox")
+
+        box.forceActiveFocus()
+        verify(box.activeFocus)
+        typeKeys("hof")
+        compare(box.matches.map(i => box.textAt(i)), ["Burghof"])
+        keyClick(Qt.Key_Return)
+        compare(box.currentText, "Burghof")
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls, [["editPlace", "saal-ort", "Sängersaal", JSON.stringify(["SAAL"]), "hof"]])
+    }
+
+    // D-62: "Wie Spielort" stays in the list and can be picked back by typing.
+    function test_typing_narrows_the_locations_of_a_scene_and_the_first_entry_stays_pickable() {
+        const form = sceneForm("s14")
+        const box = findChild(form, "locationBox")
+
+        box.forceActiveFocus()
+        typeKeys("saal")
+        compare(box.matches.map(i => box.textAt(i)), ["Sängersaal"])
+        keyClick(Qt.Key_Return)
+        findChild(form, "apply").clicked()
+        compare(fake.calls, [["editScene", "s14", "saal"]])
+
+        fake.calls = []
+        box.forceActiveFocus()
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        typeKeys("wie")
+        compare(box.matches.map(i => box.textAt(i)), ["Wie Spielort (noch kein Drehort)"])
+        keyClick(Qt.Key_Return)
+        findChild(form, "apply").clicked()
+        compare(fake.calls, [["editScene", "s14", ""]])
     }
 }

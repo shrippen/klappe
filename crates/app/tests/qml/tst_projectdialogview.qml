@@ -47,8 +47,16 @@ TestCase {
         property var calls: []
         function clearStatus() { status = "" }
         function samePlaceName(a, b) { return a === b }
-        function addLocation(n, w, d, h, site) {
-            calls.push(["addLocation", n, w, d, h, site])
+        // The session's verdict on an edit of a place, as `placeEditOk` gives it.
+        property bool editOk: true
+        property var editAsked: []
+        function placeEditOk(id, name, variants) {
+            editAsked.push([id, name, variants])
+            return editOk
+        }
+        function newVenue(place) { return "indoor" }
+        function addLocation(n, v, w, d, h, site) {
+            calls.push(["addLocation", n, v, w, d, h, site])
             return "neu"
         }
         function editPlace(id, n, v, l) {
@@ -218,7 +226,7 @@ TestCase {
         compare(findChild(location, "nameField").text, "Wald")
 
         findChild(location, "apply").clicked()
-        compare(fake.calls[0], ["addLocation", "Wald", "10", "8", "2,6", '["","",""]'])
+        compare(fake.calls[0], ["addLocation", "Wald", "indoor", "10", "8", "2,6", '["","",""]'])
         // The controller answers with the id of the new location: the place gets it.
         compare(fake.calls[1], ["editPlace", "wald", "Wald", "[]", "neu"])
 
@@ -229,5 +237,74 @@ TestCase {
         // One with a location has no such button.
         findChild(pd, "placeList").currentId = "saal"
         verify(!findChild(form, "newLocation").visible)
+    }
+
+    // The new location takes the name the field holds, not the saved one, and the place keeps
+    // what was typed and not applied yet (a name, a spelling) once it has its location (#431).
+    function test_making_a_location_keeps_the_unsaved_edits_of_the_place() {
+        fake.calls = []
+        const pd = opened()
+        showTab(pd, 1)
+        findChild(pd, "placeList").currentId = "wald"
+        const form = findChild(pd, "placeForm")
+        findChild(form, "nameField").text = "Märchenwald"
+        findChild(form, "variantField").text = "WALD 2"
+        const make = findChild(form, "newLocation")
+
+        compare(make.text, "Drehort „Märchenwald“ anlegen")
+        make.clicked()
+
+        const location = findChild(pd, "locationForm")
+        compare(findChild(location, "nameField").text, "Märchenwald")
+        findChild(location, "apply").clicked()
+
+        compare(fake.calls[1], ["editPlace", "wald", "Märchenwald", '["WALD 2"]', "neu"])
+    }
+
+    // The button is only for an edit the session takes: else the location would be made and
+    // the assignment refused (#435). The form asks with what it holds, a spelling typed and not
+    // yet entered included.
+    function test_the_new_location_button_follows_the_sessions_verdict() {
+        const pd = opened()
+        showTab(pd, 1)
+        findChild(pd, "placeList").currentId = "wald"
+        const form = findChild(pd, "placeForm")
+        const make = findChild(form, "newLocation")
+        verify(make.enabled)
+
+        findChild(form, "nameField").text = "Wald 2"
+        findChild(form, "variantField").text = "Wald 2"
+        fake.editAsked = []
+        fake.editOk = false
+        verify(!make.enabled)
+        compare(fake.editAsked[fake.editAsked.length - 1], ["wald", "Wald 2", '["Wald 2"]'])
+
+        fake.editOk = true
+        verify(make.enabled)
+    }
+
+    Component {
+        id: sceneFormComponent
+        SceneEditor {
+            texts: de
+            controller: fake
+            locations: []
+            places: []
+            item: ({ id: "s", number: "1", heading: "INT. SAAL – TAG", place: "Saal", location: "", ownLocation: false })
+        }
+    }
+
+    // In a narrow window the scene form keeps to its width: the long label of the time zone
+    // wraps and the sun's hint with it, nothing is cut at the right (#431).
+    function test_the_scene_form_keeps_its_width_in_a_narrow_window() {
+        const form = createTemporaryObject(sceneFormComponent, tc, { width: 300 })
+        wait(50)
+
+        for (const name of ["sunOffsetLabel", "sunHint"]) {
+            const part = findChild(form, name)
+            const right = part.mapToItem(form, part.width, 0).x
+            verify(right <= form.width, name + " ends at " + right + " of " + form.width)
+        }
+        verify(findChild(form, "sunOffsetLabel").height > 2 * findChild(form, "sunOffsetLabel").contentHeight / 3)
     }
 }
