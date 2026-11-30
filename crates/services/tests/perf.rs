@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 use klappe_model::{
     Arrival, Camera, CameraMark, Character, Dash, Departure, Drawing, DrawingShape, FigureColor,
     FigureTrack, Fill, FloorPlan, Light, LightKind, Location, Mark, Place, Pose, Project, Rig,
-    Scene, Sensor, SetObject, SetPlan, Shot, ShotSize, Wall,
+    Scene, Sensor, SetObject, SetPlan, Shot, Wall,
 };
-use klappe_services::{Angle, Looping, Movement, PlanEdit, PlanMode, Point, Session, Source};
+use klappe_services::{Looping, PlanEdit, PlanMode, Point, Session, Source};
 
 const FIGURES: usize = 50;
 const MARKS_PER_FIGURE: usize = 4;
@@ -171,27 +171,13 @@ fn light(i: usize) -> Light {
 }
 
 fn shot(i: usize) -> Shot {
-    Shot {
-        id: format!("s{i}"),
-        number: format!("1.{i}"),
-        camera: format!("cam{i}"),
-        size: ShotSize::Medium,
-        angle: Angle::EyeLevel,
-        movement: Movement::Static,
-        lens_mm: None,
-        from_s: 0.0,
-        to_s: MARK_GAP_S * MARKS_PER_FIGURE as f64,
-        description: String::new(),
-        props: String::new(),
-        gear: String::new(),
-        crew: String::new(),
-        note: String::new(),
-        setup_of: None,
-        short_name: String::new(),
-        image: None,
-        version_of: None,
-        vfx: Default::default(),
-    }
+    Shot::new(
+        format!("s{i}"),
+        format!("1.{i}"),
+        format!("cam{i}"),
+        0.0,
+        MARK_GAP_S * MARKS_PER_FIGURE as f64,
+    )
 }
 
 /// The NF-05 plan as a session on disk (`name` names the folder under the target's tmp).

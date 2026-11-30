@@ -144,7 +144,7 @@ pub fn frustum(at: Point, facing_deg: f64, fov_deg: f64, reach_m: f64) -> [Point
 #[cfg(test)]
 mod tests {
     use super::*;
-    use klappe_model::{Movement, ShotSize};
+    use klappe_model::ShotSize;
 
     #[test]
     fn super35_35mm_sees_39_degrees() {
@@ -176,25 +176,9 @@ mod tests {
 
     fn shot(camera: &str, lens_mm: Option<f64>, from_s: f64, to_s: f64) -> Shot {
         Shot {
-            id: "s".into(),
-            number: "1.1".into(),
-            camera: camera.into(),
             size: ShotSize::Wide,
-            angle: Default::default(),
-            movement: Movement::Static,
             lens_mm,
-            from_s,
-            to_s,
-            description: String::new(),
-            props: String::new(),
-            gear: String::new(),
-            crew: String::new(),
-            note: String::new(),
-            setup_of: None,
-            short_name: String::new(),
-            image: None,
-            version_of: None,
-            vfx: Default::default(),
+            ..Shot::new("s", "1.1", camera, from_s, to_s)
         }
     }
 

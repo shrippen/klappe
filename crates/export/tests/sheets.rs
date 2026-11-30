@@ -66,25 +66,19 @@ fn plan(shots: usize) -> FloorPlan {
     }];
     plan.shots = (1..=shots)
         .map(|n| Shot {
-            id: format!("s{n}"),
-            number: format!("12.{n}"),
-            camera: "a".into(),
             size: ShotSize::Wide,
-            angle: Default::default(),
             movement: Movement::Pan,
-            lens_mm: None,
-            from_s: n as f64,
-            to_s: n as f64 + 2.5,
             description: format!("Brief {n} & <Kerze> \"Licht\""),
-            props: String::new(),
             gear: "Dolly".into(),
             crew: "Kamera, Ton".into(),
             note: "Zeile 1\nZeile 2".into(),
-            setup_of: None,
-            short_name: String::new(),
-            image: None,
-            version_of: None,
-            vfx: Default::default(),
+            ..Shot::new(
+                format!("s{n}"),
+                format!("12.{n}"),
+                "a",
+                n as f64,
+                n as f64 + 2.5,
+            )
         })
         .collect();
 
