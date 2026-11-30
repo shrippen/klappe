@@ -34,7 +34,7 @@ mod xml;
 
 pub use align::{align, heading_print, scene_states, Alignment, Fingerprint, Outcome, SceneState};
 pub use assist::{
-    can_suggest, heading_like, heading_outdoor, heading_place, suggest, Context, Stage,
+    can_suggest, heading_like, heading_outdoor, heading_place, line_slot, suggest, Context, Stage,
     Suggestions, Vocabulary,
 };
 pub use caps::typed_caps;
@@ -49,7 +49,8 @@ pub use flow::{enter_step, force_line, tab_step, upper, EnterStep, Forced, Gap, 
 pub use inline::{inline_runs, plain_text, Marks, Run};
 pub use kinds::{located_kinds, text_kinds, TextKind};
 pub use numbering::{
-    is_omitted, number_scenes, same_number, NumberMode, NumberRules, OMITTED_DE, OMITTED_EN,
+    is_omitted, number_key, number_scenes, same_number, NumberMode, NumberRules, OMITTED_DE,
+    OMITTED_EN,
 };
 pub use outline::{
     move_entry, outline, outline_of, sections_around, visible, Entry, EntryKind, Moved, Way,

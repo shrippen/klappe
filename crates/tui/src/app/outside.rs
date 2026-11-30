@@ -7,7 +7,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::{App, Flow, Mode, Notice};
 use crate::editor::Editor;
-use crate::links::Links;
 
 impl App {
     /// What the question says: the files changed outside and here, as words.
@@ -74,7 +73,7 @@ impl App {
         self.autosaved = self.editor.revision();
         self.forget_answers();
         self.built_for = None;
-        self.links = Links::read(&mut self.session);
+        self.read_links();
         self.refresh_book_note();
     }
 

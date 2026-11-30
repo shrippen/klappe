@@ -5,8 +5,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use klappe_services::{
-    error_text, load_notes_text, outline_info, OnOutside, OutlineInfo, Saved, ServiceError,
-    Session, Slot, TextKind,
+    error_text, load_notes_text, outline_info, BookLinks, OnOutside, OutlineInfo, Saved,
+    ServiceError, Session, Slot, TextKind,
 };
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -18,7 +18,6 @@ use crate::editor::Editor;
 use crate::fountain::{analyse, typed_caps, Analysis};
 use crate::i18n::{Language, Texts};
 use crate::layout::Layout;
-use crate::links::Links;
 
 mod backup;
 mod book;
@@ -118,7 +117,7 @@ pub struct App {
     session: Session,
     file: String,
     pub(crate) texts: Texts,
-    pub(crate) links: Links,
+    pub(crate) links: BookLinks,
     pub(crate) editor: Editor,
     pub(crate) analysis: Analysis,
     /// Length and fold key of each entry of `analysis.outline`.
@@ -186,7 +185,7 @@ impl App {
     /// Opens the project folder through the session.
     pub fn open(dir: &Path, lang: Language) -> Result<Self, ServiceError> {
         let mut session = Session::open(dir)?;
-        let links = Links::read(&mut session);
+        let links = session.book_links();
         let editor = Editor::new(session.script_text());
         let file = dir.file_name().map_or_else(
             || dir.display().to_string(),
@@ -597,6 +596,12 @@ impl App {
         Flow::Continue
     }
 
+    /// Reads what the project links to the scenes of the book again, where the session's text
+    /// or register moved.
+    pub(super) fn read_links(&mut self) {
+        self.links = self.session.book_links();
+    }
+
     /// After a save: the editor takes the numbers as written, and the book's note is fresh.
     fn saved(&mut self) {
         let text = self.session.script_text();
@@ -605,7 +610,7 @@ impl App {
             self.built_for = None;
         }
         self.saved_revision = self.editor.revision();
-        self.links = Links::read(&mut self.session);
+        self.read_links();
         self.refresh_book_note();
         self.notice = Some(Notice::Saved);
     }

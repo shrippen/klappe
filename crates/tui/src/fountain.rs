@@ -36,8 +36,8 @@ pub(crate) struct Scene {
 pub(crate) struct ElementPos {
     /// The first text line the element stands on.
     pub line: usize,
-    /// Number of the scene it is in, `None` before the first heading or without a number.
-    pub scene: Option<String>,
+    /// The place of the scene it is in among the headings, `None` before the first heading.
+    pub scene: Option<usize>,
     /// Position within the scene, as `ScriptLink::element` counts.
     pub index: usize,
 }
@@ -67,8 +67,8 @@ pub(crate) struct Analysis {
     dual_now: bool,
     /// Per line: it starts inside a `/* … */` an earlier line opened.
     pub boneyard: Vec<bool>,
-    /// Scene number and element count of the scene the parsing is in.
-    current: (Option<String>, usize),
+    /// Heading place and element count of the scene the parsing is in.
+    current: (Option<usize>, usize),
 }
 
 impl Analysis {
@@ -132,11 +132,11 @@ fn place(located: &Located, out: &mut Analysis) {
             number: number.clone(),
             heading: text.clone(),
         });
-        out.current = (number.clone(), 0);
+        out.current = (Some(out.scenes.len() - 1), 0);
     } else {
         out.elements.push(ElementPos {
             line,
-            scene: out.current.0.clone(),
+            scene: out.current.0,
             index: out.current.1,
         });
         out.current.1 += 1;
@@ -244,12 +244,12 @@ mod tests {
     #[test]
     fn elements_count_per_scene_from_the_heading() {
         let a = analyse(&lines("INT. A #1#\n\nx\n\nBOB\nhi\n\nINT. B #2#\n\ny\n"));
-        let at = |line| a.element_at(line).map(|e| (e.scene.clone(), e.index));
+        let at = |line| a.element_at(line).map(|e| (e.scene, e.index));
 
-        assert_eq!(at(2), Some((Some("1".into()), 0)));
-        assert_eq!(at(4), Some((Some("1".into()), 1)), "cue");
-        assert_eq!(at(5), Some((Some("1".into()), 2)), "dialogue");
-        assert_eq!(at(9), Some((Some("2".into()), 0)), "counting restarts");
+        assert_eq!(at(2), Some((Some(0), 0)));
+        assert_eq!(at(4), Some((Some(0), 1)), "cue");
+        assert_eq!(at(5), Some((Some(0), 2)), "dialogue");
+        assert_eq!(at(9), Some((Some(1), 0)), "counting restarts");
         assert_eq!(at(0), None, "a heading is no element");
         assert_eq!(at(3), None);
     }
@@ -486,16 +486,16 @@ mod tests {
         let found: Vec<_> = a
             .elements
             .iter()
-            .map(|e| (e.line, e.scene.clone(), e.index))
+            .map(|e| (e.line, e.scene, e.index))
             .collect();
         assert_eq!(
             found,
             [
-                (6, Some("1".into()), 0),
-                (7, Some("1".into()), 1),
-                (8, Some("1".into()), 2),
-                (10, Some("1".into()), 3),
-                (14, None, 0),
+                (6, Some(0), 0),
+                (7, Some(0), 1),
+                (8, Some(0), 2),
+                (10, Some(0), 3),
+                (14, Some(1), 0),
             ]
         );
         assert_eq!(at(0), Some(6));

@@ -84,16 +84,17 @@ pub use session::{
     OutsideFile, Pages, PlaceAnswer, PlanMode, Playing, QuestionKey, Revisions, Saved, Session,
     Size, Speech, SpokenLine, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
 };
-pub use start::{project_card, CardState, ProjectCard};
+pub use start::{pending_card, project_card, CardState, ProjectCard};
 pub use sun_input::{read_site, read_sun_time};
 pub use versions::{color_text, scene_heading_text, scene_status_text};
 pub use vfx::{vfx_name, Ticked};
 pub use views::{
-    AxisChoice, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow, Elsewhere, Hint,
-    LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow, Marker, NotShot,
-    Overview, PersonRow, PlaceRow, PlanRow, SceneCard, SceneRef, SceneRow, SceneUse, ScriptLine,
-    ScriptRow, Segment, SetupOption, SheetCategory, SheetElement, SheetFigure, SheetLookElement,
-    SheetView, ShotFigure, ShotRow, Suggestion, SunTexts, TemplateEntry, Track, TrackKind, ViewRow,
+    AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow,
+    Elsewhere, Hint, LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow,
+    Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, SceneCard, SceneLinks, SceneRef,
+    SceneRow, SceneUse, ScriptLine, ScriptRow, Segment, SetupOption, SheetCategory, SheetElement,
+    SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, Suggestion, SunTexts,
+    TemplateEntry, Track, TrackKind, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.
@@ -128,7 +129,7 @@ pub use klappe_script::{Comparison, Edit, LineChange, SceneDiff, ScenePlace, Sce
 // marks), for the screenplay editors of the surfaces.
 pub use klappe_script::{
     boneyard_lines, can_suggest, enter_step, find_all, force_line, heading_like, inline_runs,
-    replace_hits, set_title_fields, split_number, suggest, tab_step, title_fields,
+    line_slot, replace_hits, set_title_fields, split_number, suggest, tab_step, title_fields,
     title_page_lines, typed_caps, upper, Case, Context, EnterStep, Forced, Gap, Hit, Marks, Query,
     Run, Slot, Splice, Stage, Suggestions, TabStep, Vocabulary, FORCE_CHARACTER, NUMBER_MARK,
     TITLE_KEYS,

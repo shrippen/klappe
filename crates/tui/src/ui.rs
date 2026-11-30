@@ -214,12 +214,15 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
             accent,
         ));
 
-        let facts = scene.number.as_deref().and_then(|n| app.links.facts(n));
-        if let Some(facts) = facts {
+        let counts = app
+            .links
+            .scene(i, &scene.heading, scene.number.as_deref())
+            .and_then(|l| l.counts);
+        if let Some((shots, figures)) = counts {
             right = format!(
                 "{}{GAP}{} ",
-                app.texts.shots(facts.shots),
-                app.texts.figures(facts.figures)
+                app.texts.shots(shots),
+                app.texts.figures(figures)
             );
         }
     }
@@ -376,10 +379,19 @@ fn draw_chips(frame: &mut Frame, app: &App, row: Row, rect: Rect) {
     let Some(pos) = app.analysis.element_at(row.line).filter(|_| row.start == 0) else {
         return;
     };
-    let Some(scene) = pos.scene.as_deref() else {
+    let Some(place) = pos.scene else {
         return;
     };
-    let chips = app.links.chips(scene, pos.index);
+    let Some(head) = app.analysis.scenes.get(place) else {
+        return;
+    };
+    let Some(scene) = app
+        .links
+        .scene(place, &head.heading, head.number.as_deref())
+    else {
+        return;
+    };
+    let chips = scene.chips(pos.index);
     if chips.is_empty() {
         return;
     }

@@ -17,6 +17,7 @@ mod book;
 mod figures;
 mod find;
 mod flow;
+mod links;
 mod marks;
 mod numbers;
 mod outline;

@@ -12,17 +12,20 @@ mod camera_picture;
 mod catalog;
 mod drawing;
 mod fileurl;
+mod folders;
 mod image;
 mod light;
-mod manage;
 mod mark;
 mod notice;
 mod object;
+mod overview;
 mod plan;
+mod recent;
 mod selection;
 #[cfg(test)]
 mod shortcuts;
 mod tools;
+mod typed;
 mod way;
 
 use cxx_qt_lib::{QQmlApplicationEngine, QString, QUrl};

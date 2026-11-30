@@ -6,8 +6,8 @@ use super::qobject;
 use super::{q, ControllerRust};
 use crate::arm::Armed;
 use crate::camera;
-use crate::manage;
 use crate::notice::backup_view;
+use crate::overview;
 use crate::plan;
 use crate::plan::{Measure, Sweep};
 use crate::selection::{Pick, Reach, Selection};
@@ -192,7 +192,7 @@ impl ControllerRust {
                 duration: s.duration_s(),
                 choices_json: q(&choices_json(s)),
                 grid_name: q(s.grid().name()),
-                project_json: q(&manage::project_json(s, self.language)),
+                project_json: q(&overview::project_json(s, self.language)),
                 // A name of the state, not a number to compare: it wraps.
                 edit_revision: i32::try_from(s.edits() & EDIT_MASK).unwrap_or_default(),
                 scene_id: q(s.scene().map(|sc| sc.id.as_str()).unwrap_or_default()),

@@ -12,7 +12,7 @@ ColumnLayout {
     required property var texts
     // "scene", "place", "location" or "character".
     required property string kind
-    // The rows: the project's own lists (see manage.rs).
+    // The rows: the project's own lists (see overview.rs).
     property var items: []
     property string currentId: ""
     readonly property var current: items.find(i => i.id === currentId) || null

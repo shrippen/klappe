@@ -4,8 +4,9 @@
 
 use klappe_model::same_character_name;
 
+use crate::flow::{Gap, Slot};
 use crate::parse::{heading_prefix, DUAL_MARK, FORCE_CHARACTER, FORCE_HEADING, NUMBER_MARK};
-use crate::{Element, Located};
+use crate::{Element, Located, TextKind};
 
 /// Scene heading prefixes offered; the forced German ones start with the `.` that makes a
 /// heading of any line.
@@ -179,6 +180,18 @@ pub enum Context {
     Line,
 }
 
+impl Context {
+    /// What suggestions the element `slot` of a line gets: a place for a heading, a name for a
+    /// cue, else only what the line itself shows.
+    pub fn of_slot(slot: Option<Slot>) -> Self {
+        match slot {
+            Some(Slot::Heading) => Self::Heading,
+            Some(Slot::Character) => Self::Cue,
+            _ => Self::Line,
+        }
+    }
+}
+
 /// What part of the line a suggestion completes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
@@ -203,6 +216,15 @@ impl Stage {
     /// with the next one (a time of day ends a heading, a name or extension a cue).
     pub fn finishes(self) -> bool {
         matches!(self, Self::Time | Self::Name | Self::Extension)
+    }
+
+    /// The element that follows a finished stage and the gap before it: a time ends a heading,
+    /// a name or extension a cue.
+    pub fn next_element(self) -> (Slot, Gap) {
+        match self {
+            Self::Time => Slot::Heading.after_enter(),
+            _ => Slot::Character.after_enter(),
+        }
     }
 }
 
@@ -254,6 +276,21 @@ pub fn suggest(
     }?;
 
     (!suggestions.options.is_empty()).then_some(suggestions)
+}
+
+/// The element a line is: the one Enter or Tab opened it as (`pending`) while the reader sees
+/// plain text there (blank or action), a heading only while `row` still looks like one;
+/// otherwise what the reader says, `kind`.
+pub fn line_slot(kind: TextKind, pending: Option<Slot>, row: &str) -> Option<Slot> {
+    let plain = matches!(kind, TextKind::Blank | TextKind::Action);
+    let Some(open) = pending.filter(|_| plain) else {
+        return kind.slot();
+    };
+    if open == Slot::Heading && !heading_like(row) {
+        return kind.slot();
+    }
+
+    Some(open)
 }
 
 /// Whether a line that Enter or Tab opened as a heading is still one: empty, or the start of a
@@ -404,6 +441,47 @@ mod tests {
     }
 
     const SAMPLE: &str = "INT. KÜCHE - TAG\n\nA.\n\nANNA\nHi.\n\nBEN\nHo.\n\nANNA\nNa.\n\nEXT. HOF - NACHT\n\nCARL\nHm.\n\nINT. KÜCHE - NACHT\n\nB.\n";
+
+    #[test]
+    fn context_follows_slot() {
+        assert_eq!(Context::of_slot(Some(Slot::Heading)), Context::Heading);
+        assert_eq!(Context::of_slot(Some(Slot::Character)), Context::Cue);
+        assert_eq!(Context::of_slot(Some(Slot::Dialogue)), Context::Line);
+        assert_eq!(Context::of_slot(None), Context::Line);
+    }
+
+    #[test]
+    fn open_line_is_its_slot() {
+        let open = Some(Slot::Character);
+        assert_eq!(line_slot(TextKind::Blank, open, "AN"), open);
+        assert_eq!(line_slot(TextKind::Action, open, "AN"), open);
+        assert_eq!(
+            line_slot(TextKind::Dialogue, open, "AN"),
+            Some(Slot::Dialogue)
+        );
+        assert_eq!(line_slot(TextKind::Blank, None, ""), None);
+        assert_eq!(line_slot(TextKind::Action, None, "x"), Some(Slot::Action));
+    }
+
+    #[test]
+    fn open_heading_needs_heading_look() {
+        let open = Some(Slot::Heading);
+        assert_eq!(line_slot(TextKind::Blank, open, "IN"), open);
+        assert_eq!(line_slot(TextKind::Blank, open, "Es regnet"), None);
+        assert_eq!(
+            line_slot(TextKind::Action, open, "Es regnet"),
+            Some(Slot::Action)
+        );
+    }
+
+    #[test]
+    fn next_after_stage() {
+        let heading = (Slot::Action, Gap::Blank);
+        let cue = (Slot::Dialogue, Gap::None);
+        assert_eq!(Stage::Time.next_element(), heading);
+        assert_eq!(Stage::Name.next_element(), cue);
+        assert_eq!(Stage::Extension.next_element(), cue);
+    }
 
     fn options(v: &Vocabulary, line: &str, ctx: Context) -> Vec<String> {
         suggest(v, line, 99, ctx)

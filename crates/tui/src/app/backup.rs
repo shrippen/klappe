@@ -7,7 +7,6 @@ use klappe_services::{error_text, BackupState};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::{App, Flow, Mode, Notice};
-use crate::links::Links;
 
 /// What waits for an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,7 +65,7 @@ impl App {
 
         let text = self.session.script_text().to_owned();
         self.editor.set_text(&text);
-        self.links = Links::read(&mut self.session);
+        self.read_links();
         self.answered();
     }
 

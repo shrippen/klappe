@@ -58,7 +58,7 @@ fn choice_data_defaults_match_the_choices() {
 fn project_data_defaults_are_in_the_overview() {
     let s = example();
 
-    let sent = keys_of(&crate::manage::project_json(&s, Language::German));
+    let sent = keys_of(&crate::overview::project_json(&s, Language::German));
 
     let missing: Vec<_> = none_keys("ProjectData.js")
         .difference(&sent)
@@ -410,7 +410,7 @@ fn undo_across_a_plan_is_a_switch() {
 fn the_overview_lists_the_vfx_points_in_the_language() {
     let mut s = example();
     let name_of = |s: &Session, language, id: &str| {
-        let json = crate::manage::project_json(s, language);
+        let json = crate::overview::project_json(s, language);
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         let point = v["vfx"]
             .as_array()

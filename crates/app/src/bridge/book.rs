@@ -9,7 +9,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::error_text;
 
-use crate::manage::question_key;
+use crate::overview::question_key;
 
 impl qobject::Controller {
     pub(super) fn answer_question(
