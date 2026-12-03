@@ -97,6 +97,14 @@ fn the_typed_text_makes_the_note_edit() {
             change: ObjectChange::Label("Gedeck".into())
         })
     );
+    let camera = Source::Camera("a".into());
+    assert_eq!(
+        note_edit(&NoteDraft::MarkLabel(camera.clone()), "Start"),
+        Some(PlanEdit::SetObject {
+            source: camera,
+            change: ObjectChange::LabelMark("Start".into())
+        })
+    );
     assert_eq!(note_edit(&NoteDraft::New(at), "  "), None);
     assert_eq!(note_edit(&NoteDraft::Idle, "x"), None);
 }

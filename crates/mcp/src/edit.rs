@@ -5,6 +5,8 @@
 use klappe_services::{error_text, Language, PlanEdit, ServiceError, Session, ShotField};
 use serde_json::Value;
 
+use crate::listing::ask_for;
+use crate::plan_edits;
 use crate::read::{arg, plan_of};
 use crate::tools::Outcome;
 
@@ -95,8 +97,15 @@ pub(crate) fn on_plan<T>(
 }
 
 pub(crate) fn edit_plan(s: &mut Session, args: &Value) -> Outcome {
-    let edit: PlanEdit = serde_json::from_value(args["edit"].clone())
+    let raw = &args["edit"];
+    let edit: PlanEdit = serde_json::from_value(raw.clone())
         .map_err(|e| format!("Not an edit: {e}. `plan_edits` lists them."))?;
+    let tagged = raw.as_object().and_then(|tags| tags.iter().next());
+    if let Some((variant, fields)) = tagged {
+        if let Some(field) = plan_edits::missing_field(variant, fields.as_object()) {
+            return Err(ask_for(variant, field));
+        }
+    }
 
     on_plan(s, args, |s| s.edit_plan(edit))?;
 

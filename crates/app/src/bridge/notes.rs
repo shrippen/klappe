@@ -3,6 +3,7 @@
 
 use super::q;
 use super::qobject;
+use super::selection::LABEL_PROBE;
 use crate::image;
 use crate::object;
 use crate::tools;
@@ -11,7 +12,7 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::error_text;
-use klappe_services::{Layer, Point, Source};
+use klappe_services::{Layer, PlanEdit, Point, Source};
 
 impl qobject::Controller {
     pub(super) fn commit_note(mut self: Pin<&mut Self>, text: &QString) -> bool {
@@ -49,6 +50,30 @@ impl qobject::Controller {
         };
 
         self.ask_note(NoteDraft::Label(source))
+    }
+
+    /// Asks for the text of a label of the mark the selected camera stands at, when the session
+    /// would pin one there (a camera with a way). A locked notes layer is said in the status line.
+    pub(super) fn label_selected_mark(mut self: Pin<&mut Self>) -> bool {
+        let Some(probe) = object::mark_label_edit(self.rust().selected.only(), LABEL_PROBE) else {
+            return false;
+        };
+        let PlanEdit::SetObject { source, .. } = probe.clone() else {
+            return false;
+        };
+        if !self.as_mut().notes_open() {
+            return false;
+        }
+        let takes = self
+            .rust()
+            .session
+            .as_ref()
+            .is_some_and(|s| s.changes(&probe));
+        if !takes {
+            return false;
+        }
+
+        self.ask_note(NoteDraft::MarkLabel(source))
     }
 
     /// Whether the notes layer takes something new; when it is locked, the status line says so.

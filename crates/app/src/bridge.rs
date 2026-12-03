@@ -982,12 +982,19 @@ pub mod qobject {
         #[cxx_name = "changeSelected"]
         fn change_selected(self: Pin<&mut Self>, what: &QString, arg: &QString) -> bool;
 
-        /// Asks for the text of a note bound to the selected object, figure or mark (LH-118);
-        /// `commitNote` sets it. False when the selection cannot be labelled or the notes layer
-        /// is locked.
+        /// Asks for the text of a note bound to the selected object, figure, mark, camera or
+        /// lamp (LH-118); `commitNote` sets it. False when the selection cannot be labelled or
+        /// the notes layer is locked.
         #[qinvokable]
         #[cxx_name = "labelSelected"]
         fn label_selected(self: Pin<&mut Self>) -> bool;
+
+        /// Asks for the text of a note bound to the mark the selected camera stands at, or is
+        /// leaving, at the playhead (LH-118); `commitNote` sets it. False unless a camera with
+        /// two marks or more is selected, or while the notes layer is locked.
+        #[qinvokable]
+        #[cxx_name = "labelSelectedMark"]
+        fn label_selected_mark(self: Pin<&mut Self>) -> bool;
 
         /// A typed measure (LH-95): the length of the wall being dragged, else the selection's height.
         #[qinvokable]

@@ -104,14 +104,30 @@ pub fn change_edit(selected: Option<&Source>, what: &str, arg: &str) -> Option<P
     Some(PlanEdit::SetObject { source, change })
 }
 
-/// The selection when a label can be bound to it: an object, a figure or a mark (LH-118).
+/// The selection when a label can be bound to it: an object, a figure, a mark, a camera or a
+/// lamp (LH-118).
 pub fn label_source(selected: Option<&Source>) -> Option<Source> {
     match selected? {
-        source @ (Source::Object(_) | Source::Figure(_) | Source::Mark { .. }) => {
-            Some(source.clone())
-        }
+        source @ (Source::Object(_)
+        | Source::Figure(_)
+        | Source::Mark { .. }
+        | Source::Camera(_)
+        | Source::Light(_)) => Some(source.clone()),
         _ => None,
     }
+}
+
+/// What the selection becomes to label the mark it stands at (LH-118): a camera; the session
+/// says whether it has a way to take one.
+pub fn mark_label_edit(selected: Option<&Source>, text: &str) -> Option<PlanEdit> {
+    let source @ Source::Camera(_) = selected? else {
+        return None;
+    };
+
+    Some(PlanEdit::SetObject {
+        source: source.clone(),
+        change: ObjectChange::LabelMark(text.to_owned()),
+    })
 }
 
 /// The height typed for the selected object, as an edit (LH-17): an empty text takes the
@@ -471,9 +487,10 @@ mod tests {
         assert_eq!(change_edit(None, "mirror", ""), None);
     }
 
-    /// An object, a figure and a mark take a label; a wall, a note and nothing do not.
+    /// An object, a figure, a mark, a camera and a lamp take a label; a wall, a note and
+    /// nothing do not.
     #[test]
-    fn a_label_goes_on_an_object_a_figure_or_a_mark() {
+    fn a_label_goes_on_an_object_a_figure_a_mark_a_camera_or_a_lamp() {
         let mark = Source::Mark {
             character: "e".into(),
             index: 1,
@@ -483,11 +500,32 @@ mod tests {
             Source::Object("o1".into()),
             Source::Figure("e".into()),
             mark,
+            Source::Camera("a".into()),
+            Source::Light("l1".into()),
         ] {
             assert_eq!(label_source(Some(&source)), Some(source));
         }
         assert_eq!(label_source(Some(&Source::Wall(0))), None);
         assert_eq!(label_source(Some(&Source::Note("n1".into()))), None);
         assert_eq!(label_source(None), None);
+    }
+
+    /// A mark label is asked of a camera only; whether it has a way is the session's to say.
+    #[test]
+    fn a_mark_label_is_an_edit_of_a_camera() {
+        let camera = Source::Camera("a".into());
+
+        assert_eq!(
+            mark_label_edit(Some(&camera), "Start"),
+            Some(PlanEdit::SetObject {
+                source: camera,
+                change: ObjectChange::LabelMark("Start".into()),
+            })
+        );
+        assert_eq!(
+            mark_label_edit(Some(&Source::Light("l1".into())), "x"),
+            None
+        );
+        assert_eq!(mark_label_edit(None, "x"), None);
     }
 }

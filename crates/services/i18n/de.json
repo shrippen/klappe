@@ -166,6 +166,7 @@
  "object.label": "Beschriften",
  "object.labelTip": "Eine Notiz an das Objekt binden, sie folgt ihm ({key})",
  "note.unbind": "Beschriftung lösen",
+ "camera.labelMark": "Mark beschriften",
  "library.group": "Gruppe",
  "library.rename": "Ändern",
  "library.renameTip": "Name und Gruppe des gewählten eigenen Objekts ändern",

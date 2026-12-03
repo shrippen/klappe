@@ -166,6 +166,7 @@
  "object.label": "Label",
  "object.labelTip": "Bind a note to the object; it follows it ({key})",
  "note.unbind": "Unbind label",
+ "camera.labelMark": "Label mark",
  "library.group": "Group",
  "library.rename": "Change",
  "library.renameTip": "Change the name and group of the chosen own object",

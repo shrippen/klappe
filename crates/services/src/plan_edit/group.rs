@@ -3,7 +3,9 @@
 
 use std::cmp::Reverse;
 
-use klappe_model::{normalize_deg, Arrival, Departure, LinkTarget, Mark, Point};
+use klappe_model::{
+    normalize_deg, Arrival, Departure, LinkTarget, Mark, ObjectMark, ObjectTrack, Point,
+};
 use klappe_stellprobe::{Bend, ObjectGrip, Source};
 
 use super::bound;
@@ -135,7 +137,7 @@ fn copy_order(sources: &[Source]) -> Vec<Source> {
     let mut found = distinct(sources);
 
     found.sort_by_key(|s| match s {
-        Source::Mark { index, .. } => (1, Reverse(*index)),
+        Source::Mark { index, .. } | Source::ObjectMark { index, .. } => (1, Reverse(*index)),
         _ => (0, Reverse(0)),
     });
 
@@ -265,21 +267,7 @@ fn shifted(p: Point, by_m: (f64, f64)) -> Point {
 
 fn copy(scope: &mut Scope<'_>, source: &Source, by_m: (f64, f64)) -> Result<Copied, ServiceError> {
     match source {
-        Source::Object(id) => {
-            let shown = props::shown(scope.plan, id, scope.time_s);
-            let set = scope.set.as_deref_mut().ok_or(ServiceError::Gone)?;
-            let mut object = set
-                .objects
-                .iter()
-                .find(|o| o.id == *id)
-                .cloned()
-                .ok_or(ServiceError::Gone)?;
-
-            props::put_at(&mut object, shown);
-            object.id = props::free_object_id(set, scope.tracked);
-            object.at = shifted(object.at, by_m);
-            set.objects.push(object);
-        }
+        Source::Object(id) => copy_object(scope, id, by_m)?,
         Source::Light(id) => {
             let lights = &mut scope.plan.lights;
             let mut light = lights
@@ -335,7 +323,8 @@ fn copy(scope: &mut Scope<'_>, source: &Source, by_m: (f64, f64)) -> Result<Copi
     Ok(Copied::Made)
 }
 
-/// `copy` for what has a track of its own: a figure and a mark. A grip is no element.
+/// `copy` for what has a track of its own: a figure and a mark, an object's mark. A grip is
+/// no element.
 fn copy_track(
     scope: &mut Scope<'_>,
     source: &Source,
@@ -344,10 +333,49 @@ fn copy_track(
     match source {
         Source::Figure(character) => copy_figure(scope, character, by_m)?,
         Source::Mark { character, index } => copy_mark(scope, character, *index, by_m)?,
+        Source::ObjectMark { object, index } => copy_object_mark(scope, object, *index, by_m)?,
         _ => return Ok(Copied::Left),
     }
 
     Ok(Copied::Made)
+}
+
+/// Copies object `id` into the set, where it is shown plus `by_m`. Its way in this plan comes
+/// along, `by_m` away at the same times; a carrier stays, as a copied camera follows the same
+/// figure.
+fn copy_object(scope: &mut Scope<'_>, id: &str, by_m: (f64, f64)) -> Result<(), ServiceError> {
+    let shown = props::shown(scope.plan, id, scope.time_s);
+    let set = scope.set.as_deref_mut().ok_or(ServiceError::Gone)?;
+    let mut object = set
+        .objects
+        .iter()
+        .find(|o| o.id == id)
+        .cloned()
+        .ok_or(ServiceError::Gone)?;
+
+    props::put_at(&mut object, shown);
+    object.id = props::free_object_id(set, scope.tracked);
+    object.at = shifted(object.at, by_m);
+    let copied = object.id.clone();
+    set.objects.push(object);
+
+    let Some(track) = scope.plan.object_track(id) else {
+        return Ok(());
+    };
+    let marks = track
+        .marks
+        .iter()
+        .map(|m| ObjectMark {
+            at: shifted(m.at, by_m),
+            ..m.clone()
+        })
+        .collect();
+    scope.plan.object_tracks.push(ObjectTrack {
+        object: copied,
+        marks,
+    });
+
+    Ok(())
 }
 
 /// Makes a character like `character` and gives it a track like the figure's, `by_m` away.
@@ -422,6 +450,41 @@ fn copy_mark(
             *i += 1;
         }
     }
+
+    Ok(())
+}
+
+/// Sets a mark `by_m` from mark `index` of `object`'s way, right after it, as a next mark comes:
+/// a walk away, turned as the original, carried by its carrier, so a carried span stays
+/// carried. The marks behind it move later by that walk, as `copy_mark` does for a figure.
+fn copy_object_mark(
+    scope: &mut Scope<'_>,
+    object: &str,
+    index: usize,
+    by_m: (f64, f64),
+) -> Result<(), ServiceError> {
+    let track = scope
+        .plan
+        .object_tracks
+        .iter_mut()
+        .find(|t| t.object == object);
+    let marks = &mut track.ok_or(ServiceError::Gone)?.marks;
+    let origin = marks.get(index).cloned().ok_or(ServiceError::Gone)?;
+
+    let at = shifted(origin.at, by_m);
+    let walk_s = origin.at.distance_m(at) / WALK_SPEED_M_S;
+    let new = ObjectMark {
+        at_s: origin.at_s + origin.hold_s + walk_s,
+        at,
+        rotation_deg: origin.rotation_deg,
+        hold_s: 0.0,
+        carried_by: origin.carried_by.clone(),
+    };
+
+    for later in &mut marks[index + 1..] {
+        later.at_s += walk_s;
+    }
+    marks.insert(index + 1, new);
 
     Ok(())
 }
