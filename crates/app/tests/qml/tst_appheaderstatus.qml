@@ -72,7 +72,7 @@ TestCase {
         verify(!status.truncated)
         compare(status.QQC2.ToolTip.text, fake.statusPath)
         compare(status.Accessible.description, fake.statusPath)
-        for (const name of ["fileMenu", "exportMenu", "viewMenu", "undo", "redo", "paletteButton", "planMenu"]) {
+        for (const name of ["fileMenu", "exportMenu", "viewMenu", "helpMenu", "undo", "redo", "paletteButton", "planMenu"]) {
             const item = findChild(header, name)
             verify(item.x >= 0 && item.x + item.width <= header.width, name + " is cut")
         }
