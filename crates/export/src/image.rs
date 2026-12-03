@@ -2,7 +2,7 @@
 //! SVG embeds the bytes as they are; the PDF gets a JPEG as it is (DCTDecode) and a PNG
 //! through `png`.
 
-use klappe_imagehead::{jpeg_frame, JpegFrame, JPEG_SAMPLE_BITS, JPEG_SOI};
+use klappe_imagehead::{jpeg_frame, png_head, JpegFrame, JPEG_SAMPLE_BITS, JPEG_SOI};
 
 use crate::error::ExportError;
 use crate::jpeg;
@@ -54,6 +54,15 @@ impl Picture {
             bytes: bytes.to_vec(),
             frame,
         })
+    }
+
+    /// Width and height in pixels, as the file's header says; `None` if it does not say.
+    pub(crate) fn size_px(&self) -> Option<(u32, u32)> {
+        match (self.format, self.frame) {
+            (Format::Jpeg, Some(frame)) => Some((frame.width, frame.height)),
+            (Format::Jpeg, None) => None,
+            (Format::Png, _) => png_head(&self.bytes).ok().map(|h| (h.width, h.height)),
+        }
     }
 
     pub(crate) fn mime(&self) -> &'static str {

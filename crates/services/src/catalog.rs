@@ -125,6 +125,8 @@ impl Language {
             columns: ShotColumns {
                 number: t("field.number"),
                 camera: t("field.camera"),
+                short_name: t("field.shortName"),
+                image: t("field.image"),
                 lens_mm: t("field.lens"),
                 setup: t("field.setup"),
                 size: t("field.size"),

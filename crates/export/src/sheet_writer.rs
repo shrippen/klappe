@@ -229,6 +229,18 @@ impl<'a> SheetWriter<'a> {
         rule_pt: f64,
         rule: Rgb,
     ) {
+        self.tall_row(lines, widths, weight, (rule_pt, rule), 0.0);
+    }
+
+    /// `row`, at least `min_h` high: room for a picture the caller puts in a cell.
+    pub(crate) fn tall_row(
+        &mut self,
+        lines: &[Vec<String>],
+        widths: &[f64],
+        weight: Weight,
+        (rule_pt, rule): (f64, Rgb),
+        min_h: f64,
+    ) {
         let mut x = self.margin;
         for (cell, width) in lines.iter().zip(widths) {
             for (k, text) in cell.iter().enumerate() {
@@ -239,7 +251,7 @@ impl<'a> SheetWriter<'a> {
         }
 
         self.rows += 1;
-        self.y += row_height(lines);
+        self.y += row_height(lines).max(min_h);
         if rule_pt > 0.0 {
             self.rule(rule_pt, rule);
         }

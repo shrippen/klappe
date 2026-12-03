@@ -6,7 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    FigureColor, Layer, Lock, Numbering, PlanEdit, ProjectEdit, Session, ShotField, Visibility,
+    FigureColor, Layer, Lock, Numbering, PlanEdit, ProjectEdit, Session, ShotField, ShotOrder,
+    Visibility,
 };
 
 fn example() -> PathBuf {
@@ -597,4 +598,34 @@ fn a_restored_backup_clears_a_version_of_no_shot() {
 
     let row = s.shots().into_iter().find(|r| r.id == version).unwrap();
     assert!(!row.is_version);
+}
+
+fn pdf_text(s: &Session, path: &Path) -> String {
+    let texts = klappe_services::Language::German.print_texts();
+    s.export_pdf(path, klappe_services::Paper::A4, texts, ShotOrder::Cut)
+        .unwrap();
+
+    String::from_utf8_lossy(&std::fs::read(path).unwrap()).into_owned()
+}
+
+/// The printed shot list shows the short name and the storyboard picture (LH-110, LH-74); a
+/// picture whose file is gone leaves its shot without one, the print does not fail.
+#[test]
+fn the_printed_shot_list_shows_name_and_picture() {
+    let (mut s, dir) = open("numbering-print");
+    let path = dir.join("print.pdf");
+    let images = |text: &str| text.matches("/Subtype /Image").count();
+    let before = pdf_text(&s, &path);
+
+    s.set_shot_image("s12-1", Some(&example().join("../skizze.png")))
+        .unwrap();
+    let with = pdf_text(&s, &path);
+    std::fs::remove_file(dir.join("bilder/skizze.png")).unwrap();
+    let gone = pdf_text(&s, &path);
+
+    assert!(with.contains("(Kurzname)"));
+    assert!(with.contains("(Storyboard-Bild)"));
+    assert_eq!(images(&with), images(&before) + 1);
+    assert!(!gone.contains("(Storyboard-Bild)"));
+    assert_eq!(images(&gone), images(&before));
 }

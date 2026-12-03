@@ -10,11 +10,13 @@
 //! └──────────────────────────────────────────┘
 //! ```
 //!
-//! Short columns (number, camera, lens, size, angle, movement, times) take what their words need;
-//! the free text columns share the rest and wrap. Sheets have the plan page's paper and
-//! orientation. Upright, fifteen columns do not fit at a readable size, so each shot takes two
-//! lines of the table: the short columns on top, and under them, indented, the free text
-//! columns as "Name: text" over the full width.
+//! Short columns (number, camera, short name, lens, size, angle, movement, times) take what their
+//! words need; the free text columns share the rest and wrap. When a shot has a storyboard image
+//! (LH-74), a column after the short name shows it small and its row is as high as the image;
+//! the spreadsheets have no such column. Sheets have the plan page's paper and orientation.
+//! Upright, sixteen columns do not fit at a readable size, so each shot takes two lines of the
+//! table: the short columns on top, and under them, indented, the free text columns as
+//! "Name: text" over the full width.
 //!
 //! ```text
 //! │ Nr.  Kam Obj. Größe  Persp.  Bewegung Von Bis Dauer │
@@ -24,17 +26,22 @@
 //! │      bleibt am Fenster stehen …                     │
 //! ```
 
+use std::cmp::Ordering;
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use klappe_model::{FloorPlan, Orientation, Shot};
 use klappe_stellprobe::{axis_jumps, ordered_shots, ShotOrder};
 
-use crate::canvas::{Sheet, Weight};
+use crate::canvas::{Prim, Sheet, Weight};
 use crate::error::ExportError;
+use crate::image::Picture;
 use crate::layout::{sheet_size_pt, GAP_PT, MIN_TEXT_PT, PT_PER_MM, TITLE_BAND_PT};
 use crate::metrics::text_width_pt;
-use crate::page::{Page, ShotTexts};
+use crate::page::{Page, ShotColumns, ShotTexts};
 use crate::palette::{Palette, Rgb};
 use crate::sheet_writer::{row_height, wrapped, SheetWriter};
-use crate::shots::{cells, heads, COLUMNS};
+use crate::shots::{cells, heads, COLUMNS as LIST_COLUMNS};
 
 pub(crate) const CELL_PT: f64 = MIN_TEXT_PT;
 pub(crate) const LINE_PT: f64 = 10.5;
@@ -47,9 +54,24 @@ pub(crate) const ROW_RULE_PT: f64 = 0.5;
 /// Longer cells are cut, so one row always fits a sheet.
 const MAX_CELL_LINES: usize = 8;
 const ELLIPSIS: char = '…';
+/// The columns of the shot list (`shots::heads`) and, on the sheets only, the storyboard image
+/// after the short name.
+const COLUMNS: usize = LIST_COLUMNS + 1;
+const IMAGE_COLUMN: usize = 3;
 /// Columns before this index are short (number … duration); the rest are free text.
-const FIRST_TEXT_COLUMN: usize = 9;
-const DESCRIPTION_COLUMN: usize = 9;
+const FIRST_TEXT_COLUMN: usize = 11;
+const DESCRIPTION_COLUMN: usize = 11;
+/// The box a storyboard image is fitted into, 16:9; the image column is as wide.
+const THUMB_W_PT: f64 = 64.0;
+const THUMB_H_PT: f64 = 36.0;
+const THUMB_CLASS: &str = "storyboard";
+
+/// Whether the image column is printed: only when a shot has an image.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ImageColumn {
+    Shown,
+    Left,
+}
 /// Share of the table a short column may take at most.
 const SHORT_COLUMN_MAX: f64 = 0.2;
 /// The description gets twice the room of the other free text columns.
@@ -84,11 +106,16 @@ pub(crate) fn sheets(
     let texts = &page.texts.shots;
     let ordered = ordered_shots(plan, order);
     let rows = shot_cells(plan, page, &ordered);
-    let head = heads(&texts.columns).map(str::to_owned);
+    let pictures = shot_pictures(page, &ordered)?;
+    let thumbs = match pictures.iter().any(Option::is_some) {
+        true => ImageColumn::Shown,
+        false => ImageColumn::Left,
+    };
+    let head = head_cells(&texts.columns);
     let widths = if upright {
-        short_widths(&head, &rows, content_w)
+        short_widths(&head, &rows, content_w, thumbs)
     } else {
-        column_widths(&head, &rows, content_w)
+        column_widths(&head, &rows, content_w, thumbs)
     };
     let head_cells = wrapped(&head, &widths, Weight::Bold);
     let indent = widths[0];
@@ -109,10 +136,11 @@ pub(crate) fn sheets(
 
     ctx.begin();
     let mut setup = 0;
-    for (row, (shot_setup, _)) in rows.iter().zip(&ordered) {
+    for ((row, (shot_setup, _)), picture) in rows.iter().zip(&ordered).zip(&pictures) {
         let lines = wrapped(row, &widths, Weight::Regular);
         let extra = extra_lines(row, &head, extra_w, orientation);
-        let height = row_height(&lines) + extra.len() as f64 * LINE_PT;
+        let top_h = row_height(&lines).max(picture_row_h(picture.as_ref()));
+        let height = top_h + extra.len() as f64 * LINE_PT;
 
         // A setup's heading never stands alone at the foot of a sheet, and a setup that
         // runs onto a new sheet gets its heading again there.
@@ -128,7 +156,8 @@ pub(crate) fn sheets(
             setup = *shot_setup;
             ctx.band(&format!("{} {setup}", texts.columns.setup));
         }
-        ctx.shot(&lines, &extra, Weight::Regular, ROW_RULE_PT, pal.muted);
+        let rule = (ROW_RULE_PT, pal.muted);
+        ctx.shot(&lines, &extra, Weight::Regular, rule, picture.as_ref());
     }
 
     Ok(ctx.w.finish())
@@ -148,15 +177,91 @@ fn shot_cells(plan: &FloorPlan, page: &Page, ordered: &[(usize, &Shot)]) -> Vec<
     ordered
         .iter()
         .map(|(_, s)| {
-            cells(
+            let row = cells(
                 s,
                 plan,
                 &jumps,
                 &page.texts.shots,
                 page.texts.decimal_separator,
-            )
+            );
+
+            with_image_column(row, String::new())
         })
         .collect()
+}
+
+/// The head of the shot list, with the image column's.
+fn head_cells(columns: &ShotColumns) -> [String; COLUMNS] {
+    with_image_column(heads(columns).map(str::to_owned), columns.image.clone())
+}
+
+/// `cells` of the shot list with `image` put in at the image column.
+fn with_image_column(cells: [String; LIST_COLUMNS], image: String) -> [String; COLUMNS] {
+    let mut image = Some(image);
+
+    std::array::from_fn(|i| match i.cmp(&IMAGE_COLUMN) {
+        Ordering::Less => cells[i].clone(),
+        Ordering::Equal => image.take().unwrap_or_default(),
+        Ordering::Greater => cells[i - 1].clone(),
+    })
+}
+
+/// Each shot's storyboard image, from the bytes the caller handed in for its file; one file
+/// is parsed once. A shot whose file has no bytes prints without an image (the caller could
+/// not read it); bytes that are no image are an error, as on the plan.
+fn shot_pictures(
+    page: &Page,
+    ordered: &[(usize, &Shot)],
+) -> Result<Vec<Option<Arc<Picture>>>, ExportError> {
+    let mut parsed: HashMap<&str, Arc<Picture>> = HashMap::new();
+    let mut out = Vec::new();
+    for (_, shot) in ordered {
+        let file = shot.image.as_deref();
+        let Some((file, bytes)) = file.and_then(|f| Some((f, page.images.get(f)?))) else {
+            out.push(None);
+            continue;
+        };
+        if let Some(picture) = parsed.get(file) {
+            out.push(Some(Arc::clone(picture)));
+            continue;
+        }
+
+        let picture = Arc::new(Picture::parse(file, bytes)?);
+        parsed.insert(file, Arc::clone(&picture));
+        out.push(Some(picture));
+    }
+
+    Ok(out)
+}
+
+/// How high a row must be for its image; 0 without one.
+fn picture_row_h(picture: Option<&Arc<Picture>>) -> f64 {
+    match picture {
+        Some(_) => THUMB_H_PT + 2.0 * ROW_PAD_PT,
+        None => 0.0,
+    }
+}
+
+/// The image fitted into a cell `cell_w` wide at `(x, y)`, its top left corner: as large as
+/// the box allows, its sides kept. `None` when the cell or the image has no size.
+fn thumb(picture: &Arc<Picture>, (x, y): (f64, f64), cell_w: f64) -> Option<Prim> {
+    let (width_px, height_px) = picture.size_px()?;
+    let room_w = cell_w.min(THUMB_W_PT);
+    if room_w <= 0.0 || width_px == 0 || height_px == 0 {
+        return None;
+    }
+
+    let scale = (room_w / f64::from(width_px)).min(THUMB_H_PT / f64::from(height_px));
+
+    Some(Prim::Image {
+        class: THUMB_CLASS.into(),
+        at: (x, y),
+        width_pt: f64::from(width_px) * scale,
+        height_pt: f64::from(height_px) * scale,
+        rotation_deg: 0.0,
+        opacity: 1.0,
+        picture: Arc::clone(picture),
+    })
 }
 
 fn sheet_title(page: &Page, texts: &ShotTexts) -> String {
@@ -183,31 +288,39 @@ impl Ctx<'_> {
     fn begin(&mut self) {
         self.w.begin();
         let (head, extra) = (self.head, self.head_extra);
-        self.shot(
-            head,
-            extra,
-            Weight::Bold,
-            HEAD_RULE_PT,
-            self.w.palette().foreground,
-        );
+        let rule = (HEAD_RULE_PT, self.w.palette().foreground);
+        self.shot(head, extra, Weight::Bold, rule, None);
         self.w.reset_rows();
     }
 
-    /// A row, and under it the free text lines of an upright table, with one rule below both.
+    /// A row with the shot's image, and under it the free text lines of an upright table, with
+    /// one rule below both.
     fn shot(
         &mut self,
         lines: &[Vec<String>],
         extra: &[String],
         weight: Weight,
-        rule_pt: f64,
-        rule: Rgb,
+        (rule_pt, rule): (f64, Rgb),
+        picture: Option<&Arc<Picture>>,
     ) {
+        if let Some(picture) = picture {
+            let left: f64 = self.widths[..IMAGE_COLUMN].iter().sum();
+            let at = (self.w.margin() + left + PAD_PT, self.w.y() + ROW_PAD_PT);
+            let cell_w = self.widths[IMAGE_COLUMN] - 2.0 * PAD_PT;
+            if let Some(prim) = thumb(picture, at, cell_w) {
+                self.w.push(prim);
+            }
+        }
+
+        let min_h = picture_row_h(picture);
         if extra.is_empty() {
-            self.w.row(lines, self.widths, weight, rule_pt, rule);
+            self.w
+                .tall_row(lines, self.widths, weight, (rule_pt, rule), min_h);
             return;
         }
 
-        self.w.row(lines, self.widths, weight, 0.0, rule);
+        self.w
+            .tall_row(lines, self.widths, weight, (0.0, rule), min_h);
         let x = self.w.margin() + self.indent + PAD_PT;
         let top = self.w.y() - ROW_PAD_PT;
         for (k, text) in extra.iter().enumerate() {
@@ -234,6 +347,7 @@ fn short_widths(
     head: &[String; COLUMNS],
     rows: &[[String; COLUMNS]],
     content_w: f64,
+    thumbs: ImageColumn,
 ) -> [f64; COLUMNS] {
     let keep = |i: usize| i < FIRST_TEXT_COLUMN;
     let head: [String; COLUMNS] = std::array::from_fn(|i| {
@@ -247,7 +361,7 @@ fn short_widths(
         .iter()
         .map(|r| std::array::from_fn(|i| if keep(i) { r[i].clone() } else { String::new() }))
         .collect();
-    let widths = column_widths(&head, &rows, content_w);
+    let widths = column_widths(&head, &rows, content_w, thumbs);
 
     std::array::from_fn(|i| if keep(i) { widths[i] } else { 0.0 })
 }
@@ -293,12 +407,14 @@ fn head_extra(head: &[String; COLUMNS], max_w: f64, orientation: Orientation) ->
     cell_lines(&names.join(HEAD_SEPARATOR), max_w, Weight::Bold)
 }
 
-/// Short columns as wide as their words, free text columns share the rest by need. When
-/// even the narrowest layout is too wide, everything shrinks alike (long words then break).
+/// Short columns as wide as their words, the image column as wide as its box when it is
+/// shown, free text columns share the rest by need. When even the narrowest layout is too
+/// wide, everything shrinks alike (long words then break).
 fn column_widths(
     head: &[String; COLUMNS],
     rows: &[[String; COLUMNS]],
     content_w: f64,
+    thumbs: ImageColumn,
 ) -> [f64; COLUMNS] {
     let mut widths = [0.0; COLUMNS];
     let mut used = [false; COLUMNS];
@@ -308,6 +424,14 @@ fn column_widths(
             .split_whitespace()
             .map(|w| text_width_pt(w, CELL_PT, Weight::Bold))
             .fold(0.0, f64::max);
+        if i == IMAGE_COLUMN {
+            widths[i] = match thumbs {
+                ImageColumn::Shown => widest_head.max(THUMB_W_PT) + 2.0 * PAD_PT,
+                ImageColumn::Left => 0.0,
+            };
+            continue;
+        }
+
         let widest_cell = rows.iter().map(|r| widest_line(&r[i])).fold(0.0, f64::max);
         used[i] = rows.iter().any(|r| !r[i].is_empty());
 
@@ -436,7 +560,7 @@ mod tests {
             .map(|n| std::array::from_fn(|i| if i == 0 { n.to_string() } else { String::new() }))
             .collect();
 
-        let widths = column_widths(&head, &rows, 700.0);
+        let widths = column_widths(&head, &rows, 700.0, ImageColumn::Left);
         for row in &rows {
             let lines = wrapped(row, &widths, Weight::Regular);
             assert_eq!(lines[0], [row[0].clone()]);

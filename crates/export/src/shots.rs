@@ -11,7 +11,7 @@ use klappe_stellprobe::{axis_jumps, ordered_shots, shot_lens, AxisJump, ShotLens
 use crate::canvas::num;
 use crate::page::{ShotColumns, ShotTexts};
 
-pub(crate) const COLUMNS: usize = 15;
+pub(crate) const COLUMNS: usize = 16;
 
 const SEPARATOR: char = ',';
 const QUOTE: char = '"';
@@ -25,6 +25,7 @@ pub(crate) fn heads(columns: &ShotColumns) -> [&str; COLUMNS] {
     [
         &columns.number,
         &columns.camera,
+        &columns.short_name,
         &columns.lens_mm,
         &columns.size,
         &columns.angle,
@@ -57,6 +58,7 @@ pub(crate) fn cells(
     [
         shot.number.clone(),
         camera.map_or_else(|| shot.camera.clone(), |c| c.label.clone()),
+        shot.short_name.clone(),
         lens_text(lens, shot, &number),
         size_name(shot.size, texts),
         angle_name(shot.angle, texts),
@@ -142,7 +144,7 @@ pub(crate) enum Kind {
 }
 
 /// Columns of `COLUMNS` that hold numbers: lens, from, to, duration.
-const NUMERIC_COLUMNS: [usize; 4] = [2, 6, 7, 8];
+const NUMERIC_COLUMNS: [usize; 4] = [3, 7, 8, 9];
 
 pub(crate) fn table(plan: &FloorPlan, texts: &ShotTexts, order: ShotOrder) -> Table {
     let with_setup = order == ShotOrder::Shooting;
