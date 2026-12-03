@@ -230,7 +230,8 @@ fn values_out_of_range_are_refused() {
     assert_eq!(s(&session).project(), &before);
 }
 
-/// A file the window's export wrote from the example, in a folder of its own.
+/// A file the window's export wrote from the example, in a folder of its own beside the other
+/// test folders of the repository (`klappe-*` in the temp folder); `forget` removes it.
 fn exported(name: &str, export: impl FnOnce(&mut Session, &Path)) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("klappe-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -240,6 +241,12 @@ fn exported(name: &str, export: impl FnOnce(&mut Session, &Path)) -> std::path::
     export(session.as_mut().expect("the example opens"), &path);
 
     path
+}
+
+fn forget(path: &Path) {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 #[test]
@@ -261,6 +268,7 @@ fn a_library_file_is_taken_over_once() {
 
     let (text, _) = call(&mut session, "import_library", args);
     assert_eq!(text, "Added 0 entries to the library.");
+    forget(&path);
 }
 
 #[test]
@@ -279,4 +287,5 @@ fn a_template_file_is_taken_over_once() {
 
     let (text, _) = call(&mut session, "import_templates", args);
     assert_eq!(text, "Added 0 templates.");
+    forget(&path);
 }
