@@ -5,8 +5,8 @@ use klappe_model::{leg_rig, CameraMark, Curve, LinkTarget, Mark, Point};
 use klappe_stellprobe::Source;
 
 use super::{
-    camera_parts, figure_parts, keep_bends, mark_held, normalize_deg, snap, Grid, Owner, Scope,
-    Snapping,
+    camera_parts, carry_followers, figure_parts, keep_bends, mark_held, normalize_deg, snap, Grid,
+    Owner, Scope, Snapping,
 };
 use crate::error::ServiceError;
 use crate::field::Field;
@@ -119,7 +119,22 @@ fn shift_way(
         Owner::Figure(c) => {
             let track = scope.plan.figures.iter_mut().find(|f| f.character == c);
             let marks = &mut track.ok_or(ServiceError::Gone)?.marks;
-            shift_marks(marks, index, (by_m, snap_to), figure_parts)
+            let ends = |marks: &[Mark]| {
+                marks
+                    .get(index.saturating_sub(1)..=index)
+                    .map(<[_]>::to_vec)
+            };
+            let before = ends(marks);
+            shift_marks(marks, index, (by_m, snap_to), figure_parts)?;
+
+            // Cameras that follow the figure (LH-37) go along with both ends, as with a mark
+            // moved alone.
+            if let (Some(before), Some(after)) = (before, ends(marks)) {
+                let moved: Vec<_> = before.into_iter().zip(after).collect();
+                carry_followers(scope.plan, &c, &moved);
+            }
+
+            Ok(())
         }
         Owner::Camera(id) => {
             let camera = scope.plan.cameras.iter_mut().find(|c| c.id == id);
