@@ -141,6 +141,24 @@ fn a_carried_object_keeps_its_offset_to_the_figure() {
     assert!(near(centre(&list(20.0)), Point::new(30.0, 3.0)));
 }
 
+/// The carrier turns, the object turns with it: figure `e` turns from 0° to 90° on its way
+/// to (7, 6); the offset (3, -3), ahead and to its left, turns to (3, 3), and the object
+/// with it to 90°.
+#[test]
+fn a_carried_object_turns_with_the_figure() {
+    let (_, mut plan) = with_table(vec![
+        object_mark(0.0, 5.0, Some("e")),
+        object_mark(20.0, 30.0, None),
+    ]);
+    plan.figures[0].marks[1].facing_deg = 90.0;
+    let track = plan.object_track("t").unwrap();
+
+    let place = object_at(&plan, track, 8.0).unwrap();
+
+    assert!(near(place.at, Point::new(10.0, 9.0)));
+    assert!((place.facing_deg - 90.0).abs() < 1e-9);
+}
+
 /// A carrier that is not in the scene (or not there yet) leaves the marks to say.
 #[test]
 fn a_carrier_the_plan_does_not_have_changes_nothing() {
