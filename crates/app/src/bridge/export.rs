@@ -6,8 +6,8 @@ use crate::fileurl;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use klappe_services::error_text;
 use klappe_services::Language;
+use klappe_services::{error_text, fdx_loss_text, FdxLoss};
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
     SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Source, Texts, FFMPEG,
@@ -22,6 +22,9 @@ static VIDEO_RUNNING: AtomicBool = AtomicBool::new(false);
 static VIDEO_STOP: AtomicBool = AtomicBool::new(false);
 const PERCENT: usize = 100;
 const SCRIPT_EXTENSION: &str = "pdf";
+const FDX_EXTENSION: &str = "fdx";
+/// Between the saved message and what the file lacks on the status line.
+const STATUS_SEPARATOR: &str = " · ";
 /// How long closing the window waits for ffmpeg to be stopped and its file removed.
 const STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 const STOP_POLL: std::time::Duration = std::time::Duration::from_millis(20);
@@ -355,6 +358,28 @@ impl qobject::Controller {
         ok
     }
 
+    pub(super) fn export_script_fdx(mut self: Pin<&mut Self>, path: &QString) -> bool {
+        let language = self.rust().language;
+        let path = fileurl::to_path(&path.to_string());
+        let Some(path) = self.as_mut().named_file(path, FDX_EXTENSION) else {
+            return false;
+        };
+        let Some(s) = self.as_mut().session() else {
+            return false;
+        };
+
+        let result = s.export_script_fdx(&path);
+        let ok = result.is_ok();
+        let message = match result {
+            Ok(loss) => fdx_saved_text(language, &path, &loss),
+            Err(e) => error_text(language, &e),
+        };
+        self.as_mut()
+            .say_saved(message, ok.then_some(path.as_path()));
+
+        ok
+    }
+
     /// The file the screenplay PDF is offered under: next to the project folder, named by
     /// the project's title.
     pub(super) fn script_file(mut self: Pin<&mut Self>) -> QString {
@@ -422,6 +447,18 @@ fn saved_text(language: Language, key: &str, path: &Path) -> String {
     language.text(key).replace("{path}", &place)
 }
 
+/// "Final-Draft-Datei gespeichert: a.fdx · Nicht in der FDX-Datei: Notizen 2"; the saved message
+/// alone when the file lacks nothing.
+fn fdx_saved_text(language: Language, path: &Path, loss: &FdxLoss) -> String {
+    let saved = saved_text(language, "script.fdxSaved", path);
+    let lost = fdx_loss_text(language, loss);
+    if lost.is_empty() {
+        return saved;
+    }
+
+    format!("{saved}{STATUS_SEPARATOR}{lost}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -449,6 +486,25 @@ mod tests {
         assert_eq!(
             saved_text(Language::German, "menu.pdfSaved", Path::new("a.pdf")),
             "PDF gespeichert: a.pdf"
+        );
+    }
+
+    /// DB-72: the status line names the file and what FDX has no place for.
+    #[test]
+    fn the_fdx_message_names_what_is_left_out() {
+        let path = Path::new("/work/buch.fdx");
+        let loss = FdxLoss {
+            notes: 2,
+            ..FdxLoss::default()
+        };
+
+        assert_eq!(
+            fdx_saved_text(Language::German, path, &loss),
+            "Final-Draft-Datei gespeichert: buch.fdx in /work · Nicht in der FDX-Datei: Notizen 2"
+        );
+        assert_eq!(
+            fdx_saved_text(Language::English, path, &FdxLoss::default()),
+            "Final Draft file saved: buch.fdx in /work"
         );
     }
 }
