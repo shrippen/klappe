@@ -173,3 +173,36 @@ fn a_heading_deleted_above_keeps_the_links_below() {
     assert!(top.contains("INT. SÄNGERSAAL"), "{top}");
     assert!(top.contains("Shots: 5"), "{top}");
 }
+
+/// The example scene with its first action, which carries the mark `E · M1`, as given.
+fn scene_with_action(action: &str) -> Scratch {
+    Scratch::new(&format!(
+        "INT. SÄNGERSAAL – TAG #12#\n\n{action}\n\nELISABETH\nIhr kommt spät.\n"
+    ))
+}
+
+/// At 90 columns the text has 88, a row of action 87: the first row of this action is
+/// full, so its mark stands on the second row beside `kurz` (D-10, owner 03.12.2026).
+#[test]
+fn marks_stand_on_the_first_row_with_room() {
+    let scratch = scene_with_action(&format!("{}kurz", "x".repeat(87)));
+    let mut app = scratch.app();
+    let buffer = render(&mut app, 90, 12);
+
+    let (_, mark) = find(&buffer, 90, 12, "E · M1");
+    let (_, short) = find(&buffer, 90, 12, "kurz");
+    assert_eq!(mark, short, "{}", text_of(&buffer, 90, 12));
+    let (_, full) = find(&buffer, 90, 12, &"x".repeat(87));
+    assert_eq!(full + 1, short, "the text keeps its full width");
+}
+
+/// No row of the action has room: its mark is left out, the cue keeps its own.
+#[test]
+fn marks_are_left_out_without_room() {
+    let scratch = scene_with_action(&"x".repeat(2 * 87));
+    let mut app = scratch.app();
+    let frame = screen(&mut app, 90, 12);
+
+    assert!(!frame.contains("E · M1"), "{frame}");
+    assert!(frame.contains("12.2"), "{frame}");
+}
