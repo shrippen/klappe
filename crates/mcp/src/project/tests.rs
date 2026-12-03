@@ -203,3 +203,29 @@ fn the_project_takes_a_new_title_but_not_an_empty_one() {
     assert!(failed, "{text}");
     assert_eq!(s(&session).project().title, "Neu");
 }
+
+/// The values a form would refuse are refused in the edit too: a place that cannot exist, a
+/// date that does not, a set without size.
+#[test]
+fn values_out_of_range_are_refused() {
+    let mut session = open();
+    let before = s(&session).project().clone();
+    let site = json!({ "latitude_deg": 200.0, "longitude_deg": 13.4, "north_deg": 0 });
+    let sun = json!({ "year": 2026, "month": 13, "day": 1, "hour": 12, "minute": 0 });
+
+    for bad in [
+        json!({ "AddLocation": { "name": "Weit", "venue": "indoor", "width_m": 5.0,
+            "depth_m": 4.0, "wall_height_m": 2.5, "site": site } }),
+        json!({ "AddLocation": { "name": "Klein", "venue": "indoor", "width_m": 0.0,
+            "depth_m": 4.0, "wall_height_m": 2.5, "site": null } }),
+        json!({ "EditScene": { "id": SCENE, "number": "12", "heading": "INT. SÄNGERSAAL – TAG",
+            "location": null, "sun": sun } }),
+        json!({ "AddCharacter": { "name": "Riese", "short": "R", "color": "red",
+            "group": null, "size_m": -1.0 } }),
+    ] {
+        let (text, failed) = edit(&mut session, bad.clone());
+        assert!(failed, "{bad}: {text}");
+    }
+
+    assert_eq!(s(&session).project(), &before);
+}

@@ -321,8 +321,6 @@ impl Session {
         self.seat_speakers(next, scene, 0);
     }
 
-    /// A new scene number must not be one that another heading of the script carries: both
-    /// would read as one scene.
     /// What the session refuses of `edit` before it is applied, beyond what `apply` checks.
     fn check_project_edit(&self, edit: &ProjectEdit) -> Result<(), ServiceError> {
         self.check_script_number(edit)?;
@@ -334,6 +332,8 @@ impl Session {
         self.check_text_mark(edit)
     }
 
+    /// A new scene number must not be one that another heading of the script carries: both
+    /// would read as one scene.
     fn check_script_number(&self, edit: &ProjectEdit) -> Result<(), ServiceError> {
         let ProjectEdit::EditScene { id, number, .. } = edit else {
             return Ok(());
