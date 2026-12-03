@@ -13,7 +13,8 @@ fn example() -> Option<Session> {
 /// Calls `name` with `args` on `session`: (text, is error).
 fn call_on(session: &mut Option<Session>, name: &str, args: Value) -> (String, bool) {
     let call = json!({ "name": name, "arguments": args }).to_string();
-    let answer: Value = serde_json::from_str(&answer(session.as_mut(), &call)).unwrap_or_default();
+    let answer: Value =
+        serde_json::from_str(&answer(session.as_mut(), &call).reply(None)).unwrap_or_default();
     let text = answer["content"][0]["text"].as_str().unwrap_or_default();
 
     (text.to_owned(), answer["isError"] == true)
@@ -90,7 +91,7 @@ fn wrong_calls_fail_with_a_reason() {
 #[test]
 fn without_a_project_every_tool_says_so() {
     let call = json!({ "name": "overview" }).to_string();
-    let answer: Value = serde_json::from_str(&answer(None, &call)).unwrap_or_default();
+    let answer: Value = serde_json::from_str(&answer(None, &call).reply(None)).unwrap_or_default();
 
     assert_eq!(answer["content"][0]["text"], NO_PROJECT);
 }

@@ -18,9 +18,11 @@ mod plan_edits;
 mod project;
 mod project_edits;
 mod read;
+mod script_edit;
 mod socket;
 mod tools;
 
 pub use pipe::run_pipe;
+pub use script_edit::ScriptEdit;
 pub use socket::{listen, socket_path};
-pub use tools::answer;
+pub use tools::{answer, Answer};

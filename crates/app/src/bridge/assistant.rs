@@ -7,7 +7,7 @@
 //!
 //! A second window waits until the first one's socket is gone, then serves itself.
 
-use super::qobject;
+use super::{q, qobject};
 use core::pin::Pin;
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use klappe_services::Session;
@@ -46,18 +46,30 @@ impl qobject::Controller {
 
 impl qobject::Controller {
     /// Answers one call on the session. What an edit changed, or a scene or plan it showed, is
-    /// pushed to the window the way an edit from the window is.
+    /// pushed to the window the way an edit from the window is. A change of the screenplay is
+    /// made by the editor (`assistantEditsScript`), so its undo takes it back; the answer then
+    /// says whether the session's text is the changed one.
     fn answer_call(mut self: Pin<&mut Self>, call: &str) -> String {
+        // Typing the editor has not sent yet: the tools see the text as it stands.
+        self.as_mut().assistant_calls();
+
         let edits = |this: &Self| this.rust().session.as_ref().map(Session::edits);
         let before = edits(&self);
         let answer = klappe_mcp::answer(self.as_mut().session(), call);
 
         if edits(&self) != before {
             self.as_mut().changed();
-            self.refresh();
+            self.as_mut().refresh();
+        }
+        if let Some(edit) = answer.script() {
+            let at = |unit: usize| i32::try_from(unit).unwrap_or(i32::MAX);
+            let put = q(&edit.put);
+            self.as_mut()
+                .assistant_edits_script(at(edit.from), at(edit.to), &put);
         }
 
-        answer
+        let script = self.rust().session.as_ref().map(Session::script_text);
+        answer.reply(script)
     }
 }
 

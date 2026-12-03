@@ -17,7 +17,8 @@ fn open() -> Option<Session> {
 /// Calls `name` with `args` on `session`: (text, is error).
 fn call(session: &mut Option<Session>, name: &str, args: Value) -> (String, bool) {
     let call = json!({ "name": name, "arguments": args }).to_string();
-    let answer: Value = serde_json::from_str(&answer(session.as_mut(), &call)).unwrap_or_default();
+    let answer: Value =
+        serde_json::from_str(&answer(session.as_mut(), &call).reply(None)).unwrap_or_default();
     let text = answer["content"][0]["text"].as_str().unwrap_or_default();
 
     (text.to_owned(), answer["isError"] == true)
