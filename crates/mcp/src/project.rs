@@ -60,15 +60,22 @@ fn variant_fields(raw: &Value) -> Option<&Map<String, Value>> {
     }
 }
 
-/// Shows the scene the edit names (`scene`, or `id` of `EditScene` and `RemoveScene`), and its
-/// plan if it names one. A name the project does not have changes nothing here; the session
-/// refuses the edit then.
+/// Shows the scene the edit names (`scene`, or `id` of `EditScene`), and its plan if it names
+/// one. A name the project does not have changes nothing here; the session refuses the edit
+/// then. A scene that is removed is not shown: the view stays where it is, as the session keeps
+/// it when other scenes go.
 fn show_named(s: &mut Session, raw: &Value) {
     let Some(fields) = variant_fields(raw) else {
         return;
     };
-    let is_scene_edit = raw.get("EditScene").is_some() || raw.get("RemoveScene").is_some();
-    let key = if is_scene_edit { "id" } else { "scene" };
+    if raw.get("RemoveScene").is_some() {
+        return;
+    }
+    let key = if raw.get("EditScene").is_some() {
+        "id"
+    } else {
+        "scene"
+    };
     let Some(scene) = fields.get(key).and_then(Value::as_str) else {
         return;
     };

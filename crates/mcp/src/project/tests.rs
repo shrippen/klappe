@@ -98,6 +98,22 @@ fn an_edit_that_names_a_scene_shows_it_first() {
     assert_eq!(on_view(&session).0, other);
 }
 
+/// The first scene is on view, a second and a third follow; the second goes.
+#[test]
+fn removing_another_scene_keeps_the_view() {
+    let (mut session, other) = with_second_scene();
+    let third = json!({ "AddScene": { "number": "14", "heading": "INT. HOF - TAG",
+        "location": null } });
+    let (text, failed) = edit(&mut session, third);
+    assert!(!failed, "{text}");
+    let view = on_view(&session);
+
+    let (text, failed) = edit(&mut session, json!({ "RemoveScene": { "id": other } }));
+
+    assert!(!failed, "{text}");
+    assert_eq!(on_view(&session), view);
+}
+
 #[test]
 fn a_refused_edit_says_why_and_leaves_project_and_view() {
     let (mut session, other) = with_second_scene();
