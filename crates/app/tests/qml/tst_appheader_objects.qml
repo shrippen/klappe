@@ -40,6 +40,7 @@ TestCase {
     function init() {
         fake.selectedKey = ""
         fake.noteBound = false
+        fake.markedCameras = []
         fake.calls = []
     }
 
@@ -105,6 +106,28 @@ TestCase {
                              ["labelSelected"], ["changeSelected", "unbind", ""]])
     }
 
+    // LH-118: a camera and a lamp take a label; a camera with a way also one on the mark it
+    // stands at, a command without a key that is asked again when an edit gives it a way.
+    function test_a_camera_and_a_lamp_take_labels() {
+        const header = make()
+
+        fake.selectedKey = "light:l1"
+        verify(command(header, "object.label").enabled)
+        verify(!command(header, "camera.labelMark").enabled)
+
+        fake.selectedKey = "camera:b"
+        verify(command(header, "object.label").enabled)
+        verify(!command(header, "camera.labelMark").enabled)
+        fake.markedCameras = ["camera:b"]
+        fake.sessionRevision++
+        verify(command(header, "camera.labelMark").enabled)
+        compare(command(header, "camera.labelMark").keys, "")
+
+        header.run("object.label")
+        header.run("camera.labelMark")
+        compare(fake.calls, [["labelSelected"], ["labelSelectedMark"]])
+    }
+
     function test_every_library_kind_is_a_command_for_a_selected_object() {
         const header = make()
         fake.selectedKey = "object:o1"
@@ -120,7 +143,8 @@ TestCase {
     function test_the_texts_are_in_both_languages() {
         const en = createTemporaryObject(textsComponent, tc)
         for (const key of ["object.kind", "object.kindTo", "object.mirror", "object.mirrorTip", "object.resetSize",
-                           "object.resetSizeTip", "object.label", "object.labelTip", "note.unbind"]) {
+                           "object.resetSizeTip", "object.label", "object.labelTip", "note.unbind",
+                           "camera.labelMark"]) {
             verify(de.t(key) !== key, "de " + key)
             verify(en.t(key) !== key, "en " + key)
         }

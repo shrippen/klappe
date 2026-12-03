@@ -123,7 +123,7 @@ fn the_list_names_every_variant_and_field() {
 fn the_listed_fields_are_the_fields() {
     for (source, name, _) in ENUMS {
         for (variant, mut fields) in variants(source, name) {
-            let mut listed = fields_of(&variant).unwrap_or_default();
+            let mut listed = crate::listing::fields_of(TEXT, &variant).unwrap_or_default();
             if is_area(&variant) {
                 continue;
             }

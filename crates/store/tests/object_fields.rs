@@ -93,14 +93,22 @@ fn plan_labels_are_written_only_when_given() {
     let text = fs::read_to_string(dir.join("szenen/m4djbtj6.json")).unwrap();
     assert!(!text.contains("labels"), "{text}");
 
-    project.scenes[0].plans[0].labels.push(Note {
-        id: "t1".into(),
-        at: Point::new(4.0, 5.0),
-        text: "Auftritt".into(),
-        width_m: 2.4,
-        rotation_deg: 0.0,
-        bound: Some("figure:elisabeth".into()),
-    });
+    let bounds = [
+        "figure:elisabeth",
+        "camera:a",
+        "camera-mark:a:1",
+        "light:led-1",
+    ];
+    for (k, bound) in bounds.into_iter().enumerate() {
+        project.scenes[0].plans[0].labels.push(Note {
+            id: format!("t{}", k + 1),
+            at: Point::new(4.0, 5.0),
+            text: "Auftritt".into(),
+            width_m: 2.4,
+            rotation_deg: 0.0,
+            bound: Some(bound.into()),
+        });
+    }
     save(&dir, &project, None).unwrap();
     let text = fs::read_to_string(dir.join("szenen/m4djbtj6.json")).unwrap();
 
@@ -109,7 +117,7 @@ fn plan_labels_are_written_only_when_given() {
 }
 
 /// A plan's labels are checked on load like the set's notes: a usable width, ids of their own
-/// within the plan, and a `bound` that names a figure or a mark (an object is the set's).
+/// within the plan, and a `bound` that names an element of the plan (an object is the set's).
 #[test]
 fn bad_plan_labels_do_not_load() {
     let label = |id: &str, width_m: f64, bound: &str| Note {
@@ -148,6 +156,11 @@ fn bad_plan_labels_do_not_load() {
             "bound",
         ),
         ("unknown", vec![label("t1", 2.4, "wall:1")], "bound"),
+        (
+            "no-camera",
+            vec![label("t1", 2.4, "camera-mark::0")],
+            "bound",
+        ),
     ];
 
     for (name, labels, want) in cases {
@@ -180,6 +193,8 @@ fn bound_notes_and_ids_are_checked_across_set_and_plan() {
         ("garbled-note", "object:", None, "bound"),
         ("mark-note", "mark:elisabeth:1", None, "bound"),
         ("unknown-note", "wall:1", None, "bound"),
+        ("camera-note", "camera:a", None, "bound"),
+        ("light-note", "light:led-1", None, "bound"),
     ];
 
     for (name, bound, label_id, want) in cases {
