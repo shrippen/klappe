@@ -8,7 +8,7 @@ use crate::error::ServiceError;
 use crate::field::Field;
 
 /// Edits of the persons, the contacts and the casting.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum TeamEdit {
     /// A new person. Refused: an empty name.
     AddPerson {

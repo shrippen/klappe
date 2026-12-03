@@ -135,11 +135,7 @@ impl Session {
     /// others come or go before it.
     pub fn edit_project(&mut self, edit: ProjectEdit) -> Result<(), ServiceError> {
         let edit = self.plain_own(edit);
-        self.check_script_number(&edit)?;
-        self.check_sheet_character(&edit)?;
-        self.check_cast_number(&edit)?;
-        self.check_figure_name(&edit)?;
-        self.check_scene_look(&edit)?;
+        self.check_project_edit(&edit)?;
         let step = project_step(&edit);
         let mut next = self.project.clone();
         project_edit::apply(&mut next, &edit)?;
@@ -323,6 +319,17 @@ impl Session {
             .plans
             .push(project_edit::first_plan(&location));
         self.seat_speakers(next, scene, 0);
+    }
+
+    /// What the session refuses of `edit` before it is applied, beyond what `apply` checks.
+    fn check_project_edit(&self, edit: &ProjectEdit) -> Result<(), ServiceError> {
+        self.check_script_number(edit)?;
+        self.check_sheet_character(edit)?;
+        self.check_cast_number(edit)?;
+        self.check_figure_name(edit)?;
+        self.check_scene_look(edit)?;
+        self.check_template_lock(edit)?;
+        self.check_text_mark(edit)
     }
 
     /// A new scene number must not be one that another heading of the script carries: both

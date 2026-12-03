@@ -8,7 +8,7 @@ use crate::error::ServiceError;
 use crate::field::Field;
 
 /// The other names of characters and the cues that are no character (DB-50).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum NameEdit {
     /// Marks a cue as no character (DB-50), as `ALLE`: the book stops asking for it. Refused
     /// when a character answers to it.

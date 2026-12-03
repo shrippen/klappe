@@ -243,6 +243,25 @@ fn a_locked_layer_refuses_the_template() {
     assert!(s.apply_template("shot-reverse", p(10.0, 5.0)).is_ok());
 }
 
+/// The lock holds for the edit itself too, as the assistant sends it (D-65, D-66).
+#[test]
+fn a_locked_layer_refuses_the_template_edit() {
+    let mut s = open();
+    let (scene, plan) = (s.scene().unwrap().id.clone(), s.plan().unwrap().id.clone());
+    let before = s.project().clone();
+    s.set_lock(Layer::Cameras, Lock::Locked);
+
+    let result = s.edit_project(ProjectEdit::Template(TemplateEdit::PlaceTemplate {
+        scene,
+        plan,
+        template: "shot-reverse".into(),
+        at: p(10.0, 5.0),
+    }));
+
+    assert!(matches!(result, Err(ServiceError::Locked(Layer::Cameras))));
+    assert_eq!(s.project(), &before);
+}
+
 #[test]
 fn an_unknown_template_or_point_is_refused() {
     let mut s = open();

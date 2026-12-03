@@ -102,6 +102,20 @@ impl Session {
         Self::open(dir)
     }
 
+    /// Gives the open project the title `title` (D-65, the assistant); one undo step, written
+    /// with the next save. The folder keeps its name. Refused: an empty title.
+    pub fn rename_project(&mut self, title: &str) -> Result<(), ServiceError> {
+        let title = check_title(title)?;
+        if self.project.title == title {
+            return Ok(());
+        }
+
+        let mut next = self.project.clone();
+        next.title = title.to_owned();
+        self.commit_step(next, "RenameProject");
+        Ok(())
+    }
+
     pub fn dir(&self) -> &Path {
         &self.dir
     }

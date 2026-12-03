@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_services::{Field, FigureColor, ProjectEdit, ServiceError, Session};
+use klappe_services::{Field, FigureColor, OnOutside, ProjectEdit, ServiceError, Session};
 
 fn example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe")
@@ -246,4 +246,46 @@ fn a_case_only_rename_leaves_the_text_and_the_undo_steps() {
     s.set_script_text("Anders.\n");
     s.undo();
     assert_eq!(s.script_text(), "Anders.\n");
+}
+
+/// D-65: the assistant renames the open project; one undo step, the folder keeps its name, and
+/// the title is saved.
+#[test]
+fn the_open_project_takes_a_new_title_in_one_undo_step() {
+    let mut s = open("rename-open-project");
+    let before = s.project().title.clone();
+
+    s.rename_project("  Neuer Titel ").unwrap();
+    assert_eq!(s.project().title, "Neuer Titel");
+    assert_eq!(s.undo_step(), Some("RenameProject"));
+
+    s.undo();
+    assert_eq!(s.project().title, before);
+    s.redo();
+    s.save(OnOutside::Ask).unwrap();
+    assert_eq!(
+        Session::open(s.dir()).unwrap().project().title,
+        "Neuer Titel"
+    );
+}
+
+#[test]
+fn an_empty_title_is_refused_and_changes_nothing() {
+    let mut s = open("rename-open-project-empty");
+    let before = s.project().title.clone();
+
+    let err = s.rename_project("   ").unwrap_err();
+
+    assert!(
+        matches!(
+            err,
+            ServiceError::BadValue {
+                field: Field::Title,
+                ..
+            }
+        ),
+        "{err:?}"
+    );
+    assert_eq!(s.project().title, before);
+    assert_eq!(s.undo_step(), None);
 }

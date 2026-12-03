@@ -4,7 +4,8 @@ use klappe_services::Session;
 use serde_json::{json, Value};
 
 use crate::plan_edits::plan_edits;
-use crate::{edit, read};
+use crate::project_edits::project_edits;
+use crate::{edit, project, read};
 
 /// What a tool gives back: its text, or why it could not.
 pub(crate) type Outcome = Result<String, String>;
@@ -183,6 +184,74 @@ const TOOLS: &[Tool] = &[
         ),
         args: &[SCENE_ARG, PLAN_ARG, SHOT_ARG],
         run: Run::Edit(edit::delete_shot),
+    },
+    Tool {
+        name: "project_edits",
+        description: "The edits `edit_project` takes: JSON shapes, values and every variant \
+            with its fields.",
+        args: &[],
+        run: Run::Read(project_edits),
+    },
+    Tool {
+        name: "edit_project",
+        description: concat!(
+            "Changes the project: scenes, shooting locations, characters, shot numbering, \
+            names that are no character, library, templates, breakdown (elements, scene \
+            sheets, looks, marks in the text), team and cast. `edit` is one JSON object, \
+            externally tagged, e.g. {\"RemoveScene\": {\"id\": \"id\"}} or \
+            {\"Team\": {\"AddPerson\": {\"name\": \"Ada\", \"department\": null}}}; \
+            `project_edits` lists the variants.",
+            " Shows the scene an edit names first; one undo step; refused edits change \
+            nothing and say why."
+        ),
+        args: &[Arg {
+            name: "edit",
+            text: "The edit, see `project_edits`.",
+            kind: Kind::Object,
+        }],
+        run: Run::Edit(project::edit_project),
+    },
+    Tool {
+        name: "import_library",
+        description: "Takes the entries of a library file (TOML, as the window exports it) \
+            into the project; ones it has already are skipped. One undo step; a file with an \
+            unusable entry changes nothing.",
+        args: &[text("path", "Absolute path of the file.")],
+        run: Run::Edit(project::import_library),
+    },
+    Tool {
+        name: "import_templates",
+        description: "Takes the templates of a template file (TOML, as the window exports \
+            it) into the project; ones it has already are skipped. One undo step; a file with \
+            an unusable template changes nothing.",
+        args: &[text("path", "Absolute path of the file.")],
+        run: Run::Edit(project::import_templates),
+    },
+    Tool {
+        name: "rename_figure",
+        description: "Renames a character in the project and every cue of it in the \
+            screenplay, in one undo step. Id, short code, colour and other names stay.",
+        args: &[
+            text("figure", "The character's name or another name of it."),
+            text("name", "The new name."),
+        ],
+        run: Run::Edit(project::rename_figure),
+    },
+    Tool {
+        name: "rename_plan",
+        description: concat!(
+            "Renames a plan of a scene.",
+            " Shows that scene and plan in the window first; one undo step."
+        ),
+        args: &[SCENE_ARG, PLAN_ARG, text("name", "The new name.")],
+        run: Run::Edit(project::rename_plan),
+    },
+    Tool {
+        name: "rename_project",
+        description: "Gives the open project a new title; the folder keeps its name. One \
+            undo step.",
+        args: &[text("title", "The new title.")],
+        run: Run::Edit(project::rename_project),
     },
 ];
 

@@ -25,14 +25,8 @@ impl Session {
     }
 
     /// Puts the template `id` on the plan on view, its insertion point at `at`; one undo step.
-    /// Refused when the figure or the camera layer is locked.
+    /// Refused when the figure or the camera layer is locked (`check_template_lock`).
     pub fn apply_template(&mut self, id: &str, at: Point) -> Result<(), ServiceError> {
-        for layer in [Layer::Figures, Layer::Cameras] {
-            if self.lock(layer) == Lock::Locked {
-                return Err(ServiceError::Locked(layer));
-            }
-        }
-
         let (scene, plan) = self.on_view()?;
 
         self.edit_project(ProjectEdit::Template(TemplateEdit::PlaceTemplate {
@@ -41,6 +35,22 @@ impl Session {
             template: id.to_owned(),
             at,
         }))
+    }
+
+    /// Refuses placing a template while the figure or the camera layer is locked (D-66): it
+    /// adds figures and cameras.
+    pub(super) fn check_template_lock(&self, edit: &ProjectEdit) -> Result<(), ServiceError> {
+        if !matches!(
+            edit,
+            ProjectEdit::Template(TemplateEdit::PlaceTemplate { .. })
+        ) {
+            return Ok(());
+        }
+
+        let locked = [Layer::Figures, Layer::Cameras]
+            .into_iter()
+            .find(|layer| self.lock(*layer) == Lock::Locked);
+        locked.map_or(Ok(()), |layer| Err(ServiceError::Locked(layer)))
     }
 
     /// Files the figures and cameras of the plan on view as a template of the project under

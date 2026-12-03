@@ -380,7 +380,7 @@ fn import(project: &mut Project, items: &[Template]) -> Result<(), ServiceError>
 }
 
 /// Edits of the project's templates (LH-07).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum TemplateEdit {
     /// Puts the template `template` on the plan `plan` of the scene `scene`, its insertion
     /// point at `at` (LH-07).

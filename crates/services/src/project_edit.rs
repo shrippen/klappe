@@ -38,7 +38,7 @@ pub(crate) use views::{remove_view, save_view};
 
 /// What the project view does. Ids are made from the name when something is added and never
 /// change after.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum ProjectEdit {
     /// A scene without a plan; the session gives it an empty `Plan A` on the set it is shot
     /// at. `location` is its own shooting location (DB-51); `None` follows its scripted
