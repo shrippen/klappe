@@ -14,6 +14,8 @@
 mod edit;
 mod pipe;
 mod plan_edits;
+mod project;
+mod project_edits;
 mod read;
 mod socket;
 mod tools;

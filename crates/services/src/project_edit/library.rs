@@ -8,7 +8,7 @@ use crate::field::Field;
 use crate::library;
 
 /// Edits of the project's library (LH-12).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum LibraryEdit {
     /// Files the object `object` of the set at `location` in the project's library under
     /// `name` (LH-12): its size and shape, a kind of its own.

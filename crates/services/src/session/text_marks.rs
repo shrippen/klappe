@@ -73,6 +73,24 @@ impl Session {
         }))
     }
 
+    /// Refuses a `MarkText` whose words do not stand in the scene's text at that occurrence
+    /// (D-23); `mark_text` finds the occurrence itself, an edit sent whole (the assistant,
+    /// D-65) names it.
+    pub(super) fn check_text_mark(&self, edit: &ProjectEdit) -> Result<(), ServiceError> {
+        let ProjectEdit::Breakdown(BreakdownEdit::MarkText { scene, mark, .. }) = edit else {
+            return Ok(());
+        };
+        let lines = self.book_lines(self.entry_of(scene)?);
+        if scene_text::locate(&lines, mark).is_none() {
+            return Err(ServiceError::BadValue {
+                field: Field::Mark,
+                value: mark.text.clone(),
+            });
+        }
+
+        Ok(())
+    }
+
     /// Drops the element's marks in the scene that are no longer found in its text; undoable.
     pub fn forget_lost(&mut self, scene: &str, element: &str) -> Result<(), ServiceError> {
         let entry = self.entry_of(scene)?;

@@ -175,6 +175,38 @@ fn words_that_do_not_stand_there_are_refused() {
     assert!(s.project().elements.is_empty());
 }
 
+/// A mark sent as a whole edit (the assistant, D-65) names its occurrence; one the text does
+/// not have is refused like a selection that is not there.
+#[test]
+fn a_mark_edit_whose_words_are_not_there_is_refused() {
+    let (mut s, _) = open("marks-edit");
+    let edit = |text: &str, occurrence| {
+        ProjectEdit::Breakdown(BreakdownEdit::MarkText {
+            scene: "aaaa".into(),
+            mark: TextMark {
+                element: String::new(),
+                text: text.into(),
+                occurrence,
+            },
+            target: MarkTarget::New(ElementCategory::Sfx),
+        })
+    };
+
+    for (text, occurrence) in [("Nebel", 3), ("Wolken", 0), ("", 0)] {
+        assert!(matches!(
+            s.edit_project(edit(text, occurrence)),
+            Err(ServiceError::BadValue {
+                field: Field::Mark,
+                ..
+            })
+        ));
+    }
+    assert!(s.project().elements.is_empty());
+
+    s.edit_project(edit("Nebel", 2)).unwrap();
+    assert_eq!(marks(&s)[0].occurrence, 2);
+}
+
 #[test]
 fn a_mark_survives_a_save() {
     let (mut s, dir) = open("marks-save");

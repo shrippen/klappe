@@ -8,10 +8,10 @@ use serde_json::Value;
 use crate::read::{arg, plan_of};
 use crate::tools::Outcome;
 
-const DONE: &str = "Done.";
+pub(crate) const DONE: &str = "Done.";
 
 /// What a refused change says, in the words of the window.
-fn refused(e: ServiceError) -> String {
+pub(crate) fn refused(e: ServiceError) -> String {
     error_text(Language::English, &e)
 }
 
@@ -37,7 +37,7 @@ fn show(s: &mut Session, args: &Value) -> Result<(), String> {
 }
 
 /// What the window had on view: scene, plan, chosen shot and playhead.
-struct View {
+pub(crate) struct View {
     scene: String,
     plan: String,
     shot: Option<String>,
@@ -45,7 +45,7 @@ struct View {
 }
 
 impl View {
-    fn of(s: &Session) -> Self {
+    pub(crate) fn of(s: &Session) -> Self {
         let id = |id: Option<&String>| id.cloned().unwrap_or_default();
 
         Self {
@@ -56,7 +56,7 @@ impl View {
         }
     }
 
-    fn is_on(&self, s: &Session) -> bool {
+    pub(crate) fn is_on(&self, s: &Session) -> bool {
         let on = |id: Option<&String>, want: &str| id.map(String::as_str) == Some(want);
 
         on(s.scene().map(|x| &x.id), &self.scene) && on(s.plan().map(|x| &x.id), &self.plan)
@@ -64,7 +64,7 @@ impl View {
 
     /// Shows this view again. Scene, plan and shot were on view a moment ago, so this cannot
     /// fail; the shot is chosen first because choosing it moves the playhead to its start.
-    fn restore(&self, s: &mut Session) {
+    pub(crate) fn restore(&self, s: &mut Session) {
         let _ = s
             .select_scene(&self.scene)
             .and_then(|()| s.select_plan(&self.plan));
@@ -78,7 +78,7 @@ impl View {
 /// Shows the plan the arguments name and runs `change` on it. When the session refuses, the
 /// view is shown again as it was (scene, plan, chosen shot, playhead): a refused call changes
 /// nothing.
-fn on_plan<T>(
+pub(crate) fn on_plan<T>(
     s: &mut Session,
     args: &Value,
     change: impl FnOnce(&mut Session) -> Result<T, ServiceError>,

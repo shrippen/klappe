@@ -1182,6 +1182,7 @@
  "step.Retime": "Retime",
  "step.AddPlan": "Add plan",
  "step.RenamePlan": "Rename plan",
+ "step.RenameProject": "Rename project",
  "step.MovePlan": "Move plan",
  "step.RemovePlan": "Delete plan",
  "step.Follow": "Camera follows figure",

@@ -14,7 +14,7 @@ use crate::sheet_time::{read_planned, read_prestop};
 use super::team::check_person;
 
 /// Edits of the breakdown: elements and scene sheets (DB-60, D-22).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum BreakdownEdit {
     /// A new element of the breakdown (DB-60, D-22). Refused: an empty name, or one the
     /// category already has.
@@ -136,7 +136,7 @@ pub enum BreakdownEdit {
 }
 
 /// What marked words become.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum MarkTarget {
     /// The element of this id.
     Element(String),

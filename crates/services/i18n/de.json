@@ -1182,6 +1182,7 @@
  "step.Retime": "Zeit verschieben",
  "step.AddPlan": "Plan anlegen",
  "step.RenamePlan": "Plan umbenennen",
+ "step.RenameProject": "Projekt umbenennen",
  "step.MovePlan": "Plan verschieben",
  "step.RemovePlan": "Plan löschen",
  "step.Follow": "Kamera folgt Figur",
