@@ -64,7 +64,7 @@ pub fn look(role: Role) -> Look {
         Role::FigurePath(c) => plain(Hue::Color(c), Dash::Dotted, Area::None),
         // The one wanted difference: on screen a tint would hide the ground below the mark,
         // on paper the tint reads better than a bare ring.
-        Role::Mark(c) => Look {
+        Role::Mark(c, _) => Look {
             on_paper: Area::Tint,
             ..plain(Hue::Color(c), Dash::Solid, Area::None)
         },
@@ -147,6 +147,7 @@ fn drawing_area(fill: Fill) -> Area {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use klappe_model::Pose;
 
     #[test]
     fn a_body_without_height_is_orange() {
@@ -200,7 +201,7 @@ mod tests {
         assert_eq!(look(Role::Object).area, Area::Tint);
         assert_eq!(look(Role::Object).on_paper, Area::Solid);
         assert_eq!(look(Role::Object).paper_fill, Hue::Surface);
-        assert_eq!(look(Role::Mark(red)).area, Area::None);
-        assert_eq!(look(Role::Mark(red)).on_paper, Area::Tint);
+        assert_eq!(look(Role::Mark(red, Pose::Standing)).area, Area::None);
+        assert_eq!(look(Role::Mark(red, Pose::Standing)).on_paper, Area::Tint);
     }
 }

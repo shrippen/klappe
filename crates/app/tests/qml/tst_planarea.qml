@@ -77,6 +77,9 @@ TestCase {
             if (key === "drawing:d1") {
                 return JSON.stringify({ kind: "drawing", color: "green", dash: "dashed", fill: "outline", closed: true })
             }
+            if (key === "mark:e:0" || key === "mark:e:1") {
+                return JSON.stringify({ kind: "mark", name: "Elisabeth", index: key === "mark:e:0" ? 1 : 2, time: 8.5, arrival: "walk", departure: "stay", pose: key === "mark:e:0" ? "standing" : "sitting" })
+            }
             if (key.indexOf("figurevia:") === 0) {
                 return JSON.stringify({ kind: "bend", index: 2 })
             }
@@ -391,6 +394,14 @@ TestCase {
         verify(!fake.drags[0].done)
         verify(fake.drags[fake.drags.length - 1].done)
         compare(fake.removes, 0)
+    }
+
+    // LH-22: a mark's tooltip names a pose other than standing.
+    function test_a_mark_tooltip_names_the_pose() {
+        const area = createTemporaryObject(areaComponent, tc, { texts: de })
+
+        compare(area.tipLines("mark:e:1"), ["Elisabeth · Mark 2", "ab 8,5 s", "Haltung: sitzend"])
+        compare(area.tipLines("mark:e:0").filter(l => l.indexOf("Haltung") >= 0), [])
     }
 
     function test_the_bend_tooltip_names_the_way_and_the_keys() {

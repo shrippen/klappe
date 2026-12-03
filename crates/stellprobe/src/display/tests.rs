@@ -127,7 +127,10 @@ fn draws_every_part_of_the_plan() {
     assert_eq!(count(&list, Role::Light), 1);
     assert_eq!(count(&list, Role::Axis), 1);
     assert_eq!(count(&list, Role::Frustum), 1);
-    assert_eq!(count(&list, Role::Mark(FigureColor::Purple)), 2);
+    assert_eq!(
+        count(&list, Role::Mark(FigureColor::Purple, Pose::Standing)),
+        2
+    );
     assert_eq!(count(&list, Role::Figure(FigureColor::Blue)), 2);
 }
 
@@ -523,5 +526,8 @@ fn unknown_character_is_skipped() {
 
     let list = render(&project(), &set(), &p, 0.0, &|_| None);
 
-    assert_eq!(count(&list, Role::Mark(FigureColor::Purple)), 0);
+    assert_eq!(
+        count(&list, Role::Mark(FigureColor::Purple, Pose::Standing)),
+        0
+    );
 }

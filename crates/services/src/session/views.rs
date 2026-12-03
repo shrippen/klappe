@@ -404,6 +404,7 @@ impl Session {
             at_s,
             arrival: mark.map_or("", |m| m.arrival.name()).to_owned(),
             departure: mark.map_or("", |m| m.departure.name()).to_owned(),
+            pose: mark.map_or("", |m| m.pose.name()).to_owned(),
         }
     }
 

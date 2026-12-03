@@ -661,6 +661,8 @@ pub enum Hint {
         arrival: String,
         /// `stay` or `leave`; empty for a mark without a figure.
         departure: String,
+        /// `standing`, `sitting` or `lying`; empty for a mark without a figure (LH-22).
+        pose: String,
     },
     /// A bend of a way.
     Bend {

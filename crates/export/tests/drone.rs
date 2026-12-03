@@ -17,6 +17,7 @@ fn texts() -> Texts {
         departure: "Departure".into(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: Default::default(),
         drawing: Default::default(),
         lamps: Default::default(),

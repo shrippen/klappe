@@ -1,7 +1,7 @@
 //! A note on paper (LH-16): its card, then its lines of text from the card's top left corner.
 //! Stellprobe wrapped the text, one line per `\n`; the lines are the same on screen.
 
-use super::{item_prims, Map, BASELINE_SHIFT, NO_UNIT};
+use super::{item_prims, Map, BASELINE_SHIFT, NO_POSES, NO_UNIT};
 use crate::canvas::{Anchor, Prim, Weight};
 use crate::error::ExportError;
 use crate::palette::Palette;
@@ -21,7 +21,7 @@ pub(super) fn prims(
     out: &mut Vec<Prim>,
 ) -> Result<(), ExportError> {
     let Shape::Polygon { points } = &item.shape else {
-        return item_prims(item, map, (pal, NO_UNIT), body_m, out);
+        return item_prims(item, map, (pal, NO_UNIT, &NO_POSES), body_m, out);
     };
 
     // The card alone: `item_prims` would put the whole label beside it.
@@ -29,7 +29,7 @@ pub(super) fn prims(
         label: None,
         ..item.clone()
     };
-    item_prims(&card, map, (pal, NO_UNIT), body_m, out)?;
+    item_prims(&card, map, (pal, NO_UNIT, &NO_POSES), body_m, out)?;
 
     let Some(corner) = points.first().map(|p| map.pt(*p)) else {
         return Ok(());

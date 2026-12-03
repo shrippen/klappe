@@ -1,4 +1,4 @@
-use klappe_model::{Background, Dash, FigureColor, Fill, FloorPlan, Point, Project, SetPlan};
+use klappe_model::{Background, Dash, FigureColor, Fill, FloorPlan, Point, Pose, Project, SetPlan};
 
 use crate::axis::axis_at;
 use crate::card::note_card;
@@ -56,22 +56,48 @@ pub struct Item {
     pub opacity: f64,
 }
 
+/// The words a mark's caption gives a pose other than standing (LH-22): "sitzt", "liegt".
+/// The caller fills them from its translation catalogue.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PoseWords {
+    pub sitting: String,
+    pub lying: String,
+}
+
+impl PoseWords {
+    /// The word for `pose`; `None` for standing, the usual pose, and for an empty word.
+    fn of(&self, pose: Pose) -> Option<&str> {
+        let word = match pose {
+            Pose::Standing => return None,
+            Pose::Sitting => &self.sitting,
+            Pose::Lying => &self.lying,
+        };
+
+        Some(word.as_str()).filter(|w| !w.is_empty())
+    }
+}
+
 impl Item {
-    /// The text to draw next to the shape: the label, and for a drone's mark its height with
-    /// `unit_m` ("2 · 35 m", or "35 m" without a number); `None` for no text.
-    pub fn caption(&self, unit_m: &str) -> Option<String> {
+    /// The text to draw next to the shape: the label, for a drone's mark its height with
+    /// `unit_m` ("2 · 35 m", or "35 m" without a number), for a numbered figure mark its
+    /// pose unless standing ("2 · sitzt", LH-22); `None` for no text.
+    pub fn caption(&self, unit_m: &str, poses: &PoseWords) -> Option<String> {
         let label = self.label.as_ref().filter(|l| !l.is_empty());
-        let Role::CameraMark {
-            height_m: Some(height_m),
-        } = self.role
-        else {
+        let extra = match self.role {
+            Role::CameraMark {
+                height_m: Some(height_m),
+            } => Some(format!("{height_m} {unit_m}")),
+            // The chevrons of a mark carry no number, and so no word.
+            Role::Mark(_, pose) if label.is_some() => poses.of(pose).map(str::to_owned),
+            _ => None,
+        };
+        let Some(extra) = extra else {
             return label.cloned();
         };
-        let height = format!("{height_m} {unit_m}");
 
         Some(match label {
-            Some(label) => format!("{label}{CAPTION_JOIN}{height}"),
-            None => height,
+            Some(label) => format!("{label}{CAPTION_JOIN}{extra}"),
+            None => extra,
         })
     }
 }
@@ -154,7 +180,9 @@ pub enum Role {
     /// The grip that bends the way to a mark (LH-21); only drawn for a selected way.
     FigureHandle(FigureColor),
     CameraHandle,
-    Mark(FigureColor),
+    /// A mark in the colour of its figure, with the figure's pose there (LH-22); a mark of an
+    /// object's way stands, as it has no pose.
+    Mark(FigureColor, Pose),
     Figure(FigureColor),
     /// A dot inside a group's body; in the body's colour it would vanish.
     GroupDot,

@@ -128,6 +128,7 @@ pub fn german() -> Texts {
         drawing: Default::default(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: ShotTexts::default(),
         lamps: LampTexts::default(),
     }

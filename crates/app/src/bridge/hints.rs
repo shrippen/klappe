@@ -329,7 +329,7 @@ mod tests {
             describe(&s, "mark:elisabeth:1"),
             json!({
                 "kind": "mark", "name": "Elisabeth", "index": 2, "time": 6.0,
-                "arrival": "walk", "departure": "stay",
+                "arrival": "walk", "departure": "stay", "pose": "standing",
             })
         );
         assert_eq!(

@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    Layer, Lock, Pace, PlanEdit, Point, Pose, ServiceError, Session, Snapping, Source,
+    Hint, Layer, Lock, Pace, PlanEdit, Point, Pose, ServiceError, Session, Snapping, Source,
 };
 
 const WALK_M_S: f64 = 1.4;
@@ -85,6 +85,12 @@ fn a_mark_can_sit_and_lie() {
             .collect();
         assert_eq!(poses, [Pose::Standing, pose, Pose::Standing]);
         assert_eq!(s.mark_info(&mark("elisabeth", 1)).unwrap().pose, Some(pose));
+
+        // The tooltip names it (LH-22).
+        let Hint::Mark { pose: named, .. } = s.mark_hint("elisabeth", Some(1)) else {
+            panic!("no mark hint");
+        };
+        assert_eq!(named, pose.name());
     }
 
     // One undo step each.

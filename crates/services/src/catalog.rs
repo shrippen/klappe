@@ -6,6 +6,7 @@ use klappe_export::{
     DrawingTexts, LampColumns, LampTexts, ShotColumns, ShotTexts, Texts, VfxTexts,
 };
 use klappe_model::{Angle, FigureColor, LightKind, Movement, ShotSize};
+use klappe_stellprobe::PoseWords;
 use klappe_store::builtin_vfx;
 use std::sync::OnceLock;
 
@@ -95,6 +96,10 @@ impl Language {
             },
             unit: t("unit.m"),
             decimal_separator: t("unit.decimal").chars().next().unwrap_or('.'),
+            poses: PoseWords {
+                sitting: t("poseCaption.sitting"),
+                lying: t("poseCaption.lying"),
+            },
             shots: self.shot_texts(),
             lamps: LampTexts {
                 line: t("legend.lamp"),
@@ -200,5 +205,7 @@ mod tests {
         assert_eq!(Language::German.print_texts().axis, "Achse");
         assert_eq!(Language::German.print_texts().decimal_separator, ',');
         assert_eq!(Language::English.print_texts().decimal_separator, '.');
+        assert_eq!(Language::German.print_texts().poses.sitting, "sitzt");
+        assert_eq!(Language::English.print_texts().poses.lying, "lies");
     }
 }

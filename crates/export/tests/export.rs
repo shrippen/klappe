@@ -401,6 +401,7 @@ fn texts_come_from_the_caller() {
         figure: "Actor".into(),
         unit: "metres".into(),
         decimal_separator: '.',
+        poses: Default::default(),
         ..german()
     };
     let out = svg(&list(), &other, Theme::Light).unwrap();

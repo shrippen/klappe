@@ -323,6 +323,7 @@ fn the_pdf_carries_the_background_image() {
         drawing: Default::default(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: klappe_services::ShotTexts::default(),
         lamps: klappe_services::LampTexts::default(),
     };
@@ -363,6 +364,7 @@ fn texts() -> klappe_services::Texts {
         drawing: Default::default(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: klappe_services::ShotTexts::default(),
         lamps: klappe_services::LampTexts::default(),
     }

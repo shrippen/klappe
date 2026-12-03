@@ -1,7 +1,7 @@
 //! The set's objects on the plan: the body of each and the caption of its height (LH-93).
 
 use klappe_model::{
-    outline_box, outline_label_point, FigureColor, FloorPlan, ObjectShape, Point, SetObject,
+    outline_box, outline_label_point, FigureColor, FloorPlan, ObjectShape, Point, Pose, SetObject,
     SetPlan,
 };
 
@@ -103,7 +103,7 @@ pub(super) fn track_items(set: &SetPlan, plan: &FloorPlan, items: &mut Vec<Item>
 
         for (index, mark) in marks {
             items.push(Item {
-                role: Role::Mark(TRACK_COLOR),
+                role: Role::Mark(TRACK_COLOR, Pose::Standing),
                 shape: Shape::Circle {
                     center: mark.at,
                     radius_m: MARK_RADIUS_M,

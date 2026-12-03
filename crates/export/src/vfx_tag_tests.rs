@@ -26,6 +26,7 @@ fn page() -> Page {
         drawing: Default::default(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: ShotTexts::default(),
         lamps: crate::page::LampTexts::default(),
     };

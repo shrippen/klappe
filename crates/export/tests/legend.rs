@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used)]
 
 use klappe_export::{svg, DrawingTexts, Orientation, Page, Paper, ShotTexts, Texts, Theme};
-use klappe_model::{Dash, FigureColor, Fill, Point};
+use klappe_model::{Dash, FigureColor, Fill, Point, Pose};
 use klappe_stellprobe::{DisplayList, Item, Role, Shape};
 
 fn page() -> Page {
@@ -28,6 +28,7 @@ fn page() -> Page {
         },
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: ShotTexts::default(),
         lamps: Default::default(),
     };
@@ -151,7 +152,7 @@ fn the_legend_names_the_edge_of_an_area() {
 #[test]
 fn the_legend_lists_the_mark_signs_when_the_plan_has_them() {
     let sign = Item {
-        role: Role::Mark(FigureColor::Blue),
+        role: Role::Mark(FigureColor::Blue, Pose::Standing),
         shape: Shape::Polyline {
             points: vec![
                 Point::new(2.0, 2.0),
@@ -192,7 +193,7 @@ fn the_legend_lists_the_mark_signs_when_the_plan_has_them() {
 #[test]
 fn a_mark_chevron_is_not_filled() {
     let sign = Item {
-        role: Role::Mark(FigureColor::Blue),
+        role: Role::Mark(FigureColor::Blue, Pose::Standing),
         shape: Shape::Polyline {
             points: vec![
                 Point::new(2.0, 2.0),

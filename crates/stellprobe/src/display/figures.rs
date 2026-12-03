@@ -41,7 +41,7 @@ fn way_items(track: &FigureTrack, color: FigureColor, items: &mut Vec<Item>) {
         });
         items.extend(sign_items(mark, color, &source));
         items.push(Item {
-            role: Role::Mark(color),
+            role: Role::Mark(color, mark.pose),
             shape: Shape::Circle {
                 center: mark.at,
                 radius_m: MARK_RADIUS_M,
@@ -139,7 +139,7 @@ fn sign_items(mark: &Mark, color: FigureColor, source: &Option<Source>) -> Vec<I
         }
 
         signs.push(Item {
-            role: Role::Mark(color),
+            role: Role::Mark(color, mark.pose),
             shape: Shape::Polyline {
                 points: chevron(at(reach_m), mark.facing_deg),
             },

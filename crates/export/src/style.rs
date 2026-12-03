@@ -32,7 +32,7 @@ fn coloured_class(role: Role) -> Option<(&'static str, FigureColor)> {
         Role::Drawing { color, .. } => Some(("drawing", color)),
         Role::ArrowHead(c) => Some(("arrow-head", c)),
         Role::FigurePath(c) => Some(("figure-path", c)),
-        Role::Mark(c) => Some(("mark", c)),
+        Role::Mark(c, _) => Some(("mark", c)),
         Role::Figure(c) => Some(("figure", c)),
         Role::Background
         | Role::Picture
@@ -93,7 +93,7 @@ fn plain_class(role: Role) -> Option<&'static str> {
         | Role::Drawing { .. }
         | Role::ArrowHead(_)
         | Role::FigurePath(_)
-        | Role::Mark(_)
+        | Role::Mark(..)
         | Role::Figure(_) => None,
     }
 }
@@ -139,7 +139,7 @@ fn width_pt(role: Role) -> Option<f64> {
         | Role::Handle => None,
         Role::CameraPath { .. } | Role::FigurePath(_) => Some(PATH_PT),
         Role::Axis => Some(AXIS_PT),
-        Role::Mark(_) => Some(MARK_PT),
+        Role::Mark(..) => Some(MARK_PT),
         Role::Drawing { .. } | Role::ArrowHead(_) | Role::Sketch => Some(DRAWING_PT),
         Role::Wall
         | Role::Door
@@ -161,7 +161,7 @@ fn width_pt(role: Role) -> Option<f64> {
 
 fn tint_opacity(role: Role) -> f64 {
     match role {
-        Role::Mark(_) | Role::SunPatch => MARK_OPACITY,
+        Role::Mark(..) | Role::SunPatch => MARK_OPACITY,
         Role::Drawing { .. } => DRAWING_OPACITY,
         Role::Background
         | Role::Picture
@@ -299,7 +299,7 @@ pub(crate) fn scene_style(role: SceneRole, pal: &Palette) -> Result<SceneStyle, 
 mod tests {
     use super::*;
     use crate::palette::{palette, Theme};
-    use klappe_model::{FigureColor, Fill as DrawFill};
+    use klappe_model::{FigureColor, Fill as DrawFill, Pose};
 
     type Expected = (Option<(Rgb, f64)>, Option<(Rgb, f64, Dash)>);
     type Case = (Role, String, Expected);
@@ -436,7 +436,7 @@ mod tests {
                 (None, line(red, 1.25, Dash::Dotted)),
             ),
             (
-                Role::Mark(c_red),
+                Role::Mark(c_red, Pose::Standing),
                 "mark red".into(),
                 (fill(red, 0.3), line(red, 1.25, Dash::Solid)),
             ),

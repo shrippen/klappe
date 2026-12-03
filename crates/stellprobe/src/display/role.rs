@@ -32,7 +32,7 @@ impl Role {
             | Role::FigurePath(_)
             | Role::FigureHandle(_)
             | Role::CameraHandle
-            | Role::Mark(_)
+            | Role::Mark(..)
             | Role::Figure(_)
             | Role::GroupDot
             | Role::Height { .. }
@@ -73,7 +73,7 @@ impl Role {
             | Role::Handle
             | Role::FigureHandle(_)
             | Role::CameraHandle
-            | Role::Mark(_)
+            | Role::Mark(..)
             | Role::Figure(_)
             | Role::GroupDot
             | Role::Height { .. } => false,

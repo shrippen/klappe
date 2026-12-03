@@ -1,6 +1,6 @@
 //! The caption of a set object's height on the plan (LH-93), and of a wall's length (D-48).
 
-use klappe_services::{look, Item, Language, Shape};
+use klappe_services::{look, Item, Language, PoseWords, Shape};
 use serde_json::{json, Value};
 
 use super::{flat, hue_name, SOLID};
@@ -10,12 +10,15 @@ use crate::tools::length_text;
 const WARNING: &str = "warning";
 const CM_PER_M: f64 = 100.0;
 
-/// The words of a height caption, in the language on screen.
+/// The words of the plan's captions (height, length, a mark's pose), in the language on
+/// screen.
 #[derive(Debug, Default)]
 pub struct HeightTexts {
     decimal: String,
     unit: String,
     missing: String,
+    /// What a mark's caption says of a sitting or lying figure (LH-22).
+    poses: PoseWords,
 }
 
 impl HeightTexts {
@@ -24,11 +27,20 @@ impl HeightTexts {
         &self.unit
     }
 
+    /// The words of a mark's pose, "sitzt", "liegt".
+    pub(super) fn poses(&self) -> &PoseWords {
+        &self.poses
+    }
+
     pub fn of(language: Language) -> Self {
         Self {
             decimal: language.text("unit.decimal"),
             unit: language.text("unit.m"),
             missing: language.text("height.missing"),
+            poses: PoseWords {
+                sitting: language.text("poseCaption.sitting"),
+                lying: language.text("poseCaption.lying"),
+            },
         }
     }
 }
@@ -69,7 +81,7 @@ pub(super) fn height_shape(item: &Item, cm: Option<u32>, texts: &HeightTexts) ->
 mod tests {
     use std::path::Path;
 
-    use klappe_services::{DisplayList, Point, Role};
+    use klappe_services::{DisplayList, FigureColor, Point, Pose, Role};
 
     use super::super::{shapes_json, Faded};
     use super::*;
@@ -101,6 +113,7 @@ mod tests {
             decimal: ",".into(),
             unit: "m".into(),
             missing: "Höhe ?".into(),
+            poses: PoseWords::default(),
         };
 
         let json = shapes_json(
@@ -138,6 +151,7 @@ mod tests {
             decimal: ",".into(),
             unit: "m".into(),
             missing: "Höhe ?".into(),
+            poses: PoseWords::default(),
         };
 
         let json = shapes_json(
@@ -154,5 +168,39 @@ mod tests {
         assert_eq!(v["shapes"][0]["text"], "6,61 m");
         assert_eq!(v["shapes"][0]["label"], "muted");
         assert_eq!(v["shapes"][0]["key"], "");
+    }
+
+    /// LH-22: a sitting figure's mark says so after its number, in the language on screen.
+    #[test]
+    fn a_mark_caption_names_the_pose() {
+        let mut item = caption(None);
+        item.role = Role::Mark(FigureColor::Red, Pose::Sitting);
+        item.label = Some("2".into());
+        let list = DisplayList {
+            lamps: Vec::new(),
+            items: vec![item],
+            width_m: 20.0,
+            depth_m: 13.0,
+        };
+        let texts = HeightTexts {
+            poses: PoseWords {
+                sitting: "sitzt".into(),
+                lying: "liegt".into(),
+            },
+            ..HeightTexts::default()
+        };
+
+        let json = shapes_json(
+            Faded::full(&list),
+            Path::new("/p"),
+            &|_| false,
+            &[],
+            None,
+            None,
+            &texts,
+        );
+        let v: Value = serde_json::from_str(&json).unwrap_or_default();
+
+        assert_eq!(v["shapes"][0]["text"], "2 · sitzt");
     }
 }
