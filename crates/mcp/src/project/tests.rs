@@ -229,3 +229,54 @@ fn values_out_of_range_are_refused() {
 
     assert_eq!(s(&session).project(), &before);
 }
+
+/// A file the window's export wrote from the example, in a folder of its own.
+fn exported(name: &str, export: impl FnOnce(&mut Session, &Path)) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("klappe-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    let path = dir.join("export.toml");
+    let mut session = open();
+    export(session.as_mut().expect("the example opens"), &path);
+
+    path
+}
+
+#[test]
+fn a_library_file_is_taken_over_once() {
+    let path = exported("mcp-import-library", |s, path| {
+        let own = json!({ "Library": { "LibraryFromObject": {
+            "location": "saengersaal", "object": "tisch", "name": "Lange Tafel" } } });
+        let edit = serde_json::from_value(own).expect("an edit");
+        assert!(s.edit_project(edit).is_ok());
+        assert_eq!(s.export_library(path).ok(), Some(1));
+    });
+    let mut session = open();
+    let args = json!({ "path": path });
+
+    let (text, failed) = call(&mut session, "import_library", args.clone());
+    assert!(!failed, "{text}");
+    assert_eq!(text, "Added 1 entries to the library.");
+    assert_eq!(s(&session).undo_step(), Some("ImportLibrary"));
+
+    let (text, _) = call(&mut session, "import_library", args);
+    assert_eq!(text, "Added 0 entries to the library.");
+}
+
+#[test]
+fn a_template_file_is_taken_over_once() {
+    let path = exported("mcp-import-templates", |s, path| {
+        assert!(s.save_template("Gespräch").is_ok());
+        assert_eq!(s.export_templates(path).ok(), Some(1));
+    });
+    let mut session = open();
+    let args = json!({ "path": path });
+
+    let (text, failed) = call(&mut session, "import_templates", args.clone());
+    assert!(!failed, "{text}");
+    assert_eq!(text, "Added 1 templates.");
+    assert_eq!(s(&session).undo_step(), Some("ImportTemplates"));
+
+    let (text, _) = call(&mut session, "import_templates", args);
+    assert_eq!(text, "Added 0 templates.");
+}
