@@ -77,6 +77,7 @@ const PAGES: &[&str] = &[
     "qml/TemplateForm.qml",
     "qml/ViewForm.qml",
     "qml/ShotViewCommands.qml",
+    "qml/ShotCommands.qml",
     "qml/ViewCommands.qml",
     "qml/FreeCommands.qml",
     "qml/PageExports.qml",

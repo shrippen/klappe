@@ -58,6 +58,25 @@ Item {
         newShotDialog.ask()
     }
 
+    // A command of the palette that needs a dialog of this area (ShotCommands): "new", "delete"
+    // or "image"; the last two only with a shot on view.
+    function ask(what) {
+        if (what === "new") {
+            newShot()
+            return
+        }
+        if (!shot) {
+            return
+        }
+        if (what === "delete") {
+            confirmDelete.open()
+            return
+        }
+        if (what === "image") {
+            imageDialog.open()
+        }
+    }
+
     // Cameras of the plan (the timeline's camera tracks), for the camera chooser.
     readonly property var cameras: TrackData.of(controller.tracksJson).filter(t => t.kind === "camera")
 
