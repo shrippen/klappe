@@ -464,9 +464,7 @@ pub(super) fn turn(
 }
 
 /// Runs `change`; if it moved or turned a mark of a figure that cameras follow (LH-37), those
-/// cameras' marks within the mark's time window (arrival to the end of the pause) take the
-/// same move and turn about the mark, so distance and angle to the figure stay. In the same
-/// edit, hence one undo step.
+/// cameras take it along (`carry_followers`). In the same edit, hence one undo step.
 pub(super) fn carry_cameras(
     scope: &mut Scope<'_>,
     source: &Source,
@@ -483,32 +481,38 @@ pub(super) fn carry_cameras(
     let (Some(before), Some(after)) = (before, mark_of(scope.plan)) else {
         return Ok(());
     };
-    let (dx_m, dy_m) = (after.at.x_m - before.at.x_m, after.at.y_m - before.at.y_m);
-    let turn_deg = normalize_deg(after.facing_deg - before.facing_deg);
-    let window_s = before.at_s..=before.at_s + before.hold_s;
+    carry_followers(scope.plan, &character, &[(before, after)]);
 
-    let followers = scope
-        .plan
+    Ok(())
+}
+
+/// Moves and turns the marks of the cameras that follow `character` as `moved` moved and
+/// turned its marks (each as it was, then as it is): a camera mark within a mark's time window
+/// (arrival to the end of the pause) takes that mark's move and turn about it, so distance and
+/// angle to the figure stay. A camera mark in two windows goes with the first.
+fn carry_followers(plan: &mut FloorPlan, character: &str, moved: &[(Mark, Mark)]) {
+    let followers = plan
         .cameras
         .iter_mut()
-        .filter(|c| c.follows.as_deref() == Some(character.as_str()));
+        .filter(|c| c.follows.as_deref() == Some(character));
     for camera in followers {
         for i in 0..camera.marks.len() {
             let camera_mark = &mut camera.marks[i];
-            if !window_s.contains(&camera_mark.at_s) {
+            let window = |m: &Mark| (m.at_s..=m.at_s + m.hold_s).contains(&camera_mark.at_s);
+            let Some((before, after)) = moved.iter().find(|(before, _)| window(before)) else {
                 continue;
-            }
+            };
+            let delta_m = (after.at.x_m - before.at.x_m, after.at.y_m - before.at.y_m);
+            let turn_deg = normalize_deg(after.facing_deg - before.facing_deg);
 
             // Moved like a mark moved by hand, so the ways to and from it keep their shape
             // (LH-21), also to a mark outside the window.
             let old = camera_mark.at;
-            camera_mark.at = carry(old, (dx_m, dy_m), after.at, turn_deg);
+            camera_mark.at = carry(old, delta_m, after.at, turn_deg);
             camera_mark.facing_deg = normalize_deg(camera_mark.facing_deg + turn_deg);
             keep_bends(&mut camera.marks, i, old, camera_parts);
         }
     }
-
-    Ok(())
 }
 
 fn object_in<'a>(scope: &'a mut Scope<'_>, id: &str) -> Option<&'a mut SetObject> {

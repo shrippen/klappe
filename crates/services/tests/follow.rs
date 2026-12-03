@@ -381,3 +381,71 @@ fn the_bend_from_a_carried_camera_mark_keeps_its_shape() {
 
     assert!(near(camera_via(&s), p(9.5, 4.5)), "{:?}", camera_via(&s));
 }
+
+fn shift_way(character: &str, index: usize, (dx_m, dy_m): (f64, f64)) -> PlanEdit {
+    PlanEdit::ShiftWay {
+        source: mark(character, index),
+        dx_m,
+        dy_m,
+    }
+}
+
+/// Elisabeth's way to mark 1 takes marks 0 (0 to 2 s) and 1 (6 to 10 s) by (1, 2); camera A's
+/// marks at 0 s and 6 s lie in those windows and go along, and the bend between them with
+/// them: (8, 11) to (9, 13), (9, 8) to (10, 10), the bend (10, 6) to (11, 8).
+#[test]
+fn shifting_a_way_carries_the_camera() {
+    let mut s = bent_camera();
+    s.set_snapping(Snapping::Off);
+    let before = camera_marks(&s, "a");
+
+    s.edit_plan(shift_way("elisabeth", 1, (1.0, 2.0))).unwrap();
+
+    let after = camera_marks(&s, "a");
+    assert!(near(after[0].0, p(9.0, 13.0)), "{:?}", after[0].0);
+    assert!(near(after[1].0, p(10.0, 10.0)), "{:?}", after[1].0);
+    assert_eq!((after[0].1, after[1].1), (before[0].1, before[1].1));
+    assert!(near(camera_via(&s), p(11.0, 8.0)), "{:?}", camera_via(&s));
+}
+
+/// Burgvogt's way to mark 1 moves his mark 0 too, which carries camera B.
+#[test]
+fn shifting_the_way_from_a_mark_carries_its_camera() {
+    let mut s = open();
+    s.set_snapping(Snapping::Off);
+
+    s.edit_plan(shift_way("burgvogt", 1, (1.5, -2.0))).unwrap();
+
+    assert!(near(camera_marks(&s, "b")[0].0, p(19.5, 2.0)));
+}
+
+#[test]
+fn a_shifted_way_and_its_camera_undo_together() {
+    let mut s = open();
+    let before = s.project().clone();
+
+    s.edit_plan(shift_way("burgvogt", 1, (1.0, 1.0))).unwrap();
+    let after = s.project().clone();
+    assert_ne!(
+        after.scenes[0].plans[0].cameras,
+        before.scenes[0].plans[0].cameras
+    );
+
+    s.undo();
+    assert_eq!(*s.project(), before);
+
+    s.redo();
+    assert_eq!(*s.project(), after);
+}
+
+#[test]
+fn locked_cameras_refuse_the_way_that_would_carry_them() {
+    let mut s = open();
+    s.set_lock(Layer::Cameras, Lock::Locked);
+    let before = s.project().clone();
+
+    let carried = s.edit_plan(shift_way("burgvogt", 1, (1.0, 1.0)));
+
+    assert!(matches!(carried, Err(ServiceError::Locked(Layer::Cameras))));
+    assert_eq!(*s.project(), before);
+}
