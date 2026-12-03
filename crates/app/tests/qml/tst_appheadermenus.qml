@@ -59,7 +59,8 @@ TestCase {
         fake.selectedKey = ""
         fake.curve = ""
         fake.plan = "plan-a"
-        fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats, report_formats: fake.reportFormats })
+        fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats, report_formats: fake.reportFormats,
+                                            video: fake.video })
         fakeTools.tool = "select"
         fakeTools.mode = "build"
         fakeTools.enabled = true
@@ -188,7 +189,7 @@ TestCase {
                              ["exportTo", "camera", "cut", "a4-landscape", "file:///work/Wartburg-camera.png"]])
     }
 
-    // LH-84: the video asks for the file only and is in the palette.
+    // LH-84: the video asks for rate, size and range, then for the file; it is in the palette.
     function test_the_video_export_is_in_the_menu() {
         const header = make()
         const dialog = findChild(header, "exportDialog")
@@ -196,12 +197,33 @@ TestCase {
         verify(entry(header, "exportMenu", "video").enabled)
         pick(header, "exportMenu", "video")
         compare(dialog.kind, "mp4")
-        verify(!dialog.opened)
+        tryCompare(dialog, "opened", true)
+        compare(findChild(dialog.contentItem, "videoSize").model, ["1280 × 720", "1920 × 1080", "3840 × 2160"])
         verify(header.commandPalette.commands.some(c => c.id === "export.mp4"))
 
         dialog.save("file:///work/Wartburg.mp4")
 
-        compare(fake.calls, [["exportTo", "mp4", "cut", "a4-landscape", "file:///work/Wartburg.mp4"]])
+        compare(fake.calls, [["exportVideo", 25, "1080p", "whole", "", 0, 20, "file:///work/Wartburg.mp4"]])
+        dialog.close()
+    }
+
+    // LH-84: a running video can be stopped from the menu and the palette, and only then; a
+    // second one waits for it.
+    function test_a_running_video_can_be_stopped() {
+        const header = make()
+        const stop = () => header.commandPalette.commands.find(c => c.id === "export.mp4Cancel")
+
+        verify(!entry(header, "exportMenu", "videoCancel").visible)
+        verify(stop().enabled === false)
+
+        fake.videoRunning = true
+        verify(entry(header, "exportMenu", "videoCancel").visible)
+        verify(!entry(header, "exportMenu", "video").enabled)
+        verify(stop().enabled !== false)
+        pick(header, "exportMenu", "videoCancel")
+
+        compare(fake.calls, [["cancelVideo"]])
+        fake.videoRunning = false
     }
 
     // DB-61: the reports sit under the outputs and in the palette; they ask for the file

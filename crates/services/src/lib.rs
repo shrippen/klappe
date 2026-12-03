@@ -48,6 +48,7 @@ mod sun_input;
 mod templates;
 mod versions;
 mod vfx;
+mod video_options;
 mod views;
 
 pub use book::{BookReport, Candidate, Choice, ImportReport, PendingScene};
@@ -88,13 +89,14 @@ pub use start::{pending_card, project_card, CardState, ProjectCard};
 pub use sun_input::{read_site, read_sun_time};
 pub use versions::{color_text, scene_heading_text, scene_status_text};
 pub use vfx::{vfx_name, Ticked};
+pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};
 pub use views::{
     AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow,
     Elsewhere, Hint, LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow,
     Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, SceneCard, SceneLinks, SceneRef,
     SceneRow, SceneUse, ScriptLine, ScriptRow, Segment, SetupOption, SheetCategory, SheetElement,
     SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, Suggestion, SunTexts,
-    TemplateEntry, Track, TrackKind, ViewRow,
+    TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.

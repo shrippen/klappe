@@ -57,8 +57,16 @@ QtObject {
         { id: "xlsx", paper: false, extension: "xlsx" },
         { id: "frames", paper: true, extension: null },
         { id: "view3d", paper: false, extension: "png" },
-        { id: "camera", paper: false, extension: "png" }
+        { id: "camera", paper: false, extension: "png" },
+        { id: "mp4", paper: false, extension: "mp4", video: true }
     ]
+    // What a video offers and starts from (services/views.rs `VideoChoices`).
+    readonly property var video: ({ rates: [24, 25, 30, 50, 60], ranges: ["whole", "shot", "span"],
+                                    sizes: [{ id: "720p", label: "1280 × 720" }, { id: "1080p", label: "1920 × 1080" },
+                                            { id: "2160p", label: "3840 × 2160" }],
+                                    fps: 25, size: "1080p", range: "whole" })
+    property real duration: 20
+    property bool videoRunning: false
     // The files a report can be written as (services/views.rs `Overview.report_formats`).
     readonly property var reportFormats: ["pdf", "csv", "ods", "xlsx"]
     // What the project view says of the screenplay's setup (services/views.rs `ScriptRow`).
@@ -66,7 +74,8 @@ QtObject {
     readonly property var script: ({ language: "de", words: "local", paper: "letter", contd_after_action: false,
                                      scene_numbering: "locked", first_scene: 1 })
     property string projectJson: JSON.stringify({ scenes: scenes, plans: plans, plan: plan, formats: formats, report_formats: reportFormats,
-                                                  papers: papers, script_papers: ["a4", "letter"], script: script, script_versions: 1 })
+                                                  papers: papers, script_papers: ["a4", "letter"], script: script, script_versions: 1,
+                                                  video: video })
 
     function call(name, args) {
         calls.push([name].concat(args))
@@ -83,6 +92,8 @@ QtObject {
     function reportFile(report) { return "file:///work/" + report + ".pdf" }
     function exportReport(report, format, path) { return call("exportReport", [report, format, path]) }
     function exportTo(kind, order, paper, path) { return call("exportTo", [kind, order, paper, path]) }
+    function exportVideo(fps, size, range, shot, fromS, toS, path) { return call("exportVideo", [fps, size, range, shot, fromS, toS, path]) }
+    function cancelVideo() { call("cancelVideo", []) }
     function selectScene(id) { return call("selectScene", [id]) }
     function selectPlan(id) { return call("selectPlan", [id]) }
     function clearStatus() {}

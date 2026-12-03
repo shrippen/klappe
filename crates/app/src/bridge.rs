@@ -98,6 +98,8 @@ pub mod qobject {
         /// The file the last message says was written, whole (a tooltip for the status line
         /// that elides its folder); empty when the message is about no file.
         #[qproperty(QString, status_path, cxx_name = "statusPath")]
+        /// A video is being written (LH-84); `cancelVideo` stops it.
+        #[qproperty(bool, video_running, cxx_name = "videoRunning")]
         /// What the last `importScript` made of the register, as JSON `{ scenes, created,
         /// pending, notInBook, stylesLost }`; empty before the first import.
         #[qproperty(QString, import_report, cxx_name = "importReport")]
@@ -1197,6 +1199,30 @@ pub mod qobject {
             paper: &QString,
             path: &QString,
         ) -> bool;
+
+        /// Writes the playback as MP4 (LH-84) to `path` (a `file://` URL): `fps` frames per
+        /// second, `size` one of the project view's `video_sizes` (`1080p`), `range` `whole`,
+        /// `shot` (the shot `shot`, an id) or `span` (`from_s` to `to_s`). Runs on a thread of
+        /// its own: the progress and the result go to `status`, `videoRunning` is true
+        /// meanwhile. `true` if it started.
+        #[qinvokable]
+        #[cxx_name = "exportVideo"]
+        fn export_video(
+            self: Pin<&mut Self>,
+            fps: i32,
+            size: &QString,
+            range: &QString,
+            shot: &QString,
+            from_s: f64,
+            to_s: f64,
+            path: &QString,
+        ) -> bool;
+
+        /// Stops the video being written: no video and no part file stay, `status` says it
+        /// was stopped. Nothing without one.
+        #[qinvokable]
+        #[cxx_name = "cancelVideo"]
+        fn cancel_video(self: Pin<&mut Self>);
 
         /// The file URL an export of `kind` is offered under: next to the project
         /// folder, named by the plan; empty without a project.

@@ -512,6 +512,8 @@ pub struct Overview {
     pub orientations: Vec<&'static str>,
     /// The exports, in the order the menu offers them.
     pub formats: Vec<ExportRow>,
+    /// What a video offers and starts from (LH-84).
+    pub video: VideoChoices,
     /// The reports (DB-61), in the order the menu offers them, as `szenen`; the surface names
     /// them (`report.<name>`).
     pub reports: Vec<&'static str>,
@@ -557,12 +559,13 @@ pub struct ViewRow {
     pub name: String,
 }
 
-/// One export format: `id` is `pdf`; `paper` says it asks for a sheet; `extension` is that of
-/// the file written, `None` for a folder.
+/// One export format: `id` is `pdf`; `paper` says it asks for a sheet, `video` for frame rate,
+/// size and time range; `extension` is that of the file written, `None` for a folder.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ExportRow {
     pub id: &'static str,
     pub paper: bool,
+    pub video: bool,
     pub extension: Option<&'static str>,
 }
 
@@ -589,6 +592,28 @@ pub struct CameraSpot {
 pub struct PaperRow {
     pub id: &'static str,
     pub label: &'static str,
+}
+
+/// What the video export offers and what it starts from (LH-84).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VideoChoices {
+    /// The frame rates, in frames per second.
+    pub rates: Vec<u32>,
+    /// The sizes, smallest first.
+    pub sizes: Vec<VideoSizeRow>,
+    /// The kinds of time range, as `whole`; the surface names them (`export.range.<name>`).
+    pub ranges: Vec<&'static str>,
+    /// What the dialog starts from: a rate, a size id and a kind of range.
+    pub fps: u32,
+    pub size: &'static str,
+    pub range: &'static str,
+}
+
+/// One size of the video export: `id` is `1080p`, `label` what the dialog shows (`1920 × 1080`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VideoSizeRow {
+    pub id: &'static str,
+    pub label: String,
 }
 
 /// What a tooltip over an element of the plan says; the surface puts it into words.

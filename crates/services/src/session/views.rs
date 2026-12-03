@@ -196,9 +196,11 @@ impl Session {
                 .map(|f| ExportRow {
                     id: f.name(),
                     paper: f.needs_paper(),
+                    video: f.asks_video(),
                     extension: f.extension(),
                 })
                 .into(),
+            video: crate::video_options::video_choices(),
             reports: Report::ALL.map(Report::name).into(),
             report_formats: ReportFormat::ALL.map(ReportFormat::name).into(),
             views: self

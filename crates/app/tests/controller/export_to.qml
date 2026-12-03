@@ -190,6 +190,17 @@ Item {
                 return root.fail("the file offered for a report is " + ctl.reportFile("auszug"))
             }
 
+            // LH-84: an unknown size or range of the video is refused before anything starts;
+            // stopping when no video is written changes nothing.
+            if (ctl.exportVideo(25, "4k", "whole", "", 0, 0, base + "/v.mp4")
+                    || ctl.exportVideo(25, "1080p", "all", "", 0, 0, base + "/v.mp4")) {
+                return root.fail("an unknown video size or range reported success")
+            }
+            ctl.cancelVideo()
+            if (ctl.videoRunning || size(base + "/v.mp4") !== -1) {
+                return root.fail("a refused video started or left a file")
+            }
+
             if (ctl.exportTo("zip", "cut", "a4", base + "/x.zip")) {
                 return root.fail("an unknown kind reported success")
             }

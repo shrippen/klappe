@@ -188,6 +188,7 @@ RowLayout {
         KanteMenuItem { objectName: "view3d"; action: exportCommands.view3d; iconRoom: true }
         KanteMenuItem { objectName: "camera"; action: exportCommands.camera; iconRoom: true }
         KanteMenuItem { objectName: "video"; action: exportCommands.video; iconRoom: true }
+        KanteMenuItem { objectName: "videoCancel"; action: exportCommands.videoCancel; iconRoom: true; visible: header.controller.videoRunning === true }
         QQC2.MenuSeparator {}
         KanteMenuItem { objectName: "shotPages"; action: pageExports.shotPages; iconRoom: true }
         KanteMenuItem { objectName: "cameraPages"; action: pageExports.cameraPages; iconRoom: true }
@@ -418,6 +419,7 @@ RowLayout {
         papers: header.project.papers || []
         orientations: header.project.orientations || []
         formats: header.project.formats || []
+        video: header.project.video || ({})
         reportFormats: header.project.report_formats || []
         projectSize: header.project.paper_size || ""
         projectOrientation: header.project.paper_orientation || ""

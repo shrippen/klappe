@@ -118,6 +118,9 @@ pub enum ServiceError {
     /// A plan of no duration has no video (LH-84).
     #[error("the plan has no duration")]
     NoDuration,
+    /// The stretch chosen for a video ends before it starts, or lies outside the plan (LH-84).
+    #[error("the chosen stretch of the plan is empty")]
+    EmptyRange,
     /// The plan has no shot (or camera) to write a page for (LH-87).
     #[error("the plan has no shots or cameras")]
     NoPages,

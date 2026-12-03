@@ -18,10 +18,11 @@ Item {
     readonly property alias xlsx: actXlsx
     readonly property alias frames: actFrames
     readonly property alias video: actVideo
+    readonly property alias videoCancel: actVideoCancel
     readonly property alias view3d: actView3d
     readonly property alias camera: actCameraPng
     /// In the order of the palette.
-    readonly property var actions: [actPdf, actPng, actSvg, actCsv, actOds, actXlsx, actFrames, actView3d, actCameraPng, actVideo]
+    readonly property var actions: [actPdf, actPng, actSvg, actCsv, actOds, actXlsx, actFrames, actView3d, actCameraPng, actVideo, actVideoCancel]
 
     visible: false
     width: 0
@@ -102,13 +103,22 @@ Item {
         enabled: exports.controller.loaded
         onTriggered: exports.dialog.request("camera")
     }
-    // LH-84: the playback as MP4; the file only, a sheet is no part of a video.
+    // LH-84: the playback as MP4; frame rate, size and time range, then the file. A sheet is no
+    // part of a video. While one is written, it can be stopped; nothing of it stays.
     CommandAction {
         id: actVideo
         cmd: "export.mp4"
         group: "export"
         text: exports.texts.t("menu.mp4")
-        enabled: exports.controller.loaded
+        enabled: exports.controller.loaded && exports.controller.videoRunning !== true
         onTriggered: exports.dialog.request("mp4")
+    }
+    CommandAction {
+        id: actVideoCancel
+        cmd: "export.mp4Cancel"
+        group: "export"
+        text: exports.texts.t("menu.mp4Cancel")
+        enabled: exports.controller.videoRunning === true
+        onTriggered: exports.controller.cancelVideo()
     }
 }

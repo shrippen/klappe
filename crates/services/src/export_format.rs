@@ -87,6 +87,11 @@ impl ExportFormat {
         )
     }
 
+    /// Whether it asks for frame rate, size and time range (`VideoOptions`) before the file.
+    pub fn asks_video(self) -> bool {
+        self == ExportFormat::Video
+    }
+
     /// The extension of the file written; `None` where it is a folder.
     pub fn extension(self) -> Option<&'static str> {
         match self {

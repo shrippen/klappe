@@ -88,7 +88,7 @@ impl Session {
             | ExportFormat::CameraPages
             | ExportFormat::ShotFiles
             | ExportFormat::CameraFiles => self.export_paged(format, path, paper, texts),
-            ExportFormat::Video => self.export_video(path, texts),
+            ExportFormat::Video => self.export_video(path, texts, &crate::VideoOptions::default()),
         }?;
 
         if format.needs_paper() {

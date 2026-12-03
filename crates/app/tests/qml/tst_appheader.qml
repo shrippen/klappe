@@ -456,7 +456,7 @@ TestCase {
                            "menu.ods", "menu.xlsx", "menu.frames", "export.pick.frames",
                            "menu.view3d", "menu.camera", "export.pick.view3d", "export.pick.camera",
                            "export.filter.view3d", "export.filter.camera",
-                           "menu.mp4", "export.pick.mp4", "export.filter.mp4",
+                           "menu.mp4", "export.pick.mp4", "export.filter.mp4", "menu.mp4Cancel",
                            "menu.commands", "palette.placeholder", "palette.empty", "palette.name",
                            "palette.group.tools", "palette.group.modes", "palette.mode", "mode.build", "palette.group.file", "palette.group.export",
                            "palette.group.view", "palette.group.edit", "palette.group.scenes",
