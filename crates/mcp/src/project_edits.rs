@@ -9,8 +9,9 @@ use crate::tools::Outcome;
 /// has a line under its heading; a test keeps it so.
 const TEXT: &str = r#"An edit is externally tagged JSON: {"Variant": {fields}}. The edits of an area are nested
 in it: {"Team": {"AddPerson": {"name": "Ada", "department": "camera"}}}. A variant without
-fields is just {"Variant": null}, nested {"Team": {"LockCastNumbers": null}}. Metres. Names
-are Rust's; ids come from `overview`, `plan` and `location`.
+fields is just {"Variant": null}, nested {"Team": {"LockCastNumbers": null}}. Every field
+listed is needed, also an optional one: null clears it (aliases: null keeps them). Metres.
+Names are Rust's; ids come from `overview`, `plan` and `location`.
 
 Values (lowercase, as in the project files):
   color: purple blue green yellow orange red cyan
@@ -102,6 +103,41 @@ UnlockCastNumbers
 
 pub(crate) fn project_edits(_: &Session, _: &Value) -> Outcome {
     Ok(TEXT.to_owned())
+}
+
+/// The listed variants, of `ProjectEdit` and of its areas: the lines after `Variants:`.
+fn listed() -> impl Iterator<Item = &'static str> {
+    TEXT.lines()
+        .skip_while(|l| *l != "Variants:")
+        .skip(1)
+        .filter(|l| !l.is_empty() && !l.ends_with(':'))
+}
+
+fn name_of(line: &str) -> &str {
+    line.split([' ', '{']).next().unwrap_or_default()
+}
+
+/// Whether the variant `tag` of `ProjectEdit` holds the edits of an area (`Team`).
+pub(crate) fn is_area(tag: &str) -> bool {
+    listed().any(|l| l == format!("{tag} {{ see {tag} }}"))
+}
+
+/// The fields the variant `name` is listed with; `None` for a name not listed.
+pub(crate) fn fields_of(name: &str) -> Option<Vec<&'static str>> {
+    let line = listed().find(|l| name_of(l) == name)?;
+    let inside = line
+        .split_once('{')
+        .and_then(|(_, rest)| rest.rsplit_once('}'))
+        .map_or("", |(fields, _)| fields);
+
+    Some(
+        inside
+            .split(',')
+            .filter_map(|part| part.split(':').next())
+            .map(str::trim)
+            .filter(|field| !field.is_empty())
+            .collect(),
+    )
 }
 
 #[cfg(test)]

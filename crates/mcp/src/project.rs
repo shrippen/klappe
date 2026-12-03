@@ -9,6 +9,7 @@ use klappe_services::{LibraryEdit, ProjectEdit, Session, TemplateEdit};
 use serde_json::{Map, Value};
 
 use crate::edit::{on_plan, refused, View, DONE};
+use crate::project_edits::{fields_of, is_area};
 use crate::read::arg;
 use crate::tools::Outcome;
 
@@ -16,6 +17,11 @@ pub(crate) fn edit_project(s: &mut Session, args: &Value) -> Outcome {
     let raw = &args["edit"];
     let edit: ProjectEdit = serde_json::from_value(raw.clone())
         .map_err(|e| format!("Not an edit: {e}. `project_edits` lists them."))?;
+    if let Some((variant, field)) = missing_field(raw) {
+        return Err(format!(
+            "`{variant}` needs `{field}`, null to clear it: an edit sets every field."
+        ));
+    }
     if let Some(tool) = import_tool(&edit) {
         return Err(format!(
             "An import reads a file: use `{tool}` with its path."
@@ -43,21 +49,27 @@ fn import_tool(edit: &ProjectEdit) -> Option<&'static str> {
     }
 }
 
-/// The fields of the innermost variant of a tagged edit: `{"Team": {"AddPerson": {…}}}` gives
-/// the object of `AddPerson`.
-fn variant_fields(raw: &Value) -> Option<&Map<String, Value>> {
-    let (_, inner) = raw.as_object()?.iter().next()?;
-    let fields = inner.as_object()?;
-    let nested = fields.len() == 1
-        && fields
-            .iter()
-            .all(|(tag, value)| tag.starts_with(char::is_uppercase) && value.is_object());
+/// The innermost variant of a tagged edit and its fields: `{"Team": {"AddPerson": {…}}}`
+/// gives `AddPerson` and its object; a variant without fields has none.
+fn variant(raw: &Value) -> Option<(&str, Option<&Map<String, Value>>)> {
+    let (tag, inner) = raw.as_object()?.iter().next()?;
 
-    if nested {
-        variant_fields(inner)
+    if is_area(tag) {
+        variant(inner)
     } else {
-        Some(fields)
+        Some((tag.as_str(), inner.as_object()))
     }
+}
+
+/// A field the edit leaves out. Serde would read a missing optional field as `None`, and an
+/// edit sets every field, so leaving one out would clear it unasked.
+fn missing_field(raw: &Value) -> Option<(&str, &'static str)> {
+    let (name, fields) = variant(raw)?;
+    let field = fields_of(name)?
+        .into_iter()
+        .find(|field| fields.is_none_or(|given| !given.contains_key(*field)))?;
+
+    Some((name, field))
 }
 
 /// Shows the scene the edit names (`scene`, or `id` of `EditScene`), and its plan if it names
@@ -65,7 +77,7 @@ fn variant_fields(raw: &Value) -> Option<&Map<String, Value>> {
 /// then. A scene that is removed is not shown: the view stays where it is, as the session keeps
 /// it when other scenes go.
 fn show_named(s: &mut Session, raw: &Value) {
-    let Some(fields) = variant_fields(raw) else {
+    let Some((_, Some(fields))) = variant(raw) else {
         return;
     };
     if raw.get("RemoveScene").is_some() {

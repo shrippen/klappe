@@ -305,3 +305,25 @@ fn a_template_file_is_taken_over_once() {
     assert_eq!(text, "Added 0 templates.");
     forget(&path);
 }
+
+/// An edit sets every field, so one left out would clear it: it is asked for instead.
+#[test]
+fn a_field_left_out_is_asked_for() {
+    let mut session = open();
+    let before = s(&session).project().clone();
+
+    let location = json!({ "EditLocation": { "id": "saengersaal", "name": "Saal",
+        "venue": "indoor", "width_m": 12.0, "depth_m": 8.0, "wall_height_m": 4.0 } });
+    let (text, failed) = edit(&mut session, location);
+    assert!(failed);
+    assert!(text.contains("`site`"), "{text}");
+
+    let unit = json!({ "Team": { "LockCastNumbers": null } });
+    let (text, failed) = edit(&mut session, unit);
+    assert!(!failed, "{text}");
+    let person = json!({ "Team": { "AddPerson": null } });
+    let (text, failed) = edit(&mut session, person);
+    assert!(failed, "{text}");
+
+    assert_eq!(s(&session).project().locations, before.locations);
+}

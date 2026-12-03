@@ -117,6 +117,23 @@ fn the_list_names_every_variant_and_field() {
     assert!(count > 50, "parsed {count} variants");
 }
 
+/// `edit_project` asks for the fields as the list names them, so the list names exactly the
+/// fields of each variant, no other word.
+#[test]
+fn the_listed_fields_are_the_fields() {
+    for (source, name, _) in ENUMS {
+        for (variant, mut fields) in variants(source, name) {
+            let mut listed = fields_of(&variant).unwrap_or_default();
+            if is_area(&variant) {
+                continue;
+            }
+            fields.sort();
+            listed.sort_unstable();
+            assert_eq!(listed, fields, "`{name}::{variant}`");
+        }
+    }
+}
+
 #[test]
 fn the_list_names_no_variant_that_is_gone() {
     for (source, name, heading) in ENUMS {
@@ -196,4 +213,22 @@ fn the_values_and_shapes_parse() {
     parses(&json!({ "Template": { "PlaceTemplate": {
         "scene": "s", "plan": "p", "template": "t", "at": { "x_m": 1.5, "y_m": 2.0 } } } }));
     parses(&json!({ "Team": { "LockCastNumbers": null } }));
+}
+
+/// The offset of a scene's clock arrives under the name the text gives it.
+#[test]
+fn the_clock_offset_arrives() {
+    let sun = json!({ "year": 2026, "month": 6, "day": 21, "hour": 14, "minute": 30,
+        "utc_offset_min": 120 });
+    let edit = json!({ "EditScene": { "id": "s", "number": "1", "heading": "INT. A - TAG",
+        "location": null, "sun": sun } });
+
+    let parsed = serde_json::from_value::<ProjectEdit>(edit);
+    let offset = match parsed {
+        Ok(ProjectEdit::EditScene { sun: Some(sun), .. }) => sun.utc_offset_min,
+        other => panic!("{other:?}"),
+    };
+
+    assert_eq!(offset, Some(120));
+    assert!(TEXT.contains("\"utc_offset_min\""));
 }
