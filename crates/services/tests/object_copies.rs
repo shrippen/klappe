@@ -166,7 +166,8 @@ fn a_still_object_has_a_still_copy() {
 }
 
 /// A copied mark comes right after its original, by the offset away and a walk of
-/// 0.5·√2 m later; the mark behind it moves later by that walk. The copy carries nothing.
+/// 0.5·√2 m later; the mark behind it moves later by that walk. The carrier carries on from
+/// the copy.
 #[test]
 fn a_copied_object_mark_follows_the_original() {
     let mut s = open();
@@ -188,7 +189,7 @@ fn a_copied_object_mark_follows_the_original() {
     assert!((after[2].at_s - (before[1].at_s + walk_s)).abs() < 1e-9);
     assert_eq!(after[2].rotation_deg, before[1].rotation_deg);
     assert_eq!(after[2].hold_s, 0.0);
-    assert!(after[2].carried_by.is_none());
+    assert_eq!(after[2].carried_by.as_deref(), Some("elisabeth"));
     assert!(near(after[3].at, before[2].at));
     assert!((after[3].at_s - (before[2].at_s + walk_s)).abs() < 1e-9);
     assert_eq!(s.undo_step(), Some("Duplicate"));

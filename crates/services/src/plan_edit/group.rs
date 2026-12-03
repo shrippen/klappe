@@ -455,8 +455,8 @@ fn copy_mark(
 }
 
 /// Sets a mark `by_m` from mark `index` of `object`'s way, right after it, as a next mark comes:
-/// a walk away, turned as the original, carried by nobody. The marks behind it move later by
-/// that walk, as `copy_mark` does for a figure.
+/// a walk away, turned as the original, carried by its carrier, so a carried span stays
+/// carried. The marks behind it move later by that walk, as `copy_mark` does for a figure.
 fn copy_object_mark(
     scope: &mut Scope<'_>,
     object: &str,
@@ -478,7 +478,7 @@ fn copy_object_mark(
         at,
         rotation_deg: origin.rotation_deg,
         hold_s: 0.0,
-        carried_by: None,
+        carried_by: origin.carried_by.clone(),
     };
 
     for later in &mut marks[index + 1..] {
