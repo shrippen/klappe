@@ -67,8 +67,15 @@ TestCase {
           lane: null, layer: "cameras", selected: false }
     ])
 
-    function make() {
-        fake.tracksJson = figureAndCamera
+    // A set object's row (LH-24): marks at 2 and 6 s.
+    readonly property string objectRow: JSON.stringify([
+        { kind: "object", id: "saeule", name: "Säule", label: "cyan", shown: true,
+          segments: [], markers: [{ at_s: 2, text: "Säule 1" }, { at_s: 6, text: "Säule 2" }],
+          lane: null, layer: "set", selected: false }
+    ])
+
+    function make(rows) {
+        fake.tracksJson = rows || figureAndCamera
         fake.locksJson = "{}"
         fake.selectedKey = ""
         fake.time = 4
@@ -117,6 +124,18 @@ TestCase {
         compare(fake.nudges, [["camera:1:a", 0.1], ["camera:1:a", -1]])
         // The arrows moved the mark, they did not seek.
         compare(fake.seeks.length, 1)
+    }
+
+    // LH-24: an object's mark is picked and moved like a camera's, named `object:index:id`.
+    function test_an_object_mark_is_picked_and_moved() {
+        const line = make(objectRow)
+        const lanes = lanesOf(line)
+
+        mouseClick(lanes, lanes.xAt(6), rowY(lanes, 0))
+        compare(fake.links, [])
+        compare(line.picked, { kind: "object", id: "saeule", index: 1 })
+        keyClick(Qt.Key_Left)
+        compare(fake.nudges, [["object:1:saeule", -0.1]])
     }
 
     function test_without_a_pick_the_arrows_seek() {

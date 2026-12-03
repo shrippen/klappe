@@ -19,6 +19,8 @@ pub enum Grab {
     FigureMark { character: String, index: usize },
     /// The arrival of mark `index` of a camera.
     CameraMark { camera: String, index: usize },
+    /// The arrival of mark `index` of a set object's way (LH-24).
+    ObjectMark { object: String, index: usize },
     /// The start of shot `id`.
     ShotFrom(String),
     /// The end of shot `id`.
@@ -30,6 +32,7 @@ impl Grab {
     fn layer(&self) -> Layer {
         match self {
             Grab::FigureMark { .. } => Layer::Figures,
+            Grab::ObjectMark { .. } => Layer::Set,
             Grab::CameraMark { .. } | Grab::ShotFrom(_) | Grab::ShotTo(_) => Layer::Cameras,
         }
     }
@@ -106,6 +109,10 @@ fn time_of(plan: &FloorPlan, grab: &Grab) -> Result<f64, ServiceError> {
             .camera(camera)
             .and_then(|c| c.marks.get(*index))
             .map(|m| m.at_s),
+        Grab::ObjectMark { object, index } => plan
+            .object_track(object)
+            .and_then(|t| t.marks.get(*index))
+            .map(|m| m.at_s),
         Grab::ShotFrom(id) => Some(shot(plan, id)?.from_s),
         Grab::ShotTo(id) => Some(shot(plan, id)?.to_s),
     };
@@ -113,9 +120,9 @@ fn time_of(plan: &FloorPlan, grab: &Grab) -> Result<f64, ServiceError> {
     time_s.ok_or_else(|| bad_grab(grab))
 }
 
-/// The earliest and latest time `grab` may be moved to. A mark lies between the marks around
-/// it, the last one up to the scene's end; a shot's start between 0 and its end, its end
-/// between its start and the scene's end.
+/// The earliest and latest time `grab` may be moved to. A mark (a figure's, a camera's, an
+/// object's) lies between the marks around it, the last one up to the scene's end; a shot's
+/// start between 0 and its end, its end between its start and the scene's end.
 fn limits(plan: &FloorPlan, grab: &Grab) -> Result<(f64, f64), ServiceError> {
     match grab {
         Grab::FigureMark { character, index } => {
@@ -132,6 +139,15 @@ fn limits(plan: &FloorPlan, grab: &Grab) -> Result<(f64, f64), ServiceError> {
 
             around(
                 camera.marks.iter().map(|m| m.at_s),
+                *index,
+                plan.duration_s(),
+            )
+        }
+        Grab::ObjectMark { object, index } => {
+            let track = plan.object_track(object).ok_or(ServiceError::Gone)?;
+
+            around(
+                track.marks.iter().map(|m| m.at_s),
                 *index,
                 plan.duration_s(),
             )
@@ -178,6 +194,12 @@ fn set(plan: &mut FloorPlan, grab: &Grab, t_s: f64) -> Result<(), ServiceError> 
             .iter_mut()
             .find(|c| c.id == *camera)
             .and_then(|c| c.marks.get_mut(*index))
+            .map(|m| &mut m.at_s),
+        Grab::ObjectMark { object, index } => plan
+            .object_tracks
+            .iter_mut()
+            .find(|t| t.object == *object)
+            .and_then(|t| t.marks.get_mut(*index))
             .map(|m| &mut m.at_s),
         Grab::ShotFrom(id) => plan
             .shots

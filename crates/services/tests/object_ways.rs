@@ -585,3 +585,40 @@ fn a_mark_after_a_carried_span_keeps_the_carried_turn() {
     let track = s.plan().unwrap().object_track(PILLAR).unwrap();
     assert!((track.marks[2].rotation_deg - 315.0).abs() < 1e-9);
 }
+
+/// A mark of the pillar has a tooltip like a figure's mark: the object's name, the mark's
+/// number and time, and who carries the object from there; no pose, no entrance.
+#[test]
+fn an_object_mark_has_a_hint() {
+    let mut s = open();
+    s.set_time(0.0);
+    add(&mut s, p(6.0, 10.0));
+    s.edit_plan(PlanEdit::SetCarrier {
+        source: pillar_mark(0),
+        figure: Some("elisabeth".into()),
+    })
+    .unwrap();
+
+    let Some(Hint::Mark {
+        name,
+        index,
+        at_s,
+        pose,
+        arrival,
+        carrier,
+        ..
+    }) = s.object_mark_hint(PILLAR, 0)
+    else {
+        panic!("no mark hint");
+    };
+    assert_eq!((name.as_str(), index, at_s), ("Säule", Some(1), Some(0.0)));
+    assert_eq!((pose.as_str(), arrival.as_str()), ("", ""));
+    assert_eq!(carrier, "Elisabeth");
+
+    let Some(Hint::Mark { carrier, .. }) = s.object_mark_hint(PILLAR, 1) else {
+        panic!("no mark hint");
+    };
+    assert_eq!(carrier, "");
+    assert!(s.object_mark_hint(PILLAR, 2).is_none());
+    assert!(s.object_mark_hint("nope", 0).is_none());
+}

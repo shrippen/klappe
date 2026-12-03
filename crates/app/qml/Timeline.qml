@@ -4,9 +4,10 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "TrackData.js" as TrackData
 
-// Timeline (round 2, design 1 and 5, D-06): cut order, then figures, cameras and lights, each
-// with its own visibility switch; above it the transport bar (LH-60). The layers are in
-// LayerPopover on the plan.
+// Timeline (round 2, design 1 and 5, D-06): cut order, then figures, set objects with a way
+// (LH-24), cameras and lights, each with its own visibility switch (an object's hides its way
+// and marks, the object stays with the set); above it the transport bar (LH-60). The layers
+// are in LayerPopover on the plan.
 //
 // Playing: a timer asks the controller to advance by the real time since its last tick; the
 // controller (services) does the arithmetic and says when the end is reached.
@@ -14,10 +15,11 @@ import "TrackData.js" as TrackData
 // Dialogue (LH-64): with the switch on, SpeechPlayer has the voice read the scene's dialogue
 // while it plays. The switch is off (with the reason in its text) where the system has no voice.
 //
-// Dragging (LH-61, in KanteTrackTimeline): a mark of a figure or camera moves its arrival, an
-// edge of a shot in the cut row moves that edge. While the button is down a line and the time
-// show where it lands; the controller (services) snaps it to 0.1 s (Shift: free) and keeps it
-// between its neighbours; on release one undo step is made. A locked layer is not grabbed.
+// Dragging (LH-61, in KanteTrackTimeline): a mark of a figure, object or camera moves its
+// arrival, an edge of a shot in the cut row moves that edge. While the button is down a line
+// and the time show where it lands; the controller (services) snaps it to 0.1 s (Shift: free)
+// and keeps it between its neighbours; on release one undo step is made. A locked layer is not
+// grabbed.
 //
 // Keys (LH-61, NF-06): a click on a mark, or Enter on the mark under the playhead, picks it
 // (a figure's mark is also selected in the plan); Left / Right then move it by 0.1 s, with
@@ -52,7 +54,8 @@ Item {
     readonly property var locks: controller.locksJson ? JSON.parse(controller.locksJson) : ({})
 
     property bool playing: false
-    /// The mark the arrows move: { kind, id, index } of a figure or camera track; null for none.
+    /// The mark the arrows move: { kind, id, index } of a figure, object or camera track; null
+    /// for none.
     property var picked: null
     readonly property real stepS: 0.1
     readonly property real bigStepS: 1

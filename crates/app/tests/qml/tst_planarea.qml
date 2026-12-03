@@ -80,6 +80,9 @@ TestCase {
             if (key === "mark:e:0" || key === "mark:e:1") {
                 return JSON.stringify({ kind: "mark", name: "Elisabeth", index: key === "mark:e:0" ? 1 : 2, time: 8.5, arrival: "walk", departure: "stay", pose: key === "mark:e:0" ? "standing" : "sitting" })
             }
+            if (key === "objectmark:o2:1") {
+                return JSON.stringify({ kind: "mark", name: "Thron", index: 2, time: 4.5, arrival: "", departure: "", pose: "", carrier: "Elisabeth" })
+            }
             if (key.indexOf("figurevia:") === 0) {
                 return JSON.stringify({ kind: "bend", index: 2 })
             }
@@ -402,6 +405,14 @@ TestCase {
 
         compare(area.tipLines("mark:e:1"), ["Elisabeth · Mark 2", "ab 8,5 s", "Haltung: sitzend"])
         compare(area.tipLines("mark:e:0").filter(l => l.indexOf("Haltung") >= 0), [])
+    }
+
+    // LH-24: a mark of an object's way names who carries the object from there, no pose.
+    function test_an_object_mark_tooltip_names_the_carrier() {
+        const area = createTemporaryObject(areaComponent, tc, { texts: de })
+
+        compare(area.tipLines("objectmark:o2:1"), ["Thron · Mark 2", "ab 4,5 s", "getragen von Elisabeth"])
+        compare(area.tipLines("mark:e:1").filter(l => l.indexOf("getragen") >= 0), [])
     }
 
     function test_the_bend_tooltip_names_the_way_and_the_keys() {
