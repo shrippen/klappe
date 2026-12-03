@@ -103,9 +103,10 @@ pub enum PlanEdit {
     },
     /// Copies the group, set down by a distance. Objects, lamps, notes, images, drawings, walls
     /// and cameras have copies. A figure is copied with a character of its own (named with the
-    /// next free number, with a track like the figure's, set down by the distance); a mark is
-    /// copied as a new mark right after it on its way. A grip has none and is left out. An
-    /// error when nothing is left to copy.
+    /// next free number, with a track like the figure's, set down by the distance); an object
+    /// takes its way in the plan along, set down by the distance (LH-24); a mark, also of an
+    /// object, is copied as a new mark right after it on its way. A grip has none and is left
+    /// out. An error when nothing is left to copy.
     Duplicate {
         sources: Vec<Source>,
         dx_m: f64,
