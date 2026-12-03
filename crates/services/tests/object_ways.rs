@@ -564,3 +564,24 @@ fn a_mark_after_a_carried_span_starts_at_the_carried_place() {
     assert!(near(found[2].1, carried), "{:?} {carried:?}", found[2].1);
     assert_eq!(found[2].0, 10.0);
 }
+
+/// Elisabeth turns from 0° to 270° on her way from (10, 6.5) at 10 s to (16, 3) at 14 s: at
+/// 12 s she has turned to 315°, the pillar she carries with her. A new mark there keeps that
+/// turn: the pillar does not turn back at creation.
+#[test]
+fn a_mark_after_a_carried_span_keeps_the_carried_turn() {
+    let mut s = open();
+    s.set_time(0.0);
+    add(&mut s, p(13.0, 4.0));
+    s.edit_plan(PlanEdit::SetCarrier {
+        source: pillar_mark(1),
+        figure: Some("elisabeth".into()),
+    })
+    .unwrap();
+    s.set_time(12.0);
+
+    add(&mut s, p(1.0, 1.0));
+
+    let track = s.plan().unwrap().object_track(PILLAR).unwrap();
+    assert!((track.marks[2].rotation_deg - 315.0).abs() < 1e-9);
+}

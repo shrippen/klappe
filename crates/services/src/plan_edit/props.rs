@@ -80,7 +80,8 @@ pub(super) fn add_object_mark(
             scope.plan.object_tracks.len() - 1
         }
     };
-    // After a carried span the object is where it is carried to: no jump at creation.
+    // After a carried span the object is where it is carried to, turned as it is carried: no
+    // jump at creation.
     let track = &scope.plan.object_tracks[index];
     let carried = track
         .marks
@@ -104,11 +105,10 @@ pub(super) fn add_object_mark(
         return Ok(());
     };
     let walked_s = prev.at_s + prev.hold_s + prev.at.distance_m(at) / WALK_SPEED_M_S;
-    let (at_s, at) = match carried {
-        Some(place) => (time_s, place.at),
-        None => (walked_s, at),
+    let (at_s, at, rotation_deg) = match carried {
+        Some(place) => (time_s, place.at, place.facing_deg),
+        None => (walked_s, at, prev.rotation_deg),
     };
-    let rotation_deg = prev.rotation_deg;
 
     marks.push(ObjectMark {
         at_s,
