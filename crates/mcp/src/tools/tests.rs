@@ -432,3 +432,32 @@ fn a_file_that_is_no_image_is_refused() {
 
     assert!(failed, "{text}");
 }
+
+fn camera_color(session: &Option<Session>) -> Value {
+    shown(session)["cameras"][0]["color"].clone()
+}
+
+/// An edit sets every field, so one left out would clear it: it is asked for instead.
+#[test]
+fn a_plan_edit_field_left_out_is_asked_for() {
+    let mut session = open();
+    let red = json!({ "SetCameraColor": { "camera": "a", "color": "red" } });
+    let (text, failed) = plan_edit(&mut session, red);
+    assert!(!failed, "{text}");
+
+    let (text, failed) = plan_edit(&mut session, json!({ "SetCameraColor": { "camera": "a" } }));
+    assert!(failed, "{text}");
+    assert!(text.contains("`color`"), "{text}");
+    assert_eq!(camera_color(&session), json!("red"));
+
+    let swing = json!({ "SetOpeningSwing": { "source": { "Opening": { "wall": 0, "index": 0 } },
+        "hinge": null } });
+    let (text, failed) = plan_edit(&mut session, swing);
+    assert!(failed);
+    assert!(text.contains("`side`"), "{text}");
+
+    let clear = json!({ "SetCameraColor": { "camera": "a", "color": null } });
+    let (text, failed) = plan_edit(&mut session, clear);
+    assert!(!failed, "{text}");
+    assert_eq!(camera_color(&session), Value::Null);
+}

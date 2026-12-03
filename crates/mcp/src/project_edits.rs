@@ -1,8 +1,9 @@
 //! The text of the `project_edits` tool: the `edit` argument of `edit_project`, by variant.
 
 use klappe_services::Session;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
+use crate::listing::{self, line_of};
 use crate::tools::Outcome;
 
 /// The shapes and the variants. Every variant of `ProjectEdit` and of the edits of its areas
@@ -105,39 +106,17 @@ pub(crate) fn project_edits(_: &Session, _: &Value) -> Outcome {
     Ok(TEXT.to_owned())
 }
 
-/// The listed variants, of `ProjectEdit` and of its areas: the lines after `Variants:`.
-fn listed() -> impl Iterator<Item = &'static str> {
-    TEXT.lines()
-        .skip_while(|l| *l != "Variants:")
-        .skip(1)
-        .filter(|l| !l.is_empty() && !l.ends_with(':'))
-}
-
-fn name_of(line: &str) -> &str {
-    line.split([' ', '{']).next().unwrap_or_default()
-}
-
 /// Whether the variant `tag` of `ProjectEdit` holds the edits of an area (`Team`).
 pub(crate) fn is_area(tag: &str) -> bool {
-    listed().any(|l| l == format!("{tag} {{ see {tag} }}"))
+    line_of(TEXT, tag) == Some(format!("{tag} {{ see {tag} }}").as_str())
 }
 
-/// The fields the variant `name` is listed with; `None` for a name not listed.
-pub(crate) fn fields_of(name: &str) -> Option<Vec<&'static str>> {
-    let line = listed().find(|l| name_of(l) == name)?;
-    let inside = line
-        .split_once('{')
-        .and_then(|(_, rest)| rest.rsplit_once('}'))
-        .map_or("", |(fields, _)| fields);
-
-    Some(
-        inside
-            .split(',')
-            .filter_map(|part| part.split(':').next())
-            .map(str::trim)
-            .filter(|field| !field.is_empty())
-            .collect(),
-    )
+/// The field the variant `name` is listed with that `given` leaves out.
+pub(crate) fn missing_field(
+    name: &str,
+    given: Option<&Map<String, Value>>,
+) -> Option<&'static str> {
+    listing::missing_field(TEXT, name, given)
 }
 
 #[cfg(test)]

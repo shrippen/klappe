@@ -12,6 +12,7 @@
 #![cfg(unix)]
 
 mod edit;
+mod listing;
 mod pipe;
 mod plan_edits;
 mod project;
