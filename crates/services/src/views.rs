@@ -646,7 +646,8 @@ pub enum Hint {
         /// `standing`, `sitting` or `lying`; empty for a mark without a figure (LH-22).
         pose: String,
         /// Name of the figure that carries an object from this mark on; empty for none and
-        /// for a figure's mark (LH-24).
+        /// for a figure's mark, and then left out (LH-24).
+        #[serde(skip_serializing_if = "String::is_empty")]
         carrier: String,
     },
     /// A bend of a way.

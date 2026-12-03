@@ -126,7 +126,7 @@ mod tests {
         assert_eq!(described["kind"], "mark");
         assert_eq!(described["name"], "Säule");
         assert_eq!(described["index"], 2);
-        assert_eq!(described["carrier"], "");
+        assert!(described.get("carrier").is_none());
     }
 
     /// LH-26: the tooltip of a mark says where the figure appears or leaves.
