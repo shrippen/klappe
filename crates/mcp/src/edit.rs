@@ -18,7 +18,7 @@ pub(crate) fn refused(e: ServiceError) -> String {
 }
 
 /// The optional string argument `name`; absent or empty is `None`.
-fn opt<'a>(args: &'a Value, name: &str) -> Option<&'a str> {
+pub(crate) fn opt<'a>(args: &'a Value, name: &str) -> Option<&'a str> {
     args[name].as_str().filter(|text| !text.is_empty())
 }
 
@@ -85,15 +85,24 @@ pub(crate) fn on_plan<T>(
     args: &Value,
     change: impl FnOnce(&mut Session) -> Result<T, ServiceError>,
 ) -> Result<T, String> {
+    on_view(s, args, |s| change(s).map_err(refused))
+}
+
+/// As `on_plan`, for a call that words its own refusal.
+pub(crate) fn on_view<T>(
+    s: &mut Session,
+    args: &Value,
+    call: impl FnOnce(&mut Session) -> Result<T, String>,
+) -> Result<T, String> {
     let view = View::of(s);
 
     show(s, args)?;
-    let result = change(s);
+    let result = call(s);
     if result.is_err() && !view.is_on(s) {
         view.restore(s);
     }
 
-    result.map_err(refused)
+    result
 }
 
 pub(crate) fn edit_plan(s: &mut Session, args: &Value) -> Outcome {

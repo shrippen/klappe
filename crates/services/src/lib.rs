@@ -99,6 +99,8 @@ pub use views::{
 
 // What surfaces draw and print, handed through so they need no lower crate.
 pub use klappe_export::{DrawingTexts, LampTexts, ShotColumns, ShotTexts, Texts, Theme, FFMPEG};
+// A picture for an assistant goes as Base64 (D-65).
+pub use klappe_export::base64;
 // The screenplay's pages as they print, for a surface's print view (D-15).
 pub use klappe_export::{
     Face as PrintFace, Placed, SheetPage, Underline as PrintUnderline, SCRIPT_ASCENT_PT,

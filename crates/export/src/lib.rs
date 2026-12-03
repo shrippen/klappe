@@ -48,6 +48,7 @@ mod zip;
 use klappe_model::FloorPlan;
 
 pub use error::ExportError;
+pub use image::base64;
 pub use klappe_model::{Orientation, Paper};
 pub use klappe_stellprobe::{DisplayList, Lamp, Picture, ShotOrder, VectorView};
 pub use page::{

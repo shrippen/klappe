@@ -141,8 +141,8 @@ fn jpeg_entries(frame: JpegFrame) -> Result<String, String> {
     ))
 }
 
-/// Standard Base64 with padding, for `data:` URIs.
-pub(crate) fn base64(bytes: &[u8]) -> String {
+/// Standard Base64 with padding, for `data:` URIs and pictures sent as text.
+pub fn base64(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
 
     for group in bytes.chunks(3) {

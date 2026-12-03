@@ -1,12 +1,12 @@
 //! The tools the window offers (D-65): their list for the assistant and the answer to a call.
 
-use klappe_services::Session;
+use klappe_services::{base64, Session};
 use serde_json::{json, Value};
 
 use crate::plan_edits::plan_edits;
 use crate::project_edits::project_edits;
 use crate::script_edit::{self, ScriptEdit};
-use crate::{edit, project, read};
+use crate::{camera_view, edit, project, read};
 
 /// What a tool gives back: its text, or why it could not.
 pub(crate) type Outcome = Result<String, String>;
@@ -22,6 +22,8 @@ enum Run {
     Edit(fn(&mut Session, &Value) -> Outcome),
     /// Works out a change of the screenplay, which the window's editor makes.
     Script(fn(&Session, &Value) -> Result<ScriptEdit, String>),
+    /// Gives a picture, as PNG.
+    Picture(fn(&mut Session, &Value) -> Result<Vec<u8>, String>),
 }
 
 struct Tool {
@@ -110,6 +112,25 @@ const TOOLS: &[Tool] = &[
             and where it lies.",
         args: &[text("location", "Location id, from `overview`.")],
         run: Run::Read(read::location),
+    },
+    Tool {
+        name: "camera_view",
+        description: "What a camera sees at a moment, as a PNG image: the picture Klappe's \
+            camera export writes, in print colours (light), 1920 px wide in the camera's \
+            aspect. Shows the scene and plan in the window first.",
+        args: &[
+            SCENE_ARG,
+            PLAN_ARG,
+            optional(
+                "camera",
+                "Camera id, from `plan`; left out, the camera of the shot chosen in the window.",
+            ),
+            optional(
+                "at",
+                "Seconds into the scene; left out, the playhead's time.",
+            ),
+        ],
+        run: Run::Picture(camera_view::camera_view),
     },
     Tool {
         name: "plan_edits",
@@ -328,8 +349,15 @@ fn schema(args: &[Arg]) -> Value {
 /// editor (`script`); the reply then says whether it did.
 #[derive(Debug)]
 pub struct Answer {
-    outcome: Outcome,
+    outcome: Result<Reply, String>,
     script: Option<ScriptEdit>,
+}
+
+/// What a tool that could gives back: text, or a picture as PNG.
+#[derive(Debug)]
+enum Reply {
+    Text(String),
+    Png(Vec<u8>),
 }
 
 impl Answer {
@@ -338,7 +366,8 @@ impl Answer {
         self.script.as_ref()
     }
 
-    /// What `tools/call` returns: the text, and `isError` when the tool could not. `script_now`
+    /// What `tools/call` returns: the text or picture, and `isError` when the tool could not.
+    /// `script_now`
     /// is the session's screenplay after the window made the change of `script`; one it did
     /// not take, or no window, is an error.
     pub fn reply(self, script_now: Option<&str>) -> String {
@@ -352,7 +381,12 @@ impl Answer {
             Err(NOT_TAKEN.to_owned())
         };
 
-        result(outcome).to_string()
+        match outcome {
+            Ok(Reply::Png(png)) => picture(&png),
+            Ok(Reply::Text(text)) => result(Ok(text)),
+            Err(text) => result(Err(text)),
+        }
+        .to_string()
     }
 }
 
@@ -362,11 +396,15 @@ impl Answer {
 pub fn answer(session: Option<&mut Session>, call: &str) -> Answer {
     match run(session, call) {
         Ok(Done::Text(text)) => Answer {
-            outcome: Ok(text),
+            outcome: Ok(Reply::Text(text)),
+            script: None,
+        },
+        Ok(Done::Png(png)) => Answer {
+            outcome: Ok(Reply::Png(png)),
             script: None,
         },
         Ok(Done::Script(edit)) => Answer {
-            outcome: Ok(DONE.to_owned()),
+            outcome: Ok(Reply::Text(DONE.to_owned())),
             script: Some(edit),
         },
         Err(text) => Answer {
@@ -376,9 +414,10 @@ pub fn answer(session: Option<&mut Session>, call: &str) -> Answer {
     }
 }
 
-/// What a tool did: answered, or asks the window to change the screenplay.
+/// What a tool did: answered, gave a picture, or asks the window to change the screenplay.
 enum Done {
     Text(String),
+    Png(Vec<u8>),
     Script(ScriptEdit),
 }
 
@@ -396,6 +435,7 @@ fn run(session: Option<&mut Session>, call: &str) -> Result<Done, String> {
         Run::Read(read) => read(session, args).map(Done::Text),
         Run::Edit(edit) => edit(session, args).map(Done::Text),
         Run::Script(script) => script(session, args).map(Done::Script),
+        Run::Picture(picture) => picture(session, args).map(Done::Png),
     }
 }
 
@@ -407,6 +447,14 @@ pub(crate) fn result(outcome: Outcome) -> Value {
     };
 
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
+}
+
+/// A `tools/call` result with the picture `png` (MCP image content).
+fn picture(png: &[u8]) -> Value {
+    json!({
+        "content": [{ "type": "image", "data": base64(png), "mimeType": "image/png" }],
+        "isError": false,
+    })
 }
 
 #[cfg(test)]

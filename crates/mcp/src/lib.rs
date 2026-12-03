@@ -11,6 +11,7 @@
 //! which is built for Linux, uses it.
 #![cfg(unix)]
 
+mod camera_view;
 mod edit;
 mod listing;
 mod pipe;
