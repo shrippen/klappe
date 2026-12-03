@@ -118,6 +118,18 @@ fn english_words_are_never_international() {
     assert_eq!(s.project().script.language.map(|l| l.name()), Some("de"));
 }
 
+/// Words chosen before become local when the project turns English, as in the window.
+#[test]
+fn an_english_project_takes_local_words() {
+    let dir = project("cli-settings-english");
+    stdout(&cli(&["--words", "international"], &dir));
+
+    let shown = stdout(&cli(&["--script-language", "en"], &dir));
+
+    assert!(shown.contains("script-language\ten\n"), "{shown}");
+    assert!(shown.contains("words\tlocal\n"), "{shown}");
+}
+
 #[test]
 fn the_first_scene_is_a_number_from_one() {
     let dir = project("cli-settings-first");

@@ -100,8 +100,11 @@ fn settings(project: &Path, changes: &Changes, language: Language) -> Result<Str
         return Ok(settings_text(&session));
     }
 
+    // Asked for international words in an English project: refused. Words chosen before
+    // become local when the project turns English, as in the window.
     let (setup, numbering) = changes.applied(&session);
-    if setup.language == Some(ScriptLanguage::En) && setup.words == ScriptWords::International {
+    let international = changes.words == Some(ScriptWords::International);
+    if international && setup.language == Some(ScriptLanguage::En) {
         return Err(language.text("cli.wordsGermanOnly"));
     }
     session
