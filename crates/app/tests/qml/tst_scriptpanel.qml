@@ -211,6 +211,44 @@ TestCase {
         compare(row.Accessible.name, panel.lines[0].text)
     }
 
+    // LH-60: the page follows the time, while playing as when the playhead is dragged.
+    function manyLines(current) {
+        const out = []
+        for (let i = 0; i < 80; i++) {
+            out.push({ kind: "action", text: "Zeile " + i, current: i === current, chips: [], character: "" })
+        }
+        return out
+    }
+
+    function inView(list, index) {
+        const row = list.itemAtIndex(index)
+        return row !== null && row.y >= list.contentY && row.y + row.height <= list.contentY + list.height
+    }
+
+    function test_the_line_the_playback_is_at_comes_into_view() {
+        const panel = make()
+        const list = findChild(panel, "lineList")
+
+        panel.lines = manyLines(60)
+        tryVerify(() => inView(list, 60))
+
+        // Back to the start of the scene, as the playhead goes to 0 or the loop starts over.
+        panel.lines = manyLines(2)
+        tryVerify(() => inView(list, 2))
+    }
+
+    // Before the first linked line, as at 0 s: the scene's start.
+    function test_without_a_current_line_the_page_shows_the_start() {
+        const panel = make()
+        const list = findChild(panel, "lineList")
+        panel.lines = manyLines(60)
+        tryVerify(() => inView(list, 60))
+
+        panel.lines = manyLines(-1)
+
+        tryVerify(() => inView(list, 0))
+    }
+
     // D-17: an empty column says why and offers the next step.
     function makeEmpty() {
         const panel = make()

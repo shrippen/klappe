@@ -5,7 +5,9 @@ import org.kde.kirigami as Kirigami
 import Kante
 
 // The scene's script with chips to the marks and shots its lines are linked to (E-14,
-// design B). The line the playback is at is marked with a bar, not by colour alone. The
+// design B). The line the playback is at is marked with a bar, not by colour alone, and the
+// list keeps it in view: the page follows the time while playing as when the playhead is
+// dragged or jumps (LH-60), unless the list is being scrolled by hand. The
 // scene's heading and the names above the dialogue open a card (D-08) with what the scene or
 // the character is and where it occurs.
 //
@@ -41,6 +43,22 @@ Item {
             return "book"
         }
         return scene.inBook === false ? "notInBook" : ""
+    }
+
+    onLinesChanged: Qt.callLater(followTime)
+
+    // Brings the line the playback is at into view; before the first linked line, the
+    // scene's start.
+    function followTime() {
+        if (list.moving) {
+            return
+        }
+        const at = lines.findIndex(line => line.current)
+        if (at >= 0) {
+            list.positionViewAtIndex(at, ListView.Contain)
+        } else {
+            list.positionViewAtBeginning()
+        }
     }
 
     // The line `index` in view, the arrow keys' current line, with the focus on the list.
