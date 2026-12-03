@@ -456,6 +456,26 @@ TestCase {
         compare(fake.shotCalls, [["delete", "s12-3"]])
     }
 
+    // The palette's commands (ShotCommands) ask the same dialogs; delete only with a shot.
+    function test_the_palette_asks_the_dialogs_of_the_area() {
+        const panel = make(null)
+        const dialog = field(panel, "confirmDelete")
+
+        panel.ask("delete")
+        verify(dialog.opened || dialog.visible)
+        dialog.reject()
+        tryVerify(() => !dialog.visible)
+
+        panel.ask("new")
+        tryVerify(() => field(panel, "newShotDialog").opened)
+        field(panel, "newShotDialog").reject()
+
+        panel.shot = null
+        panel.ask("delete")
+        verify(!dialog.opened && !dialog.visible)
+        compare(fake.shotCalls, [])
+    }
+
     // Review of PR 29: S adds a shot, except while a field takes the letter.
     function test_s_asks_before_adding_a_shot() {
         const panel = make(null)

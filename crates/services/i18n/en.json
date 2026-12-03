@@ -1619,6 +1619,7 @@
  "version.revisionMark": "Changed since the last version",
  "version.noHeading": "(no heading)",
  "palette.group.version": "Version",
+ "palette.group.shot": "Shot",
  "versions.locked": "Locked version \"{name}\"",
  "versions.removed": "Version deleted",
  "version.dateFormat": "MM/dd/yyyy",

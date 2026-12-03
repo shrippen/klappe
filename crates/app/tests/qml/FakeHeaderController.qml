@@ -89,6 +89,7 @@ QtObject {
     function stepMark(direction) { call("stepMark", [direction]) }
     property string selectedKey: ""
     property string selectedShot: ""
+    function copyShot(id) { return call("copyShot", [id]) }
     function stepView(step) { call("stepView", [step]) }
     function nudgeTime(what, delta) { return call("nudgeTime", [what, delta]) }
     property string curve: ""

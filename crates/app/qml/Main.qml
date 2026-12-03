@@ -139,6 +139,10 @@ Kirigami.ApplicationWindow {
                     workspace.revealPlan()
                 }
                 onHeightRequested: workspace.focusHeight()
+                onShotRequested: what => {
+                    root.openModule("stellprobe")
+                    workspace.askShot(what)
+                }
             }
 
             StartPage {

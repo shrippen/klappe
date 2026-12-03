@@ -66,6 +66,7 @@ TestCase {
         fake.missingHeights = 0
         fake.calls = []
         fake.selectedKey = ""
+        fake.selectedShot = ""
         fake.curve = ""
         fake.plan = "plan-a"
         fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats })
@@ -215,6 +216,34 @@ TestCase {
         compare(templateImportSpy.count, 1)
     }
 
+    SignalSpy { id: shotSpy; signalName: "shotRequested" }
+
+    // LH-70, LH-74, LH-76: the shot area's commands are in the palette under "Shot"; those of a
+    // shot only with one selected, a dialog of the area asked from the window.
+    function test_the_palette_runs_the_shot_commands() {
+        const header = make()
+        shotSpy.target = header
+        shotSpy.clear()
+        const command = id => header.commandPalette.commands.find(c => c.id === id)
+
+        compare(command("shot.new").group, "Shot")
+        compare(command("shot.new").keys, "S")
+        verify(command("shot.new").enabled)
+        verify(command("shot.renumber").enabled)
+        verify(!command("shot.copy").enabled)
+        verify(!command("shot.delete").enabled)
+        verify(!command("shot.imagePick").enabled)
+
+        fake.selectedShot = "s12-3"
+        verify(command("shot.delete").enabled)
+        header.run("shot.copy")
+        header.run("shot.delete")
+        header.run("shot.imagePick")
+
+        compare(fake.calls, [["copyShot", "s12-3"]])
+        compare(shotSpy.signalArguments.map(a => a[0]), ["delete", "image"])
+    }
+
     function test_a_locked_window_locks_scenes_plans_and_tools_in_the_palette() {
         const header = make()
         header.locked = true
@@ -222,7 +251,8 @@ TestCase {
         fake.hasBackground = true
 
         for (const id of ["scene:s13", "plan:plan-b", "tool:wall", "mode:stage", "project.new", "plan.snapshot",
-                          "plan.new", "plan.rename", "plan.remove", "background.set", "background.remove"]) {
+                          "plan.new", "plan.rename", "plan.remove", "background.set", "background.remove",
+                          "shot.new", "shot.renumber"]) {
             verify(!header.commandPalette.commands.find(c => c.id === id).enabled, id)
         }
     }

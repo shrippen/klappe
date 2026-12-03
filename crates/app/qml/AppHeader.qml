@@ -72,6 +72,8 @@ RowLayout {
     signal templateExportRequested()
     /// A command of the screenplay's versions: `"lock"` or `"compare"` (DB-40, DB-42).
     signal versionRequested(string what)
+    /// A command of the shot area that needs its dialog: `"new"`, `"delete"` or `"image"`.
+    signal shotRequested(string what)
 
     readonly property var project: ProjectData.of(controller.projectJson)
     readonly property var scene: project.scenes.find(s => s.id === controller.sceneId) || null
@@ -82,7 +84,7 @@ RowLayout {
                                     moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
                                     playCommands.actions, navCommands.actions, armCommands.actions, jumpCommands.actions,
-                                    versionCommands.actions, scriptView.actions)
+                                    versionCommands.actions, scriptView.actions, shotCommands.actions)
 
     // "Ctrl+Shift+Z" as the keyboard of the language names it.
     function keyName(sequence) {
@@ -531,6 +533,17 @@ RowLayout {
         shotOrder: header.shotOrder
         onToggled: (area, shown) => header.viewToggled(area, shown)
         onOrderPicked: order => header.shotOrderPicked(order)
+    }
+
+    // New, copy, delete, version, renumber and the storyboard picture of a shot (LH-70, LH-74,
+    // LH-76); the window opens the shot area's dialogs.
+    ShotCommands {
+        id: shotCommands
+        texts: header.texts
+        controller: header.controller
+        locked: header.locked
+        keyName: header.keyName
+        onRequested: what => header.shotRequested(what)
     }
 
     // Zoom of the plan; the window hands it on.

@@ -1619,6 +1619,7 @@
  "version.revisionMark": "Seit der letzten Fassung geändert",
  "version.noHeading": "(ohne Überschrift)",
  "palette.group.version": "Fassung",
+ "palette.group.shot": "Shot",
  "versions.locked": "Fassung „{name}“ gesperrt",
  "versions.removed": "Fassung gelöscht",
  "version.dateFormat": "dd.MM.yyyy",

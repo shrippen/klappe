@@ -176,6 +176,21 @@ Item {
     /// The script panel on screen, for `revealScript`.
     property var _script: null
 
+    /// A palette command of the shot area (ShotCommands): the column opens and its dialog
+    /// `what` ("new", "delete", "image") asks.
+    function askShot(what) {
+        setArea("shot", true)
+        // The pane may just have been made by the step above.
+        Qt.callLater(() => {
+            if (_shot) {
+                _shot.ask(what)
+            }
+        })
+    }
+
+    /// The shot panel on screen, for `askShot`.
+    property var _shot: null
+
     /// The most a column may take: the plan keeps `planMin` beside the columns and grips.
     function _limit(other) {
         return Math.max(paneMin, Math.min(paneMax, width - other - 2 * gripWidth - planMin))
@@ -235,6 +250,7 @@ Item {
     Component {
         id: shotPane
         ShotPanel {
+            id: shotPanel
             texts: work.texts
             controller: work.controller
             shot: work.shot
@@ -244,6 +260,8 @@ Item {
             descriptionOpen: work.shotDescription
             onViewPicked: v => work.shotView = v
             onOrderPicked: o => work.shotOrder = o
+            Component.onCompleted: work._shot = shotPanel
+            Component.onDestruction: if (work._shot === shotPanel) work._shot = null
         }
     }
 
