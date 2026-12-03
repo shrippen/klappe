@@ -9,7 +9,8 @@ use klappe_services::{LibraryEdit, ProjectEdit, Session, TemplateEdit};
 use serde_json::{Map, Value};
 
 use crate::edit::{on_plan, refused, View, DONE};
-use crate::project_edits::{fields_of, is_area};
+use crate::listing::ask_for;
+use crate::project_edits::{self, is_area};
 use crate::read::arg;
 use crate::tools::Outcome;
 
@@ -18,9 +19,7 @@ pub(crate) fn edit_project(s: &mut Session, args: &Value) -> Outcome {
     let edit: ProjectEdit = serde_json::from_value(raw.clone())
         .map_err(|e| format!("Not an edit: {e}. `project_edits` lists them."))?;
     if let Some((variant, field)) = missing_field(raw) {
-        return Err(format!(
-            "`{variant}` needs `{field}`, null to clear it: an edit sets every field."
-        ));
+        return Err(ask_for(variant, field));
     }
     if let Some(tool) = import_tool(&edit) {
         return Err(format!(
@@ -61,15 +60,11 @@ fn variant(raw: &Value) -> Option<(&str, Option<&Map<String, Value>>)> {
     }
 }
 
-/// A field the edit leaves out. Serde would read a missing optional field as `None`, and an
-/// edit sets every field, so leaving one out would clear it unasked.
+/// A field the edit leaves out (`listing`): the variant and the field.
 fn missing_field(raw: &Value) -> Option<(&str, &'static str)> {
     let (name, fields) = variant(raw)?;
-    let field = fields_of(name)?
-        .into_iter()
-        .find(|field| fields.is_none_or(|given| !given.contains_key(*field)))?;
 
-    Some((name, field))
+    project_edits::missing_field(name, fields).map(|field| (name, field))
 }
 
 /// Shows the scene the edit names (`scene`, or `id` of `EditScene`), and its plan if it names

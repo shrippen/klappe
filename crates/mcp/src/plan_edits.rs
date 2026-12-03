@@ -1,13 +1,15 @@
 //! The text of the `plan_edits` tool: the `edit` argument of `edit_plan`, by variant.
 
 use klappe_services::Session;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
+use crate::listing;
 use crate::tools::Outcome;
 
 /// The shapes and the variants. Every variant of `PlanEdit` has a line; a test keeps it so.
 const TEXT: &str = r#"An edit is externally tagged JSON: {"Variant": {fields}}. A variant without fields is
-just {"Variant": null}. Metres, degrees, seconds. Names are Rust's.
+just {"Variant": null}. Every field listed is needed, also an optional one: null clears it.
+Metres, degrees, seconds. Names are Rust's.
 
 Point: {"x_m": 1.5, "y_m": 2.0}
 Source (names the element; ids from `plan`):
@@ -81,6 +83,14 @@ pub(crate) fn plan_edits(_: &Session, _: &Value) -> Outcome {
     Ok(TEXT.to_owned())
 }
 
+/// The field the variant `name` is listed with that `given` leaves out.
+pub(crate) fn missing_field(
+    name: &str,
+    given: Option<&Map<String, Value>>,
+) -> Option<&'static str> {
+    listing::missing_field(TEXT, name, given)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,6 +142,18 @@ mod tests {
                     "`{name}`: field `{field}` missing in `{line}`"
                 );
             }
+        }
+    }
+
+    /// `edit_plan` asks for the fields as the list names them, so the list names exactly the
+    /// fields of each variant, no other word.
+    #[test]
+    fn the_listed_fields_are_the_fields() {
+        for (name, mut fields) in variants() {
+            let mut listed = listing::fields_of(TEXT, &name).unwrap_or_default();
+            fields.sort();
+            listed.sort_unstable();
+            assert_eq!(listed, fields, "`{name}`");
         }
     }
 
