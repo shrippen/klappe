@@ -9,6 +9,7 @@ use ratatui::Frame;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::app::{App, Focus, Mode, Notice};
+use crate::buffer::Pos;
 use crate::layout::{cols, Row, TAB_WIDTH};
 use crate::theme;
 use crate::ui_list::{draw_list, list_rows_area};
@@ -255,7 +256,7 @@ fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect) {
             height: 1,
             ..inner
         };
-        draw_row(frame, app, *row, band, rect);
+        draw_row(frame, app, index, *row, band, rect);
     }
 
     let shown = focused && app.mode == Mode::Normal;
@@ -273,7 +274,7 @@ fn draw_editor(frame: &mut Frame, app: &mut App, area: Rect) {
 
 /// One screen row of text; scene headings get a band and the number at the right, other
 /// lines the chips of their links.
-fn draw_row(frame: &mut Frame, app: &App, row: Row, band: Rect, rect: Rect) {
+fn draw_row(frame: &mut Frame, app: &App, index: usize, row: Row, band: Rect, rect: Rect) {
     if let Some(page) = row.page {
         draw_page_break(frame, app, page, rect);
         return;
@@ -292,7 +293,7 @@ fn draw_row(frame: &mut Frame, app: &App, row: Row, band: Rect, rect: Rect) {
             row.end,
         ));
         frame.render_widget(Paragraph::new(Line::from(spans)), rect);
-        draw_chips(frame, app, row, rect);
+        draw_chips(frame, app, index, rect);
         return;
     }
 
@@ -370,10 +371,15 @@ fn shown_chars(text: &str, number: &str) -> usize {
     }
 }
 
-/// The shots and marks linked to the element starting on this row, at its right edge, if
-/// the text leaves room.
-fn draw_chips(frame: &mut Frame, app: &App, row: Row, rect: Rect) {
-    let Some(pos) = app.analysis.element_at(row.line).filter(|_| row.start == 0) else {
+/// The shots and marks linked to the element on screen row `index`, at its right edge: they
+/// stand on the element's first row with room beside the text, none when no row has room
+/// (D-10).
+fn draw_chips(frame: &mut Frame, app: &App, index: usize, rect: Rect) {
+    let Some(pos) = app
+        .layout
+        .row(index)
+        .and_then(|row| app.analysis.element_at(row.line))
+    else {
         return;
     };
     let Some(scene) = pos.scene.and_then(|place| app.scene_links(place)) else {
@@ -384,11 +390,17 @@ fn draw_chips(frame: &mut Frame, app: &App, row: Row, rect: Rect) {
         return;
     }
 
-    let text = app.editor.lines().get(row.line).map_or("", String::as_str);
-    let text_end = row.indent + cols(slice(text, row.start, row.end).chars());
     let width: usize =
         chips.iter().map(|c| c.text.chars().count()).sum::<usize>() + CHIP_GAP * (chips.len() - 1);
-    if text_end + CHIP_GAP + width > usize::from(rect.width) {
+    let first = app.layout.row_of(Pos {
+        line: pos.line,
+        col: 0,
+    });
+    let home = (first..)
+        .map_while(|i| Some((i, app.layout.row(i).filter(|r| r.line <= pos.last)?)))
+        .find(|(_, row)| row.page.is_none() && room_beside(app, row, rect) >= CHIP_GAP + width)
+        .map(|(i, _)| i);
+    if home != Some(index) {
         return;
     }
 
@@ -406,6 +418,14 @@ fn draw_chips(frame: &mut Frame, app: &App, row: Row, rect: Rect) {
         Paragraph::new(Line::from(spans)).alignment(Alignment::Right),
         rect,
     );
+}
+
+/// Columns of a screen row right of its text.
+fn room_beside(app: &App, row: &Row, rect: Rect) -> usize {
+    let text = app.editor.lines().get(row.line).map_or("", String::as_str);
+    let text_end = row.indent + cols(slice(text, row.start, row.end).chars());
+
+    usize::from(rect.width).saturating_sub(text_end)
 }
 
 /// The screen cell of the text cursor, if it is in view.

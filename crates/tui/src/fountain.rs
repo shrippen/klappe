@@ -36,6 +36,8 @@ pub(crate) struct Scene {
 pub(crate) struct ElementPos {
     /// The first text line the element stands on.
     pub line: usize,
+    /// The last one; the same as `line` for an element of one line.
+    pub last: usize,
     /// The place of the scene it is in among the headings, `None` before the first heading.
     pub scene: Option<usize>,
     /// Position within the scene, as `ScriptLink::element` counts.
@@ -80,10 +82,12 @@ impl Analysis {
         self.kinds.get(line).copied().unwrap_or(TextKind::Action)
     }
 
-    /// The element that starts on this line.
+    /// The element standing on this line, on its first or a later one.
     pub(crate) fn element_at(&self, line: usize) -> Option<&ElementPos> {
-        let at = self.elements.binary_search_by_key(&line, |e| e.line).ok()?;
-        self.elements.get(at)
+        let after = self.elements.partition_point(|e| e.line <= line);
+        let element = self.elements.get(after.checked_sub(1)?)?;
+
+        (line <= element.last).then_some(element)
     }
 
     /// Index of the scene the line belongs to: the last heading at or above it.
@@ -122,7 +126,7 @@ pub(crate) fn typed_caps(lines: &[String], at: usize, pending: Option<TextKind>)
 }
 
 fn place(located: &Located, out: &mut Analysis) {
-    let Some(&line) = located.lines.first() else {
+    let (Some(&line), Some(&last)) = (located.lines.first(), located.lines.last()) else {
         return;
     };
 
@@ -136,6 +140,7 @@ fn place(located: &Located, out: &mut Analysis) {
     } else {
         out.elements.push(ElementPos {
             line,
+            last,
             scene: out.current.0,
             index: out.current.1,
         });
@@ -252,6 +257,18 @@ mod tests {
         assert_eq!(at(9), Some((Some(1), 0)), "counting restarts");
         assert_eq!(at(0), None, "a heading is no element");
         assert_eq!(at(3), None);
+    }
+
+    /// An action of two lines is one element on both.
+    #[test]
+    fn an_element_of_several_lines_stands_on_each() {
+        let a = analyse(&lines("INT. A\n\nx\ny\n\nz"));
+        let at = |line| a.element_at(line).map(|e| (e.line, e.last, e.index));
+
+        assert_eq!(at(2), Some((2, 3, 0)));
+        assert_eq!(at(3), Some((2, 3, 0)), "second line");
+        assert_eq!(at(4), None, "blank line");
+        assert_eq!(at(5), Some((5, 5, 1)));
     }
 
     #[test]
