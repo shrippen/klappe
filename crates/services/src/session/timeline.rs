@@ -1,4 +1,4 @@
-use klappe_model::{FloorPlan, Light, LinkTarget};
+use klappe_model::{FloorPlan, Light, LinkTarget, ObjectTrack};
 use klappe_script::Element;
 use klappe_stellprobe::Source;
 
@@ -15,11 +15,15 @@ const CAMERA_LABELS: [&str; 4] = ["yellow", "green", "cyan", "orange"];
 /// Colour of the lights' tracks.
 const LIGHT_LABEL: &str = "orange";
 
+/// Colour of the objects' tracks: their marks' colour in the plan (LH-24).
+const OBJECT_LABEL: &str = "cyan";
+
 /// Colour of the cut track.
 const CUT_LABEL: &str = "yellow";
 
 /// Which track an element of the plan belongs to: a figure, its marks and the bends of its
-/// way to the figure's, likewise a camera's and a light's (a grip too); `None` for the rest.
+/// way to the figure's, likewise an object's (its marks, its grips: the way it may have,
+/// LH-24), a camera's and a light's (a grip too); `None` for the rest.
 /// One line per source, with no wildcard: a new source does not compile until it is placed here.
 pub fn track_of(source: &Source) -> Option<(TrackKind, &str)> {
     match source {
@@ -27,12 +31,12 @@ pub fn track_of(source: &Source) -> Option<(TrackKind, &str)> {
         Source::FigureVia { character, .. } => Some((TrackKind::Figure, character)),
         Source::Camera(id) | Source::CameraVia { camera: id, .. } => Some((TrackKind::Camera, id)),
         Source::Light(id) | Source::LightGrip { light: id, .. } => Some((TrackKind::Light, id)),
-        Source::Object(_)
-        | Source::ObjectMark { .. }
-        | Source::Wall(_)
+        Source::Object(id)
+        | Source::ObjectMark { object: id, .. }
+        | Source::ObjectGrip { object: id, .. } => Some((TrackKind::Object, id)),
+        Source::Wall(_)
         | Source::Opening { .. }
         | Source::OpeningEdge { .. }
-        | Source::ObjectGrip { .. }
         | Source::Note(_)
         | Source::NoteWidth(_)
         | Source::Image(_)
@@ -44,7 +48,7 @@ pub fn track_of(source: &Source) -> Option<(TrackKind, &str)> {
 }
 
 impl Session {
-    /// The timeline: cut order first, then figures, cameras and lights.
+    /// The timeline: cut order first, then figures, objects with a way, cameras and lights.
     pub fn tracks(&self) -> Vec<Track> {
         let Some(plan) = self.plan() else {
             return Vec::new();
@@ -76,6 +80,12 @@ impl Session {
                     .collect(),
             });
         }
+
+        tracks.extend(
+            plan.object_tracks
+                .iter()
+                .filter_map(|track| self.object_track(track)),
+        );
 
         for (i, camera) in plan.cameras.iter().enumerate() {
             tracks.push(Track {
@@ -142,6 +152,38 @@ impl Session {
             }],
             markers: Vec::new(),
         }
+    }
+
+    /// The track of a set object's way (LH-24), like a figure's: its marks numbered after the
+    /// object's name, the walks between them; `None` when the object is gone from the set.
+    fn object_track(&self, track: &ObjectTrack) -> Option<Track> {
+        let object = self
+            .plan_location()?
+            .set
+            .objects
+            .iter()
+            .find(|o| o.id == track.object)?;
+
+        Some(Track {
+            kind: TrackKind::Object,
+            id: track.object.clone(),
+            name: object.label.clone(),
+            label: OBJECT_LABEL.to_owned(),
+            shown: self.track_shown(&track.object, Layer::Set),
+            lane: None,
+            layer: Layer::Set.name(),
+            selected: false,
+            segments: walks(track.marks.iter().map(|m| (m.at_s, m.hold_s))),
+            markers: track
+                .marks
+                .iter()
+                .enumerate()
+                .map(|(i, m)| Marker {
+                    at_s: m.at_s,
+                    text: format!("{} {}", object.label, i + 1),
+                })
+                .collect(),
+        })
     }
 
     fn track_shown(&self, id: &str, layer: Layer) -> bool {

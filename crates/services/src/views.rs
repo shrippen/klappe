@@ -132,15 +132,18 @@ pub struct AxisChoice {
 pub enum TrackKind {
     Cut,
     Figure,
+    /// A set object with a way (LH-24).
+    Object,
     Camera,
     Light,
 }
 
-/// One lane of the timeline (design B: cut order, figures, cameras, lights).
+/// One lane of the timeline (design B: cut order, figures, objects with a way, cameras,
+/// lights).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Track {
     pub kind: TrackKind,
-    /// Character, camera or light id; `cut` for the cut order.
+    /// Character, object, camera or light id; `cut` for the cut order.
     pub id: String,
     pub name: String,
     /// Kante label colour (`KanteStyle.labels`), `""` for text colour.
@@ -642,6 +645,9 @@ pub enum Hint {
         departure: String,
         /// `standing`, `sitting` or `lying`; empty for a mark without a figure (LH-22).
         pose: String,
+        /// Name of the figure that carries an object from this mark on; empty for none and
+        /// for a figure's mark (LH-24).
+        carrier: String,
     },
     /// A bend of a way.
     Bend {

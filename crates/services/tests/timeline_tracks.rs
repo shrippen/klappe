@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use klappe_services::{track_of, Role, Session, TrackKind, Visibility};
+use klappe_services::{track_of, PlanEdit, Point, Role, Session, TrackKind, Visibility};
 use klappe_stellprobe::{LightGrip, Source};
 
 fn open() -> Session {
@@ -53,7 +53,78 @@ fn an_element_names_its_track() {
         Some((TrackKind::Camera, "a".into()))
     );
     assert_eq!(own(Source::Wall(0)), None);
-    assert_eq!(own(Source::Object("o".into())), None);
+    assert_eq!(
+        own(Source::Object("o".into())),
+        Some((TrackKind::Object, "o".into()))
+    );
+    assert_eq!(
+        own(Source::ObjectMark {
+            object: "o".into(),
+            index: 1
+        }),
+        Some((TrackKind::Object, "o".into()))
+    );
+}
+
+/// A set object with a way has a row like a figure's (LH-24): named after the object, its
+/// marks numbered, the walk between them a span, on the set's layer. Hiding the row hides
+/// the way and its marks in the plan; the object stays with the set.
+#[test]
+fn an_object_with_a_way_has_a_row() {
+    let mut s = open();
+    let pillars = |s: &Session| {
+        s.tracks()
+            .into_iter()
+            .filter(|t| t.kind == TrackKind::Object)
+            .collect::<Vec<_>>()
+    };
+    assert!(pillars(&s).is_empty());
+    s.set_time(0.0);
+    s.edit_plan(PlanEdit::AddObjectMark {
+        object: "saeule-1".into(),
+        at: Point::new(6.0, 11.0),
+    })
+    .unwrap();
+
+    let rows = pillars(&s);
+    assert_eq!(rows.len(), 1);
+    let row = &rows[0];
+    assert_eq!((row.id.as_str(), row.name.as_str()), ("saeule-1", "Säule"));
+    assert_eq!(row.layer, "set");
+    let texts: Vec<&str> = row.markers.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(texts, vec!["Säule 1", "Säule 2"]);
+    assert_eq!(row.segments.len(), 1);
+    assert_eq!(row.segments[0].from_s, 0.0);
+    assert!(row.shown);
+
+    let count = |s: &Session, role: Role| {
+        s.display_list()
+            .items
+            .iter()
+            .filter(|i| i.role == role)
+            .filter(|i| match &i.source {
+                Some(Source::Object(id) | Source::ObjectMark { object: id, .. }) => {
+                    id == "saeule-1"
+                }
+                _ => false,
+            })
+            .count()
+    };
+    let marks = |s: &Session| {
+        s.display_list()
+            .items
+            .iter()
+            .filter(|i| matches!(&i.source, Some(Source::ObjectMark { .. })))
+            .count()
+    };
+    assert_eq!(marks(&s), 2);
+    assert_eq!(count(&s, Role::Object), 1);
+
+    s.set_track("saeule-1", Visibility::Hidden);
+
+    assert!(!pillars(&s)[0].shown);
+    assert_eq!(marks(&s), 0);
+    assert_eq!(count(&s, Role::Object), 1);
 }
 
 /// With the lamp's track hidden the lamp goes, and its grips with it.

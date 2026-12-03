@@ -8,6 +8,7 @@ use klappe_services::{Grab, Source, TimeSnap};
 
 const FIGURE_MARK: &str = "figure";
 const CAMERA_MARK: &str = "camera";
+const OBJECT_MARK: &str = "object";
 const MARK: &str = "mark";
 const SHOT_FROM: &str = "shot-from";
 const SHOT_TO: &str = "shot-to";
@@ -66,8 +67,8 @@ impl qobject::Controller {
     }
 }
 
-/// What the timeline holds, as `kind:index:id`: `figure` or `camera` (mark number `index` of
-/// track `id`), `shot-from` or `shot-to` (an edge of shot `id`, any index). E.g. `figure:1:anna`.
+/// What the timeline holds, as `kind:index:id`: `figure`, `object` or `camera` (mark number
+/// `index` of track `id`), `shot-from` or `shot-to` (an edge of shot `id`, any index). E.g. `figure:1:anna`.
 fn grab_of(text: &QString) -> Option<Grab> {
     let text = text.to_string();
     let mut parts = text.splitn(3, ':');
@@ -80,6 +81,7 @@ fn grab_of(text: &QString) -> Option<Grab> {
             index,
         }),
         CAMERA_MARK => Some(Grab::CameraMark { camera: id, index }),
+        OBJECT_MARK => Some(Grab::ObjectMark { object: id, index }),
         SHOT_FROM => Some(Grab::ShotFrom(id)),
         SHOT_TO => Some(Grab::ShotTo(id)),
         _ => None,

@@ -48,7 +48,7 @@ fn describe(s: &Session, key: &str) -> serde_json::Value {
         | ElementKind::OpeningEdge
         | ElementKind::LightGrip
         | ElementKind::ObjectGrip => return grip_hint(s, key),
-        ElementKind::ObjectMark => None,
+        ElementKind::ObjectMark => index.and_then(|i| s.object_mark_hint(id, i)),
     };
 
     // Without a plan nothing is described, a note included.
@@ -105,6 +105,29 @@ mod tests {
     use crate::bridge::tests::example;
     use crate::bridge::view::choices_json;
     use klappe_services::{Bend, BreakdownEdit, ElementCategory, FigureColor, ProjectEdit, Source};
+
+    /// LH-24: a mark of an object's way has a tooltip like a figure's mark.
+    #[test]
+    fn describe_names_an_object_mark() {
+        let mut s = example();
+        s.set_time(0.0);
+        s.edit_plan(klappe_services::PlanEdit::AddObjectMark {
+            object: "saeule-1".into(),
+            at: klappe_services::Point::new(6.0, 11.0),
+        })
+        .unwrap();
+        let key = plan::key(&Source::ObjectMark {
+            object: "saeule-1".into(),
+            index: 1,
+        });
+
+        let described = describe(&s, &key);
+
+        assert_eq!(described["kind"], "mark");
+        assert_eq!(described["name"], "Säule");
+        assert_eq!(described["index"], 2);
+        assert_eq!(described["carrier"], "");
+    }
 
     /// LH-26: the tooltip of a mark says where the figure appears or leaves.
     #[test]
