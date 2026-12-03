@@ -53,15 +53,18 @@ FormDialog {
     property var figures: []
     property string figure: ""
     readonly property bool asksFigure: report === "dialog"
-    /// The frame rates a video offers, in frames per second, and its sizes, `{ id, label }`
-    /// each; from the project view.
-    property var videoRates: []
-    property var videoSizes: []
-    /// What is chosen for the video: frames per second, a size id, the range (`whole`, `shot`,
-    /// `span`) and, for `span`, its first and last second.
-    property int fps: 25
-    property string videoSize: "1080p"
-    property string range: "whole"
+    /// What a video offers and starts from, `{ rates, sizes, ranges, fps, size, range }`
+    /// (rates in frames per second, sizes `{ id, label }` each, ranges as `whole`); from the
+    /// project view.
+    property var video: ({})
+    readonly property var videoRates: video.rates || []
+    readonly property var videoSizes: video.sizes || []
+    readonly property var ranges: video.ranges || []
+    /// What is chosen for the video: frames per second (0 before the first video), a size id,
+    /// the kind of range (`whole`, `shot`, `span`) and, for `span`, its first and last second.
+    property int fps: 0
+    property string videoSize: ""
+    property string range: ""
     property real fromS: 0
     property real toS: 0
     readonly property bool asksVideo: report === "" && format !== undefined && format.video === true
@@ -76,7 +79,6 @@ FormDialog {
         }
         return JSON.parse(controller.shotsJson).find(s => s.id === id) || null
     }
-    readonly property var ranges: ["whole", "shot", "span"]
     /// A video has a stretch to show: a shot to take it from, or from before to.
     readonly property bool rangeReady: range === "whole" || (range === "shot" ? shot !== null : toS > fromS)
 
@@ -117,11 +119,17 @@ FormDialog {
         open()
     }
 
-    // The choices of the last video stay; a shot no longer selected falls back to the whole
-    // plan, and a stretch that no longer fits the plan to all of it.
+    // The first video starts from the project view's choices, a later one from the last
+    // video's; a shot no longer selected falls back to the start's range, and a stretch that
+    // no longer fits the plan to all of it.
     function requestVideo() {
+        if (fps === 0) {
+            fps = video.fps || 0
+            videoSize = video.size || ""
+            range = video.range || ""
+        }
         if (range === "shot" && shot === null) {
-            range = "whole"
+            range = video.range || ""
         }
         if (toS <= fromS || toS > durationS) {
             fromS = 0
@@ -277,8 +285,8 @@ FormDialog {
         visible: dialog.asksVideo
         model: dialog.ranges.map(r => dialog.texts.t("export.range." + r))
         // Without a selected shot it cannot be chosen; its hint says why.
-        disabledIndexes: dialog.shot === null ? [1] : []
-        tooltips: ["", dialog.shot === null ? dialog.texts.t("export.range.noShot") : "", ""]
+        disabledIndexes: dialog.shot === null ? [dialog.ranges.indexOf("shot")] : []
+        tooltips: dialog.ranges.map(r => r === "shot" && dialog.shot === null ? dialog.texts.t("export.range.noShot") : "")
         currentIndex: dialog.ranges.indexOf(dialog.range)
         Accessible.name: dialog.texts.t("export.range")
         onActivated: index => {

@@ -50,9 +50,11 @@ TestCase {
             papers: [{ id: "a4", label: "A4" }, { id: "a3", label: "A3" }, { id: "letter", label: "Letter" }]
             orientations: ["portrait", "landscape"]
             reportFormats: ["pdf", "csv", "ods", "xlsx"]
-            videoRates: [24, 25, 30, 50, 60]
-            videoSizes: [{ id: "720p", label: "1280 × 720" }, { id: "1080p", label: "1920 × 1080" },
-                         { id: "2160p", label: "3840 × 2160" }]
+            // The project view's `VideoChoices`.
+            video: ({ rates: [24, 25, 30, 50, 60], ranges: ["whole", "shot", "span"],
+                      sizes: [{ id: "720p", label: "1280 × 720" }, { id: "1080p", label: "1920 × 1080" },
+                              { id: "2160p", label: "3840 × 2160" }],
+                      fps: 25, size: "1080p", range: "whole" })
             formats: [
                 { id: "pdf", paper: true, extension: "pdf" },
                 { id: "png", paper: true, extension: "png" },

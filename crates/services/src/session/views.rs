@@ -18,9 +18,9 @@ use crate::library;
 use crate::scene_location;
 use crate::views::{
     AxisChoice, CameraSpot, CharacterRow, ExportRow, Hint, LocationPlace, LocationRow, Overview,
-    PaperRow, PlanRow, SceneRow, ScriptRow, SunTexts, VideoSizeRow, ViewRow,
+    PaperRow, PlanRow, SceneRow, ScriptRow, SunTexts, ViewRow,
 };
-use crate::{ExportFormat, Report, ReportFormat, VideoSize, VIDEO_RATES};
+use crate::{ExportFormat, Report, ReportFormat};
 
 /// Tenths of a degree: the angle of view in a tooltip is shown to one decimal.
 const FOV_STEPS_PER_DEG: f64 = 10.0;
@@ -200,8 +200,7 @@ impl Session {
                     extension: f.extension(),
                 })
                 .into(),
-            video_rates: VIDEO_RATES.into(),
-            video_sizes: VideoSize::ALL.map(VideoSizeRow::from).into(),
+            video: crate::video_options::video_choices(),
             reports: Report::ALL.map(Report::name).into(),
             report_formats: ReportFormat::ALL.map(ReportFormat::name).into(),
             views: self

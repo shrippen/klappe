@@ -59,7 +59,8 @@ TestCase {
         fake.selectedKey = ""
         fake.curve = ""
         fake.plan = "plan-a"
-        fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats, report_formats: fake.reportFormats })
+        fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats, report_formats: fake.reportFormats,
+                                            video: fake.video })
         fakeTools.tool = "select"
         fakeTools.mode = "build"
         fakeTools.enabled = true

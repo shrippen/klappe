@@ -1,6 +1,8 @@
 //! What the playback as video is made with (LH-84): its frame rate, its size and the stretch of
 //! the plan it shows. The surfaces offer the lists here, so they stand once.
 
+use crate::views::{VideoChoices, VideoSizeRow};
+
 /// The frame rates offered, in frames per second: the common ones of film and TV.
 pub const VIDEO_RATES: [u32; 5] = [24, 25, 30, 50, 60];
 /// The frame rate when nothing else is chosen: the European TV norm.
@@ -53,7 +55,21 @@ impl VideoSize {
     }
 }
 
-impl From<VideoSize> for crate::views::VideoSizeRow {
+/// The lists and the start of the video dialog, as the project view hands them on.
+pub(crate) fn video_choices() -> VideoChoices {
+    let start = VideoOptions::default();
+
+    VideoChoices {
+        rates: VIDEO_RATES.into(),
+        sizes: VideoSize::ALL.map(VideoSizeRow::from).into(),
+        ranges: VideoRange::NAMES.into(),
+        fps: start.fps,
+        size: start.size.name(),
+        range: start.range.name(),
+    }
+}
+
+impl From<VideoSize> for VideoSizeRow {
     fn from(size: VideoSize) -> Self {
         Self {
             id: size.name(),
@@ -77,6 +93,15 @@ pub enum VideoRange {
 impl VideoRange {
     /// How surfaces call the kind of range: `whole`, `shot` or `span`.
     pub const NAMES: [&'static str; 3] = ["whole", "shot", "span"];
+
+    /// How surfaces call this kind of range, one of `NAMES`.
+    pub fn name(&self) -> &'static str {
+        match self {
+            VideoRange::Whole => "whole",
+            VideoRange::Shot(_) => "shot",
+            VideoRange::Span { .. } => "span",
+        }
+    }
 
     /// The range of the kind `name` (one of `NAMES`): `shot` takes the shot's id, `span` the
     /// two times; `None` for any other name.
@@ -135,13 +160,21 @@ mod tests {
         assert!(VIDEO_RATES.contains(&VIDEO_RATE_DEFAULT));
     }
 
+    /// The dialog starts from what it offers.
+    #[test]
+    fn the_choices_offer_their_start() {
+        let choices = video_choices();
+
+        assert!(choices.rates.contains(&choices.fps));
+        assert!(choices.sizes.iter().any(|s| s.id == choices.size));
+        assert!(choices.ranges.contains(&choices.range));
+    }
+
     #[test]
     fn every_range_name_is_read() {
         for name in VideoRange::NAMES {
-            assert!(
-                VideoRange::from_name(name, "s1", 1.0, 2.0).is_some(),
-                "{name}"
-            );
+            let range = VideoRange::from_name(name, "s1", 1.0, 2.0);
+            assert_eq!(range.map(|r| r.name()), Some(name));
         }
         assert_eq!(
             VideoRange::from_name("shot", "s1", 0.0, 0.0),

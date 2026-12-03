@@ -250,4 +250,35 @@ mod tests {
         assert!(!path.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// A writer stopped before the program made its part file stops the program too: else it
+    /// would make the file after the stop and leave it behind.
+    #[test]
+    fn a_writer_stopped_early_leaves_no_late_part_file() {
+        let dir = std::env::temp_dir().join("klappe-video-early");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // Stands in for a slow ffmpeg: makes the file named last only after a while.
+        let program = dir.join("slow");
+        let script = "#!/bin/sh\nfor last; do :; done\nsleep 0.3\ncat > \"${last#file:}\"\n";
+        std::fs::write(&program, script).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let spec = VideoSpec {
+            width: 2,
+            height: 2,
+            fps: 1,
+        };
+        let path = dir.join("out.mp4");
+        let part = dir.join("out.mp4.part");
+
+        let mut writer =
+            VideoWriter::start(program.to_str().unwrap(), &path, spec, (2, 2), [0; 3]).unwrap();
+        writer.push(&[7; 12]).unwrap();
+        drop(writer);
+        std::thread::sleep(std::time::Duration::from_millis(600));
+
+        assert!(!part.exists());
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

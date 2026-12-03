@@ -60,10 +60,11 @@ QtObject {
         { id: "camera", paper: false, extension: "png" },
         { id: "mp4", paper: false, extension: "mp4", video: true }
     ]
-    // What a video offers (services/views.rs `Overview.video_rates`, `video_sizes`).
-    readonly property var videoRates: [24, 25, 30, 50, 60]
-    readonly property var videoSizes: [{ id: "720p", label: "1280 × 720" }, { id: "1080p", label: "1920 × 1080" },
-                                       { id: "2160p", label: "3840 × 2160" }]
+    // What a video offers and starts from (services/views.rs `VideoChoices`).
+    readonly property var video: ({ rates: [24, 25, 30, 50, 60], ranges: ["whole", "shot", "span"],
+                                    sizes: [{ id: "720p", label: "1280 × 720" }, { id: "1080p", label: "1920 × 1080" },
+                                            { id: "2160p", label: "3840 × 2160" }],
+                                    fps: 25, size: "1080p", range: "whole" })
     property real duration: 20
     property bool videoRunning: false
     // The files a report can be written as (services/views.rs `Overview.report_formats`).
@@ -74,7 +75,7 @@ QtObject {
                                      scene_numbering: "locked", first_scene: 1 })
     property string projectJson: JSON.stringify({ scenes: scenes, plans: plans, plan: plan, formats: formats, report_formats: reportFormats,
                                                   papers: papers, script_papers: ["a4", "letter"], script: script, script_versions: 1,
-                                                  video_rates: videoRates, video_sizes: videoSizes })
+                                                  video: video })
 
     function call(name, args) {
         calls.push([name].concat(args))

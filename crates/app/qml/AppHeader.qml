@@ -417,8 +417,7 @@ RowLayout {
         papers: header.project.papers || []
         orientations: header.project.orientations || []
         formats: header.project.formats || []
-        videoRates: header.project.video_rates || []
-        videoSizes: header.project.video_sizes || []
+        video: header.project.video || ({})
         reportFormats: header.project.report_formats || []
         projectSize: header.project.paper_size || ""
         projectOrientation: header.project.paper_orientation || ""
