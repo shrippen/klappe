@@ -65,7 +65,7 @@ pub use klappe_imagehead::Unprintable;
 pub use library::{builtin_forms, builtin_library, load_library, save_library};
 pub use light::builtin_lights;
 pub use lock::{load_lock, save_lock};
-pub use partial::{save_contd, save_register, save_scene_numbering, save_script};
+pub use partial::{save_contd, save_register, save_scene_numbering, save_script, save_settings};
 pub use places::{load_places, save_places};
 pub use template::{builtin_templates, check_template, load_template_file, save_template_file};
 pub use tree::{is_empty_dir, project_mtime, remove_prefixed, write_atomic, write_tree};
