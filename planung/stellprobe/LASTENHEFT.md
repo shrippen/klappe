@@ -84,7 +84,7 @@ Priorität: **M** = Muss (erste Version), **S** = Soll, **K** = Kann (später).
 | LH-04 | Varianten eines Floorplans (z. B. „Plan A / Plan B“) innerhalb einer Szene; Schnappschuss eines Stands, zu dem man zurückkehren kann. | S |
 | LH-05 | Automatisches Speichern; kein Datenverlust bei Absturz. | M |
 | LH-06 | Rückgängig / Wiederholen ohne feste Grenze innerhalb einer Sitzung. | M |
-| LH-07 | Vorlagen für typische Auflösungen (z. B. Schuss-Gegenschuss, Dreieck, Plansequenz); eigene Vorlagen aus einem Plan speichern. | S |
+| LH-07 | Vorlagen für typische Auflösungen (z. B. Schuss-Gegenschuss, Dreieck, Plansequenz); eigene Vorlagen aus einem Plan speichern. Eine Vorlage nimmt die Wege der Gegenstände (LH-24) mit, aber keine Gegenstände: beim Einfügen kommt ein Weg nur dorthin, wo das Set des Ziels einen Gegenstand derselben Id hat, sonst bleibt er weg; der Träger bleibt die Figur, wenn die Vorlage sie mitbringt, sonst trägt niemand (Eigentümer, 03.12.2026). | S |
 | LH-08 | Auswahl per Klick, Rechteck und Lasso; Auswahl gemeinsam verschieben, drehen, kopieren. | M |
 | LH-09 | Ein neuer Floorplan enthält schon die Figuren, die in dieser Szene des Drehbuchs sprechen: nebeneinander am Rand, ohne Wege. Ohne Drehbuch, oder für eine Figur, die noch keiner Projektfigur zugeordnet ist, bleibt der Plan ohne sie. | S |
 

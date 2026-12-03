@@ -573,9 +573,15 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   angelegten Figur) und `[[vorlage.figures.marks]]` wie ein Mark einer Spur; eine Kamera hat die
   Felder einer Kamera der Szene und `[[vorlage.cameras.marks]]`, `follows` nennt einen `slot`. Orte
   der Marks sind Meter vom Einfügepunkt, Zeiten Sekunden ab Szenenbeginn; `id` und `label` einer
-  Kamera sind Platzhalter, eine eingefügte Kamera bekommt freie. Eine Datei mit unbrauchbarer
+  Kamera sind Platzhalter, eine eingefügte Kamera bekommt freie. Optional `[[vorlage.object_tracks]]`,
+  Wege von Gegenständen wie `object_tracks` eines Floorplans (LH-24: `object`, `[[vorlage.object_tracks.marks]]`
+  mit `at_s`, `at`, `rotation_deg`, `hold_s`, `carried_by`), `carried_by` nennt einen `slot`; die
+  Objekte selbst sind nicht in der Vorlage. Beim Einfügen kommt ein Weg nur mit, wenn das Set des
+  Plans ein Objekt dieser `object`-Id hat und der Plan noch keinen Weg dafür; sonst bleibt er weg.
+  Ohne Wege fehlt der Schlüssel. Eine Datei mit unbrauchbarer
   Vorlage (leere oder doppelte `id`, leeres `label`, nichts darin, leerer oder doppelter `slot`, Figur oder
-  Kamera ohne Marks, `follows` ohne passenden `slot`, eine Zahl `nan` oder `inf`, ein Wert
+  Kamera ohne Marks, `follows` ohne passenden `slot`, ein Weg ohne `object`, ohne Marks, doppelt
+  oder mit `carried_by` ohne passenden `slot`, eine Zahl `nan` oder `inf`, ein Wert
   außerhalb der Grenzen des Editors) wird beim Öffnen mit Meldung abgelehnt. Die Grenzen
   (`crates/model/src/limits.rs`): Orte bis ±1000 m, Pause nicht negativ, Höhe eines Kamera-Marks
   0 bis 50 m, Neigung bis ±90°, Brennweite 1 bis 5000 mm, Sensorbreite über 0 bis 500 mm,
@@ -584,8 +590,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Eigene Vorlagen lassen sich umbenennen (`label`) und löschen; die eingebauten nicht. Eine
   Vorlagendatei zum Weitergeben hat dasselbe Format wie `vorlagen.toml` (je `[[vorlage]]`; ohne
   `vorlage` ist sie keine Vorlagendatei) und wird als Ganzes abgelehnt, wenn eine Vorlage
-  unbrauchbar ist. Beim Import wird eine Vorlage mit gleichem `label`, gleichen Figuren und
-  Kameras übersprungen; ist ihre `id` sonst schon vergeben (eigen oder eingebaut), bekommt sie
+  unbrauchbar ist. Beim Import wird eine Vorlage mit gleichem `label`, gleichen Figuren,
+  Kameras und Wegen übersprungen; ist ihre `id` sonst schon vergeben (eigen oder eingebaut), bekommt sie
   eine freie (`id-2`, `id-3` …).
 - **Team (Besetzung/Team):** `personen.toml` hat je Person ein `[[person]]` mit `id` (zufällig,
   stabil), `name`, `department` (nur geschrieben, wenn gesetzt), `function` und `agency` (nur

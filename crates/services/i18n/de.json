@@ -803,7 +803,7 @@
  "template.summary": "{figures} Figur(en), {cameras} Kamera(s)",
  "template.hint": "Kommt in die Mitte des Plans. Figuren nehmen die Figuren des Projekts, die im Plan noch nicht stehen; fehlen welche, werden neue angelegt.",
  "template.name": "Name der Vorlage",
- "template.saveHint": "Legt die Figuren und Kameras des gezeigten Plans mit ihren Marks als Vorlage im Projekt ab. Wände, Objekte und Lampen gehören nicht dazu.",
+ "template.saveHint": "Legt die Figuren und Kameras des gezeigten Plans mit ihren Marks als Vorlage im Projekt ab, dazu die Wege der Objekte. Wände, Objekte und Lampen selbst gehören nicht dazu: ein Weg kommt beim Einfügen nur mit, wo das Set dasselbe Objekt hat.",
  "template.saved": "Als Vorlage „{name}“ abgelegt",
  "template.insert": "Einfügen",
  "plan.templateImport": "Vorlagen importieren…",

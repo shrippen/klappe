@@ -4,7 +4,7 @@ use klappe_model::Point;
 
 use super::{Layer, Lock, Session};
 use crate::error::ServiceError;
-use crate::project_edit::{ProjectEdit, TemplateEdit};
+use crate::project_edit::{self, ProjectEdit, TemplateEdit};
 use crate::templates;
 use crate::views::TemplateEntry;
 
@@ -38,17 +38,24 @@ impl Session {
     }
 
     /// Refuses placing a template while the figure or the camera layer is locked (D-66): it
-    /// adds figures and cameras.
+    /// adds figures and cameras. The set layer's lock refuses it too when it would give an
+    /// object of the set a way (LH-24).
     pub(super) fn check_template_lock(&self, edit: &ProjectEdit) -> Result<(), ServiceError> {
-        if !matches!(
-            edit,
-            ProjectEdit::Template(TemplateEdit::PlaceTemplate { .. })
-        ) {
+        let ProjectEdit::Template(TemplateEdit::PlaceTemplate {
+            scene,
+            plan,
+            template,
+            ..
+        }) = edit
+        else {
             return Ok(());
-        }
+        };
 
-        let locked = [Layer::Figures, Layer::Cameras]
+        let moves_objects =
+            || project_edit::templates::moves_objects(&self.project, (scene, plan), template);
+        let locked = [Layer::Figures, Layer::Cameras, Layer::Set]
             .into_iter()
+            .filter(|layer| *layer != Layer::Set || moves_objects())
             .find(|layer| self.lock(*layer) == Lock::Locked);
         locked.map_or(Ok(()), |layer| Err(ServiceError::Locked(layer)))
     }
