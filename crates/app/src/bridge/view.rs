@@ -565,7 +565,7 @@ impl qobject::Controller {
 }
 
 /// The scene and plan on screen as `scene/plan`, empty parts when there is none.
-fn shown_view(s: &Session) -> String {
+pub(super) fn shown_view(s: &Session) -> String {
     let scene = s.scene().map(|sc| sc.id.as_str()).unwrap_or_default();
     let plan = s.plan().map(|p| p.id.as_str()).unwrap_or_default();
 

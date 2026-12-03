@@ -212,6 +212,20 @@ impl Session {
         write_file(path, self.picture_bytes(&picture)?)
     }
 
+    /// What camera `id` sees at `t_s` as print PNG, as wide as `VIEW_WIDTH_PX`, in the camera's
+    /// aspect: the picture `export_camera_png` writes, for an assistant (D-65). `NoPicture` for
+    /// a camera without marks or one that is not there.
+    pub fn camera_png(&self, id: &str, t_s: f64) -> Result<Vec<u8>, ServiceError> {
+        self.plan()
+            .and_then(|plan| plan.camera(id))
+            .ok_or(ServiceError::NoPicture)?;
+        let picture = self
+            .picture_through(id.to_owned(), t_s, VIEW_WIDTH_PX as usize)
+            .ok_or(ServiceError::NoPicture)?;
+
+        self.picture_bytes(&picture)
+    }
+
     /// What each shot's camera sees at the shot's start, as faces for print; a shot whose
     /// camera sees nothing has none.
     fn shot_views(&self) -> Vec<ShotView> {

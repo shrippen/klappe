@@ -7,6 +7,7 @@
 //!
 //! A second window waits until the first one's socket is gone, then serves itself.
 
+use super::view::shown_view;
 use super::{q, qobject};
 use core::pin::Pin;
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
@@ -54,11 +55,16 @@ impl qobject::Controller {
         self.as_mut().assistant_calls();
 
         let edits = |this: &Self| this.rust().session.as_ref().map(Session::edits);
-        let before = edits(&self);
+        // A tool that only looks (the camera's picture) shows its scene and plan too.
+        let view = |this: &Self| this.rust().session.as_ref().map(shown_view);
+        let before = (edits(&self), view(&self));
         let answer = klappe_mcp::answer(self.as_mut().session(), call);
 
-        if edits(&self) != before {
+        let edited = edits(&self) != before.0;
+        if edited {
             self.as_mut().changed();
+        }
+        if edited || view(&self) != before.1 {
             self.as_mut().refresh();
         }
         if let Some(edit) = answer.script() {
