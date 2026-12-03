@@ -29,6 +29,15 @@ TestCase {
         function dialogueFigures() { return JSON.stringify(figures) }
         function exportDialogue(figure, format, path) { return call("exportDialogue", [figure, format, path]) }
         function reportFile(report) { return "file:///work/" + report + ".pdf" }
+        // What the video's range reads (LH-84): the plan's length, the selected shot and the
+        // shot list (services `ShotRow`).
+        property real duration: 20
+        property string selectedShot: ""
+        property string shotsJson: JSON.stringify([{ id: "s1", number: "12.1", from_s: 0, to_s: 6 },
+                                                   { id: "s3", number: "12.3", from_s: 6, to_s: 9.5 }])
+        function exportVideo(fps, size, range, shot, fromS, toS, path) {
+            return call("exportVideo", [fps, size, range, shot, fromS, toS, path])
+        }
     }
 
     TestTexts { id: de; language: "de" }
@@ -41,6 +50,9 @@ TestCase {
             papers: [{ id: "a4", label: "A4" }, { id: "a3", label: "A3" }, { id: "letter", label: "Letter" }]
             orientations: ["portrait", "landscape"]
             reportFormats: ["pdf", "csv", "ods", "xlsx"]
+            videoRates: [24, 25, 30, 50, 60]
+            videoSizes: [{ id: "720p", label: "1280 × 720" }, { id: "1080p", label: "1920 × 1080" },
+                         { id: "2160p", label: "3840 × 2160" }]
             formats: [
                 { id: "pdf", paper: true, extension: "pdf" },
                 { id: "png", paper: true, extension: "png" },
@@ -51,13 +63,15 @@ TestCase {
                 { id: "frames", paper: true, extension: null },
                 { id: "view3d", paper: false, extension: "png" },
                 { id: "camera", paper: false, extension: "png" },
-                { id: "mp4", paper: false, extension: "mp4" }
+                { id: "mp4", paper: false, extension: "mp4", video: true }
             ]
         }
     }
 
     function init() {
         fake.calls = []
+        fake.selectedShot = ""
+        fake.duration = 20
         fake.figures = [{ id: "anna", name: "ANNA", replies: 3 }, { id: "bob", name: "BOB", replies: 2 }]
     }
 
@@ -104,7 +118,8 @@ TestCase {
         compare(fake.calls, [])
     }
 
-    // What prints on a sheet asks for it; the lists and the views of the plan do not.
+    // What prints on a sheet asks for it, the video for its own choices; the lists and the
+    // views of the plan ask for the file only.
     function test_only_the_formats_that_print_on_paper_ask_for_it() {
         const asks = { pdf: true, png: true, svg: true, frames: true,
                        csv: false, ods: false, xlsx: false, view3d: false, camera: false, mp4: false }
@@ -116,8 +131,9 @@ TestCase {
 
             dialog.request(kind)
 
-            compare(dialog.opened || dialog.visible, asks[kind], kind)
-            compare(files.visible || folders.visible, !asks[kind], kind)
+            compare(findChild(dialog.contentItem, "paper").visible, asks[kind], kind)
+            compare(dialog.opened || dialog.visible, asks[kind] || kind === "mp4", kind)
+            compare(files.visible || folders.visible, !asks[kind] && kind !== "mp4", kind)
             files.close()
             folders.close()
             dialog.close()
@@ -310,5 +326,112 @@ TestCase {
         compare(dialog.size, "a4")
         compare(paper.currentIndex, 0)
         compare(orientation.currentIndex, 1)
+    }
+
+    // LH-84: the video asks for rate, size and range, not for paper; the defaults are the
+    // video as it was (25 fps, Full HD, the whole plan).
+    function test_the_video_asks_for_rate_size_and_range() {
+        const dialog = make()
+
+        dialog.request("mp4")
+        tryCompare(dialog, "opened", true)
+
+        compare(dialog.title, "Video ausgeben")
+        verify(!findChild(dialog.contentItem, "paper").visible)
+        verify(!findChild(dialog.contentItem, "orientation").visible)
+        compare(findChild(dialog.contentItem, "fps").model, ["24", "25", "30", "50", "60"])
+        compare(findChild(dialog.contentItem, "fps").currentIndex, 1)
+        compare(findChild(dialog.contentItem, "videoSize").currentIndex, 1)
+        compare(findChild(dialog.contentItem, "range").model, ["Ganzer Plan", "Gewählter Shot", "Von–bis"])
+        compare(findChild(dialog.contentItem, "range").currentIndex, 0)
+        verify(dialog.acceptEnabled)
+        compare(fake.calls, [])
+
+        dialog.save("file:///work/Plan.mp4")
+
+        compare(fake.calls, [["exportVideo", 25, "1080p", "whole", "", 0, 20, "file:///work/Plan.mp4"]])
+    }
+
+    function test_the_chosen_rate_size_and_span_go_to_the_controller() {
+        const dialog = make()
+        dialog.request("mp4")
+        tryCompare(dialog, "opened", true)
+
+        findChild(dialog.contentItem, "fps").select(4)
+        findChild(dialog.contentItem, "videoSize").select(0)
+        findChild(dialog.contentItem, "range").select(2)
+        const from = findChild(dialog.contentItem, "fromField")
+        const to = findChild(dialog.contentItem, "toField")
+        verify(from.visible && to.visible)
+        compare(to.displayText, "20")
+        from.value = 25
+        from.valueModified()
+        to.value = 80
+        to.valueModified()
+        compare(from.displayText, "2,5")
+        dialog.save("file:///work/Plan.mp4")
+
+        compare(fake.calls, [["exportVideo", 60, "720p", "span", "", 2.5, 8, "file:///work/Plan.mp4"]])
+    }
+
+    // A stretch that ends before it starts cannot go on.
+    function test_an_empty_span_cannot_go_on() {
+        const dialog = make()
+        dialog.request("mp4")
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "range").select(2)
+        const from = findChild(dialog.contentItem, "fromField")
+
+        from.value = 200
+        from.valueModified()
+
+        verify(!dialog.rangeReady)
+        verify(!dialog.acceptEnabled)
+        verify(from.invalid)
+    }
+
+    // Without a selected shot the shot cannot be chosen, and its hint says why; with one, the
+    // dialog names it and its times, and sends its id.
+    function test_the_selected_shot_gives_the_range() {
+        const dialog = make()
+        dialog.request("mp4")
+        tryCompare(dialog, "opened", true)
+        const range = findChild(dialog.contentItem, "range")
+        compare(range.disabledIndexes, [1])
+        compare(range.tooltips[1], de.t("export.range.noShot"))
+        dialog.close()
+        tryCompare(dialog, "opened", false)
+
+        fake.selectedShot = "s3"
+        dialog.request("mp4")
+        tryCompare(dialog, "opened", true)
+        compare(range.disabledIndexes, [])
+        range.select(1)
+        const times = findChild(dialog.contentItem, "shotTimes")
+        verify(times.visible)
+        compare(times.text, "Shot 12.3: 6–9,5 s")
+        dialog.save("file:///work/Shot.mp4")
+
+        compare(fake.calls, [["exportVideo", 25, "1080p", "shot", "s3", 0, 20, "file:///work/Shot.mp4"]])
+    }
+
+    // The choices stay for the session; a shot no longer selected falls back to the whole plan.
+    function test_the_choices_stay_and_a_gone_shot_falls_back() {
+        const dialog = make()
+        fake.selectedShot = "s1"
+        dialog.request("mp4")
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "fps").select(0)
+        findChild(dialog.contentItem, "range").select(1)
+        dialog.close()
+        tryCompare(dialog, "opened", false)
+
+        fake.selectedShot = ""
+        dialog.request("mp4")
+        tryCompare(dialog, "opened", true)
+
+        compare(dialog.fps, 24)
+        compare(dialog.range, "whole")
+        compare(findChild(dialog.contentItem, "range").currentIndex, 0)
     }
 }

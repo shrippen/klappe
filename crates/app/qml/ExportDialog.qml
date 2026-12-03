@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import Kante
@@ -15,6 +16,10 @@ import Kante
 // format:  requestReport("szenen") → file dialog → controller.exportReport("szenen", "csv", file)
 // The dialogue of one character (DB-52) asks for the character first:
 //   requestReport("dialog") → character → file dialog → controller.exportDialogue(id, "csv", file)
+// The video (LH-84) asks for frame rate, size and time range first; the choices stay for the
+// session:
+//   request("mp4") → 24 … 60 fps, 1280 × 720 …, whole plan | selected shot | from–to
+//                  → file dialog → controller.exportVideo(25, "1080p", "span", shot, 2, 8, file)
 FormDialog {
     id: dialog
 
@@ -48,9 +53,36 @@ FormDialog {
     property var figures: []
     property string figure: ""
     readonly property bool asksFigure: report === "dialog"
+    /// The frame rates a video offers, in frames per second, and its sizes, `{ id, label }`
+    /// each; from the project view.
+    property var videoRates: []
+    property var videoSizes: []
+    /// What is chosen for the video: frames per second, a size id, the range (`whole`, `shot`,
+    /// `span`) and, for `span`, its first and last second.
+    property int fps: 25
+    property string videoSize: "1080p"
+    property string range: "whole"
+    property real fromS: 0
+    property real toS: 0
+    readonly property bool asksVideo: report === "" && format !== undefined && format.video === true
+    readonly property bool asksPaper: !asksFigure && !asksVideo
+    /// The length of the plan, the end of a `span`.
+    readonly property real durationS: controller.duration || 0
+    /// The selected shot as the shot list has it (`{ id, number, from_s, to_s }`); null for none.
+    readonly property var shot: {
+        const id = controller.selectedShot || ""
+        if (id === "" || !controller.shotsJson) {
+            return null
+        }
+        return JSON.parse(controller.shotsJson).find(s => s.id === id) || null
+    }
+    readonly property var ranges: ["whole", "shot", "span"]
+    /// A video has a stretch to show: a shot to take it from, or from before to.
+    readonly property bool rangeReady: range === "whole" || (range === "shot" ? shot !== null : toS > fromS)
 
-    title: asksFigure ? texts.t("report.pickFigure") : texts.t("export.paperTitle")
+    title: asksFigure ? texts.t("report.pickFigure") : (asksVideo ? texts.t("export.videoTitle") : texts.t("export.paperTitle"))
     acceptText: texts.t("export.next")
+    acceptEnabled: !asksVideo || rangeReady
 
     function requestReport(name) {
         dialog.report = name
@@ -70,6 +102,10 @@ FormDialog {
     function request(kind) {
         dialog.report = ""
         dialog.kind = kind
+        if (asksVideo) {
+            requestVideo()
+            return
+        }
         if (!format || !format.paper) {
             pick()
             return
@@ -77,6 +113,19 @@ FormDialog {
         if (projectSize !== "" && projectOrientation !== "") {
             size = projectSize
             orientation = projectOrientation
+        }
+        open()
+    }
+
+    // The choices of the last video stay; a shot no longer selected falls back to the whole
+    // plan, and a stretch that no longer fits the plan to all of it.
+    function requestVideo() {
+        if (range === "shot" && shot === null) {
+            range = "whole"
+        }
+        if (toS <= fromS || toS > durationS) {
+            fromS = 0
+            toS = durationS
         }
         open()
     }
@@ -131,7 +180,21 @@ FormDialog {
         if (report !== "") {
             return controller.exportReport(report, reportFormat(url, files.selectedNameFilter.index), url)
         }
+        if (asksVideo) {
+            return controller.exportVideo(fps, videoSize, range, shot ? shot.id : "", fromS, toS, url)
+        }
         return controller.exportTo(kind, order, paper, url)
+    }
+
+    // Tenths of a second, as the fields of the stretch count; typed with the language's comma.
+    function tenths(seconds) {
+        return Math.round(seconds * 10)
+    }
+    function tenthsText(value) {
+        return texts.num(value / 10, 1)
+    }
+    function tenthsFrom(text) {
+        return tenths(Number(text.replace(texts.t("unit.decimal"), ".")) || 0)
     }
 
     submit: function () {
@@ -156,10 +219,10 @@ FormDialog {
         value: dialog.figures.findIndex(f => f.id === dialog.figure)
     }
 
-    KanteSectionLabel { visible: !dialog.asksFigure; text: dialog.texts.t("export.paper") }
+    KanteSectionLabel { visible: dialog.asksPaper; text: dialog.texts.t("export.paper") }
     KanteSegmented {
         objectName: "paper"
-        visible: !dialog.asksFigure
+        visible: dialog.asksPaper
         model: dialog.papers.map(p => p.label)
         currentIndex: dialog.papers.findIndex(p => p.id === dialog.size)
         onActivated: index => {
@@ -169,16 +232,110 @@ FormDialog {
             currentIndex = Qt.binding(() => dialog.papers.findIndex(p => p.id === dialog.size))
         }
     }
-    KanteSectionLabel { visible: !dialog.asksFigure; text: dialog.texts.t("export.orientation") }
+    KanteSectionLabel { visible: dialog.asksPaper; text: dialog.texts.t("export.orientation") }
     KanteSegmented {
         objectName: "orientation"
-        visible: !dialog.asksFigure
+        visible: dialog.asksPaper
         model: dialog.orientations.map(o => dialog.texts.t("export." + o))
         currentIndex: dialog.orientations.indexOf(dialog.orientation)
         onActivated: index => {
             dialog.orientation = dialog.orientations[index]
             // As with the paper: keeps the index following the chosen orientation.
             currentIndex = Qt.binding(() => dialog.orientations.indexOf(dialog.orientation))
+        }
+    }
+
+    // LH-84: frame rate, size and the stretch of the plan the video shows.
+    KanteSectionLabel { visible: dialog.asksVideo; text: dialog.texts.t("export.fps") }
+    KanteSegmented {
+        objectName: "fps"
+        visible: dialog.asksVideo
+        model: dialog.videoRates.map(r => String(r))
+        currentIndex: dialog.videoRates.indexOf(dialog.fps)
+        Accessible.name: dialog.texts.t("export.fps")
+        onActivated: index => {
+            dialog.fps = dialog.videoRates[index]
+            // As with the paper: keeps the index following the chosen rate.
+            currentIndex = Qt.binding(() => dialog.videoRates.indexOf(dialog.fps))
+        }
+    }
+    KanteSectionLabel { visible: dialog.asksVideo; text: dialog.texts.t("export.videoSize") }
+    KanteSegmented {
+        objectName: "videoSize"
+        visible: dialog.asksVideo
+        model: dialog.videoSizes.map(s => s.label)
+        currentIndex: dialog.videoSizes.findIndex(s => s.id === dialog.videoSize)
+        Accessible.name: dialog.texts.t("export.videoSize")
+        onActivated: index => {
+            dialog.videoSize = dialog.videoSizes[index].id
+            currentIndex = Qt.binding(() => dialog.videoSizes.findIndex(s => s.id === dialog.videoSize))
+        }
+    }
+    KanteSectionLabel { visible: dialog.asksVideo; text: dialog.texts.t("export.range") }
+    KanteSegmented {
+        objectName: "range"
+        visible: dialog.asksVideo
+        model: dialog.ranges.map(r => dialog.texts.t("export.range." + r))
+        // Without a selected shot it cannot be chosen; its hint says why.
+        disabledIndexes: dialog.shot === null ? [1] : []
+        tooltips: ["", dialog.shot === null ? dialog.texts.t("export.range.noShot") : "", ""]
+        currentIndex: dialog.ranges.indexOf(dialog.range)
+        Accessible.name: dialog.texts.t("export.range")
+        onActivated: index => {
+            dialog.range = dialog.ranges[index]
+            currentIndex = Qt.binding(() => dialog.ranges.indexOf(dialog.range))
+        }
+    }
+    QQC2.Label {
+        objectName: "shotTimes"
+        Layout.fillWidth: true
+        visible: dialog.asksVideo && dialog.range === "shot" && dialog.shot !== null
+        wrapMode: Text.WordWrap
+        color: KanteStyle.mutedTextColor
+        text: dialog.shot === null ? "" : dialog.texts.t("export.range.shotTimes", {
+            number: dialog.shot.number,
+            from: dialog.texts.num(dialog.shot.from_s, 1),
+            to: dialog.texts.num(dialog.shot.to_s, 1)
+        })
+    }
+    GridLayout {
+        visible: dialog.asksVideo && dialog.range === "span"
+        Layout.fillWidth: true
+        columns: 2
+
+        KanteSectionLabel { text: dialog.texts.t("field.from") }
+        KanteSectionLabel { text: dialog.texts.t("field.to") }
+        KanteSpinBox {
+            objectName: "fromField"
+            Layout.fillWidth: true
+            editable: true
+            from: 0
+            to: dialog.tenths(dialog.durationS)
+            value: dialog.tenths(dialog.fromS)
+            invalid: !dialog.rangeReady
+            textFromValue: (value, locale) => dialog.tenthsText(value)
+            valueFromText: (text, locale) => dialog.tenthsFrom(text)
+            Accessible.name: dialog.texts.t("field.from")
+            onValueModified: {
+                dialog.fromS = value / 10
+                value = Qt.binding(() => dialog.tenths(dialog.fromS))
+            }
+        }
+        KanteSpinBox {
+            objectName: "toField"
+            Layout.fillWidth: true
+            editable: true
+            from: 0
+            to: dialog.tenths(dialog.durationS)
+            value: dialog.tenths(dialog.toS)
+            invalid: !dialog.rangeReady
+            textFromValue: (value, locale) => dialog.tenthsText(value)
+            valueFromText: (text, locale) => dialog.tenthsFrom(text)
+            Accessible.name: dialog.texts.t("field.to")
+            onValueModified: {
+                dialog.toS = value / 10
+                value = Qt.binding(() => dialog.tenths(dialog.toS))
+            }
         }
     }
 

@@ -76,6 +76,7 @@ pub struct ControllerRust {
     pub(super) armed: QString,
     pub(super) status: QString,
     pub(super) status_path: QString,
+    pub(super) video_running: bool,
     pub(super) example_aside: QString,
     pub(super) import_report: QString,
     pub(super) backup_state: QString,

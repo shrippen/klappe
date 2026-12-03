@@ -10,7 +10,8 @@ use klappe_services::Language;
 use klappe_services::{error_text, fdx_loss_text, FdxLoss};
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
-    SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Source, Texts, FFMPEG,
+    SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Source, Texts, VideoOptions,
+    VideoRange, VideoSize, FFMPEG,
 };
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -62,7 +63,7 @@ impl qobject::Controller {
             path = named;
         }
         if format == ExportFormat::Video {
-            return self.write_video(path, &options.texts);
+            return self.write_video(path, &options.texts, &VideoOptions::default());
         }
         let Some(s) = self.as_mut().session() else {
             return false;
@@ -80,12 +81,60 @@ impl qobject::Controller {
         ok
     }
 
-    /// Writes the playback as MP4 (LH-84) on a thread of its own, so the window stays alive
-    /// while ffmpeg works: here the job copies the project, there each frame is drawn when it
-    /// is written and encoded. The status
-    /// line shows the progress and, last, where the video went or what failed. `true` if it
-    /// started.
-    fn write_video(mut self: Pin<&mut Self>, path: std::path::PathBuf, texts: &Texts) -> bool {
+    pub(super) fn export_video(
+        mut self: Pin<&mut Self>,
+        fps: i32,
+        size: &QString,
+        range: &QString,
+        shot: &QString,
+        from_s: f64,
+        to_s: f64,
+        path: &QString,
+    ) -> bool {
+        let language = self.rust().language;
+        let (size, range) = (size.to_string(), range.to_string());
+        let (Some(size_chosen), Some(range_chosen)) = (
+            VideoSize::from_name(&size),
+            VideoRange::from_name(&range, &shot.to_string(), from_s, to_s),
+        ) else {
+            let message = language
+                .text("error.export")
+                .replace("{detail}", &format!("{size} {range}"));
+            self.as_mut().say(message);
+            return false;
+        };
+        let options = VideoOptions {
+            // A negative rate is no rate; 0 counts as 1.
+            fps: u32::try_from(fps).unwrap_or(0),
+            size: size_chosen,
+            range: range_chosen,
+        };
+
+        let path = fileurl::to_path(&path.to_string());
+        let extension = ExportFormat::Video.extension().unwrap_or_default();
+        let Some(path) = self.as_mut().named_file(path, extension) else {
+            return false;
+        };
+
+        self.write_video(path, &language.print_texts(), &options)
+    }
+
+    pub(super) fn cancel_video(self: Pin<&mut Self>) {
+        if VIDEO_RUNNING.load(Ordering::SeqCst) {
+            VIDEO_STOP.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Writes the playback as MP4 (LH-84) as `options` say, on a thread of its own, so the
+    /// window stays alive while ffmpeg works: here the job copies the project, there each
+    /// frame is drawn when it is written and encoded. The status line shows the progress and,
+    /// last, where the video went or what failed. `true` if it started.
+    fn write_video(
+        mut self: Pin<&mut Self>,
+        path: std::path::PathBuf,
+        texts: &Texts,
+        options: &VideoOptions,
+    ) -> bool {
         let language = self.rust().language;
         if VIDEO_RUNNING.swap(true, Ordering::SeqCst) {
             let message = language.text("menu.mp4Started");
@@ -94,7 +143,7 @@ impl qobject::Controller {
         }
 
         let job = match self.as_mut().session() {
-            Some(s) => s.video_job(FFMPEG, texts),
+            Some(s) => s.video_job(FFMPEG, texts, options),
             None => Err(klappe_services::ServiceError::Gone),
         };
         let job = match job {
@@ -109,6 +158,7 @@ impl qobject::Controller {
         VIDEO_STOP.store(false, Ordering::SeqCst);
         let started = language.text("menu.mp4Started");
         self.as_mut().say(started);
+        self.as_mut().set_video_running(true);
         let qt = self.qt_thread();
         std::thread::spawn(move || {
             let mut shown = 0;
@@ -136,7 +186,10 @@ impl qobject::Controller {
             };
 
             VIDEO_RUNNING.store(false, Ordering::SeqCst);
-            let _ = qt.queue(move |this| this.say_saved(message, saved.as_deref()));
+            let _ = qt.queue(move |mut this| {
+                this.as_mut().set_video_running(false);
+                this.say_saved(message, saved.as_deref());
+            });
         });
 
         true
