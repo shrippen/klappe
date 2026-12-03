@@ -24,9 +24,12 @@ pub enum ObjectChange {
     /// Sets width, depth and height of the object to those of its library entry (LH-116).
     /// Refused for a kind no library knows (a free form too).
     ResetSize,
-    /// Pins a note with this text beside the element (an object, a figure or a mark),
-    /// bound to it (LH-118): it follows when the element moves.
+    /// Pins a note with this text beside the element (an object, a figure, a mark, a camera
+    /// or a lamp), bound to it (LH-118): it follows when the element moves.
     Label(String),
+    /// Pins a note with this text beside the mark the camera `source` names stands at, or is
+    /// leaving, at the playhead, bound to that mark (LH-118).
+    LabelMark(String),
     /// Lets the note `source` names go from the element it is bound to (LH-118).
     Unbind,
 }
@@ -44,6 +47,7 @@ pub(super) fn edit(scope: &mut Scope<'_>, edit: &PlanEdit) -> Result<(), Service
             ObjectChange::Mirror => mirror(scope, source),
             ObjectChange::ResetSize => reset_size(scope, source),
             ObjectChange::Label(text) => bound::add_label(scope, source, text),
+            ObjectChange::LabelMark(text) => bound::add_mark_label(scope, source, text),
             ObjectChange::Unbind => bound::unbind(scope, source),
         },
         _ => Ok(()),

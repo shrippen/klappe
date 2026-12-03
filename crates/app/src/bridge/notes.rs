@@ -51,6 +51,16 @@ impl qobject::Controller {
         self.ask_note(NoteDraft::Label(source))
     }
 
+    pub(super) fn label_selected_mark(self: Pin<&mut Self>) -> bool {
+        let rust = self.rust();
+        let plan = rust.session.as_ref().and_then(|s| s.plan());
+        let Some(source) = object::mark_label_source(rust.selected.only(), plan) else {
+            return false;
+        };
+
+        self.ask_note(NoteDraft::MarkLabel(source))
+    }
+
     /// Whether the notes layer takes something new; when it is locked, the status line says so.
     fn notes_open(mut self: Pin<&mut Self>) -> bool {
         let language = self.rust().language;

@@ -238,6 +238,33 @@ fn notes_are_printed_with_their_text() {
     assert!(String::from_utf8_lossy(&bytes).contains("(Vorhang schlie\\337en) Tj"));
 }
 
+/// LH-118: the labels of a camera, its mark and a lamp are printed like notes, with their text.
+#[test]
+fn labels_of_cameras_and_lamps_are_printed() {
+    let mut p = plan();
+    let label = |id: &str, y_m: f64, text: &str, bound: &str| Note {
+        id: id.into(),
+        at: Point::new(9.0, y_m),
+        text: text.into(),
+        width_m: 2.4,
+        rotation_deg: 0.0,
+        bound: Some(bound.into()),
+    };
+    p.labels = vec![
+        label("t1", 10.0, "Totale", "camera:a"),
+        label("t2", 8.0, "Start", "camera-mark:a:0"),
+        label("t3", 3.0, "Spitze", "light:l1"),
+    ];
+    let list = render(&project(), &set(), &p, 0.0, &|_| None);
+
+    let out = svg(&list, &page(), Theme::Light).unwrap();
+
+    assert_eq!(lines_with(&out, "item note").len(), 3);
+    for text in ["Totale", "Start", "Spitze"] {
+        assert!(out.contains(&format!(">{text}<")), "{text}");
+    }
+}
+
 /// LH-23: a group is printed larger, with its dots and the head count in its label.
 #[test]
 fn a_group_is_printed_with_its_count() {

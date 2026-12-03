@@ -40,7 +40,7 @@ SetLight { light, change: {"Kind": k} | {"Preset": id} | {"Beam": deg} | {"Power
 AddObject { kind, at: Point }
 AddShape { points: [Point] }
 Resize { source, width_m, depth_m }
-SetObject { source, change: {"Kind": k} | "Mirror" | "ResetSize" | {"Label": text} | "Unbind" }
+SetObject { source, change: {"Kind": k} | "Mirror" | "ResetSize" | {"Label": text} | {"LabelMark": text} | "Unbind" }
 SetObjectHeight { source, height_m: number or null }
 SetWallHeight { source, height_m: number or null }
 SetObjectBase { source, base_m: number or null }
@@ -177,6 +177,7 @@ mod tests {
             json!("Mirror"),
             json!("ResetSize"),
             json!({ "Label": "text" }),
+            json!({ "LabelMark": "text" }),
             json!("Unbind"),
         ];
         let paces = [json!("Walk"), json!("Run"), json!({ "Speed": 2.0 })];
@@ -231,6 +232,7 @@ mod tests {
             "Mirror",
             "ResetSize",
             "Label",
+            "LabelMark",
             "Unbind",
             "Walk",
             "Run",

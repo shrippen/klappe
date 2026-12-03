@@ -588,6 +588,9 @@ pub enum NoteDraft {
     Edit(String),
     /// A new note bound to an element (LH-118).
     Label(Source),
+    /// A new note bound to the mark the camera stands at, or is leaving, at the playhead
+    /// (LH-118).
+    MarkLabel(Source),
 }
 
 impl NoteDraft {
@@ -640,6 +643,10 @@ pub fn note_edit(draft: &NoteDraft, text: &str) -> Option<PlanEdit> {
         NoteDraft::Label(source) => Some(PlanEdit::SetObject {
             source: source.clone(),
             change: ObjectChange::Label(text.to_owned()),
+        }),
+        NoteDraft::MarkLabel(source) => Some(PlanEdit::SetObject {
+            source: source.clone(),
+            change: ObjectChange::LabelMark(text.to_owned()),
         }),
     }
 }

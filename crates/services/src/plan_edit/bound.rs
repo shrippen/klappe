@@ -1,4 +1,5 @@
-//! Notes bound to an element (LH-118): a label of an object, a figure or a mark. A bound note
+//! Notes bound to an element (LH-118): a label of an object, a figure, a mark, a camera, a
+//! camera's mark or a lamp. A bound note
 //! keeps its own place (`at`) and moves by what its element moved in an edit, so the pair
 //! stays as it was set. Edits the note itself takes part in (a group moved together, the note
 //! dragged) leave it where they put it; an element that is gone lets the note go.
@@ -7,28 +8,31 @@
 //!  object   ─► note in the set's notes      bound = "object:<id>"
 //!  figure   ─► label in the plan's labels   bound = "figure:<character>"
 //!  mark     ─► label in the plan's labels   bound = "mark:<character>:<index>"
+//!  camera   ─► label in the plan's labels   bound = "camera:<id>"
+//!  its mark ─► label in the plan's labels   bound = "camera-mark:<id>:<index>"
+//!  lamp     ─► label in the plan's labels   bound = "light:<id>"
 //!
 //!  edit:   held ──► the edit ──► follow
 //!          note a, element e      e moved by (dx, dy)  ─►  note.at += (dx, dy)
 //! ```
 //!
-//! An object belongs to the location, like the set's notes. A figure and a mark belong to a
-//! plan, so their labels live in it and go with it (a copy of the plan, a deleted plan or
+//! An object belongs to the location, like the set's notes. A figure, a camera, a lamp and
+//! their marks belong to a plan, so their labels live in it and go with it (a copy of the plan, a deleted plan or
 //! scene): no key names a plan or a scene.
 
 use klappe_model::{Binding, FloorPlan, Note, Point, Project, SetPlan, NOTE_WIDTH_M};
-use klappe_stellprobe::{figure_at, set_at, Source};
+use klappe_stellprobe::{camera_at, figure_at, set_at, Source};
 
 use super::add::{free_id, note_text};
-use super::Scope;
+use super::{current_index, Scope};
 use crate::error::ServiceError;
 use crate::field::Field;
 
 /// Gap between an element and the label set beside it, right and up.
 const LABEL_GAP_M: f64 = 0.3;
 
-/// Where an element is, and for a mark how many marks its figure has (its index means
-/// something else once one went).
+/// Where an element is, and for a mark how many marks its figure or camera has (its index
+/// means something else once one went).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Anchor {
     at: Point,
@@ -53,10 +57,13 @@ fn binding_of(source: &Source) -> Option<Binding> {
             character: character.clone(),
             index: *index,
         }),
+        Source::Camera(id) => Some(Binding::Camera(id.clone())),
+        Source::Light(id) => Some(Binding::Light(id.clone())),
         _ => None,
     }
 }
 
+/// Where the element `key` names is at `time_s`; `None` when it is gone.
 fn anchor(set: &SetPlan, plan: &FloorPlan, time_s: f64, key: &str) -> Option<Anchor> {
     match Binding::parse(key)? {
         Binding::Object(id) => {
@@ -83,6 +90,29 @@ fn anchor(set: &SetPlan, plan: &FloorPlan, time_s: f64, key: &str) -> Option<Anc
                 marks: track.marks.len(),
             })
         }
+        binding => gear_anchor(plan, time_s, binding),
+    }
+}
+
+/// Where a camera, a camera's mark or a lamp of `plan` is; `None` for anything else.
+fn gear_anchor(plan: &FloorPlan, time_s: f64, binding: Binding) -> Option<Anchor> {
+    match binding {
+        Binding::Camera(id) => Some(Anchor {
+            at: camera_at(plan.camera(&id)?, time_s)?.at,
+            marks: 0,
+        }),
+        Binding::CameraMark { camera, index } => {
+            let camera = plan.camera(&camera)?;
+            Some(Anchor {
+                at: camera.marks.get(index)?.at,
+                marks: camera.marks.len(),
+            })
+        }
+        Binding::Light(id) => Some(Anchor {
+            at: plan.lights.iter().find(|l| l.id == id)?.at,
+            marks: 0,
+        }),
+        _ => None,
     }
 }
 
@@ -237,15 +267,48 @@ fn bad_source() -> ServiceError {
 }
 
 /// A note with `text` beside the element `source`, bound to it: right of and above an
-/// object's box, off a figure's or mark's place. An object's goes to the set's notes, a
-/// figure's or mark's to the plan's labels.
+/// object's box, off the place of anything else. An object's goes to the set's notes, any
+/// other element's to the plan's labels.
 pub(super) fn add_label(
     scope: &mut Scope<'_>,
     source: &Source,
     text: &str,
 ) -> Result<(), ServiceError> {
+    let key = binding_of(source).ok_or_else(bad_source)?;
+
+    pin(scope, source, key, text)
+}
+
+/// A note with `text` beside the mark the camera `source` stands at, or is leaving, at the
+/// playhead, bound to that mark.
+pub(super) fn add_mark_label(
+    scope: &mut Scope<'_>,
+    source: &Source,
+    text: &str,
+) -> Result<(), ServiceError> {
+    let Source::Camera(id) = source else {
+        return Err(bad_source());
+    };
+    let camera = scope.plan.camera(id).ok_or(ServiceError::Gone)?;
+    let index = current_index(camera.marks.iter().map(|m| m.at_s), scope.time_s)
+        .ok_or(ServiceError::Gone)?;
+    let key = Binding::CameraMark {
+        camera: id.clone(),
+        index,
+    };
+
+    pin(scope, source, key, text)
+}
+
+/// Pins a note with `text` bound to `binding` beside its element, which `source` names.
+fn pin(
+    scope: &mut Scope<'_>,
+    source: &Source,
+    binding: Binding,
+    text: &str,
+) -> Result<(), ServiceError> {
     let text = note_text(text)?;
-    let key = binding_of(source).ok_or_else(bad_source)?.key();
+    let key = binding.key();
     let set = scope
         .set
         .as_deref_mut()
@@ -273,12 +336,12 @@ pub(super) fn add_label(
         bound: Some(key),
     };
 
-    match source {
-        Source::Object(_) => {
+    match binding.is_plan() {
+        false => {
             let id = free_id("n", set.notes.iter().map(|n| n.id.as_str()));
             set.notes.push(note(id));
         }
-        _ => {
+        true => {
             let id = free_id("t", scope.plan.labels.iter().map(|n| n.id.as_str()));
             scope.plan.labels.push(note(id));
         }

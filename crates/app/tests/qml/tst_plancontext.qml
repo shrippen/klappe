@@ -65,6 +65,7 @@ TestCase {
         }
         function changeSelected(what, arg) { calls.push(["change", what, arg]); return true }
         function labelSelected() { calls.push(["label"]); return true }
+        function labelSelectedMark() { calls.push(["labelMark"]); return true }
         function versionShot(id) { calls.push(["version", id]); return true }
         function editShot(id, field, value) { calls.push(["edit", id, field, value]); return true }
         function setShotImage(id, path) { calls.push(["image", id, path]); return true }
@@ -553,6 +554,24 @@ TestCase {
         compare(findChild(area, "ctxResetSize").shownShortcut, "Umschalt+G")
         compare(findChild(area, "ctxLabel").shownShortcut, "Umschalt+L")
         compare(findChild(area, "ctxUnbind").shownShortcut, "Umschalt+U")
+    }
+
+    // LH-118: on a camera the menu offers its label, and with a way one on the mark it stands at.
+    function test_a_camera_offers_its_labels() {
+        const area = made()
+        fake.extra = ({ label: true })
+        open(area, "camera:a")
+        verify(findChild(area, "ctxLabel").visible)
+        verify(!findChild(area, "ctxLabelMark").visible)
+
+        fake.extra = ({ label: true, labelMark: true })
+        open(area, "camera:a")
+        verify(findChild(area, "ctxLabelMark").visible)
+        compare(findChild(area, "ctxLabelMark").text, "Mark beschriften")
+
+        findChild(area, "ctxLabel").triggered()
+        findChild(area, "ctxLabelMark").triggered()
+        compare(fake.calls.filter(c => c[0].startsWith("label")), [["label"], ["labelMark"]])
     }
 
     function test_the_kind_submenu_lists_the_library() {

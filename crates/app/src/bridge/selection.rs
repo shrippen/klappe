@@ -94,6 +94,10 @@ fn object_json(s: &Session, only: Option<&Source>) -> serde_json::Map<String, se
     info.insert("unbind".into(), json!(changes("unbind")));
     info.insert("label".into(), json!(object::label_source(only).is_some()));
     info.insert(
+        "labelMark".into(),
+        json!(object::mark_label_source(only, s.plan()).is_some()),
+    );
+    info.insert(
         "kind".into(),
         json!(matches!(only, Some(Source::Object(_)))),
     );
@@ -327,6 +331,18 @@ mod tests {
         let figure = info(&[Source::Figure("elisabeth".into())]);
         assert_eq!(figure["label"], true);
         assert_eq!(figure["mirror"], false);
+        assert_eq!(figure["labelMark"], false);
+
+        // A camera and a lamp take a label; a camera with a way also one on its mark.
+        let way = info(&[Source::Camera("a".into())]);
+        assert_eq!(way["label"], true);
+        assert_eq!(way["labelMark"], true);
+        let still = info(&[Source::Camera("b".into())]);
+        assert_eq!(still["label"], true);
+        assert_eq!(still["labelMark"], false);
+        let lamp = info(&[Source::Light("led-1".into())]);
+        assert_eq!(lamp["label"], true);
+        assert_eq!(lamp["labelMark"], false);
     }
 
     /// LH-74, LH-76, LH-110: a camera offers the commands of the selected shot, if it is its own.

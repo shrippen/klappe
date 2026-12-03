@@ -148,6 +148,12 @@ QQC2.Menu {
         onTriggered: menu.controller.labelSelected()
     }
     KanteMenuItem {
+        objectName: "ctxLabelMark"
+        visible: menu.info.labelMark === true
+        text: menu.texts.t("camera.labelMark")
+        onTriggered: menu.controller.labelSelectedMark()
+    }
+    KanteMenuItem {
         objectName: "ctxUnbind"
         visible: menu.info.unbind === true
         text: menu.texts.t("note.unbind")

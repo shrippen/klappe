@@ -227,7 +227,7 @@ Eigene Entwürfe, angeregt durch die Beobachtung von Shot Designer (Anhang A); d
 | LH-115 | Objekt spiegeln (links und rechts). | S |
 | LH-116 | Maße eines Objekts auf die Bibliothek zurücksetzen. | S |
 | LH-117 | Bibliothek um Crew-Plätze (Tonangel, Monitorplatz, Regie), Fahrzeuge (Bus, LKW, Motorrad), Tier (Hund) und kleine Requisiten (Telefon, Laptop) erweitern. | S |
-| LH-118 | Beschriftung an Objekt, Figur oder Mark gebunden; sie folgt beim Verschieben. | S |
+| LH-118 | Beschriftung an Objekt, Figur, Mark, Kamera, Mark einer Kamera oder Lampe gebunden; sie folgt beim Verschieben. Kamera, ihr Mark und Lampe wie die Figur: eine Beschriftung im Plan (Ebene Notizen), die der Kamera tut es am Abspielkopf; der eigene Name des Elements („A“, Name der Lampe) bleibt (Kamera und Lampe vom Eigentümer ergänzt, 03.12.2026). | S |
 | LH-119 | Gespeicherte Ansichten: benannte Auswahl sichtbarer Kameras, Figuren und Ebenen; Grundlage der Ausgabe je Shot oder Kamera (LH-87). | S |
 | LH-120 | Skizzenstift: Freihand über dem Plan auf eigener Ebene, ein Befehl löscht alle Skizzen. | S |
 | LH-122 | Ein Werkzeug zum Setzen zeigt in der Hinweiszeile (LH-101), dass es für weitere Elemente aktiv bleibt. | S |
