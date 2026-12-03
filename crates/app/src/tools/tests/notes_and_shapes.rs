@@ -31,6 +31,32 @@ fn the_picked_file_is_placed_where_the_click_was() {
 }
 
 #[test]
+fn dropped_files_are_placed_in_one_edit_from_the_drop_point() {
+    assert_eq!(
+        images_edit(r#"["file:///a/eins.png", "/a/zwei.jpg"]"#, p(2.0, 3.0)),
+        Some(PlanEdit::AddImages {
+            sources: vec!["/a/eins.png".into(), "/a/zwei.jpg".into()],
+            at: p(2.0, 3.0),
+        })
+    );
+    assert_eq!(images_edit("[]", p(2.0, 3.0)), None);
+    assert_eq!(images_edit("kein JSON", p(2.0, 3.0)), None);
+}
+
+#[test]
+fn the_status_names_how_many_dropped_files_were_left_out() {
+    assert_eq!(skipped_text(Language::German, 0), None);
+    assert_eq!(
+        skipped_text(Language::German, 2).as_deref(),
+        Some("2 Datei(en) übersprungen: nur PNG und JPEG")
+    );
+    assert_eq!(
+        skipped_text(Language::English, 1).as_deref(),
+        Some("1 file(s) skipped: only PNG and JPEG")
+    );
+}
+
+#[test]
 fn a_click_on_a_note_edits_it_else_a_new_one_goes_there() {
     let at = p(2.0, 3.0);
     let note = Source::Note("n1".into());

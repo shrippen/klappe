@@ -109,6 +109,38 @@ impl qobject::Controller {
             .commit_edit(tools::image_edit(&file.to_string(), at))
     }
 
+    /// Places the image files of the JSON list `files_json` in a row from (`x`, `y`), snapped,
+    /// in one undo step; `skipped` files of the drop were no images, the status line says so.
+    pub(super) fn add_images(
+        mut self: Pin<&mut Self>,
+        files_json: &QString,
+        skipped: i32,
+        x: f64,
+        y: f64,
+    ) -> bool {
+        let language = self.rust().language;
+        let Some(at) = self
+            .rust()
+            .session
+            .as_ref()
+            .map(|s| s.snap(Point::new(x, y)))
+        else {
+            return false;
+        };
+        let Some(edit) = tools::images_edit(&files_json.to_string(), at) else {
+            return false;
+        };
+
+        if !self.as_mut().commit_edit(edit) {
+            return false;
+        }
+        // The edit cleared the status line; the note goes there.
+        if let Some(text) = tools::skipped_text(language, skipped) {
+            self.as_mut().say(text);
+        }
+        true
+    }
+
     /// Sets the opacity of the selected image to `percent`, as typed.
     pub(super) fn set_image_opacity(self: Pin<&mut Self>, percent: &QString) -> bool {
         let selected = self.rust().selected.only();

@@ -2,7 +2,7 @@
 //! turning and sizing as for any element.
 
 use klappe_model::{is_image_opacity, PlanImage, Point, IMAGE_WIDTH_M};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use klappe_stellprobe::Source;
 
@@ -17,34 +17,52 @@ pub(super) fn edit_image(
     edit: &PlanEdit,
 ) -> Result<(), ServiceError> {
     match edit {
-        PlanEdit::AddImage { source, at } => add_image(scope, dir, source, *at),
+        PlanEdit::AddImage { source, at } => {
+            add_images(scope, dir, std::slice::from_ref(source), *at)
+        }
+        PlanEdit::AddImages { sources, at } => add_images(scope, dir, sources, *at),
         PlanEdit::SetImageOpacity { source, opacity } => set_image_opacity(scope, source, *opacity),
         PlanEdit::ReplaceImage { source, with } => replace_image(scope, dir, source, with),
         _ => Ok(()),
     }
 }
 
-fn add_image(
+/// The gap between two images of one drop, which lie side by side in a row.
+const ROW_GAP_M: f64 = 0.5;
+
+/// Places the images of `sources` in a row to the right, the first centred on `at`.
+fn add_images(
     scope: &mut Scope<'_>,
     dir: &Path,
-    source: &Path,
+    sources: &[PathBuf],
     at: Point,
 ) -> Result<(), ServiceError> {
+    if sources.is_empty() {
+        return Err(ServiceError::BadValue {
+            field: Field::Source,
+            value: String::new(),
+        });
+    }
     let set = scope
         .set
         .as_deref_mut()
         .ok_or_else(|| ServiceError::NoLocation(scope.location.to_owned()))?;
-    let file = klappe_store::add_image(dir, source)?;
-    let id = free_id("i", set.images.iter().map(|i| i.id.as_str()));
 
-    set.images.push(PlanImage {
-        id,
-        file,
-        at,
-        width_m: IMAGE_WIDTH_M,
-        rotation_deg: 0.0,
-        opacity: 1.0,
-    });
+    let step_m = IMAGE_WIDTH_M + ROW_GAP_M;
+    for (n, source) in sources.iter().enumerate() {
+        let file = klappe_store::add_image(dir, source)?;
+        let id = free_id("i", set.images.iter().map(|i| i.id.as_str()));
+        let offset_m = step_m * n as f64;
+
+        set.images.push(PlanImage {
+            id,
+            file,
+            at: Point::new(at.x_m + offset_m, at.y_m),
+            width_m: IMAGE_WIDTH_M,
+            rotation_deg: 0.0,
+            opacity: 1.0,
+        });
+    }
 
     Ok(())
 }

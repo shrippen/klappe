@@ -3,8 +3,8 @@
 //! gesture hands over (agent.md); the session snaps them and does the work.
 
 use klappe_services::{
-    measure_angle_deg, read_number, Dash, DrawingShape, Field, FigureColor, Fill, Layer, Lock,
-    ObjectChange, OpeningKind, PlanEdit, Point, Range, ServiceError, Source, Unit,
+    measure_angle_deg, read_number, Dash, DrawingShape, Field, FigureColor, Fill, Language, Layer,
+    Lock, ObjectChange, OpeningKind, PlanEdit, Point, Range, ServiceError, Source, Unit,
     MIN_OBJECT_HEIGHT_M,
 };
 
@@ -620,6 +620,30 @@ pub fn image_edit(file: &str, at: Point) -> PlanEdit {
         source: crate::fileurl::to_path(file),
         at,
     }
+}
+
+/// The image files dropped on the plan, in a row from `at` (LH-18), in one edit. `files_json`
+/// is a JSON list of paths or `file://` URLs; `None` for anything else or an empty list.
+pub fn images_edit(files_json: &str, at: Point) -> Option<PlanEdit> {
+    let files: Vec<String> = serde_json::from_str(files_json).ok()?;
+    if files.is_empty() {
+        return None;
+    }
+
+    Some(PlanEdit::AddImages {
+        sources: files.iter().map(|f| crate::fileurl::to_path(f)).collect(),
+        at,
+    })
+}
+
+/// The status line after a drop that left out `skipped` files in no image format; `None`
+/// when it left out none.
+pub fn skipped_text(language: Language, skipped: i32) -> Option<String> {
+    (skipped > 0).then(|| {
+        language
+            .text("image.skipped")
+            .replace("{count}", &skipped.to_string())
+    })
 }
 
 /// The text typed for the draft as an edit; `None` without a draft or for a text of only

@@ -7,7 +7,8 @@ import "lib"
 // picked file's URL and the click's place (PlanArea.qml); here the same call runs on a copy of
 // the example (made by qml_tests.rs, which also checks the copied file): the image is on the plan,
 // its file lies in `bilder/`, and one undo takes the image off the plan. Then the card's two
-// edits (opacity, other file), each one undo step, and the lock of the notes layer.
+// edits (opacity, other file), each one undo step, a drop of several files (`addImages`), and
+// the lock of the notes layer.
 Item {
     id: root
 
@@ -118,13 +119,28 @@ Item {
                 return root.fail("undo of the opacity did more or less")
             }
 
+            // A drop of two image files and one other: both images in one undo step, and the
+            // status line names the file left out.
+            const keyed = key => JSON.parse(ctl.planJson).shapes.filter(s => s.key === key).length > 0
+            if (!ctl.addImages(JSON.stringify([first, second]), 1, 4, 8) || !keyed("image:i2") || !keyed("image:i3")) {
+                return root.fail("the dropped files were not both placed: " + ctl.status)
+            }
+            if (ctl.status.indexOf("1 ") !== 0) {
+                return root.fail("the status does not name the left-out file: " + ctl.status)
+            }
+            ctl.undo()
+            if (keyed("image:i2") || keyed("image:i3") || !keyed("image:i1")) {
+                return root.fail("undo of the drop did more or less")
+            }
+
             // A locked notes layer refuses both.
             ctl.setLock("notes", "locked")
             if (ctl.setImageOpacity("40") || ctl.replaceImage(second) || picture().opacity !== 1) {
                 return root.fail("the lock did not hold")
             }
-            // A file dropped on the plan goes through addImage as well.
-            if (ctl.addImage(first, 4, 4) || JSON.parse(ctl.planJson).shapes.filter(s => s.key === "image:i2").length) {
+            // So does a drop.
+            if (ctl.addImage(first, 4, 4) || ctl.addImages(JSON.stringify([first]), 0, 4, 4)
+                    || JSON.parse(ctl.planJson).shapes.filter(s => s.key === "image:i2").length) {
                 return root.fail("an image was placed on a locked layer")
             }
             Qt.exit(0)
