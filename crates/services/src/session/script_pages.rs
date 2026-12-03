@@ -12,7 +12,7 @@ use crate::script_pages::{
 use crate::session::Revisions;
 use crate::sides::sides;
 use klappe_export::SheetPage;
-use klappe_model::{ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
+use klappe_model::{Numbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
 
 /// Whether `paginate_if_changed` laid the screenplay out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,13 +135,30 @@ impl Session {
     /// break only stay international for a German project, the numbering is written to
     /// `projekt.toml` at once (`set_scene_numbering`), the rest goes the way of
     /// `set_script_setup`.
-    pub fn choose_script_setup(&mut self, mut setup: ScriptSetup) -> Result<(), ServiceError> {
-        if setup.language == Some(ScriptLanguage::En) {
-            setup.words = ScriptWords::Local;
-        }
+    pub fn choose_script_setup(&mut self, setup: ScriptSetup) -> Result<(), ServiceError> {
+        let setup = settled(setup);
 
         self.set_scene_numbering(setup.scene_numbering, setup.first_scene)?;
         self.set_script_setup(setup);
+
+        Ok(())
+    }
+
+    /// Takes the settings of the project form (`choose_script_setup` and the shot numbering,
+    /// LH-76) and writes only them into `projekt.toml` at once, leaving everything else as it
+    /// is on disk: the command line, which sets them without saving the book. The numbers in
+    /// the text change with the next save, as with `set_scene_numbering`.
+    pub fn keep_settings(
+        &mut self,
+        setup: ScriptSetup,
+        numbering: Numbering,
+    ) -> Result<(), ServiceError> {
+        let setup = settled(setup);
+        let before = self.before(PROJECT_FILE)?;
+        klappe_store::save_settings(&self.dir, setup, numbering)?;
+        self.project.script = setup;
+        self.project.numbering = numbering;
+        self.rebase(PROJECT_FILE, before)?;
 
         Ok(())
     }
@@ -258,4 +275,14 @@ impl Session {
 
         write_file(path, klappe_export::script_pdf(&sheet))
     }
+}
+
+/// `setup` as the project form keeps it: the words at a page break only stay international
+/// for a German project.
+fn settled(mut setup: ScriptSetup) -> ScriptSetup {
+    if setup.language == Some(ScriptLanguage::En) {
+        setup.words = ScriptWords::Local;
+    }
+
+    setup
 }

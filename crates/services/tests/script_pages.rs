@@ -237,6 +237,44 @@ fn keeping_contd_leaves_the_rest_of_the_setup_on_disk() {
     assert_eq!(again.project().script.language, Some(ScriptLanguage::En));
 }
 
+/// The command line: the settings reach `projekt.toml` at once, the book and its numbers
+/// stay as they are on disk, English words are never international.
+#[test]
+fn keeping_settings_writes_only_the_project_file() {
+    let book = "INT. SAAL - TAG #5#\n\nAlpha geht.\n";
+    let mut s = session("pages-keep-settings", book);
+    s.save(klappe_services::OnOutside::Ask).unwrap();
+    let dir = s.dir().to_path_buf();
+    let script = std::fs::read_to_string(dir.join("drehbuch.fountain")).unwrap();
+
+    s.keep_settings(
+        ScriptSetup {
+            language: Some(ScriptLanguage::En),
+            words: ScriptWords::International,
+            paper: ScriptPaper::Letter,
+            contd_after_action: true,
+            scene_numbering: SceneNumbering::Automatic,
+            first_scene: 3,
+        },
+        Numbering::Group,
+    )
+    .unwrap();
+
+    let again = Session::open(&dir).unwrap();
+    let on_disk = again.project().script;
+    assert_eq!(on_disk.language, Some(ScriptLanguage::En));
+    assert_eq!(on_disk.words, ScriptWords::Local);
+    assert_eq!(on_disk.paper, ScriptPaper::Letter);
+    assert!(on_disk.contd_after_action);
+    assert_eq!(on_disk.scene_numbering, SceneNumbering::Automatic);
+    assert_eq!(on_disk.first_scene, 3);
+    assert_eq!(again.project().numbering, Numbering::Group);
+    assert_eq!(s.project().script, on_disk);
+    assert!(!s.is_dirty());
+    let after = std::fs::read_to_string(dir.join("drehbuch.fountain")).unwrap();
+    assert_eq!(after, script);
+}
+
 /// D-15: the print view gets the pages of the PDF, laid out from the text now: a second scene
 /// typed after the first layout shows at once, with its number at both sides.
 #[test]

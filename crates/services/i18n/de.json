@@ -1625,6 +1625,7 @@
  "version.conflict": "Nichts gesperrt: Dateien des Projekts wurden außerhalb geändert. Erst die Frage dazu beantworten.",
  "cli.figureRenamed": "„{from}“ heißt jetzt „{to}“ (Figurenzeilen geändert: {count})",
  "cli.renameConflict": "Das Drehbuch oder das Register wurde außerhalb geändert; nichts umbenannt",
+ "cli.wordsGermanOnly": "Begriffe „international“ gibt es nur für ein deutsches Projekt",
  "layout.gripOpen": "Spalte einblenden",
  "layout.gripFold": "Spalte ausblenden",
  "plan.zoomValue": "{percent} %",

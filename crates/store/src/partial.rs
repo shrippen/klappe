@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use klappe_model::{Scene, SceneNumbering};
+use klappe_model::{Numbering, Scene, SceneNumbering, ScriptSetup};
 
 use crate::{check_ids, files, read_header, register, StoreError, PROJECT_FILE, SCRIPT_FILE};
 
@@ -29,6 +29,22 @@ pub fn save_scene_numbering(
     let mut header = read_header(dir)?;
     header.script.scene_numbering = numbering;
     header.script.first_scene = first;
+
+    let path = dir.join(PROJECT_FILE);
+    let bytes = files::encode_toml(&path, &header)?;
+    files::write_atomic(&path, &bytes)
+}
+
+/// Sets the screenplay's setup and the shot numbering in `projekt.toml` of `dir` and nothing
+/// else, as `save_contd` does.
+pub fn save_settings(
+    dir: &Path,
+    script: ScriptSetup,
+    numbering: Numbering,
+) -> Result<(), StoreError> {
+    let mut header = read_header(dir)?;
+    header.script = script;
+    header.numbering = numbering;
 
     let path = dir.join(PROJECT_FILE);
     let bytes = files::encode_toml(&path, &header)?;

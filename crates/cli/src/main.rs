@@ -19,10 +19,15 @@
 //! klappe-cli remove-version --project <folder> --id <version id> [--language de|en]
 //! klappe-cli versions --project <folder> [--language de|en]
 //! klappe-cli compare --project <folder> [--from <version id>] [--to <version id>] [--language de|en]
+//! klappe-cli settings --project <folder> [--script-language de|en] [--words local|international]
+//!                     [--script-paper a4|letter] [--contd-after-action on|off]
+//!                     [--scene-numbering automatic|locked] [--first-scene <n>]
+//!                     [--shot-numbering scene|camera|group] [--language de|en]
 //! ```
 
 mod open;
 mod script;
+mod settings;
 mod versions;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
@@ -195,6 +200,9 @@ enum Command {
     },
     #[command(flatten)]
     Versions(versions::VersionCommand),
+    /// The project's settings of the project form (DN-05, DB-31, DB-33, LH-76), one per line;
+    /// with options it sets them first, writing only `projekt.toml`.
+    Settings(settings::SettingsArgs),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -274,6 +282,7 @@ fn main() -> ExitCode {
             language,
         } => sides_pdf(&project, &figure, &out, language_of(language)),
         Command::Versions(command) => command.run(),
+        Command::Settings(args) => args.run(),
     }
 }
 
