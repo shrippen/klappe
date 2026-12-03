@@ -371,6 +371,28 @@ fn a_refused_edit_leaves_the_view_where_it_was() {
 }
 
 #[test]
+fn a_refused_call_keeps_the_playhead_and_the_chosen_shot() {
+    let (mut session, other) = with_second_plan();
+    let chosen = session.as_mut().and_then(|s| {
+        let shot = s.shots().into_iter().next()?.id;
+        s.select_shot(&shot).ok()?;
+        s.set_time(s.time_s() + 0.5);
+        Some((shot, s.time_s()))
+    });
+    let Some((shot, time)) = chosen else {
+        panic!("the example has a shot on plan A");
+    };
+
+    let args = json!({ "scene": SCENE, "plan": other, "shot": "nope" });
+    let (text, failed) = call_on(&mut session, "delete_shot", args);
+    assert!(failed, "{text}");
+
+    let s = session.as_ref().expect("the example opens");
+    assert_eq!(s.selected_shot(), Some(shot.as_str()));
+    assert!((s.time_s() - time).abs() < 1e-9, "{} != {time}", s.time_s());
+}
+
+#[test]
 fn a_refused_shot_call_leaves_the_view_where_it_was() {
     let (mut session, other) = with_second_plan();
     let view = on_view(&session);

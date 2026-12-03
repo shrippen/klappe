@@ -36,24 +36,59 @@ fn show(s: &mut Session, args: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// What the window had on view: scene, plan, chosen shot and playhead.
+struct View {
+    scene: String,
+    plan: String,
+    shot: Option<String>,
+    time_s: f64,
+}
+
+impl View {
+    fn of(s: &Session) -> Self {
+        let id = |id: Option<&String>| id.cloned().unwrap_or_default();
+
+        Self {
+            scene: id(s.scene().map(|x| &x.id)),
+            plan: id(s.plan().map(|x| &x.id)),
+            shot: s.selected_shot().map(str::to_owned),
+            time_s: s.time_s(),
+        }
+    }
+
+    fn is_on(&self, s: &Session) -> bool {
+        let on = |id: Option<&String>, want: &str| id.map(String::as_str) == Some(want);
+
+        on(s.scene().map(|x| &x.id), &self.scene) && on(s.plan().map(|x| &x.id), &self.plan)
+    }
+
+    /// Shows this view again. Scene, plan and shot were on view a moment ago, so this cannot
+    /// fail; the shot is chosen first because choosing it moves the playhead to its start.
+    fn restore(&self, s: &mut Session) {
+        let _ = s
+            .select_scene(&self.scene)
+            .and_then(|()| s.select_plan(&self.plan));
+        if let Some(shot) = &self.shot {
+            let _ = s.select_shot(shot);
+        }
+        s.set_time(self.time_s);
+    }
+}
+
 /// Shows the plan the arguments name and runs `change` on it. When the session refuses, the
-/// scene and plan that were on view are shown again: a refused call changes nothing.
+/// view is shown again as it was (scene, plan, chosen shot, playhead): a refused call changes
+/// nothing.
 fn on_plan<T>(
     s: &mut Session,
     args: &Value,
     change: impl FnOnce(&mut Session) -> Result<T, ServiceError>,
 ) -> Result<T, String> {
-    let ids = |s: &Session| {
-        let id = |id: Option<&String>| id.cloned().unwrap_or_default();
-        (id(s.scene().map(|x| &x.id)), id(s.plan().map(|x| &x.id)))
-    };
-    let (scene, plan) = ids(s);
+    let view = View::of(s);
 
     show(s, args)?;
     let result = change(s);
-    if result.is_err() && ids(s) != (scene.clone(), plan.clone()) {
-        // Both were on view a moment ago, so this cannot fail.
-        let _ = s.select_scene(&scene).and_then(|()| s.select_plan(&plan));
+    if result.is_err() && !view.is_on(s) {
+        view.restore(s);
     }
 
     result.map_err(refused)
