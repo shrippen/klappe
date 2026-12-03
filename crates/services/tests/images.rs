@@ -389,6 +389,10 @@ fn the_notes_layer_locks_and_hides_the_image() {
             source: PathBuf::from("x.png"),
             at: p(1.0, 1.0),
         },
+        PlanEdit::AddImages {
+            sources: vec![PathBuf::from("x.png")],
+            at: p(1.0, 1.0),
+        },
     ] {
         assert!(matches!(
             s.edit_plan(edit),
@@ -435,6 +439,78 @@ fn a_second_image_gets_the_next_id() {
 
     assert_eq!(images(&s)[1].id, "i2");
     assert_eq!(images(&s)[1].file, "bilder/zweite.png");
+}
+
+/// A small PNG beside the project for each of `names`.
+fn more_images(dir: &Path, names: &[&str]) -> Vec<PathBuf> {
+    names
+        .iter()
+        .map(|name| {
+            let path = dir.join("..").join(name);
+            std::fs::write(&path, png(400, 300)).unwrap();
+            path
+        })
+        .collect()
+}
+
+#[test]
+fn several_dropped_images_lie_in_a_row_and_undo_in_one_step() {
+    let (mut s, dir) = with_image("img-row");
+    let sources = more_images(&dir, &["eins.png", "zwei.jpg", "drei.png"]);
+
+    s.edit_plan(PlanEdit::AddImages {
+        sources,
+        at: p(4.0, 6.0),
+    })
+    .unwrap();
+
+    // Side by side to the right of the drop point: an image's width and a gap of 0.5 m.
+    let added: Vec<(String, String, Point)> = images(&s)[1..]
+        .iter()
+        .map(|i| (i.id.clone(), i.file.clone(), i.at))
+        .collect();
+    assert_eq!(
+        added,
+        vec![
+            ("i2".into(), "bilder/eins.png".into(), p(4.0, 6.0)),
+            ("i3".into(), "bilder/zwei.jpg".into(), p(6.5, 6.0)),
+            ("i4".into(), "bilder/drei.png".into(), p(9.0, 6.0)),
+        ]
+    );
+    assert!(images(&s)[1..].iter().all(|i| i.width_m == 2.0));
+
+    s.undo();
+    assert_eq!(images(&s).len(), 1);
+}
+
+#[test]
+fn one_bad_file_refuses_the_whole_drop() {
+    let (mut s, dir) = with_image("img-row-bad");
+    let mut sources = more_images(&dir, &["eins.png"]);
+    let text = dir.join("../notiz.png");
+    std::fs::write(&text, "kein Bild").unwrap();
+    sources.push(text);
+
+    assert!(s
+        .edit_plan(PlanEdit::AddImages {
+            sources,
+            at: p(4.0, 6.0),
+        })
+        .is_err());
+    assert_eq!(images(&s).len(), 1);
+}
+
+#[test]
+fn a_drop_without_files_is_refused() {
+    let (mut s, _) = with_image("img-row-none");
+
+    assert!(s
+        .edit_plan(PlanEdit::AddImages {
+            sources: Vec::new(),
+            at: p(4.0, 6.0),
+        })
+        .is_err());
+    assert_eq!(images(&s).len(), 1);
 }
 
 #[test]

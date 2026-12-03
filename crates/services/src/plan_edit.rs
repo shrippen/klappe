@@ -37,7 +37,7 @@ use add::{
     add_camera, add_camera_mark, add_drawing, add_mark, add_note, add_objects, add_walls,
     edit_light, edit_note, free_id,
 };
-use background::{calibrate, move_background, remove_background, set_background};
+use background::edit_background;
 use check::check;
 use drawings::set_drawing_style;
 pub(crate) use edge_snap::snap_to_edges;
@@ -271,6 +271,14 @@ pub enum PlanEdit {
         source: PathBuf,
         at: Point,
     },
+    /// Takes several image files as `AddImage` does, in one undo step (a drop from the file
+    /// manager): the first centred on `at`, each next one 2.5 m further to the right (an
+    /// image's width and a gap of 0.5 m), in the order given. One file that cannot be taken refuses them all; an empty
+    /// list is refused.
+    AddImages {
+        sources: Vec<PathBuf>,
+        at: Point,
+    },
     /// Gives the image `source` names another opacity (`MIN_IMAGE_OPACITY` to 1).
     SetImageOpacity {
         source: Source,
@@ -465,9 +473,10 @@ impl PlanEdit {
             | PlanEdit::SetAspect { .. }
             | PlanEdit::SetCameraColor { .. } => Layer::Cameras,
             PlanEdit::AddLight { .. } | PlanEdit::SetLight { .. } => Layer::Lights,
-            PlanEdit::AddNote { .. } | PlanEdit::EditNote { .. } | PlanEdit::AddImage { .. } => {
-                Layer::Notes
-            }
+            PlanEdit::AddNote { .. }
+            | PlanEdit::EditNote { .. }
+            | PlanEdit::AddImage { .. }
+            | PlanEdit::AddImages { .. } => Layer::Notes,
             PlanEdit::SetObject { source, change } => match change {
                 ObjectChange::Label(_) => Layer::Notes,
                 _ => layer_of_source(source),
@@ -624,16 +633,13 @@ pub(crate) fn apply(
         PlanEdit::SetDrawingStyle { .. } => set_drawing_style(&mut scope, edit),
         PlanEdit::EditNote { id, text } => edit_note(&mut scope, id, text),
         PlanEdit::AddImage { .. }
+        | PlanEdit::AddImages { .. }
         | PlanEdit::SetImageOpacity { .. }
         | PlanEdit::ReplaceImage { .. } => edit_image(&mut scope, dir, edit),
-        PlanEdit::SetBackground { source } => set_background(&mut scope, dir, source),
-        PlanEdit::Calibrate {
-            from,
-            to,
-            distance_m,
-        } => calibrate(&mut scope, (*from, *to), *distance_m),
-        PlanEdit::MoveBackground { dx_m, dy_m } => move_background(&mut scope, (*dx_m, *dy_m)),
-        PlanEdit::RemoveBackground => remove_background(&mut scope),
+        PlanEdit::SetBackground { .. }
+        | PlanEdit::Calibrate { .. }
+        | PlanEdit::MoveBackground { .. }
+        | PlanEdit::RemoveBackground => edit_background(&mut scope, dir, edit),
         PlanEdit::Follow { camera, figure } => follow(&mut scope, camera, figure.as_deref()),
         PlanEdit::SetSensor { .. }
         | PlanEdit::SetLens { .. }

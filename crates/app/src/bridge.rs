@@ -806,6 +806,20 @@ pub mod qobject {
         #[cxx_name = "addImage"]
         fn add_image(self: Pin<&mut Self>, path: &QString, x: f64, y: f64) -> bool;
 
+        /// Places the image files dropped on the plan, a JSON list of paths or `file://` URLs,
+        /// in a row from (`x`, `y`) on the notes layer, in one undo step (LH-18); the first
+        /// is centred there. `skipped` files of the drop were no images: the status line
+        /// says how many.
+        #[qinvokable]
+        #[cxx_name = "addImages"]
+        fn add_images(
+            self: Pin<&mut Self>,
+            files_json: &QString,
+            skipped: i32,
+            x: f64,
+            y: f64,
+        ) -> bool;
+
         /// Gives the selected image the opacity typed in percent (10 to 100) (LH-18).
         #[qinvokable]
         #[cxx_name = "setImageOpacity"]

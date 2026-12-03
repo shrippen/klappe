@@ -532,6 +532,7 @@
  "image.replace": "Bild ersetzen …",
  "image.replacePick": "Neue Bilddatei wählen",
  "image.pick": "Bild wählen",
+ "image.skipped": "{count} Datei(en) übersprungen: nur PNG und JPEG",
  "legend.figure": "Figur",
  "legend.camera": "Kamera",
  "legend.light": "Licht",

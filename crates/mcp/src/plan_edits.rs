@@ -53,6 +53,7 @@ SetOpeningSill { source, sill_m: number or null }
 SetOpeningHead { source, head_m: number or null }
 AddNote { at: Point, text }
 AddImage { source: file path, at: Point }
+AddImages { sources: [file path], at: Point }
 SetImageOpacity { source, opacity }
 ReplaceImage { source, with: file path }
 EditNote { id, text }

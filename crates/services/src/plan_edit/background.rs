@@ -3,18 +3,33 @@
 use klappe_model::{Background, Point};
 use std::path::Path;
 
-use super::Scope;
+use super::{PlanEdit, Scope};
 use crate::error::ServiceError;
 use crate::field::Field;
 
 /// A new background lets the plan underneath show through.
 const BACKGROUND_OPACITY: f64 = 0.5;
 
-pub(super) fn set_background(
+/// Applies a background edit of `edit`: setting, calibrating, moving or removing it.
+pub(super) fn edit_background(
     scope: &mut Scope<'_>,
     dir: &Path,
-    source: &Path,
+    edit: &PlanEdit,
 ) -> Result<(), ServiceError> {
+    match edit {
+        PlanEdit::SetBackground { source } => set_background(scope, dir, source),
+        PlanEdit::Calibrate {
+            from,
+            to,
+            distance_m,
+        } => calibrate(scope, (*from, *to), *distance_m),
+        PlanEdit::MoveBackground { dx_m, dy_m } => move_background(scope, (*dx_m, *dy_m)),
+        PlanEdit::RemoveBackground => remove_background(scope),
+        _ => Ok(()),
+    }
+}
+
+fn set_background(scope: &mut Scope<'_>, dir: &Path, source: &Path) -> Result<(), ServiceError> {
     let set = scope
         .set
         .as_deref_mut()
@@ -49,7 +64,7 @@ fn background<'a>(scope: &'a mut Scope<'_>) -> Result<&'a mut Background, Servic
 /// Scaling the image by k about `from` keeps `from` where it is and turns every length into
 /// k times as much: width, and the distance of its corner `at` from `from`. The rotation is
 /// untouched, a scaling does not turn anything.
-pub(super) fn calibrate(
+fn calibrate(
     scope: &mut Scope<'_>,
     (from, to): (Point, Point),
     distance_m: f64,
@@ -70,14 +85,14 @@ pub(super) fn calibrate(
     Ok(())
 }
 
-pub(super) fn move_background(scope: &mut Scope<'_>, by_m: (f64, f64)) -> Result<(), ServiceError> {
+fn move_background(scope: &mut Scope<'_>, by_m: (f64, f64)) -> Result<(), ServiceError> {
     let bg = background(scope)?;
     bg.at = Point::new(bg.at.x_m + by_m.0, bg.at.y_m + by_m.1);
 
     Ok(())
 }
 
-pub(super) fn remove_background(scope: &mut Scope<'_>) -> Result<(), ServiceError> {
+fn remove_background(scope: &mut Scope<'_>) -> Result<(), ServiceError> {
     background(scope)?;
     if let Some(set) = scope.set.as_deref_mut() {
         set.background = None;

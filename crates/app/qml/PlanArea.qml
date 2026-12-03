@@ -235,22 +235,23 @@ Item {
         imageDialog.open()
     }
 
-    // A file dragged in from the file manager lands where it is dropped, as the image tool
-    // places one (LH-18): the first one in a format the background takes. A locked layer refuses
-    // it in the controller, with the usual line in the status.
+    // Files dragged in from the file manager land where they are dropped, as the image tool
+    // places one (LH-18): those in a format the background takes, in a row from the drop point
+    // in one undo step; the others are left out and the status line says how many. A locked
+    // layer refuses them in the controller, with the usual line in the status.
     readonly property var imageExtensions: ["png", "jpg", "jpeg"]
-    function imageIn(urls) {
-        const isImage = url => area.imageExtensions.indexOf(String(url).split(".").pop().toLowerCase()) >= 0
-        return urls.map(String).find(isImage)
+    function imagesIn(urls) {
+        const isImage = url => area.imageExtensions.indexOf(url.split(".").pop().toLowerCase()) >= 0
+        return urls.map(String).filter(isImage)
     }
-    // Places the image of `urls` at (`x`, `y`), in the canvas's pixels; false when there is none.
+    // Places the images of `urls` at (`x`, `y`), in the canvas's pixels; false when there is none.
     function dropImage(urls, x, y) {
-        const file = area.imageIn(urls)
-        if (file === undefined) {
+        const files = area.imagesIn(urls)
+        if (files.length === 0) {
             return false
         }
         const at = canvas.mapToModel(x, y)
-        area.controller.addImage(file, at.x, at.y)
+        area.controller.addImages(JSON.stringify(files), urls.length - files.length, at.x, at.y)
         return true
     }
     DropArea {
@@ -258,7 +259,7 @@ Item {
         objectName: "imageDrop"
         anchors.fill: canvas
         enabled: canvas.visible
-        onEntered: event => { event.accepted = event.hasUrls && area.imageIn(event.urls) !== undefined }
+        onEntered: event => { event.accepted = event.hasUrls && area.imagesIn(event.urls).length > 0 }
         onDropped: event => {
             if (event.hasUrls && area.dropImage(event.urls, event.x, event.y)) {
                 event.accept()

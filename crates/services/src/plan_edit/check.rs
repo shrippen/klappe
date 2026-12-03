@@ -22,7 +22,8 @@ pub(super) fn check(edit: &PlanEdit) -> Result<(), ServiceError> {
         | PlanEdit::AddObject { at, .. }
         | PlanEdit::AddOpening { at, .. }
         | PlanEdit::AddNote { at, .. }
-        | PlanEdit::AddImage { at, .. } => check_point(*at),
+        | PlanEdit::AddImage { at, .. }
+        | PlanEdit::AddImages { at, .. } => check_point(*at),
         PlanEdit::Shift { dx_m, dy_m, .. }
         | PlanEdit::ShiftWay { dx_m, dy_m, .. }
         | PlanEdit::ShiftGroup { dx_m, dy_m, .. }

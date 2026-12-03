@@ -78,7 +78,7 @@ impl Session {
         // Copying a file is no preview: the list stays as it is until the edit is made.
         if matches!(
             edit,
-            PlanEdit::SetBackground { .. } | PlanEdit::AddImage { .. }
+            PlanEdit::SetBackground { .. } | PlanEdit::AddImage { .. } | PlanEdit::AddImages { .. }
         ) {
             return Ok(self.display_list_for(selected));
         }
