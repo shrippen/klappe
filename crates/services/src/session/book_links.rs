@@ -1,9 +1,11 @@
 //! What the project links to each scene of the book: counts of its first plan and the chips
 //! of its elements, keyed by the scene's place among the headings of the book (the n-th
 //! heading), which survives lines typed above it. Each scene also keeps the heading it was
-//! read from, so a surface can tell when the text moved under it.
+//! read from, so a surface pairs the headings of its unsaved text with them (`pair`).
 
 use std::collections::HashMap;
+
+use klappe_script::number_key;
 
 use super::scene_book::headings_of;
 use super::Session;
@@ -44,7 +46,7 @@ impl Session {
             let _ = self.select_scene(&id);
         }
 
-        BookLinks::new(scenes)
+        BookLinks { scenes }
     }
 
     fn scene_links(&self, heading: &str, number: Option<&str>) -> SceneLinks {
@@ -64,5 +66,130 @@ impl Session {
             heading: heading.to_owned(),
             number: number.map(str::to_owned),
         }
+    }
+}
+
+/// What a heading is known by: its number (any case), or its text when it has none.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum HeadingKey {
+    Number(String),
+    Text(String),
+}
+
+impl HeadingKey {
+    fn of(heading: &str, number: Option<&str>) -> Self {
+        match number {
+            Some(n) => Self::Number(number_key(n)),
+            None => Self::Text(heading.to_owned()),
+        }
+    }
+}
+
+impl BookLinks {
+    /// For each heading of the book as it stands now (text and number, in order), the place
+    /// of the scene whose links it shows, so the links follow unsaved edits:
+    /// - the scene read at its own place, if that is still the same heading (same number,
+    ///   or for an unnumbered heading the same text);
+    /// - else the scene read with its number or text at another place, if exactly one was
+    ///   read so and the book now has it once (a heading typed or deleted above moved it);
+    /// - else `None`: a new heading, or one that cannot be told apart.
+    pub fn pair(&self, now: &[(&str, Option<&str>)]) -> Vec<Option<usize>> {
+        let keys: Vec<HeadingKey> = now.iter().map(|(h, n)| HeadingKey::of(h, *n)).collect();
+        let mut read: HashMap<HeadingKey, Vec<usize>> = HashMap::new();
+        for (place, links) in &self.scenes {
+            let key = HeadingKey::of(&links.heading, links.number.as_deref());
+            read.entry(key).or_default().push(*place);
+        }
+        let mut count: HashMap<&HeadingKey, usize> = HashMap::new();
+        for key in &keys {
+            *count.entry(key).or_default() += 1;
+        }
+
+        keys.iter()
+            .enumerate()
+            .map(|(place, key)| {
+                let places = read.get(key)?;
+                if places.contains(&place) {
+                    return Some(place);
+                }
+                // Moved: one scene was read with it, and one heading has it now.
+                if places.len() != 1 || count.get(key) != Some(&1) {
+                    return None;
+                }
+
+                places.first().copied()
+            })
+            .collect()
+    }
+
+    /// The links of the scene read at this place (see `pair`).
+    pub fn get(&self, place: usize) -> Option<&SceneLinks> {
+        self.scenes.get(&place)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Links read for these headings, at their place.
+    fn read(headings: &[(&str, Option<&str>)]) -> BookLinks {
+        let scenes = headings
+            .iter()
+            .enumerate()
+            .map(|(place, (heading, number))| {
+                let links = SceneLinks {
+                    heading: (*heading).to_owned(),
+                    number: number.map(str::to_owned),
+                    ..SceneLinks::default()
+                };
+                (place, links)
+            })
+            .collect();
+
+        BookLinks { scenes }
+    }
+
+    /// A heading typed above keeps the links on their scenes (a number in any case); the new
+    /// one has none.
+    #[test]
+    fn a_typed_heading_moves_the_scenes_below() {
+        let links = read(&[
+            ("INT. A", Some("11")),
+            ("INT. B", Some("12A")),
+            ("INT. C", None),
+        ]);
+        let now = [
+            ("INT. A", Some("11")),
+            ("INT. NEU", None),
+            ("INT. B", Some("12a")),
+            ("INT. C", None),
+        ];
+
+        assert_eq!(links.pair(&now), [Some(0), None, Some(1), Some(2)]);
+    }
+
+    /// A deleted heading: the scenes below move up with their links.
+    #[test]
+    fn a_deleted_heading_moves_the_scenes_up() {
+        let links = read(&[("INT. A", Some("11")), ("INT. B", Some("12"))]);
+
+        assert_eq!(links.pair(&[("INT. B", Some("12"))]), [Some(1)]);
+    }
+
+    /// A heading the book has twice now, or read twice, keeps only its own place.
+    #[test]
+    fn twins_off_their_place_get_none() {
+        let links = read(&[("INT. A", Some("11")), ("INT. B", Some("12"))]);
+        let now = [
+            ("INT. A", Some("11")),
+            ("INT. B", Some("12")),
+            ("INT. B", Some("12")),
+        ];
+        assert_eq!(links.pair(&now), [Some(0), Some(1), None]);
+
+        let links = read(&[("INT. FLUR", None), ("INT. FLUR", None)]);
+        let now = [("INT. NEU", None), ("INT. FLUR", None), ("INT. FLUR", None)];
+        assert_eq!(links.pair(&now), [None, Some(1), None]);
     }
 }
