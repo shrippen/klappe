@@ -38,8 +38,8 @@ const CAPTION_SEPARATOR: &str = " · ";
 const TITLE_SEPARATOR: &str = " · ";
 /// Columns of the shot list's cells: number, lens and size (`shots::heads`).
 const NUMBER_CELL: usize = 0;
-const LENS_CELL: usize = 2;
-const SIZE_CELL: usize = 3;
+const LENS_CELL: usize = 3;
+const SIZE_CELL: usize = 4;
 
 pub(crate) fn sheets(
     plan: &FloorPlan,

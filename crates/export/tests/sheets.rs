@@ -19,6 +19,8 @@ fn texts() -> ShotTexts {
             setup: "Setup".into(),
             number: "Nummer".into(),
             camera: "Kamera".into(),
+            short_name: "Kurzname".into(),
+            image: "Bild".into(),
             lens_mm: "Objektiv (mm)".into(),
             size: "Größe".into(),
             angle: "Perspektive".into(),
@@ -257,8 +259,9 @@ fn xlsx_cells_follow_the_csv() {
     assert!(sheet.contains(r#"<c r="A1" t="inlineStr"><is><t xml:space="preserve">Nummer</t>"#));
     assert!(sheet.contains(r#"<c r="N1" t="inlineStr">"#));
     assert!(sheet.contains(r#"<c r="A2" t="inlineStr"><is><t xml:space="preserve">12.1</t>"#));
-    assert!(sheet.contains(r#"<c r="C2"><v>35</v></c>"#));
-    assert!(sheet.contains(r#"<c r="H3"><v>4.5</v></c>"#));
+    assert!(sheet.contains(r#"<c r="C1" t="inlineStr"><is><t xml:space="preserve">Kurzname</t>"#));
+    assert!(sheet.contains(r#"<c r="D2"><v>35</v></c>"#));
+    assert!(sheet.contains(r#"<c r="I3"><v>4.5</v></c>"#));
     assert!(sheet.contains("Brief 1 &amp; &lt;Kerze&gt; &quot;Licht&quot;"));
 }
 

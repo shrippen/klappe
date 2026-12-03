@@ -35,7 +35,10 @@ const OPACITY_STEPS: f64 = 1000.0;
 
 pub(crate) fn write(doc: &Doc) -> Result<Vec<u8>, ExportError> {
     let plans: Vec<&Doc> = std::iter::once(doc).chain(&doc.pages).collect();
-    let (states, pictures) = (opacities(&plans, &doc.sheets), pictures(&plans));
+    let (states, pictures) = (
+        opacities(&plans, &doc.sheets),
+        pictures(&plans, &doc.sheets),
+    );
 
     // Page 1 is the plan, then the further plan pages and the sheets; each page is two
     // objects, page and content.
@@ -47,7 +50,7 @@ pub(crate) fn write(doc: &Doc) -> Result<Vec<u8>, ExportError> {
         pages.push((
             sheet.width_pt,
             sheet.height_pt,
-            sheet_content(doc, sheet, &states),
+            sheet_content(doc, sheet, &states, &pictures),
         ));
     }
     let first_image = OBJ_FIRST_STATE + states.len();
@@ -203,10 +206,12 @@ fn key(opacity: f64) -> u32 {
     (opacity.clamp(0.0, 1.0) * OPACITY_STEPS).round() as u32
 }
 
-/// The pictures of the plan pages, in drawing order.
-fn pictures(plans: &[&Doc]) -> Vec<Arc<Picture>> {
+/// The pictures of the plan pages and of the sheets (a shot's storyboard image), in drawing
+/// order.
+fn pictures(plans: &[&Doc], sheets: &[Sheet]) -> Vec<Arc<Picture>> {
     let mut found: Vec<Arc<Picture>> = Vec::new();
-    for prim in plans.iter().flat_map(|doc| &doc.plan) {
+    let on_plans = plans.iter().flat_map(|doc| &doc.plan);
+    for prim in on_plans.chain(sheets.iter().flat_map(|s| &s.prims)) {
         // The same file on several pages is one object, whatever Arc each page made.
         if let Prim::Image { picture, .. } = prim {
             if !found.iter().any(|p| **p == **picture) {
@@ -255,10 +260,10 @@ fn paper(rgb: Rgb, width_pt: f64, height_pt: f64) -> String {
     )
 }
 
-fn sheet_content(doc: &Doc, sheet: &Sheet, states: &[u32]) -> Vec<u8> {
+fn sheet_content(doc: &Doc, sheet: &Sheet, states: &[u32], pictures: &[Arc<Picture>]) -> Vec<u8> {
     let mut s = paper(doc.paper, sheet.width_pt, sheet.height_pt);
     for prim in &sheet.prims {
-        s.push_str(&operators(prim, sheet.height_pt, states, &[]));
+        s.push_str(&operators(prim, sheet.height_pt, states, pictures));
     }
 
     s.into_bytes()

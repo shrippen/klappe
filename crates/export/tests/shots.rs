@@ -20,6 +20,8 @@ fn texts() -> ShotTexts {
             setup: "Setup".into(),
             number: "Nummer".into(),
             camera: "Kamera".into(),
+            short_name: "Kurzname".into(),
+            image: "Bild".into(),
             lens_mm: "Objektiv (mm)".into(),
             size: "Größe".into(),
             angle: "Perspektive".into(),
@@ -171,8 +173,8 @@ fn csv_quotes_what_rfc_4180_says() {
 
     let csv = shots_csv(&plan, &texts(), ShotOrder::Cut);
 
-    let expected = "Nummer,Kamera,Objektiv (mm),Größe,Perspektive,Bewegung,Von (s),Bis (s),Dauer (s),Inhalt,Requisiten,Technik,Team,Notiz,Achsensprung gegen\r\n\
-        12.1,A,35,Totale,Untersicht,Schwenk,1,3.5,2.5,\"Sie sagt: \"\"Hallo, Welt\"\"\",\"Käfig, Löffel\",ohne Sonderzeichen,\"Kamera, Ton\",\"Zeile 1\nZeile 2\",\r\n";
+    let expected = "Nummer,Kamera,Kurzname,Objektiv (mm),Größe,Perspektive,Bewegung,Von (s),Bis (s),Dauer (s),Inhalt,Requisiten,Technik,Team,Notiz,Achsensprung gegen\r\n\
+        12.1,A,,35,Totale,Untersicht,Schwenk,1,3.5,2.5,\"Sie sagt: \"\"Hallo, Welt\"\"\",\"Käfig, Löffel\",ohne Sonderzeichen,\"Kamera, Ton\",\"Zeile 1\nZeile 2\",\r\n";
     assert_eq!(csv, expected);
 }
 
@@ -186,13 +188,13 @@ fn csv_lens_falls_back_to_the_camera() {
     let rows: Vec<Vec<&str>> = csv
         .lines()
         .skip(1)
-        .map(|l| l.split(',').take(3).collect())
+        .map(|l| l.split(',').take(4).collect())
         .collect();
 
-    assert_eq!(rows[0], ["12.1", "A", "35"]);
-    assert_eq!(rows[1], ["12.2", "A", "85"]);
+    assert_eq!(rows[0], ["12.1", "A", "", "35"]);
+    assert_eq!(rows[1], ["12.2", "A", "", "85"]);
     // A camera that is gone: its id stays, the lens is unknown.
-    assert_eq!(rows[2], ["12.3", "gone", ""]);
+    assert_eq!(rows[2], ["12.3", "gone", "", ""]);
 }
 
 #[test]
@@ -214,7 +216,7 @@ fn csv_lens_comes_from_the_marks() {
     let lens: Vec<&str> = csv
         .lines()
         .skip(1)
-        .map(|l| l.split(',').nth(2).unwrap())
+        .map(|l| l.split(',').nth(3).unwrap())
         .collect();
 
     // The shot's own 50 mm does not count; a span reads "35\u{2013}85".
@@ -226,7 +228,7 @@ fn csv_without_shots_is_the_head_row() {
     let csv = shots_csv(&plan(0), &texts(), ShotOrder::Cut);
 
     assert_eq!(csv.matches("\r\n").count(), 1);
-    assert!(csv.starts_with("Nummer,Kamera,Objektiv (mm),"));
+    assert!(csv.starts_with("Nummer,Kamera,Kurzname,Objektiv (mm),"));
     assert!(csv.ends_with(",Notiz,Achsensprung gegen\r\n"));
 }
 

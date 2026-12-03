@@ -15,7 +15,9 @@ pub struct Page {
     pub title: String,
     pub texts: Texts,
     /// The files of the images the display list names (`Shape::Image`), by the name in the
-    /// list. The export reads no files: the caller hands the bytes in.
+    /// list, and of the shots' storyboard images (`Shot::image`) for the printed shot list. The
+    /// export reads no files: the caller hands the bytes in. A shot whose file is not here
+    /// prints without its image.
     pub images: HashMap<String, Vec<u8>>,
     /// How strong each item of the display list is drawn, 1 full and 0 not at all (LH-15,
     /// LH-26, LH-87), by the item's place in the list; an item beyond the end, or none given,
@@ -143,6 +145,10 @@ pub struct ShotColumns {
     pub setup: String,
     pub number: String,
     pub camera: String,
+    /// The shot's short name (LH-110).
+    pub short_name: String,
+    /// Head of the storyboard image's column; only the printed sheets have it (LH-74).
+    pub image: String,
     pub lens_mm: String,
     pub size: String,
     pub angle: String,

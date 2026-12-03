@@ -35,6 +35,20 @@ pub(super) fn read_images(
     Ok(())
 }
 
+/// Reads the storyboard images of `plan`'s shots (LH-74) from `dir` into `images`, those not
+/// in it yet: the printed shot list shows them. A file that cannot be read is left out, and
+/// its shot prints without an image, as the plan prints a missing image as its frame.
+fn read_shot_images(dir: &Path, plan: &FloorPlan, images: &mut HashMap<String, Vec<u8>>) {
+    for file in plan.shots.iter().filter_map(|s| s.image.as_ref()) {
+        if images.contains_key(file) {
+            continue;
+        }
+        if let Ok(bytes) = klappe_store::read_image(dir, file) {
+            images.insert(file.clone(), bytes);
+        }
+    }
+}
+
 /// What an export needs besides its path; each format takes what it uses.
 #[derive(Debug, Clone)]
 pub struct ExportOptions {
@@ -118,10 +132,11 @@ impl Session {
         texts: Texts,
         order: ShotOrder,
     ) -> Result<(), ServiceError> {
-        let (list, page) = self.printout(paper.into(), self.with_checklist(&texts))?;
+        let (list, mut page) = self.printout(paper.into(), self.with_checklist(&texts))?;
         let bytes = match self.plan() {
             Some(plan) => {
                 let views = self.shot_views();
+                read_shot_images(&self.dir, plan, &mut page.images);
 
                 klappe_export::pdf_with_views(&list, &page, Theme::Light, plan, order, &views)?
             }
