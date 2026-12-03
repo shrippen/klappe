@@ -405,7 +405,37 @@ impl Session {
             arrival: mark.map_or("", |m| m.arrival.name()).to_owned(),
             departure: mark.map_or("", |m| m.departure.name()).to_owned(),
             pose: mark.map_or("", |m| m.pose.name()).to_owned(),
+            carrier: String::new(),
         }
+    }
+
+    /// The tooltip of mark `index` of the way of set object `id` (LH-24), like a figure's
+    /// mark: the object's name, the mark's number and time, and who carries the object from
+    /// there; `None` without such a mark.
+    pub fn object_mark_hint(&self, id: &str, index: usize) -> Option<Hint> {
+        let mark = self.plan()?.object_track(id)?.marks.get(index)?;
+        let object = self
+            .plan_location()?
+            .set
+            .objects
+            .iter()
+            .find(|o| o.id == id)?;
+        let carrier = mark
+            .carried_by
+            .as_deref()
+            .and_then(|c| self.project().character(c))
+            .map(|c| c.title())
+            .unwrap_or_default();
+
+        Some(Hint::Mark {
+            name: object.label.clone(),
+            index: Some(index + 1),
+            at_s: Some(mark.at_s),
+            arrival: String::new(),
+            departure: String::new(),
+            pose: String::new(),
+            carrier,
+        })
     }
 
     /// The tooltip of light `id`; `None` without such a light.

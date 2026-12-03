@@ -522,6 +522,7 @@
  "tip.arrival": "Entrance: appears here",
  "tip.departure": "Exit: leaves here",
  "tip.pose": "Pose: {pose}",
+ "tip.carrier": "carried by {name}",
  "tip.light": "{label} · {type} · {power} W · {temp} K · angle {beam}° · direction {facing}°",
  "tip.lightPassive": "{label} · {type} · angle {beam}° · direction {facing}°",
  "tip.object": "{label}",

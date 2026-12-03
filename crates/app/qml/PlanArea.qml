@@ -636,13 +636,15 @@ Item {
     }
 
     // A mark's lines: its number and time, where the figure appears or leaves (LH-26) and its
-    // pose unless standing, the usual pose, as on the plan (LH-22).
+    // pose unless standing, the usual pose, as on the plan (LH-22); an object's mark: who
+    // carries the object from there (LH-24).
     function markLines(d) {
         const t = area.texts
         return [t.t("tip.mark", { name: d.name, index: d.index }), t.t("tip.at", { time: t.num(d.time, 1) })]
             .concat(d.arrival === "appear" ? [t.t("tip.arrival")] : [])
             .concat(d.departure === "leave" ? [t.t("tip.departure")] : [])
             .concat(d.pose && d.pose !== "standing" ? [t.t("tip.pose", { pose: t.t("pose." + d.pose) })] : [])
+            .concat(d.carrier ? [t.t("tip.carrier", { name: d.carrier })] : [])
     }
 
     // The lines of a tooltip from the described data.

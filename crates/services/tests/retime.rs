@@ -261,3 +261,59 @@ fn a_nudge_moves_a_camera_mark_by_the_keys_steps() {
     ));
     assert_eq!(camera(&s), vec![0.0, 4.0]);
 }
+
+/// The pillar `saeule-1` with marks at 0 s (its place) and at 5 s, 7 m further (walked).
+fn pillar_with_way() -> Session {
+    let mut s = open();
+    s.set_time(0.0);
+    s.edit_plan(klappe_services::PlanEdit::AddObjectMark {
+        object: "saeule-1".into(),
+        at: klappe_services::Point::new(6.0, 11.0),
+    })
+    .unwrap();
+    s.drop_time(&pillar(1), 5.0, TimeSnap::Tenths).unwrap();
+    s
+}
+
+fn pillar(index: usize) -> Grab {
+    Grab::ObjectMark {
+        object: "saeule-1".into(),
+        index,
+    }
+}
+
+fn pillar_arrivals(s: &Session) -> Vec<f64> {
+    let track = s.plan().unwrap().object_track("saeule-1").unwrap();
+
+    track.marks.iter().map(|m| m.at_s).collect()
+}
+
+/// A set object's mark moves on the timeline like a figure's (LH-24, LH-61): snapped, kept
+/// after the mark before it, one undo step; the set's lock refuses it.
+#[test]
+fn an_object_mark_moves_like_a_figures() {
+    let mut s = pillar_with_way();
+    assert_eq!(pillar_arrivals(&s), vec![0.0, 5.0]);
+
+    s.drop_time(&pillar(1), 8.26, TimeSnap::Tenths).unwrap();
+    assert_eq!(pillar_arrivals(&s), vec![0.0, 8.3]);
+    assert_eq!(s.undo_step(), Some("Retime"));
+
+    s.nudge_time(&pillar(1), -0.1).unwrap();
+    assert_eq!(pillar_arrivals(&s), vec![0.0, 8.2]);
+
+    s.drop_time(&pillar(0), 9.0, TimeSnap::Tenths).unwrap();
+    assert_eq!(pillar_arrivals(&s), vec![8.2, 8.2]);
+
+    s.set_lock(Layer::Set, Lock::Locked);
+    let result = s.drop_time(&pillar(1), 3.0, TimeSnap::Tenths);
+    assert!(matches!(result, Err(ServiceError::Locked(Layer::Set))));
+}
+
+/// An object without a way has no mark to move.
+#[test]
+fn an_object_without_a_way_is_refused() {
+    let mut s = open();
+
+    assert!(s.drop_time(&pillar(0), 1.0, TimeSnap::Tenths).is_err());
+}
