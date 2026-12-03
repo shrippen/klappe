@@ -28,7 +28,8 @@ pub enum ObjectChange {
     /// or a lamp), bound to it (LH-118): it follows when the element moves.
     Label(String),
     /// Pins a note with this text beside the mark the camera `source` names stands at, or is
-    /// leaving, at the playhead, bound to that mark (LH-118).
+    /// leaving, at the playhead, bound to that mark (LH-118). Only a camera with a way (two
+    /// marks or more) takes it.
     LabelMark(String),
     /// Lets the note `source` names go from the element it is bound to (LH-118).
     Unbind,

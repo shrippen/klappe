@@ -2,8 +2,8 @@
 //! it is filed in, each as an edit. Like the tools (`tools.rs`), no geometry here.
 
 use klappe_services::{
-    read_number, DoorSide, Field, FloorPlan, Hinge, LibraryEdit, ObjectChange, PlanEdit,
-    ProjectEdit, Range, ServiceError, Source, Unit,
+    read_number, DoorSide, Field, Hinge, LibraryEdit, ObjectChange, PlanEdit, ProjectEdit, Range,
+    ServiceError, Source, Unit,
 };
 
 use crate::tools::{length_m, Typed};
@@ -117,16 +117,17 @@ pub fn label_source(selected: Option<&Source>) -> Option<Source> {
     }
 }
 
-/// The selection when a label can be bound to the mark it stands at (LH-118): a camera of
-/// `plan` with a way, two marks or more. One mark is the camera's own place, and the camera's
-/// label is the one for it.
-pub fn mark_label_source(selected: Option<&Source>, plan: Option<&FloorPlan>) -> Option<Source> {
-    let selected = selected?;
-    let Source::Camera(id) = selected else {
+/// What the selection becomes to label the mark it stands at (LH-118): a camera; the session
+/// says whether it has a way to take one.
+pub fn mark_label_edit(selected: Option<&Source>, text: &str) -> Option<PlanEdit> {
+    let source @ Source::Camera(_) = selected? else {
         return None;
     };
 
-    (plan?.camera(id)?.marks.len() >= 2).then(|| selected.clone())
+    Some(PlanEdit::SetObject {
+        source: source.clone(),
+        change: ObjectChange::LabelMark(text.to_owned()),
+    })
 }
 
 /// The height typed for the selected object, as an edit (LH-17): an empty text takes the
@@ -509,24 +510,22 @@ mod tests {
         assert_eq!(label_source(None), None);
     }
 
-    /// A mark label goes on a camera with two marks or more (the example's `a`), not on one
-    /// with a single mark (`b`), a lamp or a camera the plan does not have.
+    /// A mark label is asked of a camera only; whether it has a way is the session's to say.
     #[test]
-    fn a_mark_label_goes_on_a_camera_with_a_way() {
-        let example =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe");
-        let session = klappe_services::Session::open(&example).unwrap();
-        let plan = session.plan();
-        let a = Source::Camera("a".into());
+    fn a_mark_label_is_an_edit_of_a_camera() {
+        let camera = Source::Camera("a".into());
 
-        assert_eq!(mark_label_source(Some(&a), plan), Some(a.clone()));
-        assert_eq!(mark_label_source(Some(&a), None), None);
-        for other in [
-            Source::Camera("b".into()),
-            Source::Camera("nope".into()),
-            Source::Light("led-1".into()),
-        ] {
-            assert_eq!(mark_label_source(Some(&other), plan), None);
-        }
+        assert_eq!(
+            mark_label_edit(Some(&camera), "Start"),
+            Some(PlanEdit::SetObject {
+                source: camera,
+                change: ObjectChange::LabelMark("Start".into()),
+            })
+        );
+        assert_eq!(
+            mark_label_edit(Some(&Source::Light("l1".into())), "x"),
+            None
+        );
+        assert_eq!(mark_label_edit(None, "x"), None);
     }
 }

@@ -16,6 +16,8 @@ use serde_json::json;
 
 /// The turn a menu entry would make: any would do to ask whether turning changes something.
 const MENU_TURN_DEG: f64 = 15.0;
+/// The text of a label the menu asks about: any would do to ask whether it can be pinned.
+pub(super) const LABEL_PROBE: &str = "?";
 
 /// Whether the selection is the camera of the selected shot: the still is of that shot (LH-75).
 fn still_of_selected(s: &Session, selected: &Selection) -> bool {
@@ -93,9 +95,10 @@ fn object_json(s: &Session, only: Option<&Source>) -> serde_json::Map<String, se
     info.insert("resetSize".into(), json!(changes("resetSize")));
     info.insert("unbind".into(), json!(changes("unbind")));
     info.insert("label".into(), json!(object::label_source(only).is_some()));
+    let mark_label = object::mark_label_edit(only, LABEL_PROBE);
     info.insert(
         "labelMark".into(),
-        json!(object::mark_label_source(only, s.plan()).is_some()),
+        json!(mark_label.is_some_and(|edit| s.changes(&edit))),
     );
     info.insert(
         "kind".into(),

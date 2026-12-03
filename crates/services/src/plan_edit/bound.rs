@@ -280,7 +280,8 @@ pub(super) fn add_label(
 }
 
 /// A note with `text` beside the mark the camera `source` stands at, or is leaving, at the
-/// playhead, bound to that mark.
+/// playhead, bound to that mark. Refused for a camera with one mark: that mark is the camera's
+/// own place, and its label is the camera's.
 pub(super) fn add_mark_label(
     scope: &mut Scope<'_>,
     source: &Source,
@@ -290,6 +291,9 @@ pub(super) fn add_mark_label(
         return Err(bad_source());
     };
     let camera = scope.plan.camera(id).ok_or(ServiceError::Gone)?;
+    if camera.marks.len() < 2 {
+        return Err(bad_source());
+    }
     let index = current_index(camera.marks.iter().map(|m| m.at_s), scope.time_s)
         .ok_or(ServiceError::Gone)?;
     let key = Binding::CameraMark {

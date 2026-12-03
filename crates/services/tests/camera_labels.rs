@@ -154,7 +154,7 @@ fn a_lamp_label_follows_the_lamp() {
 }
 
 /// Labelling is an edit of the notes layer: a locked camera or lamp layer does not refuse it,
-/// a locked notes layer does; a mark label needs a camera, the label a text.
+/// a locked notes layer does; a mark label needs a camera with a way, the label a text.
 #[test]
 fn labels_of_cameras_and_lamps_are_on_the_notes_layer() {
     let mut s = open();
@@ -176,6 +176,16 @@ fn labels_of_cameras_and_lamps_are_on_the_notes_layer() {
         s.edit_plan(PlanEdit::SetObject {
             source: lamp(),
             change: ObjectChange::LabelMark("Spitze".into()),
+        }),
+        Err(ServiceError::BadValue {
+            field: Field::Source,
+            ..
+        })
+    ));
+    assert!(matches!(
+        s.edit_plan(PlanEdit::SetObject {
+            source: camera("b"),
+            change: ObjectChange::LabelMark("Start".into()),
         }),
         Err(ServiceError::BadValue {
             field: Field::Source,
