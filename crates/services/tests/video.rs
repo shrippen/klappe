@@ -6,10 +6,21 @@ use std::process::Command;
 
 use std::ops::ControlFlow;
 
-use klappe_services::{video_frame_count, Fade, Language, Layer, ServiceError, Session, VideoJob};
+use klappe_services::{
+    video_frame_count, Fade, Language, Layer, ServiceError, Session, VideoJob, VideoOptions,
+    VideoRange, VideoSize,
+};
 
 /// Few frames: the drawing is slow in a debug build.
 const TEST_FPS: u32 = 1;
+
+/// The whole plan at `TEST_FPS`, in Full HD.
+fn slow() -> VideoOptions {
+    VideoOptions {
+        fps: TEST_FPS,
+        ..VideoOptions::default()
+    }
+}
 
 fn open(name: &str) -> (Session, PathBuf) {
     let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe");
@@ -39,8 +50,13 @@ fn installed(program: &str) -> bool {
         .is_ok_and(|o| o.status.success())
 }
 
-/// The frames of the first video stream, counted by ffprobe.
+/// The frames of the first video stream, counted by ffprobe; it is H.264 in Full HD.
 fn frames_in(video: &Path) -> usize {
+    frames_sized(video, (1920, 1080))
+}
+
+/// The frames of the first video stream, counted by ffprobe; it is H.264 of `size` pixels.
+fn frames_sized(video: &Path, size: (u32, u32)) -> usize {
     let out = Command::new("ffprobe")
         .args(["-v", "error", "-count_frames", "-select_streams", "v:0"])
         .args([
@@ -55,7 +71,8 @@ fn frames_in(video: &Path) -> usize {
 
     assert!(text.contains("codec_name=h264"), "{text}");
     assert!(
-        text.contains("width=1920") && text.contains("height=1080"),
+        text.contains(&format!("width={}\n", size.0))
+            && text.contains(&format!("height={}\n", size.1)),
         "{text}"
     );
     assert!(text.contains("pix_fmt=yuv420p"), "{text}");
@@ -79,7 +96,7 @@ fn the_playback_becomes_an_mp4_with_a_frame_per_tick() {
 
     let mut seen = Vec::new();
     let job = s
-        .video_job_at("ffmpeg", &Language::English.print_texts(), TEST_FPS)
+        .video_job("ffmpeg", &Language::English.print_texts(), &slow())
         .unwrap();
     let count = job.frame_count();
     job.run(&out, &mut |done, total| {
@@ -100,7 +117,11 @@ fn without_ffmpeg_nothing_is_written() {
     let (s, dir) = open("video-missing");
     let out = dir.join("plan.mp4");
 
-    let result = s.video_job("klappe-no-such-ffmpeg", &Language::English.print_texts());
+    let result = s.video_job(
+        "klappe-no-such-ffmpeg",
+        &Language::English.print_texts(),
+        &VideoOptions::default(),
+    );
 
     assert!(matches!(
         result,
@@ -123,7 +144,7 @@ fn a_frame_is_drawn_when_asked() {
     }
     let (mut s, _) = open("video-lazy");
     let texts = Language::English.print_texts();
-    let mut job = s.video_job_at("ffmpeg", &texts, TEST_FPS).unwrap();
+    let mut job = s.video_job("ffmpeg", &texts, &slow()).unwrap();
 
     let frame = job.frame(2).unwrap();
 
@@ -138,14 +159,7 @@ fn a_frame_is_drawn_when_asked() {
 
 /// The plan as the video draws it at `i / TEST_FPS` s.
 fn plan_frame(s: &mut Session, i: usize) -> klappe_export::Frame {
-    s.set_time(i as f64 / f64::from(TEST_FPS));
-    let list = s.display_list();
-    let setup = klappe_services::PaperSetup::default();
-    let texts = Language::English.print_texts();
-    let mut page = klappe_export::Page::new(setup.size, setup.orientation, s.plan_title(), texts);
-    page.fade = s.item_fades(&list);
-
-    klappe_export::frame(&list, &page, klappe_services::Theme::Light).unwrap()
+    plan_frame_at(s, i as f64 / f64::from(TEST_FPS))
 }
 
 /// What the window hides or fades, the video hides or fades: the job takes the view settings
@@ -164,7 +178,7 @@ fn a_frame_follows_hidden_and_faded_layers() {
     s.set_fade(Layer::Set, Fade::Faint);
     let track = s.plan().unwrap().cameras[0].id.clone();
     s.set_track(&track, klappe_services::Visibility::Hidden);
-    let mut job = s.video_job_at("ffmpeg", &texts, TEST_FPS).unwrap();
+    let mut job = s.video_job("ffmpeg", &texts, &slow()).unwrap();
 
     let frame = job.frame(1).unwrap();
 
@@ -190,7 +204,7 @@ fn a_stopped_video_leaves_nothing() {
     let (s, dir) = open("video-stop");
     let out = dir.join("plan.mp4");
     let job = s
-        .video_job_at("ffmpeg", &Language::English.print_texts(), TEST_FPS)
+        .video_job("ffmpeg", &Language::English.print_texts(), &slow())
         .unwrap();
 
     let result = job.run(&out, &mut |done, _| {
@@ -215,7 +229,7 @@ fn an_odd_file_name_is_a_file() {
     let (s, _) = open("video-name");
     let out = Path::new("-odd:name.mp4");
     let job = s
-        .video_job_at("ffmpeg", &Language::English.print_texts(), TEST_FPS)
+        .video_job("ffmpeg", &Language::English.print_texts(), &slow())
         .unwrap();
 
     let result = job.run(out, &mut |_, _| ControlFlow::Continue(()));
@@ -224,4 +238,102 @@ fn an_odd_file_name_is_a_file() {
     let _ = std::fs::remove_file(out);
     result.unwrap();
     assert!(written);
+}
+
+/// A shot as range: the video starts at the shot's first time and ends at its last.
+#[test]
+fn a_shot_gives_the_stretch_it_covers() {
+    if !installed("ffmpeg") {
+        eprintln!("skipped: ffmpeg is not installed (no job without it)");
+        return;
+    }
+    let (mut s, _) = open("video-shot");
+    let shot = s.plan().unwrap().shots[2].clone();
+    let options = VideoOptions {
+        range: VideoRange::Shot(shot.id.clone()),
+        ..slow()
+    };
+    let mut job = s
+        .video_job("ffmpeg", &Language::English.print_texts(), &options)
+        .unwrap();
+
+    let first = job.frame(0).unwrap();
+
+    let length_s = shot.to_s - shot.from_s;
+    assert_eq!(job.frame_count(), video_frame_count(length_s, TEST_FPS));
+    assert_eq!(first, plan_frame_at(&mut s, shot.from_s));
+}
+
+/// The plan as the video draws it at `t_s`.
+fn plan_frame_at(s: &mut Session, t_s: f64) -> klappe_export::Frame {
+    s.set_time(t_s);
+    let list = s.display_list();
+    let setup = klappe_services::PaperSetup::default();
+    let texts = Language::English.print_texts();
+    let mut page = klappe_export::Page::new(setup.size, setup.orientation, s.plan_title(), texts);
+    page.fade = s.item_fades(&list);
+
+    klappe_export::frame(&list, &page, klappe_services::Theme::Light).unwrap()
+}
+
+/// From–to, frame rate and size as chosen: the file has them.
+#[test]
+fn a_span_is_written_at_the_chosen_rate_and_size() {
+    if !installed("ffmpeg") || !installed("ffprobe") {
+        eprintln!("skipped: ffmpeg or ffprobe is not installed");
+        return;
+    }
+    let (s, dir) = open("video-span");
+    let out = dir.join("span.mp4");
+    let options = VideoOptions {
+        fps: 2,
+        size: VideoSize::Hd,
+        range: VideoRange::Span {
+            from_s: 1.0,
+            to_s: 3.0,
+        },
+    };
+
+    let job = s
+        .video_job("ffmpeg", &Language::English.print_texts(), &options)
+        .unwrap();
+    job.run(&out, &mut |_, _| ControlFlow::Continue(()))
+        .unwrap();
+
+    assert_eq!(frames_sized(&out, (1280, 720)), 5, "1, 1.5, 2, 2.5 and 3 s");
+}
+
+/// A stretch is kept within the plan; one that is empty there, or a shot that is not on the
+/// plan, has no video.
+#[test]
+fn an_empty_stretch_or_an_unknown_shot_has_no_video() {
+    if !installed("ffmpeg") {
+        eprintln!("skipped: ffmpeg is not installed (no job without it)");
+        return;
+    }
+    let (s, _) = open("video-empty");
+    let texts = Language::English.print_texts();
+    let job = |range| {
+        let options = VideoOptions { range, ..slow() };
+        s.video_job("ffmpeg", &texts, &options)
+    };
+    let span = |from_s, to_s| VideoRange::Span { from_s, to_s };
+    let end_s = s.duration_s();
+
+    let beyond = job(span(end_s - 1.0, end_s + 100.0)).unwrap();
+    assert_eq!(beyond.frame_count(), video_frame_count(1.0, TEST_FPS));
+    for empty in [
+        span(3.0, 3.0),
+        span(4.0, 2.0),
+        span(end_s + 1.0, end_s + 2.0),
+        span(f64::NAN, 2.0),
+    ] {
+        let result = job(empty.clone());
+        assert!(
+            matches!(result, Err(ServiceError::EmptyRange)),
+            "{empty:?}: {result:?}"
+        );
+    }
+    let unknown = job(VideoRange::Shot("no-such-shot".to_owned()));
+    assert!(matches!(unknown, Err(ServiceError::NoShot(id)) if id == "no-such-shot"));
 }

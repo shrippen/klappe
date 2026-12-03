@@ -170,9 +170,10 @@ fn file_url(path: &Path) -> std::ffi::OsString {
 }
 
 impl Drop for VideoWriter {
-    /// A writer dropped before `finish` (an error on the way) leaves no part file.
+    /// A writer dropped before `finish` (an error on the way, or a cancel) leaves no part file:
+    /// the program is stopped even before it made one, else it would write it on.
     fn drop(&mut self) {
-        if self.part.exists() {
+        if self.stdin.is_some() || self.part.exists() {
             self.abort();
         }
     }
@@ -210,6 +211,43 @@ mod tests {
 
         let message = result.unwrap_err().to_string();
         assert!(message.contains("signal"), "{message}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A stopped export (the writer dropped before `finish`, as a cancel does) removes the
+    /// part file the program had begun, and the video's own name stays free.
+    #[test]
+    fn a_stopped_writer_removes_its_part_file() {
+        let dir = std::env::temp_dir().join("klappe-video-stop");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // Stands in for ffmpeg: copies its input to the file named last (`file:<path>`).
+        let program = dir.join("copies");
+        let script = "#!/bin/sh\nfor last; do :; done\ncat > \"${last#file:}\"\n";
+        std::fs::write(&program, script).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let spec = VideoSpec {
+            width: 2,
+            height: 2,
+            fps: 1,
+        };
+        let path = dir.join("out.mp4");
+        let part = dir.join("out.mp4.part");
+
+        let mut writer =
+            VideoWriter::start(program.to_str().unwrap(), &path, spec, (2, 2), [0; 3]).unwrap();
+        writer.push(&[7; 12]).unwrap();
+        let began = std::time::Instant::now();
+        while std::fs::metadata(&part).map_or(0, |m| m.len()) == 0
+            && began.elapsed() < std::time::Duration::from_secs(5)
+        {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(part.exists(), "the program began the part file");
+        drop(writer);
+
+        assert!(!part.exists());
+        assert!(!path.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

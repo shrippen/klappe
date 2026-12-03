@@ -304,7 +304,11 @@ fn the_video_shows_the_sun() {
     set_location(&mut s, Some(BERLIN)).unwrap();
     set_scene(&mut s, Some(noon())).unwrap();
     let texts = klappe_services::Language::English.print_texts();
-    let mut job = s.video_job_at("ffmpeg", &texts, VIDEO_FPS).unwrap();
+    let options = klappe_services::VideoOptions {
+        fps: VIDEO_FPS,
+        ..Default::default()
+    };
+    let mut job = s.video_job("ffmpeg", &texts, &options).unwrap();
 
     let frame = job.frame(0).unwrap();
 
