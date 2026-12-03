@@ -140,6 +140,39 @@ TestCase {
         compare(entry(header, "exportMenu", "scriptPdf").text, "Screenplay as PDF …")
     }
 
+    // DB-72: next to the PDF, the Final Draft file; it asks for the file only.
+    function test_the_export_menu_outputs_the_screenplay_as_fdx() {
+        const header = make()
+
+        const item = entry(header, "exportMenu", "scriptFdx")
+        compare(item.text, "Drehbuch als Final Draft …")
+        pick(header, "exportMenu", "scriptFdx")
+
+        const files = findChild(header, "scriptFdxDialog")
+        tryCompare(files, "visible", true)
+        compare(files.currentFile.toString(), "file:///work/Wartburg.fdx")
+        files.close()
+        tryCompare(files, "visible", false)
+        tc.Window.window.requestActivate()
+        tryCompare(tc.Window.window, "active", true)
+        compare(fake.calls, [])
+    }
+
+    function test_the_screenplay_fdx_is_in_the_palette() {
+        const header = make()
+
+        const found = header.commands.find(c => c.id === "export.scriptfdx")
+        verify(found)
+        compare(found.text, "Drehbuch als Final Draft …")
+        verify(found.enabled)
+    }
+
+    function test_the_screenplay_fdx_is_english_too() {
+        const header = createTemporaryObject(headerComponent, tc, { texts: en })
+
+        compare(entry(header, "exportMenu", "scriptFdx").text, "Screenplay as Final Draft …")
+    }
+
     // D-36: "Fountain-Quelltext" in the View menu and the palette, for the flowing text of the
     // screenplay only; the editor keeps the state.
     function test_the_view_menu_switches_to_the_source() {

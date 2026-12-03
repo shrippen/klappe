@@ -1238,6 +1238,13 @@ pub mod qobject {
         #[cxx_name = "scriptFile"]
         fn script_file(self: Pin<&mut Self>) -> QString;
 
+        /// Writes the screenplay as a Final Draft file to `path` (DB-72); the status says where
+        /// it went and what FDX has no place for (notes, sections, …). A name typed without
+        /// `.fdx` gets it and never replaces a file.
+        #[qinvokable]
+        #[cxx_name = "exportScriptFdx"]
+        fn export_script_fdx(self: Pin<&mut Self>, path: &QString) -> bool;
+
         /// Sets how the screenplay is paged and numbered (`[script]` of the project; `Overview.script`
         /// shows it): `language` (`de`, `en`, empty for not chosen), `words` (`local`,
         /// `international`), `paper`, `contd` ("(CONT'D) after action"; `on`, `off`), `numbering` (`automatic`,

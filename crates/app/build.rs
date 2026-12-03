@@ -71,6 +71,7 @@ const PAGES: &[&str] = &[
     "qml/AppHeader.qml",
     "qml/ExportDialog.qml",
     "qml/ScriptPdfDialog.qml",
+    "qml/ScriptFdxDialog.qml",
     "qml/LayerPopover.qml",
     "qml/PlanForm.qml",
     "qml/TemplateForm.qml",

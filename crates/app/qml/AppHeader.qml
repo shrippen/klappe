@@ -77,7 +77,7 @@ RowLayout {
     readonly property var scene: project.scenes.find(s => s.id === controller.sceneId) || null
     property alias commandPalette: palette
     /// The actions of the menus and buttons, in the order of the palette.
-    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf].concat(freeCommands.actions,
+    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actScriptFdx].concat(freeCommands.actions,
                                     [actHeights, actScript, actShot, actTimeline, actUndo, actRedo],
                                     moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
@@ -201,6 +201,7 @@ RowLayout {
         KanteMenuItem { objectName: "reportDialogue"; action: reportCommands.dialogue; iconRoom: true }
         KanteMenuSection { text: header.texts.t("script.title") }
         KanteMenuItem { objectName: "scriptPdf"; action: actScriptPdf; iconRoom: true }
+        KanteMenuItem { objectName: "scriptFdx"; action: actScriptFdx; iconRoom: true }
     }
     HeaderMenu {
         id: viewMenu
@@ -387,6 +388,23 @@ RowLayout {
         papers: (header.project.papers || []).filter(p => (header.project.script_papers || []).includes(p.id))
         projectPaper: header.project.script ? header.project.script.paper : ""
         versions: header.project.script_versions || 0
+    }
+
+    // DB-72: the screenplay as a Final Draft file; asks only where.
+    CommandAction {
+        id: actScriptFdx
+        cmd: "export.scriptfdx"
+        group: "export"
+        text: header.texts.t("script.fdx")
+        enabled: header.controller.loaded
+        onTriggered: scriptFdxDialog.request()
+    }
+    ScriptFdxDialog {
+        id: scriptFdxDialog
+        objectName: "scriptFdxDialog"
+        texts: header.texts
+        controller: header.controller
+        parentWindow: header.Window.window
     }
 
     ExportDialog {

@@ -73,6 +73,7 @@ QtObject {
     function exportFile(extension) { return "file:///work/Wartburg." + extension }
     function scriptFile() { return "file:///work/Wartburg.pdf" }
     function exportScript(paper, numbers, header, revisions, path) { return call("exportScript", [paper, numbers, header, revisions, path]) }
+    function exportScriptFdx(path) { return call("exportScriptFdx", [path]) }
     function reportFile(report) { return "file:///work/" + report + ".pdf" }
     function exportReport(report, format, path) { return call("exportReport", [report, format, path]) }
     function exportTo(kind, order, paper, path) { return call("exportTo", [kind, order, paper, path]) }
