@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use klappe_services::{
     error_text, load_notes_text, outline_info, BookLinks, OnOutside, OutlineInfo, Saved,
-    ServiceError, Session, Slot, TextKind,
+    SceneLinks, ServiceError, Session, Slot, TextKind,
 };
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -117,7 +117,9 @@ pub struct App {
     session: Session,
     file: String,
     pub(crate) texts: Texts,
-    pub(crate) links: BookLinks,
+    links: BookLinks,
+    /// Per heading of the editor's text, the place its links were read at (`BookLinks::pair`).
+    paired: Vec<Option<usize>>,
     pub(crate) editor: Editor,
     pub(crate) analysis: Analysis,
     /// Length and fold key of each entry of `analysis.outline`.
@@ -197,6 +199,7 @@ impl App {
             file,
             texts: Texts::new(lang),
             links,
+            paired: Vec::new(),
             saved_revision: editor.revision(),
             editor,
             analysis: Analysis::default(),
@@ -338,6 +341,7 @@ impl App {
         self.built_for = Some(key);
 
         self.analysis = analyse(self.editor.lines());
+        self.pair_links();
         self.outline_info = outline_info(&self.analysis.outline, self.pages());
         self.apply_pending();
         let breaks: Vec<(usize, usize)> = self
@@ -600,6 +604,26 @@ impl App {
     /// or register moved.
     pub(super) fn read_links(&mut self) {
         self.links = self.session.book_links();
+        self.pair_links();
+    }
+
+    /// Pairs the headings of the editor's text with the scenes the links were read for, so
+    /// counts and chips follow headings typed or deleted before a save.
+    fn pair_links(&mut self) {
+        let now: Vec<(&str, Option<&str>)> = self
+            .analysis
+            .scenes
+            .iter()
+            .map(|s| (s.heading.as_str(), s.number.as_deref()))
+            .collect();
+        self.paired = self.links.pair(&now);
+    }
+
+    /// The links of the scene with the n-th heading of the editor's text.
+    pub(crate) fn scene_links(&self, index: usize) -> Option<&SceneLinks> {
+        let place = self.paired.get(index).copied().flatten()?;
+
+        self.links.get(place)
     }
 
     /// After a save: the editor takes the numbers as written, and the book's note is fresh.
