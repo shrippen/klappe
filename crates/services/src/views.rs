@@ -222,6 +222,8 @@ pub struct ScriptLine {
 #[derive(Debug, Default)]
 pub struct BookLinks {
     pub(crate) scenes: HashMap<usize, SceneLinks>,
+    /// Every heading of the text the links were read from, also those without a scene.
+    pub(crate) headings: Vec<crate::session::HeadingKey>,
 }
 
 /// What one scene of the book is linked to.
@@ -231,9 +233,6 @@ pub struct SceneLinks {
     pub counts: Option<(usize, usize)>,
     /// The chips of its elements, by index within the scene (`ScriptLine::index`).
     pub(crate) chips: HashMap<usize, Vec<Chip>>,
-    /// The heading these were read from.
-    pub(crate) heading: String,
-    pub(crate) number: Option<String>,
 }
 
 impl SceneLinks {

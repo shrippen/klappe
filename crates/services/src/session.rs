@@ -8,6 +8,7 @@ use klappe_stellprobe::{Cut, Orbit};
 use crate::error::{write_failed, ServiceError};
 use crate::field::Field;
 use crate::plan_edit::{Grid, Snapping};
+pub(crate) use book_links::HeadingKey;
 use plan_view::PlanView;
 use undo::Snapshot;
 
