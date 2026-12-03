@@ -5,7 +5,7 @@
 use crate::limits::{
     is_camera_height_m, is_camera_lens_mm, is_hold_s, is_tilt_deg, leg_rig, MAX_SET_M,
 };
-use crate::{CameraMark, Mark, Point};
+use crate::{CameraMark, Mark, ObjectMark, Point};
 
 /// The part of a mark that is out of bounds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +54,12 @@ fn common_fault(
 /// but cannot be saved again or drawn.
 pub fn figure_mark_fault(mark: &Mark) -> Option<MarkFault> {
     common_fault(mark.at_s, mark.facing_deg, mark.hold_s, &mark.at, &mark.via)
+}
+
+/// What is wrong with a set object's mark (LH-24), if anything: as `figure_mark_fault`, the
+/// turn counting as the facing.
+pub fn object_mark_fault(mark: &ObjectMark) -> Option<MarkFault> {
+    common_fault(mark.at_s, mark.rotation_deg, mark.hold_s, &mark.at, &[])
 }
 
 /// Like `figure_mark_fault` for a camera's mark, but for its height (which rig it counts with

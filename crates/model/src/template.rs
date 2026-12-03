@@ -1,10 +1,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::camera::Camera;
+use crate::object_track::ObjectTrack;
 use crate::plan::Mark;
 
-/// A set of figures and cameras for a typical set-up (LH-07), e.g. shot and reverse shot.
-/// Places are in metres from the insertion point, which is where the template is put down.
+/// A set of figures and cameras for a typical set-up (LH-07), e.g. shot and reverse shot,
+/// with the ways of set objects in it (LH-24). Places are in metres from the insertion point,
+/// which is where the template is put down.
 /// Built-in entries are named by the catalogue (`template.<id>`); an own entry carries its
 /// `label`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -20,6 +22,11 @@ pub struct Template {
     /// names a figure's `slot`.
     #[serde(default)]
     pub cameras: Vec<Camera>,
+    /// Ways of set objects; the objects themselves are not in the template. A way is placed
+    /// only on a plan whose set has an object of that id. `carried_by` names a figure's
+    /// `slot`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub object_tracks: Vec<ObjectTrack>,
 }
 
 /// A placeholder for a figure: whoever places the template binds it to a character.

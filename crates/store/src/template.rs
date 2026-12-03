@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 use klappe_model::{
     camera_mark_fault, figure_mark_fault, is_aspect, is_camera_lens_mm, is_sensor_width_mm,
-    Template,
+    object_mark_fault, Template,
 };
 use serde::{Deserialize, Serialize};
 
@@ -112,7 +112,7 @@ fn check_templates(templates: &[Template]) -> Result<(), String> {
 }
 
 /// Figures have a slot of their own and marks, all with finite numbers; cameras have marks, a lens and a frame, and
-/// follow a slot of the template.
+/// follow a slot of the template; ways of objects as `check_ways`.
 fn check_parts(template: &Template) -> Result<(), String> {
     for (at, figure) in template.figures.iter().enumerate() {
         let twice = template.figures[..at].iter().any(|f| f.slot == figure.slot);
@@ -135,6 +135,26 @@ fn check_parts(template: &Template) -> Result<(), String> {
             && camera.follows.as_ref().is_none_or(slot_known);
         if !usable {
             return Err(format!("camera {:?} is not usable", camera.label));
+        }
+    }
+
+    check_ways(template)
+}
+
+/// Each way of an object names an object no other way of the template names, has marks with
+/// finite numbers within the bounds, and is carried only by a slot of the template.
+fn check_ways(template: &Template) -> Result<(), String> {
+    let slot_known = |slot: &String| template.figures.iter().any(|f| f.slot == *slot);
+
+    for (at, track) in template.object_tracks.iter().enumerate() {
+        let twice = template.object_tracks[..at]
+            .iter()
+            .any(|t| t.object == track.object);
+        let marks_usable = track.marks.iter().all(|m| {
+            object_mark_fault(m).is_none() && m.carried_by.as_ref().is_none_or(slot_known)
+        });
+        if track.object.trim().is_empty() || twice || track.marks.is_empty() || !marks_usable {
+            return Err(format!("way of object {:?} is not usable", track.object));
         }
     }
 
@@ -213,5 +233,44 @@ mod tests {
 
         take.cameras[0].marks[1].height_m = 121.0;
         assert!(check_templates(&[take]).is_err());
+    }
+
+    /// A way of a set object in a template (LH-24): it names an object, has usable marks, and
+    /// a carrier is a slot of the template.
+    #[test]
+    fn unusable_ways_of_objects_are_refused() {
+        let mark = |carried_by: Option<&str>| klappe_model::ObjectMark {
+            at_s: 1.0,
+            at: klappe_model::Point::new(1.0, -2.0),
+            rotation_deg: 90.0,
+            hold_s: 0.0,
+            carried_by: carried_by.map(str::to_owned),
+        };
+        let with = |object: &str, marks: Vec<klappe_model::ObjectMark>| {
+            let mut template = builtin_templates()[0].clone();
+            template.object_tracks = vec![klappe_model::ObjectTrack {
+                object: object.into(),
+                marks,
+            }];
+            template
+        };
+
+        assert_eq!(check_templates(&[with("tisch", vec![mark(None)])]), Ok(()));
+        assert_eq!(
+            check_templates(&[with("tisch", vec![mark(Some("A"))])]),
+            Ok(())
+        );
+
+        assert!(check_templates(&[with("tisch", vec![mark(Some("Z"))])]).is_err());
+        assert!(check_templates(&[with(" ", vec![mark(None)])]).is_err());
+        assert!(check_templates(&[with("tisch", Vec::new())]).is_err());
+
+        let mut far = mark(None);
+        far.at.x_m = f64::INFINITY;
+        assert!(check_templates(&[with("tisch", vec![far])]).is_err());
+
+        let mut twice = with("tisch", vec![mark(None)]);
+        twice.object_tracks.push(twice.object_tracks[0].clone());
+        assert!(check_templates(&[twice]).is_err());
     }
 }

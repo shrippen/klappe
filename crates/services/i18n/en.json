@@ -803,7 +803,7 @@
  "template.summary": "{figures} figure(s), {cameras} camera(s)",
  "template.hint": "Goes in the middle of the plan. Figures take the project's characters that have no figure on the plan yet; new ones are made when too few are left.",
  "template.name": "Name of the template",
- "template.saveHint": "Files the figures and cameras of the plan on view, with their marks, as a template of the project. Walls, objects and lamps are not part of it.",
+ "template.saveHint": "Files the figures and cameras of the plan on view, with their marks, as a template of the project, and the ways of its objects. Walls, objects and lamps themselves are not part of it: a way comes along only where the set has the same object.",
  "template.saved": "Filed as template “{name}”",
  "template.insert": "Insert",
  "plan.templateImport": "Import templates…",

@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klappe_model::{Project, Template};
+use klappe_model::{ObjectMark, ObjectTrack, Point, Project, Template};
 use klappe_store::{
     builtin_templates, load, load_backup, load_template_file, save, save_backup,
     save_template_file, StoreError,
@@ -40,6 +40,32 @@ fn own_templates_are_saved_and_loaded_with_the_project() {
     let text = fs::read_to_string(dir.join("vorlagen.toml")).unwrap();
 
     assert!(text.contains("[[vorlage]]") && text.contains("label = \"Mein Dialog\""));
+    assert_eq!(load(&dir).unwrap().project.templates, project.templates);
+}
+
+/// The way of a set object in a template comes back as it was saved, carrier and all; a
+/// template without one writes no key, so older files stay as they were (LH-24).
+#[test]
+fn ways_of_objects_are_saved_and_loaded_with_a_template() {
+    let dir = test_dir("templates-ways");
+    let mut with = own("mit-saeule", "Mit Säule");
+    with.object_tracks = vec![ObjectTrack {
+        object: "saeule-1".into(),
+        marks: vec![ObjectMark {
+            at_s: 1.5,
+            at: Point::new(-0.5, 2.25),
+            rotation_deg: 45.0,
+            hold_s: 1.0,
+            carried_by: Some(with.figures[0].slot.clone()),
+        }],
+    }];
+    let mut project = Project::new("Eigene");
+    project.templates = vec![with, own("ohne", "Ohne")];
+
+    save(&dir, &project, None).unwrap();
+    let text = fs::read_to_string(dir.join("vorlagen.toml")).unwrap();
+
+    assert_eq!(text.matches("[[vorlage.object_tracks]]").count(), 1);
     assert_eq!(load(&dir).unwrap().project.templates, project.templates);
 }
 

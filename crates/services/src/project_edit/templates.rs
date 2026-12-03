@@ -2,8 +2,9 @@
 //! placeholder stands for (LH-07).
 
 use klappe_model::{
-    camera_mark_fault, figure_mark_fault, Camera, CameraMark, FigureColor, FigureTrack, FloorPlan,
-    Mark, Point, Project, Template, TemplateFigure,
+    camera_mark_fault, figure_mark_fault, object_mark_fault, Camera, CameraMark, FigureColor,
+    FigureTrack, FloorPlan, Mark, ObjectMark, ObjectTrack, Point, Project, Template,
+    TemplateFigure,
 };
 use klappe_store::{builtin_templates, check_template};
 
@@ -44,7 +45,9 @@ fn new_character(project: &mut Project, name: &str) -> Result<String, ServiceErr
 /// Puts the figures and cameras of the template `id` on the plan `plan` of the scene `scene`,
 /// `at` being the template's insertion point. A placeholder takes the first character the
 /// plan has no figure of yet; when none is left, a character of the placeholder's name is
-/// made (`A`, or `A 2` when a character has that name). Cameras get free letters and follow the figure of their placeholder.
+/// made (`A`, or `A 2` when a character has that name). Cameras get free letters and follow
+/// the figure of their placeholder. A way of an object comes along as `ways_taken` says, carried by the figure of its
+/// placeholder (owner, 03.12.2026).
 pub(crate) fn place(
     project: &mut Project,
     (scene, plan): (&str, &str),
@@ -67,6 +70,55 @@ pub(crate) fn place(
     check_inserted(&template, at)?;
 
     let (scene, plan) = indices(project, scene, plan)?;
+    let bound = bind(project, (scene, plan), &template)?;
+    let ways = placed_ways(
+        project,
+        on_plan(project, scene, plan)?,
+        &template,
+        &bound,
+        at,
+    );
+
+    let target = project
+        .scenes
+        .get_mut(scene)
+        .and_then(|s| s.plans.get_mut(plan))
+        .ok_or(ServiceError::Gone)?;
+
+    for (figure, (_, character)) in template.figures.iter().zip(&bound) {
+        target.figures.push(FigureTrack {
+            character: character.clone(),
+            marks: figure.marks.iter().map(|m| moved_mark(m, at)).collect(),
+        });
+    }
+
+    for camera in &template.cameras {
+        let letter = free_letter(&target.cameras)?;
+        let follows = camera
+            .follows
+            .as_ref()
+            .and_then(|slot| bound_to(&bound, slot));
+
+        target.cameras.push(Camera {
+            id: letter.to_ascii_lowercase().to_string(),
+            label: letter.to_string(),
+            marks: camera.marks.iter().map(|m| moved_camera(m, at)).collect(),
+            follows,
+            ..camera.clone()
+        });
+    }
+    target.object_tracks.extend(ways);
+
+    Ok(())
+}
+
+/// Binds each placeholder of `template` to a character for the plan at `scene`, `plan`, in
+/// the order of the template, as `place` says; makes the characters that are missing.
+fn bind<'t>(
+    project: &mut Project,
+    (scene, plan): (usize, usize),
+    template: &'t Template,
+) -> Result<Vec<(&'t str, String)>, ServiceError> {
     let mut taken = on_plan(project, scene, plan)?
         .figures
         .iter()
@@ -93,36 +145,75 @@ pub(crate) fn place(
         bound.push((figure.slot.as_str(), character));
     }
 
-    let target = project
-        .scenes
-        .get_mut(scene)
-        .and_then(|s| s.plans.get_mut(plan))
-        .ok_or(ServiceError::Gone)?;
+    Ok(bound)
+}
 
-    for (figure, (_, character)) in template.figures.iter().zip(&bound) {
-        target.figures.push(FigureTrack {
-            character: character.clone(),
-            marks: figure.marks.iter().map(|m| moved_mark(m, at)).collect(),
-        });
-    }
+/// The ways of `template` the plan `target` takes (`ways_taken`), moved to `at` and carried
+/// by the characters their placeholders are `bound` to.
+fn placed_ways(
+    project: &Project,
+    target: &FloorPlan,
+    template: &Template,
+    bound: &[(&str, String)],
+    at: Point,
+) -> Vec<ObjectTrack> {
+    ways_taken(project, target, template)
+        .map(|way| ObjectTrack {
+            object: way.object.clone(),
+            marks: way
+                .marks
+                .iter()
+                .map(|m| ObjectMark {
+                    carried_by: m.carried_by.as_ref().and_then(|slot| bound_to(bound, slot)),
+                    ..moved_object(m, at)
+                })
+                .collect(),
+        })
+        .collect()
+}
 
-    for camera in &template.cameras {
-        let letter = free_letter(&target.cameras)?;
-        let follows = camera.follows.as_ref().and_then(|slot| {
-            let found = bound.iter().find(|(name, _)| *name == slot.as_str());
-            found.map(|(_, character)| character.clone())
-        });
+/// The character the placeholder `slot` was bound to.
+fn bound_to(bound: &[(&str, String)], slot: &str) -> Option<String> {
+    let found = bound.iter().find(|(name, _)| *name == slot);
+    found.map(|(_, character)| character.clone())
+}
 
-        target.cameras.push(Camera {
-            id: letter.to_ascii_lowercase().to_string(),
-            label: letter.to_string(),
-            marks: camera.marks.iter().map(|m| moved_camera(m, at)).collect(),
-            follows,
-            ..camera.clone()
-        });
-    }
+/// The ways of `template` the plan `target` takes: those of an object its set has and it has
+/// no way of yet. A template holds no objects, and placing never changes a way that is there.
+fn ways_taken<'a>(
+    project: &Project,
+    target: &FloorPlan,
+    template: &'a Template,
+) -> impl Iterator<Item = &'a ObjectTrack> {
+    let objects: Vec<String> = project
+        .location(&target.location)
+        .map(|location| location.set.objects.iter().map(|o| o.id.clone()).collect())
+        .unwrap_or_default();
+    let tracked: Vec<String> = target
+        .object_tracks
+        .iter()
+        .map(|t| t.object.clone())
+        .collect();
 
-    Ok(())
+    template
+        .object_tracks
+        .iter()
+        .filter(move |way| objects.contains(&way.object) && !tracked.contains(&way.object))
+}
+
+/// Whether placing the template `id` on the plan `plan` of the scene `scene` would give an
+/// object of the set a way: the set layer's lock refuses it then (D-66). False for what the
+/// edit refuses anyway (an unknown template, scene or plan).
+pub(crate) fn moves_objects(project: &Project, (scene, plan): (&str, &str), id: &str) -> bool {
+    let Some(template) = templates::find(&project.templates, id) else {
+        return false;
+    };
+    let Ok((scene, plan)) = indices(project, scene, plan) else {
+        return false;
+    };
+
+    on_plan(project, scene, plan)
+        .is_ok_and(|target| ways_taken(project, target, template).next().is_some())
 }
 
 /// Refuses a template that moved to `at` would hold a mark outside the bounds a template file
@@ -142,6 +233,14 @@ fn check_inserted(template: &Template, at: Point) -> Result<(), ServiceError> {
         if let Some(fault) = (0..marks.len()).find_map(|i| camera_mark_fault(&marks, i)) {
             return Err(refused(fault));
         }
+    }
+
+    let ways = template.object_tracks.iter().flat_map(|t| &t.marks);
+    if let Some(fault) = ways
+        .map(|m| moved_object(m, at))
+        .find_map(|m| object_mark_fault(&m))
+    {
+        return Err(refused(fault));
     }
 
     Ok(())
@@ -190,9 +289,19 @@ fn moved_camera(mark: &CameraMark, by: Point) -> CameraMark {
     }
 }
 
+fn moved_object(mark: &ObjectMark, by: Point) -> ObjectMark {
+    ObjectMark {
+        at: moved(mark.at, by),
+        ..mark.clone()
+    }
+}
+
 /// Files the figures and cameras of the plan `plan` of the scene `scene` under `name` in the
 /// project's templates. The insertion point is the middle of the box that holds all their
-/// marks. A camera that followed a figure of the plan follows its placeholder.
+/// marks. A camera that followed a figure of the plan follows its placeholder. The ways of the
+/// set's objects come along, relative to the same point; a carrier that is a figure of the
+/// plan becomes its placeholder, any other is dropped, as a camera following no figure of the
+/// plan follows none.
 fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<(), ServiceError> {
     let name = name_of(name)?;
     let source = project
@@ -239,6 +348,7 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
             ..camera.clone()
         })
         .collect();
+    let object_tracks = filed_ways(project, source, back, &slots);
 
     let taken = project
         .templates
@@ -252,6 +362,7 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
         label: name,
         figures,
         cameras,
+        object_tracks,
     };
 
     // The project file would refuse it: far places, a rounding that overflows.
@@ -262,6 +373,40 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
     project.templates.push(template);
 
     Ok(())
+}
+
+/// The ways of the objects of `plan`'s set, moved by `back` as `filed`; `slots` pairs each
+/// character of the plan with its placeholder. A way without marks, or of an object the set
+/// no longer has, is left out: it does nothing on the plan either.
+fn filed_ways(
+    project: &Project,
+    plan: &FloorPlan,
+    back: Point,
+    slots: &[(String, String)],
+) -> Vec<ObjectTrack> {
+    let set = project.location(&plan.location).map(|l| &l.set);
+    let in_set = |object: &str| set.is_some_and(|set| set.objects.iter().any(|o| o.id == object));
+    let slot_of = |character: &String| {
+        let found = slots.iter().find(|(id, _)| id == character);
+        found.map(|(_, slot)| slot.clone())
+    };
+
+    plan.object_tracks
+        .iter()
+        .filter(|track| !track.marks.is_empty() && in_set(&track.object))
+        .map(|track| ObjectTrack {
+            object: track.object.clone(),
+            marks: track
+                .marks
+                .iter()
+                .map(|m| ObjectMark {
+                    at: filed(m.at, back),
+                    carried_by: m.carried_by.as_ref().and_then(slot_of),
+                    ..m.clone()
+                })
+                .collect(),
+        })
+        .collect()
 }
 
 /// `base`, or `base 2`, `base 3` … when `taken` has it.
@@ -349,7 +494,10 @@ fn remove(project: &mut Project, id: &str) -> Result<(), ServiceError> {
 
 /// Whether the templates are the same but for their ids.
 fn same_content(a: &Template, b: &Template) -> bool {
-    a.label == b.label && a.figures == b.figures && a.cameras == b.cameras
+    a.label == b.label
+        && a.figures == b.figures
+        && a.cameras == b.cameras
+        && a.object_tracks == b.object_tracks
 }
 
 /// Takes the templates in; one that is there already is skipped, so a file passed on twice
@@ -420,5 +568,73 @@ pub(super) fn apply(project: &mut Project, edit: &TemplateEdit) -> Result<(), Se
         TemplateEdit::EditTemplate { id, name } => rename(project, id, name),
         TemplateEdit::RemoveTemplate { id } => remove(project, id),
         TemplateEdit::ImportTemplates { items } => import(project, items),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::path::Path;
+
+    use super::*;
+
+    const PILLAR: &str = "saeule-1";
+
+    /// The example project, the pillar on a way of one mark at `at` carried by `carrier`.
+    fn example(at: Point, carrier: &str) -> (Project, String, String) {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe");
+        let mut project = klappe_store::load(&dir).unwrap().project;
+        let scene = project.scenes[0].id.clone();
+        let plan = &mut project.scenes[0].plans[0];
+        let id = plan.id.clone();
+        plan.object_tracks = vec![ObjectTrack {
+            object: PILLAR.into(),
+            marks: vec![ObjectMark {
+                at_s: 0.0,
+                at,
+                rotation_deg: 0.0,
+                hold_s: 0.0,
+                carried_by: Some(carrier.into()),
+            }],
+        }];
+
+        (project, scene, id)
+    }
+
+    /// A carrier that is no figure of the plan (a dangling id, which loads without error) is
+    /// dropped when filed, as a camera following such a figure follows none.
+    #[test]
+    fn a_carrier_off_the_plan_is_dropped() {
+        let (mut project, scene, plan) = example(Point::new(6.0, 4.0), "niemand");
+
+        save(&mut project, &scene, &plan, "Ohne Träger").unwrap();
+
+        let way = &project.templates[0].object_tracks[0];
+        assert_eq!(way.object, PILLAR);
+        assert_eq!(way.marks[0].carried_by, None);
+    }
+
+    /// A way that would leave the bounds of a template where it is put down is refused, like
+    /// a figure's mark: the pillar 500 m left of the figures, put down 495 m further left.
+    #[test]
+    fn a_way_beyond_the_bounds_is_refused() {
+        let (mut project, scene, plan) = example(Point::new(-500.0, 4.0), "burgvogt");
+        save(&mut project, &scene, &plan, "Säule").unwrap();
+        let id = project.templates[0].id.clone();
+        let far = klappe_model::MAX_SET_M;
+        let way = project.templates[0].object_tracks[0].marks[0].at;
+        let at = Point::new(-far - way.x_m - 1.0, 0.0);
+        project.scenes[0].plans[0].object_tracks.clear();
+        let before = project.clone();
+
+        let figures_far = project.templates[0]
+            .figures
+            .iter()
+            .flat_map(|f| &f.marks)
+            .any(|m| (m.at.x_m + at.x_m).abs() > far);
+        assert!(!figures_far, "only the way may be out of bounds here");
+        assert!(place(&mut project, (&scene, &plan), &id, at).is_err());
+        assert_eq!(project, before);
     }
 }
