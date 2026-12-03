@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use klappe_model::{Angle, FigureColor, LightKind, Movement, Orientation, Paper, ShotSize};
-use klappe_stellprobe::VectorView;
+use klappe_stellprobe::{PoseWords, VectorView};
 
 const DEFAULT_MARGIN_MM: f64 = 10.0;
 
@@ -41,6 +41,8 @@ pub struct Texts {
     pub drawing: DrawingTexts,
     /// Metre unit, e.g. "m".
     pub unit: String,
+    /// The words a mark's caption gives a sitting or lying figure (LH-22).
+    pub poses: PoseWords,
     /// Between whole and fraction of a length: ',' or '.'.
     pub decimal_separator: char,
     pub shots: ShotTexts,

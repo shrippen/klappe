@@ -1,5 +1,5 @@
 use super::*;
-use klappe_services::{FigureColor, Fill};
+use klappe_services::{FigureColor, Fill, Pose};
 
 fn item(role: Role, shape: Shape, source: Option<Source>) -> Item {
     Item {
@@ -52,7 +52,7 @@ fn every_role_has_its_look() {
         (Role::Frustum, "yellow", "solid", "tint"),
         (Role::Camera, "yellow", "solid", "solid"),
         (Role::FigurePath(red), "red", "dotted", "none"),
-        (Role::Mark(red), "red", "solid", "none"),
+        (Role::Mark(red, Pose::Standing), "red", "solid", "none"),
         (Role::FigureHandle(red), "red", "solid", "solid"),
         (Role::CameraHandle, "yellow", "solid", "solid"),
         (Role::Handle, "accent", "solid", "solid"),

@@ -17,8 +17,8 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use klappe_model::{Orientation, Paper, Point};
-use klappe_stellprobe::{DisplayList, Item, Role, Shape, Source, FIGURE_RADIUS_M};
+use klappe_model::{Orientation, Paper, Point, Pose};
+use klappe_stellprobe::{DisplayList, Item, PoseWords, Role, Shape, Source, FIGURE_RADIUS_M};
 
 use crate::canvas::{Anchor, Dash, Doc, Geom, Prim, Pt, Rect, Stroke, Weight};
 use crate::error::ExportError;
@@ -182,7 +182,10 @@ fn plan_prims(
             (Shape::Image { .. }, _) => image_prim(item, map, &page.images, &mut plan)?,
             (_, Role::Note) => note::prims(item, map, pal, body_m, &mut plan)?,
             (_, Role::North | Role::SunRay) => arrow::prims(item, map, pal, body_m, &mut plan)?,
-            _ => item_prims(item, map, (pal, &page.texts.unit), body_m, &mut plan)?,
+            _ => {
+                let words = (pal, page.texts.unit.as_str(), &page.texts.poses);
+                item_prims(item, map, words, body_m, &mut plan)?
+            }
         }
 
         let strength = page.fade.get(index).copied().unwrap_or(FULL_STRENGTH);
@@ -337,10 +340,16 @@ fn body_radius_m(list: &DisplayList, item: &Item) -> f64 {
 /// For items whose caption has no unit: arrows and notes.
 const NO_UNIT: &str = "";
 
+/// For items whose caption names no pose: arrows and notes.
+const NO_POSES: PoseWords = PoseWords {
+    sitting: String::new(),
+    lying: String::new(),
+};
+
 fn item_prims(
     item: &Item,
     map: &Map,
-    (pal, unit): (&Palette, &str),
+    (pal, unit, poses): (&Palette, &str, &PoseWords),
     body_m: f64,
     out: &mut Vec<Prim>,
 ) -> Result<(), ExportError> {
@@ -399,7 +408,7 @@ fn item_prims(
         stroke,
     });
 
-    let Some(label) = item.caption(unit) else {
+    let Some(label) = item.caption(unit, poses) else {
         return Ok(());
     };
     let (at, anchor) = label_spot(item, &bounds, body_m, map.scale);
@@ -428,7 +437,7 @@ fn label_spot(item: &Item, bounds: &[Pt], body_m: f64, scale: f64) -> (Pt, Ancho
     // A mark's number goes above instead, so a figure standing on it keeps its name below;
     // it sits above the rim of the figure on the mark (`body_m`), which is wider than the mark's.
     let (at, anchor) = match (item.role, &item.shape) {
-        (Role::Mark(_), Shape::Circle { .. }) => (
+        (Role::Mark(..), Shape::Circle { .. }) => (
             (
                 (bounds[0].0 + right) / 2.0,
                 (top + bottom) / 2.0 - body_m * scale - LABEL_GAP_PT,
@@ -571,7 +580,7 @@ fn legend_entries<'a>(list: &DisplayList, texts: &'a Texts) -> Vec<Entry<'a>> {
         Entry {
             key: "mark",
             name: Cow::Borrowed(&texts.mark),
-            role: Role::Mark(color),
+            role: Role::Mark(color, Pose::Standing),
             swatch: Swatch::Mark,
         },
     ];
@@ -615,7 +624,7 @@ fn sign_entries<'a>(list: &DisplayList, texts: &'a Texts, color: FigureColor) ->
     let signed = list
         .items
         .iter()
-        .any(|i| matches!(i.role, Role::Mark(_)) && matches!(i.shape, Shape::Polyline { .. }));
+        .any(|i| matches!(i.role, Role::Mark(..)) && matches!(i.shape, Shape::Polyline { .. }));
     if !signed {
         return Vec::new();
     }
@@ -624,13 +633,13 @@ fn sign_entries<'a>(list: &DisplayList, texts: &'a Texts, color: FigureColor) ->
         Entry {
             key: "arrival",
             name: Cow::Borrowed(&texts.arrival),
-            role: Role::Mark(color),
+            role: Role::Mark(color, Pose::Standing),
             swatch: Swatch::Arrival,
         },
         Entry {
             key: "departure",
             name: Cow::Borrowed(&texts.departure),
-            role: Role::Mark(color),
+            role: Role::Mark(color, Pose::Standing),
             swatch: Swatch::Departure,
         },
     ]

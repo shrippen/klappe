@@ -138,6 +138,7 @@ fn page() -> Page {
         drawing: Default::default(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: texts(),
         lamps: LampTexts::default(),
     };

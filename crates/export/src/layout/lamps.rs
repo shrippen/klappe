@@ -117,6 +117,7 @@ mod tests {
             departure: String::new(),
             unit: "m".into(),
             decimal_separator: ',',
+            poses: Default::default(),
             shots: Default::default(),
             drawing: Default::default(),
             lamps: LampTexts {

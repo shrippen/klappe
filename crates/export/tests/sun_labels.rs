@@ -42,6 +42,7 @@ fn out(width_m: f64, depth_m: f64) -> String {
         departure: "Departure".into(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: Default::default(),
         drawing: Default::default(),
         lamps: Default::default(),

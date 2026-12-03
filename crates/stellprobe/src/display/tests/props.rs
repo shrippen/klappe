@@ -72,7 +72,7 @@ fn an_object_without_marks_stays_where_the_set_puts_it() {
     let list = render(&project(), &set, &plan, 4.0, &|_| None);
 
     assert!(near(centre(&list), Point::new(5.0, 3.0)));
-    assert_eq!(count(&list, Role::Mark(TRACK_COLOR)), 0);
+    assert_eq!(count(&list, Role::Mark(TRACK_COLOR, Pose::Standing)), 0);
 }
 
 #[test]
@@ -97,12 +97,12 @@ fn the_marks_and_the_way_are_drawn() {
     ]);
     let list = render(&project(), &set, &plan, 0.0, &|_| None);
 
-    assert_eq!(count(&list, Role::Mark(TRACK_COLOR)), 2);
+    assert_eq!(count(&list, Role::Mark(TRACK_COLOR, Pose::Standing)), 2);
     assert_eq!(count(&list, Role::FigurePath(TRACK_COLOR)), 1);
     let numbered: Vec<_> = list
         .items
         .iter()
-        .filter(|i| i.role == Role::Mark(TRACK_COLOR))
+        .filter(|i| i.role == Role::Mark(TRACK_COLOR, Pose::Standing))
         .map(|i| (i.label.clone().unwrap(), i.source.clone().unwrap()))
         .collect();
     assert_eq!(
@@ -162,5 +162,5 @@ fn a_track_of_an_object_the_set_lacks_draws_nothing() {
 
     let list = render(&project(), &set, &plan, 0.0, &|_| None);
 
-    assert_eq!(count(&list, Role::Mark(TRACK_COLOR)), 0);
+    assert_eq!(count(&list, Role::Mark(TRACK_COLOR, Pose::Standing)), 0);
 }

@@ -140,7 +140,7 @@ fn captions(list: &DisplayList) -> Vec<Option<String>> {
     list.items
         .iter()
         .filter(|i| matches!(i.role, Role::CameraMark { .. }))
-        .map(|i| i.caption("m"))
+        .map(|i| i.caption("m", &PoseWords::default()))
         .collect()
 }
 
@@ -173,7 +173,10 @@ fn the_unit_of_a_height_is_the_callers() {
         .iter()
         .rfind(|i| matches!(i.role, Role::CameraMark { .. }))
         .unwrap();
-    assert_eq!(last.caption("ft").as_deref(), Some("35 ft"));
+    assert_eq!(
+        last.caption("ft", &PoseWords::default()).as_deref(),
+        Some("35 ft")
+    );
 }
 
 /// A camera that is no drone shows no heights.

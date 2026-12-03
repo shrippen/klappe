@@ -278,10 +278,13 @@ pub fn shapes_json(
                 caption["opacity"] = json!(drawn.strength(n));
                 caption
             }),
+            // A drone's mark says its height, a figure's mark its pose (LH-22).
             Role::CameraMark {
                 height_m: Some(_), ..
-            } => shape(dir, i, drawn.strength(n), selected).map(|mut mark| {
-                mark["text"] = json!(i.caption(heights.unit()).unwrap_or_default());
+            }
+            | Role::Mark(..) => shape(dir, i, drawn.strength(n), selected).map(|mut mark| {
+                let caption = i.caption(heights.unit(), heights.poses());
+                mark["text"] = json!(caption.unwrap_or_default());
                 mark
             }),
             _ => shape(dir, i, drawn.strength(n), selected),

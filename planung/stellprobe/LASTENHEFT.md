@@ -109,7 +109,7 @@ Priorität: **M** = Muss (erste Version), **S** = Soll, **K** = Kann (später).
 |---|---|---|
 | LH-20 | Figur platzieren mit Position und Blickrichtung. | M |
 | LH-21 | Bewegungswege mit nummerierten Marks; Wege als Kurven. | M |
-| LH-22 | Zustand je Mark: stehend, sitzend, liegend. | S |
+| LH-22 | Zustand je Mark: stehend, sitzend, liegend. Plan und Druck schreiben bei sitzend und liegend ein Wort hinter die Nummer des Marks („2 · sitzt“, „2 · liegt“), wie die Höhe der Drohne (D-60) in der Farbe der Nummer, stehend nichts; der Tooltip nennt „Haltung: sitzend“ (Eigentümer, 03.12.2026). | S |
 | LH-23 | Statisten und Gruppen als ein Element. | S |
 | LH-24 | Requisiten, die von Figuren bewegt werden, mit eigenem Weg. | K |
 | LH-25 | Größe von Figuren und Objekten änderbar (Kind, Pferd, Kutsche). | S |

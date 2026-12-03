@@ -55,6 +55,7 @@ fn printed_radius(size_m: Option<f64>) -> f64 {
         departure: "Departure".into(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: Default::default(),
         drawing: Default::default(),
         lamps: Default::default(),

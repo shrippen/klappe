@@ -132,7 +132,7 @@ fn coming_and_going() -> FloorPlan {
 fn marks(list: &DisplayList) -> usize {
     list.items
         .iter()
-        .filter(|i| i.role == Role::Mark(FigureColor::Purple) && i.label.is_some())
+        .filter(|i| i.role == Role::Mark(FigureColor::Purple, Pose::Standing) && i.label.is_some())
         .count()
 }
 
@@ -214,7 +214,7 @@ fn marks_show_appearing_and_leaving() {
     let mark_items = || {
         list.items
             .iter()
-            .filter(|i| matches!(i.role, Role::Mark(FigureColor::Purple)))
+            .filter(|i| matches!(i.role, Role::Mark(FigureColor::Purple, _)))
     };
     let labels: Vec<_> = mark_items().filter_map(|i| i.label.as_deref()).collect();
     assert_eq!(labels, ["1", "2", "3"]);
@@ -257,4 +257,38 @@ fn a_fading_figure_carries_its_opacity() {
 
     let still = render(&project(), &set(), &p, 5.0, &|_| None);
     assert!(still.items.iter().all(|i| i.opacity == 1.0));
+}
+
+/// LH-22: a mark carries its figure's pose; the caption says it after the number, standing
+/// says nothing and the chevrons stay without text.
+#[test]
+fn a_mark_caption_names_its_pose() {
+    let mut p = coming_and_going();
+    p.figures[0].marks[1].pose = Pose::Sitting;
+    p.figures[0].marks[2].pose = Pose::Lying;
+    let list = render(&project(), &set(), &p, 0.0, &|_| None);
+    let words = PoseWords {
+        sitting: "sitzt".into(),
+        lying: "liegt".into(),
+    };
+    let captions: Vec<_> = list
+        .items
+        .iter()
+        .filter(|i| matches!(i.role, Role::Mark(FigureColor::Purple, _)))
+        .map(|i| i.caption("m", &words))
+        .collect();
+
+    // Rings 1 to 3, then the chevrons of mark 2 (leaves) and mark 3 (appears), in list order.
+    let mut rings: Vec<_> = captions.iter().flatten().cloned().collect();
+    rings.sort();
+    assert_eq!(rings, ["1", "2 · sitzt", "3 · liegt"]);
+    assert_eq!(captions.iter().filter(|c| c.is_none()).count(), 2);
+
+    // Without words the number stays alone.
+    let plain: Vec<_> = list
+        .items
+        .iter()
+        .filter_map(|i| i.caption("m", &PoseWords::default()))
+        .collect();
+    assert!(plain.iter().all(|c| !c.contains(" · ")), "{plain:?}");
 }

@@ -33,6 +33,7 @@ fn page(orientation: Orientation, points: Vec<(String, String)>) -> Page {
         drawing: Default::default(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: ShotTexts {
             title: "Shotliste".into(),
             columns: crate::ShotColumns {

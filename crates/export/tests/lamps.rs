@@ -42,6 +42,7 @@ fn page(lamps: LampTexts) -> Page {
         departure: "Departure".into(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: ShotTexts::default(),
         drawing: Default::default(),
         lamps,

@@ -114,8 +114,8 @@ pub use klappe_model::{
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,
-    LightGrip, ObjectGrip, OpeningEnd, Picture, PictureLabel, Role, SceneRole, Shape, ShotOrder,
-    Source, NOTE_TEXT_M,
+    LightGrip, ObjectGrip, OpeningEnd, Picture, PictureLabel, PoseWords, Role, SceneRole, Shape,
+    ShotOrder, Source, NOTE_TEXT_M,
 };
 
 // Fountain, so the TUI editor can style and list what it types without the script crate;

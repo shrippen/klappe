@@ -73,6 +73,7 @@ fn page(with_image: bool) -> Page {
         drawing: Default::default(),
         unit: "m".into(),
         decimal_separator: ',',
+        poses: Default::default(),
         shots: ShotTexts::default(),
         lamps: LampTexts::default(),
     };

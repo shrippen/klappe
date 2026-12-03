@@ -146,7 +146,7 @@ pub(super) fn is_shown(
 pub(super) fn layer_of(role: Role, source: Option<&Source>) -> Layer {
     // The marks and the way of a set object are on the set's layer (LH-24).
     if matches!(source, Some(Source::Object(_) | Source::ObjectMark { .. }))
-        && matches!(role, Role::Mark(_) | Role::FigurePath(_))
+        && matches!(role, Role::Mark(..) | Role::FigurePath(_))
     {
         return Layer::Set;
     }
@@ -178,6 +178,6 @@ pub(super) fn layer_of(role: Role, source: Option<&Source>) -> Layer {
         | Role::GroupDot
         | Role::FigurePath(_)
         | Role::FigureHandle(_)
-        | Role::Mark(_) => Layer::Figures,
+        | Role::Mark(..) => Layer::Figures,
     }
 }
