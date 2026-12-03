@@ -49,6 +49,9 @@ QtObject {
     /** Force Leinen, whatever the platform theme says (an app's style setting); preferDark wins. */
     property bool preferLight: false
 
+    /** Dialog, toast and popup surfaces without transparency (phones in daylight). Default off. */
+    property bool opaqueSurfaces: false
+
     /**
      * The app runs the Material style (Android). Kirigami then derives its
      * colors from the Material attached properties, so the app hands Kante's
@@ -432,7 +435,14 @@ QtObject {
     readonly property color sunkenColor: themed ? palette.sunken : tint(Kirigami.Theme.textColor, 0.06)
     readonly property color frameColor: themed ? palette.frame : tint(Kirigami.Theme.textColor, 0.12)
     readonly property color ruleColor: themed ? palette.rule : tint(Kirigami.Theme.textColor, 0.12)
-    readonly property color dialogColor: themed ? palette.dialog : Kirigami.Theme.backgroundColor
+    /**
+     * Ground of dialogs, toasts, popups, menus and drawers. Alpha 1 with `opaqueSurfaces`, so the
+     * page behind does not show through.
+     */
+    readonly property color dialogColor: {
+        var c = themed ? palette.dialog : Kirigami.Theme.backgroundColor
+        return opaqueSurfaces ? Qt.rgba(c.r, c.g, c.b, 1) : c
+    }
     /** Tint of a glass layer over blurred content (`KanteGlassPanel`); System: the platform ground, same alpha. */
     readonly property color glassColor: themed ? palette.glass : Qt.alpha(Kirigami.Theme.backgroundColor, palette.glass.a)
     /** Tint where nothing is blurred (no GPU): dense enough that text stays readable. */
