@@ -96,7 +96,7 @@ fn a_call_crosses_the_socket() {
         };
         let mut line = String::new();
         let _ = BufReader::new(&stream).read_line(&mut line);
-        let _ = writeln!(&stream, "{}", crate::answer(None, &line));
+        let _ = writeln!(&stream, "{}", crate::answer(None, &line).reply(None));
     });
 
     let answer = ask_window(Some(&path), &json!({ "name": "script" }));

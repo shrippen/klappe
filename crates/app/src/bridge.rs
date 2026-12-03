@@ -1279,6 +1279,19 @@ pub mod qobject {
         #[cxx_name = "serveAssistant"]
         fn serve_assistant(self: Pin<&mut Self>);
 
+        /// An assistant's call comes (D-65): what the editor holds of the screenplay goes to
+        /// the session first, so the tools read and change the text as typed.
+        #[qsignal]
+        #[cxx_name = "assistantCalls"]
+        fn assistant_calls(self: Pin<&mut Self>);
+
+        /// An assistant changes the screenplay (D-65): the editor shows it and puts `text` in
+        /// place of `from` to `to` (UTF-16 positions of `scriptText`) as one step of its
+        /// history, then sends it to the session. The call's answer says whether it did.
+        #[qsignal]
+        #[cxx_name = "assistantEditsScript"]
+        fn assistant_edits_script(self: Pin<&mut Self>, from: i32, to: i32, text: &QString);
+
         /// Takes the list stored in the settings (`recentStore`) and shows it in `recentJson`.
         #[qinvokable]
         #[cxx_name = "loadRecent"]

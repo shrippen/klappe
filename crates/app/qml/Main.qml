@@ -382,6 +382,18 @@ Kirigami.ApplicationWindow {
             outsideDialog.open()
         }
     }
+    // D-65: an assistant reads and changes the screenplay as typed so far; its change is made
+    // in the editor, shown first, so Ctrl+Z there takes it back.
+    Connections {
+        target: ctl
+        function onAssistantCalls() {
+            screenplay.flush()
+        }
+        function onAssistantEditsScript(from, to, text) {
+            root.openModule("screenplay")
+            screenplay.assistantEdit(from, to, text)
+        }
+    }
 
     ProjectGuard {
         id: guard

@@ -5,17 +5,23 @@ use serde_json::{json, Value};
 
 use crate::plan_edits::plan_edits;
 use crate::project_edits::project_edits;
+use crate::script_edit::{self, ScriptEdit};
 use crate::{edit, project, read};
 
 /// What a tool gives back: its text, or why it could not.
 pub(crate) type Outcome = Result<String, String>;
 
 const NO_PROJECT: &str = "No project is open in Klappe: open one in the window first.";
+const DONE: &str = "Done.";
+const NOT_TAKEN: &str = "The screenplay did not change: the window's editor holds another text \
+    than `script` showed. Read `script` again and send the lines anew.";
 
 /// What a tool does: reading takes the session as it is, changing needs it mutable.
 enum Run {
     Read(fn(&Session, &Value) -> Outcome),
     Edit(fn(&mut Session, &Value) -> Outcome),
+    /// Works out a change of the screenplay, which the window's editor makes.
+    Script(fn(&Session, &Value) -> Result<ScriptEdit, String>),
 }
 
 struct Tool {
@@ -72,6 +78,23 @@ const TOOLS: &[Tool] = &[
         description: "The whole screenplay as Fountain text.",
         args: &[],
         run: Run::Read(read::script),
+    },
+    Tool {
+        name: "edit_script",
+        description: "Changes the screenplay: lines `first_line` to `last_line` (from 1, as \
+            `script` shows them) become `text`, Fountain, several lines if need be. \
+            `last_line` one less than `first_line` inserts before `first_line`; an empty `text` \
+            removes the lines. The window shows the screenplay and makes the change in its \
+            editor: one step of its undo (Ctrl+Z there), saved with the project.",
+        args: &[
+            text("first_line", "First line to replace, from 1."),
+            text(
+                "last_line",
+                "Last line to replace; first_line - 1 to insert.",
+            ),
+            text("text", "The new lines as Fountain; empty removes them."),
+        ],
+        run: Run::Script(script_edit::edit_script),
     },
     Tool {
         name: "plan",
@@ -301,14 +324,65 @@ fn schema(args: &[Arg]) -> Value {
     json!({ "type": "object", "properties": properties, "required": required })
 }
 
-/// Answers one tool call, `{"name": …, "arguments": {…}}` as `tools/call` sends it, with what
-/// `tools/call` returns: the text, and `isError` when the tool could not. A tool that changes
-/// the project does it on `session`.
-pub fn answer(session: Option<&mut Session>, call: &str) -> String {
-    result(run(session, call)).to_string()
+/// The answer to one tool call. A change of the screenplay is the window's to make in its
+/// editor (`script`); the reply then says whether it did.
+#[derive(Debug)]
+pub struct Answer {
+    outcome: Outcome,
+    script: Option<ScriptEdit>,
 }
 
-fn run(session: Option<&mut Session>, call: &str) -> Outcome {
+impl Answer {
+    /// The change of the screenplay the window's editor makes before it replies.
+    pub fn script(&self) -> Option<&ScriptEdit> {
+        self.script.as_ref()
+    }
+
+    /// What `tools/call` returns: the text, and `isError` when the tool could not. `script_now`
+    /// is the session's screenplay after the window made the change of `script`; one it did
+    /// not take, or no window, is an error.
+    pub fn reply(self, script_now: Option<&str>) -> String {
+        let taken = self
+            .script
+            .as_ref()
+            .is_none_or(|edit| script_now.is_some_and(|now| edit.is_taken(now)));
+        let outcome = if taken {
+            self.outcome
+        } else {
+            Err(NOT_TAKEN.to_owned())
+        };
+
+        result(outcome).to_string()
+    }
+}
+
+/// Answers one tool call, `{"name": …, "arguments": {…}}` as `tools/call` sends it. A tool that
+/// changes the project does it on `session`; a change of the screenplay comes back as a request
+/// (`Answer::script`).
+pub fn answer(session: Option<&mut Session>, call: &str) -> Answer {
+    match run(session, call) {
+        Ok(Done::Text(text)) => Answer {
+            outcome: Ok(text),
+            script: None,
+        },
+        Ok(Done::Script(edit)) => Answer {
+            outcome: Ok(DONE.to_owned()),
+            script: Some(edit),
+        },
+        Err(text) => Answer {
+            outcome: Err(text),
+            script: None,
+        },
+    }
+}
+
+/// What a tool did: answered, or asks the window to change the screenplay.
+enum Done {
+    Text(String),
+    Script(ScriptEdit),
+}
+
+fn run(session: Option<&mut Session>, call: &str) -> Result<Done, String> {
     let call: Value = serde_json::from_str(call).map_err(|e| format!("Not a tool call: {e}"))?;
     let name = call["name"].as_str().unwrap_or_default();
     let tool = TOOLS
@@ -316,10 +390,12 @@ fn run(session: Option<&mut Session>, call: &str) -> Outcome {
         .find(|tool| tool.name == name)
         .ok_or_else(|| format!("No tool named `{name}`."))?;
     let session = session.ok_or(NO_PROJECT)?;
+    let args = &call["arguments"];
 
     match tool.run {
-        Run::Read(read) => read(session, &call["arguments"]),
-        Run::Edit(edit) => edit(session, &call["arguments"]),
+        Run::Read(read) => read(session, args).map(Done::Text),
+        Run::Edit(edit) => edit(session, args).map(Done::Text),
+        Run::Script(script) => script(session, args).map(Done::Script),
     }
 }
 

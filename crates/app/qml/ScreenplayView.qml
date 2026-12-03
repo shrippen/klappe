@@ -302,6 +302,30 @@ RowLayout {
         _replaying = false
     }
 
+    /// The next change of the history is a step of its own.
+    function seal() {
+        if (tools.item && tools.item.seal) {
+            tools.item.seal()
+        }
+    }
+
+    /// An assistant's change (D-65): `text` in place of `from` to `to` of the controller's
+    /// text, as a step of the history of its own, so Ctrl+Z takes it back; it goes to the
+    /// session at once and the cursor stands behind it. An editor that holds another text
+    /// changes nothing; the controller then tells the assistant so.
+    function assistantEdit(from, to, text) {
+        flush()
+        if (doc.read() !== controller.scriptText) {
+            return
+        }
+
+        seal()
+        putText(from, to, text)
+        seal()
+        moveCursor(from + text.length)
+        flush()
+    }
+
     /// The keys of the text that are not typing (ScriptKeys).
     function keyPressed(event) {
         keys.pressed(event)
