@@ -18,6 +18,11 @@ import "TrackData.js" as TrackData
 // edge of a shot in the cut row moves that edge. While the button is down a line and the time
 // show where it lands; the controller (services) snaps it to 0.1 s (Shift: free) and keeps it
 // between its neighbours; on release one undo step is made. A locked layer is not grabbed.
+//
+// Keys (LH-61, NF-06): a click on a mark, or Enter on the mark under the playhead, picks it
+// (a figure's mark is also selected in the plan); Left / Right then move it by 0.1 s, with
+// Shift by 1 s, one undo step each, kept between its neighbours as a drag. Escape, a click
+// beside the marks or another selection in the plan drop the pick.
 Item {
     id: line
 
@@ -47,6 +52,10 @@ Item {
     readonly property var locks: controller.locksJson ? JSON.parse(controller.locksJson) : ({})
 
     property bool playing: false
+    /// The mark the arrows move: { kind, id, index } of a figure or camera track; null for none.
+    property var picked: null
+    readonly property real stepS: 0.1
+    readonly property real bigStepS: 1
     property bool looping: false
     property real speed: 1
 
@@ -81,7 +90,11 @@ Item {
         target: line.controller
         function onSwitched() {
             line.playing = false
+            line.picked = null
             reader.stop()
+        }
+        function onSelectedKeyChanged() {
+            line.picked = null
         }
     }
     // Also the voice of a scene that has ended by itself.
@@ -128,6 +141,24 @@ Item {
         lanes.dragSeconds = controller.dragTime(key, seconds, shift ? "free" : "tenths")
     }
 
+    // Picks mark `marker` of row `index` (-1: none). A figure's mark is selected in the plan
+    // first: that selection drops an older pick.
+    function pick(index, marker) {
+        const tr = index >= 0 ? source[index] : null
+        if (!tr || marker < 0) {
+            picked = null
+            return
+        }
+        if (tr.kind === "figure") {
+            controller.showLink("mark", tr.id, marker)
+        }
+        picked = { kind: tr.kind, id: tr.id, index: marker }
+    }
+
+    function isPicked(tr, marker) {
+        return picked !== null && picked.kind === tr.kind && picked.id === tr.id && picked.index === marker
+    }
+
     // The cut order's lanes are named by their number, so each eye button and row says which one
     // it is.
     function cutLaneName(lane) {
@@ -143,7 +174,7 @@ Item {
         // Only the edges of a shot are dragged, not the walks between marks or a light's span.
         segments: tr.segments.map(s => ({ from: s.from_s, to: s.to_s, text: s.text, selected: s.selected,
                                           locked: tr.kind !== "cut" })),
-        markers: tr.markers.map(m => ({ at: m.at_s, text: m.text }))
+        markers: tr.markers.map((m, i) => ({ at: m.at_s, text: m.text, selected: line.isPicked(tr, i) }))
     }))
 
     // The rows decide the height (D-45): folded, the plan gets the rest.
@@ -249,6 +280,12 @@ Item {
             onEdgeDragged: (index, segment, edge, seconds, done, shift) => {
                 const tr = line.source[index]
                 line.drag("shot-" + edge + ":0:" + tr.segments[segment].key, seconds, done, shift)
+            }
+            onMarkerPicked: (index, marker) => line.pick(index, marker)
+            onMarkerStepped: (index, marker, direction, shift) => {
+                const tr = line.source[index]
+                line.controller.nudgeTime(tr.kind + ":" + marker + ":" + tr.id,
+                                          direction * (shift ? line.bigStepS : line.stepS))
             }
         }
     }

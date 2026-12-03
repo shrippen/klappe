@@ -3,8 +3,8 @@ import io.github.shrippen.klappe
 import "lib"
 
 // NF-06: the keyboard's ways. stepView turns, shifts and zooms the 3D view without an edit and
-// not in the plan; nudgeTime moves the selected mark or the edges of the selected shot by a
-// tenth of a second, one undo step each, and refuses without a selection.
+// not in the plan; nudgeTime moves the selected mark, the edges of the selected shot or a mark
+// the timeline picked, one undo step each, and refuses without a selection.
 Item {
     Watchdog {}
     Controller { id: ctl }
@@ -74,6 +74,12 @@ Item {
             }
             if (ctl.nudgeTime("nonsense", 0.1)) {
                 return fail("an unknown edge was taken")
+            }
+
+            // A camera's mark the timeline picked, named as a drag names it.
+            const camera = () => JSON.parse(ctl.tracksJson).find(t => t.id === "a").markers.map(m => m.at_s)
+            if (!ctl.nudgeTime("camera:1:a", -1) || camera()[1] !== 5) {
+                return fail("the camera's mark did not arrive a second earlier: " + camera())
             }
             Qt.exit(0)
         }

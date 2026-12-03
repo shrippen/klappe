@@ -235,3 +235,29 @@ fn a_nudge_is_refused_on_a_locked_layer_and_for_nothing() {
     assert!(s.nudge_time(&elisabeth(9), 0.1).is_err());
     assert_eq!(arrivals(&s), vec![0.0, 6.0, 14.0]);
 }
+
+/// NF-06: a camera's mark, picked in the timeline, moves by the keys' steps (0.1 s, with Shift
+/// 1 s), one undo step each; the cameras' lock refuses it.
+#[test]
+fn a_nudge_moves_a_camera_mark_by_the_keys_steps() {
+    let mut s = open();
+    let camera = |s: &Session| -> Vec<f64> {
+        let marks = &s.plan().unwrap().camera("a").unwrap().marks;
+        marks.iter().map(|m| m.at_s).collect()
+    };
+
+    s.nudge_time(&camera_a(1), -1.0).unwrap();
+    s.nudge_time(&camera_a(1), -1.0).unwrap();
+    s.nudge_time(&camera_a(1), 0.1).unwrap();
+    assert_eq!(camera(&s), vec![0.0, 4.1]);
+
+    s.undo();
+    assert_eq!(camera(&s), vec![0.0, 4.0]);
+
+    s.set_lock(Layer::Cameras, Lock::Locked);
+    assert!(matches!(
+        s.nudge_time(&camera_a(1), 0.1),
+        Err(ServiceError::Locked(Layer::Cameras))
+    ));
+    assert_eq!(camera(&s), vec![0.0, 4.0]);
+}
