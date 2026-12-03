@@ -1137,6 +1137,7 @@
  "step.AddNote": "Add note",
  "step.EditNote": "Edit note",
  "step.AddImage": "Add image",
+ "step.AddImages": "Add images",
  "step.SetImageOpacity": "Change opacity",
  "step.ReplaceImage": "Replace image",
  "step.AddDrawing": "Add drawing",
