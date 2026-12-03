@@ -100,7 +100,7 @@ pub(super) fn check_labels(path: &Path, scenes: &[Scene]) -> Result<(), StoreErr
                 }
                 if !label.bound.as_deref().is_none_or(is_plan_binding) {
                     return Err(parse(format!(
-                        "{at}: label {} is bound to {:?}, not a figure or a mark",
+                        "{at}: label {} is bound to {:?}, not an element of the plan",
                         label.id, label.bound
                     )));
                 }
@@ -132,7 +132,8 @@ pub(super) fn check_shot_images(path: &Path, scenes: &[Scene]) -> Result<(), Sto
     Ok(())
 }
 
-/// Whether `bound` is what a plan's label has: `figure:<id>` or `mark:<id>:<index>`.
+/// Whether `bound` is what a plan's label has: a figure, a camera, a lamp or a mark of one
+/// (`klappe_model::Binding`), not an object.
 fn is_plan_binding(bound: &str) -> bool {
     Binding::parse(bound).is_some_and(|b| b.is_plan())
 }

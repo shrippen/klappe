@@ -350,22 +350,24 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Formatversion: ein Feld mehr, das ältere Fassungen nicht kennen und beim Speichern verlieren.
 - **Beschriftung an ein Element gebunden (LH-118):** eine Notiz mit `bound`, dem Schlüssel
   des Elements, dessen Beschriftung sie ist. Ein Objekt gehört dem Drehort: seine Beschriftung
-  ist eine gewöhnliche `[[set.notes]]` mit `bound = "object:<id>"`. Figur und Mark gehören dem
-  Plan: ihre Beschriftungen stehen in `labels` im Floorplan (`szenen/<id>.json`), je Eintrag
-  wie eine Notiz (`id` `t1`, `t2` …, innerhalb des Plans, `at`, `text`, `width_m`) mit `bound` =
-  `figure:<figur>` (die Figur am Abspielkopf) oder `mark:<figur>:<index>` (der Mark mit diesem
-  Index, von 0). Sie leben und sterben mit dem Plan: eine Kopie des Plans kopiert sie, das
+  ist eine gewöhnliche `[[set.notes]]` mit `bound = "object:<id>"`. Figur, Kamera, Lampe und
+  ihre Marks gehören dem Plan: ihre Beschriftungen stehen in `labels` im Floorplan
+  (`szenen/<id>.json`), je Eintrag wie eine Notiz (`id` `t1`, `t2` …, innerhalb des Plans, `at`,
+  `text`, `width_m`) mit `bound` = `figure:<figur>` (die Figur am Abspielkopf),
+  `mark:<figur>:<index>` (der Mark mit diesem Index, von 0), `camera:<id>` (die Kamera am
+  Abspielkopf), `camera-mark:<id>:<index>` (der Mark der Kamera mit diesem Index, von 0) oder
+  `light:<id>` (die Lampe). Sie leben und sterben mit dem Plan: eine Kopie des Plans kopiert sie, das
   Löschen des Plans oder der Szene nimmt sie mit; kein Schlüssel nennt Plan oder Szene. Sie
   werden im Plan, in 3D und in den Ausgaben wie Notizen gezeichnet. `at` bleibt der Ort des
   Kärtchens. Die Bearbeitung verschiebt es um dieselbe Strecke wie das Element; zieht man die
   Notiz selbst, bleibt sie gebunden und das Abstandsmaß ändert sich. Fehlt das Element
-  (entfernt) oder ändert sich bei `mark:` die Zahl der Marks der Figur (der Index meint sonst
+  (entfernt) oder ändert sich bei `mark:` oder `camera-mark:` die Zahl der Marks der Figur oder Kamera (der Index meint sonst
   einen anderen Mark), wird die Bindung gelöst, die Notiz bleibt stehen. Eine Kopie (Strg+D)
   ist ungebunden. Bei gesperrter Ebene Notizen lehnt die Sitzung eine Bearbeitung ab, die eine
   Notiz oder Beschriftung verschieben oder lösen würde. Ohne Bindung fehlt der Schlüssel, ohne
   Beschriftungen fehlt `labels`; ein unlesbarer Schlüssel bindet nichts. Laden lehnt eine Beschriftung ab, deren Breite unter
   0,6 m liegt oder keine Zahl ist, mit doppelter `id` im Plan, mit einer `id`, die nicht mit `t` beginnt, oder mit
-  `bound` ungleich `figure:`/`mark:`. Eine Notiz des Drehorts lädt nicht, wenn ihre `id` nicht mit
+  `bound` ungleich `figure:`/`mark:`/`camera:`/`camera-mark:`/`light:`. Eine Notiz des Drehorts lädt nicht, wenn ihre `id` nicht mit
   `n` beginnt oder ihr `bound` nicht `object:<id>` ist. So sind die Ids beider Arten nie gleich,
   auch wenn eine Szene an einen anderen Drehort zieht (`Source::Note` nennt beide nur mit der
   `id`). Ältere Projekte laden

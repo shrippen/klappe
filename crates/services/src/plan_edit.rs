@@ -470,7 +470,7 @@ impl PlanEdit {
                 Layer::Notes
             }
             PlanEdit::SetObject { source, change } => match change {
-                ObjectChange::Label(_) => Layer::Notes,
+                ObjectChange::Label(_) | ObjectChange::LabelMark(_) => Layer::Notes,
                 _ => layer_of_source(source),
             },
             PlanEdit::AddDrawing { .. } => Layer::Drawings,

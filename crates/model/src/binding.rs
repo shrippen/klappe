@@ -4,6 +4,9 @@
 //!  object:<id>                  an object of the set
 //!  figure:<character>           a figure of a plan
 //!  mark:<character>:<index>     a mark of a figure
+//!  camera:<id>                  a camera of a plan
+//!  camera-mark:<id>:<index>     a mark of a camera
+//!  light:<id>                   a lamp of a plan
 //! ```
 
 /// The element a note is a label of.
@@ -12,6 +15,9 @@ pub enum Binding {
     Object(String),
     Figure(String),
     Mark { character: String, index: usize },
+    Camera(String),
+    CameraMark { camera: String, index: usize },
+    Light(String),
 }
 
 impl Binding {
@@ -23,17 +29,17 @@ impl Binding {
             "object" if !rest.is_empty() => Some(Self::Object(rest.to_owned())),
             "figure" if !rest.is_empty() => Some(Self::Figure(rest.to_owned())),
             "mark" => {
-                let (character, index) = rest.rsplit_once(':')?;
+                let (character, index) = indexed(rest)?;
 
-                if character.is_empty() {
-                    return None;
-                }
-
-                Some(Self::Mark {
-                    character: character.to_owned(),
-                    index: index.parse().ok()?,
-                })
+                Some(Self::Mark { character, index })
             }
+            "camera" if !rest.is_empty() => Some(Self::Camera(rest.to_owned())),
+            "camera-mark" => {
+                let (camera, index) = indexed(rest)?;
+
+                Some(Self::CameraMark { camera, index })
+            }
+            "light" if !rest.is_empty() => Some(Self::Light(rest.to_owned())),
             _ => None,
         }
     }
@@ -44,6 +50,9 @@ impl Binding {
             Self::Object(id) => format!("object:{id}"),
             Self::Figure(character) => format!("figure:{character}"),
             Self::Mark { character, index } => format!("mark:{character}:{index}"),
+            Self::Camera(id) => format!("camera:{id}"),
+            Self::CameraMark { camera, index } => format!("camera-mark:{camera}:{index}"),
+            Self::Light(id) => format!("light:{id}"),
         }
     }
 
@@ -51,6 +60,17 @@ impl Binding {
     pub fn is_plan(&self) -> bool {
         !matches!(self, Self::Object(_))
     }
+}
+
+/// `<id>:<index>` of a mark's key; `None` for an empty id or an index that is no number.
+fn indexed(rest: &str) -> Option<(String, usize)> {
+    let (id, index) = rest.rsplit_once(':')?;
+
+    if id.is_empty() {
+        return None;
+    }
+
+    Some((id.to_owned(), index.parse().ok()?))
 }
 
 #[cfg(test)]
@@ -70,6 +90,12 @@ mod tests {
                 character: "a:b".into(),
                 index: 0,
             },
+            Binding::Camera("a".into()),
+            Binding::CameraMark {
+                camera: "a".into(),
+                index: 1,
+            },
+            Binding::Light("l1".into()),
         ];
 
         for binding in all {
@@ -80,7 +106,19 @@ mod tests {
     #[test]
     fn garbled_text_is_none() {
         for text in [
-            "", "object", "object:", "figure:", "mark::0", "mark:a", "mark:a:x", "wall:1",
+            "",
+            "object",
+            "object:",
+            "figure:",
+            "mark::0",
+            "mark:a",
+            "mark:a:x",
+            "wall:1",
+            "camera:",
+            "camera-mark:a",
+            "camera-mark::1",
+            "camera-mark:a:x",
+            "light:",
         ] {
             assert_eq!(Binding::parse(text), None, "{text}");
         }
@@ -90,5 +128,7 @@ mod tests {
     fn only_an_object_is_not_a_plan_binding() {
         assert!(!Binding::Object("o".into()).is_plan());
         assert!(Binding::Figure("f".into()).is_plan());
+        assert!(Binding::Camera("a".into()).is_plan());
+        assert!(Binding::Light("l1".into()).is_plan());
     }
 }
