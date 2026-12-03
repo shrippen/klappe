@@ -54,7 +54,8 @@ impl qobject::Controller {
             MARK => mark.map(|(character, index)| Grab::FigureMark { character, index }),
             SHOT_FROM => s.selected_shot().map(|id| Grab::ShotFrom(id.to_owned())),
             SHOT_TO => s.selected_shot().map(|id| Grab::ShotTo(id.to_owned())),
-            _ => None,
+            // The mark the timeline picked, named as a drag names it (`camera:1:a`).
+            _ => grab_of(&QString::from(&what)),
         };
         let Some(grab) = grab else {
             return false;

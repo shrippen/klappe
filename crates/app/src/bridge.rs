@@ -1149,8 +1149,9 @@ pub mod qobject {
         fn drop_time(self: Pin<&mut Self>, grab: &QString, seconds: f64, snap: &QString) -> bool;
 
         /// Moves what the selection holds on the timeline by `delta_s` (`what`: `mark` of the
-        /// selected figure mark, `shot-from` or `shot-to` of the selected shot), one undo
-        /// step; false if nothing of that kind is selected or the move is refused.
+        /// selected figure mark, `shot-from` or `shot-to` of the selected shot, or a mark the
+        /// timeline picked as `dragTime` names it, e.g. `camera:1:a`), one undo step; false if
+        /// nothing of that kind is selected or the move is refused.
         #[qinvokable]
         #[cxx_name = "nudgeTime"]
         fn nudge_time(self: Pin<&mut Self>, what: &QString, delta_s: f64) -> bool;
