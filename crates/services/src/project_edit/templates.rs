@@ -126,7 +126,7 @@ pub(crate) fn place(
 
 /// A gaze target of a template put on a plan: a point shifted by `by_m`, a figure or a camera of
 /// the template at the one made for it (`bound`, `cameras`: old id and new id); `None` for one
-/// that has none.
+/// that has none and for an object.
 fn placed_target(
     target: &GazeTarget,
     by_m: (f64, f64),
@@ -142,7 +142,9 @@ fn placed_target(
             .iter()
             .find(|(old, _)| old == id)
             .map(|(_, id)| GazeTarget::Camera { id: id.clone() }),
-        GazeTarget::Object { .. } | GazeTarget::Way => Some(target.clone()),
+        GazeTarget::Way => Some(GazeTarget::Way),
+        // An object id of another set means nothing here; templates file them as points.
+        GazeTarget::Object { .. } => None,
     }
 }
 
@@ -678,6 +680,20 @@ mod tests {
 
     /// An object's id means nothing in another set: a gaze at the pillar is filed as the free
     /// point where the pillar stands, like one on that place.
+    /// An object id of a template names nothing on the plan it is put on: dropped.
+    #[test]
+    fn a_gaze_at_an_object_is_not_placed() {
+        let object = GazeTarget::Object {
+            id: "saeule-1".into(),
+        };
+
+        assert_eq!(placed_target(&object, (1.0, 1.0), &[], &[]), None);
+        assert_eq!(
+            placed_target(&GazeTarget::Way, (1.0, 1.0), &[], &[]),
+            Some(GazeTarget::Way)
+        );
+    }
+
     #[test]
     fn a_gaze_at_an_object_is_filed_as_its_place() {
         let (mut project, scene, plan) = example(Point::new(6.0, 4.0), "burgvogt");
