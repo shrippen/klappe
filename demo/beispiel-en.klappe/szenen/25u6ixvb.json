@@ -15,10 +15,21 @@
                 "x_m": 2.6,
                 "y_m": 2.9
               },
-              "facing_deg": 270.0,
               "pose": "sitting",
               "hold_s": 34.0,
               "departure": "leave"
+            }
+          ],
+          "gaze": [
+            {
+              "at_s": 0.0,
+              "target": {
+                "kind": "point",
+                "at": {
+                  "x_m": 2.6,
+                  "y_m": 0.9
+                }
+              }
             }
           ]
         },
@@ -31,7 +42,6 @@
                 "x_m": 5.2,
                 "y_m": 3.0
               },
-              "facing_deg": 180.0,
               "pose": "standing",
               "hold_s": 0.0,
               "arrival": "appear"
@@ -42,7 +52,6 @@
                 "x_m": 4.0,
                 "y_m": 3.5
               },
-              "facing_deg": 203.0,
               "pose": "standing",
               "hold_s": 28.0,
               "via": [
@@ -58,9 +67,30 @@
                 "x_m": 3.1,
                 "y_m": 3.1
               },
-              "facing_deg": 270.0,
               "pose": "standing",
               "hold_s": 2.0
+            }
+          ],
+          "gaze": [
+            {
+              "at_s": 3.0,
+              "target": {
+                "kind": "point",
+                "at": {
+                  "x_m": 2.159,
+                  "y_m": 2.719
+                }
+              }
+            },
+            {
+              "at_s": 36.0,
+              "target": {
+                "kind": "point",
+                "at": {
+                  "x_m": 3.1,
+                  "y_m": 1.1
+                }
+              }
             }
           ]
         }

@@ -201,7 +201,6 @@ fn add_before(scope: &mut Scope<'_>, source: &Source, at: Point) -> Result<(), S
                 arrival,
                 departure: Default::default(),
                 at,
-                facing_deg: normalize_deg(at.bearing_deg(first.at)),
                 hold_s: 0.0,
                 via: Vec::new(),
                 curve: Curve::Smooth,

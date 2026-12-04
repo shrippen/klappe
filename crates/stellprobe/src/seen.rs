@@ -73,10 +73,10 @@ mod tests {
     fn figure(id: &str, x_m: f64, y_m: f64) -> FigureTrack {
         FigureTrack {
             character: id.into(),
+            gaze: Vec::new(),
             marks: vec![Mark {
                 at_s: 0.0,
                 at: Point::new(x_m, y_m),
-                facing_deg: 0.0,
                 pose: Default::default(),
                 hold_s: 0.0,
                 via: Vec::new(),

@@ -104,7 +104,6 @@ mod tests {
         Mark {
             at_s,
             at: Point::new(at_s, 0.0),
-            facing_deg: 0.0,
             pose: Pose::Standing,
             hold_s,
             via: Vec::new(),
@@ -117,6 +116,7 @@ mod tests {
     fn opacity(marks: Vec<Mark>, t_s: f64) -> Option<f64> {
         let track = FigureTrack {
             character: "e".into(),
+            gaze: Vec::new(),
             marks,
         };
 
@@ -158,6 +158,7 @@ mod tests {
         };
         let track = FigureTrack {
             character: "e".into(),
+            gaze: Vec::new(),
             marks: marks(),
         };
 

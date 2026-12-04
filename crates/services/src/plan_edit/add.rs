@@ -55,6 +55,7 @@ pub(super) fn add_mark(
         None => {
             scope.plan.figures.push(FigureTrack {
                 character: character.to_owned(),
+                gaze: Vec::new(),
                 marks: Vec::new(),
             });
             scope.plan.figures.len() - 1
@@ -73,7 +74,6 @@ pub(super) fn add_mark(
     marks.push(Mark {
         at_s,
         at,
-        facing_deg,
         pose: Pose::Standing,
         hold_s: 0.0,
         via: Vec::new(),

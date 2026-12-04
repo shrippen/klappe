@@ -5,7 +5,7 @@
 use crate::limits::{
     is_camera_height_m, is_camera_lens_mm, is_hold_s, is_tilt_deg, leg_rig, MAX_SET_M,
 };
-use crate::{CameraMark, Mark, ObjectMark, Point};
+use crate::{CameraMark, Gaze, GazeTarget, Mark, ObjectMark, Point};
 
 /// The part of a mark that is out of bounds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,7 +53,19 @@ fn common_fault(
 /// What is wrong with a figure's mark, if anything: `nan`, `inf` and `1e307` are valid TOML
 /// but cannot be saved again or drawn.
 pub fn figure_mark_fault(mark: &Mark) -> Option<MarkFault> {
-    common_fault(mark.at_s, mark.facing_deg, mark.hold_s, &mark.at, &mark.via)
+    common_fault(mark.at_s, 0.0, mark.hold_s, &mark.at, &mark.via)
+}
+
+/// What is wrong with a figure's gaze (D-64), if anything: as `figure_mark_fault`.
+pub fn gaze_fault(gaze: &Gaze) -> Option<MarkFault> {
+    if !gaze.at_s.is_finite() {
+        return Some(MarkFault::Time);
+    }
+
+    match &gaze.target {
+        GazeTarget::Point { at } if !is_place(at) => Some(MarkFault::Place),
+        _ => None,
+    }
 }
 
 /// What is wrong with a set object's mark (LH-24), if anything: as `figure_mark_fault`, the
@@ -101,7 +113,6 @@ mod tests {
         Mark {
             at_s: 0.0,
             at: Point::new(x_m, y_m),
-            facing_deg: 0.0,
             pose: Default::default(),
             hold_s: 0.0,
             via: Vec::new(),

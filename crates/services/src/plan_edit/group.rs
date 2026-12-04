@@ -396,7 +396,6 @@ fn copy_mark(
     let new = Mark {
         at_s: origin.at_s + origin.hold_s + walk_s,
         at,
-        facing_deg: normalize_deg(origin.at.bearing_deg(at)),
         hold_s: 0.0,
         via: Vec::new(),
         curve: Default::default(),

@@ -91,10 +91,10 @@ pub(crate) fn seat_speakers(project: &mut Project, scene: usize, plan: usize, id
     for (id, at) in ids.iter().zip(places) {
         plan.figures.push(FigureTrack {
             character: id.clone(),
+            gaze: Vec::new(),
             marks: vec![Mark {
                 at_s: 0.0,
                 at,
-                facing_deg: SEAT_FACING_DEG,
                 pose: Pose::Standing,
                 hold_s: 0.0,
                 via: Vec::new(),

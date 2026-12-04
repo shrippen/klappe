@@ -23,10 +23,10 @@ fn printed_radius(size_m: Option<f64>) -> f64 {
     let mut plan = FloorPlan::new("a", "Plan A");
     plan.figures = vec![FigureTrack {
         character: "e".into(),
+        gaze: Vec::new(),
         marks: vec![Mark {
             at_s: 0.0,
             at: Point::new(2.0, 6.0),
-            facing_deg: 0.0,
             pose: Pose::Standing,
             hold_s: 0.0,
             via: Vec::new(),

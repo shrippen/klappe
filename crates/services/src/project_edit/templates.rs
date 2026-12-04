@@ -88,6 +88,7 @@ pub(crate) fn place(
     for (figure, (_, character)) in template.figures.iter().zip(&bound) {
         target.figures.push(FigureTrack {
             character: character.clone(),
+            gaze: Vec::new(),
             marks: figure.marks.iter().map(|m| m.shifted(by_m)).collect(),
         });
     }

@@ -13,14 +13,20 @@ slot = "A"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = -1.0, y_m = 0.0 }
-facing_deg = 0.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "figure", id = "B" }
 
 [[vorlage.figures]]
 slot = "B"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = 1.0, y_m = 0.0 }
-facing_deg = 180.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "figure", id = "A" }
 
 [[vorlage.cameras]]
 id = "a"
@@ -68,14 +74,20 @@ slot = "A"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = -0.8, y_m = 0.0 }
-facing_deg = 0.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "figure", id = "B" }
 
 [[vorlage.figures]]
 slot = "B"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = 0.8, y_m = 0.0 }
-facing_deg = 180.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "figure", id = "A" }
 
 [[vorlage.cameras]]
 id = "a"
@@ -122,19 +134,27 @@ slot = "A"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = 0.0, y_m = 0.0 }
-facing_deg = 0.0
 [[vorlage.figures.marks]]
 at_s = 2.9
 at = { x_m = 4.0, y_m = 0.0 }
-facing_deg = 0.0
 [[vorlage.figures.marks]]
 at_s = 5.0
 at = { x_m = 4.0, y_m = 3.0 }
-facing_deg = 90.0
 [[vorlage.figures.marks]]
 at_s = 7.1
 at = { x_m = 7.0, y_m = 3.0 }
-facing_deg = 0.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "point", at = { x_m = 6.0, y_m = 0.0 } }
+
+[[vorlage.figures.gaze]]
+at_s = 2.9
+target = { kind = "point", at = { x_m = 4.0, y_m = 5.0 } }
+
+[[vorlage.figures.gaze]]
+at_s = 5.0
+target = { kind = "point", at = { x_m = 9.0, y_m = 3.0 } }
 
 [[vorlage.cameras]]
 id = "a"

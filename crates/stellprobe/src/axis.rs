@@ -140,10 +140,10 @@ mod tests {
         let at = Point::new(x, y);
         FigureTrack {
             character: id.into(),
+            gaze: Vec::new(),
             marks: vec![Mark {
                 at_s: 0.0,
                 at,
-                facing_deg: 0.0,
                 pose: Pose::Standing,
                 hold_s: 0.0,
                 via: Vec::new(),

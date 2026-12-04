@@ -5,7 +5,6 @@ fn mark(at_s: f64, x: f64, hold_s: f64) -> Mark {
     Mark {
         at_s,
         at: Point::new(x, 0.0),
-        facing_deg: 0.0,
         pose: Pose::Standing,
         hold_s,
         via: Vec::new(),
@@ -18,6 +17,7 @@ fn mark(at_s: f64, x: f64, hold_s: f64) -> Mark {
 fn track(marks: Vec<Mark>) -> FigureTrack {
     FigureTrack {
         character: "e".into(),
+        gaze: Vec::new(),
         marks,
     }
 }

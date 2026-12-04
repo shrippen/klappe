@@ -59,10 +59,10 @@ fn plan(lens_mm: f64, figures: &[(&str, f64, f64)]) -> FloorPlan {
         .iter()
         .map(|(id, x, y)| FigureTrack {
             character: (*id).into(),
+            gaze: Vec::new(),
             marks: vec![Mark {
                 at_s: 0.0,
                 at: Point::new(*x, *y),
-                facing_deg: 0.0,
                 pose: Pose::Standing,
                 hold_s: 0.0,
                 via: Vec::new(),
