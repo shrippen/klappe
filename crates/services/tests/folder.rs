@@ -160,6 +160,19 @@ fn a_move_to_the_same_parent_does_nothing() {
     assert!(dir.is_dir());
 }
 
+/// "Already there" holds for another way to the same folder too.
+#[cfg(unix)]
+#[test]
+fn a_move_to_the_same_parent_by_a_link_does_nothing() {
+    let parent = scratch("move-link-parent");
+    let dir = project(&parent.join("echt"), "film.klappe");
+    std::os::unix::fs::symlink(parent.join("echt"), parent.join("link")).unwrap();
+
+    assert_eq!(move_project(&dir, &parent.join("link")).unwrap(), dir);
+    assert!(dir.is_dir());
+    assert!(!parent.join("echt/film (2).klappe").exists());
+}
+
 /// The open project saves first, goes on in the new folder, and undo does not bring the old
 /// title back.
 #[test]

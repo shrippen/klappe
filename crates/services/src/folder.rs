@@ -36,7 +36,7 @@ pub fn rename_project(dir: &Path, title: &str) -> Result<PathBuf, ServiceError> 
 pub fn move_project(dir: &Path, parent: &Path) -> Result<PathBuf, ServiceError> {
     let name = dir.file_name().unwrap_or_default().to_string_lossy();
     let same = parent.join(name.as_ref());
-    if same == dir {
+    if is_same(&same, dir) {
         return Ok(dir.to_owned());
     }
 
@@ -52,6 +52,15 @@ pub fn move_project(dir: &Path, parent: &Path) -> Result<PathBuf, ServiceError> 
     klappe_store::move_folder(dir, &target)?;
 
     Ok(target)
+}
+
+/// Whether both paths lead to one folder, by links too; the paths as written when one cannot
+/// be resolved.
+fn is_same(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
 }
 
 /// Renames the folder `dir` after `title` (checked); `dir` itself when it has that name.
