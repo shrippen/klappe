@@ -106,18 +106,7 @@ pub(crate) fn place(
         });
     }
 
-    // A gaze at a figure or a camera of the template goes to the one made for it.
-    let placed = |target: &GazeTarget| match target {
-        GazeTarget::Point { at } => Some(GazeTarget::Point {
-            at: at.shifted(by_m),
-        }),
-        GazeTarget::Figure { id } => bound_to(&bound, id).map(|id| GazeTarget::Figure { id }),
-        GazeTarget::Camera { id } => cameras
-            .iter()
-            .find(|(old, _)| old == id)
-            .map(|(_, id)| GazeTarget::Camera { id: id.clone() }),
-        GazeTarget::Object { .. } => Some(target.clone()),
-    };
+    let placed = |t: &GazeTarget| placed_target(t, by_m, &bound, &cameras);
     let figures: Vec<_> = template
         .figures
         .iter()
@@ -132,6 +121,65 @@ pub(crate) fn place(
     target.object_tracks.extend(ways);
 
     Ok(())
+}
+
+/// A gaze target of a template put on a plan: a point shifted by `by_m`, a figure or a camera of
+/// the template at the one made for it (`bound`, `cameras`: old id and new id); `None` for one
+/// that has none.
+fn placed_target(
+    target: &GazeTarget,
+    by_m: (f64, f64),
+    bound: &[(&str, String)],
+    cameras: &[(&str, String)],
+) -> Option<GazeTarget> {
+    match target {
+        GazeTarget::Point { at } => Some(GazeTarget::Point {
+            at: at.shifted(by_m),
+        }),
+        GazeTarget::Figure { id } => bound_to(bound, id).map(|id| GazeTarget::Figure { id }),
+        GazeTarget::Camera { id } => cameras
+            .iter()
+            .find(|(old, _)| old == id)
+            .map(|(_, id)| GazeTarget::Camera { id: id.clone() }),
+        GazeTarget::Object { .. } => Some(target.clone()),
+    }
+}
+
+/// A gaze target of a plan filed in a template: a point relative to `back`, a figure as its
+/// placeholder (`slots`: character and slot), a camera as it is when the plan has it; `None`
+/// for one the template cannot hold.
+fn filed_target(
+    target: &GazeTarget,
+    back: Point,
+    slots: &[(String, String)],
+    plan: &FloorPlan,
+) -> Option<GazeTarget> {
+    match target {
+        GazeTarget::Point { at } => Some(GazeTarget::Point {
+            at: filed(*at, back),
+        }),
+        GazeTarget::Figure { id } => {
+            let found = slots.iter().find(|(character, _)| character == id);
+            found.map(|(_, slot)| GazeTarget::Figure { id: slot.clone() })
+        }
+        GazeTarget::Camera { id } => plan.camera(id).map(|_| target.clone()),
+        GazeTarget::Object { .. } => Some(target.clone()),
+    }
+}
+
+/// Gives each of `figures` the gaze of the figure of `plan` it was made from, filed as
+/// `filed_target` says; a gaze whose target the template cannot hold is dropped.
+fn file_gaze(
+    figures: &mut [TemplateFigure],
+    plan: &FloorPlan,
+    back: Point,
+    slots: &[(String, String)],
+) {
+    let filed_gaze = |t: &GazeTarget| filed_target(t, back, slots, plan);
+
+    for (figure, track) in figures.iter_mut().zip(&plan.figures) {
+        figure.gaze = retarget(&track.gaze, &filed_gaze);
+    }
 }
 
 /// `gaze` with each target put through `f`; a gaze whose target `f` has no answer for is dropped.
@@ -353,25 +401,7 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
         });
     }
 
-    // A gaze at a figure goes to its placeholder; one at a camera the plan lacks is dropped.
-    let filed_target = |target: &GazeTarget| match target {
-        GazeTarget::Point { at } => Some(GazeTarget::Point {
-            at: filed(*at, back),
-        }),
-        GazeTarget::Figure { id } => {
-            let found = slots.iter().find(|(character, _)| character == id);
-            found.map(|(_, slot)| GazeTarget::Figure { id: slot.clone() })
-        }
-        GazeTarget::Camera { id } => source
-            .cameras
-            .iter()
-            .any(|c| c.id == *id)
-            .then(|| target.clone()),
-        GazeTarget::Object { .. } => Some(target.clone()),
-    };
-    for (figure, track) in figures.iter_mut().zip(&source.figures) {
-        figure.gaze = retarget(&track.gaze, &filed_target);
-    }
+    file_gaze(&mut figures, source, back, &slots);
 
     let cameras = source
         .cameras
