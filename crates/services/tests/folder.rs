@@ -32,6 +32,34 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
+/// Whether a folder without write rights keeps a file out. A root user (a CI container) writes
+/// anywhere, so a test that needs the lock is skipped there.
+#[cfg(unix)]
+fn folder_lock_works() -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = scratch("lock-probe");
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let works = std::fs::write(dir.join("probe"), "").is_err();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    works
+}
+
+/// Whether a file without any rights cannot be read (not so for root).
+#[cfg(unix)]
+fn file_lock_works() -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    let file = scratch("lock-probe-file").join("probe");
+    std::fs::write(&file, "x").unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let works = std::fs::read(&file).is_err();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    works
+}
+
 fn project(parent: &Path, name: &str) -> PathBuf {
     let dir = parent.join(name);
     copy_dir(&example(), &dir);
@@ -123,6 +151,11 @@ fn an_unreadable_project_keeps_its_folder_name() {
 fn an_unsaved_title_still_tells_the_new_folder() {
     use std::os::unix::fs::PermissionsExt;
 
+    if !folder_lock_works() {
+        eprintln!("skipped: locks need a non-root user");
+        return;
+    }
+
     let parent = scratch("rename-unsaved");
     let offline = project(&parent, "a.klappe");
     let open = parent.join("b.klappe");
@@ -158,6 +191,11 @@ fn a_blank_title_is_refused_and_the_project_stays() {
 #[test]
 fn a_failed_rename_keeps_the_title() {
     use std::os::unix::fs::PermissionsExt;
+
+    if !folder_lock_works() {
+        eprintln!("skipped: locks need a non-root user");
+        return;
+    }
 
     let parent = scratch("rename-fail");
     let dir = project(&parent, "film.klappe");
@@ -346,6 +384,11 @@ mod trash {
     #[test]
     fn a_failed_copy_leaves_no_target() {
         use std::os::unix::fs::PermissionsExt;
+
+        if !file_lock_works() {
+            eprintln!("skipped: locks need a non-root user");
+            return;
+        }
 
         let shm = Path::new("/dev/shm/klappe-folder-fail");
         let _ = std::fs::remove_dir_all(shm);

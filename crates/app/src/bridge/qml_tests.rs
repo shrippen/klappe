@@ -15,6 +15,7 @@ const IMAGE_PROJECT: &str = "bild-projekt";
 /// space, which the editor's text area does not give back as it got them.
 const CRLF_PROJECT: &str = "crlf-projekt";
 const LOCKED_DIR: &str = "gesperrt";
+const LOCKED_SCENARIO: &str = "project_folder_unsaved.qml";
 const LOCKED_PROJECTS: [&str; 2] = ["liste.klappe", "offen.klappe"];
 const READ_ONLY_DIR: u32 = 0o555;
 const WRITABLE_DIR: u32 = 0o755;
@@ -122,6 +123,18 @@ fn write_crlf_project(base: &Path) {
 
     assert!(session.is_ok());
     std::fs::write(dir.join("drehbuch.fountain"), CRLF_SCRIPT).unwrap();
+}
+
+/// Whether a folder without write rights keeps a file out: not so for root, as in the CI
+/// container, where the scenario of `write_locked_projects` cannot run.
+fn folder_lock_works(base: &Path) -> bool {
+    let dir = base.join(LOCKED_DIR).join("probe");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(READ_ONLY_DIR)).unwrap();
+    let works = std::fs::write(dir.join("probe"), "").is_err();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(WRITABLE_DIR)).unwrap();
+
+    works
 }
 
 /// Two projects whose folders cannot be written, for `project_folder_unsaved.qml`: a rename
@@ -307,7 +320,10 @@ fn controller_scenarios_hold() {
     copy_example(&base);
     write_crlf_project(&base);
     write_hervor_project(&base);
-    write_locked_projects(&base);
+    let locks = folder_lock_works(&base);
+    if locks {
+        write_locked_projects(&base);
+    }
 
     // `main_creates.qml` makes the whole window: its recent list, previews and settings go to the
     // test folder, never to the user's.
@@ -325,6 +341,10 @@ fn controller_scenarios_hold() {
     std::env::set_var("XDG_RUNTIME_DIR", &runtime);
 
     for file in scenarios() {
+        if !locks && file.ends_with(LOCKED_SCENARIO) {
+            eprintln!("skipped {LOCKED_SCENARIO}: locks need a non-root user");
+            continue;
+        }
         if run_scenario(&mut app, &file) != 0 {
             failed.push(file);
         }
