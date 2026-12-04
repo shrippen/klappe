@@ -292,7 +292,7 @@ RowLayout {
         group: "file"
         text: header.texts.t("menu.new")
         shortcut: "Ctrl+N"
-        keys: header.keyName("Ctrl+N")
+        keyName: header.keyName
         enabled: !header.locked
         onTriggered: header.newRequested()
     }
@@ -302,7 +302,7 @@ RowLayout {
         group: "file"
         text: header.texts.t("menu.open")
         shortcut: "Ctrl+O"
-        keys: header.keyName("Ctrl+O")
+        keyName: header.keyName
         enabled: !header.locked
         onTriggered: header.openRequested()
     }
@@ -328,7 +328,7 @@ RowLayout {
         group: "file"
         text: header.texts.t("menu.save")
         shortcut: "Ctrl+S"
-        keys: header.keyName("Ctrl+S")
+        keyName: header.keyName
         enabled: header.controller.loaded
         onTriggered: {
             header.flushRequested()
@@ -341,7 +341,7 @@ RowLayout {
         group: "file"
         text: header.texts.t("menu.close")
         shortcut: "Ctrl+W"
-        keys: header.keyName("Ctrl+W")
+        keyName: header.keyName
         enabled: header.controller.loaded && !header.locked
         onTriggered: header.closeRequested()
     }
@@ -468,7 +468,7 @@ RowLayout {
         group: "view"
         text: header.texts.t("height.next")
         shortcut: "Shift+H"
-        keys: header.keyName("Shift+H")
+        keyName: header.keyName
         enabled: header.controller.loaded && !header.locked && header.controller.missingHeights > 0
         onTriggered: {
             if (header.controller.nextMissingHeight()) {
@@ -636,7 +636,7 @@ RowLayout {
         text: header.texts.t("menu.undo")
         icon.name: "edit-undo"
         shortcut: "Ctrl+Z"
-        keys: header.keyName("Ctrl+Z")
+        keyName: header.keyName
         enabled: header.controller.loaded && header.controller.canUndo
         onTriggered: header.controller.undo()
     }
@@ -647,7 +647,7 @@ RowLayout {
         text: header.texts.t("menu.redo")
         icon.name: "edit-redo"
         shortcut: "Ctrl+Shift+Z"
-        keys: header.keyName("Ctrl+Shift+Z")
+        keyName: header.keyName
         enabled: header.controller.loaded && header.controller.canRedo
         onTriggered: header.controller.redo()
     }
@@ -657,7 +657,7 @@ RowLayout {
         text: header.texts.t("menu.commands")
         icon.name: "edit-find"
         shortcut: "Ctrl+K"
-        keys: header.keyName("Ctrl+K")
+        keyName: header.keyName
         enabled: header.controller.loaded
         onTriggered: palette.open()
     }

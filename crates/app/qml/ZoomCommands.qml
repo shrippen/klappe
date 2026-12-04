@@ -29,7 +29,7 @@ Item {
         group: "view"
         text: zoomCommands.texts.t("menu.zoomIn")
         shortcut: "Ctrl++"
-        keys: zoomCommands.keyName("Ctrl++")
+        keyName: zoomCommands.keyName
         enabled: zoomCommands.controller.loaded && !zoomCommands.locked
         onTriggered: zoomCommands.requested("in")
     }
@@ -44,7 +44,7 @@ Item {
         group: "view"
         text: zoomCommands.texts.t("menu.zoomOut")
         shortcut: "Ctrl+-"
-        keys: zoomCommands.keyName("Ctrl+-")
+        keyName: zoomCommands.keyName
         enabled: zoomCommands.controller.loaded && !zoomCommands.locked
         onTriggered: zoomCommands.requested("out")
     }
@@ -54,7 +54,7 @@ Item {
         group: "view"
         text: zoomCommands.texts.t("menu.zoomFit")
         shortcut: "Ctrl+0"
-        keys: zoomCommands.keyName("Ctrl+0")
+        keyName: zoomCommands.keyName
         // The whole plan: the 3D view has no plan to fit.
         enabled: zoomCommands.controller.loaded && !zoomCommands.locked && !zoomCommands.controller.viewFree
         onTriggered: zoomCommands.requested("fit")

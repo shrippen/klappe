@@ -24,7 +24,7 @@ Item {
         group: "help"
         text: help.texts.t("help.keys")
         shortcut: "F1"
-        keys: help.keyName("F1")
+        keyName: help.keyName
         onTriggered: overview.open()
     }
 

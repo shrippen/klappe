@@ -32,7 +32,7 @@ Item {
         group: "edit"
         text: arming.texts.t("arm.nextMark")
         shortcut: "Shift+F"
-        keys: arming.keyName("Shift+F")
+        keyName: arming.keyName
         enabled: arming.planSelected && arming.controller.canArm("nextMark")
         onTriggered: arming.controller.arm("nextMark")
     }
@@ -42,7 +42,7 @@ Item {
         group: "edit"
         text: arming.texts.t("arm.markBefore")
         shortcut: "Shift+Z"
-        keys: arming.keyName("Shift+Z")
+        keyName: arming.keyName
         enabled: arming.planSelected && arming.controller.canArm("markBefore")
         onTriggered: arming.controller.arm("markBefore")
     }
@@ -52,7 +52,7 @@ Item {
         group: "edit"
         text: arming.texts.t("arm.axisTo")
         shortcut: "Shift+A"
-        keys: arming.keyName("Shift+A")
+        keyName: arming.keyName
         enabled: arming.planSelected && arming.controller.canArm("axisTo")
         onTriggered: arming.controller.arm("axisTo")
     }
