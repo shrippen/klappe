@@ -692,8 +692,11 @@ künftig in `crates/datenblatt`.
   und hat seine eigene Datei.
 - Jedes Gerät schreibt nur seine Datei, immer ganz. Gelesen wird die Vereinigung aller Dateien des
   Ordners: je Wert gilt die spätere Änderungsmarke (Zeit, Zähler, Gerät), auch das Leeren und das
-  Löschen; das Ergebnis hängt nicht von Reihenfolge oder Wiederholung ab. Darum gibt es in
-  `unterwegs/` keine Konflikte, weder in Git noch in einer Cloud-Ablage.
+  Löschen; das Ergebnis hängt nicht von Reihenfolge oder Wiederholung ab. Darum gibt es zwischen
+  Geräten keine Konflikte, weder in Git noch in einer Cloud-Ablage. Vor dem Schreiben liest ein
+  Gerät seine eigene Datei neu und führt sie mit seinem Stand zusammen (zwei Prozesse derselben
+  Installation); eine Datei mit Git-Konfliktmarken (eigene Datei auf zwei Zweigen) wird gemeldet
+  und nicht gelesen.
 - Inhalt von `unterwegs/vfx/<gerät>.yaml`: `schema` (Schema des Datenblatts) und `projects`, die
   Datenblätter, die zu diesem Klappe-Projekt gehören (mehrere, wenn auf dem Gerät zusammengelegt),
   mit Feldvorlage, Objektiven, Filtern, Drehtagen, Takes, Antworten je Einstellung und Splats,
