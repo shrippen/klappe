@@ -68,6 +68,19 @@ pub fn gaze_fault(gaze: &Gaze) -> Option<MarkFault> {
     }
 }
 
+/// What is wrong with a figure's gazes, if anything: a gaze `gaze_fault` refuses, or times that
+/// are not in order (the gaze at a time is found by it, `figure_placed`).
+pub fn gazes_fault(gazes: &[Gaze]) -> Option<MarkFault> {
+    if let Some(fault) = gazes.iter().find_map(gaze_fault) {
+        return Some(fault);
+    }
+
+    gazes
+        .windows(2)
+        .any(|pair| pair[0].at_s > pair[1].at_s)
+        .then_some(MarkFault::Time)
+}
+
 /// What is wrong with a set object's mark (LH-24), if anything: as `figure_mark_fault`, the
 /// turn counting as the facing.
 pub fn object_mark_fault(mark: &ObjectMark) -> Option<MarkFault> {
@@ -120,6 +133,23 @@ mod tests {
             arrival: Default::default(),
             departure: Default::default(),
         }
+    }
+
+    #[test]
+    fn gazes_are_in_order_and_within_bounds() {
+        let point = |at_s: f64, x_m: f64| Gaze {
+            at_s,
+            target: GazeTarget::Point {
+                at: Point::new(x_m, 0.0),
+            },
+        };
+
+        assert_eq!(gazes_fault(&[point(0.0, 1.0), point(2.0, 1.0)]), None);
+        assert_eq!(
+            gazes_fault(&[point(2.0, 1.0), point(0.0, 1.0)]),
+            Some(MarkFault::Time)
+        );
+        assert_eq!(gazes_fault(&[point(0.0, 1e307)]), Some(MarkFault::Place));
     }
 
     #[test]

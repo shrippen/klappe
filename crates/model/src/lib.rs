@@ -78,7 +78,7 @@ pub use limits::{
     MAX_SENSOR_WIDTH_MM, MAX_SET_M, MAX_TILT_DEG, MIN_CAMERA_LENS_MM,
 };
 pub use mark_check::{
-    camera_mark_fault, camera_mark_fault_no_height, figure_mark_fault, gaze_fault,
+    camera_mark_fault, camera_mark_fault_no_height, figure_mark_fault, gaze_fault, gazes_fault,
     object_mark_fault, MarkFault,
 };
 pub use object_track::{ObjectMark, ObjectTrack};

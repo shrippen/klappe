@@ -1,7 +1,7 @@
 //! The marks and gaze of a plan after an edit are ones a template file takes (audit 22, finding 3).
 
 use klappe_model::{
-    camera_mark_fault_no_height, figure_mark_fault, gaze_fault, FigureTrack, FloorPlan, MarkFault,
+    camera_mark_fault_no_height, figure_mark_fault, gazes_fault, FigureTrack, FloorPlan, MarkFault,
 };
 
 use super::bad_mark;
@@ -52,9 +52,7 @@ pub(crate) fn check_mark_bounds(before: &FloorPlan, after: &FloorPlan) -> Result
 fn figure_faults(track: &FigureTrack) -> Vec<MarkFault> {
     let marks = track.marks.iter().filter_map(figure_mark_fault);
 
-    marks
-        .chain(track.gaze.iter().filter_map(gaze_fault))
-        .collect()
+    marks.chain(gazes_fault(&track.gaze)).collect()
 }
 
 /// The error that names the part of the mark that fails.

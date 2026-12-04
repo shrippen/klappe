@@ -482,7 +482,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `appear` hat. Ein Wert mit Standard wird nicht geschrieben; ältere Projekte laden und speichern
   unverändert. Keine neue Formatversion, wie bei den Notizen.
 - **Blickpunkt einer Figur (D-64, Formatversion 5):** eine Spur einer Figur (`figures` in
-  `szenen/<id>.json`) hat optional `gaze`, eine Liste in Zeitfolge `{ "at_s": <s>, "target": ... }`;
+  `szenen/<id>.json`) hat optional `gaze`, eine Liste nach `at_s` geordnet (endliche Zeiten, Punkte im Rahmen
+  des Plans; sonst lädt das Projekt nicht) `{ "at_s": <s>, "target": ... }`;
   ein Mark einer Figur hat kein `facing_deg` mehr. `target` ist `{ "kind": "point", "at": Punkt }`
   (ein freier Punkt des Plans) oder `{ "kind": "figure" | "camera" | "object", "id": <id> }`
   (die Id einer Figur, Kamera oder eines Objekts, dem der Blick folgt) oder `{ "kind": "way" }`

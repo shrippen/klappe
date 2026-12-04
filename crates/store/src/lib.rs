@@ -50,7 +50,7 @@ use serde::{Deserialize, Serialize};
 pub use camera::builtin_camera_presets;
 use characters::{encode_characters, load_characters};
 pub use characters::{load_figures, save_characters};
-use checks::{check_labels, check_sets, check_shot_images};
+use checks::{check_gazes, check_labels, check_sets, check_shot_images};
 pub use disk::{
     encode_tree, file_name, kind_of, load_tree, read_tree, write_changes, FileKind, Tree,
 };
@@ -516,6 +516,7 @@ fn load_scenes(dir: &Path) -> Result<(Vec<Scene>, Vec<LoadNote>), StoreError> {
     let (mut scenes, notes) = register::load(dir)?;
 
     check_labels(&dir.join(SCENES_DIR), &scenes)?;
+    check_gazes(&dir.join(SCENES_DIR), &scenes)?;
     clear_passive_power(&mut scenes);
     check_shot_images(&dir.join(SCENES_DIR), &scenes)?;
 
