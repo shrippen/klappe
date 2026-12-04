@@ -436,4 +436,20 @@ TestCase {
         compare(dialog.range, "whole")
         compare(findChild(dialog.contentItem, "range").currentIndex, 0)
     }
+
+    // No shot list, as without a project: a selected id names no shot, so the range is the plan.
+    function test_an_empty_shot_list_gives_no_shot() {
+        const dialog = make()
+        const list = fake.shotsJson
+        fake.shotsJson = ""
+        fake.selectedShot = "s3"
+
+        dialog.request("mp4")
+        tryCompare(dialog, "opened", true)
+        compare(findChild(dialog.contentItem, "range").disabledIndexes, [1])
+        dialog.close()
+        tryCompare(dialog, "opened", false)
+
+        fake.shotsJson = list
+    }
 }

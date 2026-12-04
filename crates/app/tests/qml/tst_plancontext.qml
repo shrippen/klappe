@@ -644,4 +644,16 @@ TestCase {
         dialog.accept()
         compare(fake.calls[2], ["edit", "s1", "short_name", "Halbtotale"])
     }
+
+    // No layer state, as without a project: the menu opens and offers no way back for a layer.
+    function test_without_layer_state_no_layer_comes_back() {
+        fake.layersJson = ""
+        fake.fadesJson = ""
+        fake.locksJson = ""
+        const area = made()
+        open(area, "")
+
+        verify(!findChild(area, "ctxBack.notes.unlock"))
+        verify(!findChild(area, "ctxBack.lights.show"))
+    }
 }

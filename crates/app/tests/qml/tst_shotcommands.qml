@@ -123,4 +123,18 @@ TestCase {
         fake.loaded = false
         compare(enabled(commands), [])
     }
+
+    // No shot list, as without a project: no picture to remove, and the commands stay off.
+    function test_an_empty_shot_list_has_no_picture() {
+        const commands = make()
+        const list = fake.shotsJson
+        fake.selectedShot = "s12-2"
+        verify(commands.imageRemoveAction.enabled)
+
+        fake.shotsJson = ""
+        verify(!commands.imageRemoveAction.enabled)
+        verify(commands.imageAction.enabled)
+
+        fake.shotsJson = list
+    }
 }
