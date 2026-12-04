@@ -115,7 +115,7 @@ mod tests {
 
     /// The variants of `PlanEdit` with their fields, read from its source.
     fn variants() -> Vec<(String, Vec<String>)> {
-        let source = include_str!("../../services/src/plan_edit.rs");
+        let source = include_str!("../../services/src/plan_edit/edit.rs");
         let body = source
             .split("pub enum PlanEdit {")
             .nth(1)

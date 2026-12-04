@@ -6,16 +6,13 @@ use std::time::{Duration, Instant};
 
 use klappe_services::{
     error_text, load_notes_text, outline_info, BookLinks, OnOutside, OutlineInfo, Saved,
-    SceneLinks, ServiceError, Session, Slot, TextKind,
-};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    SceneLinks, ServiceError, Session, Slot,
 };
 use ratatui::layout::Rect;
 
 use crate::buffer::Pos;
 use crate::editor::Editor;
-use crate::fountain::{analyse, typed_caps, Analysis};
+use crate::fountain::{analyse, Analysis};
 use crate::i18n::{Language, Texts};
 use crate::layout::Layout;
 
@@ -23,6 +20,9 @@ mod backup;
 mod book;
 mod compose;
 mod find;
+mod goto;
+mod help;
+mod keys;
 mod numbers;
 mod outline;
 mod outside;
@@ -375,117 +375,6 @@ impl App {
         }
     }
 
-    pub fn handle_key(&mut self, key: KeyEvent) -> Flow {
-        self.last_key = Some(Instant::now());
-        match self.mode {
-            Mode::Help => return self.help_key(key),
-            Mode::ConfirmQuit => return self.answer_quit(key),
-            Mode::Goto => return self.goto_key(key),
-            Mode::Find => return self.find_key(key),
-            Mode::Title => return self.title_key(key),
-            Mode::Numbers => return self.numbers_key(key),
-            Mode::Book => return self.book_key(key),
-            Mode::Backup => return self.backup_key(key),
-            Mode::Pdf => return self.pdf_key(key),
-            Mode::Outside => return self.outside_key(key),
-            Mode::Normal => {}
-        }
-
-        self.notice = None;
-        let flow = self.normal_key(key);
-        self.leave_pending();
-        self.refresh();
-        self.update_suggest();
-        self.show_cursor_if_editing();
-
-        flow
-    }
-
-    /// The keys that work whichever pane has the focus; the rest goes to the pane.
-    fn normal_key(&mut self, key: KeyEvent) -> Flow {
-        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        let shift = key.modifiers.contains(KeyModifiers::SHIFT);
-
-        match (ctrl, key.code) {
-            (true, KeyCode::Char(c)) => self.ctrl_key(c, key),
-            (_, KeyCode::F(1)) => self.open_help(),
-            (_, KeyCode::F(3)) => self.find_step(shift),
-            (_, KeyCode::F(6)) => self.switch_focus(),
-            _ => self.pane_key(key),
-        }
-    }
-
-    fn ctrl_key(&mut self, c: char, key: KeyEvent) -> Flow {
-        match c {
-            'q' => self.ask_quit(),
-            's' => self.save(),
-            'z' => self.undo(),
-            'y' => self.redo(),
-            'g' => {
-                self.jump();
-                Flow::Continue
-            }
-            'p' => self.open_goto(),
-            'b' => self.toggle_list(),
-            'f' => self.open_find(),
-            't' => self.open_title(),
-            'n' => self.open_numbers(),
-            'k' => self.open_book(),
-            'e' => self.open_pdf(),
-            _ => self.pane_key(key),
-        }
-    }
-
-    fn show_cursor_if_editing(&mut self) {
-        if self.focus == Focus::Editor {
-            self.show_cursor();
-        }
-    }
-
-    fn answer_quit(&mut self, key: KeyEvent) -> Flow {
-        self.mode = Mode::Normal;
-        match key.code {
-            KeyCode::Char('y' | 'Y' | 'j' | 'J') => Flow::Quit,
-            _ => Flow::Continue,
-        }
-    }
-
-    fn ask_quit(&mut self) -> Flow {
-        if !self.is_modified() {
-            return Flow::Quit;
-        }
-        self.mode = Mode::ConfirmQuit;
-
-        Flow::Continue
-    }
-
-    fn open_help(&mut self) -> Flow {
-        self.mode = Mode::Help;
-        self.help_scroll = 0;
-        Flow::Continue
-    }
-
-    /// Keeps the help's scroll within what a screen of `rows` rows can show.
-    pub(crate) fn clamp_help(&mut self, rows: usize) {
-        let lines = self.texts.help.len();
-        let room = crate::ui::help_height(lines, rows).saturating_sub(2);
-
-        self.help_scroll = self.help_scroll.min(lines.saturating_sub(room));
-    }
-
-    /// Up, Down and the page keys scroll the help; any other key closes it.
-    fn help_key(&mut self, key: KeyEvent) -> Flow {
-        match key.code {
-            KeyCode::Up => self.help_scroll = self.help_scroll.saturating_sub(1),
-            KeyCode::Down => self.help_scroll += 1,
-            KeyCode::PageUp => self.help_scroll = self.help_scroll.saturating_sub(LIST_PAGE),
-            KeyCode::PageDown => self.help_scroll += LIST_PAGE,
-            _ => self.mode = Mode::Normal,
-        }
-
-        Flow::Continue
-    }
-
     fn switch_focus(&mut self) -> Flow {
         // Tab into a hidden list shows it.
         if !self.list_shown() {
@@ -510,61 +399,6 @@ impl App {
         self.list_override = Some(!shown);
         if shown && self.focus == Focus::List {
             self.focus = Focus::Editor;
-        }
-
-        Flow::Continue
-    }
-
-    fn open_goto(&mut self) -> Flow {
-        self.mode = Mode::Goto;
-        self.goto_query.clear();
-        self.goto_sel = 0;
-
-        Flow::Continue
-    }
-
-    /// Indices of the scenes whose number or heading contain the query, any case.
-    pub(crate) fn goto_matches(&self) -> Vec<usize> {
-        let query = self.goto_query.to_lowercase();
-
-        self.analysis
-            .scenes
-            .iter()
-            .enumerate()
-            .filter(|(i, scene)| {
-                let label = format!("{} {}", scene.display_number(*i), scene.heading);
-                label.to_lowercase().contains(&query)
-            })
-            .map(|(i, _)| i)
-            .collect()
-    }
-
-    fn goto_key(&mut self, key: KeyEvent) -> Flow {
-        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        let matches = self.goto_matches();
-        let last = matches.len().saturating_sub(1);
-
-        match key.code {
-            KeyCode::Esc => self.mode = Mode::Normal,
-            KeyCode::Char('p') if ctrl => self.mode = Mode::Normal,
-            KeyCode::Up => self.goto_sel = self.goto_sel.saturating_sub(1),
-            KeyCode::Down => self.goto_sel = (self.goto_sel + 1).min(last),
-            KeyCode::Enter => {
-                let Some(&scene) = matches.get(self.goto_sel) else {
-                    return Flow::Continue;
-                };
-                self.mode = Mode::Normal;
-                self.jump_to(scene);
-            }
-            KeyCode::Backspace => {
-                self.goto_query.pop();
-                self.goto_sel = 0;
-            }
-            KeyCode::Char(c) if !ctrl => {
-                self.goto_query.push(c);
-                self.goto_sel = 0;
-            }
-            _ => {}
         }
 
         Flow::Continue
@@ -650,100 +484,5 @@ impl App {
 
         // The heading goes to the top of the view.
         self.scroll = self.layout.row_of(self.editor.cursor());
-    }
-
-    fn pane_key(&mut self, key: KeyEvent) -> Flow {
-        match self.focus {
-            Focus::List => self.list_key(key),
-            Focus::Editor => self.editor_key(key),
-        }
-        Flow::Continue
-    }
-
-    /// Types the character; scene headings and cues turn to capitals as they go. A `)` typed
-    /// before the `)` of a parenthetical steps over it.
-    fn type_char(&mut self, c: char) {
-        let Pos { line, col } = self.editor.cursor();
-        let next = self.editor.lines()[line].chars().nth(col);
-        if c == PAREN_CLOSE && next == Some(PAREN_CLOSE) && self.is_parenthetical(line) {
-            self.editor.right();
-            return;
-        }
-
-        self.editor.type_char(c);
-
-        // A pending heading is capitalised once it is one (`INT.`), not while it may be prose.
-        let pending = self.pending_kind(line).filter(|k| *k != TextKind::Heading);
-        let Some(caps) = typed_caps(self.editor.lines(), line, pending) else {
-            return;
-        };
-        self.editor.replace_line(caps);
-    }
-
-    fn editor_key(&mut self, key: KeyEvent) {
-        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-
-        match key.code {
-            KeyCode::Char(c) if !ctrl => self.char_key(c, key.modifiers),
-            KeyCode::Enter => self.enter(),
-            KeyCode::Tab => self.tab(),
-            KeyCode::Esc => self.dismiss_suggest(),
-            KeyCode::Up if self.suggest.is_some() => self.move_suggest(-1),
-            KeyCode::Down if self.suggest.is_some() => self.move_suggest(1),
-            KeyCode::Backspace => self.editor.backspace(),
-            KeyCode::Delete => self.editor.delete(),
-            _ => self.move_key(key),
-        }
-    }
-
-    /// A letter types; with `Alt` it turns the cursor line into a scene heading or a
-    /// transition.
-    fn char_key(&mut self, c: char, modifiers: KeyModifiers) {
-        if !modifiers.contains(KeyModifiers::ALT) {
-            self.type_char(c);
-            return;
-        }
-
-        match c {
-            KEY_HEADING => self.make_element(Slot::Heading),
-            KEY_TRANSITION => self.make_element(Slot::Transition),
-            _ => {}
-        }
-    }
-
-    /// Keys that move the cursor.
-    fn move_key(&mut self, key: KeyEvent) {
-        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        let page = isize::try_from(self.height).unwrap_or(isize::MAX);
-
-        match key.code {
-            KeyCode::Left if ctrl => self.editor.word_left(),
-            KeyCode::Right if ctrl => self.editor.word_right(),
-            KeyCode::Left => self.editor.left(),
-            KeyCode::Right => self.editor.right(),
-            KeyCode::Up => self.editor.rows(-1, &self.layout),
-            KeyCode::Down => self.editor.rows(1, &self.layout),
-            KeyCode::PageUp => self.editor.rows(-page, &self.layout),
-            KeyCode::PageDown => self.editor.rows(page, &self.layout),
-            KeyCode::Home => self.editor.home(&self.layout),
-            KeyCode::End => self.editor.end(&self.layout),
-            _ => {}
-        }
-    }
-
-    /// The wheel scrolls the editor without moving the cursor.
-    pub fn handle_mouse(&mut self, event: MouseEvent) {
-        if self.mode != Mode::Normal {
-            return;
-        }
-        match event.kind {
-            MouseEventKind::ScrollUp => self.scroll = self.scroll.saturating_sub(WHEEL_ROWS),
-            MouseEventKind::ScrollDown => self.scroll += WHEEL_ROWS,
-            MouseEventKind::Down(MouseButton::Left) => {
-                return self.click_list(event.column, event.row)
-            }
-            _ => return,
-        }
-        self.clamp_scroll();
     }
 }
