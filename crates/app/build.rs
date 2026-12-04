@@ -67,6 +67,8 @@ const PAGES: &[&str] = &[
     "qml/PlanElsewhere.qml",
     "qml/PlanContextMenu.qml",
     "qml/HeaderMenu.qml",
+    "qml/HelpCommands.qml",
+    "qml/KeysOverview.qml",
     "qml/CommandAction.qml",
     "qml/AppHeader.qml",
     "qml/ExportDialog.qml",

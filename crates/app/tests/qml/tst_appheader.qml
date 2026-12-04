@@ -120,7 +120,7 @@ TestCase {
 
         const path = findChild(header, "path")
         verify(path.truncated)
-        for (const name of ["fileMenu", "exportMenu", "viewMenu", "undo", "redo", "paletteButton", "planMenu"]) {
+        for (const name of ["fileMenu", "exportMenu", "viewMenu", "helpMenu", "undo", "redo", "paletteButton", "planMenu"]) {
             const item = findChild(header, name)
             verify(item.visible, name)
             verify(item.x >= 0 && item.x + item.width <= header.width, name + " is cut")
@@ -161,7 +161,7 @@ TestCase {
         fake.status = "Projekt konnte nicht gelesen werden"
         const header = make()
 
-        for (const name of ["fileMenu", "status", "path", "planMenu", "exportMenu", "viewMenu", "undo", "redo", "paletteButton"]) {
+        for (const name of ["fileMenu", "status", "path", "planMenu", "exportMenu", "viewMenu", "helpMenu", "undo", "redo", "paletteButton"]) {
             verify(!findChild(header, name).visible, name)
         }
     }

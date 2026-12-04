@@ -10,7 +10,7 @@ import "KeyNames.js" as KeyNames
 // scene › plan, the plan's name a menu), the menus, undo and redo, and the command palette.
 // Without a project (D-07) only the mark stays: the start page has New and Open, and shows the status.
 //
-//  KLAPPE  Wartburg › Szene 12 › Plan A ▾    Datei ▾  Ausgeben ▾  Ansicht ▾   ↶ ↷ ⌕
+//  KLAPPE  Wartburg › Szene 12 › Plan A ▾    Datei ▾  Ausgeben ▾  Ansicht ▾  Hilfe ▾  ↶ ↷ ⌕
 //
 // Every command is one action: the menus, the buttons and the palette (Ctrl+K) run the same.
 // The window does what needs its dialogs (the signals) and keeps what is on view (the toggles).
@@ -84,7 +84,7 @@ RowLayout {
                                     moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
                                     playCommands.actions, navCommands.actions, armCommands.actions, jumpCommands.actions,
-                                    versionCommands.actions, scriptView.actions, shotCommands.actions)
+                                    versionCommands.actions, scriptView.actions, shotCommands.actions, help.actions)
 
     // "Ctrl+Shift+Z" as the keyboard of the language names it.
     function keyName(sequence) {
@@ -250,6 +250,12 @@ RowLayout {
         KanteMenuSection { text: header.texts.t("menu.viewOrder") }
         KanteMenuItem { objectName: "cut"; action: shotViews.cutAction }
         KanteMenuItem { objectName: "shooting"; action: shotViews.shootingAction }
+    }
+    HeaderMenu {
+        objectName: "helpMenu"
+        visible: header.controller.loaded
+        text: header.texts.t("menu.help")
+        KanteMenuItem { objectName: "keys"; action: help.keysAction }
     }
 
     KanteToolButton {
@@ -615,6 +621,13 @@ RowLayout {
         keyName: header.keyName
     }
 
+    // F1: the keys of the palette, and the palette's own, in one list (NF-06).
+    HelpCommands {
+        id: help
+        texts: header.texts
+        keyName: header.keyName
+        commands: header.commands.concat(header.actionCommands([actPalette]))
+    }
 
     CommandAction {
         id: actUndo
@@ -640,6 +653,7 @@ RowLayout {
     }
     CommandAction {
         id: actPalette
+        group: "edit"
         text: header.texts.t("menu.commands")
         icon.name: "edit-find"
         shortcut: "Ctrl+K"
