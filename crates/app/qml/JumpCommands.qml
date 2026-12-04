@@ -30,7 +30,7 @@ Item {
         group: "view"
         text: jump.texts.t("script.show")
         shortcut: "Shift+D"
-        keys: jump.keyName("Shift+D")
+        keyName: jump.keyName
         enabled: jump.controller.loaded && !jump.locked
         onTriggered: jump.scriptRequested(jump.controller.scriptLine())
     }
@@ -40,7 +40,7 @@ Item {
         group: "view"
         text: jump.texts.t("script.plan")
         shortcut: "Shift+E"
-        keys: jump.keyName("Shift+E")
+        keyName: jump.keyName
         enabled: jump.controller.loaded && !jump.locked
         onTriggered: jump.planRequested()
     }

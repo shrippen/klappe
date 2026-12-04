@@ -51,7 +51,6 @@ Item {
         group: "playback"
         text: playing.texts.t("menu.markPrev")
         shortcut: ","
-        keys: ","
         enabled: playing.controller.loaded && !playing.locked
         onTriggered: playing.controller.stepMark(-1)
     }
@@ -61,7 +60,6 @@ Item {
         group: "playback"
         text: playing.texts.t("menu.markNext")
         shortcut: "."
-        keys: "."
         enabled: playing.controller.loaded && !playing.locked
         onTriggered: playing.controller.stepMark(1)
     }
@@ -73,7 +71,7 @@ Item {
         group: "playback"
         text: playing.texts.t("menu.speak")
         shortcut: "Shift+V"
-        keys: playing.keyName("Shift+V")
+        keyName: playing.keyName
         enabled: playing.controller.loaded && !playing.locked && playing.speechAvailable
         onTriggered: playing.speakRequested()
     }

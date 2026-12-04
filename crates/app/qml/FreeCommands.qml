@@ -27,7 +27,6 @@ Item {
         group: "view"
         text: free.texts.t("view.free")
         shortcut: "J"
-        keys: "J"
         checkable: true
         enabled: free.controller.loaded && !free.locked
         onToggled: free.controller.toggleView()
@@ -48,7 +47,6 @@ Item {
         group: "view"
         text: free.texts.t("view.wallCut")
         shortcut: "Y"
-        keys: "Y"
         checkable: true
         enabled: free.controller.loaded && !free.locked && free.controller.viewFree === true
         onToggled: free.controller.freeLook("cut")

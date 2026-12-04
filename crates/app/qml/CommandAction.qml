@@ -7,6 +7,9 @@ QQC2.Action {
     property string cmd: ""
     /// Heading in the palette: the suffix of the key `palette.group.<group>`.
     property string group: ""
-    /// The shortcut as the palette shows it ("Strg+K"); empty for none.
-    property string keys: ""
+    /// Names a shortcut as the keyboard of the language does; the host's `keyName`.
+    property var keyName: sequence => sequence
+    /// The key as the palette shows it ("Strg+K"): the shortcut, named. Set it only where the
+    /// key acts elsewhere (Space / K, the arrows); empty for none.
+    property string keys: shortcut ? keyName(String(shortcut)) : ""
 }
