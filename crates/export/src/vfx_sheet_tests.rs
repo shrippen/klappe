@@ -260,6 +260,30 @@ fn ten_points_fit_a_portrait_sheet() {
     }
 }
 
+/// A page whose margins leave no room has no sheet, and no error.
+#[test]
+fn a_page_without_room_has_no_sheet() {
+    let plan = plan(vec![shot(1, vfx("Nebel", &["a"], &[]))]);
+    let mut page = page(Orientation::Portrait, standard());
+    page.margin_mm = 200.0;
+
+    assert!(sheets_of(&plan, &page).is_empty());
+}
+
+/// The sheet's title is the page's, ` · ` and the VFX title; without one the page's alone.
+#[test]
+fn the_title_follows_the_page_title() {
+    let plan = plan(vec![shot(1, vfx("Nebel", &["a"], &[]))]);
+    let mut page = page(Orientation::Portrait, standard());
+
+    let titled = sheets_of(&plan, &page);
+    page.texts.shots.vfx.title = String::new();
+    let bare = sheets_of(&plan, &page);
+
+    assert!(texts(&titled[0]).contains(&"Szene 14 · Wachraum · Plan A · VFX-Checkliste"));
+    assert!(texts(&bare[0]).contains(&TITLE));
+}
+
 /// The sheet follows the plan page's paper and orientation.
 #[test]
 fn the_sheet_has_the_pages_orientation() {

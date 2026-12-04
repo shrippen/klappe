@@ -46,6 +46,7 @@ mod sides;
 mod start;
 mod sun_input;
 mod templates;
+mod typed_plan;
 mod versions;
 mod vfx;
 mod video_options;
@@ -89,6 +90,7 @@ pub use session::{
 };
 pub use start::{pending_card, project_card, CardState, ProjectCard};
 pub use sun_input::{read_site, read_sun_time};
+pub use typed_plan::{room_of_size, wall_of_length};
 pub use versions::{color_text, scene_heading_text, scene_status_text};
 pub use vfx::{vfx_name, Ticked};
 pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};

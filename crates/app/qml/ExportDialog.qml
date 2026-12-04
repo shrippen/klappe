@@ -71,13 +71,7 @@ FormDialog {
     /// The length of the plan, the end of a `span`.
     readonly property real durationS: controller.duration || 0
     /// The selected shot as the shot list has it (`{ id, number, from_s, to_s }`); null for none.
-    readonly property var shot: {
-        const id = controller.selectedShot || ""
-        if (id === "" || !controller.shotsJson) {
-            return null
-        }
-        return JSON.parse(controller.shotsJson).find(s => s.id === id) || null
-    }
+    property var shot: null
     /// A video has a stretch to show: a shot to take it from, or from before to.
     readonly property bool rangeReady: range === "whole" || (range === "shot" ? shot !== null : toS > fromS)
 

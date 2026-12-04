@@ -1,28 +1,31 @@
 //! The text of the `project_edits` tool: the `edit` argument of `edit_project`, by variant.
 
-use klappe_services::Session;
+use std::sync::LazyLock;
+
+use klappe_services::{
+    Department, ElementCategory, ElementStatus, FigureColor, Numbering, Session, Venue,
+};
 use serde_json::{Map, Value};
 
-use crate::listing::{self, line_of};
+use crate::listing::{self, line_of, names};
 use crate::tools::Outcome;
 
 /// The shapes and the variants. Every variant of `ProjectEdit` and of the edits of its areas
-/// has a line under its heading; a test keeps it so.
-const TEXT: &str = r#"An edit is externally tagged JSON: {"Variant": {fields}}. The edits of an area are nested
+/// has a line under its heading; a test keeps it so. The lists of values (`@color@` …) come
+/// from the model.
+const TEMPLATE: &str = r#"An edit is externally tagged JSON: {"Variant": {fields}}. The edits of an area are nested
 in it: {"Team": {"AddPerson": {"name": "Ada", "department": "camera"}}}. A variant without
 fields is just {"Variant": null}, nested {"Team": {"LockCastNumbers": null}}. Every field
 listed is needed, also an optional one: null clears it (aliases: null keeps them). Metres.
 Names are Rust's; ids come from `overview`, `plan` and `location`.
 
 Values (lowercase, as in the project files):
-  color: purple blue green yellow orange red cyan
-  venue: indoor outdoor
-  numbering: scene camera group
-  department: direction production unit-management casting camera lighting sound
-    production-design set-decoration props costume makeup editing vfx sfx stunt cast
-  category: costume makeup construction set-dressing prop graphics vehicle animal vfx sfx
-    sound music camera-light stunt other
-  status: open working ready
+  color: @color@
+  venue: @venue@
+  numbering: @numbering@
+  department: @department@
+  category: @category@
+  status: @status@
 Shapes:
   Point: {"x_m": 1.5, "y_m": 2.0}
   Site: {"latitude_deg": 52.5, "longitude_deg": 13.4, "north_deg": 0}
@@ -102,13 +105,37 @@ LockCastNumbers
 UnlockCastNumbers
 "#;
 
+static TEXT: LazyLock<String> = LazyLock::new(|| {
+    let values = [
+        ("@color@", names(&FigureColor::ALL, FigureColor::name)),
+        ("@venue@", names(&Venue::ALL, Venue::name)),
+        ("@numbering@", names(&Numbering::ALL, Numbering::name)),
+        ("@department@", names(&Department::ALL, Department::name)),
+        (
+            "@category@",
+            names(&ElementCategory::ALL, ElementCategory::name),
+        ),
+        ("@status@", names(&ElementStatus::ALL, ElementStatus::name)),
+    ];
+
+    values
+        .iter()
+        .fold(TEMPLATE.to_owned(), |text, (key, list)| {
+            text.replace(key, list)
+        })
+});
+
+fn text() -> &'static str {
+    TEXT.as_str()
+}
+
 pub(crate) fn project_edits(_: &Session, _: &Value) -> Outcome {
-    Ok(TEXT.to_owned())
+    Ok(text().to_owned())
 }
 
 /// Whether the variant `tag` of `ProjectEdit` holds the edits of an area (`Team`).
 pub(crate) fn is_area(tag: &str) -> bool {
-    line_of(TEXT, tag) == Some(format!("{tag} {{ see {tag} }}").as_str())
+    line_of(text(), tag) == Some(format!("{tag} {{ see {tag} }}").as_str())
 }
 
 /// The field the variant `name` is listed with that `given` leaves out.
@@ -116,7 +143,7 @@ pub(crate) fn missing_field(
     name: &str,
     given: Option<&Map<String, Value>>,
 ) -> Option<&'static str> {
-    listing::missing_field(TEXT, name, given)
+    listing::missing_field(text(), name, given)
 }
 
 #[cfg(test)]

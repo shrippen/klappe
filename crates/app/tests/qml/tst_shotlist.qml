@@ -729,4 +729,18 @@ TestCase {
             verify(chip.x + chip.width <= row.width + 0.5, chip.text + " ends at " + (chip.x + chip.width) + " of " + row.width)
         }
     }
+
+    // No shot list, as without a project: no rows, in either order.
+    function test_an_empty_shot_list_lists_no_rows() {
+        const list = fake.shotsJson
+        const shooting = fake.shotsShootingJson
+        fake.shotsJson = ""
+        fake.shotsShootingJson = ""
+
+        compare(make("tiles").listed, [])
+        compare(make("table", "shooting").listed, [])
+
+        fake.shotsJson = list
+        fake.shotsShootingJson = shooting
+    }
 }

@@ -16,11 +16,11 @@ use klappe_stellprobe::{axis_jumps, ordered_shots, ShotOrder};
 
 use crate::canvas::{Anchor, Dash, Fill, Geom, Prim, Rect, Sheet, Stroke, Weight};
 use crate::error::ExportError;
-use crate::layout::{sheet_size_pt, GAP_PT, MIN_TEXT_PT, PT_PER_MM};
+use crate::layout::{GAP_PT, MIN_TEXT_PT};
 use crate::metrics::text_width_pt;
 use crate::page::{Page, ShotView};
 use crate::palette::Palette;
-use crate::sheet_writer::title_band;
+use crate::sheet_writer::{title_band, titled, Frame};
 use crate::shots::cells;
 use crate::style::{scene_style, shaded};
 use klappe_model::Orientation;
@@ -35,7 +35,6 @@ const FRAME_PT: f64 = 0.5;
 const FACE_LINE_PT: f64 = 0.25;
 const LENS_UNIT: &str = "mm";
 const CAPTION_SEPARATOR: &str = " · ";
-const TITLE_SEPARATOR: &str = " · ";
 /// Columns of the shot list's cells: number, lens and size (`shots::heads`).
 const NUMBER_CELL: usize = 0;
 const LENS_CELL: usize = 3;
@@ -61,20 +60,17 @@ pub(crate) fn sheets(
         return Ok(Vec::new());
     }
 
-    let (width_pt, height_pt) = sheet_size_pt(page);
+    let frame = Frame::of(page);
+    let ((width_pt, height_pt), margin) = (frame.size_pt, frame.margin);
     let (columns, rows) = match page.orientation {
         Orientation::Landscape => (LONG_SIDE, SHORT_SIDE),
         Orientation::Portrait => (SHORT_SIDE, LONG_SIDE),
     };
-    let margin = page.margin_mm.max(0.0) * PT_PER_MM;
     let texts = &page.texts;
-    let title = match texts.shots.views.is_empty() {
-        true => page.title.clone(),
-        false => format!("{}{TITLE_SEPARATOR}{}", page.title, texts.shots.views),
-    };
-    let (title_prims, title_h) = title_band(&title, margin, width_pt - 2.0 * margin, pal);
+    let title = titled(page, &texts.shots.views);
+    let (title_prims, title_h) = title_band(&title, margin, frame.content_w, pal);
     let top = margin + title_h + GAP_PT;
-    let cell_w = (width_pt - 2.0 * margin - (columns - 1) as f64 * GAP_PT) / columns as f64;
+    let cell_w = (frame.content_w - (columns - 1) as f64 * GAP_PT) / columns as f64;
     let cell_h = (height_pt - margin - top - (rows - 1) as f64 * GAP_PT) / rows as f64;
     if cell_w <= 0.0 || cell_h <= CAPTION_BAND_PT {
         return Err(ExportError::PageTooSmall);
