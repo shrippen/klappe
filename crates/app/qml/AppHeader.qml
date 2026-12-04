@@ -81,13 +81,7 @@ RowLayout {
     readonly property var scene: project.scenes.find(s => s.id === controller.sceneId) || null
     property alias commandPalette: palette
     /// The actions of the menus and buttons, in the order of the palette.
-    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actScriptFdx].concat(freeCommands.actions,
-                                    [actHeights, actScript, actShot, actTimeline, actUndo, actRedo],
-                                    moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
-                                    pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
-                                    playCommands.actions, navCommands.actions, armCommands.actions, jumpCommands.actions,
-                                    versionCommands.actions, scriptView.actions, shotCommands.actions, help.actions)
-
+    readonly property var entries: cmds.entries
     // "Ctrl+Shift+Z" as the keyboard of the language names it.
     function keyName(sequence) {
         return KeyNames.name(texts, sequence)
@@ -151,62 +145,62 @@ RowLayout {
         emphasis: KanteButton.Emphasis.Quiet
         size: KanteButton.Size.Small
         text: header.texts.t("height.missingHeader", { n: header.controller.missingHeights })
-        onClicked: actHeights.trigger()
+        onClicked: cmds.actHeights.trigger()
     }
 
     HeaderMenu {
         objectName: "fileMenu"
         visible: header.controller.loaded
         text: header.texts.t("menu.file")
-        KanteMenuItem { objectName: "new"; action: actNew; iconRoom: true }
-        KanteMenuItem { objectName: "open"; action: actOpen; iconRoom: true }
+        KanteMenuItem { objectName: "new"; action: cmds.actNew; iconRoom: true }
+        KanteMenuItem { objectName: "open"; action: cmds.actOpen; iconRoom: true }
         QQC2.MenuSeparator { visible: header.controller.loaded }
-        KanteMenuItem { objectName: "project"; action: actProject; iconRoom: true; visible: header.controller.loaded }
-        KanteMenuItem { objectName: "save"; action: actSave; iconRoom: true; visible: header.controller.loaded }
-        KanteMenuItem { objectName: "close"; action: actClose; iconRoom: true; visible: header.controller.loaded }
+        KanteMenuItem { objectName: "project"; action: cmds.actProject; iconRoom: true; visible: header.controller.loaded }
+        KanteMenuItem { objectName: "save"; action: cmds.actSave; iconRoom: true; visible: header.controller.loaded }
+        KanteMenuItem { objectName: "close"; action: cmds.actClose; iconRoom: true; visible: header.controller.loaded }
         QQC2.MenuSeparator { visible: header.controller.loaded }
-        KanteMenuItem { objectName: "background"; action: actBackground; iconRoom: true; visible: header.controller.loaded }
+        KanteMenuItem { objectName: "background"; action: cmds.actBackground; iconRoom: true; visible: header.controller.loaded }
         KanteMenuItem {
             objectName: "backgroundRemove"
-            action: actBackgroundRemove
+            action: cmds.actBackgroundRemove
             iconRoom: true
             visible: header.controller.loaded && header.controller.hasBackground
         }
         QQC2.MenuSeparator { visible: header.controller.loaded }
-        KanteMenuItem { objectName: "scriptImport"; action: actScriptImport; iconRoom: true; visible: header.controller.loaded }
-        KanteMenuItem { objectName: "titlePage"; action: actTitlePage; iconRoom: true; visible: header.controller.loaded }
+        KanteMenuItem { objectName: "scriptImport"; action: cmds.actScriptImport; iconRoom: true; visible: header.controller.loaded }
+        KanteMenuItem { objectName: "titlePage"; action: cmds.actTitlePage; iconRoom: true; visible: header.controller.loaded }
     }
     HeaderMenu {
         objectName: "exportMenu"
         visible: header.controller.loaded
         text: header.texts.t("menu.export")
-        KanteMenuItem { objectName: "pdf"; action: exportCommands.pdf; iconRoom: true }
-        KanteMenuItem { objectName: "png"; action: exportCommands.png; iconRoom: true }
-        KanteMenuItem { objectName: "svg"; action: exportCommands.svg; iconRoom: true }
-        KanteMenuItem { objectName: "csv"; action: exportCommands.csv; iconRoom: true }
-        KanteMenuItem { objectName: "ods"; action: exportCommands.ods; iconRoom: true }
-        KanteMenuItem { objectName: "xlsx"; action: exportCommands.xlsx; iconRoom: true }
-        KanteMenuItem { objectName: "frames"; action: exportCommands.frames; iconRoom: true }
-        KanteMenuItem { objectName: "view3d"; action: exportCommands.view3d; iconRoom: true }
-        KanteMenuItem { objectName: "camera"; action: exportCommands.camera; iconRoom: true }
-        KanteMenuItem { objectName: "video"; action: exportCommands.video; iconRoom: true }
-        KanteMenuItem { objectName: "videoCancel"; action: exportCommands.videoCancel; iconRoom: true; visible: header.controller.videoRunning === true }
+        KanteMenuItem { objectName: "pdf"; action: cmds.exportCommands.pdf; iconRoom: true }
+        KanteMenuItem { objectName: "png"; action: cmds.exportCommands.png; iconRoom: true }
+        KanteMenuItem { objectName: "svg"; action: cmds.exportCommands.svg; iconRoom: true }
+        KanteMenuItem { objectName: "csv"; action: cmds.exportCommands.csv; iconRoom: true }
+        KanteMenuItem { objectName: "ods"; action: cmds.exportCommands.ods; iconRoom: true }
+        KanteMenuItem { objectName: "xlsx"; action: cmds.exportCommands.xlsx; iconRoom: true }
+        KanteMenuItem { objectName: "frames"; action: cmds.exportCommands.frames; iconRoom: true }
+        KanteMenuItem { objectName: "view3d"; action: cmds.exportCommands.view3d; iconRoom: true }
+        KanteMenuItem { objectName: "camera"; action: cmds.exportCommands.camera; iconRoom: true }
+        KanteMenuItem { objectName: "video"; action: cmds.exportCommands.video; iconRoom: true }
+        KanteMenuItem { objectName: "videoCancel"; action: cmds.exportCommands.videoCancel; iconRoom: true; visible: header.controller.videoRunning === true }
         QQC2.MenuSeparator {}
-        KanteMenuItem { objectName: "shotPages"; action: pageExports.shotPages; iconRoom: true }
-        KanteMenuItem { objectName: "cameraPages"; action: pageExports.cameraPages; iconRoom: true }
-        KanteMenuItem { objectName: "shotFiles"; action: pageExports.shotFiles; iconRoom: true }
-        KanteMenuItem { objectName: "cameraFiles"; action: pageExports.cameraFiles; iconRoom: true }
+        KanteMenuItem { objectName: "shotPages"; action: cmds.pageExports.shotPages; iconRoom: true }
+        KanteMenuItem { objectName: "cameraPages"; action: cmds.pageExports.cameraPages; iconRoom: true }
+        KanteMenuItem { objectName: "shotFiles"; action: cmds.pageExports.shotFiles; iconRoom: true }
+        KanteMenuItem { objectName: "cameraFiles"; action: cmds.pageExports.cameraFiles; iconRoom: true }
         KanteMenuSection { text: header.texts.t("menu.reports") }
-        KanteMenuItem { objectName: "reportScenes"; action: reportCommands.scenes; iconRoom: true }
-        KanteMenuItem { objectName: "reportPlaces"; action: reportCommands.places; iconRoom: true }
-        KanteMenuItem { objectName: "reportCast"; action: reportCommands.cast; iconRoom: true }
-        KanteMenuItem { objectName: "reportExtract"; action: reportCommands.extract; iconRoom: true }
-        KanteMenuItem { objectName: "reportContacts"; action: reportCommands.contacts; iconRoom: true }
-        KanteMenuItem { objectName: "reportStatistics"; action: reportCommands.statistics; iconRoom: true }
-        KanteMenuItem { objectName: "reportDialogue"; action: reportCommands.dialogue; iconRoom: true }
+        KanteMenuItem { objectName: "reportScenes"; action: cmds.reportCommands.scenes; iconRoom: true }
+        KanteMenuItem { objectName: "reportPlaces"; action: cmds.reportCommands.places; iconRoom: true }
+        KanteMenuItem { objectName: "reportCast"; action: cmds.reportCommands.cast; iconRoom: true }
+        KanteMenuItem { objectName: "reportExtract"; action: cmds.reportCommands.extract; iconRoom: true }
+        KanteMenuItem { objectName: "reportContacts"; action: cmds.reportCommands.contacts; iconRoom: true }
+        KanteMenuItem { objectName: "reportStatistics"; action: cmds.reportCommands.statistics; iconRoom: true }
+        KanteMenuItem { objectName: "reportDialogue"; action: cmds.reportCommands.dialogue; iconRoom: true }
         KanteMenuSection { text: header.texts.t("script.title") }
-        KanteMenuItem { objectName: "scriptPdf"; action: actScriptPdf; iconRoom: true }
-        KanteMenuItem { objectName: "scriptFdx"; action: actScriptFdx; iconRoom: true }
+        KanteMenuItem { objectName: "scriptPdf"; action: cmds.actScriptPdf; iconRoom: true }
+        KanteMenuItem { objectName: "scriptFdx"; action: cmds.actScriptFdx; iconRoom: true }
     }
     HeaderMenu {
         id: viewMenu
@@ -216,7 +210,7 @@ RowLayout {
         // The saved views (LH-119) come first: the section's label is item 0, the views follow it.
         KanteMenuSection { text: header.texts.t("menu.viewSaved"); rule: false }
         Instantiator {
-            model: viewCommands.savedViews
+            model: cmds.viewCommands.savedViews
             delegate: KanteMenuItem {
                 required property var modelData
                 objectName: "savedView." + modelData.id
@@ -227,443 +221,109 @@ RowLayout {
             onObjectAdded: (index, object) => viewMenu.menu.insertItem(index + 1, object)
             onObjectRemoved: (index, object) => viewMenu.menu.removeItem(object)
         }
-        KanteMenuItem { objectName: "saveView"; action: viewCommands.saveAction }
-        KanteMenuItem { objectName: "removeView"; action: viewCommands.removeAction }
+        KanteMenuItem { objectName: "saveView"; action: cmds.viewCommands.saveAction }
+        KanteMenuItem { objectName: "removeView"; action: cmds.viewCommands.removeAction }
         KanteMenuSection { text: header.texts.t("menu.viewMode") }
-        KanteMenuItem { objectName: "free"; action: freeCommands.freeAction }
-        KanteMenuItem { objectName: "wallCut"; action: freeCommands.wallCutAction }
-        KanteMenuItem { objectName: "through"; action: freeCommands.throughAction }
-        KanteMenuItem { objectName: "heights"; action: actHeights }
-        KanteMenuItem { objectName: "sketchClear"; action: viewCommands.clearAction }
-        KanteMenuItem { objectName: "cameraViews"; action: shotViews.cameraViewsAction }
-        KanteMenuItem { objectName: "shotDescription"; action: shotViews.descriptionAction }
+        KanteMenuItem { objectName: "free"; action: cmds.freeCommands.freeAction }
+        KanteMenuItem { objectName: "wallCut"; action: cmds.freeCommands.wallCutAction }
+        KanteMenuItem { objectName: "through"; action: cmds.freeCommands.throughAction }
+        KanteMenuItem { objectName: "heights"; action: cmds.actHeights }
+        KanteMenuItem { objectName: "sketchClear"; action: cmds.viewCommands.clearAction }
+        KanteMenuItem { objectName: "cameraViews"; action: cmds.shotViews.cameraViewsAction }
+        KanteMenuItem { objectName: "shotDescription"; action: cmds.shotViews.descriptionAction }
         KanteMenuSection { text: header.texts.t("menu.viewAreas") }
-        KanteMenuItem { objectName: "script"; action: actScript }
-        KanteMenuItem { objectName: "shot"; action: actShot }
-        KanteMenuItem { objectName: "timeline"; action: actTimeline }
-        KanteMenuItem { objectName: "scriptShow"; action: jumpCommands.scriptAction }
-        KanteMenuItem { objectName: "planShow"; action: jumpCommands.planAction }
+        KanteMenuItem { objectName: "script"; action: cmds.actScript }
+        KanteMenuItem { objectName: "shot"; action: cmds.actShot }
+        KanteMenuItem { objectName: "timeline"; action: cmds.actTimeline }
+        KanteMenuItem { objectName: "scriptShow"; action: cmds.jumpCommands.scriptAction }
+        KanteMenuItem { objectName: "planShow"; action: cmds.jumpCommands.planAction }
         KanteMenuSection { text: header.texts.t("script.title") }
-        KanteMenuItem { objectName: "scriptSource"; action: scriptView.sourceAction }
+        KanteMenuItem { objectName: "scriptSource"; action: cmds.scriptView.sourceAction }
         KanteMenuSection { text: header.texts.t("menu.viewZoom") }
-        KanteMenuItem { objectName: "zoomIn"; action: zoom.inAction }
-        KanteMenuItem { objectName: "zoomOut"; action: zoom.outAction }
-        KanteMenuItem { objectName: "zoomFit"; action: zoom.fitAction }
+        KanteMenuItem { objectName: "zoomIn"; action: cmds.zoom.inAction }
+        KanteMenuItem { objectName: "zoomOut"; action: cmds.zoom.outAction }
+        KanteMenuItem { objectName: "zoomFit"; action: cmds.zoom.fitAction }
         KanteMenuSection { text: header.texts.t("menu.viewOrder") }
-        KanteMenuItem { objectName: "cut"; action: shotViews.cutAction }
-        KanteMenuItem { objectName: "shooting"; action: shotViews.shootingAction }
+        KanteMenuItem { objectName: "cut"; action: cmds.shotViews.cutAction }
+        KanteMenuItem { objectName: "shooting"; action: cmds.shotViews.shootingAction }
     }
     HeaderMenu {
         objectName: "helpMenu"
         visible: header.controller.loaded
         text: header.texts.t("menu.help")
-        KanteMenuItem { objectName: "keys"; action: help.keysAction }
+        KanteMenuItem { objectName: "keys"; action: cmds.help.keysAction }
     }
 
     KanteToolButton {
         objectName: "undo"
         visible: header.controller.loaded
-        action: actUndo
+        action: cmds.actUndo
         display: QQC2.AbstractButton.IconOnly
-        QQC2.ToolTip.text: header.stepTip("undo.tip", header.controller.undoStep, actUndo)
+        QQC2.ToolTip.text: header.stepTip("undo.tip", header.controller.undoStep, cmds.actUndo)
         QQC2.ToolTip.visible: hovered
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
     }
     KanteToolButton {
         objectName: "redo"
         visible: header.controller.loaded
-        action: actRedo
+        action: cmds.actRedo
         display: QQC2.AbstractButton.IconOnly
-        QQC2.ToolTip.text: header.stepTip("redo.tip", header.controller.redoStep, actRedo)
+        QQC2.ToolTip.text: header.stepTip("redo.tip", header.controller.redoStep, cmds.actRedo)
         QQC2.ToolTip.visible: hovered
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
     }
     KanteToolButton {
         objectName: "paletteButton"
         visible: header.controller.loaded
-        action: actPalette
+        action: cmds.actPalette
         display: QQC2.AbstractButton.IconOnly
-        QQC2.ToolTip.text: header.texts.t("tool.tip", { name: actPalette.text, key: actPalette.keys })
+        QQC2.ToolTip.text: header.texts.t("tool.tip", { name: cmds.actPalette.text, key: cmds.actPalette.keys })
         QQC2.ToolTip.visible: hovered
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
     }
 
-    CommandAction {
-        id: actNew
-        cmd: "project.new"
-        group: "file"
-        text: header.texts.t("menu.new")
-        shortcut: "Ctrl+N"
-        keyName: header.keyName
-        enabled: !header.locked
-        onTriggered: header.newRequested()
-    }
-    CommandAction {
-        id: actOpen
-        cmd: "project.open"
-        group: "file"
-        text: header.texts.t("menu.open")
-        shortcut: "Ctrl+O"
-        keyName: header.keyName
-        enabled: !header.locked
-        onTriggered: header.openRequested()
-    }
-    CommandAction {
-        id: actProject
-        cmd: "project.edit"
-        group: "file"
-        text: header.texts.t("menu.project")
-        enabled: header.controller.loaded && !header.locked
-        onTriggered: header.projectRequested()
-    }
-    CommandAction {
-        id: actBook
-        cmd: "book.match"
-        group: "file"
-        text: header.texts.t("book.command")
-        enabled: header.controller.loaded && !header.locked && (header.project.questions || []).length > 0
-        onTriggered: header.bookRequested()
-    }
-    CommandAction {
-        id: actSave
-        cmd: "project.save"
-        group: "file"
-        text: header.texts.t("menu.save")
-        shortcut: "Ctrl+S"
-        keyName: header.keyName
-        enabled: header.controller.loaded
-        onTriggered: {
-            header.flushRequested()
-            header.controller.save()
-        }
-    }
-    CommandAction {
-        id: actClose
-        cmd: "project.close"
-        group: "file"
-        text: header.texts.t("menu.close")
-        shortcut: "Ctrl+W"
-        keyName: header.keyName
-        enabled: header.controller.loaded && !header.locked
-        onTriggered: header.closeRequested()
-    }
-    CommandAction {
-        id: actBackground
-        cmd: "background.set"
-        group: "file"
-        text: header.texts.t("menu.background")
-        enabled: !header.locked && header.controller.loaded
-        onTriggered: header.backgroundRequested()
-    }
-    CommandAction {
-        id: actBackgroundRemove
-        cmd: "background.remove"
-        group: "file"
-        text: header.texts.t("menu.backgroundRemove")
-        enabled: !header.locked && header.controller.loaded && header.controller.hasBackground
-        onTriggered: header.controller.removeBackground()
-    }
 
-    CommandAction {
-        id: actScriptImport
-        cmd: "script.import"
-        group: "file"
-        text: header.texts.t("script.import")
-        enabled: header.controller.loaded && !header.locked
-        onTriggered: header.scriptImportRequested()
-    }
-
-    CommandAction {
-        id: actTitlePage
-        cmd: "script.titlePage"
-        group: "file"
-        text: header.texts.t("titlepage.title")
-        enabled: header.controller.loaded && !header.locked
-        onTriggered: header.titlePageRequested()
-    }
-
-    // DB-70: the screenplay as PDF; asks how, then where.
-    CommandAction {
-        id: actScriptPdf
-        cmd: "export.scriptpdf"
-        group: "export"
-        text: header.texts.t("script.pdf")
-        enabled: header.controller.loaded
-        onTriggered: scriptPdfDialog.request()
-    }
-    ScriptPdfDialog {
-        id: scriptPdfDialog
-        objectName: "scriptPdfDialog"
+    HeaderCommands {
+        id: cmds
         texts: header.texts
         controller: header.controller
-        papers: (header.project.papers || []).filter(p => (header.project.script_papers || []).includes(p.id))
-        projectPaper: header.project.script ? header.project.script.paper : ""
-        versions: header.project.script_versions || 0
-    }
-
-    // DB-72: the screenplay as a Final Draft file; asks only where.
-    CommandAction {
-        id: actScriptFdx
-        cmd: "export.scriptfdx"
-        group: "export"
-        text: header.texts.t("script.fdx")
-        enabled: header.controller.loaded
-        onTriggered: scriptFdxDialog.request()
-    }
-    ScriptFdxDialog {
-        id: scriptFdxDialog
-        objectName: "scriptFdxDialog"
-        texts: header.texts
-        controller: header.controller
-        parentWindow: header.Window.window
-    }
-
-    ExportDialog {
-        id: exportDialog
-        objectName: "exportDialog"
-        texts: header.texts
-        controller: header.controller
-        order: header.shotOrder
+        keyName: header.keyName
+        project: header.project
         shot: header.shot
-        papers: header.project.papers || []
-        orientations: header.project.orientations || []
-        formats: header.project.formats || []
-        video: header.project.video || ({})
-        reportFormats: header.project.report_formats || []
-        projectSize: header.project.paper_size || ""
-        projectOrientation: header.project.paper_orientation || ""
-    }
-    ExportCommands {
-        id: exportCommands
-        texts: header.texts
-        controller: header.controller
-        dialog: exportDialog
-        keyName: header.keyName
-    }
-
-    // LH-87: one page per shot or per camera, its camera strong and the rest faded.
-    PageExports {
-        id: pageExports
-        texts: header.texts
-        controller: header.controller
-        dialog: exportDialog
-    }
-
-    // DB-61: the reports, as the file dialog takes them.
-    ReportCommands {
-        id: reportCommands
-        texts: header.texts
-        controller: header.controller
-        dialog: exportDialog
-    }
-
-    FreeCommands {
-        id: freeCommands
-        texts: header.texts
-        controller: header.controller
         locked: header.locked
-    }
-    // Height missing (Shift+H, LH-93): selects the next object without one; its card takes the
-    // typed height.
-    CommandAction {
-        id: actHeights
-        cmd: "view.heights"
-        group: "view"
-        text: header.texts.t("height.next")
-        shortcut: "Shift+H"
-        keyName: header.keyName
-        enabled: header.controller.loaded && !header.locked && header.controller.missingHeights > 0
-        onTriggered: {
-            if (header.controller.nextMissingHeight()) {
-                header.heightRequested()
-            }
-        }
-    }
-    // The commands of an object and of a bound label (LH-114 to LH-116, LH-118).
-    ObjectCommands { id: objectCommands; texts: header.texts; controller: header.controller; locked: header.locked; keyName: header.keyName }
-
-    // Saved views (LH-119) and the sketch pen's clear command (LH-120).
-    ViewCommands {
-        id: viewCommands
-        objectName: "viewCommands"
-        texts: header.texts
-        controller: header.controller
-        locked: header.locked
-    }
-    // The areas toggle; the window keeps what is shown and hands it back.
-    CommandAction {
-        id: actScript
-        cmd: "view.script"
-        group: "view"
-        text: header.texts.t("toggle.script")
-        checkable: true
-        checked: header.showScript
-        enabled: header.controller.loaded
-        onToggled: header.viewToggled("script", checked)
-    }
-    CommandAction {
-        id: actShot
-        cmd: "view.shot"
-        group: "view"
-        text: header.texts.t("toggle.shot")
-        checkable: true
-        checked: header.showShot
-        enabled: header.controller.loaded
-        onToggled: header.viewToggled("shot", checked)
-    }
-    CommandAction {
-        id: actTimeline
-        cmd: "view.timeline"
-        group: "view"
-        text: header.texts.t("toggle.timeline")
-        checkable: true
-        checked: header.showTimeline
-        enabled: header.controller.loaded
-        onToggled: header.viewToggled("timeline", checked)
-    }
-
-    // D-12: Ctrl+1 to Ctrl+N and "Go to" in the palette; the window switches the module.
-    ModuleCommands {
-        id: moduleCommands
-        texts: header.texts
-        controller: header.controller
+        showScript: header.showScript
+        showShot: header.showShot
+        showTimeline: header.showTimeline
         modules: header.modules
-        locked: header.locked
-        keyName: header.keyName
-        onRequested: id => header.moduleRequested(id)
-    }
-
-    ShotViewCommands {
-        id: shotViews
-        texts: header.texts
-        controller: header.controller
-        locked: header.locked
-        keyName: header.keyName
-        cameraViews: header.showCameraViews
-        description: header.showShotDescription
+        module: header.module
+        showCameraViews: header.showCameraViews
+        showShotDescription: header.showShotDescription
+        showScriptSource: header.showScriptSource
+        scriptFlow: header.scriptFlow
         shotOrder: header.shotOrder
-        onToggled: (area, shown) => header.viewToggled(area, shown)
-        onOrderPicked: order => header.shotOrderPicked(order)
-    }
-
-    // New, copy, delete, version, renumber and the storyboard picture of a shot (LH-70, LH-74,
-    // LH-76); the window opens the shot area's dialogs.
-    ShotCommands {
-        id: shotCommands
-        texts: header.texts
-        controller: header.controller
-        row: header.shot
-        locked: header.locked
-        keyName: header.keyName
-        onRequested: what => header.shotRequested(what)
-    }
-
-    // Zoom of the plan; the window hands it on.
-    ZoomCommands {
-        id: zoom
-        texts: header.texts
-        controller: header.controller
-        locked: header.locked
-        keyName: header.keyName
-        onRequested: how => header.zoomRequested(how)
-    }
-
-    NavCommands {
-        id: navCommands
-        texts: header.texts
-        controller: header.controller
-        locked: header.locked
-        keyName: header.keyName
-    }
-
-    VersionCommands {
-        id: versionCommands
-        texts: header.texts
-        controller: header.controller
-        locked: header.locked
-        module: header.module
-        onRequested: what => header.versionRequested(what)
-    }
-
-    ScriptViewCommands {
-        id: scriptView
-        texts: header.texts
-        controller: header.controller
-        locked: header.locked
-        module: header.module
-        flow: header.scriptFlow
-        source: header.showScriptSource
-        onToggled: (area, shown) => header.viewToggled(area, shown)
-    }
-
-    JumpCommands {
-        id: jumpCommands
-        texts: header.texts
-        controller: header.controller
-        locked: header.locked
-        keyName: header.keyName
+        speechAvailable: header.speechAvailable
+        helpCommands: header.commands.concat(header.actionCommands([cmds.actPalette]))
+        onNewRequested: header.newRequested()
+        onOpenRequested: header.openRequested()
+        onCloseRequested: header.closeRequested()
+        onProjectRequested: header.projectRequested()
+        onBookRequested: header.bookRequested()
+        onBackgroundRequested: header.backgroundRequested()
+        onScriptImportRequested: header.scriptImportRequested()
+        onTitlePageRequested: header.titlePageRequested()
+        onFlushRequested: header.flushRequested()
+        onViewToggled: (area, shown) => header.viewToggled(area, shown)
+        onModuleRequested: id => header.moduleRequested(id)
+        onShotOrderPicked: order => header.shotOrderPicked(order)
+        onZoomRequested: how => header.zoomRequested(how)
+        onPlayRequested: header.playRequested()
+        onSpeakRequested: header.speakRequested()
         onScriptRequested: line => header.scriptRequested(line)
         onPlanRequested: header.planRequested()
-    }
-
-    PlayCommands {
-        id: playCommands
-        texts: header.texts
-        controller: header.controller
-        locked: header.locked
-        keyName: header.keyName
-        speechAvailable: header.speechAvailable
-        onRequested: header.playRequested()
-        onSpeakRequested: header.speakRequested()
-    }
-
-    ArmCommands {
-        id: armCommands
-        texts: header.texts
-        controller: header.controller
-        locked: header.locked
-        keyName: header.keyName
-    }
-
-    // F1: the keys of the palette, and the palette's own, in one list (NF-06).
-    HelpCommands {
-        id: help
-        texts: header.texts
-        keyName: header.keyName
-        commands: header.commands.concat(header.actionCommands([actPalette]))
-    }
-
-    CommandAction {
-        id: actUndo
-        cmd: "edit.undo"
-        group: "edit"
-        text: header.texts.t("menu.undo")
-        icon.name: "edit-undo"
-        shortcut: "Ctrl+Z"
-        keyName: header.keyName
-        enabled: header.controller.loaded && header.controller.canUndo
-        onTriggered: header.controller.undo()
-    }
-    CommandAction {
-        id: actRedo
-        cmd: "edit.redo"
-        group: "edit"
-        text: header.texts.t("menu.redo")
-        icon.name: "edit-redo"
-        shortcut: "Ctrl+Shift+Z"
-        keyName: header.keyName
-        enabled: header.controller.loaded && header.controller.canRedo
-        onTriggered: header.controller.redo()
-    }
-    CommandAction {
-        id: actPalette
-        group: "edit"
-        text: header.texts.t("menu.commands")
-        icon.name: "edit-find"
-        shortcut: "Ctrl+K"
-        keyName: header.keyName
-        enabled: header.controller.loaded
-        onTriggered: palette.open()
+        onHeightRequested: header.heightRequested()
+        onVersionRequested: what => header.versionRequested(what)
+        onShotRequested: what => header.shotRequested(what)
+        onPaletteRequested: palette.open()
     }
 
     function pathText() {
@@ -676,7 +336,7 @@ RowLayout {
 
     // What the palette lists: the modes, the tools, the actions, the scenes, the plans. Each is
     // listed with the key it has anywhere else.
-    readonly property var commands: [].concat(modeCommands(), toolCommands(), actionCommands(entries), viewCommands.palette(), objectCommands.kindCommands(),
+    readonly property var commands: [].concat(modeCommands(), toolCommands(), actionCommands(entries), cmds.viewCommands.palette(), cmds.objectCommands.kindCommands(),
                                               sceneCommands(), actionCommands(planMenu.actions), planCommands())
 
     function actionCommands(actions) {

@@ -11,14 +11,12 @@ use klappe_services::{
 /// A new camera looks to the right (0°); the user turns it afterwards.
 const NEW_CAMERA_FACING_DEG: f64 = 0.0;
 
-/// Decimals a measured length shows.
-const MEASURE_DECIMALS: usize = 2;
-
 /// Decimals a measured angle shows.
 const ANGLE_DECIMALS: usize = 1;
 
-/// Between the length and the angle of a measurement caption.
-pub const MEASURE_SEPARATOR: &str = " · ";
+mod text;
+
+pub use text::{angle_text, length_text, MEASURE_SEPARATOR};
 
 /// A height is kept in whole centimetres.
 const CM_PER_M: f64 = 100.0;
@@ -419,31 +417,6 @@ impl MeasureStep {
 
         measure_angle_deg(a, b, ANGLE_DECIMALS)
     }
-}
-
-/// `value` with at most `decimals` places, no trailing zeros, the catalogue's decimal
-/// separator.
-fn number_text(value: f64, decimals: usize, decimal: &str) -> String {
-    let fixed = format!("{value:.decimals$}");
-
-    fixed
-        .trim_end_matches('0')
-        .trim_end_matches('.')
-        .replace('.', decimal)
-}
-
-/// `length_m` as the caption of a measurement: two decimals at most, the catalogue's decimal
-/// separator and unit ("4,25 m").
-pub fn length_text(length_m: f64, decimal: &str, unit: &str) -> String {
-    format!(
-        "{} {unit}",
-        number_text(length_m, MEASURE_DECIMALS, decimal)
-    )
-}
-
-/// `angle_deg` as the caption of a measurement: one decimal at most ("26,6°").
-pub fn angle_text(angle_deg: f64, decimal: &str, unit: &str) -> String {
-    format!("{}{unit}", number_text(angle_deg, ANGLE_DECIMALS, decimal))
 }
 
 /// The points of an area or a free form picked so far; it is made on closing.

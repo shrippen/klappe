@@ -1,5 +1,15 @@
 //! The ways to write an export, and what each needs from a surface.
 
+/// What a title may not keep in a file name: it becomes `REPLACEMENT`.
+const SEPARATORS: [char; 4] = [' ', '/', '·', '–'];
+const REPLACEMENT: char = '-';
+
+/// `title` as the start of a file name: the one rule for every output (plan, report,
+/// screenplay), "Szene 12 · SAAL" is "Szene-12---SAAL".
+pub(crate) fn file_stem(title: &str) -> String {
+    title.replace(SEPARATORS, &REPLACEMENT.to_string())
+}
+
 /// One export: what a surface offers in its menu and asks for before it writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExportFormat {
@@ -102,9 +112,11 @@ impl ExportFormat {
         }
     }
 
-    /// The file or folder name offered for a plan called `title`: the PNGs of a view sit
-    /// beside the plan's under their own name (`<title>-3d.png`), a folder has no extension.
+    /// The file or folder name offered for a plan called `title`, which the rule for file
+    /// names (`file_stem`) cleans: the PNGs of a view sit beside the plan's under their own
+    /// name (`<title>-3d.png`), a folder has no extension.
     pub fn file_name(self, title: &str) -> String {
+        let title = file_stem(title);
         let part = match self {
             ExportFormat::View3d => "-3d",
             ExportFormat::Camera => "-camera",
@@ -158,6 +170,16 @@ mod tests {
                 "Plan-A.mp4"
             ]
         );
+    }
+
+    /// Plans, reports and the screenplay take their names from one rule.
+    #[test]
+    fn a_title_becomes_a_file_stem() {
+        assert_eq!(
+            file_stem("Szene 12 · SAAL – TAG / A"),
+            "Szene-12---SAAL---TAG---A"
+        );
+        assert_eq!(ExportFormat::Pdf.file_name("Plan · A"), "Plan---A.pdf");
     }
 
     /// The window writes the message `menu.<name>Saved` after each export.

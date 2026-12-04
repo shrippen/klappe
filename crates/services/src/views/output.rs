@@ -1,0 +1,67 @@
+//! Saved views, export formats and the choices of the dialogs.
+
+use serde::Serialize;
+
+/// One saved view of the View menu and the palette (LH-119).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ViewRow {
+    pub id: String,
+    pub name: String,
+}
+
+/// One export format: `id` is `pdf`; `paper` says it asks for a sheet, `video` for frame rate,
+/// size and time range; `extension` is that of the file written, `None` for a folder.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExportRow {
+    pub id: &'static str,
+    pub paper: bool,
+    pub video: bool,
+    pub extension: Option<&'static str>,
+}
+
+/// Where a camera's body stands on the plan at the playhead, in metres (LH-113).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CameraSpot {
+    pub id: String,
+    pub x_m: f64,
+    pub y_m: f64,
+    /// Width to height of the camera's frame, for the picture beside it.
+    pub aspect: f64,
+    pub label: String,
+    /// How far the body reaches from `x_m`, `y_m`, in metres; the picture keeps clear of it.
+    pub reach_m: f64,
+    /// The camera's colour role (`FigureColor::name`), for the picture's frame.
+    pub color: String,
+    /// Number of the camera's shot now, else the selected shot if it is this camera's; empty
+    /// for none (D-59).
+    pub shot: String,
+}
+
+/// One paper size of the export dialog: `id` is `a4`, `label` what the dialog shows.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PaperRow {
+    pub id: &'static str,
+    pub label: &'static str,
+}
+
+/// What the video export offers and what it starts from (LH-84).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VideoChoices {
+    /// The frame rates, in frames per second.
+    pub rates: Vec<u32>,
+    /// The sizes, smallest first.
+    pub sizes: Vec<VideoSizeRow>,
+    /// The kinds of time range, as `whole`; the surface names them (`export.range.<name>`).
+    pub ranges: Vec<&'static str>,
+    /// What the dialog starts from: a rate, a size id and a kind of range.
+    pub fps: u32,
+    pub size: &'static str,
+    pub range: &'static str,
+}
+
+/// One size of the video export: `id` is `1080p`, `label` what the dialog shows (`1920 × 1080`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VideoSizeRow {
+    pub id: &'static str,
+    pub label: String,
+}

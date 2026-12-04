@@ -547,12 +547,16 @@ impl qobject::Controller {
         self.set_status(q(&text));
     }
 
-    /// `say` for the result of writing a file: with `path` the header can show where it went.
+    /// `say` for the result of writing a file: with `path` the header can show where it went,
+    /// and the next file offered is in its folder.
     pub(super) fn say_saved(mut self: Pin<&mut Self>, text: String, path: Option<&Path>) {
         self.as_mut().say(text);
-        if let Some(path) = path {
-            self.set_status_path(q(&path.to_string_lossy()));
-        }
+        let Some(path) = path else {
+            return;
+        };
+
+        self.as_mut().rust_mut().get_mut().output_folder = path.parent().map(Path::to_path_buf);
+        self.set_status_path(q(&path.to_string_lossy()));
     }
 
     /// The project changed: a "saved" or error message no longer fits.

@@ -8,6 +8,7 @@ use klappe_stellprobe::{render, vector_view, DisplayList, Eye, Lamp, Shape, Shot
 use super::fade::face_strengths;
 use super::{Pages, Session, Size};
 use crate::error::{write_failed, ServiceError};
+use crate::export_format::file_stem;
 use crate::library;
 use crate::ExportFormat;
 
@@ -64,6 +65,24 @@ pub struct ExportOptions {
 }
 
 impl Session {
+    /// The file an export of the plan offers: next to the project folder, named by the plan.
+    pub fn plan_file(&self, format: ExportFormat) -> PathBuf {
+        self.beside(&format.file_name(&self.plan_title()))
+    }
+
+    /// The file an output called `title` offers, as `extension` says (a report, the
+    /// screenplay): next to the project folder, named by the same rule as the plan's.
+    pub fn offered_file(&self, title: &str, extension: &str) -> PathBuf {
+        self.beside(&format!("{}.{extension}", file_stem(title)))
+    }
+
+    fn beside(&self, name: &str) -> PathBuf {
+        match self.dir().parent() {
+            Some(parent) => parent.join(name),
+            None => PathBuf::from(name),
+        }
+    }
+
     /// Writes `format` to `path`. A plan printed on a sheet makes that sheet the project's, as
     /// `set_paper` says; an export that fails printed nothing.
     pub fn export(
