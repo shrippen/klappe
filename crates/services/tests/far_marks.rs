@@ -105,10 +105,11 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
-/// Elisabeth's third mark lies at x = 1500 m, as an old version let it be dragged.
+/// Elisabeth's third mark lies at x = 1500 m, as an old version let it be dragged (only the
+/// mark: a gaze that far does not load).
 fn far_figure(name: &str) -> Session {
     old_project(name, |text| {
-        text.replace("\"x_m\": 16.0,", "\"x_m\": 1500.0,")
+        text.replacen("\"x_m\": 16.0,", "\"x_m\": 1500.0,", 1)
     })
 }
 
