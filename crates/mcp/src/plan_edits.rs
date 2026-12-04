@@ -169,6 +169,62 @@ mod tests {
         }
     }
 
+    /// The tags of the variants of `pub enum <name>` in `source`.
+    fn tags(source: &str, name: &str) -> Vec<String> {
+        let body = source
+            .split(&format!("pub enum {name} {{"))
+            .nth(1)
+            .and_then(|rest| rest.split("\n}\n").next())
+            .unwrap_or_default();
+
+        body.lines()
+            .filter(|line| line.len() - line.trim_start().len() == 4)
+            .filter(|line| {
+                line.trim_start()
+                    .starts_with(|c: char| c.is_ascii_uppercase())
+            })
+            .filter_map(|line| line.trim_start().split(['(', ',']).next())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// What a lamp or an object can change and how fast a figure goes: the line of the edit
+    /// shows every inner variant, so a new one cannot stay unknown to the assistant.
+    #[test]
+    fn the_inner_choices_are_all_listed() {
+        let inner = [
+            (
+                include_str!("../../services/src/light_edit.rs"),
+                "LightChange",
+                "SetLight",
+            ),
+            (
+                include_str!("../../services/src/plan_edit/object.rs"),
+                "ObjectChange",
+                "SetObject",
+            ),
+            (
+                include_str!("../../services/src/plan_edit/marks.rs"),
+                "Pace",
+                "SetPace",
+            ),
+        ];
+
+        for (source, name, edit) in inner {
+            let found = tags(source, name);
+            let line = listed(edit).unwrap_or_else(|| panic!("`{edit}` is not listed"));
+
+            assert!(found.len() >= 3, "parsed {} tags of {name}", found.len());
+            for tag in found {
+                let quoted = format!("\"{tag}\"");
+                assert!(
+                    line.contains(&quoted),
+                    "`{edit}` lacks {name}::{tag}: `{line}`"
+                );
+            }
+        }
+    }
+
     /// One example edit for every form the text shows of the nested enums.
     fn nested_examples() -> Vec<serde_json::Value> {
         use serde_json::json;

@@ -1,6 +1,8 @@
 use serde_json::json;
 
-use klappe_services::ProjectEdit;
+use klappe_services::{
+    Department, ElementCategory, ElementStatus, FigureColor, Numbering, ProjectEdit, Venue,
+};
 
 use super::*;
 
@@ -159,6 +161,45 @@ fn values(key: &str) -> Vec<&'static str> {
         .chain(more)
         .flat_map(str::split_whitespace)
         .collect()
+}
+
+/// The sorted `names`, to compare with the sorted values of the text.
+fn sorted(names: impl IntoIterator<Item = &'static str>) -> Vec<&'static str> {
+    let mut names: Vec<&'static str> = names.into_iter().collect();
+    names.sort_unstable();
+    names
+}
+
+/// The text lists every value of each choice, not only valid ones.
+#[test]
+fn the_values_are_all_the_choices() {
+    // No list of venues in the model yet: the match fails to compile for a new one.
+    let venues = [Venue::Indoor, Venue::Outdoor].map(|venue| match venue {
+        Venue::Indoor => "indoor",
+        Venue::Outdoor => "outdoor",
+    });
+
+    assert_eq!(
+        sorted(values("color")),
+        sorted(FigureColor::ALL.map(FigureColor::name))
+    );
+    assert_eq!(sorted(values("venue")), sorted(venues));
+    assert_eq!(
+        sorted(values("numbering")),
+        sorted(Numbering::ALL.map(Numbering::name))
+    );
+    assert_eq!(
+        sorted(values("department")),
+        sorted(Department::ALL.map(Department::name))
+    );
+    assert_eq!(
+        sorted(values("category")),
+        sorted(ElementCategory::ALL.map(ElementCategory::name))
+    );
+    assert_eq!(
+        sorted(values("status")),
+        sorted(ElementStatus::ALL.map(ElementStatus::name))
+    );
 }
 
 fn parses(edit: &Value) {
