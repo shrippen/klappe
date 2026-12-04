@@ -50,18 +50,6 @@ impl Gaze {
     }
 }
 
-impl GazeTarget {
-    /// The element's id; `None` for a point.
-    pub fn element(&self) -> Option<&str> {
-        match self {
-            GazeTarget::Point { .. } => None,
-            GazeTarget::Figure { id } | GazeTarget::Camera { id } | GazeTarget::Object { id } => {
-                Some(id)
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,6 +66,6 @@ mod tests {
                 at: Point::new(1.0, 2.0)
             }
         );
-        assert_eq!(figure.element(), Some("ilva"));
+        assert_eq!(figure, GazeTarget::Figure { id: "ilva".into() });
     }
 }
