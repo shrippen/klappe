@@ -1280,11 +1280,11 @@ pub mod qobject {
             path: &QString,
         ) -> bool;
 
-        /// The file URL the screenplay PDF is offered under: next to the project folder,
-        /// named by the project's title; empty without a project.
+        /// The file URL the screenplay is offered under as `extension` says (`pdf`, `fdx`):
+        /// next to the project folder, named by the project's title; empty without a project.
         #[qinvokable]
         #[cxx_name = "scriptFile"]
-        fn script_file(self: Pin<&mut Self>) -> QString;
+        fn script_file(self: Pin<&mut Self>, extension: &QString) -> QString;
 
         /// Writes the screenplay as a Final Draft file to `path` (DB-72); the status says where
         /// it went and what FDX has no place for (notes, sections, …). A name typed without

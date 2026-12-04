@@ -342,21 +342,15 @@ impl qobject::Controller {
     /// the report.
     pub(super) fn report_file(mut self: Pin<&mut Self>, report: &QString) -> QString {
         let language = self.rust().language;
+        let folder = self.rust().output_folder.clone();
         let Some(s) = self.as_mut().session() else {
             return QString::default();
         };
 
-        let title = language
-            .text(&format!("report.{report}"))
-            .replace([' ', '/'], "-");
-        let name = format!("{title}.{}", ReportFormat::Pdf.name());
-        let path = s
-            .dir()
-            .parent()
-            .map(|p| p.join(&name))
-            .unwrap_or_else(|| name.into());
+        let title = language.text(&format!("report.{report}"));
+        let path = s.offered_file(&title, ReportFormat::Pdf.name());
 
-        QString::from(fileurl::from_path(&path))
+        offered_url(&path, folder.as_deref())
     }
 
     pub(super) fn export_script(
@@ -430,26 +424,22 @@ impl qobject::Controller {
         ok
     }
 
-    /// The file the screenplay PDF is offered under: next to the project folder, named by
-    /// the project's title.
-    pub(super) fn script_file(mut self: Pin<&mut Self>) -> QString {
+    /// The file the screenplay is offered under as `extension` says (`pdf`, `fdx`): next to
+    /// the project folder, named by the project's title.
+    pub(super) fn script_file(mut self: Pin<&mut Self>, extension: &QString) -> QString {
+        let folder = self.rust().output_folder.clone();
         let Some(s) = self.as_mut().session() else {
             return QString::default();
         };
 
-        let title = s.project().title.replace([' ', '/'], "-");
-        let name = format!("{title}.{SCRIPT_EXTENSION}");
-        let path = s
-            .dir()
-            .parent()
-            .map(|p| p.join(&name))
-            .unwrap_or_else(|| name.into());
+        let path = s.offered_file(&s.project().title, &extension.to_string());
 
-        QString::from(fileurl::from_path(&path))
+        offered_url(&path, folder.as_deref())
     }
 
     /// The file the export dialog offers: next to the project folder, named by the plan.
     pub(super) fn export_file(mut self: Pin<&mut Self>, kind: &QString) -> QString {
+        let folder = self.rust().output_folder.clone();
         let Some(format) = ExportFormat::from_name(&kind.to_string()) else {
             return QString::default();
         };
@@ -457,7 +447,7 @@ impl qobject::Controller {
             return QString::default();
         };
 
-        QString::from(fileurl::from_path(&plan_file(s, format)))
+        offered_url(&s.plan_file(format), folder.as_deref())
     }
 }
 
@@ -469,15 +459,15 @@ fn shot_order(name: &str) -> ShotOrder {
     }
 }
 
-/// Where an export of the current plan goes: next to the project folder, named by the plan.
-fn plan_file(s: &Session, format: ExportFormat) -> std::path::PathBuf {
-    let title = s.plan_title().replace([' ', '·', '/', '–'], "-");
-    let name = format.file_name(&title);
+/// The file URL of `path`, moved into `folder` (that of the last output) when there is one;
+/// the name stays.
+fn offered_url(path: &Path, folder: Option<&Path>) -> QString {
+    let moved = match (folder, path.file_name()) {
+        (Some(folder), Some(name)) => folder.join(name),
+        _ => path.to_path_buf(),
+    };
 
-    s.dir()
-        .parent()
-        .map(|p| p.join(&name))
-        .unwrap_or_else(|| name.into())
+    QString::from(fileurl::from_path(&moved))
 }
 
 /// The message of the catalogue key `key` for a file written to `path`: file name, then the
