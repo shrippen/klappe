@@ -490,3 +490,28 @@ fn three_days_joined_in_parts_on_two_devices_are_one_day() {
         assert_eq!(flat.takes_of(s.d1).count(), 2);
     }
 }
+
+#[test]
+fn joined_days_keep_the_later_shot_of_one_setup() {
+    let (mut dev, s) = merged();
+    let shot = |text: &str| {
+        Some(ShotRef {
+            id: None,
+            number: text.to_string(),
+        })
+    };
+    dev.edit(40, s.project, |sheet, now| {
+        sheet.set_shot(s.d1, &slate("12", "4", 1), shot("früh"), now)
+    })
+    .unwrap();
+    dev.edit(41, s.project, |sheet, now| {
+        sheet.set_shot(s.d2, &slate("12", "4", 1), shot("spät"), now)
+    })
+    .unwrap();
+
+    dev.join_days(50, s.project, s.d1, s.d2);
+    let flat = dev.flat(s.project);
+
+    let id = SetupAnswers::make_id(s.d1, "12", "4");
+    assert_eq!(flat.setup(id).unwrap().shot.v, shot("spät"));
+}

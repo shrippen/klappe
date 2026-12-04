@@ -58,10 +58,10 @@ fn backup_round_trip_and_schema_check() {
     let back = restore(&backup_json(std::slice::from_ref(&fx.sheet)).unwrap()).unwrap();
 
     assert_eq!(back, [fx.sheet]);
-    let newer = r#"{"schema": 5}"#;
+    let newer = r#"{"schema": 6}"#;
     assert!(matches!(
         restore(newer),
-        Err(VfxError::SchemaTooNew { found: 5, max: 4 })
+        Err(VfxError::SchemaTooNew { found: 6, max: 5 })
     ));
     let older = r#"{"schema": 1}"#;
     assert!(matches!(
@@ -102,8 +102,9 @@ fn a_backup_with_a_bad_span_is_refused_and_one_check_serves_both_readers() {
 
     assert!(matches!(restore(&json), Err(VfxError::BadSpan)));
     assert!(check_schema(Some(4)).is_ok());
+    assert!(check_schema(Some(5)).is_ok());
     assert!(matches!(
-        check_schema(Some(5)),
+        check_schema(Some(6)),
         Err(VfxError::SchemaTooNew { .. })
     ));
     assert!(matches!(
@@ -119,7 +120,7 @@ fn device_file_round_trip() {
 
     let yaml = device_yaml(std::slice::from_ref(&fx.sheet)).unwrap();
 
-    assert!(yaml.starts_with("schema: 4\nprojects:\n"), "{yaml}");
+    assert!(yaml.starts_with("schema: 5\nprojects:\n"), "{yaml}");
     assert_eq!(read_device(&yaml).unwrap(), [fx.sheet]);
     assert_eq!(read_device("schema: 4\nprojects: []\n").unwrap(), []);
 }
@@ -133,8 +134,8 @@ fn device_file_is_named_by_the_device() {
 #[test]
 fn device_file_of_newer_schema_or_with_conflict_is_refused() {
     assert!(matches!(
-        read_device("schema: 5\nprojects: []\n"),
-        Err(VfxError::SchemaTooNew { found: 5, max: 4 })
+        read_device("schema: 6\nprojects: []\n"),
+        Err(VfxError::SchemaTooNew { found: 6, max: 5 })
     ));
     assert!(matches!(
         read_device("projects: []\n"),
@@ -146,4 +147,32 @@ fn device_file_of_newer_schema_or_with_conflict_is_refused() {
         read_device(conflict),
         Err(VfxError::Conflict { line: 2 })
     ));
+}
+
+/// The data sheet of schema 4 as phones on set hold it: no shot on the setups.
+fn schema_4(sheet: &Sheet) -> String {
+    let mut backup: Json =
+        serde_json::from_str(&backup_json(std::slice::from_ref(sheet)).unwrap()).unwrap();
+    backup["schema"] = json!(4);
+    let project = &mut backup["projects"][0];
+    project["schema"] = json!(4);
+    for setup in project["setups"].as_array_mut().unwrap() {
+        setup.as_object_mut().unwrap().remove("shot");
+    }
+
+    backup.to_string()
+}
+
+#[test]
+fn schema_4_reads_without_shot_and_is_written_as_5() {
+    let (fx, _) = acceptance_day_with_user_field();
+    assert!(!fx.sheet.setups.is_empty());
+
+    let back = restore(&schema_4(&fx.sheet)).unwrap();
+
+    assert_eq!(back, std::slice::from_ref(&fx.sheet));
+    assert!(back[0].setups.iter().all(|s| s.shot.v.is_none()));
+    assert_eq!(back[0].schema, SCHEMA);
+    let device = device_yaml(&back).unwrap();
+    assert!(device.starts_with("schema: 5\n"), "{device}");
 }

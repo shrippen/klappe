@@ -445,6 +445,7 @@ fn fold_days(sheet: &mut Sheet) {
             continue;
         };
         setups[i].values = setups[i].values.join(&setup.values);
+        setups[i].shot = setups[i].shot.join(&setup.shot);
         setups[i].born = setups[i].born.min(setup.born);
     }
     sheet.setups = setups;

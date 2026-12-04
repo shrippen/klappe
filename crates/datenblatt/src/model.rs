@@ -27,8 +27,12 @@ use crate::mark::{Mark, Now, Reg};
 use crate::stamp::Stamp;
 use crate::template::{Template, Values};
 
-/// Version of the stored data and the backup (NF-09, LF-61).
-pub const SCHEMA: u32 = 4;
+/// Version of the stored data and the backup (NF-09, LF-61). 5 adds the shot of a setup
+/// (LF-73).
+pub const SCHEMA: u32 = 5;
+/// The oldest version still read: 4 lacks only the shot, which reads as none. The data
+/// sheet is in use on set, so its data from before is kept.
+pub const MIN_SCHEMA: u32 = 4;
 /// Version written into `take.yaml`, `splat.yaml`, `drehtag.yaml` and `datenblatt.json`.
 pub const EXPORT_SCHEMA: u32 = 2;
 
@@ -244,6 +248,24 @@ pub struct SetupAnswers {
     pub picture: String,
     pub setup: String,
     pub values: Values,
+    /// The shot all takes of the setup belong to (LF-73); none in data of schema 4.
+    #[serde(default = "no_shot")]
+    pub shot: Reg<Option<ShotRef>>,
+}
+
+/// The shot of a setup (LF-73, E-23): one of the Klappe project's plan, or, when the plan
+/// lacks it (the unforeseen on set), free text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShotRef {
+    /// Klappe's id of the shot, stable through renumbering; `None` for free text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// What is shown and exported: the shot's number as chosen (`12.3`), or the free text.
+    pub number: String,
+}
+
+fn no_shot() -> Reg<Option<ShotRef>> {
+    Reg::zero(None)
 }
 
 impl SetupAnswers {

@@ -222,7 +222,7 @@ fn a_backup_holds_all_projects_and_reads_back() {
 
     assert_eq!(restore(&json).unwrap(), all);
     let doc: Json = serde_json::from_str(&json).unwrap();
-    assert_eq!(doc["schema"], 4);
+    assert_eq!(doc["schema"], SCHEMA);
     assert_eq!(doc["projects"].as_array().unwrap().len(), 3);
 }
 

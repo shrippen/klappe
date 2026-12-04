@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::mark::{Mark, Now, Reg};
-use crate::model::{SetupAnswers, Sheet, Slate, Take};
+use crate::model::{SetupAnswers, Sheet, ShotRef, Slate, Take};
 use crate::rules::EntityKind;
 use crate::template::{FieldId, Level, Values};
 use crate::value::Value;
@@ -67,9 +67,30 @@ impl Sheet {
             picture: picture.to_string(),
             setup: setup.to_string(),
             values: Values::new(),
+            shot: Reg::zero(None),
         });
 
         id
+    }
+
+    /// Sets the shot of the setup of day + picture + setup (LF-73); `None` clears it. The
+    /// answers record is made when missing, so a shot can be chosen before the first take.
+    pub fn set_shot(
+        &mut self,
+        day_id: Uuid,
+        slate: &Slate,
+        shot: Option<ShotRef>,
+        now: Now,
+    ) -> Result<(), VfxError> {
+        self.day(day_id)?;
+        let id = self.ensure_setup(day_id, &slate.picture, &slate.setup, now);
+
+        let setup = self.setup_mut(id)?;
+        if setup.shot.v != shot {
+            setup.shot = Reg::new(shot, now.mark);
+        }
+
+        Ok(())
     }
 
     fn push_take(&mut self, day_id: Uuid, slate: Slate, values: Values, now: Now) -> Uuid {

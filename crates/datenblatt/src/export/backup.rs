@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::error::VfxError;
 use crate::mark::DeviceId;
-use crate::model::{Sheet, SCHEMA};
+use crate::model::{Sheet, MIN_SCHEMA, SCHEMA};
 
 /// The folder of the device files inside a Klappe project.
 pub const DEVICE_FOLDER: &str = "unterwegs/vfx";
@@ -36,16 +36,19 @@ struct Backup {
     projects: Vec<Sheet>,
 }
 
-/// Refuses a schema other than `SCHEMA`: newer ones this app cannot read, and older ones
-/// (nothing was released, so no migration). `None`
-/// is a document without a schema number. Used for backups and the app's own file.
+/// Refuses a schema outside `MIN_SCHEMA..=SCHEMA`: newer ones this app cannot read, and
+/// older ones (nothing was released, so no migration further back). `None` is a document
+/// without a schema number. Used for backups, device files and the app's own file.
 pub fn check_schema(found: Option<u64>) -> Result<(), VfxError> {
     let found = found.ok_or(VfxError::NoSchema)?;
     if found > u64::from(SCHEMA) {
         return Err(VfxError::SchemaTooNew { found, max: SCHEMA });
     }
-    if found < u64::from(SCHEMA) {
-        return Err(VfxError::SchemaTooOld { found, min: SCHEMA });
+    if found < u64::from(MIN_SCHEMA) {
+        return Err(VfxError::SchemaTooOld {
+            found,
+            min: MIN_SCHEMA,
+        });
     }
 
     Ok(())
@@ -94,6 +97,8 @@ pub fn read_device(yaml: &str) -> Result<Vec<Sheet>, VfxError> {
 fn checked(mut sheets: Vec<Sheet>) -> Result<Vec<Sheet>, VfxError> {
     for sheet in &mut sheets {
         check_schema(Some(u64::from(sheet.schema)))?;
+        // Read is read up: what is written next is the current schema.
+        sheet.schema = SCHEMA;
         sheet.settings.v.validate()?;
         sheet.template.normalize();
     }
