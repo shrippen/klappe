@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
+import "LayerData.js" as LayerData
 import "TrackData.js" as TrackData
 
 // Timeline (round 2, design 1 and 5, D-06): cut order, then figures, set objects with a way
@@ -51,7 +52,7 @@ Item {
     /// Within this of the end (s), play starts again from the beginning.
     readonly property real endEpsS: 0.05
 
-    readonly property var locks: controller.locksJson ? JSON.parse(controller.locksJson) : ({})
+    readonly property var locks: LayerData.locks(controller.locksJson)
 
     property bool playing: false
     /// The mark the arrows move: { kind, id, index } of a figure, object or camera track; null

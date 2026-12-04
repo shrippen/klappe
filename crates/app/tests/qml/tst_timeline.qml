@@ -684,4 +684,13 @@ TestCase {
         verify(!lanes.dragging)
         mouseRelease(lanes, lanes.xAt(8), rowY(lanes, 1))
     }
+
+    // No lock state, as without a project: no row is locked.
+    function test_without_lock_state_no_row_is_locked() {
+        fake.tracksJson = selecting("anna")
+        fake.locksJson = ""
+        const line = make(de)
+
+        compare(findChild(line, "tracks").tracks.map(t => t.locked), [false, false])
+    }
 }

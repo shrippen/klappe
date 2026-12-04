@@ -4,6 +4,7 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 import "ChoiceData.js" as ChoiceData
+import "LayerData.js" as LayerData
 
 // Layers (design D-06): a button over the plan that opens a list, one row per layer with an
 // eye (shown) and a lock (a locked layer is drawn but cannot be picked or changed). A dot on
@@ -15,9 +16,9 @@ Item {
     required property var controller
 
     readonly property var names: ChoiceData.of(controller.choicesJson).layer
-    readonly property var shown: controller.layersJson ? JSON.parse(controller.layersJson) : ({})
-    readonly property var locks: controller.locksJson ? JSON.parse(controller.locksJson) : ({})
-    readonly property var fades: controller.fadesJson ? JSON.parse(controller.fadesJson) : ({})
+    readonly property var shown: LayerData.shown(controller.layersJson)
+    readonly property var locks: LayerData.locks(controller.locksJson)
+    readonly property var fades: LayerData.fades(controller.fadesJson)
     readonly property bool unusual: names.some(n => shown[n] === false || locks[n] === true || (fades[n] || "100") !== "100")
 
     implicitWidth: card.implicitWidth

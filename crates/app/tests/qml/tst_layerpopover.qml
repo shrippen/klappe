@@ -175,4 +175,17 @@ TestCase {
 
         verify(findChild(make(en), "layersDot").visible)
     }
+
+    // No layer state, as without a project: every layer shown, unlocked and at full strength.
+    function test_without_layer_state_nothing_is_hidden_or_locked() {
+        fake.layersJson = ""
+        fake.locksJson = ""
+        fake.fadesJson = ""
+        const layers = make(de)
+        opened(layers)
+
+        verify(!findChild(layers, "layersDot").visible)
+        verify(row(layers, "layerButton_notes").checked)
+        verify(!row(layers, "lockButton_notes").checked)
+    }
 }
