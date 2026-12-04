@@ -1,17 +1,21 @@
 //! Grips on points picked together: a box over a selected way's or drawing's grips (LH-08).
 
-use klappe_services::Source;
+use klappe_services::{track_of, Source, TrackKind};
 
 use super::Selection;
 
 /// The way, drawing or free form a grip on a point belongs to; `None` for anything else.
+/// A bend of a way has no owner in the display, its track is the way's.
 fn grip_way(source: &Source) -> Option<Source> {
-    match source {
-        Source::FigureVia { character, .. } => Some(Source::Figure(character.clone())),
-        Source::CameraVia { camera, .. } => Some(Source::Camera(camera.clone())),
-        grip if grip.selected_itself() => grip.owner(),
-        _ => None,
+    if !source.selected_itself() {
+        return None;
     }
+
+    source.owner().or_else(|| match track_of(source)? {
+        (TrackKind::Figure, id) => Some(Source::Figure(id.to_owned())),
+        (TrackKind::Camera, id) => Some(Source::Camera(id.to_owned())),
+        (TrackKind::Cut | TrackKind::Object | TrackKind::Light, _) => None,
+    })
 }
 
 impl Selection {

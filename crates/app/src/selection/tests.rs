@@ -450,3 +450,23 @@ fn what_is_gone_leaves_the_selection() {
 
     assert_eq!(kept.sources(), [Source::Wall(1)]);
 }
+
+/// The camera is the one element picked, not a grip on its way and not one of several.
+#[test]
+fn the_camera_is_the_one_camera_picked() {
+    let camera = Source::Camera("a".into());
+    let via = Source::CameraVia {
+        camera: "a".into(),
+        index: 1,
+        bend: Bend::At(0),
+    };
+
+    assert_eq!(Selection::of(Some(camera.clone())).camera(), Some("a"));
+    assert_eq!(Selection::of(Some(via)).camera(), None);
+    assert_eq!(Selection::of(Some(Source::Wall(0))).camera(), None);
+    assert_eq!(Selection::default().camera(), None);
+    let two = Selection::default()
+        .click(Some(camera), Pick::Extend)
+        .click(Some(Source::Camera("b".into())), Pick::Extend);
+    assert_eq!(two.camera(), None);
+}

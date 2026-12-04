@@ -6,6 +6,7 @@ use klappe_services::{
     read_number, CameraPresets, Field, FigureColor, PlanEdit, Range, ServiceError, Source, Unit,
 };
 
+use crate::selection::camera_of;
 use crate::tools::Typed;
 use serde_json::{json, Value};
 
@@ -67,10 +68,7 @@ pub fn camera_edit(
     field: CameraField,
     value: &str,
 ) -> Typed {
-    let Some(Source::Camera(id)) = selected else {
-        return None;
-    };
-    let camera = id.clone();
+    let camera = camera_of(selected)?.to_owned();
 
     match field {
         CameraField::Body => {

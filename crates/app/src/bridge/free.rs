@@ -88,10 +88,7 @@ impl qobject::Controller {
 
     pub(super) fn free_look(mut self: Pin<&mut Self>, command: &QString) -> QString {
         // The camera picked on the plan serves where no shot is selected.
-        let picked = match self.rust().selected.only() {
-            Some(Source::Camera(id)) => Some(id.clone()),
-            _ => None,
-        };
+        let picked = self.rust().selected.camera().map(str::to_owned);
         let Some(s) = self.as_mut().session() else {
             return QString::default();
         };

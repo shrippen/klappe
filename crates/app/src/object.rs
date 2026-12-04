@@ -2,8 +2,8 @@
 //! it is filed in, each as an edit. Like the tools (`tools.rs`), no geometry here.
 
 use klappe_services::{
-    read_number, DoorSide, Field, Hinge, LibraryEdit, ObjectChange, PlanEdit, ProjectEdit, Range,
-    ServiceError, Source, Unit,
+    can_label, read_number, DoorSide, Field, Hinge, LibraryEdit, ObjectChange, PlanEdit,
+    ProjectEdit, Range, ServiceError, Source, Unit,
 };
 
 use crate::tools::{length_m, Typed};
@@ -104,17 +104,9 @@ pub fn change_edit(selected: Option<&Source>, what: &str, arg: &str) -> Option<P
     Some(PlanEdit::SetObject { source, change })
 }
 
-/// The selection when a label can be bound to it: an object, a figure, a mark, a camera or a
-/// lamp (LH-118).
+/// The selection when a label can be bound to it, as the session says (LH-118).
 pub fn label_source(selected: Option<&Source>) -> Option<Source> {
-    match selected? {
-        source @ (Source::Object(_)
-        | Source::Figure(_)
-        | Source::Mark { .. }
-        | Source::Camera(_)
-        | Source::Light(_)) => Some(source.clone()),
-        _ => None,
-    }
+    selected.filter(|source| can_label(source)).cloned()
 }
 
 /// What the selection becomes to label the mark it stands at (LH-118): a camera; the session

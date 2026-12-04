@@ -2,7 +2,7 @@
 //! has armed it (LH-104, LH-105, LH-109): no tool is switched. Like the tools (`tools.rs`),
 //! no geometry here.
 
-use klappe_services::{PlanEdit, Point, Source};
+use klappe_services::{track_of, PlanEdit, Point, Source, TrackKind};
 
 /// What the next click does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -44,14 +44,20 @@ enum Subject<'a> {
     Object(&'a str),
 }
 
+/// The track of the session's rule is the subject, but not for a lamp, and not for a grip on an
+/// object's size or outline: those arm nothing.
 fn subject(selected: Option<&Source>) -> Option<Subject<'_>> {
-    match selected? {
-        Source::Figure(id)
-        | Source::Mark { character: id, .. }
-        | Source::FigureVia { character: id, .. } => Some(Subject::Figure(id)),
-        Source::Camera(id) | Source::CameraVia { camera: id, .. } => Some(Subject::Camera(id)),
-        Source::Object(id) | Source::ObjectMark { object: id, .. } => Some(Subject::Object(id)),
-        _ => None,
+    let source = selected?;
+
+    if matches!(source, Source::ObjectGrip { .. }) {
+        return None;
+    }
+
+    match track_of(source)? {
+        (TrackKind::Figure, id) => Some(Subject::Figure(id)),
+        (TrackKind::Camera, id) => Some(Subject::Camera(id)),
+        (TrackKind::Object, id) => Some(Subject::Object(id)),
+        (TrackKind::Cut | TrackKind::Light, _) => None,
     }
 }
 
