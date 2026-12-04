@@ -14,12 +14,40 @@ pub struct Gaze {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", tag = "kind")]
 pub enum GazeTarget {
-    Point { at: Point },
+    Point {
+        at: Point,
+    },
     /// A character's figure; in a template, a figure's `slot`.
-    Figure { id: String },
-    Camera { id: String },
+    Figure {
+        id: String,
+    },
+    Camera {
+        id: String,
+    },
     /// A set object.
-    Object { id: String },
+    Object {
+        id: String,
+    },
+}
+
+impl Gaze {
+    /// The gaze with a free point put through `f`; an element target stays.
+    pub fn map_points(&self, f: impl Fn(Point) -> Point) -> Gaze {
+        let target = match &self.target {
+            GazeTarget::Point { at } => GazeTarget::Point { at: f(*at) },
+            other => other.clone(),
+        };
+
+        Gaze {
+            at_s: self.at_s,
+            target,
+        }
+    }
+
+    /// The gaze with a free point `by_m` (x, y) further on.
+    pub fn shifted(&self, by_m: (f64, f64)) -> Gaze {
+        self.map_points(|p| p.shifted(by_m))
+    }
 }
 
 impl GazeTarget {
@@ -44,7 +72,12 @@ mod tests {
             serde_json::from_str(r#"{"kind":"point","at":{"x_m":1.0,"y_m":2.0}}"#).unwrap();
         let figure: GazeTarget = serde_json::from_str(r#"{"kind":"figure","id":"ilva"}"#).unwrap();
 
-        assert_eq!(point, GazeTarget::Point { at: Point::new(1.0, 2.0) });
+        assert_eq!(
+            point,
+            GazeTarget::Point {
+                at: Point::new(1.0, 2.0)
+            }
+        );
         assert_eq!(figure.element(), Some("ilva"));
     }
 }

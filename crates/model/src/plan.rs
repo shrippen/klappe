@@ -540,8 +540,7 @@ mod tests {
     #[test]
     fn arrival_and_departure_are_optional_in_json() {
         let mut mark: Mark =
-            serde_json::from_str(r#"{"at_s":0.0,"at":{"x_m":1.0,"y_m":2.0}}"#)
-                .unwrap();
+            serde_json::from_str(r#"{"at_s":0.0,"at":{"x_m":1.0,"y_m":2.0}}"#).unwrap();
 
         assert_eq!(mark.arrival, Arrival::Walk);
         assert_eq!(mark.departure, Departure::Stay);
