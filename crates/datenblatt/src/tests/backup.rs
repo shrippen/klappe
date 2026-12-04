@@ -112,3 +112,38 @@ fn a_backup_with_a_bad_span_is_refused_and_one_check_serves_both_readers() {
     ));
     assert!(matches!(check_schema(None), Err(VfxError::NoSchema)));
 }
+
+#[test]
+fn device_file_round_trip() {
+    let (fx, _) = acceptance_day_with_user_field();
+
+    let yaml = device_yaml(std::slice::from_ref(&fx.sheet)).unwrap();
+
+    assert!(yaml.starts_with("schema: 4\nprojects:\n"), "{yaml}");
+    assert_eq!(read_device(&yaml).unwrap(), [fx.sheet]);
+    assert_eq!(read_device("schema: 4\nprojects: []\n").unwrap(), []);
+}
+
+#[test]
+fn device_file_is_named_by_the_device() {
+    assert_eq!(device_file(DeviceId::new(0x00ab_12cd)), "00ab12cd.yaml");
+    assert_eq!(DEVICE_FOLDER, "unterwegs/vfx");
+}
+
+#[test]
+fn device_file_of_newer_schema_or_with_conflict_is_refused() {
+    assert!(matches!(
+        read_device("schema: 5\nprojects: []\n"),
+        Err(VfxError::SchemaTooNew { found: 5, max: 4 })
+    ));
+    assert!(matches!(
+        read_device("projects: []\n"),
+        Err(VfxError::NoSchema)
+    ));
+
+    let conflict = "schema: 4\n<<<<<<< HEAD\nprojects: []\n=======\nprojects: []\n>>>>>>> b\n";
+    assert!(matches!(
+        read_device(conflict),
+        Err(VfxError::Conflict { line: 2 })
+    ));
+}

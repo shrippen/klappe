@@ -683,8 +683,9 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 
 ## Daten vom Set: `unterwegs/`
 
-Entscheidungen E-19 bis E-23 (`planung/KONZEPT.md`). Geplant, noch nicht umgesetzt; Umsetzung
-künftig in `crates/datenblatt`.
+Entscheidungen E-19 bis E-23 (`planung/KONZEPT.md`). Lesen und Schreiben der Datei des
+VFX-Datenblatts: `crates/datenblatt` (`device_yaml`, `read_device`); noch liest und schreibt sie
+kein Programm.
 
 - Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, später
   `begehung/`, `sucher/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
