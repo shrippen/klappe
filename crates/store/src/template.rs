@@ -4,8 +4,8 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use klappe_model::{
-    camera_mark_fault, figure_mark_fault, is_aspect, is_camera_lens_mm, is_sensor_width_mm,
-    object_mark_fault, Template,
+    camera_mark_fault, figure_mark_fault, gaze_fault, is_aspect, is_camera_lens_mm,
+    is_sensor_width_mm, object_mark_fault, Template,
 };
 use serde::{Deserialize, Serialize};
 
@@ -120,6 +120,7 @@ fn check_parts(template: &Template) -> Result<(), String> {
             || twice
             || figure.marks.is_empty()
             || !figure.marks.iter().all(|m| figure_mark_fault(m).is_none())
+            || !figure.gaze.iter().all(|g| gaze_fault(g).is_none())
         {
             return Err(format!("figure {} is not usable", at + 1));
         }
