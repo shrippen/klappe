@@ -131,6 +131,75 @@ fn a_turn_looks_where_the_figure_goes_after_it() {
     );
 }
 
+fn spin(project: &mut Project, index: usize, by_deg: f64) {
+    let edit = PlanEdit::Spin {
+        source: klappe_stellprobe::Source::Mark {
+            character: "a".into(),
+            index,
+        },
+        by_deg,
+    };
+
+    apply(
+        Path::new("."),
+        project,
+        0,
+        0,
+        0.0,
+        (Snapping::Off, Grid::default()),
+        &edit,
+    )
+    .unwrap();
+}
+
+/// A mark without a pause shows its turn at its own time: the way back to the walking
+/// direction only begins there.
+#[test]
+fn a_turned_mark_without_a_pause_faces_its_turn() {
+    let mut project = walker();
+
+    turn(&mut project, 1, 270.0);
+
+    is(facing(&project, 10.0), 270.0);
+}
+
+#[test]
+fn two_spins_of_a_mark_without_a_pause_add_up() {
+    let mut project = walker();
+
+    spin(&mut project, 1, 15.0);
+    spin(&mut project, 1, 15.0);
+
+    is(facing(&project, 10.0), 30.0);
+}
+
+#[test]
+fn a_camera_follows_the_turn_of_a_mark_without_a_pause() {
+    let mut project = walker();
+    let edit = PlanEdit::AddCamera {
+        at: Point::new(10.0, 3.0),
+        facing_deg: 0.0,
+    };
+    apply(
+        Path::new("."),
+        &mut project,
+        0,
+        0,
+        0.0,
+        (Snapping::Off, Grid::default()),
+        &edit,
+    )
+    .unwrap();
+    let camera = &mut project.scenes[0].plans[0].cameras[0];
+    camera.follows = Some("a".into());
+    camera.marks[0].at_s = 10.0;
+    let before = camera.marks[0].at;
+
+    turn(&mut project, 1, 90.0);
+
+    assert_ne!(project.scenes[0].plans[0].cameras[0].marks[0].at, before);
+}
+
 /// A turn of mark 0 turns the figure from its start.
 #[test]
 fn a_turn_of_the_first_mark_turns_from_the_start() {

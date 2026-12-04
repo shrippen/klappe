@@ -10,6 +10,11 @@ use crate::error::ServiceError;
 /// How far ahead of a turned mark the gaze's point lies, in metres.
 const AHEAD_M: f64 = 2.0;
 
+/// How long after a turned mark's arrival its turn is still shown before the figure turns back
+/// to its way: the switch of `klappe_stellprobe`'s gaze (`SWITCH_S`), so the turn is seen at the
+/// mark's own time.
+const SHOWN_S: f64 = 0.5;
+
 /// A gaze this near (seconds) to a mark's time is the one the turn replaces.
 const SAME_TIME_S: f64 = 0.1;
 
@@ -73,7 +78,8 @@ fn own_time_s(track: &FigureTrack, index: usize) -> f64 {
 }
 
 /// The gazes that keep a figure looking where it goes everywhere but at its mark `index`: `Way`
-/// from the first mark (unless that is the one turned) and from the one after `index`.
+/// from the first mark (unless that is the one turned) and after `index`, once the turn has been
+/// shown (`SHOWN_S`, or the pause if longer) but no later than the arrival at the next mark.
 fn way_around(track: &FigureTrack, index: usize) -> Vec<Gaze> {
     let mut gazes = Vec::new();
     let way = |at_s| Gaze {
@@ -85,7 +91,10 @@ fn way_around(track: &FigureTrack, index: usize) -> Vec<Gaze> {
         gazes.push(way(track.marks[0].at_s));
     }
     if index + 1 < track.marks.len() {
-        put(&mut gazes, way(own_time_s(track, index + 1)));
+        let mark = &track.marks[index];
+        let shown_s = (mark.at_s + mark.hold_s).max(mark.at_s + SHOWN_S);
+
+        put(&mut gazes, way(shown_s.min(track.marks[index + 1].at_s)));
     }
 
     gazes
