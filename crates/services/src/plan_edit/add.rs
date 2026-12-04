@@ -8,6 +8,7 @@ use klappe_model::{
 };
 
 use super::bound::note_mut;
+use super::gaze::walk_on;
 use super::marks::WALK_SPEED_M_S;
 use super::props;
 use super::{normalize_deg, PlanEdit, Scope};
@@ -78,6 +79,7 @@ pub(super) fn add_mark(
         arrival: Arrival::Walk,
         departure: Departure::Stay,
     });
+    walk_on(&mut scope.plan.figures[index]);
 
     Ok(())
 }

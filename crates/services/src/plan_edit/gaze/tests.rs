@@ -200,6 +200,52 @@ fn a_camera_follows_the_turn_of_a_mark_without_a_pause() {
     assert_ne!(project.scenes[0].plans[0].cameras[0].marks[0].at, before);
 }
 
+fn add_mark(project: &mut Project, x_m: f64, y_m: f64) {
+    let edit = PlanEdit::AddMark {
+        character: "a".into(),
+        at: Point::new(x_m, y_m),
+    };
+
+    apply(
+        Path::new("."),
+        project,
+        0,
+        0,
+        0.0,
+        (Snapping::Off, Grid::default()),
+        &edit,
+    )
+    .unwrap();
+}
+
+/// A figure that looks at a point (a seated speaker) and gets a mark on its way walks there
+/// looking where it goes, not back at the point.
+#[test]
+fn a_new_mark_does_not_keep_the_old_point() {
+    let mut project = walker();
+    let track = &mut project.scenes[0].plans[0].figures[0];
+    track.marks = vec![mark(0.0, 0.0, 0.0, 0.0)];
+    track.gaze = vec![point_gaze(0.0, 0.0, -2.0)];
+
+    add_mark(&mut project, 0.0, 14.0);
+
+    // 14 m at 1.4 m/s: 10 s; half way it walks south.
+    is(facing(&project, 5.0), 90.0);
+}
+
+/// A turn of a figure that already has gazes sets the way back after the mark.
+#[test]
+fn a_turn_with_gazes_walks_on_afterwards() {
+    let mut project = walker();
+    project.scenes[0].plans[0].figures[0].gaze =
+        vec![point_gaze(0.0, 5.0, -5.0), point_gaze(25.0, 0.0, 0.0)];
+
+    turn(&mut project, 1, 270.0);
+
+    is(facing(&project, 10.0), 270.0);
+    is(facing(&project, 15.0), 90.0);
+}
+
 /// A turn of mark 0 turns the figure from its start.
 #[test]
 fn a_turn_of_the_first_mark_turns_from_the_start() {
