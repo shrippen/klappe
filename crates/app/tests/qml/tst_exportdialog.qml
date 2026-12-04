@@ -3,7 +3,7 @@ import QtTest
 import "../../qml"
 
 // ExportDialog (LH-80, LH-81): what it sends the controller, that it starts from the project's
-// paper and that the folder stays for the session. The file dialog is the platform's; the tests hand it the chosen file with `save`.
+// paper and that the folder is the controller's to offer. The file dialog is the platform's; the tests hand it the chosen file with `save`.
 TestCase {
     id: tc
     name: "ExportDialog"
@@ -244,14 +244,15 @@ TestCase {
         compare(fake.calls, [["exportTo", "csv", "shooting", "a4-landscape", "file:///work/shots.csv"]])
     }
 
-    function test_the_next_suggestion_is_in_the_folder_of_the_last_export() {
+    // The folder of the last output is the controller's to offer, not the dialog's.
+    function test_the_suggestion_is_the_controllers() {
         const dialog = make()
         dialog.kind = "pdf"
         compare(dialog.suggestion(), "file:///work/Wartburg-Plan-A.pdf")
 
         dialog.save("file:///elsewhere/out.pdf")
 
-        compare(dialog.suggestion(), "file:///elsewhere/Wartburg-Plan-A.pdf")
+        compare(dialog.suggestion(), "file:///work/Wartburg-Plan-A.pdf")
     }
 
     function test_cancelling_the_paper_writes_nothing() {

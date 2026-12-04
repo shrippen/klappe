@@ -76,13 +76,14 @@ TestCase {
         compare(fake.calls, [["exportScript", "a4", "hidden", "title", "off", "file:///work/Mein Drehbuch.pdf"]])
     }
 
-    function test_the_folder_stays_for_the_next_suggestion() {
+    // The folder of the last output is the controller's to offer, not the dialog's.
+    function test_the_suggestion_is_the_controllers() {
         const dialog = make()
 
         compare(dialog.suggestion(), "file:///work/Wartburg.pdf")
         dialog.save("file:///elsewhere/x.pdf")
 
-        compare(dialog.suggestion(), "file:///elsewhere/Wartburg.pdf")
+        compare(dialog.suggestion(), "file:///work/Wartburg.pdf")
     }
 
     // Cancelling the file dialog writes nothing.

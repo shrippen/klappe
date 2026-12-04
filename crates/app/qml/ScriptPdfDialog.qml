@@ -4,7 +4,8 @@ import Kante
 
 // DB-70: asks how the screenplay is output as PDF, then where. The paper starts from the
 // project's and is kept there by the export; scene numbers and header line are asked each
-// time. Cancelling either step writes nothing. The folder is kept for the session.
+// time. Cancelling either step writes nothing. The folder of the last output, of any dialog, is
+// the controller's to offer.
 //
 //   request() → Papier A4 | Letter, Szenennummern, Kopfzeile, Fassungen → file dialog
 //             → controller.exportScript("a4", "shown", "title", "on", file)
@@ -24,8 +25,6 @@ FormDialog {
     property bool revisions: true
     /// How many versions are locked; the switch shows from one.
     property int versions: 0
-    /// The folder of the last output, as a `file://` URL; empty before the first one.
-    property string folder: ""
 
     title: texts.t("script.pdfTitle")
     acceptText: texts.t("export.next")
@@ -37,7 +36,7 @@ FormDialog {
         open()
     }
 
-    // The file dialog, offered the project's title in the folder of the last output.
+    // The file dialog, offered the project's title.
     function pick() {
         files.title = texts.t("script.pdfPick")
         files.nameFilters = [texts.t("script.pdfFilter")]
@@ -47,16 +46,11 @@ FormDialog {
     }
 
     function suggestion() {
-        const url = controller.scriptFile("pdf")
-        if (url === "" || folder === "") {
-            return url
-        }
-        return folder + url.substring(url.lastIndexOf("/"))
+        return controller.scriptFile("pdf")
     }
 
-    // The file was chosen: remembers the folder and writes.
+    // The file was chosen: writes.
     function save(url) {
-        dialog.folder = url.substring(0, url.lastIndexOf("/"))
         return controller.exportScript(paper, numbers ? "shown" : "hidden", headerLine ? "title" : "off",
             revisions && versions > 0 ? "on" : "off", url)
     }
