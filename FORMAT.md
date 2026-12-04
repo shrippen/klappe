@@ -23,7 +23,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── nummern.toml         Sperrstand der Szenennummern (optional, DB-33)
 ├── drehbuch/fassungen.toml  gesperrte Fassungen des Drehbuchs, je ein [[fassung]] (optional, DB-40)
 ├── drehbuch/fassungen/<id>.fountain  der Buchtext der Fassung <id>, wie er beim Sperren stand
-├── unterwegs/<modul>/<gerät>.yaml  Daten vom Set aus Klappe Companion, eine Datei je Gerät (siehe unten)
+├── unterwegs/<modul>/<gerät>.yaml  Daten vom Set aus Klappe Companion, eine Datei je Gerät (geplant, siehe unten)
 ├── .sicherung/          Sicherung ungespeicherter Änderungen (optional, siehe unten)
 └── .abgleich/           kurzlebige Kopie beim Übernehmen einer Änderung von außen (siehe unten)
 ```
@@ -683,7 +683,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 
 ## Daten vom Set: `unterwegs/`
 
-Entscheidungen E-19 bis E-23 (`planung/KONZEPT.md`). Umsetzung: `crates/datenblatt`.
+Entscheidungen E-19 bis E-23 (`planung/KONZEPT.md`). Geplant, noch nicht umgesetzt; Umsetzung
+künftig in `crates/datenblatt`.
 
 - Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, später
   `begehung/`, `sucher/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
