@@ -20,6 +20,7 @@ mod display;
 mod eye;
 mod figure;
 mod forms;
+mod gaze;
 mod height;
 mod hit;
 mod light;
@@ -48,6 +49,7 @@ pub use display::{
 };
 pub use eye::{Eye, Orbit};
 pub use forms::Forms;
+pub use gaze::figure_placed;
 pub use height::{object_extent, opening_span, wall_top};
 pub use hit::{anchor, hit, in_lasso, within};
 pub use klappe_raster::Frame;

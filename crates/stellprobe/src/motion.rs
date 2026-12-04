@@ -3,6 +3,7 @@ use klappe_model::{
     Point,
 };
 
+mod heading;
 mod presence;
 
 pub use presence::figure_opacity_at;
@@ -45,9 +46,10 @@ impl<'a> From<&'a Mark> for Key<'a> {
             curve: m.curve,
             arrival: m.arrival,
             departure: m.departure,
+            // The facing of a figure is `heading::heading_at`, not a mark's.
             place: Placement {
                 at: m.at,
-                facing_deg: m.facing_deg,
+                facing_deg: 0.0,
             },
         }
     }
@@ -94,9 +96,15 @@ pub(crate) fn track_at(track: &ObjectTrack, t_s: f64) -> Option<Placement> {
 }
 
 /// A figure at time `t_s` (LH-60); `None` without marks, and while it is not in the scene
-/// (LH-26).
+/// (LH-26). It faces as it does without a gaze (D-64); `gaze::figure_placed` turns it to its
+/// gaze.
 pub fn figure_at(track: &FigureTrack, t_s: f64) -> Option<Placement> {
-    presence::presence_at(track, t_s).map(|p| p.place)
+    let at = presence::presence_at(track, t_s)?.place.at;
+
+    Some(Placement {
+        at,
+        facing_deg: heading::heading_at(track, t_s),
+    })
 }
 
 /// For each mark of `track`, whether the figure walks the way to it (LH-26): not to the
@@ -394,7 +402,7 @@ pub(crate) fn path<'a>(stops: impl IntoIterator<Item = (Point, &'a [Point], Curv
 }
 
 /// Turns from `a` towards `b` the short way, `t` of the way (e.g. 350° → 10° passes 0°).
-fn turn(a: f64, b: f64, t: f64) -> f64 {
+pub(crate) fn turn(a: f64, b: f64, t: f64) -> f64 {
     let delta = (b - a + 540.0).rem_euclid(360.0) - 180.0;
     (a + delta * t).rem_euclid(360.0)
 }

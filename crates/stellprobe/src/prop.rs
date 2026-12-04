@@ -3,8 +3,9 @@
 
 use std::borrow::Cow;
 
-use klappe_model::{normalize_deg, FloorPlan, ObjectTrack, Point, SetPlan};
+use klappe_model::{normalize_deg, FigureTrack, FloorPlan, ObjectTrack, Point, SetPlan};
 
+use crate::gaze::figure_placed;
 use crate::motion::{figure_at, track_at, Placement};
 
 /// An object on its track at `t_s`; `None` without marks. From a mark that names a carrier
@@ -18,12 +19,34 @@ use crate::motion::{figure_at, track_at, Placement};
 ///
 ///  Anna faces →, object at ↗ (3, -3)   Anna turned to ↓: object at ↘ (3, 3), turned 90°
 /// ```
-pub fn object_at(plan: &FloorPlan, track: &ObjectTrack, t_s: f64) -> Option<Placement> {
+pub fn object_at(
+    set: &SetPlan,
+    plan: &FloorPlan,
+    track: &ObjectTrack,
+    t_s: f64,
+) -> Option<Placement> {
+    object_by(plan, track, t_s, |figure, t| {
+        figure_placed(set, plan, figure, t)
+    })
+}
+
+/// `object_at` with the carrier faced as it walks, not to its gaze: what a gaze at the object
+/// uses, so that a carrier that looks at its own object does not ask itself.
+pub(crate) fn object_plain(plan: &FloorPlan, track: &ObjectTrack, t_s: f64) -> Option<Placement> {
+    object_by(plan, track, t_s, figure_at)
+}
+
+fn object_by(
+    plan: &FloorPlan,
+    track: &ObjectTrack,
+    t_s: f64,
+    carrier: impl Fn(&FigureTrack, f64) -> Option<Placement>,
+) -> Option<Placement> {
     let index = track.marks.iter().rposition(|m| m.at_s <= t_s);
     let carried = index
         .map(|i| &track.marks[i])
         .and_then(|m| Some((m, plan.figure(m.carried_by.as_deref()?)?)))
-        .and_then(|(m, figure)| Some((m, figure_at(figure, m.at_s)?, figure_at(figure, t_s)?)));
+        .and_then(|(m, figure)| Some((m, carrier(figure, m.at_s)?, carrier(figure, t_s)?)));
 
     let Some((mark, start, now)) = carried else {
         return track_at(track, t_s);
@@ -45,7 +68,10 @@ pub fn object_at(plan: &FloorPlan, track: &ObjectTrack, t_s: f64) -> Option<Plac
 /// `set` with every object that has a track in `plan` put where it is at `t_s`; the set
 /// itself when none has.
 pub fn set_at<'a>(set: &'a SetPlan, plan: &FloorPlan, t_s: f64) -> Cow<'a, SetPlan> {
-    let moved = |id: &str| plan.object_track(id).and_then(|t| object_at(plan, t, t_s));
+    let moved = |id: &str| {
+        plan.object_track(id)
+            .and_then(|t| object_at(set, plan, t, t_s))
+    };
     if !set.objects.iter().any(|o| moved(&o.id).is_some()) {
         return Cow::Borrowed(set);
     }
