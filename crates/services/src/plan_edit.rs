@@ -136,7 +136,7 @@ pub(crate) fn apply(
         Area::Change => change(&mut scope, dir, edit),
     };
 
-    props::forget_removed(project, &location, removing.as_deref());
+    props::forget_removed(project, &location, removing.as_ref());
     bound::follow(project, at, time_s, &held);
 
     done

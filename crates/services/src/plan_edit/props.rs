@@ -1,11 +1,13 @@
 //! The marks of set objects that figures move (LH-24): add, remove, carry.
 
 use klappe_model::{
-    normalize_deg, FloorPlan, ObjectMark, ObjectTrack, Point, Project, SetObject, SetPlan,
+    normalize_deg, FloorPlan, GazeTarget, ObjectMark, ObjectTrack, Point, Project, SetObject,
+    SetPlan,
 };
 use klappe_stellprobe::{object_at, Placement, Source};
 
 use super::free_id;
+use super::gaze::free_gazes;
 use super::marks::WALK_SPEED_M_S;
 use super::{bad_mark, current_index, PlanEdit, Scope};
 use crate::error::ServiceError;
@@ -191,24 +193,30 @@ pub(super) fn object_ids(project: &Project, location: &str) -> Vec<String> {
         .collect()
 }
 
-/// The objects of the set before an edit that may remove some, for `forget_removed`.
-pub(super) fn watch_removal(
-    project: &Project,
-    location: &str,
-    edit: &PlanEdit,
-) -> Option<Vec<String>> {
-    matches!(edit, PlanEdit::Remove { .. } | PlanEdit::RemoveGroup { .. })
-        .then(|| object_ids(project, location))
+/// The set before an edit that may remove objects from it, for `forget_removed`.
+pub(super) fn watch_removal(project: &Project, location: &str, edit: &PlanEdit) -> Option<SetPlan> {
+    if !matches!(edit, PlanEdit::Remove { .. } | PlanEdit::RemoveGroup { .. }) {
+        return None;
+    }
+
+    project
+        .locations
+        .iter()
+        .find(|l| l.id == location)
+        .map(|l| l.set.clone())
 }
 
-/// Takes the tracks of the objects an edit removed from the set out of every plan of that
-/// location: an object removed in one scene leaves no way behind in another. `before` is
-/// `watch_removal` from before the edit; a track that named no object already stays.
-pub(super) fn forget_removed(project: &mut Project, location: &str, before: Option<&[String]>) {
+/// Frees the gazes at the objects an edit removed from the set, and takes their tracks out, in
+/// every plan of that location: an object removed in one scene leaves no way and no gaze
+/// behind in another. `before` is `watch_removal` from before the edit; a track that named no
+/// object already stays.
+pub(super) fn forget_removed(project: &mut Project, location: &str, before: Option<&SetPlan>) {
     let Some(before) = before else {
         return;
     };
     let now = object_ids(project, location);
+    let before_ids: Vec<&str> = before.objects.iter().map(|o| o.id.as_str()).collect();
+    let removed = before_ids.iter().filter(|id| !now.iter().any(|n| n == *id));
 
     for plan in project
         .scenes
@@ -216,8 +224,11 @@ pub(super) fn forget_removed(project: &mut Project, location: &str, before: Opti
         .flat_map(|s| &mut s.plans)
         .filter(|p| p.location == location)
     {
+        for id in removed.clone() {
+            free_gazes(plan, before, &GazeTarget::Object { id: (*id).into() });
+        }
         plan.object_tracks
-            .retain(|t| now.contains(&t.object) || !before.contains(&t.object));
+            .retain(|t| now.contains(&t.object) || !before_ids.contains(&t.object.as_str()));
     }
 }
 

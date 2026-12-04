@@ -495,7 +495,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   gilt, wenn das Ziel fehlt, nicht im Bild ist (Figur abwesend, LH-26) oder am Ort der Figur liegt.
   Ein Ziel, das es nicht gibt, ist kein Fehler (wie `carried_by`); das gilt beim Laden. Löscht Klappe
   ein Ziel, macht es jeden Blick darauf zu einem freien Punkt dort, wo das Ziel zur Zeit des Blicks
-  stand; ohne Ort entfällt der Blick. Ältere Projekte (Formatversion 4) werden nicht migriert, es
+  stand; ohne Ort entfällt der Blick. Ein gelöschtes Set-Objekt gilt so in allen Plänen des Drehorts. Ältere Projekte (Formatversion 4) werden nicht migriert, es
   gibt kein Release. Eine Vorlage (`[[vorlage.figures.gaze]]`) hat dasselbe; ein Ziel `figure`
   nennt dort einen `slot`, ein Ziel `camera` die Kamera der Vorlage.
 - **Wege von Gegenständen (LH-24):** ein Floorplan (`plans` in `szenen/<id>.json`) hat optional
