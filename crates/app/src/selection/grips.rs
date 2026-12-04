@@ -1,17 +1,21 @@
 //! Grips on points picked together: a box over a selected way's or drawing's grips (LH-08).
 
-use klappe_services::Source;
+use klappe_services::{track_of, Source, TrackKind};
 
 use super::Selection;
 
 /// The way, drawing or free form a grip on a point belongs to; `None` for anything else.
+/// A bend of a way has no owner in the display, its track is the way's.
 fn grip_way(source: &Source) -> Option<Source> {
-    match source {
-        Source::FigureVia { character, .. } => Some(Source::Figure(character.clone())),
-        Source::CameraVia { camera, .. } => Some(Source::Camera(camera.clone())),
-        grip if grip.selected_itself() => grip.owner(),
-        _ => None,
+    if !source.selected_itself() {
+        return None;
     }
+
+    source.owner().or_else(|| match track_of(source)? {
+        (TrackKind::Figure, id) => Some(Source::Figure(id.to_owned())),
+        (TrackKind::Camera, id) => Some(Source::Camera(id.to_owned())),
+        (TrackKind::Cut | TrackKind::Object | TrackKind::Light, _) => None,
+    })
 }
 
 impl Selection {
@@ -36,7 +40,7 @@ impl Selection {
 mod tests {
     use super::super::{group_drag_edit, Pick};
     use super::*;
-    use klappe_services::{Bend, PlanEdit, Point};
+    use klappe_services::{Bend, ObjectGrip, PlanEdit, Point};
 
     fn p(x_m: f64, y_m: f64) -> Point {
         Point::new(x_m, y_m)
@@ -48,6 +52,39 @@ mod tests {
             index: 1,
             bend: Bend::At(n),
         }
+    }
+
+    /// Only the points of a way, a drawing or a free form belong to an element; elements and
+    /// the other grips do not.
+    #[test]
+    fn a_point_belongs_to_its_element() {
+        let object_grip = |grip| Source::ObjectGrip {
+            object: "o".into(),
+            grip,
+        };
+        let via = Source::CameraVia {
+            camera: "a".into(),
+            index: 1,
+            bend: Bend::At(0),
+        };
+
+        assert_eq!(grip_way(&bend(0)), Some(Source::Figure("elisabeth".into())));
+        assert_eq!(grip_way(&via), Some(Source::Camera("a".into())));
+        assert_eq!(
+            grip_way(&Source::DrawingPoint {
+                drawing: "d".into(),
+                index: 0
+            }),
+            Some(Source::Drawing("d".into()))
+        );
+        assert_eq!(
+            grip_way(&object_grip(ObjectGrip::Point(1))),
+            Some(Source::Object("o".into()))
+        );
+        assert_eq!(grip_way(&object_grip(ObjectGrip::Width)), None);
+        assert_eq!(grip_way(&Source::Object("o".into())), None);
+        assert_eq!(grip_way(&Source::Camera("a".into())), None);
+        assert_eq!(grip_way(&Source::Wall(0)), None);
     }
 
     /// A box over the grips of the one way selected takes them together; their grips go on

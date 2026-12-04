@@ -11,7 +11,7 @@ use crate::tools::DrawStyle;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use klappe_services::{layer_of_source, PlanEdit, Session, Source};
+use klappe_services::{can_label, layer_of_source, PlanEdit, Session, Source};
 use serde_json::json;
 
 /// The turn a menu entry would make: any would do to ask whether turning changes something.
@@ -21,13 +21,13 @@ pub(super) const LABEL_PROBE: &str = "?";
 
 /// Whether the selection is the camera of the selected shot: the still is of that shot (LH-75).
 fn still_of_selected(s: &Session, selected: &Selection) -> bool {
-    let Some(Source::Camera(camera)) = selected.only() else {
+    let Some(camera) = selected.camera() else {
         return false;
     };
 
     s.shots()
         .iter()
-        .any(|row| Some(row.id.as_str()) == s.selected_shot() && row.camera == *camera)
+        .any(|row| Some(row.id.as_str()) == s.selected_shot() && row.camera == camera)
 }
 
 /// What the context menu offers for the selection: the layer all of it is on (empty when it
@@ -63,7 +63,7 @@ fn menu_json(s: &Session, selected: &Selection) -> serde_json::Value {
         "turn": offers(Key::Turn { by_deg: MENU_TURN_DEG }),
         "straighten": offers(Key::Straighten),
         "note": matches!(selected.only(), Some(Source::Note(_))),
-        "shot": matches!(selected.only(), Some(Source::Camera(_))),
+        "shot": selected.camera().is_some(),
         "still": still_of_selected(s, selected),
         "nextMark": arm::can_arm(Armed::NextMark, selected.only()),
         "markBefore": arm::can_arm(Armed::MarkBefore, selected.only()),
@@ -94,7 +94,7 @@ fn object_json(s: &Session, only: Option<&Source>) -> serde_json::Map<String, se
     info.insert("mirror".into(), json!(changes("mirror")));
     info.insert("resetSize".into(), json!(changes("resetSize")));
     info.insert("unbind".into(), json!(changes("unbind")));
-    info.insert("label".into(), json!(object::label_source(only).is_some()));
+    info.insert("label".into(), json!(only.is_some_and(can_label)));
     let mark_label = object::mark_label_edit(only, LABEL_PROBE);
     info.insert(
         "labelMark".into(),
@@ -111,11 +111,11 @@ fn object_json(s: &Session, only: Option<&Source>) -> serde_json::Map<String, se
 /// with this camera (LH-74, LH-76, LH-110). `shortNameNow` is the name to start the dialog from.
 fn shot_json(s: &Session, only: Option<&Source>) -> serde_json::Map<String, serde_json::Value> {
     let mut info = serde_json::Map::new();
-    let row = match (only, s.selected_shot()) {
-        (Some(Source::Camera(camera)), Some(shot)) => s
+    let row = match (selection::camera_of(only), s.selected_shot()) {
+        (Some(camera), Some(shot)) => s
             .shots()
             .into_iter()
-            .find(|row| row.id == shot && row.camera == *camera),
+            .find(|row| row.id == shot && row.camera == camera),
         _ => None,
     };
 
