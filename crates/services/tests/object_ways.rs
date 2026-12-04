@@ -8,6 +8,7 @@ use klappe_services::{
     Hint, Layer, Lock, ObjectChange, ObjectGrip, PlanEdit, Point, Role, ServiceError, Session,
     Shape, Snapping, Source,
 };
+use klappe_stellprobe::object_at;
 
 const PILLAR: &str = "saeule-1";
 
@@ -565,9 +566,9 @@ fn a_mark_after_a_carried_span_starts_at_the_carried_place() {
     assert_eq!(found[2].0, 10.0);
 }
 
-/// Elisabeth turns from 0° to 270° on her way from (10, 6.5) at 10 s to (16, 3) at 14 s: at
-/// 12 s she has turned to 315°, the pillar she carries with her. A new mark there keeps that
-/// turn: the pillar does not turn back at creation.
+/// Elisabeth looks at a point that moves round her as she walks from (10, 6.5) at 10 s to
+/// (16, 3) at 14 s: at 12 s she has turned, and the pillar she carries with her. A new mark
+/// there keeps that turn: the pillar does not turn back at creation.
 #[test]
 fn a_mark_after_a_carried_span_keeps_the_carried_turn() {
     let mut s = open();
@@ -579,11 +580,16 @@ fn a_mark_after_a_carried_span_keeps_the_carried_turn() {
     })
     .unwrap();
     s.set_time(12.0);
+    let plan = s.plan().unwrap();
+    let track = plan.object_track(PILLAR).unwrap();
+    let set = &s.project().locations[0].set;
+    let shown = object_at(set, plan, track, 12.0).unwrap().facing_deg;
+    assert!(shown > 1.0 && shown < 359.0, "{shown}");
 
     add(&mut s, p(1.0, 1.0));
 
     let track = s.plan().unwrap().object_track(PILLAR).unwrap();
-    assert!((track.marks[2].rotation_deg - 315.0).abs() < 1e-9);
+    assert!((track.marks[2].rotation_deg - shown).abs() < 1e-9);
 }
 
 /// A mark of the pillar has a tooltip like a figure's mark: the object's name, the mark's

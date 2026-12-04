@@ -5,13 +5,15 @@ use klappe_model::{
     SetObject, Wall, MAX_OBJECT_M, MIN_BEAM_DEG, MIN_OBJECT_M, NOTE_MIN_WIDTH_M,
 };
 use klappe_stellprobe::{
-    bend_follow, bend_grips, drawing_handle_places, image_grip_place, light_grip_place, object_at,
+    bend_follow, bend_grips, drawing_handle_places, image_grip_place, light_grip_place,
     object_grip_place, Bend, LightGrip, ObjectGrip, Source,
 };
 
 use self::forms::{drag_form_point, insert_form_point};
 use super::drawings::{drag_handle, edge_place, insert_point};
+use super::gaze::{mark_facing, turn_mark};
 use super::openings::{drag_edge, edge_m, slide};
+use super::props::placed;
 use super::target::{target, Target};
 use super::{current_index, figure_mark, normalize_deg, snap, Grid, PlanEdit, Scope, Snapping};
 use crate::error::ServiceError;
@@ -427,8 +429,17 @@ pub(super) fn spin(
     source: &Source,
     by_deg: f64,
 ) -> Result<(), ServiceError> {
+    if let Some((character, index)) = figure_mark(scope, source) {
+        let now_deg = mark_facing(scope, &character, index).ok_or(ServiceError::Gone)?;
+
+        return turn_mark(scope, &character, index, now_deg + by_deg);
+    }
+
     let now_deg = match target(scope, source)? {
-        Target::Place { facing_deg, .. } => *facing_deg,
+        Target::Place {
+            facing_deg: Some(facing_deg),
+            ..
+        } => *facing_deg,
         Target::Wall(wall) => wall.from.bearing_deg(wall.to),
         Target::Drawing(drawing) => drawing.rotation_deg,
         // Nothing to turn: an opening and every grip.
@@ -444,9 +455,15 @@ pub(super) fn turn(
     facing_deg: f64,
 ) -> Result<(), ServiceError> {
     let facing_deg = normalize_deg(facing_deg);
+    if let Some((character, index)) = figure_mark(scope, source) {
+        return turn_mark(scope, &character, index, facing_deg);
+    }
 
     match target(scope, source)? {
-        Target::Place { facing_deg: f, .. } => *f = facing_deg,
+        Target::Place {
+            facing_deg: Some(f),
+            ..
+        } => *f = facing_deg,
         Target::Drawing(drawing) => drawing.rotation_deg = facing_deg,
         Target::Wall(wall) => {
             // Turns about its middle, keeping its length; from -> to then points to `facing_deg`.
@@ -475,22 +492,36 @@ pub(super) fn carry_cameras(
     };
     let mark_of = |plan: &FloorPlan| plan.figure(&character)?.marks.get(index).cloned();
     let before = mark_of(scope.plan);
+    let gaze_of = |plan: &FloorPlan| plan.figure(&character).map(|t| t.gaze.clone());
+    let (facing_deg, gaze) = (mark_facing(scope, &character, index), gaze_of(scope.plan));
 
     change(scope)?;
 
     let (Some(before), Some(after)) = (before, mark_of(scope.plan)) else {
         return Ok(());
     };
-    carry_followers(scope.plan, &character, &[(before, after)]);
+    // Only a turn of the gaze turns the cameras; a move of the mark turns the way it faces
+    // without a gaze, which a camera does not follow.
+    let turn_deg = match (facing_deg, mark_facing(scope, &character, index)) {
+        (Some(was), Some(now)) if gaze != gaze_of(scope.plan) => normalize_deg(now - was),
+        _ => 0.0,
+    };
+    carry_followers(scope.plan, &character, &[(before, after)], turn_deg);
 
     Ok(())
 }
 
-/// Moves and turns the marks of the cameras that follow `character` as `moved` moved and
-/// turned its marks (each as it was, then as it is): a camera mark within a mark's time window
-/// (arrival to the end of the pause) takes that mark's move and turn about it, so distance and
-/// angle to the figure stay. A camera mark in two windows goes with the first.
-fn carry_followers(plan: &mut FloorPlan, character: &str, moved: &[(Mark, Mark)]) {
+/// Moves and turns the marks of the cameras that follow `character` as `moved` moved its marks
+/// (each as it was, then as it is) and as the figure turned by `turn_deg` (its facing, which its
+/// gaze gives): a camera mark within a mark's time window (arrival to the end of the pause)
+/// takes that mark's move and the turn about it, so distance and angle to the figure stay. A
+/// camera mark in two windows goes with the first.
+pub(super) fn carry_followers(
+    plan: &mut FloorPlan,
+    character: &str,
+    moved: &[(Mark, Mark)],
+    turn_deg: f64,
+) {
     let followers = plan
         .cameras
         .iter_mut()
@@ -503,7 +534,6 @@ fn carry_followers(plan: &mut FloorPlan, character: &str, moved: &[(Mark, Mark)]
                 continue;
             };
             let delta_m = (after.at.x_m - before.at.x_m, after.at.y_m - before.at.y_m);
-            let turn_deg = normalize_deg(after.facing_deg - before.facing_deg);
 
             // Moved like a mark moved by hand, so the ways to and from it keep their shape
             // (LH-21), also to a mark outside the window.
@@ -534,7 +564,8 @@ pub(super) fn placed_grip(
         return change(scope);
     };
     let track = scope.plan.object_track(object);
-    let Some(place) = track.and_then(|t| object_at(scope.plan, t, scope.time_s)) else {
+    let Some(place) = track.and_then(|t| placed(scope.set.as_deref(), scope.plan, t, scope.time_s))
+    else {
         return change(scope);
     };
     let Some(own) = object_in(scope, object) else {

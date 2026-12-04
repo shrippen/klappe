@@ -18,6 +18,7 @@ mod bound;
 mod check;
 mod drawings;
 mod edge_snap;
+mod gaze;
 mod grid;
 mod group;
 mod heights;

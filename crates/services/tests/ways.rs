@@ -79,8 +79,8 @@ fn a_mark_before_the_first_shifts_the_times_later() {
     assert!(near(track.marks[0].at, p(20.0, 9.5)));
     assert_eq!(track.marks[0].at_s, 0.0);
     assert_eq!(track.marks[0].hold_s, 0.0);
-    // It faces the old first mark, which is to its left.
-    assert_eq!(track.marks[0].facing_deg, 180.0);
+    // The gaze keeps its times; the new mark brings none.
+    assert_eq!(track.gaze.len(), 2);
     // The old first mark keeps its place and pause; it, and all later ones, come later.
     assert!(near(track.marks[1].at, p(17.0, 9.5)));
     assert_eq!(track.marks[1].hold_s, 5.0);

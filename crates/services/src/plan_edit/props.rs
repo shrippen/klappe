@@ -87,7 +87,7 @@ pub(super) fn add_object_mark(
         .marks
         .last()
         .is_some_and(|m| m.carried_by.is_some() && time_s > m.at_s)
-        .then(|| object_at(scope.plan, track, time_s))
+        .then(|| placed(scope.set.as_deref(), scope.plan, track, time_s))
         .flatten();
     let marks = &mut scope.plan.object_tracks[index].marks;
 
@@ -222,8 +222,23 @@ pub(super) fn forget_removed(project: &mut Project, location: &str, before: Opti
 }
 
 /// Where object `id` is shown at `time_s` when it has a way.
-pub(super) fn shown(plan: &FloorPlan, id: &str, time_s: f64) -> Option<Placement> {
-    object_at(plan, plan.object_track(id)?, time_s)
+pub(super) fn shown(
+    set: Option<&SetPlan>,
+    plan: &FloorPlan,
+    id: &str,
+    time_s: f64,
+) -> Option<Placement> {
+    placed(set, plan, plan.object_track(id)?, time_s)
+}
+
+/// `object_at` on a set that may be missing: a carrier then looks at nothing there.
+pub(super) fn placed(
+    set: Option<&SetPlan>,
+    plan: &FloorPlan,
+    track: &ObjectTrack,
+    time_s: f64,
+) -> Option<Placement> {
+    object_at(set.unwrap_or(&SetPlan::default()), plan, track, time_s)
 }
 
 /// Puts `object` where it is shown (a copy of a moving object starts there), turned as shown.

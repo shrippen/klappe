@@ -25,7 +25,7 @@ Variants:
 Move { source, to: Point }
 Shift { source, dx_m, dy_m }
 Spin { source, by_deg }
-Turn { source, facing_deg }
+Turn { source, facing_deg }   (a figure's mark: the figure looks that way from the mark's time)
 Remove { source }
 ShiftGroup { sources: [Source], dx_m, dy_m }
 SpinGroup { sources: [Source], by_deg }

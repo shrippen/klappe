@@ -5,8 +5,8 @@ use klappe_model::{leg_rig, CameraMark, Curve, LinkTarget, Mark, Point};
 use klappe_stellprobe::Source;
 
 use super::{
-    camera_parts, carry_followers, figure_parts, keep_bends, mark_held, normalize_deg, snap, Grid,
-    Owner, Scope, Snapping,
+    camera_parts, carry_followers, figure_parts, keep_bends, mark_held, snap, Grid, Owner, Scope,
+    Snapping,
 };
 use crate::error::ServiceError;
 use crate::field::Field;
@@ -131,7 +131,7 @@ fn shift_way(
             // moved alone.
             if let (Some(before), Some(after)) = (before, ends(marks)) {
                 let moved: Vec<_> = before.into_iter().zip(after).collect();
-                carry_followers(scope.plan, &c, &moved);
+                carry_followers(scope.plan, &c, &moved, 0.0);
             }
 
             Ok(())

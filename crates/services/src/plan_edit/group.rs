@@ -3,12 +3,11 @@
 
 use std::cmp::Reverse;
 
-use klappe_model::{
-    normalize_deg, Arrival, Departure, LinkTarget, Mark, ObjectMark, ObjectTrack, Point,
-};
+use klappe_model::{Arrival, Departure, LinkTarget, Mark, ObjectMark, ObjectTrack, Point};
 use klappe_stellprobe::{Bend, ObjectGrip, Source};
 
 use super::bound;
+use super::gaze::mark_facing;
 use super::images;
 use super::marks::WALK_SPEED_M_S;
 use super::props;
@@ -181,9 +180,18 @@ fn placings(scope: &mut Scope<'_>, sources: &[Source]) -> Result<Vec<Placing>, S
     sources
         .iter()
         .map(|source| {
+            // A figure's mark faces as its figure looks at the mark's time (`gaze.rs`).
+            let looking = figure_mark(scope, source)
+                .and_then(|(character, index)| mark_facing(scope, &character, index));
             let held = target(scope, source)?;
             let facing_deg = match &held {
-                Target::Place { facing_deg, .. } => Some(**facing_deg),
+                Target::Place {
+                    facing_deg: Some(facing_deg),
+                    ..
+                } => Some(**facing_deg),
+                Target::Place {
+                    facing_deg: None, ..
+                } => looking,
                 Target::Wall(wall) => Some(wall.from.bearing_deg(wall.to)),
                 Target::Drawing(drawing) => Some(drawing.rotation_deg),
                 _ => None,
@@ -326,7 +334,7 @@ fn copy_track(
 /// along, `by_m` away at the same times; a carrier stays, as a copied camera follows the same
 /// figure.
 fn copy_object(scope: &mut Scope<'_>, id: &str, by_m: (f64, f64)) -> Result<(), ServiceError> {
-    let shown = props::shown(scope.plan, id, scope.time_s);
+    let shown = props::shown(scope.set.as_deref(), scope.plan, id, scope.time_s);
     let set = scope.set.as_deref_mut().ok_or(ServiceError::Gone)?;
     let mut object = set
         .objects
@@ -368,6 +376,9 @@ fn copy_figure(
     track.character = copy_character(scope.characters, character)?;
     for mark in &mut track.marks {
         *mark = mark.shifted(by_m);
+    }
+    for gaze in &mut track.gaze {
+        *gaze = gaze.shifted(by_m);
     }
     scope.plan.figures.push(track);
 
