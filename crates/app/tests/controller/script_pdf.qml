@@ -37,8 +37,8 @@ Item {
             }
 
             // The file offered is named by the title, next to the project folder.
-            if (!ctl.scriptFile().endsWith("/Nachtwache.pdf")) {
-                return root.fail("the file offered is " + ctl.scriptFile())
+            if (!ctl.scriptFile("pdf").endsWith("/Nachtwache.pdf")) {
+                return root.fail("the file offered is " + ctl.scriptFile("pdf"))
             }
 
             if (ctl.exportScript("letter", "shown", "off", "off", base + "/Leer.pdf") || size(base + "/Leer.pdf") !== -1) {

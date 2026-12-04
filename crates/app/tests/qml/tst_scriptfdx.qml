@@ -16,7 +16,7 @@ TestCase {
         id: fake
         property var calls: []
 
-        function scriptFile() { return "file:///work/Wartburg.pdf" }
+        function scriptFile(extension) { return "file:///work/Wartburg." + extension }
         function exportScriptFdx(path) {
             calls.push(["exportScriptFdx", path])
             return true

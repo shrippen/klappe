@@ -346,15 +346,8 @@ impl qobject::Controller {
             return QString::default();
         };
 
-        let title = language
-            .text(&format!("report.{report}"))
-            .replace([' ', '/'], "-");
-        let name = format!("{title}.{}", ReportFormat::Pdf.name());
-        let path = s
-            .dir()
-            .parent()
-            .map(|p| p.join(&name))
-            .unwrap_or_else(|| name.into());
+        let title = language.text(&format!("report.{report}"));
+        let path = s.offered_file(&title, ReportFormat::Pdf.name());
 
         QString::from(fileurl::from_path(&path))
     }
@@ -430,20 +423,14 @@ impl qobject::Controller {
         ok
     }
 
-    /// The file the screenplay PDF is offered under: next to the project folder, named by
-    /// the project's title.
-    pub(super) fn script_file(mut self: Pin<&mut Self>) -> QString {
+    /// The file the screenplay is offered under as `extension` says (`pdf`, `fdx`): next to
+    /// the project folder, named by the project's title.
+    pub(super) fn script_file(mut self: Pin<&mut Self>, extension: &QString) -> QString {
         let Some(s) = self.as_mut().session() else {
             return QString::default();
         };
 
-        let title = s.project().title.replace([' ', '/'], "-");
-        let name = format!("{title}.{SCRIPT_EXTENSION}");
-        let path = s
-            .dir()
-            .parent()
-            .map(|p| p.join(&name))
-            .unwrap_or_else(|| name.into());
+        let path = s.offered_file(&s.project().title, &extension.to_string());
 
         QString::from(fileurl::from_path(&path))
     }
@@ -457,7 +444,7 @@ impl qobject::Controller {
             return QString::default();
         };
 
-        QString::from(fileurl::from_path(&plan_file(s, format)))
+        QString::from(fileurl::from_path(&s.plan_file(format)))
     }
 }
 
@@ -467,17 +454,6 @@ fn shot_order(name: &str) -> ShotOrder {
         "shooting" => ShotOrder::Shooting,
         _ => ShotOrder::Cut,
     }
-}
-
-/// Where an export of the current plan goes: next to the project folder, named by the plan.
-fn plan_file(s: &Session, format: ExportFormat) -> std::path::PathBuf {
-    let title = s.plan_title().replace([' ', '·', '/', '–'], "-");
-    let name = format.file_name(&title);
-
-    s.dir()
-        .parent()
-        .map(|p| p.join(&name))
-        .unwrap_or_else(|| name.into())
 }
 
 /// The message of the catalogue key `key` for a file written to `path`: file name, then the

@@ -4,7 +4,7 @@ import io.github.shrippen.klappe
 import "lib"
 
 // The file name offered for an output follows one rule for every output: spaces, "/", "·" and
-// "–" become "-" (the screenplay, as for plans). The project is the test's own.
+// "–" become "-" (the screenplay as PDF and as FDX, as for plans). The project is the test's own.
 Item {
     id: root
 
@@ -25,8 +25,11 @@ Item {
                 return root.fail("project did not open: " + ctl.status)
             }
 
-            if (!ctl.scriptFile().endsWith("/Nacht-Wache---Akt-1-2.pdf")) {
-                return root.fail("the PDF offered is " + ctl.scriptFile())
+            if (!ctl.scriptFile("pdf").endsWith("/Nacht-Wache---Akt-1-2.pdf")) {
+                return root.fail("the PDF offered is " + ctl.scriptFile("pdf"))
+            }
+            if (!ctl.scriptFile("fdx").endsWith("/Nacht-Wache---Akt-1-2.fdx")) {
+                return root.fail("the FDX offered is " + ctl.scriptFile("fdx"))
             }
 
             Qt.exit(0)

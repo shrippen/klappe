@@ -25,9 +25,8 @@ FileDialog {
         open()
     }
 
-    // `scriptFile` names the screenplay's PDF; the FDX takes the same name.
     function suggestion() {
-        const url = controller.scriptFile().replace(/\.pdf$/, ".fdx")
+        const url = controller.scriptFile("fdx")
         if (url === "" || lastFolder === "") {
             return url
         }

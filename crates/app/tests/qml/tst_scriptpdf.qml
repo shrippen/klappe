@@ -19,7 +19,7 @@ TestCase {
         property var calls: []
 
         function clearStatus() {}
-        function scriptFile() { return "file:///work/Wartburg.pdf" }
+        function scriptFile(extension) { return "file:///work/Wartburg." + extension }
         function exportScript(paper, numbers, header, revisions, path) {
             calls.push(["exportScript", paper, numbers, header, revisions, path])
             return true

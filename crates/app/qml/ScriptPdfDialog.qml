@@ -47,7 +47,7 @@ FormDialog {
     }
 
     function suggestion() {
-        const url = controller.scriptFile()
+        const url = controller.scriptFile("pdf")
         if (url === "" || folder === "") {
             return url
         }
