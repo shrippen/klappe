@@ -52,13 +52,16 @@ fn mark(at_s: f64, x: f64, y: f64, hold_s: f64) -> Mark {
     }
 }
 
-fn look(at_s: f64, x: f64, y: f64) -> Gaze {
-    Gaze {
-        at_s,
+/// Gazes at points: time, x, y.
+fn looks(points: &[(f64, f64, f64)]) -> Vec<Gaze> {
+    let point = |(at_s, x, y): &(f64, f64, f64)| Gaze {
+        at_s: *at_s,
         target: GazeTarget::Point {
-            at: Point::new(x, y),
+            at: Point::new(*x, *y),
         },
-    }
+    };
+
+    points.iter().map(point).collect()
 }
 
 fn cam_mark(at_s: f64, x: f64, y: f64, facing_deg: f64, hold_s: f64) -> CameraMark {
@@ -117,11 +120,7 @@ fn plan() -> FloorPlan {
     plan.figures = vec![
         FigureTrack {
             character: "elisabeth".into(),
-            gaze: vec![
-                look(0.0, 5.0, 6.5),
-                look(2.0, 12.0, 6.5),
-                look(10.0, 16.0, 1.0),
-            ],
+            gaze: looks(&[(0.0, 5.0, 6.5), (2.0, 12.0, 6.5), (10.0, 16.0, 1.0)]),
             marks: vec![
                 mark(0.0, 3.0, 6.5, 2.0),
                 mark(6.0, 10.0, 6.5, 4.0),
@@ -133,7 +132,7 @@ fn plan() -> FloorPlan {
         },
         FigureTrack {
             character: "burgvogt".into(),
-            gaze: vec![look(0.0, 15.0, 9.5), look(5.0, 10.0, 6.5)],
+            gaze: looks(&[(0.0, 15.0, 9.5), (5.0, 10.0, 6.5)]),
             marks: vec![mark(0.0, 17.0, 9.5, 5.0), mark(9.0, 12.0, 6.5, 0.0)],
         },
     ];

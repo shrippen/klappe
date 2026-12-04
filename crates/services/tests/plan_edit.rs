@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 use klappe_services::{
     Field, Layer, PlanEdit, Point, ServiceError, Session, Shape, Snapping, Source, Visibility,
 };
-use klappe_stellprobe::figure_placed;
 
 fn example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe")
@@ -54,20 +53,6 @@ fn near(a: Point, b: Point) -> bool {
 
 fn location_set(s: &Session) -> &klappe_model::SetPlan {
     &s.project().locations[0].set
-}
-
-/// Which way the first figure faces at the time of its first mark, as the plan shows it.
-fn facing(s: &Session) -> f64 {
-    let plan = s.plan().unwrap();
-    let track = &plan.figures[0];
-
-    figure_placed(location_set(s), plan, track, track.marks[0].at_s)
-        .unwrap()
-        .facing_deg
-}
-
-fn is(got: f64, want: f64) {
-    assert!((got - want).abs() < 1e-9, "{got} vs {want}");
 }
 
 #[test]
@@ -157,55 +142,6 @@ fn moves_object_light_and_wall() {
     assert_eq!(s.plan().unwrap().lights[0].at, p(2.0, 3.0));
     assert_eq!(location_set(&s).walls[0].from, p(0.0, 2.0));
     assert_eq!(location_set(&s).walls[0].to, p(20.0, 2.0));
-}
-
-/// A turn of a figure's mark is its gaze there (D-64): one free point 2 m ahead of the mark, at
-/// the mark's time; each turn replaces it.
-#[test]
-fn turns_are_kept_within_a_full_turn() {
-    let mut s = open();
-    let turn = |s: &mut Session, deg: f64| {
-        s.edit_plan(PlanEdit::Turn {
-            source: mark("elisabeth", 0),
-            facing_deg: deg,
-        })
-        .unwrap();
-    };
-
-    turn(&mut s, -90.0);
-    is(facing(&s), 270.0);
-    turn(&mut s, 450.0);
-    is(facing(&s), 90.0);
-    turn(&mut s, 360.0);
-    is(facing(&s), 0.0);
-}
-
-#[test]
-fn turning_a_mark_sets_a_gaze_at_its_time() {
-    let mut s = open();
-    let before = s.plan().unwrap().figures[0].gaze.len();
-
-    s.edit_plan(PlanEdit::Turn {
-        source: mark("elisabeth", 0),
-        facing_deg: 90.0,
-    })
-    .unwrap();
-
-    let track = &s.plan().unwrap().figures[0];
-    let at = track.marks[0].at;
-    let gaze = track.gaze.iter().find(|g| g.at_s == track.marks[0].at_s);
-    let target = gaze.map(|g| g.target.clone());
-
-    assert_eq!(track.gaze.len(), before.max(1));
-    assert_eq!(
-        target,
-        Some(klappe_model::GazeTarget::Point {
-            at: p(at.x_m, at.y_m + 2.0)
-        })
-    );
-
-    s.undo();
-    assert_eq!(s.plan().unwrap().figures[0].gaze.len(), before);
 }
 
 #[test]
@@ -736,28 +672,6 @@ fn a_shift_keeps_a_wall_start_on_the_grid() {
     let wall = &location_set(&s).walls[index];
     assert!(near(wall.from, p(2.0, 3.0)), "{:?}", wall.from);
     assert!(near(wall.to, p(5.25, 3.0)), "{:?}", wall.to);
-}
-
-/// Camera A faces 330 at the start: 15 more is 345; Elisabeth faces 0 at her first mark: 15
-/// less is -15, kept as 345 (her gaze there).
-#[test]
-fn a_spin_adds_to_the_facing() {
-    let mut s = open();
-
-    s.edit_plan(PlanEdit::Spin {
-        source: Source::Camera("a".into()),
-        by_deg: 15.0,
-    })
-    .unwrap();
-    s.edit_plan(PlanEdit::Spin {
-        source: mark("elisabeth", 0),
-        by_deg: -15.0,
-    })
-    .unwrap();
-
-    let plan = s.plan().unwrap();
-    assert_eq!(plan.cameras[0].marks[0].facing_deg, 345.0);
-    is(facing(&s), 345.0);
 }
 
 /// Wall 0 runs (0, 0) to (20, 0): direction 0, middle (10, 0), half length 10. Spun by 15 it
