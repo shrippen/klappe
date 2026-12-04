@@ -20,11 +20,10 @@ use klappe_model::{FloorPlan, Shot};
 use klappe_stellprobe::{ordered_shots, ShotOrder};
 
 use crate::canvas::{Anchor, Dash, Fill, Geom, Prim, Rect, Sheet, Stroke, Weight};
-use crate::layout::{sheet_size_pt, GAP_PT, PT_PER_MM, TITLE_BAND_PT};
 use crate::metrics::text_width_pt;
 use crate::page::Page;
 use crate::palette::Palette;
-use crate::sheet_writer::SheetWriter;
+use crate::sheet_writer::{titled, Frame, SheetWriter};
 use crate::shots::{asks, needed_points};
 use crate::table::{cell_lines, CELL_PT, HEAD_RULE_PT, LINE_PT, PAD_PT, ROW_PAD_PT, ROW_RULE_PT};
 
@@ -47,7 +46,6 @@ const MIN_FREE_PT: f64 = 120.0;
 /// Placed in a cell the shot does not need the point in.
 const NOT_NEEDED: &str = "\u{2013}";
 const CLASS: &str = "vfx-cell";
-const TITLE_SEPARATOR: &str = " \u{b7} ";
 const ELLIPSIS: char = '\u{2026}';
 
 /// One shot's row: its cells, without the notes.
@@ -66,13 +64,12 @@ pub(crate) fn sheets(plan: &FloorPlan, page: &Page, pal: &Palette, order: ShotOr
         .map(|(_, shot)| shot)
         .filter(|shot| asks(shot, &texts.vfx.points))
         .collect();
-    let (width_pt, height_pt) = sheet_size_pt(page);
-    let margin = page.margin_mm.max(0.0) * PT_PER_MM;
-    let content_w = width_pt - 2.0 * margin;
-    let top = margin + TITLE_BAND_PT + GAP_PT;
-    if shots.is_empty() || content_w <= 0.0 || height_pt - margin <= top {
+    let frame = Frame::of(page);
+    if shots.is_empty() || !frame.has_room() {
         return Vec::new();
     }
+
+    let content_w = frame.content_w;
 
     let points = needed_points(&shots, &texts.vfx.points);
     let names: Vec<Vec<String>> = points.iter().map(|(_, name)| head_lines(name)).collect();
@@ -112,7 +109,7 @@ pub(crate) fn sheets(plan: &FloorPlan, page: &Page, pal: &Palette, order: ShotOr
             })
             .collect();
 
-        let mut writer = SheetWriter::new(pal, (width_pt, height_pt), margin, &title);
+        let mut writer = frame.writer(pal, &title);
         writer.set_rule_w(content_w);
         let mut sheet = Printed {
             w: writer,
@@ -141,10 +138,7 @@ pub(crate) fn sheets(plan: &FloorPlan, page: &Page, pal: &Palette, order: ShotOr
 /// The page's title, the sheet's, and "(2/3)" when the points take several sheets.
 fn group_title(page: &Page, index: usize, count: usize) -> String {
     let vfx = &page.texts.shots.vfx.title;
-    let title = match vfx.is_empty() {
-        true => page.title.clone(),
-        false => format!("{}{TITLE_SEPARATOR}{vfx}", page.title),
-    };
+    let title = titled(page, vfx);
     if count < 2 {
         return title;
     }
