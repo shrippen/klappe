@@ -678,8 +678,6 @@ mod tests {
         assert_eq!(way.marks[0].carried_by, None);
     }
 
-    /// An object's id means nothing in another set: a gaze at the pillar is filed as the free
-    /// point where the pillar stands, like one on that place.
     /// An object id of a template names nothing on the plan it is put on: dropped.
     #[test]
     fn a_gaze_at_an_object_is_not_placed() {
@@ -694,6 +692,8 @@ mod tests {
         );
     }
 
+    /// An object's id means nothing in another set: a gaze at the pillar is filed as the free
+    /// point where the pillar stands, like one on that place.
     #[test]
     fn a_gaze_at_an_object_is_filed_as_its_place() {
         let (mut project, scene, plan) = example(Point::new(6.0, 4.0), "burgvogt");
