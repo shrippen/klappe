@@ -33,12 +33,13 @@ fn copy_dir(from: &Path, to: &Path) {
 }
 
 /// Whether a folder without write rights keeps a file out. A root user (a CI container) writes
-/// anywhere, so a test that needs the lock is skipped there.
+/// anywhere, so a test that needs the lock is skipped there. `name`: the probe's own folder,
+/// as the tests run side by side.
 #[cfg(unix)]
-fn folder_lock_works() -> bool {
+fn folder_lock_works(name: &str) -> bool {
     use std::os::unix::fs::PermissionsExt;
 
-    let dir = scratch("lock-probe");
+    let dir = scratch(name);
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
     let works = std::fs::write(dir.join("probe"), "").is_err();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -48,10 +49,10 @@ fn folder_lock_works() -> bool {
 
 /// Whether a file without any rights cannot be read (not so for root).
 #[cfg(unix)]
-fn file_lock_works() -> bool {
+fn file_lock_works(name: &str) -> bool {
     use std::os::unix::fs::PermissionsExt;
 
-    let file = scratch("lock-probe-file").join("probe");
+    let file = scratch(name).join("probe");
     std::fs::write(&file, "x").unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
     let works = std::fs::read(&file).is_err();
@@ -151,7 +152,7 @@ fn an_unreadable_project_keeps_its_folder_name() {
 fn an_unsaved_title_still_tells_the_new_folder() {
     use std::os::unix::fs::PermissionsExt;
 
-    if !folder_lock_works() {
+    if !folder_lock_works("probe-unsaved") {
         eprintln!("skipped: locks need a non-root user");
         return;
     }
@@ -192,7 +193,7 @@ fn a_blank_title_is_refused_and_the_project_stays() {
 fn a_failed_rename_keeps_the_title() {
     use std::os::unix::fs::PermissionsExt;
 
-    if !folder_lock_works() {
+    if !folder_lock_works("probe-rename") {
         eprintln!("skipped: locks need a non-root user");
         return;
     }
@@ -385,7 +386,7 @@ mod trash {
     fn a_failed_copy_leaves_no_target() {
         use std::os::unix::fs::PermissionsExt;
 
-        if !file_lock_works() {
+        if !file_lock_works("probe-copy") {
             eprintln!("skipped: locks need a non-root user");
             return;
         }
