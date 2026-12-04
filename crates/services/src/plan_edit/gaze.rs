@@ -116,7 +116,7 @@ pub(super) fn shift_from(gazes: &mut [Gaze], arrival_s: f64, by_s: f64) {
 /// Moves the gazes of one mark by `by_s`: from its arrival (`arrival_s`, as it was) up to the
 /// arrival of the next one, if there is one.
 pub(crate) fn shift_between(
-    gazes: &mut Vec<Gaze>,
+    gazes: &mut [Gaze],
     (arrival_s, next_s): (f64, Option<f64>),
     by_s: f64,
 ) {
