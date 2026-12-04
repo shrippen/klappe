@@ -28,7 +28,7 @@ pub fn figure_placed(
 ) -> Option<Placement> {
     let body = figure_at(track, t_s)?;
     let toward = |gaze: &Gaze| {
-        target_at(set, plan, &gaze.target, t_s)
+        gaze_target_at(set, plan, &gaze.target, t_s)
             .filter(|at| body.at.distance_m(*at) > SAME_PLACE_M)
             .map_or(body.facing_deg, |at| normalize_deg(body.at.bearing_deg(at)))
     };
@@ -63,7 +63,12 @@ pub fn figure_placed(
 /// Where a gaze target is at `t_s`; `None` when there is no such element or it is not in
 /// the scene. A figure's place is its own, not looking at anyone, and a carried object's the
 /// one its carrier's walk gives, so no gaze asks another.
-fn target_at(set: &SetPlan, plan: &FloorPlan, target: &GazeTarget, t_s: f64) -> Option<Point> {
+pub fn gaze_target_at(
+    set: &SetPlan,
+    plan: &FloorPlan,
+    target: &GazeTarget,
+    t_s: f64,
+) -> Option<Point> {
     match target {
         GazeTarget::Point { at } => Some(*at),
         GazeTarget::Figure { id } => Some(figure_at(plan.figure(id)?, t_s)?.at),

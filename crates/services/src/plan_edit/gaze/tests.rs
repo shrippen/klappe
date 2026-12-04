@@ -106,3 +106,110 @@ fn a_turn_of_the_first_mark_turns_from_the_start() {
     let gaze: &Vec<Gaze> = &project.scenes[0].plans[0].figures[0].gaze;
     assert!(matches!(gaze[0].target, GazeTarget::Point { .. }));
 }
+
+/// Figure "b" at (5, 5) looks at `target` at 5 s.
+fn looking_at(project: &mut Project, target: GazeTarget) {
+    project.scenes[0].plans[0].figures.push(FigureTrack {
+        character: "b".into(),
+        gaze: vec![Gaze { at_s: 5.0, target }],
+        marks: vec![mark(0.0, 0.0, 5.0, 5.0)],
+    });
+}
+
+fn remove(project: &mut Project, source: klappe_stellprobe::Source) {
+    apply(
+        Path::new("."),
+        project,
+        0,
+        0,
+        0.0,
+        (Snapping::Off, Grid::default()),
+        &PlanEdit::Remove { source },
+    )
+    .unwrap();
+}
+
+fn gaze_of_b(project: &Project) -> Vec<Gaze> {
+    project.scenes[0].plans[0]
+        .figure("b")
+        .map(|t| t.gaze.clone())
+        .unwrap_or_default()
+}
+
+fn point_gaze(at_s: f64, x_m: f64, y_m: f64) -> Gaze {
+    Gaze {
+        at_s,
+        target: GazeTarget::Point {
+            at: Point::new(x_m, y_m),
+        },
+    }
+}
+
+/// A removed figure leaves a free point where it stood at the time of the gaze.
+#[test]
+fn removing_a_figure_frees_the_gaze_at_it() {
+    let mut project = walker();
+    looking_at(&mut project, GazeTarget::Figure { id: "a".into() });
+
+    remove(&mut project, klappe_stellprobe::Source::Figure("a".into()));
+
+    assert_eq!(gaze_of_b(&project), vec![point_gaze(5.0, 5.0, 0.0)]);
+}
+
+#[test]
+fn removing_a_camera_frees_the_gaze_at_it() {
+    let mut project = walker();
+    let edit = PlanEdit::AddCamera {
+        at: Point::new(1.0, 2.0),
+        facing_deg: 0.0,
+    };
+    apply(
+        Path::new("."),
+        &mut project,
+        0,
+        0,
+        0.0,
+        (Snapping::Off, Grid::default()),
+        &edit,
+    )
+    .unwrap();
+    let id = project.scenes[0].plans[0].cameras[0].id.clone();
+    looking_at(&mut project, GazeTarget::Camera { id: id.clone() });
+
+    remove(&mut project, klappe_stellprobe::Source::Camera(id));
+
+    assert_eq!(gaze_of_b(&project), vec![point_gaze(5.0, 1.0, 2.0)]);
+}
+
+#[test]
+fn removing_an_object_frees_the_gaze_at_it() {
+    let mut project = walker();
+    let edit = PlanEdit::AddObject {
+        kind: "table".into(),
+        at: Point::new(3.0, 4.0),
+    };
+    apply(
+        Path::new("."),
+        &mut project,
+        0,
+        0,
+        0.0,
+        (Snapping::Off, Grid::default()),
+        &edit,
+    )
+    .unwrap();
+    let object = project.locations[0].set.objects[0].clone();
+    looking_at(
+        &mut project,
+        GazeTarget::Object {
+            id: object.id.clone(),
+        },
+    );
+
+    remove(&mut project, klappe_stellprobe::Source::Object(object.id));
+
+    assert_eq!(
+        gaze_of_b(&project),
+        vec![point_gaze(5.0, object.at.x_m, object.at.y_m)]
+    );
+}

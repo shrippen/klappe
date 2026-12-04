@@ -1,8 +1,8 @@
 //! A figure's gaze (D-64) as the turn of a mark sets it: the grip and the tool turn a mark,
 //! and the figure then looks that way at the mark's time.
 
-use klappe_model::{FigureTrack, Gaze, GazeTarget, Point, SetPlan};
-use klappe_stellprobe::{figure_at, figure_placed};
+use klappe_model::{FigureTrack, FloorPlan, Gaze, GazeTarget, Point, SetPlan};
+use klappe_stellprobe::{figure_at, figure_placed, gaze_target_at};
 
 use super::Scope;
 use crate::error::ServiceError;
@@ -99,6 +99,33 @@ fn put(gazes: &mut Vec<Gaze>, gaze: Gaze) {
     gazes.retain(|g| (g.at_s - gaze.at_s).abs() > SAME_TIME_S);
     let before = gazes.partition_point(|g| g.at_s < gaze.at_s);
     gazes.insert(before, gaze);
+}
+
+/// Before the element `removed` leaves the plan (or the set): each gaze of a figure at it
+/// becomes a free point where it stood at that gaze's time; with no such place the gaze goes.
+pub(super) fn free_gazes(plan: &mut FloorPlan, set: &SetPlan, removed: &GazeTarget) {
+    let freed: Vec<Vec<Gaze>> = plan
+        .figures
+        .iter()
+        .map(|track| {
+            let freed = |g: &Gaze| {
+                if g.target != *removed {
+                    return Some(g.clone());
+                }
+
+                gaze_target_at(set, plan, removed, g.at_s).map(|at| Gaze {
+                    at_s: g.at_s,
+                    target: GazeTarget::Point { at },
+                })
+            };
+
+            track.gaze.iter().filter_map(freed).collect()
+        })
+        .collect();
+
+    for (track, gaze) in plan.figures.iter_mut().zip(freed) {
+        track.gaze = gaze;
+    }
 }
 
 #[cfg(test)]
