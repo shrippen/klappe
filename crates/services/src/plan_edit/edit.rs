@@ -378,7 +378,83 @@ pub enum Snapping {
     Off,
 }
 
+/// Which of `apply`'s areas works an edit out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Area {
+    /// Moving, turning, removing and grouping what is there.
+    Arrange,
+    /// Putting something new on the plan.
+    Create,
+    /// Changing a value of what is there.
+    Change,
+}
+
 impl PlanEdit {
+    /// The area that applies the edit; no wildcard, so a new variant must be placed here.
+    pub(super) fn area(&self) -> Area {
+        match self {
+            PlanEdit::Move { .. }
+            | PlanEdit::Shift { .. }
+            | PlanEdit::Spin { .. }
+            | PlanEdit::Turn { .. }
+            | PlanEdit::Remove { .. }
+            | PlanEdit::ShiftGroup { .. }
+            | PlanEdit::SpinGroup { .. }
+            | PlanEdit::RemoveGroup { .. }
+            | PlanEdit::Duplicate { .. }
+            | PlanEdit::Straighten { .. }
+            | PlanEdit::AddMarkBefore { .. }
+            | PlanEdit::ShiftWay { .. }
+            | PlanEdit::SetCurve { .. } => Area::Arrange,
+            PlanEdit::AddMark { .. }
+            | PlanEdit::AddCamera { .. }
+            | PlanEdit::AddCameraMark { .. }
+            | PlanEdit::AddObjectMark { .. }
+            | PlanEdit::SetCarrier { .. }
+            | PlanEdit::AddLight { .. }
+            | PlanEdit::SetLight { .. }
+            | PlanEdit::AddObject { .. }
+            | PlanEdit::AddShape { .. }
+            | PlanEdit::AddWall { .. }
+            | PlanEdit::AddRoom { .. }
+            | PlanEdit::AddOpening { .. }
+            | PlanEdit::AddNote { .. }
+            | PlanEdit::AddDrawing { .. }
+            | PlanEdit::AddImage { .. }
+            | PlanEdit::AddImages { .. } => Area::Create,
+            PlanEdit::Resize { .. }
+            | PlanEdit::SetObject { .. }
+            | PlanEdit::SetOpeningWidth { .. }
+            | PlanEdit::SetOpeningSwing { .. }
+            | PlanEdit::SetWallHeight { .. }
+            | PlanEdit::SetObjectHeight { .. }
+            | PlanEdit::SetObjectBase { .. }
+            | PlanEdit::SetOpeningSill { .. }
+            | PlanEdit::SetOpeningHead { .. }
+            | PlanEdit::SetDrawingStyle { .. }
+            | PlanEdit::EditNote { .. }
+            | PlanEdit::SetImageOpacity { .. }
+            | PlanEdit::ReplaceImage { .. }
+            | PlanEdit::SetBackground { .. }
+            | PlanEdit::Calibrate { .. }
+            | PlanEdit::MoveBackground { .. }
+            | PlanEdit::RemoveBackground
+            | PlanEdit::Follow { .. }
+            | PlanEdit::SetSensor { .. }
+            | PlanEdit::SetLens { .. }
+            | PlanEdit::SetAspect { .. }
+            | PlanEdit::SetCameraColor { .. }
+            | PlanEdit::SetPose { .. }
+            | PlanEdit::SetArrival { .. }
+            | PlanEdit::SetDeparture { .. }
+            | PlanEdit::SetHold { .. }
+            | PlanEdit::SetRig { .. }
+            | PlanEdit::SetMarkLens { .. }
+            | PlanEdit::SetPace { .. }
+            | PlanEdit::SetCameraAim { .. } => Area::Change,
+        }
+    }
+
     /// The layers the edit changes something on; a locked one refuses it. A group edit can
     /// reach several.
     pub(crate) fn layers(&self) -> Vec<Layer> {

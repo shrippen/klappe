@@ -51,6 +51,7 @@ pub use object::ObjectChange;
 use openings::edit_opening;
 use remove::remove;
 
+use edit::Area;
 pub use edit::{layer_of_source, PlanEdit, Snapping};
 pub(crate) use picking::{pick, pick_in, pick_lasso, point_grips};
 
@@ -128,10 +129,11 @@ pub(crate) fn apply(
         tracked: &tracked,
     };
 
-    let done = arrange(&mut scope, snap_to, edit)
-        .or_else(|| create(&mut scope, dir, edit))
-        .or_else(|| change(&mut scope, dir, edit))
-        .unwrap_or_else(|| unreachable!("every PlanEdit belongs to an area"));
+    let done = match edit.area() {
+        Area::Arrange => arrange(&mut scope, snap_to, edit),
+        Area::Create => create(&mut scope, dir, edit),
+        Area::Change => change(&mut scope, dir, edit),
+    };
 
     props::forget_removed(project, &location, removing.as_deref());
     bound::follow(project, at, time_s, &held);
@@ -139,12 +141,13 @@ pub(crate) fn apply(
     done
 }
 
-/// What `apply` returns when the edit is of another area; `None` passes it on.
-type Done = Option<Result<(), ServiceError>>;
-
 /// Area: moving, turning, removing and grouping what is there.
-fn arrange(scope: &mut Scope<'_>, snap_to: (Snapping, Grid), edit: &PlanEdit) -> Done {
-    let done = match edit {
+fn arrange(
+    scope: &mut Scope<'_>,
+    snap_to: (Snapping, Grid),
+    edit: &PlanEdit,
+) -> Result<(), ServiceError> {
+    match edit {
         PlanEdit::Move { .. }
         | PlanEdit::Shift { .. }
         | PlanEdit::Spin { .. }
@@ -166,15 +169,14 @@ fn arrange(scope: &mut Scope<'_>, snap_to: (Snapping, Grid), edit: &PlanEdit) ->
         PlanEdit::AddMarkBefore { .. } | PlanEdit::ShiftWay { .. } | PlanEdit::SetCurve { .. } => {
             edit_way(scope, edit, snap_to)
         }
-        _ => return None,
-    };
-
-    Some(done)
+        // Routed by `PlanEdit::area`: no other edit comes here.
+        _ => Ok(()),
+    }
 }
 
 /// Area: putting something new on the plan.
-fn create(scope: &mut Scope<'_>, dir: &Path, edit: &PlanEdit) -> Done {
-    let done = match edit {
+fn create(scope: &mut Scope<'_>, dir: &Path, edit: &PlanEdit) -> Result<(), ServiceError> {
+    match edit {
         PlanEdit::AddMark { character, at } => add_mark(scope, character, *at),
         PlanEdit::AddCamera { at, facing_deg } => add_camera(scope, *at, *facing_deg),
         PlanEdit::AddCameraMark { camera, at } => add_camera_mark(scope, camera, *at),
@@ -186,15 +188,14 @@ fn create(scope: &mut Scope<'_>, dir: &Path, edit: &PlanEdit) -> Done {
         PlanEdit::AddNote { at, text } => add_note(scope, *at, text),
         PlanEdit::AddDrawing { .. } => add_drawing(scope, edit),
         PlanEdit::AddImage { .. } | PlanEdit::AddImages { .. } => edit_image(scope, dir, edit),
-        _ => return None,
-    };
-
-    Some(done)
+        // Routed by `PlanEdit::area`: no other edit comes here.
+        _ => Ok(()),
+    }
 }
 
 /// Area: changing a value of what is there.
-fn change(scope: &mut Scope<'_>, dir: &Path, edit: &PlanEdit) -> Done {
-    let done = match edit {
+fn change(scope: &mut Scope<'_>, dir: &Path, edit: &PlanEdit) -> Result<(), ServiceError> {
+    match edit {
         PlanEdit::Resize { .. } | PlanEdit::SetObject { .. } => object::edit(scope, edit),
         PlanEdit::SetOpeningWidth { .. } | PlanEdit::SetOpeningSwing { .. } => {
             edit_opening(scope, edit)
@@ -226,10 +227,9 @@ fn change(scope: &mut Scope<'_>, dir: &Path, edit: &PlanEdit) -> Done {
         | PlanEdit::SetMarkLens { .. }
         | PlanEdit::SetPace { .. }
         | PlanEdit::SetCameraAim { .. } => edit_field(scope, edit),
-        _ => return None,
-    };
-
-    Some(done)
+        // Routed by `PlanEdit::area`: no other edit comes here.
+        _ => Ok(()),
+    }
 }
 
 /// The mark a figure or camera stands at, or is leaving, at `time_s`: the last one that has
