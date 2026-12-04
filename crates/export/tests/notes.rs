@@ -196,3 +196,25 @@ fn a_turned_note_turns_its_text_in_pdf() {
 
     assert!(text.contains(" 0 -1 1 0 "), "no text matrix");
 }
+
+/// XML 1.0 forbids control characters other than tab, line feed and carriage return; a
+/// note with one must not make the SVG unreadable for an XML parser.
+#[test]
+fn a_control_character_in_a_note_stays_out_of_the_svg() {
+    let mut room = turned_room(0.0);
+    room.notes[0].text = "Vorhang\u{1} schließen".into();
+    let list = render(
+        &Project::new("Test"),
+        &room,
+        &FloorPlan::new("a", "Plan A"),
+        0.0,
+        &|_| None,
+    );
+    let out = svg(&list, &page(), Theme::Light).unwrap();
+
+    let forbidden = out
+        .chars()
+        .find(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r'));
+    assert_eq!(forbidden, None, "control character in the SVG");
+    assert!(out.contains(">Vorhang schließen<"));
+}
