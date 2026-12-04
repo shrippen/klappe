@@ -44,7 +44,7 @@ fn a_rename_gives_the_folder_the_title_as_its_name() {
     let dir = project(&parent, "film.klappe");
     let script = Session::open(&dir).unwrap().script_text().to_owned();
 
-    let renamed = rename_project(&dir, "  Neuer Titel ").unwrap();
+    let renamed = rename_project(&dir, "  Neuer Titel ").unwrap().dir;
 
     assert_eq!(renamed, parent.join("Neuer-Titel.klappe"));
     assert!(!dir.exists());
@@ -59,7 +59,7 @@ fn a_taken_name_gets_a_number() {
     let dir = project(&parent, "film.klappe");
     project(&parent, "Neu.klappe");
 
-    let renamed = rename_project(&dir, "Neu").unwrap();
+    let renamed = rename_project(&dir, "Neu").unwrap().dir;
 
     assert_eq!(renamed, parent.join("Neu (2).klappe"));
     assert!(parent.join("Neu.klappe").is_dir());
@@ -71,7 +71,7 @@ fn a_numbered_folder_stays_for_the_same_name() {
     let dir = project(&parent, "Neu (3).klappe");
     project(&parent, "Neu.klappe");
 
-    let renamed = rename_project(&dir, "Neu").unwrap();
+    let renamed = rename_project(&dir, "Neu").unwrap().dir;
 
     assert_eq!(renamed, dir);
     assert_eq!(Session::open(&dir).unwrap().project().title, "Neu");
@@ -83,7 +83,7 @@ fn characters_a_file_name_cannot_hold_are_replaced() {
     let parent = scratch("rename-chars");
     let dir = project(&parent, "film.klappe");
 
-    let renamed = rename_project(&dir, "Wartburg · Teil 1/2").unwrap();
+    let renamed = rename_project(&dir, "Wartburg · Teil 1/2").unwrap().dir;
 
     assert_eq!(renamed, parent.join("Wartburg---Teil-1-2.klappe"));
     assert_eq!(
@@ -97,10 +97,49 @@ fn the_same_name_changes_only_the_title() {
     let parent = scratch("rename-same");
     let dir = project(&parent, "Neu.klappe");
 
-    let renamed = rename_project(&dir, "Neu").unwrap();
+    let renamed = rename_project(&dir, "Neu").unwrap().dir;
 
     assert_eq!(renamed, dir);
     assert_eq!(Session::open(&dir).unwrap().project().title, "Neu");
+}
+
+/// A project that does not load is refused before anything changes: the folder keeps its name.
+#[test]
+fn an_unreadable_project_keeps_its_folder_name() {
+    let parent = scratch("rename-unreadable");
+    let dir = project(&parent, "film.klappe");
+    std::fs::write(dir.join("szenen.toml"), "<<<<<<< HEAD\nkaputt\n").unwrap();
+
+    let refused = rename_project(&dir, "Anders");
+
+    assert!(refused.is_err());
+    assert!(dir.is_dir(), "the folder was renamed");
+    assert!(!parent.join("Anders.klappe").exists());
+}
+
+/// The folder is renamed and its title cannot be saved: the new folder is told in every case.
+#[cfg(unix)]
+#[test]
+fn an_unsaved_title_still_tells_the_new_folder() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let parent = scratch("rename-unsaved");
+    let offline = project(&parent, "a.klappe");
+    let open = parent.join("b.klappe");
+    let mut session = Session::create(&open, "B", klappe_services::Language::German).unwrap();
+    let lock =
+        |dir: &Path, mode| std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode));
+    lock(&offline, 0o555).unwrap();
+    lock(&open, 0o555).unwrap();
+
+    let renamed = rename_project(&offline, "Aa").unwrap();
+    let kept = session.rename_folder("Bb");
+    lock(&parent.join("Aa.klappe"), 0o755).unwrap();
+    lock(&parent.join("Bb.klappe"), 0o755).unwrap();
+    assert_eq!(renamed.dir, parent.join("Aa.klappe"));
+    assert!(renamed.unsaved.is_some());
+    assert!(kept.is_err());
+    assert_eq!(session.dir(), parent.join("Bb.klappe"));
 }
 
 #[test]

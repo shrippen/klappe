@@ -9,8 +9,9 @@ use crate::error::ServiceError;
 impl Session {
     /// Gives the open project the title `title` and its folder the name `<title>.klappe`
     /// (see `rename_project`). The project is saved first; a file changed outside and here
-    /// is `Conflict` and nothing happens. The session goes on in the renamed folder. Refused:
-    /// an empty title.
+    /// is `Conflict` and nothing happens. The session goes on in the renamed folder, also when
+    /// the title cannot be saved in it afterwards (the error says so; `dir` has changed).
+    /// Refused: an empty title.
     pub fn rename_folder(&mut self, title: &str) -> Result<Saved, ServiceError> {
         let title = check_title(title)?;
         if self.save(OnOutside::Ask)? == Saved::Conflict {

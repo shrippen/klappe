@@ -16,19 +16,34 @@ use crate::ServiceError;
 const ARCHIVE_EXT: &str = "zip";
 const PROJECT_EXT: &str = "klappe";
 
+/// What `rename_project` did.
+#[derive(Debug)]
+pub struct Renamed {
+    /// The project's folder now, `dir` when its name stays.
+    pub dir: PathBuf,
+    /// Why the title could not be saved in `dir`, after the folder had been renamed.
+    pub unsaved: Option<ServiceError>,
+}
+
 /// Gives the project in `dir` the title `title` and its folder the name `<title>.klappe`
 /// beside it (`<title> (2).klappe` if that is taken; the title cleaned like a file name,
-/// `file_stem`). Returns the folder, which is `dir` when the name stays.
-pub fn rename_project(dir: &Path, title: &str) -> Result<PathBuf, ServiceError> {
+/// `file_stem`). A project that does not load, or a folder that cannot be renamed, is an error
+/// and nothing has changed. Once the folder is renamed, `Renamed::dir` is the new one in every
+/// case, also when the title cannot be saved in it (`unsaved`).
+pub fn rename_project(dir: &Path, title: &str) -> Result<Renamed, ServiceError> {
     let title = check_title(title)?;
 
-    // The folder first: a rename that fails leaves the title as it was.
+    let mut loaded = crate::load::load_project(dir)?;
     let renamed = name_folder(dir, title)?;
-    let mut loaded = crate::load::load_project(&renamed)?;
     loaded.project.title = title.to_owned();
-    klappe_store::save(&renamed, &loaded.project, None)?;
+    let unsaved = klappe_store::save(&renamed, &loaded.project, None)
+        .err()
+        .map(ServiceError::from);
 
-    Ok(renamed)
+    Ok(Renamed {
+        dir: renamed,
+        unsaved,
+    })
 }
 
 /// Moves the folder `dir` below `parent` under its own name (`<name> (2).klappe` if that is

@@ -34,15 +34,19 @@ impl qobject::Controller {
     pub(super) fn rename_recent(mut self: Pin<&mut Self>, path: &QString, title: &QString) -> bool {
         let renamed =
             klappe_services::rename_project(Path::new(&path.to_string()), &title.to_string());
-        let new = renamed.as_ref().ok().cloned();
-        if !self.as_mut().finish_folder(renamed.map(drop)) {
-            return false;
+        let (dir, error) = match renamed {
+            Ok(r) => (Some(r.dir), r.unsaved),
+            Err(e) => (None, Some(e)),
+        };
+
+        // The folder has a new name, whatever became of the title: the tile follows it, and
+        // reads the card again.
+        if let Some(dir) = dir {
+            self.as_mut()
+                .replace_recent(&path.to_string(), &dir.to_string_lossy());
         }
 
-        // The folder has a new name; the card is read again, so the tile shows the new title.
-        let new = new.unwrap_or_default();
-        self.replace_recent(&path.to_string(), &new.to_string_lossy());
-        true
+        self.finish_folder(error.map_or(Ok(()), Err))
     }
 
     pub(super) fn rename_folder(self: Pin<&mut Self>, title: &QString) -> bool {
@@ -78,13 +82,14 @@ impl qobject::Controller {
             self.outside_asked();
             return false;
         }
-        if !self.as_mut().finish_folder(result.map(drop)) {
-            return false;
-        }
 
-        self.as_mut().replace_recent(&old, &new);
+        // The folder may have moved although the save after it failed: follow it anyway.
+        if old != new {
+            self.as_mut().replace_recent(&old, &new);
+        }
+        let done = self.as_mut().finish_folder(result.map(drop));
         self.refresh();
-        true
+        done
     }
 
     /// `new` in the list of recent projects where `old` stood.

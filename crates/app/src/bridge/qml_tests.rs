@@ -14,6 +14,10 @@ const IMAGE_PROJECT: &str = "bild-projekt";
 /// The project `script_untouched.qml` opens: its screenplay has CRLF line ends and a no-break
 /// space, which the editor's text area does not give back as it got them.
 const CRLF_PROJECT: &str = "crlf-projekt";
+const LOCKED_DIR: &str = "gesperrt";
+const LOCKED_PROJECTS: [&str; 2] = ["liste.klappe", "offen.klappe"];
+const READ_ONLY_DIR: u32 = 0o555;
+const WRITABLE_DIR: u32 = 0o755;
 const CRLF_SCRIPT: &str = "INT. HALLE - TAG\r\n\r\nSie\u{a0}kommt an.\r\n";
 /// The project `script_hervor.qml` opens: a screenplay with emphasis, and lines the writer
 /// would write another way.
@@ -118,6 +122,31 @@ fn write_crlf_project(base: &Path) {
 
     assert!(session.is_ok());
     std::fs::write(dir.join("drehbuch.fountain"), CRLF_SCRIPT).unwrap();
+}
+
+/// Two projects whose folders cannot be written, for `project_folder_unsaved.qml`: a rename
+/// moves the folder, then the title cannot be saved.
+fn write_locked_projects(base: &Path) {
+    for name in LOCKED_PROJECTS {
+        let dir = base.join(LOCKED_DIR).join(name);
+        let session =
+            klappe_services::Session::create(&dir, "Gesperrt", klappe_services::Language::German);
+
+        assert!(session.is_ok());
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(READ_ONLY_DIR)).unwrap();
+    }
+}
+
+/// The folders of `write_locked_projects` (renamed by now) can be written again, or they could
+/// not be removed.
+fn unlock_projects(base: &Path) {
+    let Ok(entries) = std::fs::read_dir(base.join(LOCKED_DIR)) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let mode = std::fs::Permissions::from_mode(WRITABLE_DIR);
+        let _ = std::fs::set_permissions(entry.path(), mode);
+    }
 }
 
 /// A project with the screenplay of `HERVOR_SCRIPT`, for `script_hervor.qml`.
@@ -278,6 +307,7 @@ fn controller_scenarios_hold() {
     copy_example(&base);
     write_crlf_project(&base);
     write_hervor_project(&base);
+    write_locked_projects(&base);
 
     // `main_creates.qml` makes the whole window: its recent list, previews and settings go to the
     // test folder, never to the user's.
@@ -307,6 +337,7 @@ fn controller_scenarios_hold() {
         check_hervor_file(&base);
         check_runtime_socket(&base);
     }
+    unlock_projects(&base);
     let _ = std::fs::remove_dir_all(&base);
     // Every scenario writes below `base`; other tests of this process (`overview/tests.rs`) may still
     // keep folders here and remove their own, so only an empty folder goes.
