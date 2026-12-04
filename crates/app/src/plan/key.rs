@@ -362,10 +362,9 @@ mod tests {
         (source, ElementKind::ObjectMark, "o", Some(3))
     }
 
-    /// Every kind of element reads back from the key it is written as.
-    #[test]
-    fn every_key_reads_back() {
-        let sources = [
+    /// A source of every kind but the image and its grip, with what its key reads back as.
+    fn readable_sources() -> Vec<(Source, ElementKind, &'static str, Option<usize>)> {
+        vec![
             (Source::Object("o".into()), ElementKind::Object, "o", None),
             (object_grip(), ElementKind::ObjectGrip, "o", None),
             (Source::Light("l".into()), ElementKind::Light, "l", None),
@@ -426,8 +425,14 @@ mod tests {
                 "d",
                 Some(1),
             ),
-        ];
-        // Image and its grip read back in their own test (this table is at its length limit).
+        ]
+    }
+
+    /// Every kind of element reads back from the key it is written as.
+    #[test]
+    fn every_key_reads_back() {
+        let sources = readable_sources();
+        // Image and its grip read back in their own test.
         assert_eq!(sources.len() + 2, ElementKind::ALL.len());
 
         for (source, kind, id, index) in sources {
