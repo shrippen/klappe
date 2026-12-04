@@ -695,8 +695,8 @@ künftig in `crates/datenblatt`.
   Löschen; das Ergebnis hängt nicht von Reihenfolge oder Wiederholung ab. Darum gibt es zwischen
   Geräten keine Konflikte, weder in Git noch in einer Cloud-Ablage. Vor dem Schreiben liest ein
   Gerät seine eigene Datei neu und führt sie mit seinem Stand zusammen (zwei Prozesse derselben
-  Installation); eine Datei mit Git-Konfliktmarken (eigene Datei auf zwei Zweigen) wird gemeldet
-  und nicht gelesen.
+  Installation); eine Datei mit Git-Konfliktmarken (eigene Datei auf zwei Zweigen) wird gemeldet,
+  nicht gelesen und nicht überschrieben, bis der Konflikt gelöst ist.
 - Inhalt von `unterwegs/vfx/<gerät>.yaml`: `schema` (Schema des Datenblatts) und `projects`, die
   Datenblätter, die zu diesem Klappe-Projekt gehören (mehrere, wenn auf dem Gerät zusammengelegt),
   mit Feldvorlage, Objektiven, Filtern, Drehtagen, Takes, Antworten je Einstellung und Splats,
