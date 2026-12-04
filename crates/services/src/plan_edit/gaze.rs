@@ -103,13 +103,13 @@ fn way_after(track: &mut FigureTrack, index: usize) {
 
 /// Moves the gazes that lie after the arrival of a mark (`arrival_s`, as it was) by `by_s`: the
 /// marks after it moved, and the gazes of its pause and of the marks behind go with them.
-pub(super) fn shift_after(gazes: &mut Vec<Gaze>, arrival_s: f64, by_s: f64) {
+pub(super) fn shift_after(gazes: &mut [Gaze], arrival_s: f64, by_s: f64) {
     shift(gazes, arrival_s + SAME_TIME_S..f64::INFINITY, by_s);
 }
 
 /// Moves the gazes at and after the arrival of a mark (`arrival_s`, as it was) by `by_s`: the
 /// mark itself moved with the ones behind it.
-pub(super) fn shift_from(gazes: &mut Vec<Gaze>, arrival_s: f64, by_s: f64) {
+pub(super) fn shift_from(gazes: &mut [Gaze], arrival_s: f64, by_s: f64) {
     shift(gazes, arrival_s - SAME_TIME_S..f64::INFINITY, by_s);
 }
 
@@ -126,7 +126,7 @@ pub(crate) fn shift_between(
 }
 
 /// Moves the gazes within `range` (seconds) by `by_s`, and keeps the list in order of time.
-fn shift(gazes: &mut Vec<Gaze>, range: std::ops::Range<f64>, by_s: f64) {
+fn shift(gazes: &mut [Gaze], range: std::ops::Range<f64>, by_s: f64) {
     for gaze in gazes.iter_mut().filter(|g| range.contains(&g.at_s)) {
         gaze.at_s += by_s;
     }
