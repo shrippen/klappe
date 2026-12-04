@@ -29,7 +29,8 @@ pub(super) fn mark_facing(scope: &Scope<'_>, character: &str, index: usize) -> O
 }
 
 /// Makes the figure look `facing_deg` at its mark `index`: a gaze on a free point `AHEAD_M` in
-/// front of the mark, at the time the mark owns (`own_time_s`), in place of the one there. A
+/// front of the mark, at the mark's own time (the figure turns in the last half second before
+/// it arrives), in place of the one there. A
 /// figure without a gaze first gets `Way` from its first mark (`way_before`), so the turn neither
 /// reaches before the mark. Where the turn would hold on the way to the next mark, `Way`
 /// follows it (`way_after`).
@@ -47,7 +48,7 @@ pub(super) fn turn_mark(
         .ok_or(ServiceError::Gone)?;
     let mark = track.marks.get(index).ok_or(ServiceError::Gone)?;
     let turned = Gaze {
-        at_s: own_time_s(track, index),
+        at_s: mark.at_s,
         target: GazeTarget::Point {
             at: ahead(mark.at, facing_deg),
         },
@@ -69,16 +70,6 @@ fn ahead(at: Point, facing_deg: f64) -> Point {
     Point::new(at.x_m + AHEAD_M * cos, at.y_m + AHEAD_M * sin)
 }
 
-/// The time a mark's gaze has: when the figure leaves the mark before it (it then turns to
-/// this mark on the way), for the first mark its own time.
-fn own_time_s(track: &FigureTrack, index: usize) -> f64 {
-    let Some(before) = index.checked_sub(1).and_then(|i| track.marks.get(i)) else {
-        return track.marks[index].at_s;
-    };
-
-    (before.at_s + before.hold_s).min(track.marks[index].at_s)
-}
-
 fn way(at_s: f64) -> Gaze {
     Gaze {
         at_s,
@@ -93,8 +84,7 @@ fn way_after(track: &mut FigureTrack, index: usize) {
     let (Some(mark), Some(next)) = (track.marks.get(index), track.marks.get(index + 1)) else {
         return;
     };
-    let turned_s = own_time_s(track, index);
-    let other = |g: &Gaze| g.at_s > turned_s + SAME_TIME_S && g.at_s <= next.at_s;
+    let other = |g: &Gaze| g.at_s > mark.at_s + SAME_TIME_S && g.at_s <= next.at_s;
 
     if track.gaze.iter().any(other) {
         return;
@@ -107,7 +97,8 @@ fn way_after(track: &mut FigureTrack, index: usize) {
 
 /// A figure with gazes that gets a new last mark: unless a gaze lies after the time it
 /// leaves the mark before, it looks where it goes from then on (`Way`), instead of holding the
-/// old gaze while it walks.
+/// old gaze while it walks. A gaze at that time (the turn of that mark) is not replaced: `Way`
+/// then comes once it was shown (`SHOWN_S`), at the latest at the arrival.
 pub(super) fn walk_on(track: &mut FigureTrack) {
     let Some(index) = track.marks.len().checked_sub(1).filter(|i| *i > 0) else {
         return;
@@ -119,9 +110,14 @@ pub(super) fn walk_on(track: &mut FigureTrack) {
         return;
     }
 
-    let own_s = own_time_s(track, index);
+    let at_leave = |g: &Gaze| (g.at_s - leaves_s).abs() <= SAME_TIME_S;
+    let way_s = match track.gaze.iter().any(at_leave) {
+        true => (before.at_s + SHOWN_S).max(leaves_s),
+        false => leaves_s,
+    };
+    let way_s = way_s.min(track.marks[index].at_s);
 
-    put(&mut track.gaze, way(own_s));
+    put(&mut track.gaze, way(way_s));
 }
 
 /// Puts `gaze` in its place by time, replacing one within `SAME_TIME_S`.

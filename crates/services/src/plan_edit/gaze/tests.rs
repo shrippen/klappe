@@ -107,8 +107,9 @@ fn a_turn_of_a_late_mark_leaves_the_figure_before_it() {
     is(facing(&project, 0.0), 0.0);
 }
 
-/// A turn of a middle mark on a way with a bend: the figure looks at the turned point on the
-/// way to the mark and walks on looking where it goes (D-64), not at a fixed point.
+/// A turn of a middle mark on a way with a bend: the figure walks as before until it arrives
+/// at the mark, shows the turn there and walks on looking where it goes (D-64), not at a fixed
+/// point.
 #[test]
 fn a_turn_looks_where_the_figure_goes_after_it() {
     let mut project = walker();
@@ -117,18 +118,19 @@ fn a_turn_looks_where_the_figure_goes_after_it() {
     project.scenes[0].plans[0].figures[0].marks =
         vec![mark(0.0, 0.0, 0.0, 0.0), mark(20.0, 0.0, 10.0, 10.0), last];
     let walked = |project: &Project, t_s: f64| {
-        figure_at(&project.scenes[0].plans[0].figures[0], t_s).unwrap()
+        figure_at(&project.scenes[0].plans[0].figures[0], t_s)
+            .unwrap()
+            .facing_deg
     };
-    let (plain_late, body) = (walked(&project, 25.0).facing_deg, walked(&project, 5.0).at);
+    let times = [5.0, 25.0, 29.0];
+    let plain: Vec<f64> = times.iter().map(|t| walked(&project, *t)).collect();
 
     turn(&mut project, 1, 90.0);
 
-    is(facing(&project, 25.0), plain_late);
-    is(facing(&project, 29.0), walked(&project, 29.0).facing_deg);
-    is(
-        facing(&project, 5.0),
-        body.bearing_deg(Point::new(10.0, 12.0)),
-    );
+    for (t, want) in times.iter().zip(&plain) {
+        is(facing(&project, *t), *want);
+    }
+    is(facing(&project, 20.0), 90.0);
 }
 
 fn spin(project: &mut Project, index: usize, by_deg: f64) {
@@ -244,6 +246,42 @@ fn a_turn_with_gazes_walks_on_afterwards() {
 
     is(facing(&project, 10.0), 270.0);
     is(facing(&project, 15.0), 90.0);
+}
+
+/// A turn of a mark shows at that mark's own time, not before: the figure walks as it did until
+/// the last half second before it arrives.
+#[test]
+fn a_turn_shows_at_the_mark_itself() {
+    let mut project = walker();
+
+    turn(&mut project, 1, 90.0);
+
+    is(facing(&project, 0.0), 0.0);
+    is(facing(&project, 5.0), 0.0);
+    is(facing(&project, 10.0), 90.0);
+}
+
+/// Neighbouring marks without a pause turn independently.
+#[test]
+fn neighbouring_marks_turn_apart() {
+    let mut project = walker();
+
+    turn(&mut project, 1, 90.0);
+    turn(&mut project, 2, 270.0);
+
+    is(facing(&project, 10.0), 90.0);
+    is(facing(&project, 20.0), 270.0);
+}
+
+/// A mark added after a turned last mark leaves that turn in place until it was shown.
+#[test]
+fn a_new_mark_leaves_the_turn_of_the_last_one() {
+    let mut project = walker();
+
+    turn(&mut project, 2, 270.0);
+    add_mark(&mut project, 10.0, 30.0);
+
+    is(facing(&project, 20.0), 270.0);
 }
 
 /// A turn of mark 0 turns the figure from its start.
