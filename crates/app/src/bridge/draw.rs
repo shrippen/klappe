@@ -319,8 +319,8 @@ impl qobject::Controller {
         };
         let (from, toward) = (s.snap(Point::new(from_x, from_y)), s.snap(Point::new(x, y)));
         let typed = match self.rust().tools.tool {
-            Tool::Room => tools::room_of_size(from, toward, text),
-            _ => tools::wall_of_length(from, toward, text),
+            Tool::Room => klappe_services::room_of_size(from, toward, text),
+            _ => klappe_services::wall_of_length(from, toward, text),
         };
         if !self.as_mut().commit_typed(typed) {
             return false;
