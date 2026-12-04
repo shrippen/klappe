@@ -43,7 +43,7 @@ fn gazes_in_order_load() {
 fn gazes_out_of_order_do_not_load() {
     let dir = with_gaze("gaze-order", vec![point(2.0, 1.0), point(0.0, 3.0)]);
 
-    let err = load(&dir).err().expect("refused");
+    let err = load(&dir).expect_err("refused");
 
     assert!(err.to_string().contains("gaze"), "{err}");
 }
@@ -52,7 +52,7 @@ fn gazes_out_of_order_do_not_load() {
 fn a_gaze_beyond_the_bounds_does_not_load() {
     let dir = with_gaze("gaze-far", vec![point(0.0, 1e307)]);
 
-    let err = load(&dir).err().expect("refused");
+    let err = load(&dir).expect_err("refused");
 
     assert!(err.to_string().contains("gaze"), "{err}");
 }
