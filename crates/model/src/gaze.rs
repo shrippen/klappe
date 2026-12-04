@@ -32,7 +32,7 @@ pub enum GazeTarget {
 
 impl Gaze {
     /// The gaze with a free point put through `f`; an element target stays.
-    pub fn map_points(&self, f: impl Fn(Point) -> Point) -> Gaze {
+    fn map_points(&self, f: impl Fn(Point) -> Point) -> Gaze {
         let target = match &self.target {
             GazeTarget::Point { at } => GazeTarget::Point { at: f(*at) },
             other => other.clone(),
