@@ -38,10 +38,10 @@ TestCase {
     TestTexts { id: de; language: "de" }
 
     readonly property var plain: ({ path: "/home/a/Filme/Wartburg.klappe", short: "~/Filme/Wartburg.klappe",
-                                    url: "file:///home/a/Filme/Wartburg.klappe", draft: false })
+                                    url: "file:///home/a/Filme/Wartburg.klappe", draft: false, matches: true })
     readonly property var draft: ({ path: "/home/a/.local/share/klappe/entwuerfe/unbenannt-1.klappe",
                                     short: "~/.local/share/klappe/entwuerfe/unbenannt-1.klappe",
-                                    url: "file:///home/a/.local/share/klappe/entwuerfe/unbenannt-1.klappe", draft: true })
+                                    url: "file:///home/a/.local/share/klappe/entwuerfe/unbenannt-1.klappe", draft: true, matches: false })
 
     Component {
         id: formComponent
@@ -87,6 +87,19 @@ TestCase {
 
         button.clicked()
         compare(fake.calls, [["renameFolder", "Wartburg 2"]])
+    }
+
+    // A project called "Wartburg" in unbenannt-1.klappe has its title already: the folder
+    // follows it all the same.
+    function test_a_folder_that_does_not_fit_the_title_can_follow_it() {
+        const form = make({ folder: tc.draft })
+        const button = findChild(form, "projectRename")
+
+        verify(button.enabled)
+        findChild(form, "projectTitle").accepted()
+        compare(fake.calls, [["renameFolder", "Wartburg"]])
+        findChild(form, "projectTitle").text = " "
+        verify(!button.enabled)
     }
 
     function test_enter_renames() {

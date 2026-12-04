@@ -40,7 +40,7 @@ Item {
                                        scene_numbering: "locked", first_scene: 1 })
 
     // The folder shown while no project is open.
-    readonly property var noFolder: ({ path: "", short: "", url: "", draft: false })
+    readonly property var noFolder: ({ path: "", short: "", url: "", draft: false, matches: true })
 
     readonly property var project: ProjectData.of(controller.projectJson)
 

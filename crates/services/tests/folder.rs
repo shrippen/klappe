@@ -4,7 +4,9 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_services::{move_project, rename_project, OnOutside, Saved, ServiceError, Session};
+use klappe_services::{
+    folder_named, move_project, rename_project, OnOutside, Saved, ServiceError, Session,
+};
 
 fn example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe")
@@ -570,4 +572,16 @@ fn a_save_in_a_folder_that_is_gone_makes_nothing() {
         );
         assert!(!dir.exists(), "{on:?}: a stump was made");
     }
+}
+
+#[test]
+fn a_folder_is_named_when_the_rule_would_keep_it() {
+    let dir = Path::new("/p/Wartburg-Film (2).klappe");
+
+    assert!(folder_named(dir, " Wartburg Film "));
+    assert!(!folder_named(dir, "Wartburg"));
+    assert!(!folder_named(
+        Path::new("/p/unbenannt-1.klappe"),
+        "Wartburg"
+    ));
 }

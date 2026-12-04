@@ -37,7 +37,7 @@ TestCase {
                 { id: "leer", name: "Keller", width: 6, depth: 6, height: 2.6, scenes: 0, places: [] }
             ],
             folder: { path: "/home/a/Filme/Wartburg.klappe", short: "~/Filme/Wartburg.klappe",
-                      url: "file:///home/a/Filme/Wartburg.klappe", draft: false },
+                      url: "file:///home/a/Filme/Wartburg.klappe", draft: false, matches: true },
             numbering: "scene",
             numberings: ["scene", "camera", "group"],
             papers: [{ id: "a4", label: "A4" }],

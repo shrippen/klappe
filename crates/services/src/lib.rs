@@ -61,7 +61,9 @@ pub use example::{copy_example, ensure_example};
 pub use export_format::ExportFormat;
 pub use field::Field;
 pub use figures::{name_from_capitals, FigureChoice, PendingFigure};
-pub use folder::{archive_project, move_project, rename_project, trash_project, Renamed};
+pub use folder::{
+    archive_project, folder_named, move_project, rename_project, trash_project, Renamed,
+};
 pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
 pub use measure::measure_angle_deg;

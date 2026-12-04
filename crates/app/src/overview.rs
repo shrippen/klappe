@@ -18,13 +18,14 @@ use crate::{fileurl, folders, recent};
 /// `answerQuestion(kind, key, index)` with the position in `answers`. `vfx` is the checklist
 /// of the project, `[{ id, name }]`, each name as it reads in `language` (LH-125). Each
 /// location lists its `places: [{ id, name }]` (D-57). `folder` is the project's folder:
-/// `{ path, short, url, draft }`, `short` with the home folder as `~`, `draft` whether it lies
-/// in the program's own drafts folder (D-67).
+/// `{ path, short, url, draft, matches }`, `short` with the home folder as `~`, `draft` whether
+/// it lies in the program's own drafts folder, `matches` whether its name fits the title
+/// (D-67).
 pub fn project_json(session: &Session, language: Language) -> String {
     let mut value = serde_json::to_value(session.overview()).unwrap_or_default();
     value["questions"] = question_rows(session, language);
     value["vfx"] = vfx_rows(session, language);
-    value["folder"] = folder_row(session.dir());
+    value["folder"] = folder_row(session.dir(), &session.project().title);
 
     // Without a chosen language the layout uses the window's: the form shows that one and
     // saves it only when something changes.
@@ -35,7 +36,7 @@ pub fn project_json(session: &Session, language: Language) -> String {
     value.to_string()
 }
 
-fn folder_row(dir: &Path) -> Value {
+fn folder_row(dir: &Path, title: &str) -> Value {
     let path = dir.to_string_lossy();
     let draft = folders::data_dir().is_some_and(|data| folders::is_draft(dir, &data));
 
@@ -44,6 +45,7 @@ fn folder_row(dir: &Path) -> Value {
         "short": recent::short_path(&path),
         "url": fileurl::from_path(dir),
         "draft": draft,
+        "matches": klappe_services::folder_named(dir, title),
     })
 }
 

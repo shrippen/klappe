@@ -22,8 +22,8 @@ ColumnLayout {
     required property var controller
     /// The title as the project has it.
     property string title: ""
-    /// `Overview.folder`: `{ path, short, url, draft }`; empty without a project.
-    property var folder: ({ path: "", short: "", url: "", draft: false })
+    /// `Overview.folder`: `{ path, short, url, draft, matches }`; empty without a project.
+    property var folder: ({ path: "", short: "", url: "", draft: false, matches: true })
 
     /// Why the last rename or move was refused; empty after one that went through.
     property string refused: ""
@@ -59,7 +59,11 @@ ColumnLayout {
     }
 
     // What was typed and not applied is dropped when the form shows again.
-    onVisibleChanged: if (visible) titleField.text = form.title
+    onVisibleChanged: {
+        if (visible) {
+            titleField.text = form.title
+        }
+    }
     onTitleChanged: titleField.text = form.title
 
     spacing: Kirigami.Units.smallSpacing
@@ -85,7 +89,8 @@ ColumnLayout {
             id: renameButton
             objectName: "projectRename"
             text: form.texts.t("project.rename")
-            enabled: titleField.text.trim() !== "" && titleField.text.trim() !== form.title
+            // Also for the title it has, when the folder's name does not fit it yet.
+            enabled: titleField.text.trim() !== "" && (titleField.text.trim() !== form.title || !form.folder.matches)
             onClicked: form.rename()
         }
     }

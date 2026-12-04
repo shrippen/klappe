@@ -94,6 +94,11 @@ fn has_name(dir: &Path, stem: &str) -> bool {
         || number.is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// Whether the folder `dir` is named as `rename_project` would name it after `title`.
+pub fn folder_named(dir: &Path, title: &str) -> bool {
+    has_name(dir, &file_stem(title.trim()))
+}
+
 /// Renames the folder `dir` after `title` (checked); `dir` itself when it has that name.
 pub(crate) fn name_folder(dir: &Path, title: &str) -> Result<PathBuf, ServiceError> {
     let stem = file_stem(title);
