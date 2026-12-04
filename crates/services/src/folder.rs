@@ -22,11 +22,13 @@ const PROJECT_EXT: &str = "klappe";
 pub fn rename_project(dir: &Path, title: &str) -> Result<PathBuf, ServiceError> {
     let title = check_title(title)?;
 
-    let mut loaded = crate::load::load_project(dir)?;
+    // The folder first: a rename that fails leaves the title as it was.
+    let renamed = name_folder(dir, title)?;
+    let mut loaded = crate::load::load_project(&renamed)?;
     loaded.project.title = title.to_owned();
-    klappe_store::save(dir, &loaded.project, None)?;
+    klappe_store::save(&renamed, &loaded.project, None)?;
 
-    name_folder(dir, title)
+    Ok(renamed)
 }
 
 /// Moves the folder `dir` below `parent` under its own name (`<name> (2).klappe` if that is

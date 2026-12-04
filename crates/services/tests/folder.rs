@@ -101,6 +101,29 @@ fn a_blank_title_is_refused_and_the_project_stays() {
     assert_eq!(Session::open(&dir).unwrap().project().title, title);
 }
 
+/// A folder that cannot be renamed leaves the title as it was, on disk and in the session.
+#[cfg(unix)]
+#[test]
+fn a_failed_rename_keeps_the_title() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let parent = scratch("rename-fail");
+    let dir = project(&parent, "film.klappe");
+    let title = Session::open(&dir).unwrap().project().title.clone();
+    let mut session = Session::open(&dir).unwrap();
+    std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o555)).unwrap();
+
+    let offline = rename_project(&dir, "Anders");
+    let open = session.rename_folder("Anders");
+
+    std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(offline.is_err());
+    assert!(open.is_err());
+    assert_eq!(session.project().title, title);
+    assert_eq!(session.dir(), dir);
+    assert_eq!(Session::open(&dir).unwrap().project().title, title);
+}
+
 #[test]
 fn a_move_keeps_the_folder_name() {
     let parent = scratch("move");

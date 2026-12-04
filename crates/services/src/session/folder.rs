@@ -17,13 +17,13 @@ impl Session {
             return Ok(Saved::Conflict);
         }
 
-        // Written at once, not with the next save: the folder is named after it.
+        // The folder first: a rename that fails leaves the title as it was.
+        self.dir = crate::folder::name_folder(&self.dir, title)?;
         if self.project.title != title {
+            // Written at once, not with the next save: the folder is named after it.
             self.set_title(title);
             self.save(OnOutside::Ask)?;
         }
-
-        self.dir = crate::folder::name_folder(&self.dir, title)?;
 
         Ok(Saved::Done)
     }
