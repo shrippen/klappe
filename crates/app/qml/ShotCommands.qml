@@ -9,6 +9,8 @@ Item {
 
     required property var texts
     required property var controller
+    /// The selected shot as the shot list has it; null for none.
+    property var row: null
     property bool locked: false
     /// AppHeader's `keyName`: a sequence as the keyboard of the language names it.
     property var keyName: sequence => sequence
@@ -30,13 +32,7 @@ Item {
     readonly property string shot: controller.selectedShot || ""
     readonly property bool chosen: open && shot !== ""
     // The selected shot has a storyboard picture; the list changes with every edit.
-    readonly property bool hasImage: {
-        if (!chosen || !controller.shotsJson) {
-            return false
-        }
-        const row = JSON.parse(controller.shotsJson).find(s => s.id === shot)
-        return !!row && !!row.image
-    }
+    readonly property bool hasImage: chosen && !!row && !!row.image
 
     visible: false
     width: 0

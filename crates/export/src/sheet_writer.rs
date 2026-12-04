@@ -11,8 +11,9 @@
 //! ```
 
 use crate::canvas::{Anchor, Dash, Geom, Prim, Sheet, Stroke, Weight};
-use crate::layout::{GAP_PT, TITLE_BAND_PT, TITLE_PT};
+use crate::layout::{sheet_size_pt, GAP_PT, PT_PER_MM, TITLE_BAND_PT, TITLE_PT};
 use crate::metrics::text_width_pt;
+use crate::page::Page;
 use crate::palette::{Palette, Rgb};
 use crate::table::{cell_lines, CELL_PT, HEAD_RULE_PT, LINE_PT, PAD_PT, ROW_PAD_PT};
 
@@ -20,6 +21,48 @@ use crate::table::{cell_lines, CELL_PT, HEAD_RULE_PT, LINE_PT, PAD_PT, ROW_PAD_P
 const TITLE_LINE_PT: f64 = 17.0;
 const TITLE_CLASS: &str = "title";
 const CELL_CLASS: &str = "cell";
+const TITLE_SEPARATOR: &str = " \u{b7} ";
+
+/// The page's title, then `name` after a separator; the page's alone when `name` is empty.
+pub(crate) fn titled(page: &Page, name: &str) -> String {
+    if name.is_empty() {
+        return page.title.clone();
+    }
+
+    format!("{}{TITLE_SEPARATOR}{name}", page.title)
+}
+
+/// A printed sheet's size, margin and the width between the margins.
+pub(crate) struct Frame {
+    pub(crate) size_pt: (f64, f64),
+    pub(crate) margin: f64,
+    pub(crate) content_w: f64,
+}
+
+impl Frame {
+    pub(crate) fn of(page: &Page) -> Self {
+        let size_pt = sheet_size_pt(page);
+        let margin = page.margin_mm.max(0.0) * PT_PER_MM;
+
+        Frame {
+            size_pt,
+            margin,
+            content_w: size_pt.0 - 2.0 * margin,
+        }
+    }
+
+    /// Whether a one line title and a gap still leave room for content; the caller decides
+    /// what a page without room means.
+    pub(crate) fn has_room(&self) -> bool {
+        let top = self.margin + TITLE_BAND_PT + GAP_PT;
+
+        self.content_w > 0.0 && self.size_pt.1 - self.margin > top
+    }
+
+    pub(crate) fn writer<'a>(&self, pal: &'a Palette, title: &str) -> SheetWriter<'a> {
+        SheetWriter::new(pal, self.size_pt, self.margin, title)
+    }
+}
 
 /// The title at the top of a page, inside `content_w` from `margin`, and how far down the
 /// band it takes reaches from the margin. One too wide wraps; `cell_lines` measures at

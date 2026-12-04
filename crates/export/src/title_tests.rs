@@ -202,3 +202,72 @@ fn the_camera_view_starts_below_a_wrapped_title() {
     let prims = &sheets[0].prims;
     assert!(first_text_y(prims, "caption") > title_bottom(prims));
 }
+
+/// A page whose margins leave no room: the shot list and the camera pages refuse it.
+#[test]
+fn a_page_without_room_is_refused_by_the_shot_sheets() {
+    let mut page = page();
+    page.margin_mm = 200.0;
+    let pal = palette(Theme::Light).unwrap();
+    let view = ShotView {
+        shot: "s1".into(),
+        view: VectorView {
+            height: 0.5,
+            faces: Vec::new(),
+        },
+        strength: Vec::new(),
+    };
+
+    let list = table::sheets(&plan(), &page, pal, ShotOrder::Cut);
+    let views = camera_pages::sheets(&plan(), &page, pal, ShotOrder::Cut, &[view]);
+
+    assert!(matches!(list, Err(crate::ExportError::PageTooSmall)));
+    assert!(matches!(views, Err(crate::ExportError::PageTooSmall)));
+}
+
+/// The sheet's name follows the plan's title after ` · `; without a name the title is alone.
+#[test]
+fn a_sheet_name_follows_the_page_title() {
+    let mut page = page();
+    page.title = "Plan A".into();
+    page.texts.shots.title = "Shotliste".into();
+    page.texts.shots.views = "Kamerablicke".into();
+    let pal = palette(Theme::Light).unwrap();
+    let view = ShotView {
+        shot: "s1".into(),
+        view: VectorView {
+            height: 0.5,
+            faces: Vec::new(),
+        },
+        strength: Vec::new(),
+    };
+
+    let list = table::sheets(&plan(), &page, pal, ShotOrder::Cut).unwrap();
+    let views = camera_pages::sheets(
+        &plan(),
+        &page,
+        pal,
+        ShotOrder::Cut,
+        std::slice::from_ref(&view),
+    )
+    .unwrap();
+    assert_eq!(title_texts(&list[0].prims), ["Plan A · Shotliste"]);
+    assert_eq!(title_texts(&views[0].prims), ["Plan A · Kamerablicke"]);
+
+    page.texts.shots.title = String::new();
+    page.texts.shots.views = String::new();
+    let list = table::sheets(&plan(), &page, pal, ShotOrder::Cut).unwrap();
+    let views = camera_pages::sheets(&plan(), &page, pal, ShotOrder::Cut, &[view]).unwrap();
+    assert_eq!(title_texts(&list[0].prims), ["Plan A"]);
+    assert_eq!(title_texts(&views[0].prims), ["Plan A"]);
+}
+
+fn title_texts(prims: &[Prim]) -> Vec<&str> {
+    prims
+        .iter()
+        .filter_map(|prim| match prim {
+            Prim::Text { class, text, .. } if class == TITLE_CLASS => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
+}

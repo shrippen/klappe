@@ -6,6 +6,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "ChoiceData.js" as ChoiceData
 import "ProjectData.js" as ProjectData
+import "ShotData.js" as ShotData
 import "TrackData.js" as TrackData
 
 // The shots of the plan, as storyboard tiles or as a table (D-05), and under them the selected
@@ -40,8 +41,8 @@ Item {
 
     // The shots in the chosen order, each with its lens as shown.
     readonly property var listed: {
-        const json = order === "shooting" ? controller.shotsShootingJson : controller.shotsJson
-        return json ? JSON.parse(json).map(s => Object.assign(s, { lens_label: lensLabel(s), image_url: imageUrl(s) })) : []
+        const rows = order === "shooting" ? ShotData.ofShooting(controller.shotsShootingJson) : ShotData.of(controller.shotsJson)
+        return rows.map(s => Object.assign({}, s, { lens_label: lensLabel(s), image_url: imageUrl(s) }))
     }
 
     // The storyboard picture of a row as a URL (LH-74); empty for none.

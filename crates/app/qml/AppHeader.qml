@@ -21,6 +21,8 @@ RowLayout {
     required property var controller
     /// The tool bar (PlanTools), for the palette: `names`, `keys`, `modes`, `modeKeys`, `tool`,
     /// `mode`, `enabled`.
+    /// The selected shot as the shot list has it; null for none.
+    property var shot: null
     property var tools: null
     /// While the backup question is open: what changes or replaces the project is locked.
     property bool locked: false
@@ -422,6 +424,7 @@ RowLayout {
         texts: header.texts
         controller: header.controller
         order: header.shotOrder
+        shot: header.shot
         papers: header.project.papers || []
         orientations: header.project.orientations || []
         formats: header.project.formats || []
@@ -549,6 +552,7 @@ RowLayout {
         id: shotCommands
         texts: header.texts
         controller: header.controller
+        row: header.shot
         locked: header.locked
         keyName: header.keyName
         onRequested: what => header.shotRequested(what)

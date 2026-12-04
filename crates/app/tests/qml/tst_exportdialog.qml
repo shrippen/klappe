@@ -77,6 +77,12 @@ TestCase {
         fake.figures = [{ id: "anna", name: "ANNA", replies: 3 }, { id: "bob", name: "BOB", replies: 2 }]
     }
 
+    // The window hands the selected shot's row down; the fake keeps the id for the controller.
+    function select(dialog, id) {
+        fake.selectedShot = id
+        dialog.shot = JSON.parse(fake.shotsJson).find(s => s.id === id) || null
+    }
+
     function make() {
         const dialog = createTemporaryObject(dialogComponent, tc)
         verify(dialog)
@@ -404,7 +410,7 @@ TestCase {
         dialog.close()
         tryCompare(dialog, "opened", false)
 
-        fake.selectedShot = "s3"
+        select(dialog, "s3")
         dialog.request("mp4")
         tryCompare(dialog, "opened", true)
         compare(range.disabledIndexes, [])
@@ -420,7 +426,7 @@ TestCase {
     // The choices stay for the session; a shot no longer selected falls back to the whole plan.
     function test_the_choices_stay_and_a_gone_shot_falls_back() {
         const dialog = make()
-        fake.selectedShot = "s1"
+        select(dialog, "s1")
         dialog.request("mp4")
         tryCompare(dialog, "opened", true)
         findChild(dialog.contentItem, "fps").select(0)
@@ -428,7 +434,7 @@ TestCase {
         dialog.close()
         tryCompare(dialog, "opened", false)
 
-        fake.selectedShot = ""
+        select(dialog, "")
         dialog.request("mp4")
         tryCompare(dialog, "opened", true)
 
