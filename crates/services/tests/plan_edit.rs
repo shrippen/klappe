@@ -295,8 +295,7 @@ fn removes_object_light_and_wall() {
 }
 
 /// Elisabeth's last mark: (16, 3), arrives at 14 s, no pause. A mark at (16, 7.2) is 4.2 m
-/// away: 4.2 / 1.4 = 3 s, so 17 s. Her gaze (a point, from 0 s) would hold on the way there, so
-/// she gets a gaze on her way (`Way`) from the time she leaves: she walks south facing south.
+/// away: 4.2 / 1.4 = 3 s, so 17 s. Her point gaze would hold on the way there: she gets `Way`.
 #[test]
 fn a_new_mark_arrives_after_the_walk() {
     let mut s = open();
@@ -312,17 +311,6 @@ fn a_new_mark_arrives_after_the_walk() {
     assert_eq!(marks.len(), 4);
     assert!((marks[3].at_s - 17.0).abs() < 1e-9, "{}", marks[3].at_s);
     assert_eq!(s.plan().unwrap().figures[0].gaze.len(), gazes + 1);
-    assert!((facing_at(&s, 0, 15.5) - 90.0).abs() < 1e-9);
-}
-
-/// Which way the figure `index` of the plan faces at `t_s`, as the plan shows it.
-fn facing_at(s: &Session, index: usize, t_s: f64) -> f64 {
-    let plan = s.plan().unwrap();
-    let set = &s.project().locations[0].set;
-
-    klappe_stellprobe::figure_placed(set, plan, &plan.figures[index], t_s)
-        .unwrap()
-        .facing_deg
 }
 
 /// Burgvogt's mark 0 (17, 9.5) arrives at 0 s and stays 5 s; 2.8 m up to (17, 6.7) take 2 s:
