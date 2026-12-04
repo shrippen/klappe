@@ -31,7 +31,7 @@ Item {
             group: "view"
             text: goto.texts.t("module.goto", { name: goto.texts.t(modelData.name) })
             shortcut: "Ctrl+" + (index + 1)
-            keys: goto.keyName("Ctrl+" + (index + 1))
+            keyName: goto.keyName
             enabled: goto.controller.loaded && !goto.locked
             onTriggered: goto.requested(modelData.id)
         }
