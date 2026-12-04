@@ -79,8 +79,11 @@ fn a_mark_before_the_first_shifts_the_times_later() {
     assert!(near(track.marks[0].at, p(20.0, 9.5)));
     assert_eq!(track.marks[0].at_s, 0.0);
     assert_eq!(track.marks[0].hold_s, 0.0);
-    // The gaze keeps its times; the new mark brings none.
-    assert_eq!(track.gaze.len(), 2);
+    // The gazes (0 s and 5 s) move later with the old marks; the new mark brings none.
+    let times: Vec<f64> = track.gaze.iter().map(|g| g.at_s).collect();
+    assert_eq!(times.len(), 2);
+    assert!((times[0] - walk_s).abs() < 1e-9);
+    assert!((times[1] - (5.0 + walk_s)).abs() < 1e-9);
     // The old first mark keeps its place and pause; it, and all later ones, come later.
     assert!(near(track.marks[1].at, p(17.0, 9.5)));
     assert_eq!(track.marks[1].hold_s, 5.0);

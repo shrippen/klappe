@@ -1,6 +1,7 @@
 use super::super::apply;
 use super::super::tests::empty;
 use super::super::{Grid, PlanEdit, Snapping};
+use super::{shift_between, SAME_TIME_S};
 use klappe_model::{
     Arrival, Character, Curve, Departure, FigureColor, FigureTrack, Gaze, GazeTarget, Mark, Point,
     Pose, Project,
@@ -401,6 +402,69 @@ fn a_copied_mark_moves_the_later_gazes() {
         .find(|g| matches!(g.target, GazeTarget::Point { .. }));
 
     assert_eq!(turned.map(|g| g.at_s), Some(arrival_s(&project, 3)));
+}
+
+/// A shorter pause moves the `Way` after the turn up to the turn: it stays behind it.
+#[test]
+fn a_shorter_pause_keeps_the_turn() {
+    let mut project = walker();
+    let hold = |project: &mut Project, hold_s: f64| {
+        run(
+            project,
+            PlanEdit::SetHold {
+                source: mark_of(1),
+                hold_s,
+            },
+        );
+    };
+
+    hold(&mut project, 5.0);
+    turn(&mut project, 1, 270.0);
+    hold(&mut project, 0.0);
+
+    is(facing(&project, 10.0), 270.0);
+}
+
+/// A faster pace after turns: the turns keep their order and stay apart.
+#[test]
+fn a_faster_pace_keeps_the_turns() {
+    let mut project = walker();
+
+    turn(&mut project, 0, 90.0);
+    turn(&mut project, 1, 270.0);
+    run(
+        &mut project,
+        PlanEdit::SetPace {
+            source: mark_of(1),
+            pace: crate::Pace::Speed(15.0),
+        },
+    );
+
+    is(facing(&project, arrival_s(&project, 1)), 270.0);
+    let gaze = &project.scenes[0].plans[0].figures[0].gaze;
+    assert!(gaze.windows(2).all(|w| w[1].at_s - w[0].at_s > SAME_TIME_S));
+}
+
+/// Gazes that move onto the gaze before them stay behind it: a point a little, a `Way` by the
+/// time a turn is shown.
+#[test]
+fn shifted_gazes_stay_behind_the_one_they_followed() {
+    let way = |at_s| Gaze {
+        at_s,
+        target: GazeTarget::Way,
+    };
+    let mut gazes = vec![
+        point_gaze(0.0, 1.0, 0.0),
+        way(0.5),
+        point_gaze(6.0, 2.0, 0.0),
+        way(6.5),
+    ];
+
+    shift_between(&mut gazes, (6.0, None), -5.9);
+
+    let times: Vec<f64> = gazes.iter().map(|g| g.at_s).collect();
+    assert_eq!(times, vec![0.0, 0.5, 0.6, 1.1]);
+    assert!(matches!(gazes[2].target, GazeTarget::Point { .. }));
 }
 
 /// Removing a turned mark takes its turn and the way after it along.

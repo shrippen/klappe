@@ -125,10 +125,27 @@ pub(crate) fn shift_between(
     shift(gazes, arrival_s - SAME_TIME_S..until_s, by_s);
 }
 
-/// Moves the gazes within `range` (seconds) by `by_s`, and keeps the list in order of time.
+/// Moves the gazes within `range` (seconds) by `by_s`, and keeps the list in order of time. A
+/// moved gaze never lands on or before the gaze before it (the last one before `range` for the
+/// first): a `Way` stays `SHOWN_S` behind it, so a turn is shown before the way goes on, a
+/// point `SAME_TIME_S`. Nor does one move behind the end of `range`, where the next mark's gaze
+/// lies.
 fn shift(gazes: &mut [Gaze], range: std::ops::Range<f64>, by_s: f64) {
+    let mut before_s = gazes
+        .iter()
+        .map(|g| g.at_s)
+        .filter(|at_s| *at_s < range.start)
+        .max_by(f64::total_cmp);
+
     for gaze in gazes.iter_mut().filter(|g| range.contains(&g.at_s)) {
-        gaze.at_s += by_s;
+        let behind_s = match gaze.target {
+            GazeTarget::Way => SHOWN_S,
+            _ => SAME_TIME_S,
+        };
+        let floor_s = before_s.map_or(f64::NEG_INFINITY, |at_s| at_s + behind_s);
+
+        gaze.at_s = (gaze.at_s + by_s).max(floor_s).min(range.end);
+        before_s = Some(gaze.at_s);
     }
     gazes.sort_by(|a, b| a.at_s.total_cmp(&b.at_s));
 }
