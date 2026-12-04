@@ -23,9 +23,6 @@ pub const MEASURE_SEPARATOR: &str = " · ";
 /// A height is kept in whole centimetres.
 const CM_PER_M: f64 = 100.0;
 
-/// Between the width and the depth of a typed room.
-const ROOM_SIZE_SEPARATOR: char = ';';
-
 /// How far from its first point a click still closes an area when nothing snaps, in metres.
 const AREA_CLOSE_M: f64 = 0.4;
 
@@ -226,54 +223,6 @@ pub fn drag_edit(
         }),
         _ => None,
     }
-}
-
-/// A wall typed by its length (LH-95): from `from` toward the pointer at `toward`, `text`
-/// metres long (comma or point). `None` while the pointer stands on the start: no direction.
-pub fn wall_of_length(from: Point, toward: Point, text: &str) -> Typed {
-    if from == toward {
-        return None;
-    }
-
-    let (dx_m, dy_m) = (toward.x_m - from.x_m, toward.y_m - from.y_m);
-    let reach_m = dx_m.hypot(dy_m);
-    let typed = length_m(Field::Distance, text);
-
-    Some(typed.map(|length_m| PlanEdit::AddWall {
-        from,
-        to: Point::new(
-            from.x_m + dx_m / reach_m * length_m,
-            from.y_m + dy_m / reach_m * length_m,
-        ),
-    }))
-}
-
-/// A room typed by its size (LH-96): `text` is `width;depth` in metres (comma or point). The
-/// room spans from `from` toward the pointer at `toward`, the width along x and the depth
-/// along y, each to the side the pointer is on. `None` while the pointer stands on the start.
-pub fn room_of_size(from: Point, toward: Point, text: &str) -> Typed {
-    if from == toward {
-        return None;
-    }
-
-    let sides = text.split_once(ROOM_SIZE_SEPARATOR);
-    let Some((width, depth)) = sides else {
-        return Some(Err(ServiceError::BadValue {
-            field: Field::Distance,
-            value: text.to_owned(),
-        }));
-    };
-    let sizes =
-        length_m(Field::Distance, width).and_then(|w| Ok((w, length_m(Field::Distance, depth)?)));
-
-    // A pointer straight above or below the start still builds to the right, or down.
-    let side = |pointer_m: f64, start_m: f64| if pointer_m < start_m { -1.0 } else { 1.0 };
-    let (x_side, y_side) = (side(toward.x_m, from.x_m), side(toward.y_m, from.y_m));
-
-    Some(sizes.map(|(width_m, depth_m)| PlanEdit::AddRoom {
-        from,
-        to: Point::new(from.x_m + x_side * width_m, from.y_m + y_side * depth_m),
-    }))
 }
 
 /// A drag of the height tool that began on `grabbed`, which stood `start_m` tall: it is
