@@ -23,6 +23,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── nummern.toml         Sperrstand der Szenennummern (optional, DB-33)
 ├── drehbuch/fassungen.toml  gesperrte Fassungen des Drehbuchs, je ein [[fassung]] (optional, DB-40)
 ├── drehbuch/fassungen/<id>.fountain  der Buchtext der Fassung <id>, wie er beim Sperren stand
+├── unterwegs/<modul>/<gerät>.yaml  Daten vom Set aus Klappe Companion, eine Datei je Gerät (geplant, siehe unten)
 ├── .sicherung/          Sicherung ungespeicherter Änderungen (optional, siehe unten)
 └── .abgleich/           kurzlebige Kopie beim Übernehmen einer Änderung von außen (siehe unten)
 ```
@@ -679,3 +680,32 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   .sicherung.neu/
   .sicherung.alt/
   ```
+
+## Daten vom Set: `unterwegs/`
+
+Entscheidungen E-19 bis E-23 (`planung/KONZEPT.md`). Geplant, noch nicht umgesetzt; Umsetzung
+künftig in `crates/datenblatt`.
+
+- Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, später
+  `begehung/`, `sucher/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
+  Id der Installation, mit der auch ihre Änderungsmarken zeichnen (8 Hexziffern). Klappe ist ein Gerät wie jedes Handy
+  und hat seine eigene Datei.
+- Jedes Gerät schreibt nur seine Datei, immer ganz. Gelesen wird die Vereinigung aller Dateien des
+  Ordners: je Wert gilt die spätere Änderungsmarke (Zeit, Zähler, Gerät), auch das Leeren und das
+  Löschen; das Ergebnis hängt nicht von Reihenfolge oder Wiederholung ab. Darum gibt es zwischen
+  Geräten keine Konflikte, weder in Git noch in einer Cloud-Ablage. Vor dem Schreiben liest ein
+  Gerät seine eigene Datei neu und führt sie mit seinem Stand zusammen (zwei Prozesse derselben
+  Installation); eine Datei mit Git-Konfliktmarken (eigene Datei auf zwei Zweigen) wird gemeldet,
+  nicht gelesen und nicht überschrieben, bis der Konflikt gelöst ist.
+- Inhalt von `unterwegs/vfx/<gerät>.yaml`: `schema` (Schema des Datenblatts) und `projects`, die
+  Datenblätter, die zu diesem Klappe-Projekt gehören (mehrere, wenn auf dem Gerät zusammengelegt),
+  mit Feldvorlage, Objektiven, Filtern, Drehtagen, Takes, Antworten je Einstellung und Splats,
+  jeweils mit Marken und Löschvermerken. Ein Take nennt seinen Shot mit dessen Id oder, wenn es den
+  Shot im Plan nicht gibt, als freien Text (E-23).
+- Eine Datei mit neuerem `schema`, als das Programm kennt, wird nicht gelesen und nicht
+  überschrieben; das Programm meldet es.
+- Shots, Szenen und die VFX-Checkliste bleiben Klappes Dateien; die Companion liest sie nur. Was
+  vom Set kommt (z. B. „erledigt“ an einem Punkt der Checkliste), übernimmt Klappe als eigene
+  Änderung (E-20).
+- `unterwegs/` gehört nicht zu den Dateien, die `save` schreibt oder aufräumt; die
+  Formatversion gilt dafür nicht.
