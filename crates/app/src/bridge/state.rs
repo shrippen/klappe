@@ -76,6 +76,9 @@ pub struct ControllerRust {
     pub(super) armed: QString,
     pub(super) status: QString,
     pub(super) status_path: QString,
+    /// The folder of the last output, whichever dialog it came from; the next file offered
+    /// is in it. Only for this run of the program, never saved.
+    pub(super) output_folder: Option<std::path::PathBuf>,
     pub(super) video_running: bool,
     pub(super) example_aside: QString,
     pub(super) import_report: QString,

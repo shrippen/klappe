@@ -7,7 +7,8 @@ import Kante
 // LH-80, LH-81, LH-83: asks where an export goes. A plan export (PDF, PNG, SVG, frames) asks
 // for the paper (size and orientation) first, then for the file or folder; the shot list asks
 // for the file only. Cancelling either writes nothing. The paper starts from the project's and
-// is kept there by the export; the folder is kept for the session.
+// is kept there by the export; the folder of the last output, of any dialog, is the controller's
+// to offer.
 //
 //   request("pdf") → paper A4 | A3 | Letter, Hoch | Quer → file dialog
 //                  → controller.exportTo("pdf", order, "a4-portrait", file)
@@ -39,8 +40,6 @@ FormDialog {
     property string orientation: "landscape"
     /// Size and orientation as the controller takes them: "a4-portrait".
     readonly property string paper: size + "-" + orientation
-    /// The folder of the last export, as a `file://` URL; empty before the first one.
-    property string folder: ""
     /// The id of the format being asked for, one of `formats`.
     property string kind: ""
     readonly property var format: formats.find(f => f.id === kind)
@@ -132,7 +131,7 @@ FormDialog {
         open()
     }
 
-    // The file dialog, offered the plan's name in the folder of the last export.
+    // The file dialog, offered the plan's name.
     function pick() {
         if (report !== "") {
             files.title = texts.t("export.pick.report")
@@ -156,11 +155,7 @@ FormDialog {
     }
 
     function suggestion() {
-        const url = report !== "" ? controller.reportFile(report) : controller.exportFile(kind)
-        if (url === "" || folder === "") {
-            return url
-        }
-        return folder + url.substring(url.lastIndexOf("/"))
+        return report !== "" ? controller.reportFile(report) : controller.exportFile(kind)
     }
 
     // The format of a report file: the extension typed, else the one of the filter chosen.
@@ -173,9 +168,8 @@ FormDialog {
         return reportFormats[filterIndex] || reportFormats[0]
     }
 
-    // The file was chosen: remembers the folder and writes.
+    // The file was chosen: writes.
     function save(url) {
-        dialog.folder = url.substring(0, url.lastIndexOf("/"))
         if (asksFigure) {
             return controller.exportDialogue(figure, reportFormat(url, files.selectedNameFilter.index), url)
         }

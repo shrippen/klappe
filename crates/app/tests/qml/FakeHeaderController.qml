@@ -86,7 +86,7 @@ QtObject {
     function save() { return call("save", []) }
     function removeBackground() { call("removeBackground", []) }
     function exportFile(extension) { return "file:///work/Wartburg." + extension }
-    function scriptFile() { return "file:///work/Wartburg.pdf" }
+    function scriptFile(extension) { return "file:///work/Wartburg." + extension }
     function exportScript(paper, numbers, header, revisions, path) { return call("exportScript", [paper, numbers, header, revisions, path]) }
     function exportScriptFdx(path) { return call("exportScriptFdx", [path]) }
     function reportFile(report) { return "file:///work/" + report + ".pdf" }
