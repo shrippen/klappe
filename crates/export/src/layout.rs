@@ -556,7 +556,7 @@ fn legend_entries<'a>(list: &DisplayList, texts: &'a Texts) -> Vec<Entry<'a>> {
         Entry {
             key: "camera",
             name: Cow::Borrowed(&texts.camera),
-            role: Role::Camera,
+            role: Role::Camera(None),
             swatch: Swatch::Camera,
         },
         Entry {

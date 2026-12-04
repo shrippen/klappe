@@ -56,7 +56,7 @@ pub(super) fn camera_items(
             opacity: FULL_OPACITY,
         });
         items.push(Item {
-            role: Role::Camera,
+            role: Role::Camera(plan.camera_color(&camera.id)),
             shape: Shape::Polygon {
                 points: nose(place.at, place.facing_deg, BODY_RADIUS_M),
             },

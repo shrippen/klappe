@@ -326,3 +326,28 @@ fn a_need_the_list_lacks_does_not_tag() {
     ]);
     assert_eq!(tags(&printed(&with_effect, &["hdri"])).len(), 1);
 }
+
+/// LH-111, decided by the owner on 04.12.2026: the body takes the camera's colour, its own or
+/// the one its place in the plan gives (cone, path and marks keep their roles, see `look`).
+#[test]
+fn the_body_takes_the_cameras_colour() {
+    let mut plan = moving();
+    let body = |list: &DisplayList| {
+        list.items
+            .iter()
+            .find(|i| matches!(i.role, Role::Camera(_)))
+            .map(|i| i.role)
+    };
+
+    // The first camera of the plan, without a colour of its own: Kante's first label colour.
+    assert_eq!(
+        body(&on_screen(&plan)),
+        Some(Role::Camera(Some(FigureColor::Red)))
+    );
+    plan.cameras[0].color = Some(FigureColor::Blue);
+
+    assert_eq!(
+        body(&on_screen(&plan)),
+        Some(Role::Camera(Some(FigureColor::Blue)))
+    );
+}

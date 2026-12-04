@@ -91,11 +91,10 @@ pub fn look(role: Role) -> Look {
         Role::Note => plain(Hue::Text, Dash::Solid, Area::Tint),
         Role::Handle => plain(Hue::Accent, Dash::Solid, Area::Solid),
         Role::Axis => plain(ORANGE, Dash::Dashed, Area::None),
-        Role::CameraPath { dash } => plain(YELLOW, dash, Area::None),
         Role::Frustum | Role::LightBeam | Role::SunPatch => {
             plain(beam_hue(role), Dash::Solid, Area::Tint)
         }
-        Role::Camera | Role::CameraHandle => plain(YELLOW, Dash::Solid, Area::Solid),
+        Role::Camera(_) | Role::CameraHandle | Role::CameraPath { .. } => camera_look(role),
         // The ground colour stands out from every figure colour (the text colour did not).
         Role::GroupDot => plain(Hue::Ground, Dash::Solid, Area::Solid),
     }
@@ -103,17 +102,27 @@ pub fn look(role: Role) -> Look {
 
 /// What stays in the background: the image and a height caption (the surface turns a missing
 /// one into a warning) or a wall's length are muted ink, a camera's shots and marks yellow like
-/// the camera, its VFX badge the accent.
+/// its cone, its VFX badge the accent.
 fn quiet_look(role: Role) -> Look {
     match role {
         Role::ShotTag | Role::CameraMark { .. } => plain(YELLOW, Dash::Solid, Area::None),
-        // The accent picks the badge out from the camera's yellow.
+        // The accent picks the badge out from the camera's yellow and its body's colour.
         Role::VfxTag => plain(Hue::Accent, Dash::Solid, Area::None),
         _ => plain(Hue::Muted, Dash::Solid, Area::None),
     }
 }
 
-/// A view cone is yellow like its camera, a lamp's beam orange like the lamp.
+/// A camera's body takes the camera's colour, as its shots' numbers do (LH-111, D-59); its grip
+/// and its way stay the camera yellow, like its cone and marks.
+fn camera_look(role: Role) -> Look {
+    match role {
+        Role::Camera(Some(c)) => plain(Hue::Color(c), Dash::Solid, Area::Solid),
+        Role::CameraPath { dash } => plain(YELLOW, dash, Area::None),
+        _ => plain(YELLOW, Dash::Solid, Area::Solid),
+    }
+}
+
+/// A view cone is the camera yellow, a lamp's beam orange like the lamp.
 fn beam_hue(role: Role) -> Hue {
     if role == Role::Frustum {
         return YELLOW;
@@ -177,7 +186,8 @@ mod tests {
             Role::CameraPath { dash: Dash::Dashed },
             Role::CameraPath { dash: Dash::Dotted },
             Role::Frustum,
-            Role::Camera,
+            Role::Camera(None),
+            Role::Camera(Some(red)),
             Role::FigurePath(red),
             Role::FigureHandle(red),
             Role::CameraHandle,

@@ -54,7 +54,7 @@ fn list() -> DisplayList {
                 opacity: 1.0,
             },
             Item {
-                role: Role::Camera,
+                role: Role::Camera(None),
                 shape: Shape::Polygon { points: body },
                 label: Some("A".into()),
                 source: None,

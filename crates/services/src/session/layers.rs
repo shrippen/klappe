@@ -169,7 +169,7 @@ pub(super) fn layer_of(role: Role, source: Option<&Source>) -> Layer {
         Role::Light | Role::LightBeam | Role::SunPatch | Role::SunRay | Role::North => {
             Layer::Lights
         }
-        Role::Camera
+        Role::Camera(_)
         | Role::Frustum
         | Role::CameraPath { .. }
         | Role::CameraHandle
