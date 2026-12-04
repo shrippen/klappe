@@ -15,6 +15,7 @@ const PAGES: &[&str] = &[
     "qml/Texts.qml",
     "qml/ScriptPanel.qml",
     "qml/ScreenplayView.qml",
+    "qml/PageBreakMarks.qml",
     "qml/ScriptVersions.qml",
     "qml/ScriptKeys.qml",
     "qml/ScriptTools.qml",
