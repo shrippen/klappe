@@ -14,7 +14,7 @@ impl App {
     /// Keeps the help's scroll within what a screen of `rows` rows can show.
     pub(crate) fn clamp_help(&mut self, rows: usize) {
         let lines = self.texts.help.len();
-        let room = crate::ui::help_height(lines, rows).saturating_sub(2);
+        let room = crate::ui_popup::help_height(lines, rows).saturating_sub(2);
 
         self.help_scroll = self.help_scroll.min(lines.saturating_sub(room));
     }

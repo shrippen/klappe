@@ -20,6 +20,8 @@ mod theme;
 mod ui;
 mod ui_list;
 mod ui_overlay;
+mod ui_popup;
+mod ui_status;
 
 pub use app::{App, Flow};
 pub use i18n::Language;
