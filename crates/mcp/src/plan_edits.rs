@@ -1,13 +1,16 @@
 //! The text of the `plan_edits` tool: the `edit` argument of `edit_plan`, by variant.
 
-use klappe_services::Session;
+use std::sync::LazyLock;
+
+use klappe_services::{Pace, Session};
 use serde_json::{Map, Value};
 
 use crate::listing;
 use crate::tools::Outcome;
 
 /// The shapes and the variants. Every variant of `PlanEdit` has a line; a test keeps it so.
-const TEXT: &str = r#"An edit is externally tagged JSON: {"Variant": {fields}}. A variant without fields is
+/// The paces (`@paces@`) come from `Pace::ALL`.
+const TEMPLATE: &str = r#"An edit is externally tagged JSON: {"Variant": {fields}}. A variant without fields is
 just {"Variant": null}. Every field listed is needed, also an optional one: null clears it.
 Metres, degrees, seconds. Names are Rust's.
 
@@ -72,7 +75,7 @@ SetHold { source, hold_s }
 SetCameraAim { source, height_m, tilt_deg }
 SetRig { source, rig }
 SetMarkLens { source, lens_mm: number or null }
-SetPace { source, pace: "Walk" | "Run" | {"Speed": m_per_s} }
+SetPace { source, pace: @paces@ | {"Speed": m_per_s} }
 Follow { camera, figure: id or null }
 SetSensor { camera, width_mm, aspect: number or null }
 SetLens { camera, lens_mm }
@@ -80,8 +83,22 @@ SetAspect { camera, aspect }
 SetCameraColor { camera, color: or null }
 "#;
 
+static TEXT: LazyLock<String> = LazyLock::new(|| {
+    // The tag serde reads is the variant's name, as `Debug` spells it.
+    let paces: Vec<String> = Pace::ALL
+        .iter()
+        .map(|pace| format!("\"{pace:?}\""))
+        .collect();
+
+    TEMPLATE.replace("@paces@", &paces.join(" | "))
+});
+
+fn text() -> &'static str {
+    TEXT.as_str()
+}
+
 pub(crate) fn plan_edits(_: &Session, _: &Value) -> Outcome {
-    Ok(TEXT.to_owned())
+    Ok(text().to_owned())
 }
 
 /// The field the variant `name` is listed with that `given` leaves out.
@@ -89,7 +106,7 @@ pub(crate) fn missing_field(
     name: &str,
     given: Option<&Map<String, Value>>,
 ) -> Option<&'static str> {
-    listing::missing_field(TEXT, name, given)
+    listing::missing_field(text(), name, given)
 }
 
 #[cfg(test)]
@@ -134,6 +151,7 @@ mod tests {
     fn the_list_names_every_variant_and_field() {
         let found = variants();
 
+        assert!(!text().contains('@'), "a list is not filled in");
         assert!(found.len() > 50, "parsed {} variants", found.len());
         for (name, fields) in found {
             let line = listed(&name).unwrap_or_else(|| panic!("`{name}` is not listed"));
@@ -151,7 +169,7 @@ mod tests {
     #[test]
     fn the_listed_fields_are_the_fields() {
         for (name, mut fields) in variants() {
-            let mut listed = listing::fields_of(TEXT, &name).unwrap_or_default();
+            let mut listed = listing::fields_of(text(), &name).unwrap_or_default();
             fields.sort();
             listed.sort_unstable();
             assert_eq!(listed, fields, "`{name}`");

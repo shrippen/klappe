@@ -258,6 +258,16 @@ pub enum Venue {
 }
 
 impl Venue {
+    pub const ALL: [Venue; 2] = [Venue::Indoor, Venue::Outdoor];
+
+    /// The name the file format uses, e.g. `outdoor`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Venue::Indoor => "indoor",
+            Venue::Outdoor => "outdoor",
+        }
+    }
+
     fn is_indoor(&self) -> bool {
         *self == Venue::Indoor
     }

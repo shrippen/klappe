@@ -4,6 +4,14 @@
 
 use serde_json::{Map, Value};
 
+/// The names of a list of choices as the text shows them: `red green blue`.
+pub(crate) fn names<T: Copy>(all: &[T], name: fn(T) -> &'static str) -> String {
+    all.iter()
+        .map(|one| name(*one))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// The lines of the variants in `text`: those after `Variants:`, without headings.
 fn variants(text: &'static str) -> impl Iterator<Item = &'static str> {
     text.lines()

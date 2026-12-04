@@ -125,7 +125,7 @@ fn the_list_names_every_variant_and_field() {
 fn the_listed_fields_are_the_fields() {
     for (source, name, _) in ENUMS {
         for (variant, mut fields) in variants(source, name) {
-            let mut listed = crate::listing::fields_of(TEXT, &variant).unwrap_or_default();
+            let mut listed = crate::listing::fields_of(text(), &variant).unwrap_or_default();
             if is_area(&variant) {
                 continue;
             }
@@ -173,17 +173,13 @@ fn sorted(names: impl IntoIterator<Item = &'static str>) -> Vec<&'static str> {
 /// The text lists every value of each choice, not only valid ones.
 #[test]
 fn the_values_are_all_the_choices() {
-    // No list of venues in the model yet: the match fails to compile for a new one.
-    let venues = [Venue::Indoor, Venue::Outdoor].map(|venue| match venue {
-        Venue::Indoor => "indoor",
-        Venue::Outdoor => "outdoor",
-    });
+    assert!(!text().contains('@'), "a list is not filled in");
 
     assert_eq!(
         sorted(values("color")),
         sorted(FigureColor::ALL.map(FigureColor::name))
     );
-    assert_eq!(sorted(values("venue")), sorted(venues));
+    assert_eq!(sorted(values("venue")), sorted(Venue::ALL.map(Venue::name)));
     assert_eq!(
         sorted(values("numbering")),
         sorted(Numbering::ALL.map(Numbering::name))
