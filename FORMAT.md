@@ -30,7 +30,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 
 ## Regeln
 
-- **Formatversion:** `format_version` in `projekt.toml` (aktuell 4). Eine andere Version als die
+- **Formatversion:** `format_version` in `projekt.toml` (aktuell 5). Eine andere Version als die
   des Programms wird nicht geladen, sondern gemeldet; ältere Projekte werden nicht migriert (es
   gibt kein Release).
 - **Register `szenen.toml` (Formatversion 3):** je Drehinhalt ein `[[szene]]` mit `id` (zufällig,
@@ -481,6 +481,20 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   unsichtbar. Bei `leave` ist sie nach `at_s + hold_s` nicht mehr zu sehen, bis ein späterer Mark
   `appear` hat. Ein Wert mit Standard wird nicht geschrieben; ältere Projekte laden und speichern
   unverändert. Keine neue Formatversion, wie bei den Notizen.
+- **Blickpunkt einer Figur (D-64, Formatversion 5):** eine Spur einer Figur (`figures` in
+  `szenen/<id>.json`) hat optional `gaze`, eine Liste in Zeitfolge `{ "at_s": <s>, "target": ... }`;
+  ein Mark einer Figur hat kein `facing_deg` mehr. `target` ist `{ "kind": "point", "at": Punkt }`
+  (ein freier Punkt des Plans) oder `{ "kind": "figure" | "camera" | "object", "id": <id> }`
+  (die Id einer Figur, Kamera oder eines Objekts, dem der Blick folgt). Der Körper dreht sich
+  immer zum Blickpunkt, auch im Gehen. Zwischen zwei Zeitpunkten hält der Blick auf dem alten
+  Ziel und wechselt in der letzten halben Sekunde vor dem neuen Zeitpunkt (auf dem kurzen Weg);
+  ist der Abstand kleiner, beginnt der Wechsel beim früheren. Vor dem ersten Zeitpunkt gilt der
+  erste, nach dem letzten der letzte. Ohne `gaze` schaut die Figur in Gehrichtung; steht sie, in
+  die Richtung, aus der sie zuletzt kam; ging sie noch nie, zum nächsten Mark; sonst 0°. Dasselbe
+  gilt, wenn das Ziel fehlt, nicht im Bild ist (Figur abwesend, LH-26) oder am Ort der Figur liegt.
+  Ein Ziel, das es nicht gibt, ist kein Fehler (wie `carried_by`). Ältere Projekte (Formatversion 4) werden nicht migriert, es
+  gibt kein Release. Eine Vorlage (`[[vorlage.figures.gaze]]`) hat dasselbe; ein Ziel `figure`
+  nennt dort einen `slot`, ein Ziel `camera` die Kamera der Vorlage.
 - **Wege von Gegenständen (LH-24):** ein Floorplan (`plans` in `szenen/<id>.json`) hat optional
   `object_tracks`, eine Liste `{ "object": <id>, "marks": [...] }`; `object` ist die Id eines
   Objekts im Set des Drehorts (Verweis nur über die Id, das Objekt bleibt im Set). Ein Mark hat

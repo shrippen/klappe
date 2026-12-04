@@ -1,7 +1,8 @@
 # The built-in templates (LH-07): typical set-ups of figures and cameras. Places are in metres
 # from the insertion point; 0 degrees faces right, y grows downwards (FORMAT.md). A camera's
 # `id` and `label` are placeholders (a placed camera gets free ones), `follows` names a figure's
-# `slot`. The names are in the catalogue (`template.<id>`).
+# `slot`. A figure's `gaze` (D-64) looks at a point, or at a figure's `slot` or a camera's `id`
+# (`kind = "figure"` or `"camera"`). The names are in the catalogue (`template.<id>`).
 
 # Shot and reverse shot: two figures face each other; one camera over each one's shoulder, a
 # wide one for the whole. All stand on one side of the 180 degree line between the figures.
