@@ -249,6 +249,22 @@ pub struct Mark {
     pub departure: Departure,
 }
 
+impl Mark {
+    /// The mark with its place and every bend of its way put through `f`.
+    pub fn map_points(&self, f: impl Fn(Point) -> Point) -> Mark {
+        Mark {
+            at: f(self.at),
+            via: self.via.iter().map(|via| f(*via)).collect(),
+            ..self.clone()
+        }
+    }
+
+    /// The mark with its place and its bends `by_m` (x, y) further on.
+    pub fn shifted(&self, by_m: (f64, f64)) -> Mark {
+        self.map_points(|p| p.shifted(by_m))
+    }
+}
+
 /// How a figure comes to a mark (LH-26).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

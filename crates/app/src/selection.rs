@@ -44,6 +44,15 @@ pub enum Reach {
     Lasso,
 }
 
+/// The camera `selected` is, as a whole: not one of its way's grips; `None` for any other
+/// element.
+pub fn camera_of(selected: Option<&Source>) -> Option<&str> {
+    match selected? {
+        Source::Camera(id) => Some(id),
+        _ => None,
+    }
+}
+
 /// What a pick selects: a grip on a drawing's point or edge stands for the drawing, which
 /// keeps its grips, its card and its keys; the width grip of a note or of an opening stands
 /// for the note or opening, a grip on a lamp's beam for the lamp; a grip on a way is selected
@@ -72,6 +81,11 @@ impl Selection {
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// The camera picked, when it is the one element; `None` for anything else.
+    pub fn camera(&self) -> Option<&str> {
+        camera_of(self.only())
     }
 
     /// The one element picked; `None` for none or for several.

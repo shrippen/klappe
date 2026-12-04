@@ -51,7 +51,7 @@ QtObject {
             group: "edit"
             text: commands.texts.t("object.mirror")
             shortcut: "Shift+M"
-            keys: commands.keyName("Shift+M")
+            keyName: commands.keyName
             enabled: commands.open && commands.objectSelected
             onTriggered: commands.controller.changeSelected("mirror", "")
         },
@@ -60,7 +60,7 @@ QtObject {
             group: "edit"
             text: commands.texts.t("object.resetSize")
             shortcut: "Shift+G"
-            keys: commands.keyName("Shift+G")
+            keyName: commands.keyName
             enabled: commands.open && commands.objectSelected
             onTriggered: commands.controller.changeSelected("resetSize", "")
         },
@@ -69,7 +69,7 @@ QtObject {
             group: "edit"
             text: commands.texts.t("object.label")
             shortcut: "Shift+L"
-            keys: commands.keyName("Shift+L")
+            keyName: commands.keyName
             enabled: commands.open && commands.labellable
             onTriggered: commands.controller.labelSelected()
         },
@@ -85,7 +85,7 @@ QtObject {
             group: "edit"
             text: commands.texts.t("note.unbind")
             shortcut: "Shift+U"
-            keys: commands.keyName("Shift+U")
+            keyName: commands.keyName
             enabled: commands.open && commands.noteBound
             onTriggered: commands.controller.changeSelected("unbind", "")
         }

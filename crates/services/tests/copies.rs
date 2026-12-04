@@ -407,3 +407,48 @@ fn a_copied_mark_takes_over_leaving() {
     assert_eq!(marks[2].departure, klappe_services::Departure::Stay);
     assert_eq!(marks[3].departure, klappe_services::Departure::Leave);
 }
+
+#[test]
+fn a_copied_figure_carries_its_bends() {
+    let mut s = open();
+    two_bends(&mut s);
+    let old = bends(&s);
+
+    copy(&mut s, vec![burgvogt()]).unwrap();
+
+    let id = s.project().characters.last().unwrap().id.clone();
+    let track = s.plan().unwrap().figure(&id).unwrap();
+    assert_eq!(track.marks[1].via.len(), old.len());
+    for (new, old) in track.marks[1].via.iter().zip(&old) {
+        assert!(near(*new, p(old.x_m + BY.0, old.y_m + BY.1)));
+    }
+}
+
+#[test]
+fn a_copied_camera_carries_its_marks_and_bends() {
+    let mut s = open();
+    s.edit_plan(PlanEdit::Shift {
+        source: Source::CameraVia {
+            camera: "a".into(),
+            index: 1,
+            bend: Bend::New(0),
+        },
+        dx_m: 0.0,
+        dy_m: 1.0,
+    })
+    .unwrap();
+    let old = s.plan().unwrap().cameras[0].marks.clone();
+
+    copy(&mut s, vec![Source::Camera("a".into())]).unwrap();
+
+    let marks = &s.plan().unwrap().cameras.last().unwrap().marks;
+    assert_eq!(marks.len(), old.len());
+    for (new, old) in marks.iter().zip(&old) {
+        assert!(near(new.at, p(old.at.x_m + BY.0, old.at.y_m + BY.1)));
+        assert_eq!(new.via.len(), old.via.len());
+        for (n, o) in new.via.iter().zip(&old.via) {
+            assert!(near(*n, p(o.x_m + BY.0, o.y_m + BY.1)));
+        }
+    }
+    assert!(!old[1].via.is_empty());
+}

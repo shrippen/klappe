@@ -7,9 +7,7 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::error_text;
-use klappe_services::{
-    Field, Numbering, PlanEdit, ProjectEdit, ServiceError, Session, ShotField, Source,
-};
+use klappe_services::{Field, Numbering, PlanEdit, ProjectEdit, ServiceError, Session, ShotField};
 
 impl qobject::Controller {
     pub(super) fn select_shot(mut self: Pin<&mut Self>, id: &QString) {
@@ -95,10 +93,7 @@ impl qobject::Controller {
 
     /// The camera a new shot is for: the one selected in the plan, else none.
     fn shot_camera(&self) -> Option<String> {
-        match self.rust().selected.only() {
-            Some(Source::Camera(id)) => Some(id.clone()),
-            _ => None,
-        }
+        self.rust().selected.camera().map(str::to_owned)
     }
 
     pub(super) fn can_add_shot(mut self: Pin<&mut Self>) -> bool {

@@ -52,6 +52,22 @@ pub struct CameraMark {
     pub lens_mm: Option<f64>,
 }
 
+impl CameraMark {
+    /// The mark with its place and every bend of its way put through `f`.
+    pub fn map_points(&self, f: impl Fn(Point) -> Point) -> CameraMark {
+        CameraMark {
+            at: f(self.at),
+            via: self.via.iter().map(|via| f(*via)).collect(),
+            ..self.clone()
+        }
+    }
+
+    /// The mark with its place and its bends `by_m` (x, y) further on.
+    pub fn shifted(&self, by_m: (f64, f64)) -> CameraMark {
+        self.map_points(|p| p.shifted(by_m))
+    }
+}
+
 /// The gear that carries a camera from one mark to the next (LH-33).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

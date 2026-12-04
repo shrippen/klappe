@@ -90,11 +90,7 @@ impl super::ControllerRust {
     fn colored_picture(&self, width_px: i32, palette_json: &str) -> Option<(QImage, String)> {
         let s = self.session.as_ref()?;
         let palette = Palette::parse(palette_json)?;
-        let picked = match self.selected.only() {
-            Some(Source::Camera(id)) => Some(id.as_str()),
-            _ => None,
-        };
-        let picture = s.camera_picture(picked, usize::try_from(width_px).ok()?)?;
+        let picture = s.camera_picture(self.selected.camera(), usize::try_from(width_px).ok()?)?;
 
         let strength = Session::camera_strength(&picture);
 

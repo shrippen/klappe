@@ -2,9 +2,8 @@
 //! placeholder stands for (LH-07).
 
 use klappe_model::{
-    camera_mark_fault, figure_mark_fault, object_mark_fault, Camera, CameraMark, FigureColor,
-    FigureTrack, FloorPlan, Mark, ObjectMark, ObjectTrack, Point, Project, Template,
-    TemplateFigure,
+    camera_mark_fault, figure_mark_fault, object_mark_fault, Camera, FigureColor, FigureTrack,
+    FloorPlan, ObjectMark, ObjectTrack, Point, Project, Template, TemplateFigure,
 };
 use klappe_store::{builtin_templates, check_template};
 
@@ -68,6 +67,7 @@ pub(crate) fn place(
             value: id.to_owned(),
         })?;
     check_inserted(&template, at)?;
+    let by_m = (at.x_m, at.y_m);
 
     let (scene, plan) = indices(project, scene, plan)?;
     let bound = bind(project, (scene, plan), &template)?;
@@ -88,7 +88,7 @@ pub(crate) fn place(
     for (figure, (_, character)) in template.figures.iter().zip(&bound) {
         target.figures.push(FigureTrack {
             character: character.clone(),
-            marks: figure.marks.iter().map(|m| moved_mark(m, at)).collect(),
+            marks: figure.marks.iter().map(|m| m.shifted(by_m)).collect(),
         });
     }
 
@@ -102,7 +102,7 @@ pub(crate) fn place(
         target.cameras.push(Camera {
             id: letter.to_ascii_lowercase().to_string(),
             label: letter.to_string(),
-            marks: camera.marks.iter().map(|m| moved_camera(m, at)).collect(),
+            marks: camera.marks.iter().map(|m| m.shifted(by_m)).collect(),
             follows,
             ..camera.clone()
         });
@@ -157,6 +157,8 @@ fn placed_ways(
     bound: &[(&str, String)],
     at: Point,
 ) -> Vec<ObjectTrack> {
+    let by_m = (at.x_m, at.y_m);
+
     ways_taken(project, target, template)
         .map(|way| ObjectTrack {
             object: way.object.clone(),
@@ -165,7 +167,7 @@ fn placed_ways(
                 .iter()
                 .map(|m| ObjectMark {
                     carried_by: m.carried_by.as_ref().and_then(|slot| bound_to(bound, slot)),
-                    ..moved_object(m, at)
+                    ..m.shifted(by_m)
                 })
                 .collect(),
         })
@@ -219,8 +221,10 @@ pub(crate) fn moves_objects(project: &Project, (scene, plan): (&str, &str), id: 
 /// Refuses a template that moved to `at` would hold a mark outside the bounds a template file
 /// keeps: what the plan holds can be filed again.
 fn check_inserted(template: &Template, at: Point) -> Result<(), ServiceError> {
+    let by_m = (at.x_m, at.y_m);
+
     for figure in &template.figures {
-        let marks: Vec<_> = figure.marks.iter().map(|m| moved_mark(m, at)).collect();
+        let marks: Vec<_> = figure.marks.iter().map(|m| m.shifted(by_m)).collect();
 
         if let Some(fault) = marks.iter().find_map(figure_mark_fault) {
             return Err(refused(fault));
@@ -228,7 +232,7 @@ fn check_inserted(template: &Template, at: Point) -> Result<(), ServiceError> {
     }
 
     for camera in &template.cameras {
-        let marks: Vec<_> = camera.marks.iter().map(|m| moved_camera(m, at)).collect();
+        let marks: Vec<_> = camera.marks.iter().map(|m| m.shifted(by_m)).collect();
 
         if let Some(fault) = (0..marks.len()).find_map(|i| camera_mark_fault(&marks, i)) {
             return Err(refused(fault));
@@ -237,7 +241,7 @@ fn check_inserted(template: &Template, at: Point) -> Result<(), ServiceError> {
 
     let ways = template.object_tracks.iter().flat_map(|t| &t.marks);
     if let Some(fault) = ways
-        .map(|m| moved_object(m, at))
+        .map(|m| m.shifted(by_m))
         .find_map(|m| object_mark_fault(&m))
     {
         return Err(refused(fault));
@@ -269,33 +273,6 @@ fn on_plan(project: &Project, scene: usize, plan: usize) -> Result<&FloorPlan, S
         .ok_or(ServiceError::Gone)
 }
 
-fn moved(point: Point, by: Point) -> Point {
-    Point::new(point.x_m + by.x_m, point.y_m + by.y_m)
-}
-
-fn moved_mark(mark: &Mark, by: Point) -> Mark {
-    Mark {
-        at: moved(mark.at, by),
-        via: mark.via.iter().map(|via| moved(*via, by)).collect(),
-        ..mark.clone()
-    }
-}
-
-fn moved_camera(mark: &CameraMark, by: Point) -> CameraMark {
-    CameraMark {
-        at: moved(mark.at, by),
-        via: mark.via.iter().map(|via| moved(*via, by)).collect(),
-        ..mark.clone()
-    }
-}
-
-fn moved_object(mark: &ObjectMark, by: Point) -> ObjectMark {
-    ObjectMark {
-        at: moved(mark.at, by),
-        ..mark.clone()
-    }
-}
-
 /// Files the figures and cameras of the plan `plan` of the scene `scene` under `name` in the
 /// project's templates. The insertion point is the middle of the box that holds all their
 /// marks. A camera that followed a figure of the plan follows its placeholder. The ways of the
@@ -312,7 +289,7 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
         .find(|p| p.id == plan)
         .ok_or_else(|| ServiceError::NoPlan(plan.to_owned()))?;
 
-    let Some(origin) = box_middle(&plan_points(source)) else {
+    let Some(origin) = Point::box_middle(&plan_points(source)) else {
         return Err(ServiceError::EmptyTemplate);
     };
     let back = Point::new(-origin.x_m, -origin.y_m);
@@ -328,7 +305,11 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
         slots.push((track.character.clone(), slot.clone()));
         figures.push(TemplateFigure {
             slot,
-            marks: track.marks.iter().map(|m| filed_mark(m, back)).collect(),
+            marks: track
+                .marks
+                .iter()
+                .map(|m| m.map_points(|p| filed(p, back)))
+                .collect(),
         });
     }
 
@@ -339,7 +320,7 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
             marks: camera
                 .marks
                 .iter()
-                .map(|m| filed_camera_mark(m, back))
+                .map(|m| m.map_points(|p| filed(p, back)))
                 .collect(),
             follows: camera.follows.as_ref().and_then(|character| {
                 let found = slots.iter().find(|(id, _)| id == character);
@@ -435,39 +416,9 @@ fn plan_points(plan: &FloorPlan) -> Vec<Point> {
         .collect()
 }
 
-fn box_middle(points: &[Point]) -> Option<Point> {
-    let mut found: Option<(Point, Point)> = None;
-
-    for &p in points {
-        let (min, max) = found.unwrap_or((p, p));
-        found = Some((
-            Point::new(min.x_m.min(p.x_m), min.y_m.min(p.y_m)),
-            Point::new(max.x_m.max(p.x_m), max.y_m.max(p.y_m)),
-        ));
-    }
-
-    found.map(|(min, max)| min.lerp(max, 0.5))
-}
-
 fn filed(point: Point, back: Point) -> Point {
     let step = |v: f64| (v / FILED_STEP_M).round() * FILED_STEP_M;
     Point::new(step(point.x_m + back.x_m), step(point.y_m + back.y_m))
-}
-
-fn filed_mark(mark: &Mark, back: Point) -> Mark {
-    Mark {
-        at: filed(mark.at, back),
-        via: mark.via.iter().map(|via| filed(*via, back)).collect(),
-        ..mark.clone()
-    }
-}
-
-fn filed_camera_mark(mark: &CameraMark, back: Point) -> CameraMark {
-    CameraMark {
-        at: filed(mark.at, back),
-        via: mark.via.iter().map(|via| filed(*via, back)).collect(),
-        ..mark.clone()
-    }
 }
 
 fn rename(project: &mut Project, id: &str, name: &str) -> Result<(), ServiceError> {

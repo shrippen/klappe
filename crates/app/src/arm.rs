@@ -2,7 +2,7 @@
 //! has armed it (LH-104, LH-105, LH-109): no tool is switched. Like the tools (`tools.rs`),
 //! no geometry here.
 
-use klappe_services::{PlanEdit, Point, Source};
+use klappe_services::{track_of, PlanEdit, Point, Source, TrackKind};
 
 /// What the next click does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -44,14 +44,20 @@ enum Subject<'a> {
     Object(&'a str),
 }
 
+/// The track of the session's rule is the subject, but not for a lamp, and not for a grip on an
+/// object's size or outline: those arm nothing.
 fn subject(selected: Option<&Source>) -> Option<Subject<'_>> {
-    match selected? {
-        Source::Figure(id)
-        | Source::Mark { character: id, .. }
-        | Source::FigureVia { character: id, .. } => Some(Subject::Figure(id)),
-        Source::Camera(id) | Source::CameraVia { camera: id, .. } => Some(Subject::Camera(id)),
-        Source::Object(id) | Source::ObjectMark { object: id, .. } => Some(Subject::Object(id)),
-        _ => None,
+    let source = selected?;
+
+    if matches!(source, Source::ObjectGrip { .. }) {
+        return None;
+    }
+
+    match track_of(source)? {
+        (TrackKind::Figure, id) => Some(Subject::Figure(id)),
+        (TrackKind::Camera, id) => Some(Subject::Camera(id)),
+        (TrackKind::Object, id) => Some(Subject::Object(id)),
+        (TrackKind::Cut | TrackKind::Light, _) => None,
     }
 }
 
@@ -215,6 +221,66 @@ mod tests {
         assert_eq!(
             axis_pair(Some(&Source::Camera("a".into())), Some(&figure("b"))),
             None
+        );
+    }
+
+    /// A lamp, its grip and a grip on an object's size name no subject.
+    #[test]
+    fn a_lamp_and_an_object_grip_arm_nothing() {
+        let grip = Source::ObjectGrip {
+            object: "chair".into(),
+            grip: klappe_services::ObjectGrip::Width,
+        };
+        let beam = Source::LightGrip {
+            light: "l".into(),
+            grip: klappe_services::LightGrip::Beam,
+        };
+
+        for selected in [
+            Source::Light("l".into()),
+            beam,
+            grip,
+            Source::Note("n".into()),
+        ] {
+            assert!(!can_arm(Armed::NextMark, Some(&selected)));
+            assert_eq!(click_edit(Armed::NextMark, Some(&selected), at()), None);
+        }
+    }
+
+    /// A grip on a way names the figure or camera it belongs to.
+    #[test]
+    fn a_grip_on_a_way_arms_its_figure_or_camera() {
+        let via = |camera: bool| {
+            let bend = klappe_services::Bend::At(0);
+            match camera {
+                true => Source::CameraVia {
+                    camera: "a".into(),
+                    index: 1,
+                    bend,
+                },
+                false => Source::FigureVia {
+                    character: "e".into(),
+                    index: 1,
+                    bend,
+                },
+            }
+        };
+
+        assert!(can_arm(Armed::AxisTo, Some(&via(false))));
+        assert!(!can_arm(Armed::AxisTo, Some(&via(true))));
+        assert_eq!(
+            click_edit(Armed::NextMark, Some(&via(true)), at()),
+            Some(PlanEdit::AddCameraMark {
+                camera: "a".into(),
+                at: at()
+            })
+        );
+        assert_eq!(
+            click_edit(Armed::NextMark, Some(&via(false)), at()),
+            Some(PlanEdit::AddMark {
+                character: "e".into(),
+                at: at()
+            })
         );
     }
 

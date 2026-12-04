@@ -40,7 +40,7 @@ Item {
         group: "view"
         text: views.texts.t("view.cameraViews")
         shortcut: "Shift+C"
-        keys: views.keyName("Shift+C")
+        keyName: views.keyName
         checkable: true
         checked: views.cameraViews
         enabled: views.controller.loaded && !views.locked
@@ -52,7 +52,7 @@ Item {
         group: "view"
         text: views.texts.t("view.shotDescription")
         shortcut: "Shift+S"
-        keys: views.keyName("Shift+S")
+        keyName: views.keyName
         checkable: true
         checked: views.description
         enabled: views.controller.loaded && !views.locked

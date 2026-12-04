@@ -60,7 +60,7 @@ Item {
         direction: -1
         text: nav.texts.t("retime.markEarlier")
         shortcut: "Ctrl+Shift+Left"
-        keys: nav.keyName("Ctrl+Shift+←")
+        keyName: nav.keyName
         enabled: nav.markSelected
     }
     Edge {
@@ -69,7 +69,7 @@ Item {
         what: "mark"
         text: nav.texts.t("retime.markLater")
         shortcut: "Ctrl+Shift+Right"
-        keys: nav.keyName("Ctrl+Shift+→")
+        keyName: nav.keyName
         enabled: nav.markSelected
     }
     Edge { id: actFromEarlier; cmd: "retime.fromEarlier"; what: "shot-from"; direction: -1; text: nav.texts.t("retime.fromEarlier"); enabled: nav.shotSelected }

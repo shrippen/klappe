@@ -10,8 +10,8 @@ use klappe_services::Language;
 use klappe_services::{error_text, fdx_loss_text, FdxLoss};
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
-    SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Source, Texts, VideoOptions,
-    VideoRange, VideoSize, FFMPEG,
+    SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Texts, VideoOptions, VideoRange,
+    VideoSize, FFMPEG,
 };
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -232,10 +232,7 @@ impl qobject::Controller {
             return false;
         };
 
-        let camera = match self.rust().selected.only() {
-            Some(Source::Camera(id)) => Some(id.clone()),
-            _ => None,
-        };
+        let camera = self.rust().selected.camera().map(str::to_owned);
         let options = ExportOptions {
             paper: PaperSetup::from_name(&paper.to_string()),
             order: shot_order(&order.to_string()),

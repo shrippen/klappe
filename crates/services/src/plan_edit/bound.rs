@@ -63,6 +63,11 @@ fn binding_of(source: &Source) -> Option<Binding> {
     }
 }
 
+/// Whether a label can be bound to `source`: the menu offers the entry for it.
+pub fn can_label(source: &Source) -> bool {
+    binding_of(source).is_some()
+}
+
 /// Where the element `key` names is at `time_s`; `None` when it is gone.
 fn anchor(set: &SetPlan, plan: &FloorPlan, time_s: f64, key: &str) -> Option<Anchor> {
     match Binding::parse(key)? {

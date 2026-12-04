@@ -1,0 +1,19 @@
+[package]
+name = "klappe-datenblatt"
+description = "The VFX data sheet of Klappe Companion (unterwegs/, E-19): data, rules, export formats as bytes, backup and merge. No files, no window, no clock."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

@@ -2,6 +2,7 @@ use std::fmt::Write;
 
 use crate::canvas::{dash_array, num, Anchor, Doc, Fill, Geom, Prim, Pt, Rect, Stroke, Weight};
 use crate::image::base64;
+use crate::sheet::escape;
 
 const FONT_FAMILY: &str = "Helvetica, Arial, sans-serif";
 const CLIP_ID: &str = "plan";
@@ -208,19 +209,4 @@ fn image(prim: &Prim) -> String {
         picture.mime(),
         base64(&picture.bytes)
     )
-}
-
-fn escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            c => out.push(c),
-        }
-    }
-
-    out
 }

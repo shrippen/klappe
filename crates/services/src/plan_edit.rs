@@ -38,6 +38,7 @@ use add::{
     edit_light, edit_note, free_id,
 };
 use background::edit_background;
+pub use bound::can_label;
 use check::check;
 use drawings::set_drawing_style;
 pub(crate) use edge_snap::snap_to_edges;

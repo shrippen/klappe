@@ -34,7 +34,7 @@ Item {
         group: "export"
         text: exports.texts.t("menu.pdf")
         shortcut: "Ctrl+P"
-        keys: exports.keyName("Ctrl+P")
+        keyName: exports.keyName
         enabled: exports.controller.loaded
         onTriggered: exports.dialog.request("pdf")
     }
