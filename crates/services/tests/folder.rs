@@ -315,6 +315,30 @@ mod trash {
         let _ = std::fs::remove_dir_all(shm);
     }
 
+    /// A target that was there before is not ours to clean up.
+    #[test]
+    fn a_taken_target_stays_as_it_was() {
+        let shm = Path::new("/dev/shm/klappe-folder-taken");
+        let _ = std::fs::remove_dir_all(shm);
+        let taken = shm.join("taken.klappe");
+        if std::fs::create_dir_all(&taken).is_err() {
+            return;
+        }
+        own_trash();
+        std::fs::write(taken.join("keep.txt"), "mine").unwrap();
+        let dir = project(&scratch("move-taken-target"), "taken.klappe");
+
+        let moved = klappe_store::move_folder(&dir, &taken);
+
+        assert!(moved.is_err());
+        assert_eq!(
+            std::fs::read_to_string(taken.join("keep.txt")).unwrap(),
+            "mine"
+        );
+        assert!(dir.is_dir());
+        let _ = std::fs::remove_dir_all(shm);
+    }
+
     /// A link is copied as a link: one to the parent folder neither loops nor copies the world.
     #[test]
     fn a_link_is_copied_as_a_link() {

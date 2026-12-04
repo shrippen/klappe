@@ -117,6 +117,8 @@ pub fn move_folder(from: &Path, to: &Path) -> Result<(), StoreError> {
         return Err(io_err(to, e));
     }
 
+    // Only what this call made is cleaned up: a `to` that was there is not ours.
+    fs::create_dir(to).map_err(|e| io_err(to, e))?;
     if let Err(e) = copy_tree(from, to) {
         let _ = fs::remove_dir_all(to);
 
@@ -131,8 +133,8 @@ pub fn move_folder(from: &Path, to: &Path) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Copies what is in `from` into the folder `to`, which exists.
 fn copy_tree(from: &Path, to: &Path) -> Result<(), StoreError> {
-    fs::create_dir(to).map_err(|e| io_err(to, e))?;
     for entry in fs::read_dir(from).map_err(|e| io_err(from, e))? {
         let entry = entry.map_err(|e| io_err(from, e))?;
         let path = entry.path();
@@ -143,6 +145,7 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), StoreError> {
             continue;
         }
         if kind.is_dir() {
+            fs::create_dir(&target).map_err(|e| io_err(&target, e))?;
             copy_tree(&path, &target)?;
             continue;
         }
