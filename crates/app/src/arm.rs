@@ -218,6 +218,66 @@ mod tests {
         );
     }
 
+    /// A lamp, its grip and a grip on an object's size name no subject.
+    #[test]
+    fn a_lamp_and_an_object_grip_arm_nothing() {
+        let grip = Source::ObjectGrip {
+            object: "chair".into(),
+            grip: klappe_services::ObjectGrip::Width,
+        };
+        let beam = Source::LightGrip {
+            light: "l".into(),
+            grip: klappe_services::LightGrip::Beam,
+        };
+
+        for selected in [
+            Source::Light("l".into()),
+            beam,
+            grip,
+            Source::Note("n".into()),
+        ] {
+            assert!(!can_arm(Armed::NextMark, Some(&selected)));
+            assert_eq!(click_edit(Armed::NextMark, Some(&selected), at()), None);
+        }
+    }
+
+    /// A grip on a way names the figure or camera it belongs to.
+    #[test]
+    fn a_grip_on_a_way_arms_its_figure_or_camera() {
+        let via = |camera: bool| {
+            let bend = klappe_services::Bend::At(0);
+            match camera {
+                true => Source::CameraVia {
+                    camera: "a".into(),
+                    index: 1,
+                    bend,
+                },
+                false => Source::FigureVia {
+                    character: "e".into(),
+                    index: 1,
+                    bend,
+                },
+            }
+        };
+
+        assert!(can_arm(Armed::AxisTo, Some(&via(false))));
+        assert!(!can_arm(Armed::AxisTo, Some(&via(true))));
+        assert_eq!(
+            click_edit(Armed::NextMark, Some(&via(true)), at()),
+            Some(PlanEdit::AddCameraMark {
+                camera: "a".into(),
+                at: at()
+            })
+        );
+        assert_eq!(
+            click_edit(Armed::NextMark, Some(&via(false)), at()),
+            Some(PlanEdit::AddMark {
+                character: "e".into(),
+                at: at()
+            })
+        );
+    }
+
     #[test]
     fn what_can_be_armed() {
         let camera = Source::Camera("a".into());
