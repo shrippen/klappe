@@ -156,17 +156,13 @@ fn shift_marks<M>(
     }
 
     let end = *parts(&mut marks[index]).0;
-    let landed = snap(
-        Point::new(end.x_m + by_m.0, end.y_m + by_m.1),
-        snapping,
-        grid,
-    );
+    let landed = snap(end.shifted(by_m), snapping, grid);
     let (dx, dy) = (landed.x_m - end.x_m, landed.y_m - end.y_m);
     if (dx, dy) == (0.0, 0.0) {
         return Ok(());
     }
 
-    let moved = |p: Point| Point::new(p.x_m + dx, p.y_m + dy);
+    let moved = |p: Point| p.shifted((dx, dy));
     let (old_start, old_end) = (*parts(&mut marks[before]).0, end);
 
     // The way's own bends and ends go along; its neighbours' bends follow the moved end.

@@ -25,6 +25,24 @@ impl Point {
         )
     }
 
+    /// The point `by_m` (x, y) further on.
+    pub fn shifted(self, by_m: (f64, f64)) -> Point {
+        Point::new(self.x_m + by_m.0, self.y_m + by_m.1)
+    }
+
+    /// The middle of the box that holds all `points`; `None` for no points.
+    pub fn box_middle(points: &[Point]) -> Option<Point> {
+        let first = *points.first()?;
+        let (mut min, mut max) = (first, first);
+
+        for p in points {
+            min = Point::new(min.x_m.min(p.x_m), min.y_m.min(p.y_m));
+            max = Point::new(max.x_m.max(p.x_m), max.y_m.max(p.y_m));
+        }
+
+        Some(min.lerp(max, 0.5))
+    }
+
     /// The point turned clockwise on the plan by `deg` about `centre`.
     pub fn turned(self, centre: Point, deg: f64) -> Point {
         if deg == 0.0 {
@@ -229,5 +247,25 @@ mod tests {
 
         assert_eq!(o.bearing_deg(Point::new(1.0, 0.0)), 0.0);
         assert_eq!(o.bearing_deg(Point::new(0.0, 1.0)), 90.0);
+    }
+
+    #[test]
+    fn shifted_moves_by_the_pair() {
+        assert_eq!(
+            Point::new(1.0, 2.0).shifted((0.5, -1.0)),
+            Point::new(1.5, 1.0)
+        );
+    }
+
+    #[test]
+    fn box_middle_is_the_middle_of_the_extremes() {
+        let points = [
+            Point::new(0.0, 4.0),
+            Point::new(6.0, 0.0),
+            Point::new(2.0, 2.0),
+        ];
+
+        assert_eq!(Point::box_middle(&points), Some(Point::new(3.0, 2.0)));
+        assert_eq!(Point::box_middle(&[]), None);
     }
 }
