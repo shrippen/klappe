@@ -59,7 +59,8 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 
 - A block depends only on the layer directly below it; the dependencies are the ones in
   its `Cargo.toml`. Nothing depends upwards.
-- Exception: `services/` also depends on `model/`, whose types it passes on.
+- Exception: `services/` also depends on `model/`, whose types it passes on, and on
+  `datenblatt/`, which stands at the bottom beside `imagehead/`.
 - Surfaces (`app/`, `tui/`, `cli/`) depend on `services/` only (`app/` also on `mcp/`, below):
   never on files, export, `stellprobe/` or `model/` directly. What they need, `services/`
   re-exports.
