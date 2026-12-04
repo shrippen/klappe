@@ -105,6 +105,44 @@ pub fn set_aside(dir: &Path) -> Result<PathBuf, StoreError> {
     Ok(aside)
 }
 
+/// Moves the folder `from` to `to`, a path that is not taken. Across file systems a rename
+/// cannot do it: the folder is copied, then `from` goes to the trash. A trash that refuses
+/// removes the copy again, so nothing is lost or doubled.
+pub fn move_folder(from: &Path, to: &Path) -> Result<(), StoreError> {
+    let Err(e) = fs::rename(from, to) else {
+        return Ok(());
+    };
+    if e.kind() != std::io::ErrorKind::CrossesDevices {
+        return Err(io_err(to, e));
+    }
+
+    copy_tree(from, to)?;
+    if let Err(e) = move_to_trash(from) {
+        let _ = fs::remove_dir_all(to);
+
+        return Err(e);
+    }
+
+    Ok(())
+}
+
+fn copy_tree(from: &Path, to: &Path) -> Result<(), StoreError> {
+    fs::create_dir(to).map_err(|e| io_err(to, e))?;
+    for entry in fs::read_dir(from).map_err(|e| io_err(from, e))? {
+        let entry = entry.map_err(|e| io_err(from, e))?;
+        let path = entry.path();
+        let target = to.join(entry.file_name());
+        if path.is_dir() {
+            copy_tree(&path, &target)?;
+            continue;
+        }
+
+        fs::copy(&path, &target).map_err(|e| io_err(&path, e))?;
+    }
+
+    Ok(())
+}
+
 /// Moves `dir` to the system trash (freedesktop, Windows recycle bin, macOS trash).
 #[cfg(not(target_os = "android"))]
 pub fn move_to_trash(dir: &Path) -> Result<(), StoreError> {

@@ -20,6 +20,7 @@ mod export;
 mod fade;
 mod figures;
 mod file;
+mod folder;
 mod free_view;
 mod layers;
 mod mode;

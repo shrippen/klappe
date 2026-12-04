@@ -60,6 +60,11 @@ pub fn example_dir(language: Language, data: &Path) -> PathBuf {
     data.join(EXAMPLES_DIR).join(name)
 }
 
+/// Whether `dir` lies in the drafts folder below `data`, the program's own: nobody backs it up.
+pub fn is_draft(dir: &Path, data: &Path) -> bool {
+    dir.starts_with(data.join(BLANK_DIR))
+}
+
 /// A new project in `data/entwuerfe`, see `Session::create_blank`.
 pub fn blank_project(language: Language, data: &Path) -> Result<Session, ServiceError> {
     Session::create_blank(&data.join(BLANK_DIR), language)
@@ -117,6 +122,15 @@ mod tests {
         assert!(third.dir().ends_with("unbenannt-2.klappe"));
         assert_eq!(third.project().title, "Unbenannt 2");
         let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_draft_is_a_project_below_the_drafts_folder() {
+        let data = Path::new("/data/klappe");
+
+        assert!(is_draft(&data.join("entwuerfe/unbenannt-1.klappe"), data));
+        assert!(!is_draft(&data.join("beispiel/beispiel-de.klappe"), data));
+        assert!(!is_draft(Path::new("/home/a/entwuerfe/x.klappe"), data));
     }
 
     #[test]

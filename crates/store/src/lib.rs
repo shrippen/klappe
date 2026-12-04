@@ -11,7 +11,7 @@
 //! load_template_file, save_template_file ◄──► vorlagen.toml, or any template file to pass on
 //! read_tree, encode_tree, load_tree, write_changes   a folder as bytes, what a save writes, reading such bytes as a project, writing only what changed (disk.rs)
 //! write_atomic, write_tree, project_mtime, ..  whole-folder file operations (tree.rs)
-//! read_files, folder_size, free_sibling, free_numbered, set_aside, move_to_trash   a folder as bytes, its size, a free name beside it, renamed to one, the system trash (folder.rs)
+//! read_files, folder_size, free_sibling, free_numbered, set_aside, move_folder, move_to_trash   a folder as bytes, its size, a free name beside it, renamed to one, moved (copied and trashed across disks), the system trash (folder.rs)
 //! ```
 //!
 //! Depends on the model only; knows nothing of Stellprobe or the script parser.
@@ -57,7 +57,9 @@ pub use disk::{
 pub use error::StoreError;
 pub use files::load_script_file;
 use files::{Dir, Kind};
-pub use folder::{folder_size, free_numbered, free_sibling, move_to_trash, read_files, set_aside};
+pub use folder::{
+    folder_size, free_numbered, free_sibling, move_folder, move_to_trash, read_files, set_aside,
+};
 pub use images::{
     add_image, add_image_bytes, image_size, image_stamp, is_image_path, read_image, ImageStamp,
 };

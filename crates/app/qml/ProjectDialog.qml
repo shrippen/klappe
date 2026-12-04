@@ -16,8 +16,8 @@ import "ProjectData.js" as ProjectData
 //   └─────────────────────────────────┴───────────────────────┘
 //
 // The first four tabs show a list and its form; the fifth holds what is set once for the
-// project: shot numbers, the VFX checklist and the script setup. The dialog is as high as its
-// content but at most the window less margins; taller, the content scrolls and the Close
+// project: its title and folder, shot numbers, the VFX checklist and the script setup. The
+// dialog is as high as its content but at most the window less margins; taller, the content scrolls and the Close
 // button stays.
 //
 // The list on the left picks, the form on the right changes: no dialog opens over this one,
@@ -38,6 +38,9 @@ Item {
     // The setup shown while no project is open.
     readonly property var noScript: ({ language: "", words: "local", paper: "a4", contd_after_action: false,
                                        scene_numbering: "locked", first_scene: 1 })
+
+    // The folder shown while no project is open.
+    readonly property var noFolder: ({ path: "", short: "", url: "", draft: false })
 
     readonly property var project: ProjectData.of(controller.projectJson)
 
@@ -345,6 +348,16 @@ Item {
                     Layout.fillWidth: true
                     visible: tabs.currentIndex === root.settingsTab
                     spacing: Kirigami.Units.largeSpacing
+
+                    // The title and the folder (D-67).
+                    ProjectFolderForm {
+                        objectName: "projectFolder"
+                        Layout.fillWidth: true
+                        texts: root.texts
+                        controller: root.controller
+                        title: root.controller.title
+                        folder: root.project.folder || root.noFolder
+                    }
 
                     // How new shots are numbered (LH-76): one scheme per project.
                     ColumnLayout {

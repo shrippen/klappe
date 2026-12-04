@@ -10,7 +10,7 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::{book_report_text, error_text, load_notes_text};
-use klappe_services::{ProjectEdit, ServiceError, Session};
+use klappe_services::{ProjectEdit, Saved, ServiceError, Session};
 use std::path::Path;
 
 impl qobject::Controller {
@@ -34,14 +34,65 @@ impl qobject::Controller {
     pub(super) fn rename_recent(mut self: Pin<&mut Self>, path: &QString, title: &QString) -> bool {
         let renamed =
             klappe_services::rename_project(Path::new(&path.to_string()), &title.to_string());
-        if !self.as_mut().finish_folder(renamed) {
+        let new = renamed.as_ref().ok().cloned();
+        if !self.as_mut().finish_folder(renamed.map(drop)) {
             return false;
         }
 
-        // The card is read again: the tile shows the new title.
-        let list = recent::parse_recent(&self.rust().recent_store.to_string());
-        self.show_recent(&list);
+        // The folder has a new name; the card is read again, so the tile shows the new title.
+        let new = new.unwrap_or_default();
+        self.replace_recent(&path.to_string(), &new.to_string_lossy());
         true
+    }
+
+    pub(super) fn rename_folder(self: Pin<&mut Self>, title: &QString) -> bool {
+        let title = title.to_string();
+
+        self.change_folder(|s| s.rename_folder(&title))
+    }
+
+    pub(super) fn move_folder(self: Pin<&mut Self>, parent: &QString) -> bool {
+        let parent = fileurl::to_path(&parent.to_string());
+
+        self.change_folder(|s| s.move_folder(&parent))
+    }
+
+    /// Runs `change` on the open project's folder and follows it: the list of recent
+    /// projects, the title in the header. A file changed outside and here is a question, not
+    /// an error.
+    fn change_folder(
+        mut self: Pin<&mut Self>,
+        change: impl FnOnce(&mut Session) -> Result<Saved, ServiceError>,
+    ) -> bool {
+        // The save takes over what changed outside only; this tells it (`outsideTaken`).
+        self.as_mut().check_outside();
+        let Some(s) = self.as_mut().session() else {
+            return false;
+        };
+        let old = s.dir().to_string_lossy().into_owned();
+        let result = change(s);
+        let new = s.dir().to_string_lossy().into_owned();
+
+        self.as_mut().show_outside();
+        if matches!(result, Ok(Saved::Conflict)) {
+            self.outside_asked();
+            return false;
+        }
+        if !self.as_mut().finish_folder(result.map(drop)) {
+            return false;
+        }
+
+        self.as_mut().replace_recent(&old, &new);
+        self.refresh();
+        true
+    }
+
+    /// `new` in the list of recent projects where `old` stood.
+    fn replace_recent(self: Pin<&mut Self>, old: &str, new: &str) {
+        let list = recent::parse_recent(&self.rust().recent_store.to_string());
+        let list = recent::replace_recent(&list, old, new);
+
+        self.show_recent(&list);
     }
 
     pub(super) fn archive_recent(mut self: Pin<&mut Self>, path: &QString) -> bool {

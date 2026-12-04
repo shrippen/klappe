@@ -1,10 +1,10 @@
-//! Rename, archive and trash of a project folder from the start page, on a copy of the example
+//! Rename, move, archive and trash of a project folder from the start page, on a copy of the example
 //! project. The trash is a folder of the test: `XDG_DATA_HOME` is set before the first call.
 #![allow(clippy::unwrap_used)]
 
 use std::path::{Path, PathBuf};
 
-use klappe_services::{rename_project, ServiceError, Session};
+use klappe_services::{move_project, rename_project, OnOutside, Saved, ServiceError, Session};
 
 fn example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe")
@@ -39,17 +39,55 @@ fn project(parent: &Path, name: &str) -> PathBuf {
 }
 
 #[test]
-fn a_rename_changes_the_title_and_nothing_else() {
+fn a_rename_gives_the_folder_the_title_as_its_name() {
     let parent = scratch("rename");
     let dir = project(&parent, "film.klappe");
     let script = Session::open(&dir).unwrap().script_text().to_owned();
 
-    rename_project(&dir, "  Neuer Titel ").unwrap();
+    let renamed = rename_project(&dir, "  Neuer Titel ").unwrap();
 
-    let session = Session::open(&dir).unwrap();
+    assert_eq!(renamed, parent.join("Neuer-Titel.klappe"));
+    assert!(!dir.exists());
+    let session = Session::open(&renamed).unwrap();
     assert_eq!(session.project().title, "Neuer Titel");
     assert_eq!(session.script_text(), script);
-    assert!(parent.join("film.klappe").is_dir());
+}
+
+#[test]
+fn a_taken_name_gets_a_number() {
+    let parent = scratch("rename-taken");
+    let dir = project(&parent, "film.klappe");
+    project(&parent, "Neu.klappe");
+
+    let renamed = rename_project(&dir, "Neu").unwrap();
+
+    assert_eq!(renamed, parent.join("Neu (2).klappe"));
+    assert!(parent.join("Neu.klappe").is_dir());
+}
+
+#[test]
+fn characters_a_file_name_cannot_hold_are_replaced() {
+    let parent = scratch("rename-chars");
+    let dir = project(&parent, "film.klappe");
+
+    let renamed = rename_project(&dir, "Wartburg · Teil 1/2").unwrap();
+
+    assert_eq!(renamed, parent.join("Wartburg---Teil-1-2.klappe"));
+    assert_eq!(
+        Session::open(&renamed).unwrap().project().title,
+        "Wartburg · Teil 1/2"
+    );
+}
+
+#[test]
+fn the_same_name_changes_only_the_title() {
+    let parent = scratch("rename-same");
+    let dir = project(&parent, "Neu.klappe");
+
+    let renamed = rename_project(&dir, "Neu").unwrap();
+
+    assert_eq!(renamed, dir);
+    assert_eq!(Session::open(&dir).unwrap().project().title, "Neu");
 }
 
 #[test]
@@ -61,6 +99,113 @@ fn a_blank_title_is_refused_and_the_project_stays() {
 
     assert!(matches!(refused, Err(ServiceError::BadValue { .. })));
     assert_eq!(Session::open(&dir).unwrap().project().title, title);
+}
+
+#[test]
+fn a_move_keeps_the_folder_name() {
+    let parent = scratch("move");
+    let dir = project(&parent, "film.klappe");
+    let target = parent.join("anderswo");
+    std::fs::create_dir_all(&target).unwrap();
+
+    let moved = move_project(&dir, &target).unwrap();
+
+    assert_eq!(moved, target.join("film.klappe"));
+    assert!(!dir.exists());
+    assert!(Session::open(&moved).is_ok());
+}
+
+#[test]
+fn a_move_to_a_taken_name_gets_a_number() {
+    let parent = scratch("move-taken");
+    let dir = project(&parent, "a/film.klappe");
+    let target = parent.join("b");
+    project(&target, "film.klappe");
+
+    let moved = move_project(&dir, &target).unwrap();
+
+    assert_eq!(moved, target.join("film (2).klappe"));
+    assert!(target.join("film.klappe").is_dir());
+}
+
+#[test]
+fn a_move_to_the_same_parent_does_nothing() {
+    let parent = scratch("move-same");
+    let dir = project(&parent, "film.klappe");
+
+    assert_eq!(move_project(&dir, &parent).unwrap(), dir);
+    assert!(dir.is_dir());
+}
+
+/// The open project saves first, goes on in the new folder, and undo does not bring the old
+/// title back.
+#[test]
+fn the_open_session_follows_a_rename() {
+    let parent = scratch("session-rename");
+    let dir = project(&parent, "film.klappe");
+    let mut session = Session::open(&dir).unwrap();
+    session.set_script_text("INT. KELLER - TAG\n\nEin Text.\n");
+    session
+        .edit_project(klappe_services::ProjectEdit::AddLocation {
+            name: "Keller".into(),
+            venue: klappe_model::Venue::Indoor,
+            width_m: 4.0,
+            depth_m: 4.0,
+            wall_height_m: 2.5,
+            site: None,
+        })
+        .unwrap();
+
+    assert_eq!(session.rename_folder(" Neu ").unwrap(), Saved::Done);
+
+    assert_eq!(session.dir(), parent.join("Neu.klappe"));
+    assert!(!dir.exists());
+    assert_eq!(session.project().title, "Neu");
+    assert!(!session.is_dirty());
+    session.undo();
+    assert_eq!(session.project().title, "Neu");
+    session.redo();
+    assert_eq!(session.project().title, "Neu");
+    let reopened = Session::open(session.dir()).unwrap();
+    assert_eq!(reopened.project().title, "Neu");
+    assert!(reopened
+        .project()
+        .locations
+        .iter()
+        .any(|l| l.name == "Keller"));
+    assert!(reopened.script_text().contains("Ein Text."));
+}
+
+#[test]
+fn a_blank_title_leaves_the_open_folder_alone() {
+    let parent = scratch("session-blank");
+    let dir = project(&parent, "film.klappe");
+    let mut session = Session::open(&dir).unwrap();
+
+    assert!(matches!(
+        session.rename_folder("  "),
+        Err(ServiceError::BadValue { .. })
+    ));
+    assert_eq!(session.dir(), dir);
+}
+
+#[test]
+fn the_open_session_follows_a_move() {
+    let parent = scratch("session-move");
+    let dir = project(&parent, "film.klappe");
+    let target = parent.join("anderswo");
+    std::fs::create_dir_all(&target).unwrap();
+    let mut session = Session::open(&dir).unwrap();
+    session.rename_project("Nach dem Umzug").unwrap();
+
+    assert_eq!(session.move_folder(&target).unwrap(), Saved::Done);
+
+    assert_eq!(session.dir(), target.join("film.klappe"));
+    assert_eq!(
+        Session::open(session.dir()).unwrap().project().title,
+        "Nach dem Umzug"
+    );
+    assert_eq!(session.save(OnOutside::Ask).unwrap(), Saved::Done);
 }
 
 /// Trash and archive: the trash is checked in its freedesktop folder (`XDG_DATA_HOME`), so on
@@ -85,6 +230,28 @@ mod trash {
         });
 
         home.join("Trash/files")
+    }
+
+    /// Another file system: the folder is copied and the old one goes to the trash. `/dev/shm`
+    /// is a RAM disk, the projects lie on the disk of the build.
+    #[test]
+    fn a_move_across_disks_copies_and_trashes_the_old_folder() {
+        let shm = Path::new("/dev/shm/klappe-folder-test");
+        let _ = std::fs::remove_dir_all(shm);
+        if std::fs::create_dir_all(shm).is_err() {
+            return;
+        }
+        let trash = own_trash();
+        let dir = project(&scratch("move-disks"), "disks.klappe");
+        let title = Session::open(&dir).unwrap().project().title.clone();
+
+        let moved = move_project(&dir, shm).unwrap();
+
+        assert_eq!(moved, shm.join("disks.klappe"));
+        assert_eq!(Session::open(&moved).unwrap().project().title, title);
+        assert!(!dir.exists());
+        assert!(trash.join("disks.klappe").is_dir());
+        let _ = std::fs::remove_dir_all(shm);
     }
 
     /// The stored entries of a ZIP written by `zip_files`: name and bytes, in order.

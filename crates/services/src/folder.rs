@@ -1,4 +1,5 @@
-//! What the start page does to a project's folder without opening it: rename, archive, trash.
+//! What the start page does to a project's folder without opening it: rename, move, archive,
+//! trash. The open project does the same through `Session` (`session/folder.rs`).
 //!
 //! ```text
 //! archive: store::folder_size ──► export::zip_fits (refuses a folder too big)
@@ -8,20 +9,61 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::export_format::file_stem;
 use crate::session::check_title;
 use crate::ServiceError;
 
 const ARCHIVE_EXT: &str = "zip";
+const PROJECT_EXT: &str = "klappe";
 
-/// Gives the project in `dir` the title `title`; the folder keeps its name.
-pub fn rename_project(dir: &Path, title: &str) -> Result<(), ServiceError> {
+/// Gives the project in `dir` the title `title` and its folder the name `<title>.klappe`
+/// beside it (`<title> (2).klappe` if that is taken; the title cleaned like a file name,
+/// `file_stem`). Returns the folder, which is `dir` when the name stays.
+pub fn rename_project(dir: &Path, title: &str) -> Result<PathBuf, ServiceError> {
     let title = check_title(title)?;
 
     let mut loaded = crate::load::load_project(dir)?;
     loaded.project.title = title.to_owned();
     klappe_store::save(dir, &loaded.project, None)?;
 
-    Ok(())
+    name_folder(dir, title)
+}
+
+/// Moves the folder `dir` below `parent` under its own name (`<name> (2).klappe` if that is
+/// taken there). Returns the new folder, which is `dir` when `parent` is where it is.
+pub fn move_project(dir: &Path, parent: &Path) -> Result<PathBuf, ServiceError> {
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    let same = parent.join(name.as_ref());
+    if same == dir {
+        return Ok(dir.to_owned());
+    }
+
+    let target = match same.exists() {
+        true => {
+            let stem = name
+                .strip_suffix(&format!(".{PROJECT_EXT}"))
+                .unwrap_or(&name);
+            klappe_store::free_sibling(&parent.join(stem), PROJECT_EXT)?
+        }
+        false => same,
+    };
+    klappe_store::move_folder(dir, &target)?;
+
+    Ok(target)
+}
+
+/// Renames the folder `dir` after `title` (checked); `dir` itself when it has that name.
+pub(crate) fn name_folder(dir: &Path, title: &str) -> Result<PathBuf, ServiceError> {
+    let stem = file_stem(title);
+    let wanted = dir.with_file_name(format!("{stem}.{PROJECT_EXT}"));
+    if wanted == dir {
+        return Ok(dir.to_owned());
+    }
+
+    let target = klappe_store::free_sibling(&dir.with_file_name(&stem), PROJECT_EXT)?;
+    klappe_store::move_folder(dir, &target)?;
+
+    Ok(target)
 }
 
 /// Packs the folder `dir` into `<dir>.zip` beside it (`<dir> (2).zip` if that is taken), then
