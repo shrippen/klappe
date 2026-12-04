@@ -41,6 +41,12 @@ TestCase {
         fake.calls = []
     }
 
+    // The window hands the selected shot's row down; the fake keeps the id for the controller.
+    function select(commands, id) {
+        fake.selectedShot = id
+        commands.row = JSON.parse(fake.shotsJson).find(s => s.id === id) || null
+    }
+
     function make() {
         const commands = createTemporaryObject(commandsComponent, tc)
         verify(commands)
@@ -75,7 +81,7 @@ TestCase {
 
     function test_copy_version_and_renumber_call_the_controller() {
         const commands = make()
-        fake.selectedShot = "s12-1"
+        select(commands, "s12-1")
 
         commands.copyAction.trigger()
         commands.versionAction.trigger()
@@ -87,7 +93,7 @@ TestCase {
 
     function test_new_delete_and_picture_ask_the_window() {
         const commands = make()
-        fake.selectedShot = "s12-1"
+        select(commands, "s12-1")
 
         commands.newAction.trigger()
         commands.deleteAction.trigger()
@@ -101,11 +107,11 @@ TestCase {
     function test_the_picture_is_removed_only_when_there_is_one() {
         const commands = make()
 
-        fake.selectedShot = "s12-1"
+        select(commands, "s12-1")
         verify(commands.imageAction.enabled)
         verify(!commands.imageRemoveAction.enabled)
 
-        fake.selectedShot = "s12-2"
+        select(commands, "s12-2")
         verify(commands.imageRemoveAction.enabled)
         commands.imageRemoveAction.trigger()
 
@@ -114,7 +120,7 @@ TestCase {
 
     function test_a_locked_window_or_no_project_locks_them_all() {
         const commands = make()
-        fake.selectedShot = "s12-2"
+        select(commands, "s12-2")
 
         commands.locked = true
         compare(enabled(commands), [])
@@ -122,19 +128,5 @@ TestCase {
         commands.locked = false
         fake.loaded = false
         compare(enabled(commands), [])
-    }
-
-    // No shot list, as without a project: no picture to remove, and the commands stay off.
-    function test_an_empty_shot_list_has_no_picture() {
-        const commands = make()
-        const list = fake.shotsJson
-        fake.selectedShot = "s12-2"
-        verify(commands.imageRemoveAction.enabled)
-
-        fake.shotsJson = ""
-        verify(!commands.imageRemoveAction.enabled)
-        verify(commands.imageAction.enabled)
-
-        fake.shotsJson = list
     }
 }

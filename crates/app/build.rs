@@ -144,9 +144,11 @@ fn main() {
         // Plain JavaScript is no QML file of the module; it goes in as a resource beside the pages.
         .qrc_resources([
             "qml/ChoiceData.js",
+            "qml/LayerData.js",
             "qml/ProjectData.js",
             "qml/KeyNames.js",
             "qml/SelectionData.js",
+            "qml/ShotData.js",
             "qml/TrackData.js",
             "qml/VfxRows.js",
         ])

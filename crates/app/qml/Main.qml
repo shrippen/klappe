@@ -6,6 +6,7 @@ import Kante
 import QtQuick.Dialogs
 import QtCore
 import io.github.shrippen.klappe
+import "ShotData.js" as ShotData
 
 // E-14 and D-02, D-03 (planung/DESIGN.md): header on top, tool bar below, script left, plan in
 // the middle, shot right, timeline below. Script, shot and timeline fold away (View menu). The
@@ -69,7 +70,7 @@ Kirigami.ApplicationWindow {
     Binding { target: KanteStyle; property: "kind"; value: KanteStyle.Kind.Kante }
     KanteScope { target: root.contentItem }
 
-    readonly property var shots: ctl.shotsJson ? JSON.parse(ctl.shotsJson) : []
+    readonly property var shots: ShotData.of(ctl.shotsJson)
     readonly property var selected: shots.find(s => s.id === ctl.selectedShot) || null
 
     pageStack.initialPage: Kirigami.Page {
@@ -87,6 +88,7 @@ Kirigami.ApplicationWindow {
                 Layout.margins: Kirigami.Units.smallSpacing
                 texts: texts
                 controller: ctl
+                shot: root.selected
                 tools: planTools
                 locked: backupNotice.blocking
                 showScript: workspace.scriptShown

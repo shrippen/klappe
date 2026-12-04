@@ -5,6 +5,7 @@ import QtQuick.Dialogs
 import Kante
 import "KeyNames.js" as KeyNames
 import "ChoiceData.js" as ChoiceData
+import "LayerData.js" as LayerData
 
 // The context menu of the plan (LH-100): right click, the Menu key or Shift+F10 on an element
 // (it is selected first) or on empty ground. The entries are the commands the keys of
@@ -43,13 +44,13 @@ QQC2.Menu {
     readonly property string layerName: layer === "" ? "" : texts.t("layer." + layer)
 
     // Fade (LH-15): the level of the layer, and the one a click brings.
-    readonly property var _fades: controller.fadesJson ? JSON.parse(controller.fadesJson) : ({})
+    readonly property var _fades: LayerData.fades(controller.fadesJson)
     readonly property var _fadeSteps: ChoiceData.of(controller.choicesJson).fade
     readonly property string fade: _fades[layer] || "100"
     readonly property string nextFade: _fadeSteps.length > 0 ? _fadeSteps[(_fadeSteps.indexOf(fade) + 1) % _fadeSteps.length] : fade
 
-    readonly property var _shown: controller.layersJson ? JSON.parse(controller.layersJson) : ({})
-    readonly property var _locks: controller.locksJson ? JSON.parse(controller.locksJson) : ({})
+    readonly property var _shown: LayerData.shown(controller.layersJson)
+    readonly property var _locks: LayerData.locks(controller.locksJson)
     /// The layers empty ground offers to bring back: locked ones, then hidden ones.
     readonly property var _lapsed: {
         if (onElement) {
