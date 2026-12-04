@@ -1,5 +1,5 @@
 use super::*;
-use klappe_model::Location;
+use klappe_model::{Location, Point};
 
 /// One scene with an empty plan and no cameras, on an empty set.
 pub(super) fn empty() -> Project {

@@ -18,7 +18,6 @@ crates/model/src/team.rs	name	ccn=17
 crates/script/src/write.rs	render	ccn=16
 crates/services/src/error_text.rs	error_text	ccn=59 length=98
 crates/services/src/field.rs	name	ccn=57
-crates/services/src/plan_edit.rs	apply	ccn=30 length=116
 crates/services/src/plan_edit/check.rs	check	ccn=19
 crates/services/src/plan_edit/group.rs	copy	ccn=19
 crates/services/tests/plan_edit.rs	-	lines=841

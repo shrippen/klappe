@@ -76,7 +76,7 @@ fn every_step_has_a_text_in_both_languages() {
     // A scan that finds nothing, or misses a name known to be there, must not pass vacuously.
     let scans: [(Vec<String>, &[&str]); 8] = [
         (
-            variants("src/plan_edit.rs", "PlanEdit"),
+            variants("src/plan_edit/edit.rs", "PlanEdit"),
             &["Remove", "AddObject", "SetLens"],
         ),
         (
