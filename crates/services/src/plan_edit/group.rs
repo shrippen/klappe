@@ -65,7 +65,7 @@ pub(super) fn spin(
     let members = movers(scope, sources);
     let placings = placings(scope, &members)?;
     let middles: Vec<Point> = placings.iter().map(|p| p.middle).collect();
-    let Some(centre) = box_middle(&middles) else {
+    let Some(centre) = Point::box_middle(&middles) else {
         return Ok(());
     };
 
@@ -199,19 +199,6 @@ fn placings(scope: &mut Scope<'_>, sources: &[Source]) -> Result<Vec<Placing>, S
         .collect()
 }
 
-/// The middle of the box that holds all `points`; `None` for no points.
-fn box_middle(points: &[Point]) -> Option<Point> {
-    let first = *points.first()?;
-    let (mut min, mut max) = (first, first);
-
-    for p in points {
-        min = Point::new(min.x_m.min(p.x_m), min.y_m.min(p.y_m));
-        max = Point::new(max.x_m.max(p.x_m), max.y_m.max(p.y_m));
-    }
-
-    Some(min.lerp(max, 0.5))
-}
-
 /// What a removal takes, in the order it takes it. A grip goes first (it only takes a bend
 /// out of a way, by an index the removals would shift, as an opening does by its wall's);
 /// marks and walls go from the back, so the indices of those still to go stay right. What a
@@ -261,10 +248,6 @@ fn bend_number(bend: Bend) -> usize {
     }
 }
 
-fn shifted(p: Point, by_m: (f64, f64)) -> Point {
-    Point::new(p.x_m + by_m.0, p.y_m + by_m.1)
-}
-
 fn copy(scope: &mut Scope<'_>, source: &Source, by_m: (f64, f64)) -> Result<Copied, ServiceError> {
     match source {
         Source::Object(id) => copy_object(scope, id, by_m)?,
@@ -278,7 +261,7 @@ fn copy(scope: &mut Scope<'_>, source: &Source, by_m: (f64, f64)) -> Result<Copi
 
             light.id = free_id("l", lights.iter().map(|l| l.id.as_str()));
             light.label = light.id.to_uppercase();
-            light.at = shifted(light.at, by_m);
+            light.at = light.at.shifted(by_m);
             lights.push(light);
         }
         Source::Note(id) => bound::copy_note(scope, id, by_m)?,
@@ -293,7 +276,7 @@ fn copy(scope: &mut Scope<'_>, source: &Source, by_m: (f64, f64)) -> Result<Copi
 
             drawing.id = free_id("d", drawings.iter().map(|d| d.id.as_str()));
             for p in points_mut(&mut drawing.shape) {
-                *p = shifted(*p, by_m);
+                *p = p.shifted(by_m);
             }
             drawings.push(drawing);
         }
@@ -301,8 +284,8 @@ fn copy(scope: &mut Scope<'_>, source: &Source, by_m: (f64, f64)) -> Result<Copi
             let set = scope.set.as_deref_mut().ok_or(ServiceError::Gone)?;
             let mut wall = set.walls.get(*index).cloned().ok_or(ServiceError::Gone)?;
 
-            wall.from = shifted(wall.from, by_m);
-            wall.to = shifted(wall.to, by_m);
+            wall.from = wall.from.shifted(by_m);
+            wall.to = wall.to.shifted(by_m);
             set.walls.push(wall);
         }
         Source::Camera(id) => {
@@ -312,8 +295,7 @@ fn copy(scope: &mut Scope<'_>, source: &Source, by_m: (f64, f64)) -> Result<Copi
             camera.id = letter.to_ascii_lowercase().to_string();
             camera.label = letter.to_string();
             for mark in &mut camera.marks {
-                mark.at = shifted(mark.at, by_m);
-                mark.via = mark.via.iter().map(|via| shifted(*via, by_m)).collect();
+                *mark = mark.shifted(by_m);
             }
             scope.plan.cameras.push(camera);
         }
@@ -355,21 +337,14 @@ fn copy_object(scope: &mut Scope<'_>, id: &str, by_m: (f64, f64)) -> Result<(), 
 
     props::put_at(&mut object, shown);
     object.id = props::free_object_id(set, scope.tracked);
-    object.at = shifted(object.at, by_m);
+    object.at = object.at.shifted(by_m);
     let copied = object.id.clone();
     set.objects.push(object);
 
     let Some(track) = scope.plan.object_track(id) else {
         return Ok(());
     };
-    let marks = track
-        .marks
-        .iter()
-        .map(|m| ObjectMark {
-            at: shifted(m.at, by_m),
-            ..m.clone()
-        })
-        .collect();
+    let marks = track.marks.iter().map(|m| m.shifted(by_m)).collect();
     scope.plan.object_tracks.push(ObjectTrack {
         object: copied,
         marks,
@@ -392,8 +367,7 @@ fn copy_figure(
 
     track.character = copy_character(scope.characters, character)?;
     for mark in &mut track.marks {
-        mark.at = shifted(mark.at, by_m);
-        mark.via = mark.via.iter().map(|via| shifted(*via, by_m)).collect();
+        *mark = mark.shifted(by_m);
     }
     scope.plan.figures.push(track);
 
@@ -417,7 +391,7 @@ fn copy_mark(
     let marks = &mut track.ok_or(ServiceError::Gone)?.marks;
     let origin = marks.get(index).cloned().ok_or(ServiceError::Gone)?;
 
-    let at = shifted(origin.at, by_m);
+    let at = origin.at.shifted(by_m);
     let walk_s = origin.at.distance_m(at) / WALK_SPEED_M_S;
     let new = Mark {
         at_s: origin.at_s + origin.hold_s + walk_s,
@@ -471,7 +445,7 @@ fn copy_object_mark(
     let marks = &mut track.ok_or(ServiceError::Gone)?.marks;
     let origin = marks.get(index).cloned().ok_or(ServiceError::Gone)?;
 
-    let at = shifted(origin.at, by_m);
+    let at = origin.at.shifted(by_m);
     let walk_s = origin.at.distance_m(at) / WALK_SPEED_M_S;
     let new = ObjectMark {
         at_s: origin.at_s + origin.hold_s + walk_s,

@@ -29,6 +29,16 @@ pub struct ObjectMark {
     pub carried_by: Option<String>,
 }
 
+impl ObjectMark {
+    /// The mark with its place `by_m` (x, y) further on.
+    pub fn shifted(&self, by_m: (f64, f64)) -> ObjectMark {
+        ObjectMark {
+            at: self.at.shifted(by_m),
+            ..self.clone()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
