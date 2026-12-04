@@ -2,7 +2,8 @@ use super::super::apply;
 use super::super::tests::empty;
 use super::super::{Grid, PlanEdit, Snapping};
 use klappe_model::{
-    Arrival, Curve, Departure, FigureTrack, Gaze, GazeTarget, Mark, Point, Pose, Project,
+    Arrival, Character, Curve, Departure, FigureColor, FigureTrack, Gaze, GazeTarget, Mark, Point,
+    Pose, Project,
 };
 use klappe_stellprobe::{figure_at, figure_placed};
 use std::path::Path;
@@ -25,6 +26,17 @@ fn mark(at_s: f64, hold_s: f64, x_m: f64, y_m: f64) -> Mark {
 /// Marks (0, 0) at 0 s, (10, 0) at 10 s, (10, 10) at 20 s, no gaze.
 fn walker() -> Project {
     let mut project = empty();
+    project.characters = ["a", "b"]
+        .map(|id| Character {
+            id: id.into(),
+            name: id.to_uppercase(),
+            short: id.to_uppercase(),
+            color: FigureColor::Red,
+            group: None,
+            size_m: None,
+            aliases: Vec::new(),
+        })
+        .to_vec();
     project.scenes[0].plans[0].figures = vec![FigureTrack {
         character: "a".into(),
         gaze: Vec::new(),
@@ -211,5 +223,63 @@ fn removing_an_object_frees_the_gaze_at_it() {
     assert_eq!(
         gaze_of_b(&project),
         vec![point_gaze(5.0, object.at.x_m, object.at.y_m)]
+    );
+}
+
+fn duplicate(project: &mut Project, sources: Vec<klappe_stellprobe::Source>) {
+    let edit = PlanEdit::Duplicate {
+        sources,
+        dx_m: 20.0,
+        dy_m: 0.0,
+    };
+
+    apply(
+        Path::new("."),
+        project,
+        0,
+        0,
+        0.0,
+        (Snapping::Off, Grid::default()),
+        &edit,
+    )
+    .unwrap();
+}
+
+/// A copy of figures that look at each other looks at the copy; one that looks at an element
+/// not copied keeps looking at it.
+#[test]
+fn copies_look_at_the_copies() {
+    use klappe_stellprobe::Source;
+
+    let mut project = walker();
+    looking_at(&mut project, GazeTarget::Figure { id: "a".into() });
+    let plan = &mut project.scenes[0].plans[0];
+    plan.figures[1].gaze.push(Gaze {
+        at_s: 8.0,
+        target: GazeTarget::Point {
+            at: Point::new(1.0, 1.0),
+        },
+    });
+
+    duplicate(
+        &mut project,
+        vec![Source::Figure("a".into()), Source::Figure("b".into())],
+    );
+    let plan = &project.scenes[0].plans[0];
+    let copy_of_b = &plan.figures[3];
+    let target = copy_of_b.gaze[0].target.clone();
+    let copy_of_a = plan.figures[2].character.clone();
+
+    assert_eq!(target, GazeTarget::Figure { id: copy_of_a });
+
+    // Only b copied: its copy still looks at the original a.
+    let mut project = walker();
+    looking_at(&mut project, GazeTarget::Figure { id: "a".into() });
+    duplicate(&mut project, vec![Source::Figure("b".into())]);
+
+    let copy_of_b = &project.scenes[0].plans[0].figures[2];
+    assert_eq!(
+        copy_of_b.gaze[0].target,
+        GazeTarget::Figure { id: "a".into() }
     );
 }
