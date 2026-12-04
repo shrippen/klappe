@@ -52,6 +52,19 @@ fn a_dropped_mark_arrives_on_the_tenth() {
     assert_eq!(arrivals(&s), vec![0.0, 7.26, 14.0]);
 }
 
+/// Elisabeth's gazes lie at 0, 2 and 10 s: the one at 10 s is on her way after mark 1 and goes
+/// with it.
+#[test]
+fn a_dropped_mark_takes_the_gazes_after_it() {
+    let mut s = open();
+
+    s.drop_time(&elisabeth(1), 7.0, TimeSnap::Free).unwrap();
+
+    let track = s.plan().unwrap().figure("elisabeth").unwrap();
+    let times: Vec<f64> = track.gaze.iter().map(|g| g.at_s).collect();
+    assert_eq!(times, vec![0.0, 2.0, 11.0]);
+}
+
 #[test]
 fn a_mark_stays_between_its_neighbours() {
     let mut s = open();

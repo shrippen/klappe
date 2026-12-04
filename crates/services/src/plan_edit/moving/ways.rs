@@ -10,6 +10,7 @@ use super::{
 };
 use crate::error::ServiceError;
 use crate::field::Field;
+use crate::plan_edit::gaze::shift_from;
 use crate::plan_edit::marks::WALK_SPEED_M_S;
 use crate::plan_edit::PlanEdit;
 
@@ -193,8 +194,8 @@ fn add_before(scope: &mut Scope<'_>, source: &Source, at: Point) -> Result<(), S
     match owner {
         Owner::Figure(c) => {
             let track = scope.plan.figures.iter_mut().find(|f| f.character == c);
-            let marks = &mut track.ok_or(ServiceError::Gone)?.marks;
-            let first = marks.first_mut().ok_or(ServiceError::Gone)?;
+            let track = track.ok_or(ServiceError::Gone)?;
+            let first = track.marks.first_mut().ok_or(ServiceError::Gone)?;
             // A figure that appeared at the old first mark now appears at the new one.
             let arrival = std::mem::take(&mut first.arrival);
             let new = Mark {
@@ -206,7 +207,9 @@ fn add_before(scope: &mut Scope<'_>, source: &Source, at: Point) -> Result<(), S
                 curve: Curve::Smooth,
                 ..first.clone()
             };
-            insert_first(marks, new);
+            let walk_s = insert_first(&mut track.marks, new);
+            // The old marks moved later, and their gazes go with them.
+            shift_from(&mut track.gaze, track.marks[0].at_s, walk_s);
 
             // The old marks move on by one, and so do the links that name them.
             for link in &mut scope.plan.links {
@@ -241,7 +244,7 @@ fn add_before(scope: &mut Scope<'_>, source: &Source, at: Point) -> Result<(), S
     Ok(())
 }
 
-fn insert_first<M: Waypoint + Clone>(marks: &mut Vec<M>, mut new: M) {
+fn insert_first<M: Waypoint + Clone>(marks: &mut Vec<M>, mut new: M) -> f64 {
     let walk_s = marks[0].place().distance_m(*new.place()) / WALK_SPEED_M_S;
     *new.at_s() = *marks[0].at_s();
 
@@ -253,4 +256,6 @@ fn insert_first<M: Waypoint + Clone>(marks: &mut Vec<M>, mut new: M) {
     }
 
     marks.insert(0, new);
+
+    walk_s
 }

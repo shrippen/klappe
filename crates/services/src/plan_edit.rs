@@ -39,6 +39,7 @@ pub use bound::can_label;
 use check::check;
 use drawings::set_drawing_style;
 pub(crate) use edge_snap::snap_to_edges;
+pub(crate) use gaze::shift_between;
 pub(crate) use grid::snap;
 pub use grid::Grid;
 use heights::edit_height;

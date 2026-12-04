@@ -9,7 +9,7 @@ use klappe_model::{
 use klappe_stellprobe::{Bend, ObjectGrip, Source};
 
 use super::bound;
-use super::gaze::mark_facing;
+use super::gaze::{mark_facing, shift_from};
 use super::images;
 use super::marks::WALK_SPEED_M_S;
 use super::props;
@@ -455,11 +455,15 @@ fn copy_mark(
         .figures
         .iter_mut()
         .find(|f| f.character == character);
-    let marks = &mut track.ok_or(ServiceError::Gone)?.marks;
+    let track = track.ok_or(ServiceError::Gone)?;
+    let marks = &mut track.marks;
     let origin = marks.get(index).cloned().ok_or(ServiceError::Gone)?;
 
     let at = origin.at.shifted(by_m);
     let walk_s = origin.at.distance_m(at) / WALK_SPEED_M_S;
+    if let Some(next) = marks.get(index + 1) {
+        shift_from(&mut track.gaze, next.at_s, walk_s);
+    }
     let new = Mark {
         at_s: origin.at_s + origin.hold_s + walk_s,
         at,
@@ -470,12 +474,12 @@ fn copy_mark(
         ..origin
     };
 
-    for later in &mut marks[index + 1..] {
+    for later in &mut track.marks[index + 1..] {
         later.at_s += walk_s;
     }
-    marks.insert(index + 1, new);
+    track.marks.insert(index + 1, new);
     // The figure leaves at the copy, behind the way, not at the mark it was copied from.
-    marks[index].departure = Departure::Stay;
+    track.marks[index].departure = Departure::Stay;
 
     // Links to the marks behind move on by one, as removing a mark moves them up.
     for link in &mut scope.plan.links {

@@ -7,6 +7,7 @@ use klappe_model::{
 };
 use klappe_stellprobe::{walked_ways, way_length_m, Source};
 
+use super::gaze::{shift_after, shift_from};
 use super::{bad_mark, current_index, figure_mark, set_camera_aim, PlanEdit, Scope};
 use crate::error::ServiceError;
 use crate::field::Field;
@@ -258,7 +259,30 @@ fn object_track_mut<'a>(
         .ok_or(ServiceError::Gone)
 }
 
+/// A figure's gazes after the mark `source` names move with its later marks when its pause
+/// becomes `hold_s`.
+fn gazes_follow_hold(scope: &mut Scope<'_>, source: &Source, hold_s: f64) {
+    let Some((character, index)) = figure_mark(scope, source) else {
+        return;
+    };
+    let track = scope
+        .plan
+        .figures
+        .iter_mut()
+        .find(|f| f.character == character);
+    let Some(track) = track else {
+        return;
+    };
+    let Some((at_s, was_s)) = track.marks.get(index).map(|m| (m.at_s, m.hold_s)) else {
+        return;
+    };
+
+    shift_after(&mut track.gaze, at_s, hold_s - was_s);
+}
+
 fn set_hold(scope: &mut Scope<'_>, source: &Source, hold_s: f64) -> Result<(), ServiceError> {
+    gazes_follow_hold(scope, source, hold_s);
+
     let mut timing = timing(scope, source)?;
     let index = timing.index;
     let delta_s = hold_s - *timing.marks[index].1;
@@ -415,7 +439,17 @@ fn set_pace(scope: &mut Scope<'_>, source: &Source, pace: Pace) -> Result<(), Se
 
     // Arrive after the pause at the mark before and the walk along the way.
     let walk_s = way_length_m(prev.at, (&mark.via, mark.curve), mark.at) / speed_m_s;
-    let delta_s = prev.at_s + prev.hold_s + walk_s - mark.at_s;
+    let arrives_s = mark.at_s;
+    let delta_s = prev.at_s + prev.hold_s + walk_s - arrives_s;
+
+    let track = scope
+        .plan
+        .figures
+        .iter_mut()
+        .find(|f| f.character == character);
+    if let Some(track) = track {
+        shift_from(&mut track.gaze, arrives_s, delta_s);
+    }
 
     timing(scope, source)?.shift_from(index, delta_s);
 

@@ -284,6 +284,136 @@ fn a_new_mark_leaves_the_turn_of_the_last_one() {
     is(facing(&project, 20.0), 270.0);
 }
 
+fn run(project: &mut Project, edit: PlanEdit) {
+    apply(
+        Path::new("."),
+        project,
+        0,
+        0,
+        0.0,
+        (Snapping::Off, Grid::default()),
+        &edit,
+    )
+    .unwrap();
+}
+
+fn mark_of(index: usize) -> klappe_stellprobe::Source {
+    klappe_stellprobe::Source::Mark {
+        character: "a".into(),
+        index,
+    }
+}
+
+fn arrival_s(project: &Project, index: usize) -> f64 {
+    project.scenes[0].plans[0].figures[0].marks[index].at_s
+}
+
+/// A mark turned after its neighbour's turn still walks on after its own.
+#[test]
+fn a_turn_before_a_turned_mark_walks_on() {
+    let mut project = walker();
+
+    turn(&mut project, 1, 270.0);
+    turn(&mut project, 0, 0.0);
+
+    is(facing(&project, 5.0), 0.0);
+}
+
+#[test]
+fn a_turn_after_a_turned_mark_walks_on() {
+    let mut project = walker();
+
+    turn(&mut project, 2, 270.0);
+    turn(&mut project, 1, 90.0);
+
+    is(facing(&project, 15.0), 90.0);
+}
+
+/// The gazes go with the times of their marks when an edit moves the marks.
+#[test]
+fn a_pause_moves_the_later_gazes() {
+    let mut project = walker();
+
+    turn(&mut project, 1, 270.0);
+    run(
+        &mut project,
+        PlanEdit::SetHold {
+            source: mark_of(1),
+            hold_s: 5.0,
+        },
+    );
+
+    is(facing(&project, 13.0), 270.0);
+}
+
+#[test]
+fn a_mark_before_the_first_moves_the_gazes() {
+    let mut project = walker();
+
+    turn(&mut project, 1, 270.0);
+    run(
+        &mut project,
+        PlanEdit::AddMarkBefore {
+            source: mark_of(0),
+            at: Point::new(-14.0, 0.0),
+        },
+    );
+
+    // The old mark 1 is now mark 2.
+    is(facing(&project, arrival_s(&project, 2)), 270.0);
+}
+
+#[test]
+fn a_new_pace_moves_the_gazes() {
+    let mut project = walker();
+
+    turn(&mut project, 1, 270.0);
+    run(
+        &mut project,
+        PlanEdit::SetPace {
+            source: mark_of(1),
+            pace: crate::Pace::Speed(5.0),
+        },
+    );
+
+    assert!(arrival_s(&project, 1) < 9.0);
+    is(facing(&project, arrival_s(&project, 1)), 270.0);
+}
+
+#[test]
+fn a_copied_mark_moves_the_later_gazes() {
+    let mut project = walker();
+
+    turn(&mut project, 2, 270.0);
+    run(
+        &mut project,
+        PlanEdit::Duplicate {
+            sources: vec![mark_of(1)],
+            dx_m: 3.0,
+            dy_m: 0.0,
+        },
+    );
+
+    // The old mark 2 is now mark 3: the turn is still at its arrival, and not before.
+    let gaze = &project.scenes[0].plans[0].figures[0].gaze;
+    let turned = gaze
+        .iter()
+        .find(|g| matches!(g.target, GazeTarget::Point { .. }));
+
+    assert_eq!(turned.map(|g| g.at_s), Some(arrival_s(&project, 3)));
+}
+
+/// Removing a turned mark takes its turn and the way after it along.
+#[test]
+fn removing_a_turned_mark_removes_its_turn() {
+    let mut project = walker();
+
+    turn(&mut project, 1, 270.0);
+    run(&mut project, PlanEdit::Remove { source: mark_of(1) });
+
+    is(facing(&project, 10.0), 45.0);
+}
+
 /// A turn of mark 0 turns the figure from its start.
 #[test]
 fn a_turn_of_the_first_mark_turns_from_the_start() {

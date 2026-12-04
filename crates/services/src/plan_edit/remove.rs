@@ -4,7 +4,7 @@ use klappe_model::{FloorPlan, GazeTarget, LinkTarget, SetPlan};
 use klappe_stellprobe::{Bend, Source};
 
 use super::bound::remove_note;
-use super::gaze::free_gazes;
+use super::gaze::{drop_turn, free_gazes};
 use super::images;
 use super::moving::forms::remove_grip;
 use super::openings::opening_mut;
@@ -108,6 +108,7 @@ fn remove_mark(plan: &mut FloorPlan, character: &str, index: usize) -> Result<()
         return Err(ServiceError::Gone);
     }
 
+    drop_turn(track, index);
     track.marks.remove(index);
     if track.marks.is_empty() {
         remove_figure(plan, character);

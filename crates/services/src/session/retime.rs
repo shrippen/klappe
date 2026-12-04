@@ -5,6 +5,7 @@ use klappe_model::FloorPlan;
 use super::{Layer, Lock, Session};
 use crate::error::ServiceError;
 use crate::field::Field;
+use crate::plan_edit::shift_between;
 
 /// Snapping to tenths of a second, the step of the timeline's readout.
 const TENTHS_PER_S: f64 = 10.0;
@@ -181,7 +182,26 @@ fn shot<'a>(plan: &'a FloorPlan, id: &str) -> Result<&'a klappe_model::Shot, Ser
         .ok_or_else(|| ServiceError::NoShot(id.to_owned()))
 }
 
+/// The gazes of a figure's mark go with it when it is dragged in time.
+fn move_gazes(plan: &mut FloorPlan, grab: &Grab, t_s: f64) {
+    let Grab::FigureMark { character, index } = grab else {
+        return;
+    };
+    let track = plan.figures.iter_mut().find(|f| f.character == *character);
+    let Some(track) = track else {
+        return;
+    };
+    let Some(mark) = track.marks.get(*index) else {
+        return;
+    };
+    let times = (mark.at_s, track.marks.get(index + 1).map(|m| m.at_s));
+
+    shift_between(&mut track.gaze, times, t_s - mark.at_s);
+}
+
 fn set(plan: &mut FloorPlan, grab: &Grab, t_s: f64) -> Result<(), ServiceError> {
+    move_gazes(plan, grab, t_s);
+
     let slot = match grab {
         Grab::FigureMark { character, index } => plan
             .figures

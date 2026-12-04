@@ -84,15 +84,70 @@ fn way_after(track: &mut FigureTrack, index: usize) {
     let (Some(mark), Some(next)) = (track.marks.get(index), track.marks.get(index + 1)) else {
         return;
     };
-    let other = |g: &Gaze| g.at_s > mark.at_s + SAME_TIME_S && g.at_s <= next.at_s;
+    let shown_s = (mark.at_s + mark.hold_s).max(mark.at_s + SHOWN_S);
+    let way_s = shown_s.min(next.at_s);
 
-    if track.gaze.iter().any(other) {
+    // A gaze at the next mark's arrival is that mark's own turn, not one on the way; `Way`
+    // must not replace it.
+    let on_the_way =
+        |g: &Gaze| g.at_s > mark.at_s + SAME_TIME_S && g.at_s < next.at_s - SAME_TIME_S;
+    let next_turn = |g: &Gaze| (g.at_s - next.at_s).abs() <= SAME_TIME_S;
+    if track.gaze.iter().any(on_the_way)
+        || (way_s > next.at_s - SAME_TIME_S && track.gaze.iter().any(next_turn))
+    {
         return;
     }
 
-    let shown_s = (mark.at_s + mark.hold_s).max(mark.at_s + SHOWN_S);
+    put(&mut track.gaze, way(way_s));
+}
 
-    put(&mut track.gaze, way(shown_s.min(next.at_s)));
+/// Moves the gazes that lie after the arrival of a mark (`arrival_s`, as it was) by `by_s`: the
+/// marks after it moved, and the gazes of its pause and of the marks behind go with them.
+pub(super) fn shift_after(gazes: &mut Vec<Gaze>, arrival_s: f64, by_s: f64) {
+    shift(gazes, arrival_s + SAME_TIME_S..f64::INFINITY, by_s);
+}
+
+/// Moves the gazes at and after the arrival of a mark (`arrival_s`, as it was) by `by_s`: the
+/// mark itself moved with the ones behind it.
+pub(super) fn shift_from(gazes: &mut Vec<Gaze>, arrival_s: f64, by_s: f64) {
+    shift(gazes, arrival_s - SAME_TIME_S..f64::INFINITY, by_s);
+}
+
+/// Moves the gazes of one mark by `by_s`: from its arrival (`arrival_s`, as it was) up to the
+/// arrival of the next one, if there is one.
+pub(crate) fn shift_between(
+    gazes: &mut Vec<Gaze>,
+    (arrival_s, next_s): (f64, Option<f64>),
+    by_s: f64,
+) {
+    let until_s = next_s.map_or(f64::INFINITY, |s| s - SAME_TIME_S);
+
+    shift(gazes, arrival_s - SAME_TIME_S..until_s, by_s);
+}
+
+/// Moves the gazes within `range` (seconds) by `by_s`, and keeps the list in order of time.
+fn shift(gazes: &mut Vec<Gaze>, range: std::ops::Range<f64>, by_s: f64) {
+    for gaze in gazes.iter_mut().filter(|g| range.contains(&g.at_s)) {
+        gaze.at_s += by_s;
+    }
+    gazes.sort_by(|a, b| a.at_s.total_cmp(&b.at_s));
+}
+
+/// Takes the gaze of the mark `index` (its turn, at its arrival) and the `Way` after it, up to
+/// the next mark, out of the track's gazes; call before the mark goes.
+pub(super) fn drop_turn(track: &mut FigureTrack, index: usize) {
+    let Some(mark) = track.marks.get(index) else {
+        return;
+    };
+    let until_s = track.marks.get(index + 1).map_or(f64::INFINITY, |m| m.at_s);
+    let at_s = mark.at_s;
+
+    track.gaze.retain(|g| {
+        let own = (g.at_s - at_s).abs() <= SAME_TIME_S;
+        let way_after = g.target == GazeTarget::Way && g.at_s > at_s && g.at_s <= until_s;
+
+        !own && !way_after
+    });
 }
 
 /// A figure with gazes that gets a new last mark: unless a gaze lies after the time it
