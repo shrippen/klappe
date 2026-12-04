@@ -63,11 +63,26 @@ fn is_same(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// Whether the folder `dir` is called `<stem>.klappe` or `<stem> (N).klappe` already: a name
+/// this rule gave is kept, not moved on to the next number.
+fn has_name(dir: &Path, stem: &str) -> bool {
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    let Some(rest) = name.strip_prefix(stem) else {
+        return false;
+    };
+    let Some(rest) = rest.strip_suffix(&format!(".{PROJECT_EXT}")) else {
+        return false;
+    };
+    let number = rest.strip_prefix(" (").and_then(|r| r.strip_suffix(')'));
+
+    rest.is_empty()
+        || number.is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
 /// Renames the folder `dir` after `title` (checked); `dir` itself when it has that name.
 pub(crate) fn name_folder(dir: &Path, title: &str) -> Result<PathBuf, ServiceError> {
     let stem = file_stem(title);
-    let wanted = dir.with_file_name(format!("{stem}.{PROJECT_EXT}"));
-    if wanted == dir {
+    if has_name(dir, &stem) {
         return Ok(dir.to_owned());
     }
 

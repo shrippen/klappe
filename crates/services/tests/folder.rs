@@ -66,6 +66,19 @@ fn a_taken_name_gets_a_number() {
 }
 
 #[test]
+fn a_numbered_folder_stays_for_the_same_name() {
+    let parent = scratch("rename-numbered");
+    let dir = project(&parent, "Neu (3).klappe");
+    project(&parent, "Neu.klappe");
+
+    let renamed = rename_project(&dir, "Neu").unwrap();
+
+    assert_eq!(renamed, dir);
+    assert_eq!(Session::open(&dir).unwrap().project().title, "Neu");
+    assert!(!parent.join("Neu (2).klappe").exists());
+}
+
+#[test]
 fn characters_a_file_name_cannot_hold_are_replaced() {
     let parent = scratch("rename-chars");
     let dir = project(&parent, "film.klappe");
