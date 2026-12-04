@@ -172,14 +172,20 @@ fn filed_target(
 
 /// Gives each of `figures` the gaze of the figure of `plan` it was made from, filed as
 /// `filed_target` says; a gaze whose target the template cannot hold is dropped. A gaze at an
-/// object of `set` is filed as a free point where the object is at the gaze's time (an id
+/// object of the plan's set is filed as a free point where the object is at the gaze's time (an id
 /// means nothing in another set); with no such place it is dropped.
 fn file_gaze(
     figures: &mut [TemplateFigure],
-    (plan, set): (&FloorPlan, &SetPlan),
+    (project, plan): (&Project, &FloorPlan),
     back: Point,
     slots: &[(String, String)],
 ) {
+    let none = SetPlan::default();
+    let set = project
+        .locations
+        .iter()
+        .find(|l| l.id == plan.location)
+        .map_or(&none, |l| &l.set);
     let filed_gaze = |t: &GazeTarget| filed_target(t, back, slots, plan);
     let at_place = |g: &Gaze| match g.target {
         GazeTarget::Object { .. } => gaze_target_at(set, plan, &g.target, g.at_s).map(|at| Gaze {
@@ -415,14 +421,7 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
         });
     }
 
-    let none = SetPlan::default();
-    let set = project
-        .locations
-        .iter()
-        .find(|l| l.id == source.location)
-        .map_or(&none, |l| &l.set);
-
-    file_gaze(&mut figures, (source, set), back, &slots);
+    file_gaze(&mut figures, (project, source), back, &slots);
 
     let cameras = source
         .cameras
