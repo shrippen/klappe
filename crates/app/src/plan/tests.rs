@@ -50,7 +50,8 @@ fn every_role_has_its_look() {
         (path(Dash::Dashed), "yellow", "dashed", "none"),
         (path(Dash::Dotted), "yellow", "dotted", "none"),
         (Role::Frustum, "yellow", "solid", "tint"),
-        (Role::Camera, "yellow", "solid", "solid"),
+        (Role::Camera(None), "yellow", "solid", "solid"),
+        (Role::Camera(Some(red)), "red", "solid", "solid"),
         (Role::FigurePath(red), "red", "dotted", "none"),
         (Role::Mark(red, Pose::Standing), "red", "solid", "none"),
         (Role::FigureHandle(red), "red", "solid", "solid"),
@@ -110,7 +111,7 @@ fn roles_become_kante_names_and_styles() {
                 None,
             ),
             item(
-                Role::Camera,
+                Role::Camera(None),
                 Shape::Circle {
                     center: Point::new(2.0, 3.0),
                     radius_m: 0.25,

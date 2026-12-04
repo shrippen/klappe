@@ -158,7 +158,9 @@ pub enum Role {
         dash: Dash,
     },
     Frustum,
-    Camera,
+    /// A camera's body, in the camera's colour (LH-111, `FloorPlan::camera_color`); `None`
+    /// keeps the camera yellow of cone, path and marks (decided by the owner, 04.12.2026).
+    Camera(Option<FigureColor>),
     /// A text pinned to the plan (LH-16): a card, top left at the note's place, the wrapped text
     /// as its label.
     Note,

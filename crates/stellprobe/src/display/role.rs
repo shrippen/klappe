@@ -24,7 +24,7 @@ impl Role {
             | Role::Object
             | Role::Light
             | Role::CameraPath { .. }
-            | Role::Camera
+            | Role::Camera(_)
             | Role::Note
             | Role::Drawing { .. }
             | Role::Sketch
@@ -66,7 +66,7 @@ impl Role {
             | Role::Window
             | Role::Object
             | Role::Light
-            | Role::Camera
+            | Role::Camera(_)
             | Role::Note
             | Role::Drawing { .. }
             | Role::ArrowHead(_)

@@ -45,7 +45,7 @@ fn svg_colours_come_from_the_palette() {
     let fg3 = colour(Theme::Light, "foregrounds", "fg3");
     let bg2 = colour(Theme::Light, "backgrounds", "bg2");
     let purple = colour(Theme::Light, "semantic", "purple");
-    let yellow = colour(Theme::Light, "semantic", "yellow");
+    let red = colour(Theme::Light, "semantic", "red");
     let orange = colour(Theme::Light, "semantic", "orange");
 
     assert!(find("wall").contains(&format!("stroke=\"{fg0}\"")));
@@ -53,9 +53,37 @@ fn svg_colours_come_from_the_palette() {
     assert!(object.contains(&format!("fill=\"{bg2}\"")));
     assert!(object.contains(&format!("stroke=\"{fg3}\"")));
     assert!(find("figure purple").contains(&format!("fill=\"{purple}\"")));
-    assert!(find("camera").contains(&format!("fill=\"{yellow}\"")));
+    // The plan's first camera, without a colour of its own, takes the first label colour.
+    assert!(find("camera red").contains(&format!("fill=\"{red}\"")));
     assert!(find("light").contains(&format!("fill=\"{orange}\"")));
     assert!(find("axis").contains(&format!("stroke=\"{orange}\"")));
+}
+
+/// LH-111, decided by the owner on 04.12.2026: only the body takes the camera's colour; its
+/// cone and path stay the camera yellow.
+#[test]
+fn only_the_camera_body_takes_its_colour() {
+    let mut plan = plan();
+    plan.cameras[0].color = Some(FigureColor::Blue);
+    let first = plan.cameras[0].marks[0].clone();
+    plan.cameras[0].marks.push(klappe_model::CameraMark {
+        at_s: 8.0,
+        at: Point::new(14.0, 12.0),
+        ..first
+    });
+    let list = render(&project(), &set(), &plan, 0.0, &|_| None);
+    let out = svg(&list, &page(), Theme::Light).unwrap();
+    let blue = colour(Theme::Light, "semantic", "blue");
+    let yellow = colour(Theme::Light, "semantic", "yellow");
+    let find = |class: &str| lines_with(&out, &format!("item {class}"))[0].to_string();
+
+    assert!(
+        find("camera blue").contains(&format!("fill=\"{blue}\"")),
+        "{out}"
+    );
+    assert!(find("frustum").contains(&format!("stroke=\"{yellow}\"")));
+    assert!(find("camera-path").contains(&format!("stroke=\"{yellow}\"")));
+    assert_eq!(out.matches(&blue).count(), 1, "{out}");
 }
 
 #[test]

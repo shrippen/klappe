@@ -222,7 +222,7 @@ Eigene Entwürfe, angeregt durch die Beobachtung von Shot Designer (Anhang A); d
 | LH-110 | Jeder Shot bekommt einen Kurznamen (neues Feld neben denen aus LH-71); ein neuer Shot öffnet Kurzname und Beschreibung zum Tippen, Enter schließt ab. | S |
 | LH-111 | Jede Kamera hat eine Farbe (neues Feld, Vorgabe nach Reihenfolge aus der Kante-Palette, LH-30); die Nummer des Shots steht in Shotliste und Kacheln in der Farbe seiner Kamera, der Kamera-Name daneben (Farbe nie allein). | S |
 | LH-112 | Beschreibung eines Shots aufklappbar als zweite Zeile am gewählten Shot. | S |
-| LH-113 | Kamerablick als kleines Bild an jeder Kamera im Plan, mit Rahmen in der Kamerafarbe, Kopfzeile „A · 14.1“ (Kamera · Shot) und einem Strich zur Kamera, abschaltbar (LH-36, D-59). | S |
+| LH-113 | Kamerablick als kleines Bild an jeder Kamera im Plan, mit Rahmen in der Kamerafarbe, Kopfzeile „A · 14.1“ (Kamera · Shot) und einem Strich zur Kamera, abschaltbar (LH-36, D-59). Der Kamerakörper im Plan steht in der Kamerafarbe, Kegel, Weg und Marks bleiben gelb, im Fenster wie in der Ausgabe (Eigentümer, 04.12.2026, D-59). | S |
 | LH-114 | Art eines Objekts tauschen: Ort, Drehung und Ebene bleiben. | S |
 | LH-115 | Objekt spiegeln (links und rechts). | S |
 | LH-116 | Maße eines Objekts auf die Bibliothek zurücksetzen. | S |

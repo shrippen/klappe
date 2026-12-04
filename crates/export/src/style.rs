@@ -34,6 +34,7 @@ fn coloured_class(role: Role) -> Option<(&'static str, FigureColor)> {
         Role::FigurePath(c) => Some(("figure-path", c)),
         Role::Mark(c, _) => Some(("mark", c)),
         Role::Figure(c) => Some(("figure", c)),
+        Role::Camera(Some(c)) => Some(("camera", c)),
         Role::Background
         | Role::Picture
         | Role::FigureHandle(_)
@@ -43,7 +44,7 @@ fn coloured_class(role: Role) -> Option<(&'static str, FigureColor)> {
         | Role::Door
         | Role::Window
         | Role::Object
-        | Role::Camera
+        | Role::Camera(None)
         | Role::Frustum
         | Role::CameraPath { .. }
         | Role::Light
@@ -72,7 +73,7 @@ fn plain_class(role: Role) -> Option<&'static str> {
         Role::Door => Some("door"),
         Role::Window => Some("window"),
         Role::Object => Some("object"),
-        Role::Camera => Some("camera"),
+        Role::Camera(None) => Some("camera"),
         Role::Frustum => Some("frustum"),
         Role::CameraPath { .. } => Some("camera-path"),
         Role::Light => Some("light"),
@@ -94,7 +95,8 @@ fn plain_class(role: Role) -> Option<&'static str> {
         | Role::ArrowHead(_)
         | Role::FigurePath(_)
         | Role::Mark(..)
-        | Role::Figure(_) => None,
+        | Role::Figure(_)
+        | Role::Camera(Some(_)) => None,
     }
 }
 
@@ -153,7 +155,7 @@ fn width_pt(role: Role) -> Option<f64> {
         | Role::Note
         | Role::Picture
         | Role::Frustum
-        | Role::Camera
+        | Role::Camera(_)
         | Role::Figure(_)
         | Role::GroupDot => Some(OUTLINE_PT),
     }
@@ -178,7 +180,7 @@ fn tint_opacity(role: Role) -> f64 {
         | Role::Sketch
         | Role::CameraPath { .. }
         | Role::Frustum
-        | Role::Camera
+        | Role::Camera(_)
         | Role::CameraHandle
         | Role::Handle
         | Role::ArrowHead(_)
@@ -402,7 +404,16 @@ mod tests {
         let outline = line(fg, 0.75, Dash::Solid);
 
         Ok(vec![
-            (Role::Camera, "camera".into(), (fill(yellow, 1.0), outline)),
+            (
+                Role::Camera(None),
+                "camera".into(),
+                (fill(yellow, 1.0), outline),
+            ),
+            (
+                Role::Camera(Some(c_red)),
+                "camera red".into(),
+                (fill(red, 1.0), outline),
+            ),
             (Role::Light, "light".into(), (fill(orange, 1.0), outline)),
             (
                 Role::North,
