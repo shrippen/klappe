@@ -10,7 +10,8 @@ pub struct Gaze {
     pub target: GazeTarget,
 }
 
-/// What a figure looks at: a point of the plan, or an element it follows as that moves.
+/// What a figure looks at: a point of the plan, an element it follows as that moves, or its
+/// own way.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", tag = "kind")]
 pub enum GazeTarget {
@@ -28,6 +29,8 @@ pub enum GazeTarget {
     Object {
         id: String,
     },
+    /// Where the figure goes: it faces as it does without a gaze.
+    Way,
 }
 
 impl Gaze {
@@ -67,5 +70,9 @@ mod tests {
             }
         );
         assert_eq!(figure, GazeTarget::Figure { id: "ilva".into() });
+        assert_eq!(
+            serde_json::from_str::<GazeTarget>(r#"{"kind":"way"}"#).unwrap(),
+            GazeTarget::Way
+        );
     }
 }

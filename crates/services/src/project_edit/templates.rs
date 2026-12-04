@@ -141,7 +141,7 @@ fn placed_target(
             .iter()
             .find(|(old, _)| old == id)
             .map(|(_, id)| GazeTarget::Camera { id: id.clone() }),
-        GazeTarget::Object { .. } => Some(target.clone()),
+        GazeTarget::Object { .. } | GazeTarget::Way => Some(target.clone()),
     }
 }
 
@@ -163,7 +163,7 @@ fn filed_target(
             found.map(|(_, slot)| GazeTarget::Figure { id: slot.clone() })
         }
         GazeTarget::Camera { id } => plan.camera(id).map(|_| target.clone()),
-        GazeTarget::Object { .. } => Some(target.clone()),
+        GazeTarget::Object { .. } | GazeTarget::Way => Some(target.clone()),
     }
 }
 

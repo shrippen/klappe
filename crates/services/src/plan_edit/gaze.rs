@@ -2,7 +2,7 @@
 //! and the figure then looks that way at the mark's time.
 
 use klappe_model::{FigureTrack, FloorPlan, Gaze, GazeTarget, Point, SetPlan};
-use klappe_stellprobe::{figure_at, figure_placed, gaze_target_at};
+use klappe_stellprobe::{figure_placed, gaze_target_at};
 
 use super::Scope;
 use crate::error::ServiceError;
@@ -25,8 +25,8 @@ pub(super) fn mark_facing(scope: &Scope<'_>, character: &str, index: usize) -> O
 
 /// Makes the figure look `facing_deg` at its mark `index`: a gaze on a free point `AHEAD_M` in
 /// front of the mark, at the time the mark owns (`own_time_s`), in place of the one there. A
-/// figure without a gaze first gets the one that keeps its facing (`plain_gazes`), so the turn
-/// does not reach before the mark.
+/// figure without a gaze first gets `Way` before and after (`way_around`), so the turn neither
+/// reaches before the mark nor holds after it.
 pub(super) fn turn_mark(
     scope: &mut Scope<'_>,
     character: &str,
@@ -40,7 +40,7 @@ pub(super) fn turn_mark(
         .find(|f| f.character == character)
         .ok_or(ServiceError::Gone)?;
     let mark = track.marks.get(index).ok_or(ServiceError::Gone)?;
-    let gaze = Gaze {
+    let turned = Gaze {
         at_s: own_time_s(track, index),
         target: GazeTarget::Point {
             at: ahead(mark.at, facing_deg),
@@ -48,9 +48,9 @@ pub(super) fn turn_mark(
     };
 
     if track.gaze.is_empty() {
-        track.gaze = plain_gazes(track);
+        track.gaze = way_around(track, index);
     }
-    put(&mut track.gaze, gaze);
+    put(&mut track.gaze, turned);
 
     Ok(())
 }
@@ -72,23 +72,20 @@ fn own_time_s(track: &FigureTrack, index: usize) -> f64 {
     (before.at_s + before.hold_s).min(track.marks[index].at_s)
 }
 
-/// The gazes that make a figure look as it does without one: at each mark's time a point
-/// ahead of the mark, in the direction it faces there.
-fn plain_gazes(track: &FigureTrack) -> Vec<Gaze> {
+/// The gazes that keep a figure looking where it goes everywhere but at its mark `index`: `Way`
+/// from the first mark (unless that is the one turned) and from the one after `index`.
+fn way_around(track: &FigureTrack, index: usize) -> Vec<Gaze> {
     let mut gazes = Vec::new();
+    let way = |at_s| Gaze {
+        at_s,
+        target: GazeTarget::Way,
+    };
 
-    for (index, mark) in track.marks.iter().enumerate() {
-        let facing_deg = figure_at(track, mark.at_s).map_or(0.0, |p| p.facing_deg);
-
-        put(
-            &mut gazes,
-            Gaze {
-                at_s: own_time_s(track, index),
-                target: GazeTarget::Point {
-                    at: ahead(mark.at, facing_deg),
-                },
-            },
-        );
+    if index > 0 {
+        gazes.push(way(track.marks[0].at_s));
+    }
+    if index + 1 < track.marks.len() {
+        put(&mut gazes, way(own_time_s(track, index + 1)));
     }
 
     gazes

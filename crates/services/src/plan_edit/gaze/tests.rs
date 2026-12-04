@@ -107,6 +107,30 @@ fn a_turn_of_a_late_mark_leaves_the_figure_before_it() {
     is(facing(&project, 0.0), 0.0);
 }
 
+/// A turn of a middle mark on a way with a bend: the figure looks at the turned point on the
+/// way to the mark and walks on looking where it goes (D-64), not at a fixed point.
+#[test]
+fn a_turn_looks_where_the_figure_goes_after_it() {
+    let mut project = walker();
+    let mut last = mark(30.0, 0.0, 20.0, 10.0);
+    last.via = vec![Point::new(10.0, 0.0)];
+    project.scenes[0].plans[0].figures[0].marks =
+        vec![mark(0.0, 0.0, 0.0, 0.0), mark(20.0, 0.0, 10.0, 10.0), last];
+    let walked = |project: &Project, t_s: f64| {
+        figure_at(&project.scenes[0].plans[0].figures[0], t_s).unwrap()
+    };
+    let (plain_late, body) = (walked(&project, 25.0).facing_deg, walked(&project, 5.0).at);
+
+    turn(&mut project, 1, 90.0);
+
+    is(facing(&project, 25.0), plain_late);
+    is(facing(&project, 29.0), walked(&project, 29.0).facing_deg);
+    is(
+        facing(&project, 5.0),
+        body.bearing_deg(Point::new(10.0, 12.0)),
+    );
+}
+
 /// A turn of mark 0 turns the figure from its start.
 #[test]
 fn a_turn_of_the_first_mark_turns_from_the_start() {

@@ -485,7 +485,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `szenen/<id>.json`) hat optional `gaze`, eine Liste in Zeitfolge `{ "at_s": <s>, "target": ... }`;
   ein Mark einer Figur hat kein `facing_deg` mehr. `target` ist `{ "kind": "point", "at": Punkt }`
   (ein freier Punkt des Plans) oder `{ "kind": "figure" | "camera" | "object", "id": <id> }`
-  (die Id einer Figur, Kamera oder eines Objekts, dem der Blick folgt). Der Körper dreht sich
+  (die Id einer Figur, Kamera oder eines Objekts, dem der Blick folgt) oder `{ "kind": "way" }`
+  (ohne Felder: die Figur schaut, wohin sie geht, wie ohne `gaze`). Der Körper dreht sich
   immer zum Blickpunkt, auch im Gehen. Zwischen zwei Zeitpunkten hält der Blick auf dem alten
   Ziel und wechselt in der letzten halben Sekunde vor dem neuen Zeitpunkt (auf dem kurzen Weg);
   ist der Abstand kleiner, beginnt der Wechsel beim früheren. Vor dem ersten Zeitpunkt gilt der

@@ -81,7 +81,8 @@ fn placed(
 }
 
 /// Where a gaze target is at `t_s`, no gaze asking another (a carried object is where its
-/// carrier's walk puts it); `None` when there is no such element or it is not in the scene.
+/// carrier's walk puts it); `None` when there is no such element or it is not in the scene, and
+/// for `Way`, which has no place.
 pub fn gaze_target_at(
     set: &SetPlan,
     plan: &FloorPlan,
@@ -106,6 +107,7 @@ fn target_by(
         GazeTarget::Point { at } => Some(*at),
         GazeTarget::Figure { id } => Some(figure_at(plan.figure(id)?, t_s)?.at),
         GazeTarget::Camera { id } => Some(camera_at(plan.camera(id)?, t_s)?.at),
+        GazeTarget::Way => None,
         GazeTarget::Object { id } => match plan.object_track(id) {
             Some(track) if reach == Reach::Carriers => {
                 let carrier = |figure: &FigureTrack, t_s: f64| {
