@@ -39,7 +39,7 @@ fn object(id: &str, kind: &str, label: &str, at: Point, w: f64, d: f64) -> SetOb
     }
 }
 
-fn mark(at_s: f64, x: f64, y: f64, facing_deg: f64, hold_s: f64) -> Mark {
+fn mark(at_s: f64, x: f64, y: f64, hold_s: f64) -> Mark {
     Mark {
         at_s,
         at: Point::new(x, y),
@@ -49,6 +49,15 @@ fn mark(at_s: f64, x: f64, y: f64, facing_deg: f64, hold_s: f64) -> Mark {
         curve: Default::default(),
         arrival: Arrival::Walk,
         departure: Departure::Stay,
+    }
+}
+
+fn look(at_s: f64, x: f64, y: f64) -> Gaze {
+    Gaze {
+        at_s,
+        target: GazeTarget::Point {
+            at: Point::new(x, y),
+        },
     }
 }
 
@@ -108,23 +117,24 @@ fn plan() -> FloorPlan {
     plan.figures = vec![
         FigureTrack {
             character: "elisabeth".into(),
-            gaze: Vec::new(),
+            gaze: vec![
+                look(0.0, 5.0, 6.5),
+                look(2.0, 12.0, 6.5),
+                look(10.0, 16.0, 1.0),
+            ],
             marks: vec![
-                mark(0.0, 3.0, 6.5, 0.0, 2.0),
-                mark(6.0, 10.0, 6.5, 0.0, 4.0),
+                mark(0.0, 3.0, 6.5, 2.0),
+                mark(6.0, 10.0, 6.5, 4.0),
                 Mark {
                     via: vec![Point::new(12.0, 3.625)],
-                    ..mark(14.0, 16.0, 3.0, 270.0, 0.0)
+                    ..mark(14.0, 16.0, 3.0, 0.0)
                 },
             ],
         },
         FigureTrack {
             character: "burgvogt".into(),
-            gaze: Vec::new(),
-            marks: vec![
-                mark(0.0, 17.0, 9.5, 180.0, 5.0),
-                mark(9.0, 12.0, 6.5, 180.0, 0.0),
-            ],
+            gaze: vec![look(0.0, 15.0, 9.5), look(5.0, 10.0, 6.5)],
+            marks: vec![mark(0.0, 17.0, 9.5, 5.0), mark(9.0, 12.0, 6.5, 0.0)],
         },
     ];
 
