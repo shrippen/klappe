@@ -106,9 +106,21 @@ pub fn set_aside(dir: &Path) -> Result<PathBuf, StoreError> {
 }
 
 /// Moves `dir` to the system trash (freedesktop, Windows recycle bin, macOS trash).
+#[cfg(not(target_os = "android"))]
 pub fn move_to_trash(dir: &Path) -> Result<(), StoreError> {
     trash::delete(dir).map_err(|e| StoreError::Trash {
         path: dir.to_owned(),
         message: e.to_string(),
+    })
+}
+
+/// Android has no system trash (Klappe Companion reads projects there, E-19): refused.
+#[cfg(target_os = "android")]
+pub fn move_to_trash(dir: &Path) -> Result<(), StoreError> {
+    const NO_TRASH: &str = "no system trash on Android";
+
+    Err(StoreError::Trash {
+        path: dir.to_owned(),
+        message: NO_TRASH.to_owned(),
     })
 }
