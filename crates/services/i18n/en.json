@@ -610,6 +610,7 @@
  "error.notShot": "The scene has no location yet: choose one for its scripted location or for the scene",
  "error.noFreeCamera": "All camera letters A–Z are taken",
  "error.noCamera": "The plan has no camera: add one first",
+ "error.folderGone": "The project folder is gone (renamed or moved?). Open the project at its new place and carry your changes over.",
  "error.noBackup": "There is no backup",
  "error.cameraInUse": "Camera {camera} is used by shot {shot}",
  "error.locked": "The layer {layer} is locked",

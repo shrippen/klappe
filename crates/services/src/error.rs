@@ -20,6 +20,9 @@ pub enum ServiceError {
     NoPlan(String),
     #[error("there is no backup")]
     NoBackup,
+    /// The project's folder is not there any more (renamed or moved by another program).
+    #[error("{} is gone", .0.display())]
+    FolderGone(std::path::PathBuf),
     #[error("no shot {0}")]
     NoShot(String),
     /// What an edit names is no longer in the plan.

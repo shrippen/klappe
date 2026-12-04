@@ -164,6 +164,8 @@ impl Session {
     /// locations first (`settle_book`), which writes `figuren.toml` and `orte.toml` at once.
     /// An unanswered backup (`Found`, `Unreadable`) stays: the user decides on it.
     pub fn save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
+        self.check_folder()?;
+
         match (self.check(), on) {
             (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => {
                 return Ok(Saved::Conflict);

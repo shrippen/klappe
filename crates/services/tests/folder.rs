@@ -546,3 +546,28 @@ mod trash {
         );
     }
 }
+
+/// Another Klappe moved the folder: a save finds it gone and makes no stump under the old name.
+#[test]
+fn a_save_in_a_folder_that_is_gone_makes_nothing() {
+    for on in [OnOutside::Ask, OnOutside::Overwrite] {
+        let parent = scratch("save-gone");
+        let dir = project(&parent, "film.klappe");
+        let mut session = Session::open(&dir).unwrap();
+        session.set_script_text("INT. KELLER - TAG\n\nEin Text.\n");
+        std::fs::rename(&dir, parent.join("woanders.klappe")).unwrap();
+
+        let saved = session.save(on);
+        let script = session.save_script(on);
+
+        assert!(
+            matches!(saved, Err(ServiceError::FolderGone(_))),
+            "{on:?}: {saved:?}"
+        );
+        assert!(
+            matches!(script, Err(ServiceError::FolderGone(_))),
+            "{on:?}: {script:?}"
+        );
+        assert!(!dir.exists(), "{on:?}: a stump was made");
+    }
+}

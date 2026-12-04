@@ -116,6 +116,16 @@ impl Session {
         Ok(())
     }
 
+    /// Refuses to write when the folder is gone (another program renamed or moved it): a write
+    /// would make a stump under the old name.
+    pub(super) fn check_folder(&self) -> Result<(), ServiceError> {
+        if self.dir.is_dir() {
+            return Ok(());
+        }
+
+        Err(ServiceError::FolderGone(self.dir.clone()))
+    }
+
     pub fn dir(&self) -> &Path {
         &self.dir
     }
@@ -137,6 +147,8 @@ impl Session {
         if !self.unbacked {
             return Ok(Autosave::Clean);
         }
+
+        self.check_folder()?;
 
         klappe_store::save_backup(&self.dir, &self.project, self.script_text.as_deref())?;
         self.unbacked = false;
@@ -192,6 +204,7 @@ impl Session {
     /// A screenplay or register changed outside and in the session is `Conflict` with `Ask`,
     /// written over with `Overwrite`; the other files are not its business.
     pub fn save_script(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
+        self.check_folder()?;
         if self.script_asks(on)? {
             return Ok(Saved::Conflict);
         }
