@@ -28,6 +28,7 @@ const PAGES: &[&str] = &[
     "qml/SceneList.qml",
     "qml/ScriptImport.qml",
     "qml/ShotPanel.qml",
+    "qml/ShotCard.qml",
     "qml/NewShotDialog.qml",
     "qml/CameraView.qml",
     "qml/CameraSurface.qml",
