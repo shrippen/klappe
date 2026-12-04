@@ -149,8 +149,8 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
-- `datenblatt/` is still `companion-vfx` in the Klappe Companion repository; `store/` and
-  `services/` do not read or write `unterwegs/` yet (E-19 to E-23, 04.12.2026).
+- `store/` and `services/` do not read or write `unterwegs/` yet (E-19 to E-23, 04.12.2026);
+  only Klappe Companion uses `datenblatt/` so far.
 - The window's screenplay editor (`ScreenplayView.qml`) has what the terminal editor has, but its
   undo is the editor's own text history (`scripthistory.h`), not the session's.
 - The window's screenplay editor shows the emphasis without its marks (D-36); the scene number,
