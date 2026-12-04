@@ -83,6 +83,17 @@ TestCase {
         }
     }
 
+    // A command that a key runs shows that key: the shortcut is the only place a key is written.
+    function test_every_command_with_a_shortcut_shows_it() {
+        const header = make()
+        const shortcut = header.entries.filter(a => a.shortcut)
+        verify(shortcut.length > 20, "commands with a shortcut: " + shortcut.length)
+
+        for (const a of shortcut) {
+            verify(caps(a.keys).length > 0, a.cmd + " shows no key")
+        }
+    }
+
     function test_commands_without_a_key_stay_out() {
         const header = make()
         const listed = overviewOf(header).entries
