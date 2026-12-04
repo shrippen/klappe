@@ -254,6 +254,51 @@ mod trash {
         let _ = std::fs::remove_dir_all(shm);
     }
 
+    /// A copy that fails halfway leaves no half folder behind, and the project stays.
+    #[test]
+    fn a_failed_copy_leaves_no_target() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let shm = Path::new("/dev/shm/klappe-folder-fail");
+        let _ = std::fs::remove_dir_all(shm);
+        if std::fs::create_dir_all(shm).is_err() {
+            return;
+        }
+        own_trash();
+        let dir = project(&scratch("move-fail"), "fail.klappe");
+        let locked = dir.join("zzz-locked.txt");
+        std::fs::write(&locked, "x").unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+        let moved = move_project(&dir, shm);
+
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(moved.is_err());
+        assert!(!shm.join("fail.klappe").exists(), "half a copy is left");
+        assert!(dir.is_dir());
+        let _ = std::fs::remove_dir_all(shm);
+    }
+
+    /// A link is copied as a link: one to the parent folder neither loops nor copies the world.
+    #[test]
+    fn a_link_is_copied_as_a_link() {
+        let shm = Path::new("/dev/shm/klappe-folder-link");
+        let _ = std::fs::remove_dir_all(shm);
+        if std::fs::create_dir_all(shm).is_err() {
+            return;
+        }
+        own_trash();
+        let dir = project(&scratch("move-link"), "link.klappe");
+        std::os::unix::fs::symlink("..", dir.join("loop")).unwrap();
+
+        let moved = move_project(&dir, shm).unwrap();
+
+        let copy = moved.join("loop");
+        assert!(copy.symlink_metadata().unwrap().file_type().is_symlink());
+        assert_eq!(std::fs::read_link(&copy).unwrap(), Path::new(".."));
+        let _ = std::fs::remove_dir_all(shm);
+    }
+
     /// The stored entries of a ZIP written by `zip_files`: name and bytes, in order.
     fn entries(zip: &[u8]) -> Vec<(String, Vec<u8>)> {
         let u16_at = |at: usize| usize::from(u16::from_le_bytes([zip[at], zip[at + 1]]));
