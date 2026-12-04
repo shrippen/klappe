@@ -36,11 +36,11 @@ use klappe_stellprobe::{axis_jumps, ordered_shots, ShotOrder};
 use crate::canvas::{Prim, Sheet, Weight};
 use crate::error::ExportError;
 use crate::image::Picture;
-use crate::layout::{sheet_size_pt, GAP_PT, MIN_TEXT_PT, PT_PER_MM, TITLE_BAND_PT};
+use crate::layout::MIN_TEXT_PT;
 use crate::metrics::text_width_pt;
-use crate::page::{Page, ShotColumns, ShotTexts};
+use crate::page::{Page, ShotColumns};
 use crate::palette::{Palette, Rgb};
-use crate::sheet_writer::{row_height, wrapped, SheetWriter};
+use crate::sheet_writer::{row_height, titled, wrapped, Frame, SheetWriter};
 use crate::shots::{cells, heads, COLUMNS as LIST_COLUMNS};
 
 pub(crate) const CELL_PT: f64 = MIN_TEXT_PT;
@@ -80,7 +80,6 @@ const TEXT_WEIGHT: f64 = 1.0;
 /// A setup's heading row in shooting order.
 const BAND_PT: f64 = LINE_PT + 2.0 * ROW_PAD_PT;
 const HEAD_SEPARATOR: &str = " · ";
-const TITLE_SEPARATOR: &str = " · ";
 
 pub(crate) fn sheets(
     plan: &FloorPlan,
@@ -94,14 +93,12 @@ pub(crate) fn sheets(
 
     let orientation = page.orientation;
     let upright = orientation == Orientation::Portrait;
-    let (width_pt, height_pt) = sheet_size_pt(page);
-    let margin = page.margin_mm.max(0.0) * PT_PER_MM;
-    let content_w = width_pt - 2.0 * margin;
-    let top = margin + TITLE_BAND_PT + GAP_PT;
-    let bottom = height_pt - margin;
-    if content_w <= 0.0 || bottom <= top {
+    let frame = Frame::of(page);
+    if !frame.has_room() {
         return Err(ExportError::PageTooSmall);
     }
+
+    let content_w = frame.content_w;
 
     let texts = &page.texts.shots;
     let ordered = ordered_shots(plan, order);
@@ -123,8 +120,7 @@ pub(crate) fn sheets(
     let head_extra = head_extra(&head, extra_w, orientation);
 
     let table_w = table_width(&widths, content_w, orientation);
-    let title = sheet_title(page, texts);
-    let mut writer = SheetWriter::new(pal, (width_pt, height_pt), margin, &title);
+    let mut writer = frame.writer(pal, &titled(page, &texts.title));
     writer.set_rule_w(table_w);
     let mut ctx = Ctx {
         w: writer,
@@ -262,14 +258,6 @@ fn thumb(picture: &Arc<Picture>, (x, y): (f64, f64), cell_w: f64) -> Option<Prim
         opacity: 1.0,
         picture: Arc::clone(picture),
     })
-}
-
-fn sheet_title(page: &Page, texts: &ShotTexts) -> String {
-    if texts.title.is_empty() {
-        return page.title.clone();
-    }
-
-    format!("{}{TITLE_SEPARATOR}{}", page.title, texts.title)
 }
 
 /// The shot list's sheets: the shared writer, and the head and widths every sheet repeats.
