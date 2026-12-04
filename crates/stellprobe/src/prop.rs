@@ -36,7 +36,7 @@ pub(crate) fn object_plain(plan: &FloorPlan, track: &ObjectTrack, t_s: f64) -> O
     object_by(plan, track, t_s, figure_at)
 }
 
-fn object_by(
+pub(crate) fn object_by(
     plan: &FloorPlan,
     track: &ObjectTrack,
     t_s: f64,

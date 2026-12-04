@@ -323,3 +323,64 @@ fn looking_at_a_carried_object_ends() {
     is(facing(&set, &plan, 4.0), 315.0);
     assert!(figure_placed(&set, &plan, &plan.figures[0], 4.0).is_some());
 }
+
+fn carried(object: &str, by: &str, x_m: f64, y_m: f64) -> ObjectTrack {
+    ObjectTrack {
+        object: object.into(),
+        marks: vec![ObjectMark {
+            at_s: 0.0,
+            at: Point::new(x_m, y_m),
+            rotation_deg: 0.0,
+            hold_s: 0.0,
+            carried_by: Some(by.into()),
+        }],
+    }
+}
+
+/// An object another figure carries is where that figure's gaze puts it: "b" turns from 0° to
+/// 90° at 10 s and takes the object, 3 m ahead of it at the start, round with it.
+#[test]
+fn another_carrier_turns_the_object_with_its_gaze() {
+    let mut plan = plan_of(vec![
+        figure(
+            "a",
+            vec![mark(0.0, 0.0, 10.0, 10.0)],
+            vec![aimed(0.0, GazeTarget::Object { id: "t".into() })],
+        ),
+        figure(
+            "b",
+            vec![mark(0.0, 0.0, 0.0, 0.0)],
+            vec![point(0.0, 10.0, 0.0), point(10.0, 0.0, 10.0)],
+        ),
+    ]);
+    plan.object_tracks = vec![carried("t", "b", 3.0, 0.0)];
+    let set = SetPlan::default();
+
+    // b turns clockwise by 90°: the object goes from (3, 0) to (0, 3).
+    is(
+        facing(&set, &plan, 12.0),
+        normalize_deg(Point::new(10.0, 10.0).bearing_deg(Point::new(0.0, 3.0))),
+    );
+}
+
+/// A looks at an object B carries and B at one A carries: each asks the other once, and it ends.
+#[test]
+fn carriers_looking_at_each_others_objects_end() {
+    let mut plan = plan_of(vec![
+        figure(
+            "a",
+            vec![mark(0.0, 0.0, 0.0, 0.0)],
+            vec![aimed(0.0, GazeTarget::Object { id: "t".into() })],
+        ),
+        figure(
+            "b",
+            vec![mark(0.0, 0.0, 10.0, 0.0)],
+            vec![aimed(0.0, GazeTarget::Object { id: "u".into() })],
+        ),
+    ]);
+    plan.object_tracks = vec![carried("t", "b", 12.0, 0.0), carried("u", "a", 0.0, 4.0)];
+    let set = SetPlan::default();
+
+    assert!(figure_placed(&set, &plan, &plan.figures[0], 3.0).is_some());
+    assert!(figure_placed(&set, &plan, &plan.figures[1], 3.0).is_some());
+}
