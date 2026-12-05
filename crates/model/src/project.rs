@@ -268,6 +268,11 @@ impl Venue {
         }
     }
 
+    /// The venue `name` names; `None` for any other text.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.name() == name)
+    }
+
     fn is_indoor(&self) -> bool {
         *self == Venue::Indoor
     }
