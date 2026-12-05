@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    Bend, Layer, Lock, PlanEdit, Point, ServiceError, Session, Snapping, Source,
+    Bend, GazeTarget, Layer, Lock, PlanEdit, Point, ServiceError, Session, Snapping, Source,
 };
 
 fn example() -> PathBuf {
@@ -147,6 +147,91 @@ fn the_window_starts_at_the_arrival() {
     let after = camera_marks(&s, "a");
     assert!(near(after[0].0, p(9.0, 11.0)));
     assert_eq!(after[1], before[1]);
+}
+
+/// At 0 s Burgvogt (17, 9.5) faces 180°; a gaze on (17, 7.5) turns him to 270°. B at (18, 4)
+/// lies (1, -5.5) from him and swings to (5.5, 1) from him, facing 90° further (D-64).
+#[test]
+fn a_gaze_swings_the_camera_about_the_figure() {
+    let mut s = open();
+    s.set_time(0.0);
+
+    s.edit_plan(PlanEdit::SetGaze {
+        character: "burgvogt".into(),
+        target: GazeTarget::Point { at: p(17.0, 7.5) },
+    })
+    .unwrap();
+
+    let b = camera_marks(&s, "b");
+    assert!(near(b[0].0, p(22.5, 10.5)), "{:?}", b[0].0);
+    assert!((b[0].1 - 290.0).abs() < 1e-9, "{}", b[0].1);
+}
+
+/// A gaze on another figure turns the camera as far as the figure turns; the distance stays.
+#[test]
+fn a_gaze_on_a_figure_keeps_the_distance() {
+    let mut s = open();
+    s.set_time(0.0);
+    let from = p(17.0, 9.5);
+    let distance_m = from.distance_m(camera_marks(&s, "b")[0].0);
+
+    s.edit_plan(PlanEdit::SetGaze {
+        character: "burgvogt".into(),
+        target: GazeTarget::Figure {
+            id: "elisabeth".into(),
+        },
+    })
+    .unwrap();
+
+    let b = camera_marks(&s, "b");
+    assert!((from.distance_m(b[0].0) - distance_m).abs() < 1e-9);
+    assert!((b[0].1 - 200.0).abs() > 1.0, "{}", b[0].1);
+}
+
+/// Moving Burgvogt as a whole leaves his free gaze points where they are (D-64, stage 2).
+#[test]
+fn a_moved_figure_leaves_the_free_point() {
+    let mut s = open();
+    let points = |s: &Session| -> Vec<GazeTarget> {
+        let track = s.plan().unwrap().figure("burgvogt").unwrap();
+        track
+            .gaze
+            .iter()
+            .map(|g| g.target.clone())
+            .filter(|t| t != &GazeTarget::Way)
+            .collect()
+    };
+    let before = points(&s);
+
+    s.edit_plan(PlanEdit::Shift {
+        source: Source::Figure("burgvogt".into()),
+        dx_m: 2.0,
+        dy_m: 1.0,
+    })
+    .unwrap();
+
+    assert_ne!(
+        s.plan().unwrap().figure("burgvogt").unwrap().marks[0].at,
+        p(17.0, 9.5)
+    );
+    assert_eq!(points(&s), before);
+}
+
+/// A gaze that would turn a locked camera is refused, as a move that would carry it.
+#[test]
+fn locked_cameras_refuse_the_gaze_that_would_turn_them() {
+    let mut s = open();
+    s.set_lock(Layer::Cameras, Lock::Locked);
+    s.set_time(0.0);
+    let before = s.project().clone();
+
+    let turned = s.edit_plan(PlanEdit::SetGaze {
+        character: "burgvogt".into(),
+        target: GazeTarget::Point { at: p(17.0, 7.5) },
+    });
+
+    assert!(matches!(turned, Err(ServiceError::Locked(Layer::Cameras))));
+    assert_eq!(*s.project(), before);
 }
 
 #[test]

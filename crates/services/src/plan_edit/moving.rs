@@ -519,6 +519,34 @@ pub(super) fn carry_followers(plan: &mut FloorPlan, character: &str, moved: &[(M
     }
 }
 
+/// Turns the marks of the cameras that follow `character` by `deg` about its `mark`, as its gaze
+/// turned it (D-64): a camera mark in the mark's time window (arrival to the end of the pause)
+/// swings about it and faces `deg` further, so distance and angle to the figure stay.
+pub(super) fn turn_followers(plan: &mut FloorPlan, character: &str, mark: &Mark, deg: f64) {
+    if deg == 0.0 {
+        return;
+    }
+
+    let window = mark.at_s..=mark.at_s + mark.hold_s;
+    let followers = plan
+        .cameras
+        .iter_mut()
+        .filter(|c| c.follows.as_deref() == Some(character));
+    for camera in followers {
+        for i in 0..camera.marks.len() {
+            let camera_mark = &mut camera.marks[i];
+            if !window.contains(&camera_mark.at_s) {
+                continue;
+            }
+
+            let old = camera_mark.at;
+            camera_mark.at = old.turned(mark.at, deg);
+            camera_mark.facing_deg = normalize_deg(camera_mark.facing_deg + deg);
+            keep_bends(&mut camera.marks, i, old, camera_parts);
+        }
+    }
+}
+
 fn object_in<'a>(scope: &'a mut Scope<'_>, id: &str) -> Option<&'a mut SetObject> {
     scope
         .set

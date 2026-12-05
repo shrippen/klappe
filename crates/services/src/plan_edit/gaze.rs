@@ -2,9 +2,10 @@
 //! plan); the `Way` around the gazes is derived after every edit.
 
 use klappe_model::{FigureTrack, FloorPlan, Gaze, GazeTarget, Mark, SetPlan};
-use klappe_stellprobe::gaze_target_at;
+use klappe_stellprobe::{figure_placed, gaze_target_at};
 
-use super::Scope;
+use super::moving::turn_followers;
+use super::{normalize_deg, Scope};
 use crate::error::ServiceError;
 
 /// How long after a gaze the figure still shows it before it turns back to its way: the switch
@@ -26,6 +27,7 @@ pub(super) fn set_gaze(
     }
 
     let at_s = scope.time_s;
+    let was_deg = facing_at(scope, character, at_s + SHOWN_S);
     let track = scope
         .plan
         .figures
@@ -40,8 +42,25 @@ pub(super) fn set_gaze(
             target: target.clone(),
         },
     );
+    settle_ways(track);
+    let Some(mark) = track.marks.get(target_mark(&track.marks, at_s)).cloned() else {
+        return Ok(());
+    };
+
+    // The cameras that follow the figure turn with it about its mark (LH-37).
+    if let (Some(was), Some(now)) = (was_deg, facing_at(scope, character, at_s + SHOWN_S)) {
+        turn_followers(scope.plan, character, &mark, normalize_deg(now - was));
+    }
 
     Ok(())
+}
+
+/// Where the figure of `character` faces at `t_s`, once its body has turned.
+fn facing_at(scope: &Scope<'_>, character: &str, t_s: f64) -> Option<f64> {
+    let track = scope.plan.figure(character)?;
+    let set = scope.set.as_deref();
+
+    figure_placed(set.unwrap_or(&SetPlan::default()), scope.plan, track, t_s).map(|p| p.facing_deg)
 }
 
 /// The id of what `target` names when the figure of `character` cannot look at it: itself, an
