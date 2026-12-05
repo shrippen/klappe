@@ -9,9 +9,7 @@
 use std::path::Path;
 
 use klappe_export::{ExtractBox, ExtractPage, ReportTable, Theme};
-use klappe_model::{
-    BookState, Character, Department, Element, ElementCategory, Kind, Person, Scene,
-};
+use klappe_model::{BookState, Character, Element, ElementCategory, Kind, Scene};
 
 use super::export::write_file;
 use super::Session;
@@ -253,20 +251,8 @@ impl Session {
     /// (those without one last), then by name.
     fn contact_rows(&self, language: Language) -> Vec<Vec<String>> {
         let team = &self.project.team;
-        let place = |p: &Person| {
-            let department = p
-                .department
-                .and_then(|d| Department::ALL.iter().position(|a| *a == d));
 
-            (
-                department.unwrap_or(Department::ALL.len()),
-                p.name.to_lowercase(),
-            )
-        };
-        let mut persons: Vec<&Person> = team.persons.iter().collect();
-        persons.sort_by_key(|p| place(p));
-
-        persons
+        self.listed_persons()
             .into_iter()
             .map(|p| {
                 let contact = team.contacts.get(&p.id).cloned().unwrap_or_default();

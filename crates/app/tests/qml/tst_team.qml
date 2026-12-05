@@ -19,13 +19,13 @@ TestCase {
         readonly property string fixture: JSON.stringify({
             departments: ["direction", "camera", "props", "cast"],
             persons: [
+                { id: "p4", name: "Amy Gold", department: "camera", function: "", agency: "",
+                  phone: "", mail: "", address: "" },
                 { id: "p1", name: "Jo Berg", department: "camera", function: "Kamera", agency: "",
                   phone: "0301", mail: "jo@example.org", address: "Hauptstr. 1" },
                 { id: "p2", name: "Lena Weber", department: "cast", function: "", agency: "Agentur Eins",
                   phone: "", mail: "", address: "" },
                 { id: "p3", name: "Ole Blau", department: null, function: "", agency: "",
-                  phone: "", mail: "", address: "" },
-                { id: "p4", name: "Amy Gold", department: "camera", function: "", agency: "",
                   phone: "", mail: "", address: "" }
             ]
         })
@@ -67,7 +67,7 @@ TestCase {
         return findChild(v, "personForm")
     }
 
-    function test_the_persons_come_by_department_and_those_without_last() {
+    function test_the_persons_show_in_the_order_the_session_gives() {
         const v = view()
 
         compare(findChild(v, "personList").rows.map(r => r.person.id), ["p4", "p1", "p2", "p3"])

@@ -115,3 +115,24 @@ fn the_cast_report_shows_the_number() {
     assert!(text.contains("ANNA, WÄRTER"));
     assert!(!text.contains("1  ANNA"));
 }
+
+/// Audit 24, Fund 6: the window's list and the printed contact list order alike, an umlaut
+/// sorting as its base letter: "Özdemir" before "Zander".
+#[test]
+fn the_window_and_the_contact_list_order_alike() {
+    let mut s = open("team-order-alike");
+    s.add_person("Zander", Some(Department::Camera)).unwrap();
+    s.add_person("Özdemir", Some(Department::Camera)).unwrap();
+    s.add_person("Ben", Some(Department::Direction)).unwrap();
+    s.add_person("Nobody", None).unwrap();
+
+    let window: Vec<String> = s.overview().persons.into_iter().map(|p| p.name).collect();
+    let paper: Vec<String> = contact_rows(&mut s, "team-order-paper", Language::German)
+        .iter()
+        .skip(1)
+        .map(|l| l[0].split(',').next().unwrap().to_owned())
+        .collect();
+
+    assert_eq!(window, ["Ben", "Özdemir", "Zander", "Nobody"]);
+    assert_eq!(paper, window);
+}
