@@ -120,3 +120,22 @@ fn an_edit_derives_no_way_in_the_example() {
     let gazes = s.plan().unwrap().figures.iter().flat_map(|f| &f.gaze);
     assert!(gazes.into_iter().all(|g| g.target != GazeTarget::Way));
 }
+
+/// Elisabeth's last mark is (16, 3) at 14 s: a mark south of it gets walked to facing south, not
+/// looking back at the point her last gaze holds.
+#[test]
+fn a_new_mark_of_the_example_is_walked_to_as_it_goes() {
+    let mut s = open();
+
+    s.edit_plan(PlanEdit::AddMark {
+        character: "elisabeth".into(),
+        at: Point::new(16.0, 7.2),
+    })
+    .unwrap();
+
+    let plan = s.plan().unwrap();
+    let set = &s.project().locations[0].set;
+    let track = plan.figure("elisabeth").unwrap();
+    let facing = figure_placed(set, plan, track, 15.5).unwrap().facing_deg;
+    assert!((facing - 90.0).abs() < 1e-9, "{facing} vs 90");
+}

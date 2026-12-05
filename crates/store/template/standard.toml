@@ -148,14 +148,17 @@ at = { x_m = 7.0, y_m = 3.0 }
 [[vorlage.figures.gaze]]
 at_s = 0.0
 target = { kind = "point", at = { x_m = 6.0, y_m = 0.0 } }
+turned = true
 
 [[vorlage.figures.gaze]]
 at_s = 2.9
 target = { kind = "point", at = { x_m = 4.0, y_m = 5.0 } }
+turned = true
 
 [[vorlage.figures.gaze]]
 at_s = 5.0
 target = { kind = "point", at = { x_m = 9.0, y_m = 3.0 } }
+turned = true
 
 [[vorlage.cameras]]
 id = "a"

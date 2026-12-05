@@ -295,7 +295,7 @@ fn removes_object_light_and_wall() {
 }
 
 /// Elisabeth's last mark: (16, 3), arrives at 14 s, no pause. A mark at (16, 7.2) is 4.2 m
-/// away: 4.2 / 1.4 = 3 s, so 17 s. Her gaze is the file's, not a turn: it gets no `Way`.
+/// away: 4.2 / 1.4 = 3 s, so 17 s. Her last gaze (a turn) would hold on the way: `Way` follows.
 #[test]
 fn a_new_mark_arrives_after_the_walk() {
     let mut s = open();
@@ -310,7 +310,7 @@ fn a_new_mark_arrives_after_the_walk() {
     let marks = &s.plan().unwrap().figures[0].marks;
     assert_eq!(marks.len(), 4);
     assert!((marks[3].at_s - 17.0).abs() < 1e-9, "{}", marks[3].at_s);
-    assert_eq!(s.plan().unwrap().figures[0].gaze.len(), gazes);
+    assert_eq!(s.plan().unwrap().figures[0].gaze.len(), gazes + 1);
 }
 
 /// Burgvogt's mark 0 (17, 9.5) arrives at 0 s and stays 5 s; 2.8 m up to (17, 6.7) take 2 s:
