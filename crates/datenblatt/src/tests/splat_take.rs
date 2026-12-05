@@ -100,3 +100,16 @@ fn splats_of_the_same_time_propose_the_one_made_last() {
         assert_eq!(splat_of(&rep.sheet, take), Some(last));
     }
 }
+
+#[test]
+fn splat_choice_counts_for_the_highest_mark() {
+    let (mut rep, day, take) = base();
+    let s1 = rep.edit(30, |s, now| s.add_splat(day, now).unwrap());
+
+    // A clock ahead: the choice is the latest change of the sheet.
+    rep.edit(900, |s, now| s.set_take_splat(take, Some(s1), now))
+        .unwrap();
+
+    let chosen = rep.sheet.take(take).unwrap().splat.at;
+    assert_eq!(rep.sheet.high(), chosen);
+}
