@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use klappe_model::{
-    Arrival, Curve, Dash, Departure, DoorSide, DrawingShape, FigureColor, Fill, Hinge, OpeningKind,
-    Point, Pose, Rig,
+    Arrival, Curve, Dash, Departure, DoorSide, DrawingShape, FigureColor, Fill, GazeTarget, Hinge,
+    OpeningKind, Point, Pose, Rig,
 };
 use klappe_stellprobe::Source;
 
@@ -122,6 +122,13 @@ pub enum PlanEdit {
     SetCurve {
         source: Source,
         curve: Curve,
+    },
+    /// Makes the figure of `character` look at `target` from the playhead on (D-64), in place
+    /// of its gaze at about that time. The figure itself, or an element the plan lacks, is
+    /// refused.
+    SetGaze {
+        character: String,
+        target: GazeTarget,
     },
     /// Sets a new lamp of the built-in library entry `preset` (LH-51).
     AddLight {
@@ -451,7 +458,8 @@ impl PlanEdit {
             | PlanEdit::SetRig { .. }
             | PlanEdit::SetMarkLens { .. }
             | PlanEdit::SetPace { .. }
-            | PlanEdit::SetCameraAim { .. } => Area::Change,
+            | PlanEdit::SetCameraAim { .. }
+            | PlanEdit::SetGaze { .. } => Area::Change,
         }
     }
 
@@ -494,7 +502,7 @@ impl PlanEdit {
             | PlanEdit::Duplicate { sources, .. } => {
                 return sources.iter().map(layer_of_source).collect();
             }
-            PlanEdit::AddMark { .. } => Layer::Figures,
+            PlanEdit::AddMark { .. } | PlanEdit::SetGaze { .. } => Layer::Figures,
             PlanEdit::AddObjectMark { .. } => Layer::Set,
             PlanEdit::AddCamera { .. }
             | PlanEdit::AddCameraMark { .. }

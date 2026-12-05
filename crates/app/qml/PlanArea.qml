@@ -307,6 +307,7 @@ Item {
                 if (active) {
                     area.controller.extendSelection = (point.modifiers & Qt.ShiftModifier) !== 0
                     area.controller.lassoSelection = (point.modifiers & Qt.ControlModifier) !== 0
+                    area.controller.freeAim = (point.modifiers & Qt.AltModifier) !== 0
                 }
             }
         }

@@ -121,7 +121,6 @@ fn placeholders_without_a_free_character_make_new_ones() {
     assert_eq!(
         plan.figure("a").unwrap().gaze,
         [Gaze {
-            turned: false,
             at_s: 0.0,
             target: GazeTarget::Figure { id: "b".into() }
         }]

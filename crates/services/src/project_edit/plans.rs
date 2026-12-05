@@ -95,7 +95,6 @@ pub(crate) fn seat_speakers(project: &mut Project, scene: usize, plan: usize, id
             character: id.clone(),
             gaze: vec![Gaze {
                 // The way a seated speaker faces is a turn of its mark.
-                turned: true,
                 at_s: 0.0,
                 target: GazeTarget::Point {
                     at: Point::new(at.x_m, at.y_m + SEAT_GAZE_M),

@@ -2,7 +2,7 @@
 
 use klappe_model::{
     is_camera_height_m, is_floor_offset_m, is_hold_s, is_object_height_m, is_object_size_m,
-    is_opening_width_m, is_tilt_deg, DrawingShape, Point, Rig,
+    is_opening_width_m, is_tilt_deg, DrawingShape, GazeTarget, Point, Rig,
 };
 
 use super::PlanEdit;
@@ -23,18 +23,17 @@ pub(super) fn check(edit: &PlanEdit) -> Result<(), ServiceError> {
         | PlanEdit::AddOpening { at, .. }
         | PlanEdit::AddNote { at, .. }
         | PlanEdit::AddImage { at, .. }
-        | PlanEdit::AddImages { at, .. } => check_point(*at),
+        | PlanEdit::AddImages { at, .. }
+        | PlanEdit::SetGaze {
+            target: GazeTarget::Point { at },
+            ..
+        } => check_point(*at),
         PlanEdit::Shift { dx_m, dy_m, .. }
         | PlanEdit::ShiftWay { dx_m, dy_m, .. }
         | PlanEdit::ShiftGroup { dx_m, dy_m, .. }
         | PlanEdit::Duplicate { dx_m, dy_m, .. } => check_point(Point::new(*dx_m, *dy_m)),
-        PlanEdit::Spin {
-            by_deg: facing_deg, ..
-        }
-        | PlanEdit::SpinGroup {
-            by_deg: facing_deg, ..
-        }
-        | PlanEdit::Turn { facing_deg, .. } => check_angle(*facing_deg),
+        PlanEdit::Spin { by_deg, .. } | PlanEdit::SpinGroup { by_deg, .. } => check_angle(*by_deg),
+        PlanEdit::Turn { facing_deg, .. } => check_angle(*facing_deg),
         PlanEdit::AddCamera { at, facing_deg } => {
             check_point(*at)?;
             check_angle(*facing_deg)
@@ -76,6 +75,7 @@ pub(super) fn check(edit: &PlanEdit) -> Result<(), ServiceError> {
         | PlanEdit::Follow { .. }
         | PlanEdit::SetCameraColor { .. }
         | PlanEdit::SetPose { .. }
+        | PlanEdit::SetGaze { .. }
         | PlanEdit::SetArrival { .. }
         | PlanEdit::SetDeparture { .. }
         | PlanEdit::SetCarrier { .. }

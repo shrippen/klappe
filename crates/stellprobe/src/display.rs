@@ -175,6 +175,8 @@ pub enum Role {
     /// The filled head of an arrow, in the arrow's colour.
     ArrowHead(FigureColor),
     FigurePath(FigureColor),
+    /// The dashed line from a selected figure to its gaze cross (D-64).
+    GazeLine,
     /// A grip on the selected element (drawing, note, image, door or window, lamp, object); only
     /// drawn while it is selected. The element it belongs to is `Source::owner` of the
     /// item's source.
@@ -230,6 +232,7 @@ impl Source {
                 index: *index,
             }),
             Source::LightGrip { light, .. } => Some(Source::Light(light.clone())),
+            Source::Gaze(character) => Some(Source::Figure(character.clone())),
             // Elements, and the bend grips of a way, which are selected themselves.
             Source::Object(_)
             | Source::Light(_)
@@ -305,6 +308,9 @@ pub enum Source {
         index: usize,
         end: OpeningEnd,
     },
+    /// The gaze cross of a character's figure (D-64): drag it onto an element, or anywhere, to
+    /// make the figure look there from the playhead on.
+    Gaze(String),
     /// A grip on the far edge of a lamp's beam (LH-50): drag to turn the lamp or set its beam.
     LightGrip {
         light: String,

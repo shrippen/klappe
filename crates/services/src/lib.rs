@@ -85,7 +85,7 @@ pub use session::fdx_loss_text;
 pub use session::track_of;
 pub use session::video_frame_count;
 pub use session::{
-    Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
+    Aim, Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
     ExportOptions, Fade, FigureAnswer, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
     OutsideFile, Pages, PlaceAnswer, PlanMode, Playing, QuestionKey, Revisions, Saved, Session,
     Size, Speech, SpokenLine, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
@@ -117,10 +117,10 @@ pub use klappe_export::{
 pub use klappe_model::{
     same_character_name, same_place_name, Angle, Arrival, CameraBody, CameraPresets, Contact,
     Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory, ElementStatus,
-    FigureColor, Fill, FloorPlan, Hinge, LensSet, LightKind, LightPreset, Movement, Numbering,
-    ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, Point, Pose, Rig, SceneNumbering,
-    ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor, ShotSize, Site, SunTime, Venue,
-    VfxPoint, MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
+    FigureColor, Fill, FloorPlan, GazeTarget, Hinge, LensSet, LightKind, LightPreset, Movement,
+    Numbering, ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, Point, Pose, Rig,
+    SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor, ShotSize, Site,
+    SunTime, Venue, VfxPoint, MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,

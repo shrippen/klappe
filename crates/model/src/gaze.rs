@@ -8,14 +8,6 @@ use crate::geometry::Point;
 pub struct Gaze {
     pub at_s: f64,
     pub target: GazeTarget,
-    /// Klappe set it when a mark was turned: it belongs to the mark at the same time, moves
-    /// with it, and the way after it is derived (`Way`).
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub turned: bool,
-}
-
-fn is_false(value: &bool) -> bool {
-    !*value
 }
 
 /// What a figure looks at: a point of the plan, an element it follows as that moves, or its
@@ -50,7 +42,6 @@ impl Gaze {
         };
 
         Gaze {
-            turned: self.turned,
             at_s: self.at_s,
             target,
         }
@@ -83,23 +74,5 @@ mod tests {
             serde_json::from_str::<GazeTarget>(r#"{"kind":"way"}"#).unwrap(),
             GazeTarget::Way
         );
-    }
-
-    #[test]
-    fn a_turned_gaze_is_written_only_when_it_is_one() {
-        let gaze = |turned| Gaze {
-            at_s: 1.0,
-            target: GazeTarget::Way,
-            turned,
-        };
-        let read: Gaze = serde_json::from_str(r#"{"at_s":1.0,"target":{"kind":"way"}}"#).unwrap();
-
-        assert_eq!(read, gaze(false));
-        assert!(!serde_json::to_string(&gaze(false))
-            .unwrap()
-            .contains("turned"));
-        assert!(serde_json::to_string(&gaze(true))
-            .unwrap()
-            .contains(r#""turned":true"#));
     }
 }

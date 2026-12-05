@@ -98,6 +98,7 @@ impl ControllerRust {
             selected_count: 0,
             extend_selection: false,
             lasso_selection: false,
+            free_aim: false,
             snapping_on: true,
             plan_mode: PlanMode::default(),
             lengths: Lengths::Hidden,

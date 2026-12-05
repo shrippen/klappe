@@ -48,13 +48,29 @@ pub(super) fn walker() -> Project {
 
     project
 }
+/// How far ahead of a mark `turn` sets its point, metres.
+const AHEAD_M: f64 = 2.0;
+
+/// Makes figure `a` look `facing_deg` at the time of its mark `index`: a gaze on the point
+/// `AHEAD_M` ahead of the mark, set with the playhead at the mark (the gaze cross, D-64).
 pub(super) fn turn(project: &mut Project, index: usize, facing_deg: f64) {
-    let edit = PlanEdit::Turn {
-        source: klappe_stellprobe::Source::Mark {
-            character: "a".into(),
-            index,
-        },
-        facing_deg,
+    let mark = &project.scenes[0].plans[0].figures[0].marks[index];
+    let (sin, cos) = facing_deg.to_radians().sin_cos();
+    let at = Point::new(mark.at.x_m + AHEAD_M * cos, mark.at.y_m + AHEAD_M * sin);
+    let at_s = mark.at_s;
+
+    set_gaze(project, at_s, GazeTarget::Point { at }).unwrap();
+}
+
+/// `PlanEdit::SetGaze` for figure `a` with the playhead at `at_s`.
+pub(super) fn set_gaze(
+    project: &mut Project,
+    at_s: f64,
+    target: GazeTarget,
+) -> Result<(), crate::error::ServiceError> {
+    let edit = PlanEdit::SetGaze {
+        character: "a".into(),
+        target,
     };
 
     apply(
@@ -62,11 +78,10 @@ pub(super) fn turn(project: &mut Project, index: usize, facing_deg: f64) {
         project,
         0,
         0,
-        0.0,
+        at_s,
         (Snapping::Off, Grid::default()),
         &edit,
     )
-    .unwrap();
 }
 pub(super) fn facing(project: &Project, t_s: f64) -> f64 {
     let plan = &project.scenes[0].plans[0];
@@ -126,26 +141,6 @@ fn a_turn_looks_where_the_figure_goes_after_it() {
     }
     is(facing(&project, 20.0), 90.0);
 }
-pub(super) fn spin(project: &mut Project, index: usize, by_deg: f64) {
-    let edit = PlanEdit::Spin {
-        source: klappe_stellprobe::Source::Mark {
-            character: "a".into(),
-            index,
-        },
-        by_deg,
-    };
-
-    apply(
-        Path::new("."),
-        project,
-        0,
-        0,
-        0.0,
-        (Snapping::Off, Grid::default()),
-        &edit,
-    )
-    .unwrap();
-}
 /// A mark without a pause shows its turn at its own time: the way back to the walking
 /// direction only begins there.
 #[test]
@@ -156,40 +151,85 @@ fn a_turned_mark_without_a_pause_faces_its_turn() {
 
     is(facing(&project, 10.0), 270.0);
 }
+/// A figure's mark has no turn of its own (D-64, stage 2): turning it changes nothing.
 #[test]
-fn two_spins_of_a_mark_without_a_pause_add_up() {
-    let mut project = walker();
-
-    spin(&mut project, 1, 15.0);
-    spin(&mut project, 1, 15.0);
-
-    is(facing(&project, 10.0), 30.0);
-}
-#[test]
-fn a_camera_follows_the_turn_of_a_mark_without_a_pause() {
-    let mut project = walker();
-    let edit = PlanEdit::AddCamera {
-        at: Point::new(10.0, 3.0),
-        facing_deg: 0.0,
+fn turning_a_figure_mark_changes_nothing() {
+    let source = klappe_stellprobe::Source::Mark {
+        character: "a".into(),
+        index: 1,
     };
-    apply(
-        Path::new("."),
-        &mut project,
-        0,
-        0,
-        0.0,
-        (Snapping::Off, Grid::default()),
-        &edit,
-    )
-    .unwrap();
-    let camera = &mut project.scenes[0].plans[0].cameras[0];
-    camera.follows = Some("a".into());
-    camera.marks[0].at_s = 10.0;
-    let before = camera.marks[0].at;
+    let edits = [
+        PlanEdit::Turn {
+            source: source.clone(),
+            facing_deg: 90.0,
+        },
+        PlanEdit::Spin {
+            source,
+            by_deg: 15.0,
+        },
+    ];
 
-    turn(&mut project, 1, 90.0);
+    for edit in edits {
+        let mut project = walker();
+        let before = project.clone();
 
-    assert_ne!(project.scenes[0].plans[0].cameras[0].marks[0].at, before);
+        apply(
+            Path::new("."),
+            &mut project,
+            0,
+            0,
+            10.0,
+            (Snapping::Off, Grid::default()),
+            &edit,
+        )
+        .unwrap();
+
+        assert_eq!(project, before);
+    }
+}
+/// The gaze goes in at the playhead, in place of one about as early, and looks at the element.
+#[test]
+fn a_gaze_goes_in_at_the_playhead() {
+    let mut project = walker();
+    project.scenes[0].plans[0].figures.push(FigureTrack {
+        character: "b".into(),
+        gaze: Vec::new(),
+        marks: vec![mark(0.0, 0.0, 5.0, 5.0)],
+    });
+    let point = GazeTarget::Point {
+        at: Point::new(1.0, 1.0),
+    };
+    let b = GazeTarget::Figure { id: "b".into() };
+
+    set_gaze(&mut project, 4.0, point).unwrap();
+    set_gaze(&mut project, 4.05, b.clone()).unwrap();
+
+    let gaze = &project.scenes[0].plans[0].figures[0].gaze;
+    let set: Vec<_> = gaze
+        .iter()
+        .filter(|g| g.target != GazeTarget::Way)
+        .collect();
+    assert_eq!(set.len(), 1);
+    assert_eq!(set[0].at_s, 4.05);
+    assert_eq!(set[0].target, b);
+}
+/// A figure looks neither at itself, nor at what the plan lacks, nor sets its way by hand.
+#[test]
+fn a_gaze_at_itself_or_at_nothing_is_refused() {
+    let targets = [
+        GazeTarget::Figure { id: "a".into() },
+        GazeTarget::Figure { id: "zz".into() },
+        GazeTarget::Camera { id: "zz".into() },
+        GazeTarget::Object { id: "zz".into() },
+        GazeTarget::Way,
+    ];
+
+    for target in targets {
+        let mut project = walker();
+
+        assert!(set_gaze(&mut project, 1.0, target).is_err());
+        assert!(project.scenes[0].plans[0].figures[0].gaze.is_empty());
+    }
 }
 pub(super) fn add_mark(project: &mut Project, x_m: f64, y_m: f64) {
     let edit = PlanEdit::AddMark {
@@ -216,7 +256,6 @@ fn a_new_mark_does_not_keep_the_old_point() {
     let track = &mut project.scenes[0].plans[0].figures[0];
     track.marks = vec![mark(0.0, 0.0, 0.0, 0.0)];
     track.gaze = vec![Gaze {
-        turned: true,
         ..point_gaze(0.0, 0.0, -2.0)
     }];
 
@@ -291,15 +330,20 @@ pub(super) fn mark_of(index: usize) -> klappe_stellprobe::Source {
 pub(super) fn arrival_s(project: &Project, index: usize) -> f64 {
     project.scenes[0].plans[0].figures[0].marks[index].at_s
 }
-/// Removing a turned mark takes its turn and the way after it along.
+/// A gaze has its own time (D-64, stage 2): removing the mark at that time leaves it.
 #[test]
-fn removing_a_turned_mark_removes_its_turn() {
+fn removing_a_mark_leaves_the_gaze_at_its_time() {
     let mut project = walker();
 
     turn(&mut project, 1, 270.0);
     run(&mut project, PlanEdit::Remove { source: mark_of(1) });
 
-    is(facing(&project, 10.0), 45.0);
+    let gaze = &project.scenes[0].plans[0].figures[0].gaze;
+    let ahead = |g: &&Gaze| match g.target {
+        GazeTarget::Point { at } => at.distance_m(Point::new(10.0, -2.0)) < 1e-9,
+        _ => false,
+    };
+    assert_eq!(gaze.iter().find(ahead).map(|g| g.at_s), Some(10.0));
 }
 /// A turn of mark 0 turns the figure from its start.
 #[test]
@@ -316,11 +360,7 @@ fn a_turn_of_the_first_mark_turns_from_the_start() {
 pub(super) fn looking_at(project: &mut Project, target: GazeTarget) {
     project.scenes[0].plans[0].figures.push(FigureTrack {
         character: "b".into(),
-        gaze: vec![Gaze {
-            turned: false,
-            at_s: 5.0,
-            target,
-        }],
+        gaze: vec![Gaze { at_s: 5.0, target }],
         marks: vec![mark(0.0, 0.0, 5.0, 5.0)],
     });
 }
@@ -353,7 +393,6 @@ pub(super) fn looks(gazes: &[Gaze]) -> Vec<Gaze> {
 }
 pub(super) fn point_gaze(at_s: f64, x_m: f64, y_m: f64) -> Gaze {
     Gaze {
-        turned: false,
         at_s,
         target: GazeTarget::Point {
             at: Point::new(x_m, y_m),
@@ -452,7 +491,6 @@ fn removing_an_object_frees_the_gaze_in_other_plans() {
     project.scenes[1].plans[0].figures.push(FigureTrack {
         character: "b".into(),
         gaze: vec![Gaze {
-            turned: false,
             at_s: 5.0,
             target: GazeTarget::Object {
                 id: object.id.clone(),
@@ -496,7 +534,6 @@ fn copies_look_at_the_copies() {
     looking_at(&mut project, GazeTarget::Figure { id: "a".into() });
     let plan = &mut project.scenes[0].plans[0];
     plan.figures[1].gaze.push(Gaze {
-        turned: false,
         at_s: 8.0,
         target: GazeTarget::Point {
             at: Point::new(1.0, 1.0),

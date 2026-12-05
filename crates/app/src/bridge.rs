@@ -67,6 +67,8 @@ pub mod qobject {
         #[qproperty(bool, extend_selection, cxx_name = "extendSelection")]
         /// Ctrl is held: a drag on empty ground draws a lasso instead of a box.
         #[qproperty(bool, lasso_selection, cxx_name = "lassoSelection")]
+        /// Alt is held: a dragged gaze cross stays a free point, also over an element (D-64).
+        #[qproperty(bool, free_aim, cxx_name = "freeAim")]
         /// Whether points snap to the grid; change it with `setSnapping`.
         #[qproperty(bool, snapping_on, cxx_name = "snappingOn")]
         /// The grid spacing, a name of `choicesJson.grid`; change it with `setGrid`.

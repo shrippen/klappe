@@ -27,7 +27,9 @@ const CUT_LABEL: &str = "yellow";
 /// One line per source, with no wildcard: a new source does not compile until it is placed here.
 pub fn track_of(source: &Source) -> Option<(TrackKind, &str)> {
     match source {
-        Source::Figure(id) | Source::Mark { character: id, .. } => Some((TrackKind::Figure, id)),
+        Source::Figure(id) | Source::Mark { character: id, .. } | Source::Gaze(id) => {
+            Some((TrackKind::Figure, id))
+        }
         Source::FigureVia { character, .. } => Some((TrackKind::Figure, character)),
         Source::Camera(id) | Source::CameraVia { camera: id, .. } => Some((TrackKind::Camera, id)),
         Source::Light(id) | Source::LightGrip { light: id, .. } => Some((TrackKind::Light, id)),

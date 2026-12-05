@@ -132,7 +132,7 @@ fn shift_way(
             // moved alone.
             if let (Some(before), Some(after)) = (before, ends(marks)) {
                 let moved: Vec<_> = before.into_iter().zip(after).collect();
-                carry_followers(scope.plan, &c, &moved, 0.0);
+                carry_followers(scope.plan, &c, &moved);
             }
 
             Ok(())

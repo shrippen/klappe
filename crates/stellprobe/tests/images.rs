@@ -94,7 +94,7 @@ fn an_unknown_size_gives_a_named_frame_alone() {
 fn the_grip_stands_for_its_image() {
     let set = set(0.0);
     let plan = FloorPlan::new("a", "A");
-    let grips = |source: &Source| handles(&Project::new("T"), &set, &plan, source);
+    let grips = |source: &Source| handles(&Project::new("T"), (&set, &plan), source, 0.0);
 
     for selected in [Source::Image("i1".into()), Source::ImageSize("i1".into())] {
         let items = grips(&selected);

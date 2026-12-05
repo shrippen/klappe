@@ -149,40 +149,6 @@ fn the_window_starts_at_the_arrival() {
     assert_eq!(after[1], before[1]);
 }
 
-/// Burgvogt turns from 180° to 270°; B at (18, 4) lies (1, -5.5) from him and swings to
-/// (5.5, 1) from him, clockwise on the plan, facing 90° further.
-#[test]
-fn turning_the_figure_swings_the_camera_about_it() {
-    let mut s = open();
-
-    s.edit_plan(PlanEdit::Turn {
-        source: mark("burgvogt", 0),
-        facing_deg: 270.0,
-    })
-    .unwrap();
-
-    let b = camera_marks(&s, "b");
-    assert!(near(b[0].0, p(22.5, 10.5)), "{:?}", b[0].0);
-    assert!((b[0].1 - 290.0).abs() < 1e-9, "{}", b[0].1);
-}
-
-#[test]
-fn spinning_the_figure_keeps_the_distance() {
-    let mut s = open();
-    let from = p(17.0, 9.5);
-    let distance_m = from.distance_m(camera_marks(&s, "b")[0].0);
-
-    s.edit_plan(PlanEdit::Spin {
-        source: mark("burgvogt", 0),
-        by_deg: -30.0,
-    })
-    .unwrap();
-
-    let b = camera_marks(&s, "b");
-    assert!((from.distance_m(b[0].0) - distance_m).abs() < 1e-9);
-    assert!((b[0].1 - 170.0).abs() < 1e-9, "{}", b[0].1);
-}
-
 #[test]
 fn figure_and_camera_undo_together() {
     let mut s = open();
@@ -296,20 +262,21 @@ fn locked_cameras_refuse_the_figure_that_would_carry_them() {
         .is_err());
 }
 
-/// What the menu offers is what `edit_plan` would do: the turn that would carry a locked
+/// What the menu offers is what `edit_plan` would do: the move that would carry a locked
 /// camera is refused, so it is not offered.
 #[test]
 fn changes_agrees_with_edit_plan_on_a_locked_camera() {
     let mut s = open();
     s.set_lock(Layer::Cameras, Lock::Locked);
-    let turn = |index| PlanEdit::Spin {
+    let shift = |index| PlanEdit::Shift {
         source: mark("burgvogt", index),
-        by_deg: 15.0,
+        dx_m: 1.0,
+        dy_m: 0.0,
     };
 
-    assert!(s.edit_plan(turn(0)).is_err());
-    assert!(!s.changes(&turn(0)));
-    assert!(s.changes(&turn(1)));
+    assert!(s.edit_plan(shift(0)).is_err());
+    assert!(!s.changes(&shift(0)));
+    assert!(s.changes(&shift(1)));
 }
 
 #[test]

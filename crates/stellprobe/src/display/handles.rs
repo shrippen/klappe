@@ -9,6 +9,7 @@ use super::drawings::rect_corners;
 use super::objects::object_corners;
 use super::{Item, Role, Shape, Source};
 use crate::card::note_card;
+use crate::gaze::{figure_placed, gaze_cross};
 use crate::light::light_grip_place;
 use crate::motion::{bend_grips, walked_ways};
 
@@ -84,6 +85,8 @@ fn side_has_grip(a: Point, b: Point) -> bool {
 /// (LH-18).
 /// A selected door or window has one on each end, on the wall's middle line, to set its
 /// width (LH-10).
+/// A selected figure also has its gaze cross at the playhead `t_s`, with a dashed line from the
+/// body to it (D-64).
 /// A selected lamp has two at the beam's reach: one on its facing, one on the beam's edge
 /// (LH-50).
 /// A selected object drawn by its width and depth has one just outside the middle of its right
@@ -92,11 +95,21 @@ fn side_has_grip(a: Point, b: Point) -> bool {
 /// `SIDE_GRIP_MIN_M` (LH-92).
 /// Only the selected way shows them, so the plan is not full of dots; `render` leaves them
 /// out, and with it the export.
-pub fn handles(project: &Project, set: &SetPlan, plan: &FloorPlan, selected: &Source) -> Vec<Item> {
+pub fn handles(
+    project: &Project,
+    (set, plan): (&SetPlan, &FloorPlan),
+    selected: &Source,
+    t_s: f64,
+) -> Vec<Item> {
     match selected {
         Source::Figure(c)
         | Source::Mark { character: c, .. }
-        | Source::FigureVia { character: c, .. } => figure_handles(project, plan, c),
+        | Source::FigureVia { character: c, .. }
+        | Source::Gaze(c) => {
+            let mut items = figure_handles(project, plan, c);
+            items.extend(gaze_handles((set, plan), c, t_s));
+            items
+        }
         Source::Camera(id) | Source::CameraVia { camera: id, .. } => camera_handles(plan, id),
         Source::Drawing(id)
         | Source::DrawingPoint { drawing: id, .. }
@@ -110,6 +123,50 @@ pub fn handles(project: &Project, set: &SetPlan, plan: &FloorPlan, selected: &So
         Source::Object(id) | Source::ObjectGrip { object: id, .. } => object_handles(set, id),
         _ => Vec::new(),
     }
+}
+
+/// Half the length of an arm of the gaze cross, and how thick an arm is drawn.
+const CROSS_ARM_M: f64 = 0.2;
+const CROSS_WIDTH_M: f64 = 0.05;
+
+/// The gaze cross of the figure of `character` at `t_s` and the dashed line to it from the body;
+/// nothing while the figure is not there.
+fn gaze_handles((set, plan): (&SetPlan, &FloorPlan), character: &str, t_s: f64) -> Vec<Item> {
+    let Some(track) = plan.figure(character) else {
+        return Vec::new();
+    };
+    let (Some(body), Some(cross)) = (
+        figure_placed(set, plan, track, t_s),
+        gaze_cross(set, plan, track, t_s),
+    ) else {
+        return Vec::new();
+    };
+    let item = |role, shape, source| Item {
+        role,
+        shape,
+        label: None,
+        source,
+        opacity: crate::display::FULL_OPACITY,
+    };
+    let grip = Some(Source::Gaze(character.to_owned()));
+    let arm = |dx: f64, dy: f64| Shape::Line {
+        from: Point::new(cross.x_m - dx, cross.y_m - dy),
+        to: Point::new(cross.x_m + dx, cross.y_m + dy),
+        width_m: CROSS_WIDTH_M,
+    };
+    let r = CROSS_ARM_M;
+
+    vec![
+        item(
+            Role::GazeLine,
+            Shape::Polyline {
+                points: vec![body.at, cross],
+            },
+            None,
+        ),
+        item(Role::Handle, arm(r, r), grip.clone()),
+        item(Role::Handle, arm(r, -r), grip),
+    ]
 }
 
 /// The grips on the beam of lamp `id`.

@@ -272,7 +272,6 @@ mod tests {
     /// time), `Way` before it and after it, as a turn of it sets them.
     fn turned() -> FloorPlan {
         let way = |at_s| Gaze {
-            turned: false,
             at_s,
             target: GazeTarget::Way,
         };
@@ -287,7 +286,6 @@ mod tests {
             gaze: vec![
                 way(0.0),
                 Gaze {
-                    turned: true,
                     at_s: 10.0,
                     target: GazeTarget::Point {
                         at: Point::new(10.0, -2.0),

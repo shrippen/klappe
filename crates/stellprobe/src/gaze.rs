@@ -12,6 +12,9 @@ const SWITCH_S: f64 = 0.5;
 /// A target nearer than this (metres) to the figure is at its place: no direction.
 const SAME_PLACE_M: f64 = 1e-9;
 
+/// How far ahead of a figure its gaze cross stands while it looks where it goes, metres.
+const CROSS_AHEAD_M: f64 = 2.0;
+
 /// A figure at `t_s`: its place, facing its gaze. Without a gaze, or while the target is not
 /// there (unknown, not in the scene) or at its own place, it faces as `figure_at` says.
 ///
@@ -78,6 +81,28 @@ fn placed(
     };
 
     Some(Placement { facing_deg, ..body })
+}
+
+/// Where the gaze cross of a figure stands at `t_s` (D-64): on the target of its gaze then (the
+/// first gaze before it), or `CROSS_AHEAD_M` ahead of the body where the gaze has no place (it
+/// looks where it goes, or the target is not in the scene). `None` while the figure is not there.
+pub fn gaze_cross(set: &SetPlan, plan: &FloorPlan, track: &FigureTrack, t_s: f64) -> Option<Point> {
+    let body = figure_placed(set, plan, track, t_s)?;
+    let now = track.gaze.iter().rposition(|g| g.at_s <= t_s).unwrap_or(0);
+    let target = track
+        .gaze
+        .get(now)
+        .and_then(|g| gaze_target_at(set, plan, &g.target, t_s));
+    let ahead = || {
+        let (sin, cos) = body.facing_deg.to_radians().sin_cos();
+
+        Point::new(
+            body.at.x_m + CROSS_AHEAD_M * cos,
+            body.at.y_m + CROSS_AHEAD_M * sin,
+        )
+    };
+
+    Some(target.unwrap_or_else(ahead))
 }
 
 /// Where a gaze target is at `t_s`, no gaze asking another (a carried object is where its

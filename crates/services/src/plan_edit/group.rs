@@ -9,7 +9,7 @@ use klappe_model::{
 use klappe_stellprobe::{Bend, ObjectGrip, Source};
 
 use super::bound;
-use super::gaze::{mark_facing, shift_from};
+use super::gaze::shift_from;
 use super::images;
 use super::marks::WALK_SPEED_M_S;
 use super::props;
@@ -206,18 +206,12 @@ fn placings(scope: &mut Scope<'_>, sources: &[Source]) -> Result<Vec<Placing>, S
     sources
         .iter()
         .map(|source| {
-            // A figure's mark faces as its figure looks at the mark's time (`gaze.rs`).
-            let looking = figure_mark(scope, source)
-                .and_then(|(character, index)| mark_facing(scope, &character, index));
             let held = target(scope, source)?;
             let facing_deg = match &held {
                 Target::Place {
                     facing_deg: Some(facing_deg),
                     ..
                 } => Some(**facing_deg),
-                Target::Place {
-                    facing_deg: None, ..
-                } => looking,
                 Target::Wall(wall) => Some(wall.from.bearing_deg(wall.to)),
                 Target::Drawing(drawing) => Some(drawing.rotation_deg),
                 _ => None,

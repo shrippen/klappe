@@ -90,7 +90,7 @@ pub fn look(role: Role) -> Look {
         // A card: the text colour frames and tints it, on screen and on paper.
         Role::Note => plain(Hue::Text, Dash::Solid, Area::Tint),
         Role::Handle => plain(Hue::Accent, Dash::Solid, Area::Solid),
-        Role::Axis => plain(ORANGE, Dash::Dashed, Area::None),
+        Role::Axis | Role::GazeLine => plain(guide_hue(role), Dash::Dashed, Area::None),
         Role::Frustum | Role::LightBeam | Role::SunPatch => {
             plain(beam_hue(role), Dash::Solid, Area::Tint)
         }
@@ -123,6 +123,15 @@ fn camera_look(role: Role) -> Look {
 }
 
 /// A view cone is the camera yellow, a lamp's beam orange like the lamp.
+/// The gaze line takes the grips' colour, the axis orange.
+fn guide_hue(role: Role) -> Hue {
+    if role == Role::GazeLine {
+        return Hue::Accent;
+    }
+
+    ORANGE
+}
+
 fn beam_hue(role: Role) -> Hue {
     if role == Role::Frustum {
         return YELLOW;

@@ -40,6 +40,7 @@ fn coloured_class(role: Role) -> Option<(&'static str, FigureColor)> {
         | Role::FigureHandle(_)
         | Role::CameraHandle
         | Role::Handle
+        | Role::GazeLine
         | Role::Wall
         | Role::Door
         | Role::Window
@@ -68,7 +69,9 @@ fn coloured_class(role: Role) -> Option<(&'static str, FigureColor)> {
 fn plain_class(role: Role) -> Option<&'static str> {
     match role {
         Role::Background => Some("background"),
-        Role::FigureHandle(_) | Role::CameraHandle | Role::Handle => Some("handle"),
+        Role::FigureHandle(_) | Role::CameraHandle | Role::Handle | Role::GazeLine => {
+            Some("handle")
+        }
         Role::Wall => Some("wall"),
         Role::Door => Some("door"),
         Role::Window => Some("window"),
@@ -138,7 +141,8 @@ fn width_pt(role: Role) -> Option<f64> {
         | Role::CameraMark { .. }
         | Role::FigureHandle(_)
         | Role::CameraHandle
-        | Role::Handle => None,
+        | Role::Handle
+        | Role::GazeLine => None,
         Role::CameraPath { .. } | Role::FigurePath(_) => Some(PATH_PT),
         Role::Axis => Some(AXIS_PT),
         Role::Mark(..) => Some(MARK_PT),
@@ -183,6 +187,7 @@ fn tint_opacity(role: Role) -> f64 {
         | Role::Camera(_)
         | Role::CameraHandle
         | Role::Handle
+        | Role::GazeLine
         | Role::ArrowHead(_)
         | Role::FigurePath(_)
         | Role::FigureHandle(_)

@@ -25,10 +25,11 @@ pub enum ElementKind {
     Drawing,
     DrawingPoint,
     DrawingEdge,
+    Gaze,
 }
 
 /// The first part of the key of each kind.
-const NAMES: [(ElementKind, &str); 20] = [
+const NAMES: [(ElementKind, &str); 21] = [
     (ElementKind::Object, "object"),
     (ElementKind::ObjectGrip, "objectgrip"),
     (ElementKind::Light, "light"),
@@ -49,6 +50,7 @@ const NAMES: [(ElementKind, &str); 20] = [
     (ElementKind::Drawing, "drawing"),
     (ElementKind::DrawingPoint, "drawingpoint"),
     (ElementKind::DrawingEdge, "drawingedge"),
+    (ElementKind::Gaze, "gaze"),
 ];
 
 impl ElementKind {
@@ -129,6 +131,7 @@ pub fn key(source: &Source) -> String {
         Source::DrawingEdge { drawing, index } => {
             (ElementKind::DrawingEdge, format!("{drawing}:{index}"))
         }
+        Source::Gaze(character) => (ElementKind::Gaze, character.clone()),
     };
 
     format!("{}:{rest}", kind.name())
@@ -192,6 +195,7 @@ pub fn grip_tip(key: &str) -> Option<&'static str> {
         ElementKind::ImageSize => "tip.gripImage",
         ElementKind::DrawingPoint => "tip.gripDrawing",
         ElementKind::DrawingEdge => "tip.gripEdge",
+        ElementKind::Gaze => "tip.gripGaze",
         _ => return None,
     };
 
@@ -290,6 +294,7 @@ mod tests {
             (light_grip(LightGrip::Beam), "tip.gripBeam"),
             (opening_edge(), "tip.gripOpening"),
             (note_width(), "tip.gripNote"),
+            (Source::Gaze("e".into()), "tip.gripGaze"),
             (Source::ImageSize("i".into()), "tip.gripImage"),
             (drawing(2), "tip.gripDrawing"),
             (
@@ -404,6 +409,7 @@ mod tests {
             (Source::Wall(4), ElementKind::Wall, "4", None),
             (opening(), ElementKind::Opening, "4", Some(1)),
             (opening_edge(), ElementKind::OpeningEdge, "4", Some(1)),
+            (Source::Gaze("e".into()), ElementKind::Gaze, "e", None),
             (Source::Note("n".into()), ElementKind::Note, "n", None),
             (note_width(), ElementKind::NoteWidth, "n", None),
             (Source::Drawing("d".into()), ElementKind::Drawing, "d", None),

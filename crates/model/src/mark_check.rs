@@ -138,7 +138,6 @@ mod tests {
     #[test]
     fn gazes_are_in_order_and_within_bounds() {
         let point = |at_s: f64, x_m: f64| Gaze {
-            turned: false,
             at_s,
             target: GazeTarget::Point {
                 at: Point::new(x_m, 0.0),

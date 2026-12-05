@@ -19,9 +19,9 @@ fn set() -> SetPlan {
 fn grips(selected: &Source) -> Vec<(Role, Option<Source>, Point)> {
     let list = handles(
         &Project::new("Test"),
-        &set(),
-        &FloorPlan::new("a", "Plan A"),
+        (&set(), &FloorPlan::new("a", "Plan A")),
         selected,
+        0.0,
     );
 
     list.into_iter()

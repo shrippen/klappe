@@ -16,6 +16,7 @@ impl Role {
             | Role::SunPatch
             | Role::SunRay
             | Role::North
+            | Role::GazeLine
             | Role::Handle => true,
             Role::Picture
             | Role::Wall
@@ -59,6 +60,7 @@ impl Role {
             | Role::LightBeam
             | Role::SunPatch
             | Role::SunRay
+            | Role::GazeLine
             | Role::North => true,
             Role::Picture
             | Role::Wall
