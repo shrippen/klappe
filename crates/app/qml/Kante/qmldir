@@ -100,6 +100,7 @@ KanteSettingGroup 1.0 KanteSettingGroup.qml
 KanteSettingRow 1.0 KanteSettingRow.qml
 KanteSettle 1.0 KanteSettle.qml
 KanteShapeCanvas 1.0 KanteShapeCanvas.qml
+KanteShapePlan 1.0 KanteShapePlan.qml
 KanteSheetSkin 1.0 KanteSheetSkin.qml
 KanteSkeleton 1.0 KanteSkeleton.qml
 KanteSliderSkin 1.0 KanteSliderSkin.qml

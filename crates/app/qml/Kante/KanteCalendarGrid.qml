@@ -46,6 +46,8 @@ Item {
         return out
     }
 
+    // The cells' font, once: a font per cell was a fifth of the grid's creation.
+    readonly property font dayFont: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
     readonly property int offset: (new Date(year, month - 1, 1).getDay() + 6) % 7
     readonly property int days: new Date(year, month, 0).getDate()
 
@@ -109,41 +111,46 @@ Item {
                     y: KanteStyle.unit(3)
                     text: cell.day
                     color: cal.today === cell.day ? KanteStyle.strongTextColor : (cell.weekend ? KanteStyle.disabledTextColor : KanteStyle.mutedTextColor)
-                    font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
+                    font: cal.dayFont
                 }
-                Row {
-                    visible: cell.real
+                // Dots and bars are built only on the days that have them (most have neither).
+                Loader {
+                    active: cell.real && cal.dotColors(cell.day).length > 0
                     anchors.right: parent.right
                     anchors.rightMargin: KanteStyle.unit(5)
                     y: KanteStyle.unit(5)
-                    spacing: KanteStyle.unit(2)
-                    Repeater {
-                        model: cell.real ? cal.dotColors(cell.day) : []
-                        delegate: Rectangle {
-                            required property color modelData
-                            width: KanteStyle.unit(4)
-                            height: width
-                            color: modelData
+                    sourceComponent: Row {
+                        spacing: KanteStyle.unit(2)
+                        Repeater {
+                            model: cal.dotColors(cell.day)
+                            delegate: Rectangle {
+                                required property color modelData
+                                width: KanteStyle.unit(4)
+                                height: width
+                                color: modelData
+                            }
                         }
                     }
                 }
-                Row {
-                    visible: cell.holiday || cell.absent
+                Loader {
+                    active: cell.holiday || cell.absent
                     x: KanteStyle.unit(5)
                     width: parent.width - KanteStyle.unit(10)
                     y: parent.height - KanteStyle.unit(9)
                     height: KanteStyle.unit(4)
-                    Rectangle {
-                        visible: cell.holiday
-                        width: cell.holiday && cell.absent ? parent.width / 2 : parent.width
-                        height: parent.height
-                        color: KanteStyle.warningColor
-                    }
-                    Rectangle {
-                        visible: cell.absent
-                        width: cell.holiday && cell.absent ? parent.width / 2 : parent.width
-                        height: parent.height
-                        color: KanteStyle.focusColor
+                    sourceComponent: Row {
+                        Rectangle {
+                            visible: cell.holiday
+                            width: cell.holiday && cell.absent ? parent.width / 2 : parent.width
+                            height: parent.height
+                            color: KanteStyle.warningColor
+                        }
+                        Rectangle {
+                            visible: cell.absent
+                            width: cell.holiday && cell.absent ? parent.width / 2 : parent.width
+                            height: parent.height
+                            color: KanteStyle.focusColor
+                        }
                     }
                 }
                 TapHandler { enabled: cell.real; onTapped: cal.dayClicked(cell.day) }
