@@ -547,6 +547,9 @@ fn write_exports_for_python() {
     std::fs::create_dir_all(&dir).unwrap();
     let (mut fx, take) = spec_sheet();
     std::fs::write(dir.join("take.yaml"), take_yaml(&fx.sheet, take).unwrap()).unwrap();
+    let inf = json!({"reach": "inf", "unit": "m"});
+    set(&mut fx.sheet, EntityKind::Take, take, "focus_end", inf);
+    std::fs::write(dir.join("far.yaml"), take_yaml(&fx.sheet, take).unwrap()).unwrap();
 
     for (n, value) in LOOKALIKES.iter().enumerate() {
         lookalike(&mut fx, take, value);

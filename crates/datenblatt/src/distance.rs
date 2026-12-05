@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize, Serializer};
 const INFINITE: &str = "inf";
 /// LF-18: old focus text is read in metres, to two places.
 const ROUND: f64 = 100.0;
+/// A value converted for the export, to a thousandth.
+const CONVERTED_ROUND: f64 = 1000.0;
 const FOOT_M: f64 = 0.3048;
 const CM_M: f64 = 0.01;
 
@@ -58,10 +60,18 @@ pub struct Distance {
 }
 
 impl Distance {
-    /// The same distance in `unit`, ∞ staying ∞: 8 ft is 2.4384 m.
+    /// The same distance in `unit`, ∞ staying ∞: 8 ft is 2.438 m. A converted value is
+    /// rounded to a thousandth (a millimetre), so a round trip reads as typed: 2.4384 m is 8 ft,
+    /// not 7.999999999999999.
     pub(crate) fn in_unit(&self, unit: Unit) -> Distance {
+        if unit == self.unit {
+            return *self;
+        }
         let reach = match self.reach {
-            Reach::Finite(n) => Reach::Finite(n * self.unit.metres() / unit.metres()),
+            Reach::Finite(n) => {
+                let exact = n * self.unit.metres() / unit.metres();
+                Reach::Finite((exact * CONVERTED_ROUND).round() / CONVERTED_ROUND)
+            }
             Reach::Infinite => Reach::Infinite,
         };
 

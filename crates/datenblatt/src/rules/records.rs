@@ -80,11 +80,11 @@ impl Sheet {
         };
         let head = newest.trim_end_matches(|c: char| c.is_ascii_digit());
         let digits = &newest[head.len()..];
-        let Ok(n) = digits.parse::<u64>() else {
+        let Some(next) = digits.parse::<u64>().ok().and_then(|n| n.checked_add(1)) else {
             return String::new();
         };
 
-        format!("{head}{:0width$}", n + 1, width = digits.len())
+        format!("{head}{next:0width$}", width = digits.len())
     }
 
     /// A new shooting day dated by `now`'s local date, or the day that already has the name

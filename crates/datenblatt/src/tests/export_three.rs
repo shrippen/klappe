@@ -38,9 +38,10 @@ fn focus_is_written_in_the_unit_of_from_else_to_with_infinity() {
     let mixed = focus_of(ft(8.0), m(2.4384));
     assert_eq!(mixed["einheit"].as_str(), Some("ft"), "from decides");
     assert_eq!(mixed["start"].as_f64(), Some(8.0));
-    assert!(
-        (mixed["ende"].as_f64().unwrap() - 8.0).abs() < 1e-9,
-        "{mixed:?}"
+    assert_eq!(
+        mixed["ende"].as_f64(),
+        Some(8.0),
+        "rounded, not 7.999999999999999"
     );
 
     let only_to = focus_of(serde_json::Value::Null, ft(10.0));

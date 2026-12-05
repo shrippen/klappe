@@ -272,6 +272,7 @@ fn a_new_day_is_offered_the_next_name() {
         ("Tag 9", "Tag 10"),
         ("DT099", "DT100"),
         ("Nacht", ""),
+        ("DT18446744073709551615", ""),
     ] {
         sheet.add_day(made, at(STAMP_A)).unwrap();
         assert_eq!(sheet.propose_day("DT01"), offered, "after {made}");
