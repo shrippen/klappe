@@ -1,5 +1,5 @@
 //! Focus as a distance (LF-14, LF-18): the old text read up per register, unreadable text
-//! moved to the note by an edit, the read-up agreeing with the merge.
+//! kept and read as itself, the read-up agreeing with the merge.
 
 use super::replicas::{base, join, Rep};
 use super::*;
@@ -106,7 +106,7 @@ fn read_up_converts_focus_text_and_keeps_its_mark() {
     assert_eq!(
         value(&up, take, END),
         Some(Value::Text("Wand".into())),
-        "stays for the note"
+        "stays until a distance replaces it"
     );
     let field = up.template.field(&FieldId::new(START)).unwrap();
     assert_eq!(field.kind, Kind::Distance);
