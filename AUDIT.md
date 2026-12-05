@@ -55,7 +55,7 @@ Die Regel lautet: Ankunft an der Marke davor, plus deren Pause, plus Weg durch G
 beim Setzen und Kopieren von Figuren- und Objektmarken, beim Einfügen eines neuen ersten Punkts und
 beim Ändern des Tempos. Fünf Stellen nehmen die gerade Strecke und das feste Gehtempo, die
 Tempoänderung die Länge des gebogenen Wegs. Was es kostet: Soll eine neue Marke einmal das Tempo
-der Figur übernehmen oder den Bogen mitrechnen, sind sechs Stellen in vier Dateien zu ändern.
+der Figur übernehmen oder den Bogen mitrechnen, sind sechs Stellen in fünf Dateien zu ändern.
 Vorschlag: neben `Pace` eine Funktion „Ankunft nach dem Weg von Marke zu Ort“, die alle sechs
 rufen. Aufwand klein, Risiko gering. Beleg: `crates/services/src/plan_edit/add.rs:69`,
 `crates/services/src/plan_edit/props.rs:109`, `crates/services/src/plan_edit/group.rs:457`,
