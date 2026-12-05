@@ -278,4 +278,6 @@ pub(super) fn free_gazes(plan: &mut FloorPlan, set: &SetPlan, removed: &GazeTarg
 }
 
 #[cfg(test)]
+mod settle_tests;
+#[cfg(test)]
 mod tests;

@@ -54,13 +54,9 @@ fn mark(at_s: f64, x: f64, y: f64, hold_s: f64) -> Mark {
 
 /// Gazes at points: time, x, y.
 fn looks(points: &[(f64, f64, f64)]) -> Vec<Gaze> {
-    let point = |(at_s, x, y): &(f64, f64, f64)| Gaze {
-        turned: false,
-        at_s: *at_s,
-        target: GazeTarget::Point {
-            at: Point::new(*x, *y),
-        },
-    };
+    #[rustfmt::skip]
+    let point = |(at_s, x, y): &(f64, f64, f64)| Gaze { turned: false, at_s: *at_s,
+        target: GazeTarget::Point { at: Point::new(*x, *y) } };
 
     points.iter().map(point).collect()
 }
