@@ -487,7 +487,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   ein Mark einer Figur hat kein `facing_deg` mehr. `target` ist `{ "kind": "point", "at": Punkt }`
   (ein freier Punkt des Plans) oder `{ "kind": "figure" | "camera" | "object", "id": <id> }`
   (die Id einer Figur, Kamera oder eines Objekts, dem der Blick folgt) oder `{ "kind": "way" }`
-  (ohne Felder: die Figur schaut, wohin sie geht, wie ohne `gaze`). Klappe setzt `way` beim Drehen eines Marks selbst und leitet es nach jeder Bearbeitung aus den Marks und den übrigen Blicken neu ab; ein von Hand gesetztes `way` bleibt nicht erhalten. Der Körper dreht sich
+  (ohne Felder: die Figur schaut, wohin sie geht, wie ohne `gaze`). Klappe leitet `way` nach jeder Bearbeitung aus den Marks und den Blicken mit `turned` neu ab; ein von Hand gesetztes `way` bleibt nicht erhalten. Ein Blick hat optional `"turned": true` (Klappe hat ihn beim Drehen eines Mark gesetzt; er gehört zu dem Mark zur selben Zeit, wandert mit ihm und bekommt ein `way` danach; fehlt das Feld, gilt `false`). Der Körper dreht sich
   immer zum Blickpunkt, auch im Gehen. Zwischen zwei Zeitpunkten hält der Blick auf dem alten
   Ziel und wechselt in der letzten halben Sekunde vor dem neuen Zeitpunkt (auf dem kurzen Weg);
   ist der Abstand kleiner, beginnt der Wechsel beim früheren. Vor dem ersten Zeitpunkt gilt der

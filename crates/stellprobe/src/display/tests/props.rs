@@ -151,6 +151,7 @@ fn a_carried_object_turns_with_the_figure() {
         object_mark(20.0, 30.0, None),
     ]);
     let look = |at_s, x_m, y_m| Gaze {
+        turned: false,
         at_s,
         target: GazeTarget::Point {
             at: Point::new(x_m, y_m),

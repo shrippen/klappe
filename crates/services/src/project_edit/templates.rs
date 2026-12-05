@@ -191,6 +191,7 @@ fn file_gaze(
     let filed_gaze = |t: &GazeTarget| filed_target(t, back, slots, plan);
     let at_place = |g: &Gaze| match g.target {
         GazeTarget::Object { .. } => gaze_target_at(set, plan, &g.target, g.at_s).map(|at| Gaze {
+            turned: false,
             at_s: g.at_s,
             target: GazeTarget::Point { at },
         }),
@@ -209,6 +210,7 @@ fn retarget(gaze: &[Gaze], f: &dyn Fn(&GazeTarget) -> Option<GazeTarget>) -> Vec
     gaze.iter()
         .filter_map(|g| {
             Some(Gaze {
+                turned: g.turned,
                 at_s: g.at_s,
                 target: f(&g.target)?,
             })
@@ -707,10 +709,12 @@ mod tests {
         let track = &mut project.scenes[0].plans[0].figures[0];
         track.gaze = vec![
             Gaze {
+                turned: false,
                 at_s: 1.0,
                 target: GazeTarget::Object { id: PILLAR.into() },
             },
             Gaze {
+                turned: false,
                 at_s: 2.0,
                 target: GazeTarget::Point { at: pillar },
             },

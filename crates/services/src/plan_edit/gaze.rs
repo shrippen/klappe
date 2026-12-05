@@ -45,6 +45,7 @@ pub(super) fn turn_mark(
         .ok_or(ServiceError::Gone)?;
     let mark = track.marks.get(index).ok_or(ServiceError::Gone)?;
     let turned = Gaze {
+        turned: true,
         at_s: mark.at_s,
         target: GazeTarget::Point {
             at: ahead(mark.at, facing_deg),
@@ -65,6 +66,7 @@ fn ahead(at: Point, facing_deg: f64) -> Point {
 
 fn way(at_s: f64) -> Gaze {
     Gaze {
+        turned: false,
         at_s,
         target: GazeTarget::Way,
     }
@@ -115,7 +117,7 @@ fn shift(gazes: &mut [Gaze], range: std::ops::Range<f64>, by_s: f64) {
     gazes.sort_by(|a, b| a.at_s.total_cmp(&b.at_s));
 }
 
-/// Takes the gaze of the mark `index` (its turn, at its arrival) out of the track's gazes; call
+/// Takes the turn of the mark `index` (its gaze at its arrival) out of the track's gazes; call
 /// before the mark goes.
 pub(super) fn drop_turn(track: &mut FigureTrack, index: usize) {
     let Some(mark) = track.marks.get(index) else {
@@ -123,7 +125,39 @@ pub(super) fn drop_turn(track: &mut FigureTrack, index: usize) {
     };
     let at_s = mark.at_s;
 
-    track.gaze.retain(|g| (g.at_s - at_s).abs() > SAME_TIME_S);
+    track
+        .gaze
+        .retain(|g| !g.turned || (g.at_s - at_s).abs() > SAME_TIME_S);
+}
+
+/// A turned gaze (`Gaze::turned`) goes with its mark when an edit moved the mark in the plan:
+/// the figures `before` the edit against the plan after it. Only a turn the edit left as it was
+/// moves; one the edit set again (a group moved and turned) already has its place.
+pub(crate) fn follow_marks(before: &[FigureTrack], plan: &mut FloorPlan) {
+    for track in &mut plan.figures {
+        let was = before.iter().find(|t| t.character == track.character);
+        let Some(was) = was.filter(|t| t.marks.len() == track.marks.len()) else {
+            continue;
+        };
+
+        for (old, mark) in was.marks.iter().zip(&track.marks) {
+            let by_m = (mark.at.x_m - old.at.x_m, mark.at.y_m - old.at.y_m);
+            if by_m == (0.0, 0.0) || (mark.at_s - old.at_s).abs() > SAME_TIME_S {
+                continue;
+            }
+
+            let at_mark = |g: &Gaze| g.turned && (g.at_s - old.at_s).abs() <= SAME_TIME_S;
+            let held = was.gaze.iter().filter(|g| at_mark(g));
+
+            for turn in held {
+                let now = track.gaze.iter_mut().find(|g| *g == turn);
+
+                if let Some(now) = now {
+                    *now = now.shifted(by_m);
+                }
+            }
+        }
+    }
 }
 
 /// Makes every `Way` gaze of the plan's figures what the marks and the turns say (`settle_ways`).
@@ -155,13 +189,14 @@ fn settle_ways(track: &mut FigureTrack) {
     };
     let mut ways = Vec::new();
 
-    if first.at_s > start.at_s + SAME_TIME_S {
+    if first.turned && first.at_s > start.at_s + SAME_TIME_S {
         ways.push(way(start.at_s));
     }
     ways.extend(
         track
             .gaze
             .iter()
+            .filter(|g| g.turned)
             .filter_map(|g| way_after(&track.marks, &track.gaze, g))
             .map(way),
     );
@@ -227,6 +262,7 @@ pub(super) fn free_gazes(plan: &mut FloorPlan, set: &SetPlan, removed: &GazeTarg
                 }
 
                 gaze_target_at(set, plan, removed, g.at_s).map(|at| Gaze {
+                    turned: false,
                     at_s: g.at_s,
                     target: GazeTarget::Point { at },
                 })

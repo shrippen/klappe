@@ -21,6 +21,7 @@ fn mark(at_s: f64, hold_s: f64, x_m: f64, y_m: f64) -> Mark {
 
 fn point(at_s: f64, x_m: f64, y_m: f64) -> Gaze {
     Gaze {
+        turned: false,
         at_s,
         target: GazeTarget::Point {
             at: Point::new(x_m, y_m),
@@ -29,7 +30,11 @@ fn point(at_s: f64, x_m: f64, y_m: f64) -> Gaze {
 }
 
 fn aimed(at_s: f64, target: GazeTarget) -> Gaze {
-    Gaze { at_s, target }
+    Gaze {
+        turned: false,
+        at_s,
+        target,
+    }
 }
 
 fn figure(id: &str, marks: Vec<Mark>, gaze: Vec<Gaze>) -> FigureTrack {

@@ -121,6 +121,7 @@ fn placeholders_without_a_free_character_make_new_ones() {
     assert_eq!(
         plan.figure("a").unwrap().gaze,
         [Gaze {
+            turned: false,
             at_s: 0.0,
             target: GazeTarget::Figure { id: "b".into() }
         }]
@@ -180,6 +181,23 @@ fn placeholders_take_the_characters_the_plan_has_no_figure_of() {
             id: "burgvogt".into()
         }
     );
+}
+
+/// The gazes of a placed template are no turns: an edit of something else derives no `Way`.
+#[test]
+fn a_placed_template_gets_no_way_from_another_edit() {
+    let mut s = on_empty_plan();
+
+    s.apply_template("shot-reverse", p(10.0, 5.0)).unwrap();
+    s.edit_plan(PlanEdit::AddNote {
+        at: p(1.0, 1.0),
+        text: "x".into(),
+    })
+    .unwrap();
+
+    let plan = s.plan().unwrap();
+    let gazes = plan.figures.iter().flat_map(|f| &f.gaze);
+    assert!(gazes.into_iter().all(|g| g.target != GazeTarget::Way));
 }
 
 /// A free point of a gaze moves with the marks, by the insertion point; the time stays.

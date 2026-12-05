@@ -228,7 +228,10 @@ fn a_new_mark_does_not_keep_the_old_point() {
     let mut project = walker();
     let track = &mut project.scenes[0].plans[0].figures[0];
     track.marks = vec![mark(0.0, 0.0, 0.0, 0.0)];
-    track.gaze = vec![point_gaze(0.0, 0.0, -2.0)];
+    track.gaze = vec![Gaze {
+        turned: true,
+        ..point_gaze(0.0, 0.0, -2.0)
+    }];
 
     add_mark(&mut project, 0.0, 14.0);
 
@@ -450,6 +453,7 @@ fn a_faster_pace_keeps_the_turns() {
 #[test]
 fn shifted_gazes_stay_behind_the_one_they_followed() {
     let way = |at_s| Gaze {
+        turned: false,
         at_s,
         target: GazeTarget::Way,
     };
@@ -548,6 +552,75 @@ fn a_turn_then_a_pause_equals_a_pause_then_a_turn() {
     assert!(way_times(&turned_first).contains(&13.0));
 }
 
+/// A gaze that no turn made (from a file or a template) gets no `Way` derived around it: an
+/// edit of something else leaves the figure looking at its target.
+#[test]
+fn a_gaze_no_turn_made_gets_no_way() {
+    let mut project = walker();
+    project.scenes[0].plans[0].figures.push(FigureTrack {
+        character: "b".into(),
+        gaze: vec![Gaze {
+            turned: false,
+            at_s: 0.0,
+            target: GazeTarget::Figure { id: "a".into() },
+        }],
+        marks: vec![mark(0.0, 0.0, 0.0, 5.0), mark(10.0, 0.0, 10.0, 5.0)],
+    });
+    let facing_b = |project: &Project| {
+        let plan = &project.scenes[0].plans[0];
+
+        figure_placed(&project.locations[0].set, plan, &plan.figures[1], 5.0)
+            .unwrap()
+            .facing_deg
+    };
+    let before = facing_b(&project);
+
+    run(
+        &mut project,
+        PlanEdit::AddNote {
+            at: Point::new(1.0, 1.0),
+            text: "x".into(),
+        },
+    );
+
+    is(facing_b(&project), before);
+}
+
+/// A turned mark dragged in the plan takes its turn along: it faces where it did.
+#[test]
+fn a_moved_turned_mark_keeps_its_facing() {
+    let edits = [
+        PlanEdit::Shift {
+            source: mark_of(1),
+            dx_m: 4.0,
+            dy_m: 0.0,
+        },
+        PlanEdit::Move {
+            source: mark_of(1),
+            to: Point::new(14.0, 0.0),
+        },
+        PlanEdit::ShiftWay {
+            source: mark_of(1),
+            dx_m: 4.0,
+            dy_m: 0.0,
+        },
+        PlanEdit::ShiftGroup {
+            sources: vec![mark_of(1)],
+            dx_m: 4.0,
+            dy_m: 0.0,
+        },
+    ];
+
+    for edit in edits {
+        let mut project = walker();
+        turn(&mut project, 1, 0.0);
+
+        run(&mut project, edit);
+
+        is(facing(&project, 10.0), 0.0);
+    }
+}
+
 /// Removing a turned mark takes its turn and the way after it along.
 #[test]
 fn removing_a_turned_mark_removes_its_turn() {
@@ -575,7 +648,11 @@ fn a_turn_of_the_first_mark_turns_from_the_start() {
 fn looking_at(project: &mut Project, target: GazeTarget) {
     project.scenes[0].plans[0].figures.push(FigureTrack {
         character: "b".into(),
-        gaze: vec![Gaze { at_s: 5.0, target }],
+        gaze: vec![Gaze {
+            turned: false,
+            at_s: 5.0,
+            target,
+        }],
         marks: vec![mark(0.0, 0.0, 5.0, 5.0)],
     });
 }
@@ -612,6 +689,7 @@ fn looks(gazes: &[Gaze]) -> Vec<Gaze> {
 
 fn point_gaze(at_s: f64, x_m: f64, y_m: f64) -> Gaze {
     Gaze {
+        turned: false,
         at_s,
         target: GazeTarget::Point {
             at: Point::new(x_m, y_m),
@@ -714,6 +792,7 @@ fn removing_an_object_frees_the_gaze_in_other_plans() {
     project.scenes[1].plans[0].figures.push(FigureTrack {
         character: "b".into(),
         gaze: vec![Gaze {
+            turned: false,
             at_s: 5.0,
             target: GazeTarget::Object {
                 id: object.id.clone(),
@@ -759,6 +838,7 @@ fn copies_look_at_the_copies() {
     looking_at(&mut project, GazeTarget::Figure { id: "a".into() });
     let plan = &mut project.scenes[0].plans[0];
     plan.figures[1].gaze.push(Gaze {
+        turned: false,
         at_s: 8.0,
         target: GazeTarget::Point {
             at: Point::new(1.0, 1.0),

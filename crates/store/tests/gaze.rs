@@ -14,6 +14,7 @@ const EXAMPLE: &str = concat!(
 
 fn point(at_s: f64, x_m: f64) -> Gaze {
     Gaze {
+        turned: false,
         at_s,
         target: GazeTarget::Point {
             at: Point::new(x_m, 0.0),

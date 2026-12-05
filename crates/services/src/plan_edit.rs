@@ -131,6 +131,7 @@ pub(crate) fn apply(
         tracked: &tracked,
     };
 
+    let figures_before = scope.plan.figures.clone();
     let done = match edit.area() {
         Area::Arrange => arrange(&mut scope, snap_to, edit),
         Area::Create => create(&mut scope, dir, edit),
@@ -138,6 +139,7 @@ pub(crate) fn apply(
     };
 
     if done.is_ok() {
+        gaze::follow_marks(&figures_before, scope.plan);
         gaze::settle_all(scope.plan);
     }
     props::forget_removed(project, &location, removing.as_ref());
