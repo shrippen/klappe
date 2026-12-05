@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use klappe_model::GazeTarget;
+use klappe_model::{Gaze, GazeTarget};
 use klappe_services::{PlanEdit, Point, Session, Source};
 use klappe_stellprobe::figure_placed;
 
@@ -105,11 +105,26 @@ fn a_spin_adds_to_the_facing() {
     is(facing(&s), 345.0);
 }
 
-/// The gazes of the example lie where the figures leave their marks; an edit derives no `Way`
-/// from them (`settle_ways`), so the files stay as they are.
-#[test]
-fn an_edit_derives_no_way_in_the_example() {
-    let mut s = open();
+/// The gazes of a shipped project are what `settle_ways` derives: an edit of something else
+/// leaves them, and the way the figures look at 20 s, as they are.
+fn edit_leaves_gazes(mut s: Session) {
+    let gazes = |s: &Session| -> Vec<Vec<Gaze>> {
+        let plan = s.plan().unwrap();
+
+        plan.figures.iter().map(|f| f.gaze.clone()).collect()
+    };
+    let facings = |s: &Session| -> Vec<f64> {
+        let plan = s.plan().unwrap();
+        let set = &s.project().locations[0].set;
+
+        let at_20 = |t: &klappe_model::FigureTrack| figure_placed(set, plan, t, 20.0);
+        plan.figures
+            .iter()
+            .filter_map(at_20)
+            .map(|p| p.facing_deg)
+            .collect()
+    };
+    let (before, facing) = (gazes(&s), facings(&s));
 
     s.edit_plan(PlanEdit::AddNote {
         at: Point::new(1.0, 1.0),
@@ -117,8 +132,28 @@ fn an_edit_derives_no_way_in_the_example() {
     })
     .unwrap();
 
-    let gazes = s.plan().unwrap().figures.iter().flat_map(|f| &f.gaze);
-    assert!(gazes.into_iter().all(|g| g.target != GazeTarget::Way));
+    assert_eq!(gazes(&s), before);
+    assert_eq!(facings(&s), facing);
+}
+
+#[test]
+fn an_edit_leaves_the_gazes_of_the_example() {
+    edit_leaves_gazes(open());
+}
+
+#[test]
+fn an_edit_leaves_the_gazes_of_the_demo() {
+    for name in ["beispiel-de.klappe", "beispiel-en.klappe"] {
+        let mut s = Session::open(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../demo")
+                .join(name),
+        )
+        .unwrap();
+        s.select_scene("25u6ixvb").unwrap();
+
+        edit_leaves_gazes(s);
+    }
 }
 
 /// Elisabeth's last mark is (16, 3) at 14 s: a mark south of it gets walked to facing south, not

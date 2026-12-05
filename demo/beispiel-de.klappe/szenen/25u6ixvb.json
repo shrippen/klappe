@@ -78,6 +78,23 @@
               "target": {
                 "kind": "point",
                 "at": {
+                  "x_m": 3.2,
+                  "y_m": 3.0
+                }
+              },
+              "turned": true
+            },
+            {
+              "at_s": 3.5,
+              "target": {
+                "kind": "way"
+              }
+            },
+            {
+              "at_s": 8.0,
+              "target": {
+                "kind": "point",
+                "at": {
                   "x_m": 2.159,
                   "y_m": 2.719
                 }
@@ -86,6 +103,12 @@
             },
             {
               "at_s": 36.0,
+              "target": {
+                "kind": "way"
+              }
+            },
+            {
+              "at_s": 38.0,
               "target": {
                 "kind": "point",
                 "at": {

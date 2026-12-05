@@ -58,6 +58,12 @@
             {
               "at_s": 2.0,
               "target": {
+                "kind": "way"
+              }
+            },
+            {
+              "at_s": 6.0,
+              "target": {
                 "kind": "point",
                 "at": {
                   "x_m": 12.0,
@@ -68,6 +74,12 @@
             },
             {
               "at_s": 10.0,
+              "target": {
+                "kind": "way"
+              }
+            },
+            {
+              "at_s": 14.0,
               "target": {
                 "kind": "point",
                 "at": {
@@ -115,6 +127,12 @@
             },
             {
               "at_s": 5.0,
+              "target": {
+                "kind": "way"
+              }
+            },
+            {
+              "at_s": 9.0,
               "target": {
                 "kind": "point",
                 "at": {

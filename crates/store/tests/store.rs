@@ -1,6 +1,9 @@
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use common::{burgvogt_gaze, elisabeth_gaze};
 use klappe_model::*;
 use klappe_store::{drop_backup, load, load_backup, save, save_backup, save_script, StoreError};
 
@@ -50,15 +53,6 @@ fn mark(at_s: f64, x: f64, y: f64, hold_s: f64) -> Mark {
         arrival: Arrival::Walk,
         departure: Departure::Stay,
     }
-}
-
-/// Gazes at points: time, x, y.
-fn looks(points: &[(f64, f64, f64)]) -> Vec<Gaze> {
-    #[rustfmt::skip]
-    let point = |(at_s, x, y): &(f64, f64, f64)| Gaze { turned: true, at_s: *at_s,
-        target: GazeTarget::Point { at: Point::new(*x, *y) } };
-
-    points.iter().map(point).collect()
 }
 
 fn cam_mark(at_s: f64, x: f64, y: f64, facing_deg: f64, hold_s: f64) -> CameraMark {
@@ -117,7 +111,7 @@ fn plan() -> FloorPlan {
     plan.figures = vec![
         FigureTrack {
             character: "elisabeth".into(),
-            gaze: looks(&[(0.0, 5.0, 6.5), (2.0, 12.0, 6.5), (10.0, 16.0, 1.0)]),
+            gaze: elisabeth_gaze(),
             marks: vec![
                 mark(0.0, 3.0, 6.5, 2.0),
                 mark(6.0, 10.0, 6.5, 4.0),
@@ -129,7 +123,7 @@ fn plan() -> FloorPlan {
         },
         FigureTrack {
             character: "burgvogt".into(),
-            gaze: looks(&[(0.0, 15.0, 9.5), (5.0, 10.0, 6.5)]),
+            gaze: burgvogt_gaze(),
             marks: vec![mark(0.0, 17.0, 9.5, 5.0), mark(9.0, 12.0, 6.5, 0.0)],
         },
     ];

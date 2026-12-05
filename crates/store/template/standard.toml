@@ -147,16 +147,33 @@ at = { x_m = 7.0, y_m = 3.0 }
 
 [[vorlage.figures.gaze]]
 at_s = 0.0
+target = { kind = "point", at = { x_m = 2.0, y_m = 0.0 } }
+turned = true
+
+[[vorlage.figures.gaze]]
+at_s = 0.5
+target = { kind = "way" }
+
+[[vorlage.figures.gaze]]
+at_s = 2.9
 target = { kind = "point", at = { x_m = 6.0, y_m = 0.0 } }
 turned = true
 
 [[vorlage.figures.gaze]]
-at_s = 2.9
+at_s = 3.4
+target = { kind = "way" }
+
+[[vorlage.figures.gaze]]
+at_s = 5.0
 target = { kind = "point", at = { x_m = 4.0, y_m = 5.0 } }
 turned = true
 
 [[vorlage.figures.gaze]]
-at_s = 5.0
+at_s = 5.5
+target = { kind = "way" }
+
+[[vorlage.figures.gaze]]
+at_s = 7.1
 target = { kind = "point", at = { x_m = 9.0, y_m = 3.0 } }
 turned = true
 
