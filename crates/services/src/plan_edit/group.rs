@@ -9,9 +9,8 @@ use klappe_model::{
 use klappe_stellprobe::{Bend, ObjectGrip, Source};
 
 use super::bound;
-use super::gaze::shift_from;
 use super::images;
-use super::marks::{arrival_s, walk_s};
+use super::marks::{arrival_s, walk_s, Gazes, Timing};
 use super::props;
 use super::target::{target, Target};
 use super::{
@@ -455,9 +454,6 @@ fn copy_mark(
 
     let at = origin.at.shifted(by_m);
     let way_s = walk_s(origin.at, at);
-    if let Some(next) = marks.get(index + 1) {
-        shift_from(&mut track.gaze, next.at_s, way_s);
-    }
     let new = Mark {
         at_s: arrival_s(origin.at_s, origin.hold_s, way_s),
         at,
@@ -468,9 +464,7 @@ fn copy_mark(
         ..origin
     };
 
-    for later in &mut track.marks[index + 1..] {
-        later.at_s += way_s;
-    }
+    Timing::of_figure(track, index).shift_from(index + 1, way_s, Gazes::FromMark);
     track.marks.insert(index + 1, new);
     // The figure leaves at the copy, behind the way, not at the mark it was copied from.
     track.marks[index].departure = Departure::Stay;
