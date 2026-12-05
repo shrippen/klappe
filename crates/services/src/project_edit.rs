@@ -490,6 +490,7 @@ fn check_location(project: &Project, id: &str) -> Result<(), ServiceError> {
     }
 }
 
+/// The trimmed name, not empty.
 fn name_of(name: &str) -> Result<String, ServiceError> {
     let name = name.trim();
     if name.is_empty() {
@@ -617,5 +618,14 @@ mod tests {
     #[test]
     fn a_device_name_gets_a_suffix() {
         assert_eq!(unique_id("con", [].into_iter()), "con-2");
+    }
+
+    #[test]
+    fn a_name_is_trimmed_and_not_empty() {
+        assert_eq!(name_of("  Anna \t").unwrap(), "Anna");
+        assert!(matches!(
+            name_of(" \n"),
+            Err(ServiceError::BadValue { field: Field::Name, value }) if value.is_empty()
+        ));
     }
 }
