@@ -140,13 +140,13 @@ impl Sheet {
         takes.into_iter()
     }
 
-    /// Splats of a day, in the order they were made.
     /// The splat a take belongs to (LF-17); a deleted one reads as none (LF-63).
     pub fn take_splat(&self, take: &Take) -> Option<&Splat> {
         let id = take.splat.v?;
         self.splats.iter().find(|s| s.id == id && !s.is_deleted())
     }
 
+    /// Splats of a day, in the order they were made.
     pub fn splats_of(&self, day_id: Uuid) -> impl Iterator<Item = &Splat> {
         let mut splats: Vec<&Splat> = self
             .splats
