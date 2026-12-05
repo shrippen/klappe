@@ -529,6 +529,17 @@ pub enum DoorSide {
 }
 
 impl DoorSide {
+    /// In the order a form lists them.
+    pub const ALL: [DoorSide; 2] = [DoorSide::Left, DoorSide::Right];
+
+    /// The name the file format uses, e.g. `left`.
+    pub fn name(self) -> &'static str {
+        match self {
+            DoorSide::Left => "left",
+            DoorSide::Right => "right",
+        }
+    }
+
     fn is_right(&self) -> bool {
         *self == DoorSide::Right
     }
@@ -545,6 +556,16 @@ pub enum Hinge {
 }
 
 impl Hinge {
+    pub const ALL: [Hinge; 2] = [Hinge::Start, Hinge::End];
+
+    /// The name the file format uses, e.g. `start`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Hinge::Start => "start",
+            Hinge::End => "end",
+        }
+    }
+
     fn is_start(&self) -> bool {
         *self == Hinge::Start
     }

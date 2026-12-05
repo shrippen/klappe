@@ -52,6 +52,28 @@ fn choice_data_defaults_match_the_choices() {
     assert_eq!(none_keys("ChoiceData.js"), keys_of(&choices_json(&s)));
 }
 
+/// The forms list venue, door swing, script setup and look categories from the model, in the
+/// order of its `ALL`; `tests/qml/FormChoices.js` copies them.
+#[test]
+fn the_form_lists_come_from_the_model() {
+    let s = example();
+    let sent: serde_json::Value = serde_json::from_str(&choices_json(&s)).unwrap();
+
+    assert_eq!(sent["venue"], serde_json::json!(["indoor", "outdoor"]));
+    assert_eq!(sent["doorSide"], serde_json::json!(["left", "right"]));
+    assert_eq!(sent["hinge"], serde_json::json!(["start", "end"]));
+    assert_eq!(sent["language"], serde_json::json!(["de", "en"]));
+    assert_eq!(sent["words"], serde_json::json!(["local", "international"]));
+    assert_eq!(
+        sent["numbering"],
+        serde_json::json!(["automatic", "locked"])
+    );
+    assert_eq!(
+        sent["lookCategory"],
+        serde_json::json!(["costume", "makeup"])
+    );
+}
+
 /// Every list `ProjectData.js` defaults must be in the overview; the overview carries more
 /// (e.g. `script`, `questions`, `papers`) that pages read only with a project.
 #[test]

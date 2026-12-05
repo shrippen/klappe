@@ -18,9 +18,10 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList, Fade, FigureColor, Fill, Grid,
-    Language, Layer, LightKind, Movement, Point, Pose, Rig, Session, ShotOrder, ShotSize, Snapping,
-    Source,
+    track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList, DoorSide, ElementCategory, Fade,
+    FigureColor, Fill, Grid, Hinge, Language, Layer, LightKind, Movement, Point, Pose, Rig,
+    SceneNumbering, ScriptLanguage, ScriptWords, Session, ShotOrder, ShotSize, Snapping, Source,
+    Venue,
 };
 use serde_json::json;
 use std::path::Path;
@@ -384,6 +385,13 @@ pub(super) fn choices_json(s: &Session) -> String {
         "grid": grids,
         "axis": s.axis_choice(),
         "template": s.templates(),
+        "venue": Venue::ALL.map(Venue::name),
+        "doorSide": DoorSide::ALL.map(DoorSide::name),
+        "hinge": Hinge::ALL.map(Hinge::name),
+        "language": ScriptLanguage::ALL.map(ScriptLanguage::name),
+        "words": ScriptWords::ALL.map(ScriptWords::name),
+        "numbering": SceneNumbering::ALL.map(SceneNumbering::name),
+        "lookCategory": ElementCategory::LOOK.map(ElementCategory::name),
     })
     .to_string()
 }

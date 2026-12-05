@@ -26,6 +26,9 @@ pub enum ElementCategory {
 }
 
 impl ElementCategory {
+    /// The categories a look is made of, in the sheet's order.
+    pub const LOOK: [ElementCategory; 2] = [ElementCategory::Costume, ElementCategory::Makeup];
+
     pub const ALL: [ElementCategory; 15] = [
         ElementCategory::Costume,
         ElementCategory::Makeup,

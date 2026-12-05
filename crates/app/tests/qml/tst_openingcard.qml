@@ -1,4 +1,5 @@
 import QtQuick
+import "FormChoices.js" as FormChoices
 import QtTest
 import "../../qml"
 import "FieldLabels.js" as FieldLabels
@@ -16,6 +17,7 @@ TestCase {
     QtObject {
         id: fake
         property string planJson: "{}"
+        property string choicesJson: FormChoices.json
         property int sessionRevision: 0
         property string selectedKey: ""
         // Like the bridge's `describe`: reading it tells QML of no change.

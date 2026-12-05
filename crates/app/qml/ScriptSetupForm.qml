@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // The screenplay's setup in the project dialog (DN-05, DB-31, DB-33): the language, the words
 // at a page break (only for German), the paper, "(CONT'D) after action" and who numbers the
@@ -24,9 +25,9 @@ ColumnLayout {
     /// The papers the screenplay can be paged for, `{ id, label }` each.
     property var papers: []
 
-    readonly property var languages: ["de", "en"]
-    readonly property var wordSets: ["local", "international"]
-    readonly property var numberings: ["automatic", "locked"]
+    readonly property var languages: ChoiceData.of(controller.choicesJson).language
+    readonly property var wordSets: ChoiceData.of(controller.choicesJson).words
+    readonly property var numberings: ChoiceData.of(controller.choicesJson).numbering
     /// `script.language` is the effective one (the project's, else the window's); the words are
     /// a choice for German only.
     readonly property bool german: script.language === "de"

@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
 import "SelectionData.js" as SelectionData
+import "ChoiceData.js" as ChoiceData
 
 // A door or window is selected (LH-10), a section of the selection card (D-04): its kind, its
 // width, and its sill and head (LH-90) as fields. Enter, or the keyboard leaving a field, sets that field. Sill and head show the opening's own value; without one the
@@ -25,8 +26,8 @@ ColumnLayout {
     /// A field has the focus: letters and Delete are text, not keys for the selection.
     readonly property bool typing: widthField.typing || sillField.typing || headField.typing
 
-    readonly property var sides: ["left", "right"]
-    readonly property var hinges: ["start", "end"]
+    readonly property var sides: ChoiceData.of(card.controller.choicesJson).doorSide
+    readonly property var hinges: ChoiceData.of(card.controller.choicesJson).hinge
     readonly property bool isDoor: info !== null && info.type === "door"
 
     visible: shown

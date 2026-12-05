@@ -1,4 +1,5 @@
 import QtQuick
+import "FormChoices.js" as FormChoices
 import QtTest
 import "../../qml"
 
@@ -16,6 +17,7 @@ TestCase {
     QtObject {
         id: fake
         property string status: ""
+        property string choicesJson: FormChoices.json
         property string sceneId: "s12"
         property bool accept: true
         property var calls: []
