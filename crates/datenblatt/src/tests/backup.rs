@@ -7,8 +7,8 @@ use super::*;
 fn sheet_survives_a_yaml_round_trip() {
     let (fx, _) = acceptance_day_with_user_field();
 
-    let text = serde_yaml_ng::to_string(&fx.sheet).unwrap();
-    let again: Sheet = serde_yaml_ng::from_value(serde_yaml_ng::from_str(&text).unwrap()).unwrap();
+    let text = serde_norway::to_string(&fx.sheet).unwrap();
+    let again: Sheet = serde_norway::from_value(serde_norway::from_str(&text).unwrap()).unwrap();
 
     assert_eq!(again, fx.sheet);
 }

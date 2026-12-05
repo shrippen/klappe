@@ -75,7 +75,7 @@ pub fn device_yaml(sheets: &[Sheet]) -> Result<String, VfxError> {
         projects: sheets.to_vec(),
     };
 
-    Ok(serde_yaml_ng::to_string(&file)?)
+    Ok(serde_norway::to_string(&file)?)
 }
 
 /// Reads a device file. One with Git conflict markers or a newer schema is refused; the caller
@@ -86,10 +86,10 @@ pub fn read_device(yaml: &str) -> Result<Vec<Sheet>, VfxError> {
         return Err(VfxError::Conflict { line: index + 1 });
     }
 
-    let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml)?;
-    check_schema(value.get("schema").and_then(serde_yaml_ng::Value::as_u64))?;
+    let value: serde_norway::Value = serde_norway::from_str(yaml)?;
+    check_schema(value.get("schema").and_then(serde_norway::Value::as_u64))?;
 
-    let file: Backup = serde_yaml_ng::from_value(value)?;
+    let file: Backup = serde_norway::from_value(value)?;
     checked(file.projects)
 }
 

@@ -50,7 +50,7 @@ pub enum VfxError {
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]
-    Yaml(#[from] serde_yaml_ng::Error),
+    Yaml(#[from] serde_norway::Error),
     #[error("the ZIP would pass the format's limits")]
     ZipTooBig,
 }

@@ -24,7 +24,7 @@ toml = "1"
 klappe-store = { path = "crates/store" }
 klappe-raster = { path = "crates/raster" }
 # YAML for Klappe Companion's data sheet (serde_yaml is unmaintained; this is its maintained fork).
-serde_yaml_ng = "0.10"
+serde_norway = "0.9"
 # Time without a tz database: fixed offsets only (the stored offset is the local time).
 jiff = { version = "0.2", default-features = false, features = ["std", "serde"] }
 uuid = { version = "1", features = ["v4", "v5", "serde"] }

@@ -2,7 +2,7 @@
 //! of the template at their export keys. Numbers with a point, missing values `null`, every
 //! string double-quoted.
 
-use serde_yaml_ng::{Mapping, Number, Value};
+use serde_norway::{Mapping, Number, Value};
 use uuid::Uuid;
 
 use crate::error::VfxError;
