@@ -22,14 +22,15 @@ use jiff::civil::{time, Date, Time};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::distance::Unit;
 use crate::error::VfxError;
 use crate::mark::{Mark, Now, Reg};
 use crate::stamp::Stamp;
 use crate::template::{Template, Values};
 
 /// Version of the stored data and the backup (NF-09, LF-61). 5 adds the shot of a setup
-/// (LF-73), 6 the splat of a take (LF-17).
-pub const SCHEMA: u32 = 6;
+/// (LF-73), 6 the splat of a take (LF-17), 7 focus as a distance (LF-14, LF-18).
+pub const SCHEMA: u32 = 7;
 /// The oldest version still read: 4 lacks the shot, 4 and 5 the splat of a take, which read
 /// as none. The data sheet is in use on set, so its data from before is kept.
 pub const MIN_SCHEMA: u32 = 4;
@@ -153,6 +154,9 @@ pub struct Settings {
     /// Daylight window `[day_start, day_end)` in local time.
     pub day_start: Time,
     pub day_end: Time,
+    /// The unit new focus distances are entered in (LF-14); none before schema 7 is m.
+    #[serde(default)]
+    pub focus_unit: Unit,
 }
 
 impl Settings {
@@ -172,6 +176,7 @@ impl Default for Settings {
             scan_gap_h: DEFAULT_SCAN_GAP_H,
             day_start: time(DEFAULT_DAY_START_H, 0, 0, 0),
             day_end: time(DEFAULT_DAY_END_H, 0, 0, 0),
+            focus_unit: Unit::M,
         }
     }
 }

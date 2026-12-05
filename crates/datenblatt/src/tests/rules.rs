@@ -13,7 +13,7 @@ fn first_take(fx: &mut Fx) -> Uuid {
         ("aperture", json!(2.8)),
         ("lens", json!(fx.sirui.to_string())),
         ("osmo", json!(true)),
-        ("focus_end", json!("1,1 m")),
+        ("focus_end", json!({"reach": 1.1, "unit": "m"})),
     ];
     for (field, value) in values {
         set(&mut fx.sheet, EntityKind::Take, take, field, value);

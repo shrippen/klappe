@@ -2,6 +2,7 @@
 //! the per-project field template, its rules and the export formats as bytes. Texts are
 //! keys only; the catalogue is in `services`.
 
+mod distance;
 mod error;
 mod export;
 mod joined;
@@ -17,6 +18,7 @@ mod standard;
 mod template;
 mod value;
 
+pub use distance::{Distance, Reach, Unit};
 pub use error::VfxError;
 pub use export::{
     backup_json, check_schema, day_folder, day_json, day_zip, day_zip_stem, device_file,

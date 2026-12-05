@@ -1,6 +1,7 @@
 //! The rules: carrying values over, completeness, warnings and the edits.
 
 mod dates;
+mod focus;
 mod gaps;
 mod next;
 mod records;

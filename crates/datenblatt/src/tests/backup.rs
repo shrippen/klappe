@@ -58,10 +58,10 @@ fn backup_round_trip_and_schema_check() {
     let back = restore(&backup_json(std::slice::from_ref(&fx.sheet)).unwrap()).unwrap();
 
     assert_eq!(back, [fx.sheet]);
-    let newer = r#"{"schema": 7}"#;
+    let newer = r#"{"schema": 8}"#;
     assert!(matches!(
         restore(newer),
-        Err(VfxError::SchemaTooNew { found: 7, max: 6 })
+        Err(VfxError::SchemaTooNew { found: 8, max: 7 })
     ));
     let older = r#"{"schema": 1}"#;
     assert!(matches!(
@@ -104,7 +104,7 @@ fn a_backup_with_a_bad_span_is_refused_and_one_check_serves_both_readers() {
     assert!(check_schema(Some(4)).is_ok());
     assert!(check_schema(Some(5)).is_ok());
     assert!(matches!(
-        check_schema(Some(7)),
+        check_schema(Some(8)),
         Err(VfxError::SchemaTooNew { .. })
     ));
     assert!(matches!(
@@ -120,7 +120,7 @@ fn device_file_round_trip() {
 
     let yaml = device_yaml(std::slice::from_ref(&fx.sheet)).unwrap();
 
-    assert!(yaml.starts_with("schema: 6\nprojects:\n"), "{yaml}");
+    assert!(yaml.starts_with("schema: 7\nprojects:\n"), "{yaml}");
     assert_eq!(read_device(&yaml).unwrap(), [fx.sheet]);
     assert_eq!(read_device("schema: 4\nprojects: []\n").unwrap(), []);
 }
@@ -134,8 +134,8 @@ fn device_file_is_named_by_the_device() {
 #[test]
 fn device_file_of_newer_schema_or_with_conflict_is_refused() {
     assert!(matches!(
-        read_device("schema: 7\nprojects: []\n"),
-        Err(VfxError::SchemaTooNew { found: 7, max: 6 })
+        read_device("schema: 8\nprojects: []\n"),
+        Err(VfxError::SchemaTooNew { found: 8, max: 7 })
     ));
     assert!(matches!(
         read_device("projects: []\n"),

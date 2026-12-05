@@ -221,6 +221,7 @@ impl Sheet {
         kind: Kind,
         now: Now,
     ) -> Result<FieldId, VfxError> {
+        own_kind(&kind)?;
         let id = Uuid::new_v4().to_string();
         let top = self.template.of_level(level).last().map_or(0, |f| f.order);
         let short: String = id.chars().take(KEY_ID_LEN).collect();
@@ -264,9 +265,7 @@ impl Sheet {
             .find(|f| &f.id == id && f.deleted.v.is_none())
             .ok_or_else(|| VfxError::UnknownField(id.0.clone()))?;
 
-        if edit.kind.is_some() && !id.is_user() {
-            return Err(VfxError::StandardField(id.0.clone()));
-        }
+        retype(id, edit.kind.as_ref())?;
         self.template.check_retype(id, edit.kind.as_ref())?;
         if let Some(list) = edit.suggestions.take() {
             let kind = edit.kind.as_ref().unwrap_or(&field.kind);
@@ -360,4 +359,26 @@ impl Sheet {
 
         Ok(())
     }
+}
+
+/// A new kind for field `id`: only a field of one's own takes one, and only a kind it may have.
+fn retype(id: &FieldId, kind: Option<&Kind>) -> Result<(), VfxError> {
+    let Some(kind) = kind else {
+        return Ok(());
+    };
+    if !id.is_user() {
+        return Err(VfxError::StandardField(id.0.clone()));
+    }
+
+    own_kind(kind)
+}
+
+/// A kind a field of one's own may have: a distance only once its export knows where the
+/// unit goes (`fokus.einheit` belongs to the focus pair).
+fn own_kind(kind: &Kind) -> Result<(), VfxError> {
+    if *kind == Kind::Distance {
+        return Err(VfxError::KindNotOffered(kind.name()));
+    }
+
+    Ok(())
 }

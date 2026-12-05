@@ -121,8 +121,8 @@ fn take_fields() -> Vec<Field> {
             .required()
             .when("tripod"),
         field("osmo", t, Kind::Check, "witness.lief"),
-        field("focus_start", t, Kind::Text, "fokus.start"),
-        field("focus_end", t, Kind::Text, "fokus.ende"),
+        field("focus_start", t, Kind::Distance, "fokus.start"),
+        field("focus_end", t, Kind::Distance, "fokus.ende"),
         field(
             "ring",
             t,

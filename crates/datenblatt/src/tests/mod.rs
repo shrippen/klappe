@@ -14,6 +14,7 @@ mod edit;
 mod export;
 mod fields;
 mod filters;
+mod focus;
 mod join_days;
 mod join_filters;
 mod join_projects;
@@ -136,8 +137,8 @@ fn spec_sheet() -> (Fx, Uuid) {
         ("tripod", json!(true)),
         ("height", json!(142)),
         ("osmo", json!(true)),
-        ("focus_start", json!("2,4 m")),
-        ("focus_end", json!("1,1 m")),
+        ("focus_start", json!({"reach": 2.4, "unit": "m"})),
+        ("focus_end", json!({"reach": 1.1, "unit": "m"})),
         ("ring", json!("band")),
         ("pattern", json!(true)),
     ];
