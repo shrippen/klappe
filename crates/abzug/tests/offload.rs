@@ -276,7 +276,7 @@ fn template_sorts_by_date_and_label() {
     let day = fs::read_dir(&a)
         .expect("read_dir")
         .flatten()
-        .next()
+        .find(|e| e.path().is_dir())
         .expect("a date folder")
         .file_name()
         .to_string_lossy()
@@ -288,11 +288,6 @@ fn template_sorts_by_date_and_label() {
     );
     assert!(a.join(&day).join("Kamera-A/A001/clip1.mov").exists());
     assert!(b.join(&day).join("Kamera-A/notes.txt").exists());
-    // The manifest sits in the card root.
-    assert!(fs::read_dir(a.join(&day).join("Kamera-A"))
-        .expect("read_dir")
-        .flatten()
-        .any(|e| e.file_name().to_string_lossy().starts_with("abzug-")));
 }
 
 #[test]
@@ -302,4 +297,52 @@ fn template_escaping_the_target_is_rejected() {
     let out = sb.abzug_with(&["--vorlage", "../{karte}"], &[&a, &b]);
     assert!(!out.status.success());
     assert!(!a.exists());
+}
+
+/// Without a target nothing is copied, so the run must not count as done (else the card
+/// could be wiped with no copy anywhere).
+#[test]
+fn no_target_is_refused() {
+    let sb = Sandbox::new("no-target");
+    let out = sb.abzug_with(&["--nur-ein-ziel", "ja", "--projekt", "x"], &[]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.root.join("x").exists());
+}
+
+/// The same folder twice is one copy, not two.
+#[test]
+fn the_same_target_twice_is_refused() {
+    let sb = Sandbox::new("same-target");
+    let a = sb.target("A");
+    fs::create_dir_all(&a).expect("mkdir");
+    let again = a.join(".");
+    let out = sb.abzug(&[&a, &again]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!a.join("CARD01").exists());
+}
+
+/// A target inside the card would write onto the card.
+#[test]
+fn a_target_on_the_card_is_refused() {
+    let sb = Sandbox::new("target-on-card");
+    let (a, inside) = (sb.target("A"), sb.card().join("copy"));
+    let out = sb.abzug(&[&a, &inside]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!inside.exists());
+}
+
+/// The manifest lies at the target's root, whatever folders the template makes: with
+/// `{datum}` first, files of one card may land under several days.
+#[test]
+fn the_manifest_lies_at_the_target_root() {
+    let sb = Sandbox::new("manifest-root");
+    let (a, b) = (sb.target("A"), sb.target("B"));
+    let out = sb.abzug_with(&["--vorlage", "{datum}/{karte}/{pfad}"], &[&a, &b]);
+    assert!(out.status.success(), "{}", stdout(&out));
+    let at_root: Vec<_> = fs::read_dir(&a)
+        .expect("read_dir")
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("abzug-"))
+        .collect();
+    assert_eq!(at_root.len(), 1);
 }

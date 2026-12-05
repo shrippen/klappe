@@ -6,7 +6,8 @@
 use crate::error::AbzugError;
 use std::path::PathBuf;
 
-const DEFAULT: &str = "{karte}/{pfad}";
+/// The template when none is given.
+pub const DEFAULT: &str = "{karte}/{pfad}";
 const SEPARATOR: char = '/';
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,11 +38,6 @@ pub struct Template {
 }
 
 impl Template {
-    /// The default template `{karte}/{pfad}`.
-    pub fn standard() -> Self {
-        Self::parse(DEFAULT).unwrap_or(Self { parts: Vec::new() })
-    }
-
     /// Parses `text`; appends `{datei}` when it has none.
     pub fn parse(text: &str) -> Result<Self, AbzugError> {
         let mut parts = Vec::new();
@@ -93,26 +89,6 @@ impl Template {
         let text: String = self.parts.iter().map(|p| Self::fill(p, facts)).collect();
         relative_path(&text)
     }
-
-    /// The folder all of a card's files share below a target: the template up to the
-    /// first `{pfad}` or `{datei}`, minus a partial last folder. Holds the manifest.
-    pub fn card_root(&self, facts: &FileFacts) -> Result<PathBuf, AbzugError> {
-        let mut head = String::new();
-        for part in &self.parts {
-            if matches!(part, Part::Pfad | Part::Datei) {
-                break;
-            }
-            head.push_str(&Self::fill(part, facts));
-        }
-        let Some(cut) = head.rfind(SEPARATOR) else {
-            return Ok(PathBuf::new());
-        };
-        head.truncate(cut);
-        if head.is_empty() {
-            return Ok(PathBuf::new());
-        }
-        relative_path(&head)
-    }
 }
 
 /// Splits on `/`, drops empty and `.` parts, refuses `..` and absolute paths.
@@ -149,7 +125,7 @@ mod tests {
 
     #[test]
     fn default_template() {
-        let t = Template::standard();
+        let t = Template::parse(DEFAULT).unwrap();
         assert_eq!(
             t.render(&facts("A001")).unwrap(),
             PathBuf::from("CARD/A001/clip.mov")
@@ -158,7 +134,7 @@ mod tests {
 
     #[test]
     fn empty_pfad_collapses() {
-        let t = Template::standard();
+        let t = Template::parse(DEFAULT).unwrap();
         assert_eq!(
             t.render(&facts("")).unwrap(),
             PathBuf::from("CARD/clip.mov")
@@ -166,15 +142,11 @@ mod tests {
     }
 
     #[test]
-    fn datum_template_and_root() {
+    fn datum_template() {
         let t = Template::parse("{datum}/{karte}/{pfad}").unwrap();
         assert_eq!(
             t.render(&facts("A")).unwrap(),
             PathBuf::from("2026-12-06/CARD/A/clip.mov")
-        );
-        assert_eq!(
-            t.card_root(&facts("A")).unwrap(),
-            PathBuf::from("2026-12-06/CARD")
         );
     }
 
@@ -185,12 +157,6 @@ mod tests {
             t.render(&facts("A")).unwrap(),
             PathBuf::from("CARD/clip.mov")
         );
-    }
-
-    #[test]
-    fn root_is_empty_without_folder() {
-        let t = Template::parse("{karte}_{pfad}").unwrap();
-        assert_eq!(t.card_root(&facts("A")).unwrap(), PathBuf::new());
     }
 
     #[test]

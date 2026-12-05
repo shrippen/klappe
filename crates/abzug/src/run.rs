@@ -2,7 +2,7 @@
 
 use crate::copy::{copy_file, scan, FileOutcome, SourceFile, TargetState};
 use crate::device::device_id;
-use crate::error::AbzugError;
+use crate::error::{io_at, AbzugError};
 use crate::report::{
     merge_project, write_manifest, FileState, Manifest, ManifestFile, ProjectFile, ProjectRun,
     SCHEMA,
@@ -11,7 +11,7 @@ use crate::template::{FileFacts, Template};
 use crate::verify::{hex, verify_all, ALGORITHM};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const FALLBACK_CARD: &str = "karte";
@@ -110,14 +110,54 @@ fn facts(file: &SourceFile, card: &str) -> FileFacts {
     }
 }
 
+/// Refuses a run that would not leave the copies it promises: no target, fewer than two
+/// unless allowed, one folder named twice (one copy, counted as two), a target on the card.
 fn check(cfg: &Config) -> Result<(), AbzugError> {
-    if cfg.targets.len() < 2 && cfg.single_target == SingleTarget::Refuse {
-        return Err(AbzugError::TooFewTargets(cfg.targets.len()));
+    let n = cfg.targets.len();
+    if n == 0 || (n < 2 && cfg.single_target == SingleTarget::Refuse) {
+        return Err(AbzugError::TooFewTargets(n));
     }
     if !cfg.source.is_dir() {
         return Err(AbzugError::BadSource(cfg.source.clone()));
     }
+
+    let card = resolved(&cfg.source)?;
+    let mut seen: Vec<PathBuf> = Vec::new();
+    for target in &cfg.targets {
+        let place = resolved(target)?;
+        if place.starts_with(&card) || card.starts_with(&place) {
+            return Err(AbzugError::BadTarget(target.clone()));
+        }
+        if seen
+            .iter()
+            .any(|s| s.starts_with(&place) || place.starts_with(s))
+        {
+            return Err(AbzugError::BadTarget(target.clone()));
+        }
+        seen.push(place);
+    }
     Ok(())
+}
+
+/// Where `path` really is, links and `.` resolved, also for a folder not made yet: its
+/// nearest existing parent resolved, the rest appended.
+fn resolved(path: &Path) -> Result<PathBuf, AbzugError> {
+    let absolute = std::path::absolute(path).map_err(io_at(path))?;
+    let mut rest = Vec::new();
+    let mut head = absolute.as_path();
+    loop {
+        if let Ok(real) = head.canonicalize() {
+            return Ok(rest
+                .iter()
+                .rev()
+                .fold(real, |acc: PathBuf, part| acc.join(part)));
+        }
+        let (Some(parent), Some(name)) = (head.parent(), head.file_name()) else {
+            return Ok(absolute.components().collect());
+        };
+        rest.push(name.to_os_string());
+        head = parent;
+    }
 }
 
 /// Copies every file to all targets, then verifies what was written.
@@ -288,13 +328,6 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
         .iter()
         .map(|f| cfg.template.render(&facts(f, &card)))
         .collect::<Result<Vec<_>, _>>()?;
-    let root_facts = FileFacts {
-        datum: started.strftime(DATE_FORMAT).to_string(),
-        karte: card.clone(),
-        pfad: String::new(),
-        datei: String::new(),
-    };
-    let root = cfg.template.card_root(&root_facts)?;
     let outcomes = copy_and_verify(cfg, &files, &rels, progress);
 
     let finished = Zoned::now();
@@ -311,7 +344,7 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
     for (index, target) in cfg.targets.iter().enumerate() {
         let manifest = manifest_for(index, &outcomes, &head);
         sum.manifests
-            .push(write_manifest(&target.join(&root), &stamp, &manifest)?);
+            .push(write_manifest(target, &stamp, &manifest)?);
     }
     if let Some(project) = &cfg.project {
         let id = format!("{stamp}-{:09}", started.subsec_nanosecond());

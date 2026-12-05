@@ -12,8 +12,10 @@ pub enum AbzugError {
     },
     #[error("template: {0}")]
     Template(String),
-    #[error("at least two targets are needed (or --nur-ein-ziel ja), got {0}")]
+    #[error("at least two targets are needed (one with --nur-ein-ziel ja), got {0}")]
     TooFewTargets(usize),
+    #[error("target is the card, inside it, or another target's folder: {0}")]
+    BadTarget(PathBuf),
     #[error("source is not a folder: {0}")]
     BadSource(PathBuf),
     #[error("{path}: cannot use the report: {reason}")]

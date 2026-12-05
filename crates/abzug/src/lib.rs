@@ -16,4 +16,4 @@ mod verify;
 pub use error::AbzugError;
 pub use report::FileState;
 pub use run::{run, Config, Progress, SingleTarget, Summary};
-pub use template::Template;
+pub use template::{Template, DEFAULT as DEFAULT_TEMPLATE};

@@ -34,7 +34,7 @@ struct Cli {
     #[arg(long)]
     ziel: Vec<PathBuf>,
     /// Folder template below a target: {datum} {karte} {pfad} {datei}.
-    #[arg(long, default_value = "{karte}/{pfad}")]
+    #[arg(long, default_value = klappe_abzug::DEFAULT_TEMPLATE)]
     vorlage: String,
     /// The card's label; the source folder's name by default.
     #[arg(long)]
