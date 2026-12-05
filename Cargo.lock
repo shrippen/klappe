@@ -884,6 +884,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "windows-link",
 ]
 
 [[package]]
@@ -937,6 +938,18 @@ dependencies = [
  "hashbrown",
  "portable-atomic",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "klappe-abzug"
+version = "0.0.1"
+dependencies = [
+ "clap",
+ "jiff",
+ "serde",
+ "serde_norway",
+ "thiserror 2.0.21",
+ "twox-hash",
 ]
 
 [[package]]
@@ -2204,6 +2217,12 @@ dependencies = [
  "windows",
  "windows-core",
 ]
+
+[[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
 name = "typenum"
