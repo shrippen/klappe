@@ -127,6 +127,18 @@ fn is_device_name(id: &str) -> bool {
     WINDOWS_DEVICES.contains(&stem.as_str()) || numbered("com") || numbered("lpt")
 }
 
+/// Refuses a write into a project folder that is not there: `write_atomic` makes the folders
+/// below a project (`bilder/`), never the project itself.
+pub(crate) fn require_dir(dir: &Path) -> Result<(), StoreError> {
+    if dir.is_dir() {
+        return Ok(());
+    }
+
+    Err(StoreError::FolderGone {
+        path: dir.to_path_buf(),
+    })
+}
+
 pub(crate) fn exists(path: &Path) -> Result<bool, StoreError> {
     path.try_exists().map_err(|e| io_err(path, e))
 }

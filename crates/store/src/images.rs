@@ -72,6 +72,8 @@ pub fn add_image_bytes(dir: &Path, name: &str, bytes: &[u8]) -> Result<String, S
 /// Writes `bytes` to the first free `stem.ext`, `stem-2.ext` … of `bilder/`, or finds the file
 /// that has these bytes already; its path relative to `dir`. `None` when no name is free.
 fn place(dir: &Path, stem: &str, ext: &str, bytes: &[u8]) -> Result<Option<String>, StoreError> {
+    files::require_dir(dir)?;
+
     for number in 1_u32.. {
         let candidate = match number {
             1 => format!("{stem}.{ext}"),

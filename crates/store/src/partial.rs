@@ -53,12 +53,14 @@ pub fn save_settings(
 
 /// Writes `drehbuch.fountain` in `dir` atomically and nothing else.
 pub fn save_script(dir: &Path, script: &str) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     files::write_atomic(&dir.join(SCRIPT_FILE), script.as_bytes())
 }
 
 /// Writes `szenen.toml` of `scenes` in `dir` and nothing else: the Stellprobe files stay, as
 /// unsaved plans are for `save` to write (LH-05).
 pub fn save_register(dir: &Path, scenes: &[Scene]) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     check_ids(scenes.iter().map(|s| s.id.as_str()))?;
 
     let (path, bytes) = register::encode_register(dir, scenes)?;

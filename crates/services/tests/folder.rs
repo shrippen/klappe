@@ -585,3 +585,69 @@ fn a_folder_is_named_when_the_rule_would_keep_it() {
         "Wartburg"
     ));
 }
+
+/// A project whose folder another program renamed: every way to write into it fails with
+/// `FolderGone` and none makes the folder again under the old name.
+fn gone(name: &str) -> (Session, PathBuf) {
+    let parent = scratch(name);
+    let dir = project(&parent, "film.klappe");
+    let session = Session::open(&dir).unwrap();
+
+    (session, dir)
+}
+
+fn rename_away(dir: &Path) {
+    std::fs::rename(dir, dir.with_file_name("woanders.klappe")).unwrap();
+}
+
+fn assert_gone<T: std::fmt::Debug>(result: Result<T, ServiceError>, dir: &Path) {
+    assert!(
+        matches!(result, Err(ServiceError::FolderGone(_))),
+        "{result:?}"
+    );
+    assert!(!dir.exists(), "a stump was made");
+}
+
+#[test]
+fn a_storyboard_picture_does_not_make_the_folder_again() {
+    let (mut session, dir) = gone("gone-image");
+    let shot = session.plan().unwrap().shots[0].id.clone();
+    let picture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/skizze.png");
+    rename_away(&dir);
+
+    assert_gone(session.set_shot_image(&shot, Some(&picture)), &dir);
+}
+
+#[test]
+fn deleting_a_version_does_not_make_the_folder_again() {
+    let (mut session, dir) = gone("gone-version");
+    session.set_script_text("INT. KELLER - TAG\n\nEin Text.\n");
+    session
+        .lock_version(
+            "Erste",
+            klappe_services::Language::German,
+            OnOutside::Overwrite,
+        )
+        .unwrap();
+    let id = session.versions()[0].id.clone();
+    rename_away(&dir);
+
+    assert_gone(session.remove_version(&id), &dir);
+}
+
+#[test]
+fn the_terminals_register_save_does_not_make_the_folder_again() {
+    let (mut session, dir) = gone("gone-register");
+    rename_away(&dir);
+
+    assert_gone(session.save_register(), &dir);
+}
+
+#[test]
+fn an_autosave_does_not_make_the_folder_again() {
+    let (mut session, dir) = gone("gone-autosave");
+    session.set_script_text("INT. KELLER - TAG\n\nEin Text.\n");
+    rename_away(&dir);
+
+    assert_gone(session.autosave(), &dir);
+}

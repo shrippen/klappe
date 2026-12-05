@@ -269,7 +269,7 @@ fn load_production(
     Ok((elements, looks, team::load(dir)?))
 }
 
-/// Writes `project` into `dir`, creating it if needed. Each file is replaced atomically;
+/// Writes `project` into `dir`, creating it if needed (the one write that makes a project folder). Each file is replaced atomically;
 /// location and scene files of other ids are removed, and `bibliothek.toml` and `vorlagen.toml`
 /// when the project has no own objects or templates. `script: None` leaves an existing
 /// `drehbuch.fountain` untouched. `orte.toml` is not the project's: only `save_places` writes
@@ -396,6 +396,7 @@ fn optional_files(dir: &Path, project: &Project) -> Result<Vec<OptionalFile>, St
 ///             remove .sicherung.alt
 /// ```
 pub fn save_backup(dir: &Path, project: &Project, script: Option<&str>) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     let new = dir.join(BACKUP_NEW_DIR);
 
     // A finished leftover may be the only copy: keep it before anything else is deleted.
