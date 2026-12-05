@@ -171,4 +171,12 @@ TestCase {
         id: spyComponent
         SignalSpy { signalName: "questionsRequested" }
     }
+
+    // Q1-19: the file dialog hands the keys back to the window it was opened from.
+    function test_the_picker_returns_to_the_window() {
+        const imp = createTemporaryObject(importComponent, tc)
+
+        verify(imp.picker.returnTo !== null)
+        compare(imp.picker.returnTo, tc.Window.window)
+    }
 }
