@@ -217,6 +217,52 @@ fn a_moved_figure_leaves_the_free_point() {
     assert_eq!(points(&s), before);
 }
 
+/// A look into the camera that follows him leaves that camera where it is: it is the target.
+#[test]
+fn a_gaze_into_the_following_camera_leaves_it() {
+    let mut s = open();
+    s.set_time(0.0);
+    let before = camera_marks(&s, "b");
+
+    s.edit_plan(PlanEdit::SetGaze {
+        character: "burgvogt".into(),
+        target: GazeTarget::Camera { id: "b".into() },
+    })
+    .unwrap();
+
+    assert_eq!(camera_marks(&s, "b"), before);
+}
+
+/// Elisabeth's gaze at 6 s turns camera mark 1 about her mark 1; the bend from camera mark 0
+/// keeps its shape: its distances to both ends stay in proportion to the leg.
+#[test]
+fn the_bend_to_a_turned_camera_mark_keeps_its_shape() {
+    let mut s = bent_camera();
+    s.set_time(6.0);
+    let shape = |s: &Session| {
+        let marks = camera_marks(s, "a");
+        let (a, b, via) = (marks[0].0, marks[1].0, camera_via(s));
+        let leg_m = a.distance_m(b);
+
+        (
+            a.distance_m(via) / leg_m,
+            b.distance_m(via) / leg_m,
+            marks[1].0,
+        )
+    };
+    let before = shape(&s);
+
+    s.edit_plan(PlanEdit::SetGaze {
+        character: "elisabeth".into(),
+        target: GazeTarget::Point { at: p(0.0, 0.0) },
+    })
+    .unwrap();
+
+    let after = shape(&s);
+    assert!(!near(after.2, before.2), "camera mark 1 did not turn");
+    assert!((after.0 - before.0).abs() < 1e-9 && (after.1 - before.1).abs() < 1e-9);
+}
+
 /// A gaze that would turn a locked camera is refused, as a move that would carry it.
 #[test]
 fn locked_cameras_refuse_the_gaze_that_would_turn_them() {

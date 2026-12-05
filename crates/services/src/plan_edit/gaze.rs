@@ -47,9 +47,15 @@ pub(super) fn set_gaze(
         return Ok(());
     };
 
-    // The cameras that follow the figure turn with it about its mark (LH-37).
+    // The cameras that follow the figure turn with it about its mark (LH-37); the one it looks
+    // into stays, or the look would carry it away.
+    let looked_at = match target {
+        GazeTarget::Camera { id } => Some(id.as_str()),
+        _ => None,
+    };
     if let (Some(was), Some(now)) = (was_deg, facing_at(scope, character, at_s + SHOWN_S)) {
-        turn_followers(scope.plan, character, &mark, normalize_deg(now - was));
+        let turn = (&mark, normalize_deg(now - was));
+        turn_followers(scope.plan, (character, looked_at), turn);
     }
 
     Ok(())
