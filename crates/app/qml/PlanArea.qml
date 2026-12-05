@@ -511,107 +511,17 @@ Item {
     // A field of the plan or the window has the keyboard and keeps its Escape.
     readonly property bool fieldTyping: textFocused || selection.typing
 
-    // The one Escape of the plan (LH-101, Q1-04): the first step that applies ends, so a dialog
-    // keeps Escape while none does. The order:
-    //   drag > armed click (LH-104, LH-105, LH-109) > scale > measure > area > selection > tool.
-    // Returns what to run, or null.
-    function escapeStep() {
-        if (dragging) {
-            return () => {
-                dragAborted = true
-                dragging = false
-                controller.cancelDrag()
-            }
-        }
-        if (controller.armed) {
-            return fieldTyping ? null : () => controller.cancelArm()
-        }
-        if (tool === "scale" && controller.scalePoints > 0) {
-            return () => controller.cancelScale()
-        }
-        if (tool === "measure" && controller.measuring) {
-            return () => controller.cancelMeasure()
-        }
-        if (drawsArea) {
-            return () => controller.cancelArea()
-        }
-        if (textFocused || freeView.dragging) {
-            return null
-        }
-        if (hasSelection && tool === "select") {
-            return () => controller.clearSelection()
-        }
-        if (controller.loaded && tool !== "select") {
-            return () => selectToolRequested()
-        }
-        return null
-    }
-    Shortcut {
-        sequence: "Escape"
-        enabled: area.escapeStep() !== null
-        onActivated: area.escapeStep()()
-    }
-
     // Keys for the selection: Delete removes it, R and Shift+R turn it by 15 degrees (several
     // turn about their middle), Ctrl+D copies it, G makes its way straight.
     readonly property real turnStepDeg: 15
     // Not while a length is typed: Delete there edits the text.
     readonly property bool hasSelection: (!!controller.selectedKey || controller.selectedCount > 0) && !inputs.typing && !measure.typing
         && !selection.typing
-    Shortcut {
-        sequence: "Delete"
-        enabled: area.hasSelection
-        onActivated: area.controller.removeSelected()
-    }
-    Shortcut {
-        sequence: "Ctrl+D"
-        enabled: area.hasSelection
-        onActivated: area.controller.duplicateSelected()
-    }
-    Shortcut {
-        sequence: "F2"
-        enabled: area.hasSelection && area.controller.selectedKey.indexOf("note:") === 0
-        onActivated: area.controller.editSelectedNote()
-    }
-    Shortcut {
-        sequence: "G"
-        enabled: area.hasSelection
-        onActivated: area.controller.straightenSelected()
-    }
-    Shortcut {
-        sequence: "R"
-        enabled: area.hasSelection
-        onActivated: area.controller.turnSelected(area.turnStepDeg)
-    }
-    Shortcut {
-        sequence: "Shift+R"
-        enabled: area.hasSelection
-        onActivated: area.controller.turnSelected(-area.turnStepDeg)
-    }
 
-    // The arrow keys move the selected way by a grid step (LH-107). Only with a grip of a way
-    // selected: else they pan the plan (Kante).
-    readonly property bool wayKeys: area.hasSelection && canvas.activeFocus && !area.dragging
-        && /^(figure|camera)via:/.test(controller.selectedKey)
-    Shortcut {
-        sequence: "Left"
-        enabled: area.wayKeys
-        onActivated: area.controller.nudgeWay(-1, 0)
-    }
-    Shortcut {
-        sequence: "Right"
-        enabled: area.wayKeys
-        onActivated: area.controller.nudgeWay(1, 0)
-    }
-    Shortcut {
-        sequence: "Up"
-        enabled: area.wayKeys
-        onActivated: area.controller.nudgeWay(0, -1)
-    }
-    Shortcut {
-        sequence: "Down"
-        enabled: area.wayKeys
-        onActivated: area.controller.nudgeWay(0, 1)
+    PlanKeys {
+        area: area
+        freeView: freeView
+        canvas: canvas
     }
 
     /// A key of a bend of a way (`figurevia:e:1:at0`), not of the grip that makes a new one
