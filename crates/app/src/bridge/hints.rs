@@ -24,7 +24,7 @@ fn describe(s: &Session, key: &str) -> serde_json::Value {
         return json!({});
     };
     let hint = match kind {
-        ElementKind::Camera => s.camera_hint(id),
+        ElementKind::Camera | ElementKind::CameraMark => s.camera_hint(id),
         ElementKind::Figure => Some(s.figure_hint(id, index)),
         ElementKind::Mark => Some(s.mark_hint(id, index)),
         ElementKind::FigureVia | ElementKind::CameraVia => Some(Hint::Bend {

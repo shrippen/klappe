@@ -46,6 +46,7 @@ pub(super) fn remove(scope: &mut Scope<'_>, source: &Source) -> Result<(), Servi
             Ok(())
         }
         Source::Camera(id) => remove_camera(scope.plan, id),
+        Source::CameraMark { camera, index } => remove_camera_mark(scope.plan, camera, *index),
         // A grip is no element of its own: removing a bend takes it out; a grip for a new
         // bend has nothing to remove.
         Source::FigureVia { .. } | Source::CameraVia { .. } => remove_bend(scope, source),
@@ -160,6 +161,30 @@ fn remove_figure(plan: &mut FloorPlan, character: &str) {
             camera.follows = None;
         }
     }
+}
+
+/// One mark of a camera; the camera's last mark takes the camera with it, as a figure's does.
+fn remove_camera_mark(plan: &mut FloorPlan, id: &str, index: usize) -> Result<(), ServiceError> {
+    let camera = plan
+        .cameras
+        .iter_mut()
+        .find(|c| c.id == id)
+        .ok_or(ServiceError::Gone)?;
+    if index >= camera.marks.len() {
+        return Err(ServiceError::Gone);
+    }
+    if camera.marks.len() == 1 {
+        return remove_camera(plan, id);
+    }
+
+    camera.marks.remove(index);
+
+    // The new first mark has no way to it: its bend would reappear on a later first mark.
+    if index == 0 {
+        camera.marks[0].via.clear();
+    }
+
+    Ok(())
 }
 
 fn remove_camera(plan: &mut FloorPlan, id: &str) -> Result<(), ServiceError> {

@@ -271,7 +271,7 @@ fn straighten(scope: &mut Scope<'_>, source: &Source) -> Result<(), ServiceError
                 .iter_mut()
                 .for_each(|m| m.via.clear());
         }
-        Source::CameraVia { camera, index, .. } => {
+        Source::CameraMark { camera, index } | Source::CameraVia { camera, index, .. } => {
             let camera = plan.cameras.iter_mut().find(|c| c.id == *camera);
             let mark = camera.ok_or(ServiceError::Gone)?.marks.get_mut(*index);
             mark.ok_or(ServiceError::Gone)?.via.clear();
@@ -310,12 +310,22 @@ fn bad_mark(field: Field, value: &str) -> ServiceError {
     }
 }
 
+/// The camera `source` names, and the index of its mark when `source` is one (else the mark
+/// at the playhead is meant).
+fn camera_of(source: &Source) -> Option<(&str, Option<usize>)> {
+    match source {
+        Source::Camera(id) => Some((id, None)),
+        Source::CameraMark { camera, index } => Some((camera, Some(*index))),
+        _ => None,
+    }
+}
+
 fn set_camera_aim(
     scope: &mut Scope<'_>,
     source: &Source,
     (height_m, tilt_deg): (f64, f64),
 ) -> Result<(), ServiceError> {
-    let Source::Camera(id) = source else {
+    let Some((id, held)) = camera_of(source) else {
         return Err(bad_mark(Field::Source, ""));
     };
     let time_s = scope.time_s;
@@ -325,7 +335,7 @@ fn set_camera_aim(
         .iter_mut()
         .find(|c| c.id == *id)
         .ok_or(ServiceError::Gone)?;
-    let index = current_index(camera.marks.iter().map(|m| m.at_s), time_s);
+    let index = held.or_else(|| current_index(camera.marks.iter().map(|m| m.at_s), time_s));
     let mark = index
         .and_then(|i| camera.marks.get_mut(i))
         .ok_or(ServiceError::Gone)?;

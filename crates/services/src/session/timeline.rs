@@ -31,7 +31,9 @@ pub fn track_of(source: &Source) -> Option<(TrackKind, &str)> {
             Some((TrackKind::Figure, id))
         }
         Source::FigureVia { character, .. } => Some((TrackKind::Figure, character)),
-        Source::Camera(id) | Source::CameraVia { camera: id, .. } => Some((TrackKind::Camera, id)),
+        Source::Camera(id)
+        | Source::CameraMark { camera: id, .. }
+        | Source::CameraVia { camera: id, .. } => Some((TrackKind::Camera, id)),
         Source::Light(id) | Source::LightGrip { light: id, .. } => Some((TrackKind::Light, id)),
         Source::Object(id)
         | Source::ObjectMark { object: id, .. }

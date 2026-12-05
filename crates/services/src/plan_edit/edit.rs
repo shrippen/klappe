@@ -544,7 +544,7 @@ pub fn layer_of_source(source: &Source) -> Layer {
         | Source::Wall(_)
         | Source::Opening { .. } => Layer::Set,
         Source::Light(_) => Layer::Lights,
-        Source::Camera(_) | Source::CameraVia { .. } => Layer::Cameras,
+        Source::Camera(_) | Source::CameraMark { .. } | Source::CameraVia { .. } => Layer::Cameras,
         Source::Figure(_) | Source::Mark { .. } | Source::FigureVia { .. } => Layer::Figures,
         Source::Note(_) | Source::Image(_) => Layer::Notes,
         Source::Drawing(_) => Layer::Drawings,

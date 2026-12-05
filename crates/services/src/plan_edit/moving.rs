@@ -104,6 +104,10 @@ fn mark_held(scope: &Scope<'_>, source: &Source) -> Option<(Owner, usize, Point)
                 track.marks[index].at,
             ))
         }
+        Source::CameraMark { camera, index } => {
+            let at = scope.plan.camera(camera)?.marks.get(*index)?.at;
+            Some((Owner::Camera(camera.clone()), *index, at))
+        }
         Source::Camera(id) => {
             let camera = scope.plan.camera(id)?;
             let index = current_index(camera.marks.iter().map(|m| m.at_s), time_s)?;

@@ -8,7 +8,7 @@ use klappe_model::{
 use klappe_stellprobe::{walked_ways, way_length_m, Source};
 
 use super::gaze::{shift_after, shift_from};
-use super::{bad_mark, current_index, figure_mark, set_camera_aim, PlanEdit, Scope};
+use super::{bad_mark, camera_of, current_index, figure_mark, set_camera_aim, PlanEdit, Scope};
 use crate::error::ServiceError;
 use crate::field::Field;
 
@@ -226,14 +226,15 @@ fn timing<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Timing<'a>, S
 
             (index, marks.map(|m| (&mut m.at_s, &mut m.hold_s)).collect())
         }
-        Source::Camera(id) => {
+        Source::Camera(_) | Source::CameraMark { .. } => {
+            let (id, held) = camera_of(source).ok_or(ServiceError::Gone)?;
             let camera = scope
                 .plan
                 .cameras
                 .iter_mut()
                 .find(|c| c.id == *id)
                 .ok_or(ServiceError::Gone)?;
-            let index = current_index(camera.marks.iter().map(|m| m.at_s), time_s);
+            let index = held.or_else(|| current_index(camera.marks.iter().map(|m| m.at_s), time_s));
             let marks = camera.marks.iter_mut();
 
             (index, marks.map(|m| (&mut m.at_s, &mut m.hold_s)).collect())
@@ -293,12 +294,12 @@ fn set_hold(scope: &mut Scope<'_>, source: &Source, hold_s: f64) -> Result<(), S
     Ok(())
 }
 
-/// The camera mark `source` names: the one at the playhead.
+/// The camera mark `source` names: a camera's is the one at the playhead.
 fn camera_mark_mut<'a>(
     scope: &'a mut Scope<'_>,
     source: &Source,
 ) -> Result<&'a mut CameraMark, ServiceError> {
-    let Source::Camera(id) = source else {
+    let Some((id, held)) = camera_of(source) else {
         return Err(bad_mark(Field::Source, ""));
     };
     let time_s = scope.time_s;
@@ -308,7 +309,7 @@ fn camera_mark_mut<'a>(
         .iter_mut()
         .find(|c| c.id == *id)
         .ok_or(ServiceError::Gone)?;
-    let index = current_index(camera.marks.iter().map(|m| m.at_s), time_s);
+    let index = held.or_else(|| current_index(camera.marks.iter().map(|m| m.at_s), time_s));
 
     index
         .and_then(|i| camera.marks.get_mut(i))
@@ -467,9 +468,10 @@ pub(crate) fn mark_info(plan: &FloorPlan, time_s: f64, source: &Source) -> Optio
 
             figure_info(track, index)
         }
-        Source::Camera(id) => {
+        Source::Camera(_) | Source::CameraMark { .. } => {
+            let (id, held) = camera_of(source)?;
             let marks = &plan.camera(id)?.marks;
-            let index = current_index(marks.iter().map(|m| m.at_s), time_s)?;
+            let index = held.or_else(|| current_index(marks.iter().map(|m| m.at_s), time_s))?;
             let mark = marks.get(index)?;
             let pace_m_s = index
                 .checked_sub(1)

@@ -110,7 +110,9 @@ pub fn handles(
             items.extend(gaze_handles((set, plan), c, t_s));
             items
         }
-        Source::Camera(id) | Source::CameraVia { camera: id, .. } => camera_handles(plan, id),
+        Source::Camera(id)
+        | Source::CameraMark { camera: id, .. }
+        | Source::CameraVia { camera: id, .. } => camera_handles(plan, id),
         Source::Drawing(id)
         | Source::DrawingPoint { drawing: id, .. }
         | Source::DrawingEdge { drawing: id, .. } => drawing_handles(plan, id),

@@ -46,7 +46,10 @@ pub fn curve_edit(selected: Option<&Source>, name: &str) -> Option<PlanEdit> {
         is_way_grip(s)
             || matches!(
                 s,
-                Source::Mark { .. } | Source::Figure(_) | Source::Camera(_)
+                Source::Mark { .. }
+                    | Source::Figure(_)
+                    | Source::Camera(_)
+                    | Source::CameraMark { .. }
             )
     })?;
 

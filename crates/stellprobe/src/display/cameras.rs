@@ -40,7 +40,7 @@ pub(super) fn camera_items(
             });
         }
 
-        camera_mark_items(camera, detail.aids, source.clone(), items);
+        camera_mark_items(camera, detail.aids, items);
 
         let Some(place) = camera_at(camera, t_s) else {
             continue;
@@ -75,7 +75,7 @@ pub(super) fn camera_items(
 /// The numbered marks of a camera that has a way: one mark is the camera's own place, and
 /// numbering it would only be noise. The path between them is drawn by the caller. A drone's
 /// mark also carries its height, numbered or not (D-60).
-fn camera_mark_items(camera: &Camera, aids: Aids, source: Option<Source>, items: &mut Vec<Item>) {
+fn camera_mark_items(camera: &Camera, aids: Aids, items: &mut Vec<Item>) {
     let numbered = aids == Aids::On && camera.marks.len() >= 2;
 
     for (index, mark) in camera.marks.iter().enumerate() {
@@ -93,7 +93,10 @@ fn camera_mark_items(camera: &Camera, aids: Aids, source: Option<Source>, items:
                 radius_m: MARK_RADIUS_M,
             },
             label: numbered.then(|| (index + 1).to_string()),
-            source: source.clone(),
+            source: Some(Source::CameraMark {
+                camera: camera.id.clone(),
+                index,
+            }),
             opacity: FULL_OPACITY,
         });
     }
