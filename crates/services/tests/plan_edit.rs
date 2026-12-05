@@ -314,11 +314,10 @@ fn a_new_mark_arrives_after_the_walk() {
 }
 
 /// Burgvogt's mark 0 (17, 9.5) arrives at 0 s and stays 5 s; 2.8 m up to (17, 6.7) take 2 s:
-/// 0 + 5 + 2 = 7 s; a gaze of his after 5 s is left, so no gaze comes with it.
+/// 0 + 5 + 2 = 7 s; his turn at the removed mark went, the turn at 0 s gets a `Way` from 5 s.
 #[test]
 fn a_new_mark_waits_for_the_pause() {
     let mut s = open();
-    let gazes = s.plan().unwrap().figures[1].gaze.len();
     s.edit_plan(PlanEdit::Remove {
         source: mark("burgvogt", 1),
     })
@@ -332,7 +331,8 @@ fn a_new_mark_waits_for_the_pause() {
 
     let marks = &s.plan().unwrap().figures[1].marks;
     assert!((marks[1].at_s - 7.0).abs() < 1e-9, "{}", marks[1].at_s);
-    assert_eq!(s.plan().unwrap().figures[1].gaze.len(), gazes);
+    let gaze = &s.plan().unwrap().figures[1].gaze;
+    assert_eq!((gaze.len(), gaze[1].at_s), (2, 5.0));
 }
 
 #[test]
