@@ -64,13 +64,14 @@ pub(super) fn set_gaze(
     let set = scope.set.as_deref().cloned().unwrap_or_default();
     let after = scope.plan.clone();
 
-    // How far the gaze turned the figure at a camera mark's time: nothing before the gaze; at
-    // or after it, once the body has turned (`SHOWN_S`). A later gaze keeps its own turn.
+    // How far the gaze turned the figure at a camera mark's time: nothing before the gaze; from
+    // the gaze on, which it faces fully (its body turns in the half second before). A later gaze
+    // keeps its own turn.
     let turn_at = |t_s: f64| {
         if t_s < at_s - SAME_TIME_S {
             return 0.0;
         }
-        let t_s = t_s.max(at_s + SHOWN_S);
+        let t_s = t_s.max(at_s);
         let facing = |plan: &FloorPlan| facing_at(&set, plan, character, t_s);
 
         match (facing(&before), facing(&after)) {

@@ -288,6 +288,30 @@ fn a_gaze_along_the_same_line_leaves_a_locked_camera() {
     assert!(set.is_ok(), "{set:?}");
 }
 
+/// Elisabeth arrives at mark 1 at 6 s; a gaze then turns camera A's mark at 6 s as far with a
+/// pause of 0.6 s as with her pause of 4 s: at 6 s she looks at the target either way, the
+/// turn back to her way comes later.
+#[test]
+fn a_short_pause_turns_the_camera_as_far() {
+    let turned = |hold_s: f64| {
+        let mut s = open();
+        couple(&mut s, "a", "elisabeth");
+        let source = mark("elisabeth", 1);
+        s.edit_plan(PlanEdit::SetHold { source, hold_s }).unwrap();
+        s.set_time(6.0);
+        s.edit_plan(PlanEdit::SetGaze {
+            character: "elisabeth".into(),
+            target: GazeTarget::Point { at: p(0.0, 0.0) },
+        })
+        .unwrap();
+
+        camera_marks(&s, "a")[1]
+    };
+
+    let (short, long) = (turned(0.6), turned(4.0));
+    assert!(near(short.0, long.0), "{:?} against {:?}", short.0, long.0);
+}
+
 /// A look into the camera that follows him leaves that camera where it is: it is the target.
 #[test]
 fn a_gaze_into_the_following_camera_leaves_it() {
