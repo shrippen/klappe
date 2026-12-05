@@ -8,7 +8,7 @@ use klappe_stellprobe::{object_at, Placement, Source};
 
 use super::free_id;
 use super::gaze::free_gazes;
-use super::marks::WALK_SPEED_M_S;
+use super::marks::{arrival_s, walk_s};
 use super::{bad_mark, current_index, PlanEdit, Scope};
 use crate::error::ServiceError;
 use crate::field::Field;
@@ -106,7 +106,7 @@ pub(super) fn add_object_mark(
     let Some(prev) = marks.last() else {
         return Ok(());
     };
-    let walked_s = prev.at_s + prev.hold_s + prev.at.distance_m(at) / WALK_SPEED_M_S;
+    let walked_s = arrival_s(prev.at_s, prev.hold_s, walk_s(prev.at, at));
     let (at_s, at, rotation_deg) = match carried {
         Some(place) => (time_s, place.at, place.facing_deg),
         None => (walked_s, at, prev.rotation_deg),

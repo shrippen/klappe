@@ -8,7 +8,7 @@ use klappe_model::{
 };
 
 use super::bound::note_mut;
-use super::marks::WALK_SPEED_M_S;
+use super::marks::{arrival_s, walk_s, WALK_SPEED_M_S};
 use super::props;
 use super::{normalize_deg, PlanEdit, Scope};
 use crate::error::ServiceError;
@@ -66,7 +66,7 @@ pub(super) fn add_mark(
     // The figure arrives, waits, then walks at `WALK_SPEED_M_S`; it faces its way (D-64).
     let at_s = match marks.last() {
         None => first_s,
-        Some(prev) => prev.at_s + prev.hold_s + prev.at.distance_m(at) / WALK_SPEED_M_S,
+        Some(prev) => arrival_s(prev.at_s, prev.hold_s, walk_s(prev.at, at)),
     };
     marks.push(Mark {
         at_s,

@@ -83,6 +83,17 @@ pub struct MarkInfo {
 /// Walking speed that sets the time of a new mark: an easy pace on set, 5 km/h.
 pub(super) const WALK_SPEED_M_S: f64 = 1.4;
 
+/// How long a way of `from` to `to` takes at walking pace, as the straight line.
+pub(super) fn walk_s(from: Point, to: Point) -> f64 {
+    from.distance_m(to) / WALK_SPEED_M_S
+}
+
+/// When a figure or object arrives after a way that takes `way_s`: it arrived at the mark
+/// before at `prev_at_s`, waited `prev_hold_s` there, then walked.
+pub(super) fn arrival_s(prev_at_s: f64, prev_hold_s: f64, way_s: f64) -> f64 {
+    prev_at_s + prev_hold_s + way_s
+}
+
 /// Running speed for `Pace::Run`: 14.4 km/h, a jog to a sprint's lower end.
 const RUN_SPEED_M_S: f64 = 4.0;
 
@@ -438,9 +449,9 @@ fn set_pace(scope: &mut Scope<'_>, source: &Source, pace: Pace) -> Result<(), Se
     }
 
     // Arrive after the pause at the mark before and the walk along the way.
-    let walk_s = way_length_m(prev.at, (&mark.via, mark.curve), mark.at) / speed_m_s;
+    let way_s = way_length_m(prev.at, (&mark.via, mark.curve), mark.at) / speed_m_s;
     let arrives_s = mark.at_s;
-    let delta_s = prev.at_s + prev.hold_s + walk_s - arrives_s;
+    let delta_s = arrival_s(prev.at_s, prev.hold_s, way_s) - arrives_s;
 
     let track = scope
         .plan
@@ -601,6 +612,21 @@ fn pace_to(leave: (Point, f64), arrive: (Point, (&[Point], Curve), f64)) -> Opti
 mod tests {
     use super::*;
     use crate::catalog::Language;
+
+    #[test]
+    fn walk_takes_distance_over_pace() {
+        let from = Point::new(0.0, 0.0);
+        let to = Point::new(3.0, 4.0);
+
+        assert_eq!(walk_s(from, to), 5.0 / WALK_SPEED_M_S);
+        assert_eq!(walk_s(from, from), 0.0);
+    }
+
+    #[test]
+    fn arrival_adds_hold_and_way() {
+        assert_eq!(arrival_s(2.0, 1.5, 3.0), 6.5);
+        assert_eq!(arrival_s(2.0, 0.0, 0.0), 2.0);
+    }
 
     #[test]
     fn pace_names_read_back() {
