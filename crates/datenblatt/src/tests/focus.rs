@@ -257,3 +257,27 @@ fn unreadable_focus_text_stays_through_merges_and_exports_as_text() {
         "{yaml}"
     );
 }
+
+#[test]
+fn old_focus_text_is_not_carried_into_a_new_take() {
+    let (mut rep, _, take) = base();
+    old(&mut rep);
+    typed(&mut rep, 30, take, START, "Wand");
+    rep.sheet = rep.sheet.clone().read_up().unwrap();
+    rep.put(
+        31,
+        EntityKind::Take,
+        take,
+        END,
+        json!({"reach": 1.1, "unit": "m"}),
+    );
+
+    let next = rep.edit(40, |s, now| s.next_take(take, now)).unwrap();
+
+    assert_eq!(
+        value(&rep.sheet, next, START),
+        None,
+        "only a distance is carried"
+    );
+    assert_eq!(value(&rep.sheet, next, END), Some(metres(1.1)));
+}

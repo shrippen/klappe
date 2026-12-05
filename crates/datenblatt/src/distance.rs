@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize, Serializer};
 const INFINITE: &str = "inf";
 /// LF-18: old focus text is read in metres, to two places.
 const ROUND: f64 = 100.0;
+/// A value converted for the export, to a thousandth.
+const CONVERTED_ROUND: f64 = 1000.0;
 const FOOT_M: f64 = 0.3048;
 const CM_M: f64 = 0.01;
 
@@ -34,6 +36,14 @@ impl Unit {
             Unit::Ft => "ft",
         }
     }
+
+    /// One of this unit in metres.
+    fn metres(&self) -> f64 {
+        match self {
+            Unit::M => 1.0,
+            Unit::Ft => FOOT_M,
+        }
+    }
 }
 
 /// How far: a finite, non-negative number, or ∞.
@@ -50,6 +60,24 @@ pub struct Distance {
 }
 
 impl Distance {
+    /// The same distance in `unit`, ∞ staying ∞: 8 ft is 2.438 m. A converted value is
+    /// rounded to a thousandth (a millimetre), so a round trip reads as typed: 2.4384 m is 8 ft,
+    /// not 7.999999999999999.
+    pub(crate) fn in_unit(&self, unit: Unit) -> Distance {
+        if unit == self.unit {
+            return *self;
+        }
+        let reach = match self.reach {
+            Reach::Finite(n) => {
+                let exact = n * self.unit.metres() / unit.metres();
+                Reach::Finite((exact * CONVERTED_ROUND).round() / CONVERTED_ROUND)
+            }
+            Reach::Infinite => Reach::Infinite,
+        };
+
+        Distance { reach, unit }
+    }
+
     /// LF-18: focus text of the data before schema 7, in metres: `2,4 m` is 2.4, `8 ft` or
     /// `8'` is 2.44, `240 cm` is 2.4, a bare number counts as metres, `∞` or `unendlich` is
     /// ∞. `None` for text that is no distance.

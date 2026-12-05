@@ -5,9 +5,9 @@
 use serde_norway::{Mapping, Number, Value};
 use uuid::Uuid;
 
-use crate::distance::{Distance, Reach};
+use crate::distance::{Distance, Reach, Unit};
 use crate::error::VfxError;
-use crate::model::{Lens, Optics, Sheet, EXPORT_SCHEMA};
+use crate::model::{Lens, Optics, Sheet, Take, EXPORT_SCHEMA};
 use crate::template::{Field, Kind, Level, Values};
 use crate::value::{FilterUse, Value as Val};
 
@@ -17,8 +17,13 @@ const FILE_KEY: &str = "datei";
 const INDENT: usize = 2;
 /// The CSV cell of a take with no filters.
 const NO_FILTERS: &str = "-";
-/// A focus at infinity, as text (LF-14).
-const INFINITE_TEXT: &str = "∞";
+/// A distance at infinity in a CSV cell (LF-14); `take.yaml` writes `.inf`.
+const INFINITE_CELL: &str = "inf";
+/// `take.yaml` schema 3: `shot`, `splat` and focus as numbers with `fokus.einheit`
+/// (LF-14, LF-17, LF-73). `drehtag.yaml` and `splat.yaml` stay at `EXPORT_SCHEMA`.
+const TAKE_SCHEMA: u32 = 3;
+/// The key beside a group's distances that names their unit: `fokus.einheit`.
+const UNIT_KEY: &str = "einheit";
 /// Whole numbers up to here are written without a decimal point.
 const MAX_WHOLE: f64 = 1e15;
 
@@ -75,7 +80,10 @@ fn plain(kind: &Kind, value: Option<&Val>) -> Value {
         (_, Some(Val::Text(s) | Val::Choice(s))) => text(s),
         (_, Some(Val::Number(n))) => number(*n),
         (_, Some(Val::Time(t))) => text(&t.to_string()),
-        (_, Some(Val::Distance(d))) => text(&distance_text(d)),
+        (_, Some(Val::Distance(d))) => match d.reach {
+            Reach::Finite(n) => number(n),
+            Reach::Infinite => Value::Number(Number::from(f64::INFINITY)),
+        },
         _ => Value::Null,
     }
 }
@@ -133,8 +141,10 @@ fn filters_value(sheet: &Sheet, value: Option<&Val>) -> Value {
     Value::Sequence(items.collect())
 }
 
-/// The enabled fields of a level at their keys; a hidden one (condition) is `null`.
+/// The enabled fields of a level at their keys; a hidden one (condition) is `null`. The
+/// distances of a group are written in one unit, named once beside them (`fokus.einheit`).
 fn write_level(sheet: &Sheet, level: Level, values: &Values, out: &mut Mapping) {
+    let mut units: Vec<(String, Unit)> = Vec::new();
     for field in sheet.template.active(level) {
         let value = sheet
             .read(field, values)
@@ -142,8 +152,53 @@ fn write_level(sheet: &Sheet, level: Level, values: &Values, out: &mut Mapping) 
         match field.kind {
             Kind::Lens => put_lens(sheet, out, &field.export_key, value),
             Kind::Filter => put(out, &field.export_key, filters_value(sheet, value)),
+            Kind::Distance => {
+                let unit = group_unit(sheet, field, values);
+                let value = in_group_unit(value, unit);
+                put(out, &field.export_key, plain(&field.kind, value.as_ref()));
+                let key = unit_key(field);
+                if !units.iter().any(|(k, _)| *k == key) {
+                    units.push((key, unit));
+                }
+            }
             _ => put(out, &field.export_key, plain(&field.kind, value)),
         }
+    }
+    // After the group's values: `fokus: {start, ende, einheit}`.
+    for (key, unit) in units {
+        put(out, &key, text(unit.name()));
+    }
+}
+
+/// `fokus.einheit` for `fokus.start`.
+pub(super) fn unit_key(field: &Field) -> String {
+    match field.export_key.rsplit_once('.') {
+        Some((group, _)) => format!("{group}.{UNIT_KEY}"),
+        None => UNIT_KEY.to_string(),
+    }
+}
+
+/// The unit a group's distances are written in: that of the first one with a value, in the
+/// template's order (from, else to), else the project's (owner, 05.12.2026).
+pub(super) fn group_unit(sheet: &Sheet, field: &Field, values: &Values) -> Unit {
+    let key = unit_key(field);
+    sheet
+        .template
+        .active(field.level)
+        .into_iter()
+        .filter(|f| f.kind == Kind::Distance && unit_key(f) == key)
+        .find_map(|f| match sheet.read(f, values) {
+            Some(Val::Distance(d)) => Some(d.unit),
+            _ => None,
+        })
+        .unwrap_or(sheet.settings.v.focus_unit)
+}
+
+/// A distance in the group's unit; old focus text stays as it is (LF-18).
+fn in_group_unit(value: Option<&Val>, unit: Unit) -> Option<Val> {
+    match value {
+        Some(Val::Distance(d)) => Some(Val::Distance(d.in_unit(unit))),
+        other => other.cloned(),
     }
 }
 
@@ -187,6 +242,19 @@ fn day_key(sheet: &Sheet, day_id: Uuid) -> Result<Value, VfxError> {
     ]))
 }
 
+/// The setup's shot (LF-73): `{id, nummer}`, `id: null` for free text; `null` without one.
+fn shot_value(sheet: &Sheet, take: &Take) -> Value {
+    let shot = sheet.answers_of(take).and_then(|a| a.shot.v.as_ref());
+    let Some(shot) = shot else {
+        return Value::Null;
+    };
+
+    map(vec![
+        ("id", shot.id.as_deref().map_or(Value::Null, text)),
+        ("nummer", text(&shot.number)),
+    ])
+}
+
 /// The `take.yaml` of one take (6.1).
 pub fn take_yaml(sheet: &Sheet, take_id: Uuid) -> Result<String, VfxError> {
     let take = sheet.take(take_id)?;
@@ -199,7 +267,7 @@ pub fn take_yaml(sheet: &Sheet, take_id: Uuid) -> Result<String, VfxError> {
 
     let slate = &take.slate.v;
     let mut root = Mapping::new();
-    root.insert(text("schema"), number(f64::from(EXPORT_SCHEMA)));
+    root.insert(text("schema"), number(f64::from(TAKE_SCHEMA)));
     root.insert(
         text("klappe"),
         map(vec![
@@ -208,8 +276,13 @@ pub fn take_yaml(sheet: &Sheet, take_id: Uuid) -> Result<String, VfxError> {
             ("take", number(f64::from(slate.take))),
         ]),
     );
+    root.insert(text("shot"), shot_value(sheet, take));
     root.insert(text("drehtag"), day_key(sheet, take.day_id)?);
     root.insert(text("uhrzeit"), text(&take.time.v.to_string()));
+    let splat = sheet
+        .take_splat(take)
+        .map_or(Value::Null, |s| text(&s.label()));
+    root.insert(text("splat"), splat);
     root.extend(with_files(fields));
 
     Ok(emit(&Value::Mapping(root)))
@@ -263,15 +336,15 @@ pub(super) fn cell(sheet: &Sheet, field: &Field, values: &Values) -> String {
             .map(|l| l.spec.v.name.clone())
             .unwrap_or_default(),
         Val::Filters(list) => filters_cell(sheet, list),
-        Val::Distance(d) => distance_text(d),
+        Val::Distance(d) => distance_cell(&d.in_unit(group_unit(sheet, field, values))),
     }
 }
 
-/// A distance as text until `take.yaml` schema 3 writes it as a number: `2.4 m`, `∞`.
-fn distance_text(distance: &Distance) -> String {
+/// A distance in a CSV cell: `2.4`, `inf`; its unit has a column of its own.
+fn distance_cell(distance: &Distance) -> String {
     match distance.reach {
-        Reach::Finite(n) => format!("{} {}", number_text(n), distance.unit.name()),
-        Reach::Infinite => INFINITE_TEXT.to_string(),
+        Reach::Finite(n) => number_text(n),
+        Reach::Infinite => INFINITE_CELL.to_string(),
     }
 }
 
