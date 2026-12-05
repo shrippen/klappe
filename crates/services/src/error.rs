@@ -170,6 +170,9 @@ pub enum ServiceError {
     BadValue { field: Field, value: String },
     #[error(transparent)]
     Export(#[from] klappe_export::ExportError),
+    /// The material management refused (D-68).
+    #[error(transparent)]
+    Material(crate::material::MaterialProblem),
     /// The example's old copy was set aside, then the fresh one could not be written.
     #[error("{source}; the old copy is at {}", .aside.display())]
     ExampleAside {

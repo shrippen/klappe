@@ -72,6 +72,10 @@ pub struct Meta {
     pub kind: MediaKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created: Option<Timestamp>,
+    /// Seconds east of UTC the camera's clock ran in, so `created` can be told as local time
+    /// (ISO 8601 with offset); `None` when unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_offset_s: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_s: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -86,6 +90,9 @@ pub struct Meta {
     pub width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<u32>,
+    /// The colour profile or log curve the camera names, e.g. `N-Log`, `D-Log M`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colour_profile: Option<String>,
 }
 
 /// One file below a source root.

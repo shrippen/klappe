@@ -42,3 +42,16 @@ impl Catalog {
         }
     }
 }
+
+impl Catalog {
+    /// Drop a file the user gave up on: from its recording (which goes when it has no file
+    /// left), from `files` and from `missing`.
+    pub fn forget(&mut self, path: &str) {
+        self.files.retain(|f| f.path != path);
+        self.missing.retain(|p| p != path);
+        for recording in &mut self.recordings {
+            recording.files.retain(|v| v.path != path);
+        }
+        self.recordings.retain(|r| !r.files.is_empty());
+    }
+}

@@ -1,0 +1,220 @@
+//! The material management of a project (D-68, stage 1b): sources, their recordings, roles and
+//! suggestions. Material is not part of `Project` and not of `save`: each call here reads and
+//! writes the source's catalogue (`material/<source>.yaml`) at once.
+//!
+//! ```text
+//! Session::materials() -> Materials ──► store: catalogues (bytes), quellen.yaml, scan, probe
+//!                              └──────► material: parse, refresh, suggest, accept
+//! ```
+//!
+//! There is no undo for material in this stage: a change is written when it is made.
+
+mod problem;
+mod resolve;
+mod rows;
+mod scan;
+mod text;
+
+use std::path::{Path, PathBuf};
+
+use klappe_material::{Catalog, Source};
+use klappe_model::{random_id, Project};
+use klappe_store::SourcePaths;
+
+pub use klappe_material::{Assignment, MediaKind, Part, Proposal, Reason, RoleList};
+pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
+pub use klappe_store::Tool as ProbeTool;
+pub use problem::MaterialProblem;
+pub use rows::{FileRow, RecordingRow, SourceRow, SuggestionRow};
+pub use text::{missing_tool_text, reason_text, role_name, task_name};
+
+use crate::error::ServiceError;
+use resolve::Slates;
+
+/// The material of one project folder on this machine.
+#[derive(Debug)]
+pub struct Materials {
+    dir: PathBuf,
+    sources_file: PathBuf,
+    slates: Slates,
+}
+
+impl Materials {
+    /// `dir` is the project folder, `sources_file` the machine's `quellen.yaml`; the project
+    /// gives the scenes and shots a slate is resolved against.
+    pub fn new(dir: &Path, sources_file: &Path, project: &Project) -> Self {
+        Materials {
+            dir: dir.to_path_buf(),
+            sources_file: sources_file.to_path_buf(),
+            slates: Slates::of(project),
+        }
+    }
+
+    /// Adds a source named `name` for `folder` on this machine; returns its id. Nothing is
+    /// scanned yet (`rescan`).
+    pub fn add_source(&self, name: &str, folder: &Path) -> Result<String, ServiceError> {
+        let taken: Vec<String> = klappe_store::read_catalogs(&self.dir)?
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        let id = loop {
+            let id = random_id();
+            if !taken.contains(&id) {
+                break id;
+            }
+        };
+
+        let mut paths = self.paths()?;
+        paths.insert(id.clone(), folder.to_path_buf());
+        klappe_store::write_source_paths(&self.sources_file, &paths)?;
+        self.save(&Catalog::new(Source {
+            id: id.clone(),
+            name: name.to_string(),
+        }))?;
+
+        Ok(id)
+    }
+
+    /// The roles and tasks recordings can have.
+    pub fn roles(&self) -> RoleList {
+        roles()
+    }
+
+    /// The sources of the project, by name.
+    pub fn sources(&self) -> Result<Vec<SourceRow>, ServiceError> {
+        let paths = self.paths()?;
+        let mut rows = Vec::new();
+        for (_, bytes) in klappe_store::read_catalogs(&self.dir)? {
+            let catalog = parse(&bytes)?;
+            rows.push(SourceRow::of(&catalog, paths.get(&catalog.source.id)));
+        }
+        rows.sort_by(|a, b| a.name.cmp(&b.name));
+
+        Ok(rows)
+    }
+
+    /// Reads the source's folder again and brings the catalogue up to date. Returns the
+    /// programs that are not installed, so the surface can say what gets thinner.
+    pub fn rescan(&self, id: &str) -> Result<Vec<ProbeTool>, ServiceError> {
+        let old = self.load(id)?;
+        let root = self.folder(id)?;
+
+        let scanned = klappe_store::scan_folder(&root)?;
+        let probe = klappe_store::probe_folder(&root, &scan::is_av);
+        let files = scanned
+            .iter()
+            .map(|s| scan::file_info(s, probe.files.get(&s.path)))
+            .collect();
+
+        // A clash of two random ids is as unlikely as with scenes: not checked.
+        let catalog = klappe_material::refresh(&old, files, &mut random_id);
+        self.save(&catalog)?;
+
+        Ok(probe.missing)
+    }
+
+    /// The recordings of a source with their files and current suggestions.
+    pub fn recordings(&self, id: &str) -> Result<Vec<RecordingRow>, ServiceError> {
+        let catalog = self.load(id)?;
+
+        Ok(rows::recordings(&catalog, &roles()))
+    }
+
+    /// Takes the suggestion `key` of a recording. A slate that names a scene or shot the
+    /// project lacks is refused and stays a suggestion.
+    pub fn accept(&self, id: &str, recording: &str, key: &str) -> Result<(), ServiceError> {
+        let mut catalog = self.load(id)?;
+        resolve::accept(&mut catalog, &roles(), &self.slates, recording, key)?;
+
+        self.save(&catalog)
+    }
+
+    /// Turns the suggestion `key` down for good.
+    pub fn reject(&self, id: &str, recording: &str, key: &str) -> Result<(), ServiceError> {
+        let mut catalog = self.load(id)?;
+        klappe_material::reject(&mut catalog, recording, key)?;
+
+        self.save(&catalog)
+    }
+
+    /// Sets the role of a recording, or clears it.
+    pub fn set_role(
+        &self,
+        id: &str,
+        recording: &str,
+        role: Option<&str>,
+    ) -> Result<(), ServiceError> {
+        if let Some(role) = role.filter(|r| !roles().roles.iter().any(|known| known.id == *r)) {
+            return Err(MaterialProblem::NoRole(role.to_string()).into());
+        }
+        let mut catalog = self.load(id)?;
+        resolve::recording_mut(&mut catalog, recording)?.role = role.map(str::to_string);
+
+        self.save(&catalog)
+    }
+
+    /// Sets where a recording belongs; the scene and shot must exist in the project.
+    pub fn set_assignment(
+        &self,
+        id: &str,
+        recording: &str,
+        assigned: Assignment,
+    ) -> Result<(), ServiceError> {
+        self.slates
+            .check(assigned.scene.as_deref(), assigned.shot.as_deref())?;
+        let mut catalog = self.load(id)?;
+        resolve::recording_mut(&mut catalog, recording)?.assigned = assigned;
+
+        self.save(&catalog)
+    }
+
+    /// Gives up a file the scan did not find: out of its recording and the catalogue.
+    pub fn forget_file(&self, id: &str, path: &str) -> Result<(), ServiceError> {
+        let mut catalog = self.load(id)?;
+        if !catalog.missing.iter().any(|p| p == path) {
+            return Err(MaterialProblem::NotMissing(path.to_string()).into());
+        }
+        catalog.forget(path);
+
+        self.save(&catalog)
+    }
+
+    fn paths(&self) -> Result<SourcePaths, ServiceError> {
+        Ok(klappe_store::read_source_paths(&self.sources_file)?)
+    }
+
+    /// The source's folder on this machine.
+    fn folder(&self, id: &str) -> Result<PathBuf, ServiceError> {
+        let folder = self.paths()?.remove(id);
+
+        Ok(folder.ok_or_else(|| MaterialProblem::SourceNotHere(id.to_string()))?)
+    }
+
+    fn load(&self, id: &str) -> Result<Catalog, ServiceError> {
+        let found = klappe_store::read_catalogs(&self.dir)?
+            .into_iter()
+            .find(|(source, _)| source == id);
+        let (_, bytes) = found.ok_or_else(|| MaterialProblem::NoSource(id.to_string()))?;
+
+        parse(&bytes)
+    }
+
+    fn save(&self, catalog: &Catalog) -> Result<(), ServiceError> {
+        let text = catalog.to_yaml()?;
+
+        Ok(klappe_store::write_catalog(
+            &self.dir,
+            &catalog.source.id,
+            text.as_bytes(),
+        )?)
+    }
+}
+
+/// The roles in use: the built-in list (a project's own list follows with D-68 M2).
+fn roles() -> RoleList {
+    RoleList::standard()
+}
+
+fn parse(bytes: &[u8]) -> Result<Catalog, ServiceError> {
+    Ok(Catalog::from_yaml(&String::from_utf8_lossy(bytes))?)
+}

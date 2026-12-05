@@ -1,0 +1,341 @@
+//! The material management (D-68, stage 1b): sources, rescan, suggestions, on invented files
+//! beside a copy of the example project (scene 12 with the shots 12.1 to 12.5).
+#![allow(clippy::unwrap_used)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use klappe_services::{
+    missing_tool_text, reason_text, role_name, task_name, Assignment, Language, MaterialProblem,
+    Materials, ProbeTool, Proposal, RecordingRow, ServiceError, Session,
+};
+
+fn example() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe")
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+            continue;
+        }
+        fs::copy(entry.path(), target).unwrap();
+    }
+}
+
+/// A project copy, an empty source folder and a machine file, all under the user's cache.
+struct Fixture {
+    root: PathBuf,
+    session: Session,
+}
+
+impl Fixture {
+    fn new(name: &str) -> Self {
+        let home = std::env::var("HOME").unwrap();
+        let root = Path::new(&home)
+            .join(".cache/claude/klappe-material-tests")
+            .join(name);
+        let _ = fs::remove_dir_all(&root);
+        copy_dir(&example(), &root.join("project.klappe"));
+        fs::create_dir_all(root.join("card")).unwrap();
+        let session = Session::open(&root.join("project.klappe")).unwrap();
+
+        Fixture { root, session }
+    }
+
+    fn card(&self) -> PathBuf {
+        self.root.join("card")
+    }
+
+    fn put(&self, path: &str) {
+        let file = self.card().join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, b"invented").unwrap();
+    }
+
+    /// The same mtime for a file, so two clips count as shot at the same time.
+    fn stamp(&self, path: &str, seconds: u64) {
+        let at = SystemTime::UNIX_EPOCH + Duration::from_secs(seconds);
+        let file = fs::File::options()
+            .write(true)
+            .open(self.card().join(path))
+            .unwrap();
+        file.set_modified(at).unwrap();
+    }
+
+    /// The material of the project, with the machine file `quellen<n>.yaml`.
+    fn materials(&self, machine: u32) -> Materials {
+        let file = self.root.join(format!("quellen{machine}.yaml"));
+
+        Materials::new(self.session.dir(), &file, self.session.project())
+    }
+
+    /// A source of the card, scanned.
+    fn scanned(&self) -> (Materials, String) {
+        let materials = self.materials(1);
+        let id = materials.add_source("Karte A", &self.card()).unwrap();
+        materials.rescan(&id).unwrap();
+
+        (materials, id)
+    }
+}
+
+fn find<'a>(rows: &'a [RecordingRow], path: &str) -> &'a RecordingRow {
+    rows.iter()
+        .find(|r| r.files.iter().any(|f| f.path == path))
+        .unwrap()
+}
+
+fn key_starting<'a>(row: &'a RecordingRow, start: &str) -> &'a str {
+    row.suggestions
+        .iter()
+        .find(|s| s.key.starts_with(start))
+        .map(|s| s.key.as_str())
+        .unwrap()
+}
+
+#[test]
+fn a_new_source_lists_with_its_folder_and_no_recordings() {
+    let f = Fixture::new("add");
+    let materials = f.materials(1);
+
+    let id = materials.add_source("Karte A", &f.card()).unwrap();
+
+    let rows = materials.sources().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].id, id);
+    assert_eq!(rows[0].name, "Karte A");
+    assert_eq!(rows[0].path.as_deref(), Some(f.card().as_path()));
+    assert_eq!(rows[0].recordings, 0);
+    assert!(f.session.dir().join(format!("material/{id}.yaml")).exists());
+}
+
+#[test]
+fn a_rescan_groups_original_and_sidecar_and_suggests_by_folder() {
+    let f = Fixture::new("group");
+    f.put("DT1/Main/C0001.MP4");
+    f.put("DT1/Main/C0001.NEV");
+    f.put("DT1/Main/C0002.MP4");
+    f.put(".hidden/C0009.MP4");
+    let (materials, id) = f.scanned();
+
+    let rows = materials.recordings(&id).unwrap();
+
+    assert_eq!(rows.len(), 2);
+    assert_eq!(find(&rows, "DT1/Main/C0001.MP4").files.len(), 2);
+    let source = &materials.sources().unwrap()[0];
+    assert_eq!((source.recordings, source.missing), (2, 0));
+    assert_eq!(source.suggestions, 2);
+    assert_eq!(key_starting(&rows[0], "role"), "role:main");
+}
+
+#[test]
+fn an_accepted_role_sticks_and_a_rejected_suggestion_does_not_come_back() {
+    let f = Fixture::new("accept");
+    f.put("DT1/Main/C0001.MP4");
+    f.put("DT2/Drohne/D0001.MP4");
+    let (materials, id) = f.scanned();
+    let rows = materials.recordings(&id).unwrap();
+    let main = find(&rows, "DT1/Main/C0001.MP4");
+    let drone = find(&rows, "DT2/Drohne/D0001.MP4");
+
+    materials.accept(&id, &main.id, "role:main").unwrap();
+    materials.reject(&id, &drone.id, "role:drone").unwrap();
+    materials.rescan(&id).unwrap();
+
+    let rows = materials.recordings(&id).unwrap();
+    let main = find(&rows, "DT1/Main/C0001.MP4");
+    let drone = find(&rows, "DT2/Drohne/D0001.MP4");
+    assert_eq!(main.role.as_deref(), Some("main"));
+    assert!(main.suggestions.is_empty());
+    assert_eq!(drone.role, None);
+    // The clips were written at about the same time, so a witness suggestion may remain.
+    assert!(drone.suggestions.iter().all(|s| s.key != "role:drone"));
+}
+
+#[test]
+fn a_deleted_file_is_missing_until_the_user_forgets_it() {
+    let f = Fixture::new("missing");
+    f.put("DT1/Main/C0001.MP4");
+    f.put("DT1/Main/C0001.NEV");
+    let (materials, id) = f.scanned();
+
+    fs::remove_file(f.card().join("DT1/Main/C0001.NEV")).unwrap();
+    materials.rescan(&id).unwrap();
+
+    let rows = materials.recordings(&id).unwrap();
+    let files = &rows[0].files;
+    assert_eq!(files.iter().filter(|f| f.missing).count(), 1);
+    assert_eq!(materials.sources().unwrap()[0].missing, 1);
+    assert!(matches!(
+        materials.forget_file(&id, "DT1/Main/C0001.MP4"),
+        Err(ServiceError::Material(MaterialProblem::NotMissing(_)))
+    ));
+
+    materials.forget_file(&id, "DT1/Main/C0001.NEV").unwrap();
+
+    let rows = materials.recordings(&id).unwrap();
+    assert_eq!(rows[0].files.len(), 1);
+    assert_eq!(materials.sources().unwrap()[0].missing, 0);
+}
+
+#[test]
+fn a_slate_is_resolved_to_the_scene_and_shot_ids() {
+    let f = Fixture::new("slate");
+    f.put("Ton/012-003_001.WAV");
+    let (materials, id) = f.scanned();
+    let rows = materials.recordings(&id).unwrap();
+    let sound = &rows[0];
+    let key = key_starting(sound, "slate").to_string();
+    assert_eq!(key, "slate:12-3-1");
+
+    materials.accept(&id, &sound.id, &key).unwrap();
+
+    let scene = f.session.scene_by_number("12").unwrap();
+    let rows = materials.recordings(&id).unwrap();
+    let assigned = &rows[0].assigned;
+    assert_eq!(assigned.scene.as_deref(), Some(scene.id.as_str()));
+    assert_eq!(assigned.shot.as_deref(), Some("s12-3"));
+    assert_eq!(assigned.take, Some(1));
+    assert!(rows[0]
+        .suggestions
+        .iter()
+        .all(|s| !s.key.starts_with("slate")));
+}
+
+#[test]
+fn a_slate_the_project_lacks_stays_a_suggestion() {
+    let f = Fixture::new("slate-gone");
+    f.put("Ton/099-001_001.WAV");
+    let (materials, id) = f.scanned();
+    let rows = materials.recordings(&id).unwrap();
+    let key = key_starting(&rows[0], "slate").to_string();
+
+    let result = materials.accept(&id, &rows[0].id, &key);
+
+    assert!(matches!(
+        result,
+        Err(ServiceError::Material(MaterialProblem::SlateNotFound { ref scene, ref shot })) if scene == "99" && shot == "1"
+    ));
+    let rows = materials.recordings(&id).unwrap();
+    assert_eq!(rows[0].assigned, Assignment::default());
+    assert_eq!(key_starting(&rows[0], "slate"), key);
+}
+
+#[test]
+fn a_clip_at_the_time_of_a_main_clip_can_witness_it() {
+    let f = Fixture::new("witness");
+    f.put("DT1/Main/C0001.MP4");
+    f.put("DT2/Cam2/W0001.MP4");
+    f.stamp("DT1/Main/C0001.MP4", 1_800_000_000);
+    f.stamp("DT2/Cam2/W0001.MP4", 1_800_000_000);
+    let (materials, id) = f.scanned();
+    let rows = materials.recordings(&id).unwrap();
+    let main = find(&rows, "DT1/Main/C0001.MP4").id.clone();
+    materials.accept(&id, &main, "role:main").unwrap();
+
+    let rows = materials.recordings(&id).unwrap();
+    let other = find(&rows, "DT2/Cam2/W0001.MP4");
+    let key = key_starting(other, "witness").to_string();
+    assert_eq!(key, format!("witness:{main}"));
+    assert!(matches!(
+        other.suggestions[0].proposal,
+        Proposal::WitnessOf(_)
+    ));
+    materials.accept(&id, &other.id, &key).unwrap();
+
+    let rows = materials.recordings(&id).unwrap();
+    let other = find(&rows, "DT2/Cam2/W0001.MP4");
+    assert_eq!(other.witness_of.as_deref(), Some(main.as_str()));
+}
+
+#[test]
+fn role_and_assignment_are_checked() {
+    let f = Fixture::new("checks");
+    f.put("DT1/Main/C0001.MP4");
+    let (materials, id) = f.scanned();
+    let recording = materials.recordings(&id).unwrap()[0].id.clone();
+
+    assert!(matches!(
+        materials.set_role(&id, &recording, Some("nonsense")),
+        Err(ServiceError::Material(MaterialProblem::NoRole(_)))
+    ));
+    materials.set_role(&id, &recording, Some("sound")).unwrap();
+    let bad = Assignment {
+        scene: Some("nope".into()),
+        ..Assignment::default()
+    };
+    assert!(matches!(
+        materials.set_assignment(&id, &recording, bad),
+        Err(ServiceError::NoScene(_))
+    ));
+    let scene = f.session.scene_by_number("12").unwrap().id.clone();
+    let good = Assignment {
+        scene: Some(scene),
+        shot: Some("s12-2".into()),
+        take: Some(4),
+        ..Assignment::default()
+    };
+    materials
+        .set_assignment(&id, &recording, good.clone())
+        .unwrap();
+
+    let row = &materials.recordings(&id).unwrap()[0];
+    assert_eq!(row.role.as_deref(), Some("sound"));
+    assert_eq!(row.assigned, good);
+    assert!(matches!(
+        materials.rescan("nope"),
+        Err(ServiceError::Material(MaterialProblem::NoSource(_)))
+    ));
+}
+
+#[test]
+fn a_source_of_another_machine_is_listed_without_a_path() {
+    let f = Fixture::new("other-machine");
+    f.put("DT1/Main/C0001.MP4");
+    let (_, id) = f.scanned();
+
+    let elsewhere = f.materials(2);
+
+    let rows = elsewhere.sources().unwrap();
+    assert_eq!(rows[0].path, None);
+    assert_eq!(rows[0].id, id);
+    assert!(matches!(
+        elsewhere.rescan(&id),
+        Err(ServiceError::Material(MaterialProblem::SourceNotHere(_)))
+    ));
+}
+
+#[test]
+fn every_role_task_and_reason_has_words_in_both_languages() {
+    let f = Fixture::new("texts");
+    let roles = f.materials(1).roles();
+
+    for language in [Language::German, Language::English] {
+        for role in &roles.roles {
+            assert!(!role_name(language, role).starts_with("material."));
+        }
+        for task in &roles.tasks {
+            assert!(!task_name(language, task).starts_with("material."));
+        }
+        let reason = klappe_services::Reason::FolderName("Main".into());
+        assert!(reason_text(language, &reason).contains("Main"));
+        for tool in [ProbeTool::Exiftool, ProbeTool::Ffprobe] {
+            let text = missing_tool_text(language, tool);
+            assert!(text.contains(tool.program()), "{text}");
+            assert!(
+                !text.contains('{') && !text.starts_with("material."),
+                "{text}"
+            );
+        }
+    }
+    assert_eq!(
+        role_name(Language::German, &roles.roles[0]),
+        "Hauptshot".to_string()
+    );
+}

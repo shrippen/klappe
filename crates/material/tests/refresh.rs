@@ -109,3 +109,18 @@ fn refreshing_twice_is_refreshing_once() {
 
     assert_eq!(once, twice);
 }
+
+#[test]
+fn forgetting_a_missing_file_drops_it_and_an_empty_recording() {
+    let c = first(&["a/C1.NEV", "a/C1.LRF", "a/C2.NEV"]);
+    let mut c = refresh(&c, files(&["a/C1.LRF"]), &mut ids());
+    assert_eq!(c.missing.len(), 2);
+
+    c.forget("a/C2.NEV");
+    c.forget("a/C1.NEV");
+
+    assert!(c.missing.is_empty());
+    assert_eq!(c.recordings.len(), 1);
+    assert_eq!(c.recordings[0].files.len(), 1);
+    assert_eq!(c.files.len(), 1);
+}
