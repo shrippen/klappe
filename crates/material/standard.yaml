@@ -1,0 +1,22 @@
+# Built-in roles and tasks. A role without a name takes it from the translation catalogue.
+roles:
+  - id: main
+    tasks: [edit, grade]
+  - id: witness
+  - id: sound
+    tasks: [sync_sound]
+  - id: scan
+  - id: hdri
+  - id: drone
+  - id: reference
+  - id: training
+    tasks: [training]
+  - id: reject
+tasks:
+  - id: edit
+  - id: sync_sound
+  - id: grade
+  - id: matchmove
+  - id: keying
+  - id: comp
+  - id: training

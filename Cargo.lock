@@ -1003,6 +1003,16 @@ name = "klappe-imagehead"
 version = "0.0.1"
 
 [[package]]
+name = "klappe-material"
+version = "0.0.1"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_norway",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "klappe-mcp"
 version = "0.0.1"
 dependencies = [

@@ -1,0 +1,17 @@
+[package]
+name = "klappe-material"
+description = "Material management core: files, recordings, grouping, refresh, suggestions, roles. Pure data in, data out."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+serde.workspace = true
+serde_norway.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
