@@ -96,6 +96,7 @@ TestCase {
     }
 
     function init() {
+        canvas.visible = true
         canvas.shapes = PlanShapes.bigPlan(setM)
         canvas.fit()
         grabImage(canvas)
@@ -147,6 +148,8 @@ TestCase {
         fake.seen = []
         fake.step = 0
         fake.planJson = empty
+        // The grab renders the whole window: the canvas of the other tests would be drawn too.
+        canvas.visible = false
         const area = createTemporaryObject(areaComponent, tc)
         waitForRendering(area)
         grabImage(area)
