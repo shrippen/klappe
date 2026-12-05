@@ -97,9 +97,16 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // Copies count per target: 2 files to 2 targets are 4 copies.
     println!(
-        "{} files, {} bytes: {} copied, {} skipped, {} conflicts, {} failed",
-        sum.files, sum.bytes, sum.copied, sum.skipped, sum.conflicts, sum.failures
+        "{} files, {} bytes, {} targets: {} copies written, {} already there, {} conflicts, {} failed",
+        sum.files,
+        sum.bytes,
+        cfg.targets.len(),
+        sum.copied,
+        sum.skipped,
+        sum.conflicts,
+        sum.failures
     );
     for problem in &sum.problems {
         println!("{problem}");

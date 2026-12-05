@@ -145,7 +145,7 @@ fn second_run_skips_everything() {
     let out = sb.abzug(&[&a, &b]);
     assert!(out.status.success(), "{}", stdout(&out));
     let text = stdout(&out);
-    assert!(text.contains("0 copied, 8 skipped"), "{text}");
+    assert!(text.contains("0 copies written, 8 already there"), "{text}");
     assert_eq!(manifests(&a).len(), 2);
 }
 
@@ -157,7 +157,7 @@ fn resumes_after_a_lost_file() {
     fs::remove_file(b.join("CARD01/notes.txt")).expect("remove");
     let out = sb.abzug(&[&a, &b]);
     assert!(out.status.success(), "{}", stdout(&out));
-    assert!(stdout(&out).contains("1 copied, 7 skipped"));
+    assert!(stdout(&out).contains("1 copies written, 7 already there"));
     assert_eq!(
         fs::read(b.join("CARD01/notes.txt")).expect("restored"),
         b"root file"
