@@ -378,9 +378,9 @@ fn take_yaml_lists_the_filters_as_in_6_1() {
 
     let want = "filter:\n  - {name: \"ND\", staerke: \"0.6\"}\n  - {name: \"Pol\", staerke: null}\n  - {name: \"ND\", staerke: \"0.3\"}\n";
     assert!(text.contains(want), "{text}");
-    let v: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
-    assert_eq!(v["filter"][0]["name"], serde_yaml_ng::Value::from("ND"));
-    assert_eq!(v["filter"][0]["staerke"], serde_yaml_ng::Value::from("0.6"));
+    let v: serde_norway::Value = serde_norway::from_str(&text).unwrap();
+    assert_eq!(v["filter"][0]["name"], serde_norway::Value::from("ND"));
+    assert_eq!(v["filter"][0]["staerke"], serde_norway::Value::from("0.6"));
     assert!(v["filter"][1]["staerke"].is_null());
 }
 

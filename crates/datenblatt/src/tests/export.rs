@@ -76,10 +76,10 @@ einstellung_neu:
   hdri: true
 "#;
 
-type Yaml = serde_yaml_ng::Value;
+type Yaml = serde_norway::Value;
 
 fn parse(text: &str) -> Yaml {
-    serde_yaml_ng::from_str(text).unwrap()
+    serde_norway::from_str(text).unwrap()
 }
 
 /// Every number as a float, so `75` and `75.0` compare equal.
