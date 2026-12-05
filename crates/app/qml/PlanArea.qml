@@ -310,6 +310,12 @@ Item {
                     area.controller.freeAim = (point.modifiers & Qt.AltModifier) !== 0
                 }
             }
+            // Alt counts while the gaze cross is dragged: the drop decides the gaze (D-64).
+            onPointChanged: {
+                if (active) {
+                    area.controller.freeAim = (point.modifiers & Qt.AltModifier) !== 0
+                }
+            }
         }
         // Right click: the context menu (LH-100).
         TapHandler {
