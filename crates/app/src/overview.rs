@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use klappe_services::{vfx_name, Language, QuestionKey, ScriptLanguage, Session};
+use klappe_services::{vfx_name, Language, QuestionKey, Session};
 use serde_json::{json, Value};
 
 use crate::{fileurl, folders, recent};
@@ -22,16 +22,10 @@ use crate::{fileurl, folders, recent};
 /// it lies in the program's own drafts folder, `matches` whether its name fits the title
 /// (D-67).
 pub fn project_json(session: &Session, language: Language) -> String {
-    let mut value = serde_json::to_value(session.overview()).unwrap_or_default();
+    let mut value = serde_json::to_value(session.overview_in(language)).unwrap_or_default();
     value["questions"] = question_rows(session, language);
     value["vfx"] = vfx_rows(session, language);
     value["folder"] = folder_row(session.dir(), &session.project().title);
-
-    // Without a chosen language the layout uses the window's: the form shows that one and
-    // saves it only when something changes.
-    if value["script"]["language"] == "" {
-        value["script"]["language"] = json!(ScriptLanguage::from(language).name());
-    }
 
     value.to_string()
 }

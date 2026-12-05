@@ -16,11 +16,12 @@ use klappe_stellprobe::{
 use super::{Layer, Session, Visibility};
 use crate::library;
 use crate::scene_location;
+use crate::script_pages::layout_language;
 use crate::views::{
     AxisChoice, CameraSpot, CharacterRow, ExportRow, Hint, LocationPlace, LocationRow, Overview,
     PaperRow, PlanRow, SceneRow, ScriptRow, SunTexts, ViewRow,
 };
-use crate::{ExportFormat, Report, ReportFormat};
+use crate::{ExportFormat, Language, Report, ReportFormat};
 
 /// Tenths of a degree: the angle of view in a tooltip is shown to one decimal.
 const FOV_STEPS_PER_DEG: f64 = 10.0;
@@ -151,6 +152,15 @@ impl Session {
         }
     }
 
+    /// `overview` with the layout language in effect: the project's, else `language`, the
+    /// window's.
+    pub fn overview_in(&self, language: Language) -> Overview {
+        let mut overview = self.overview();
+        overview.script.language = layout_language(&self.project().script, language).name();
+
+        overview
+    }
+
     /// The lists of the project view.
     pub fn overview(&self) -> Overview {
         let project = self.project();
@@ -216,7 +226,7 @@ impl Session {
             element_categories: ElementCategory::ALL.map(ElementCategory::name).into(),
             element_statuses: ElementStatus::ALL.map(ElementStatus::name).into(),
             sheet: self.sheet_view(&shot),
-            persons: self.person_rows(),
+            persons: self.listed_person_rows(),
             departments: Department::ALL.map(Department::name).into(),
             castings: self.casting_rows(),
             numbers_locked: project.team.numbers_locked,

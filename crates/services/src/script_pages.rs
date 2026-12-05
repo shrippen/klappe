@@ -126,10 +126,15 @@ impl Source {
     }
 }
 
+/// The language the layout is in: the project's, else the surface's.
+pub(crate) fn layout_language(setup: &ScriptSetup, fallback: Language) -> ScriptLanguage {
+    setup.language.unwrap_or_else(|| fallback.into())
+}
+
 /// International words, or those of the project's language; the surface's language stands in
 /// while the project has none.
 fn words(setup: &ScriptSetup, fallback: Language) -> Words {
-    let language = setup.language.unwrap_or_else(|| fallback.into());
+    let language = layout_language(setup, fallback);
     let local = setup.words == ScriptWords::Local;
 
     if local && language == ScriptLanguage::De {

@@ -30,23 +30,16 @@ ColumnLayout {
     /// The filter box: "all" first, then the departments.
     readonly property var choices: [""].concat(departments)
     property string department: ""
-    /// The persons of the department chosen, by department in the catalogue's order and then by
-    /// name; `group` is the department, "" for none.
+    /// The persons of the department chosen, in the order the session gives (by department,
+    /// then name); `group` is the department, "" for none.
     readonly property var rows: (project.persons || [])
         .filter(p => department === "" || p.department === department)
         .map(p => ({ person: p, group: p.department || "" }))
-        .sort((a, b) => rank(a.group) - rank(b.group) || a.person.name.localeCompare(b.person.name))
 
     /// A row was clicked.
     signal picked(string id)
     /// "New…" was clicked.
     signal newRequested()
-
-    // The department's place in the list; none after all of them.
-    function rank(group) {
-        const place = departments.indexOf(group)
-        return place < 0 ? departments.length : place
-    }
 
     spacing: Kirigami.Units.smallSpacing
 

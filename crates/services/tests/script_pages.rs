@@ -469,3 +469,23 @@ fn a_refused_output_keeps_the_layout() {
     assert_eq!(s.project().script.paper, ScriptPaper::A4);
     assert_eq!(s.script_pages().cloned(), before);
 }
+
+/// Audit 24, Fund 6: the overview carries the layout language in effect: the project's, else
+/// the window's.
+#[test]
+fn the_overview_names_the_layout_language_in_effect() {
+    let mut s = session("pages-form-effective", &scene(1, 3));
+    // A new project takes the window's language; this one has none of its own.
+    s.choose_script_setup(ScriptSetup::default()).unwrap();
+
+    assert_eq!(s.overview().script.language, "");
+    assert_eq!(s.overview_in(Language::German).script.language, "de");
+    assert_eq!(s.overview_in(Language::English).script.language, "en");
+
+    s.choose_script_setup(ScriptSetup {
+        language: Some(ScriptLanguage::En),
+        ..ScriptSetup::default()
+    })
+    .unwrap();
+    assert_eq!(s.overview_in(Language::German).script.language, "en");
+}

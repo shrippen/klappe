@@ -23,6 +23,25 @@ impl Session {
             .collect()
     }
 
+    /// The persons as a list shows them: by department in the catalogue's order (those without
+    /// one last), then by name; an umlaut counts as its base letter (`Özdemir` before `Zander`).
+    pub(super) fn listed_persons(&self) -> Vec<&Person> {
+        let mut persons: Vec<&Person> = self.project.team.persons.iter().collect();
+        persons.sort_by_cached_key(|p| list_key(p));
+
+        persons
+    }
+
+    /// `listed_persons` with their contact.
+    pub(super) fn listed_person_rows(&self) -> Vec<PersonRow> {
+        let team = &self.project.team;
+
+        self.listed_persons()
+            .into_iter()
+            .map(|p| person_row(p, team.contacts.get(&p.id).cloned().unwrap_or_default()))
+            .collect()
+    }
+
     /// The persons for an element of `category` to be put in charge of: those of the
     /// department that usually answers for it first, then the others, each in the order they
     /// were made.
@@ -195,6 +214,29 @@ fn appearance<'a>(
             .casting(&character.id)
             .and_then(|k| k.cast_number),
     }
+}
+
+/// Department place, then the name folded for a German reader: lower case, `ä ö ü` as `a o u`,
+/// `ß` as `ss`.
+fn list_key(person: &Person) -> (usize, String) {
+    let place = person
+        .department
+        .and_then(|d| Department::ALL.iter().position(|a| *a == d))
+        .unwrap_or(Department::ALL.len());
+    let name = person
+        .name
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'ä' => "a".to_owned(),
+            'ö' => "o".to_owned(),
+            'ü' => "u".to_owned(),
+            'ß' => "ss".to_owned(),
+            other => other.to_string(),
+        })
+        .collect();
+
+    (place, name)
 }
 
 fn person_row(person: &Person, contact: klappe_model::Contact) -> PersonRow {
