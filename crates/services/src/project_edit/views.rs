@@ -2,22 +2,15 @@
 
 use klappe_model::{Project, SavedView};
 
-use super::{slug, unique_id};
+use super::{name_of, slug, unique_id};
 use crate::error::ServiceError;
-use crate::field::Field;
 
 const VIEW_ID_FALLBACK: &str = "view";
 
 /// Keeps `view` in the project: under the name it has already, it replaces that view (same
 /// id); else it is a new one with an id made from the name. `view.id` is ignored. The id.
 pub(crate) fn save_view(project: &mut Project, view: SavedView) -> Result<String, ServiceError> {
-    let name = view.name.trim().to_owned();
-    if name.is_empty() {
-        return Err(ServiceError::BadValue {
-            field: Field::Name,
-            value: String::new(),
-        });
-    }
+    let name = name_of(&view.name)?;
 
     let same = project
         .views

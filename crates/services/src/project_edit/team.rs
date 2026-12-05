@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use klappe_model::{free_random_id, Casting, Contact, Department, IdCase, Person, Project};
 
+use super::name_of;
 use crate::error::ServiceError;
 use crate::field::Field;
 
@@ -108,17 +109,6 @@ fn check_character(project: &Project, id: &str) -> Result<(), ServiceError> {
     match project.character(id) {
         Some(_) => Ok(()),
         None => Err(ServiceError::NoCharacter(id.to_owned())),
-    }
-}
-
-/// The trimmed name, not empty.
-fn name_of(name: &str) -> Result<String, ServiceError> {
-    match name.trim() {
-        "" => Err(ServiceError::BadValue {
-            field: Field::Name,
-            value: String::new(),
-        }),
-        name => Ok(name.to_owned()),
     }
 }
 

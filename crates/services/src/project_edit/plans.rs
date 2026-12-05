@@ -5,9 +5,8 @@ use klappe_model::{
     Scene, SetPlan,
 };
 
-use super::{slug, unique_id};
+use super::{name_of, slug, unique_id};
 use crate::error::ServiceError;
-use crate::field::Field;
 
 const PLAN_ID_FALLBACK: &str = "plan";
 const PLAN_NAME_PREFIX: &str = "Plan";
@@ -134,17 +133,11 @@ pub(crate) fn rename_plan(
     name: &str,
 ) -> Result<(), ServiceError> {
     let scene = scene_at(project, scene)?;
-    let name = name.trim();
-    if name.is_empty() {
-        return Err(ServiceError::BadValue {
-            field: Field::Name,
-            value: String::new(),
-        });
-    }
-    check_plan_name(scene, name, Some(id))?;
+    let name = name_of(name)?;
+    check_plan_name(scene, &name, Some(id))?;
 
     let plan = plan_of(scene, id)?;
-    plan.name = name.to_owned();
+    plan.name = name;
     Ok(())
 }
 

@@ -11,6 +11,7 @@ use crate::error::ServiceError;
 use crate::field::Field;
 use crate::sheet_time::{read_planned, read_prestop};
 
+use super::name_of;
 use super::team::check_person;
 
 /// Edits of the breakdown: elements and scene sheets (DB-60, D-22).
@@ -268,14 +269,6 @@ fn find_element(
         .filter(|e| Some(e.id.as_str()) != own)
         .find(|e| e.category == category && e.name.to_lowercase() == name)
         .map(|e| e.id.clone())
-}
-
-/// The trimmed name, not empty.
-fn name_of(name: &str) -> Result<String, ServiceError> {
-    match name.trim() {
-        "" => Err(bad_name("")),
-        name => Ok(name.to_owned()),
-    }
 }
 
 /// A new element; refused when the category has one of that name. Returns its id.
