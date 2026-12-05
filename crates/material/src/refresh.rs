@@ -10,7 +10,9 @@ use crate::recording::{Recording, Version};
 /// Merge a scan into `old`.
 ///
 /// Recordings keep id, role, assignment and rejected suggestions. A new file whose stem, chapter
-/// or series belongs to a recording joins it; other new files become recordings. A file that
+/// or series belongs to a recording joins it; a recording the user set nothing on joins it too
+/// when the new file links them (DSC_2 between DSC_1 and DSC_3); other new files become
+/// recordings. A file that
 /// vanished is listed in `missing` and stays in its recording until the caller removes it.
 /// Running it twice on the same scan changes nothing the second time.
 pub fn refresh(
@@ -62,8 +64,13 @@ fn place(recordings: &mut Vec<Recording>, groups: Vec<Group>, new_id: &mut dyn F
     }
 
     for group in groups {
-        let home = group.iter().find_map(|v| index.get(&v.path)).copied();
-        let Some(home) = home else {
+        let mut holders: Vec<usize> = Vec::new();
+        for at in group.iter().filter_map(|v| index.get(&v.path)) {
+            if !holders.contains(at) {
+                holders.push(*at);
+            }
+        }
+        let Some(&home) = holders.first() else {
             let id = new_id();
             let at = recordings.len();
             for version in &group {
@@ -73,11 +80,33 @@ fn place(recordings: &mut Vec<Recording>, groups: Vec<Group>, new_id: &mut dyn F
             continue;
         };
 
+        // A recording the user set nothing on, all of whose files are in the group (a filled
+        // gap of a series), gives them up; one the user touched stays apart.
+        for &other in &holders[1..] {
+            let inside = recordings[other]
+                .files
+                .iter()
+                .all(|f| group.iter().any(|v| v.path == f.path));
+            if inside && untouched(&recordings[other]) {
+                for version in std::mem::take(&mut recordings[other].files) {
+                    index.remove(&version.path);
+                }
+            }
+        }
         let added = join(&mut recordings[home], group, &index);
         for path in added {
             index.insert(path, home);
         }
     }
+    recordings.retain(|r| !r.files.is_empty());
+}
+
+/// Nothing set by the user: no role, assignment, witness or rejected suggestion.
+fn untouched(recording: &Recording) -> bool {
+    recording.role.is_none()
+        && recording.assigned == Default::default()
+        && recording.witness_of.is_none()
+        && recording.rejected.is_empty()
 }
 
 /// Add the unknown files of `group` to `recording`; returns their paths. When something joined,

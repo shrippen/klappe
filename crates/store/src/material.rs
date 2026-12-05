@@ -28,6 +28,8 @@ const APP_DIR: &str = "klappe";
 const CONFIG_DIR: &str = ".config";
 const ENV_CONFIG: &str = "XDG_CONFIG_HOME";
 const ENV_HOME: &str = "HOME";
+const ENV_APPDATA: &str = "APPDATA";
+const MAC_CONFIG_DIR: &str = "Library/Application Support";
 /// What a copy in progress is called; it is not material yet.
 const PARTIAL_SUFFIX: &str = ".abzug-teil";
 const HIDDEN_PREFIX: char = '.';
@@ -89,17 +91,25 @@ pub fn write_catalog(dir: &Path, id: &str, bytes: &[u8]) -> Result<(), StoreErro
     files::write_atomic(&path, bytes)
 }
 
-/// `$XDG_CONFIG_HOME/klappe/quellen.yaml`, else `~/.config/klappe/quellen.yaml`.
+/// `quellen.yaml` in `klappe/` of this machine's config folder.
 pub fn sources_file() -> Result<PathBuf, StoreError> {
-    let config = match std::env::var_os(ENV_CONFIG).filter(|v| !v.is_empty()) {
-        Some(config) => PathBuf::from(config),
-        None => {
-            let home = std::env::var_os(ENV_HOME).filter(|v| !v.is_empty());
-            let home = home.ok_or_else(|| {
-                let source = io::Error::new(io::ErrorKind::NotFound, "no home folder");
-                io_err(Path::new(SOURCES_FILE), source)
-            })?;
-            PathBuf::from(home).join(CONFIG_DIR)
+    // The system's config folder unless XDG_CONFIG_HOME names one: `%APPDATA%` on Windows,
+    // `~/Library/Application Support` on macOS, `~/.config` elsewhere.
+    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
+    let missing = |name: &str| {
+        let source = io::Error::new(io::ErrorKind::NotFound, format!("{name} is not set"));
+        io_err(Path::new(SOURCES_FILE), source)
+    };
+    let config = if let Some(config) = var(ENV_CONFIG) {
+        PathBuf::from(config)
+    } else if cfg!(windows) {
+        PathBuf::from(var(ENV_APPDATA).ok_or_else(|| missing(ENV_APPDATA))?)
+    } else {
+        let home = PathBuf::from(var(ENV_HOME).ok_or_else(|| missing(ENV_HOME))?);
+        if cfg!(target_os = "macos") {
+            home.join(MAC_CONFIG_DIR)
+        } else {
+            home.join(CONFIG_DIR)
         }
     };
 

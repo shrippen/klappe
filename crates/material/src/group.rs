@@ -126,9 +126,11 @@ fn is_original(file: &FileInfo) -> bool {
     ext == DNG_EXT && file.meta.kind == MediaKind::Video
 }
 
-/// Decide the part of each file of one stem; an MP4 is a proxy only beside a camera original.
+/// Decide the part of each file of one stem; an MP4 is a proxy only beside a camera original,
+/// a still beside a video is its thumbnail (C0001.MP4 + C0001.JPG), never a frame of a series.
 fn classify<'a>(files: &[&'a FileInfo]) -> Vec<Member<'a>> {
     let has_original = files.iter().any(|f| is_original(f));
+    let has_video = files.iter().any(|f| f.meta.kind == MediaKind::Video);
 
     files
         .iter()
@@ -139,7 +141,9 @@ fn classify<'a>(files: &[&'a FileInfo]) -> Vec<Member<'a>> {
                 Part::Original
             } else if PROXY_EXT.contains(&ext) || (CONTAINER_EXT.contains(&ext) && has_original) {
                 Part::Proxy
-            } else if SIDECAR_EXT.contains(&ext) {
+            } else if SIDECAR_EXT.contains(&ext)
+                || (has_video && file.meta.kind == MediaKind::Image)
+            {
                 Part::Sidecar
             } else {
                 Part::Original

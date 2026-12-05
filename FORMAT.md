@@ -802,8 +802,9 @@ recordings:
 
 ### Wo die Quellen auf diesem Rechner liegen: `quellen.yaml`
 
-Außerhalb des Projekts, je Rechner: `$XDG_CONFIG_HOME/klappe/quellen.yaml`, sonst
-`~/.config/klappe/quellen.yaml`. Eine Abbildung von Quellen-Id auf den absoluten Ordner dieses
+Außerhalb des Projekts, je Rechner: `$XDG_CONFIG_HOME/klappe/quellen.yaml`, sonst im
+Konfigurationsordner des Systems (`~/.config/klappe/`, Windows `%APPDATA%\klappe\`, macOS
+`~/Library/Application Support/klappe/`). Eine Abbildung von Quellen-Id auf den absoluten Ordner dieses
 Rechners; die Ids sind die der Projektdateien. Eine Quelle ohne Eintrag liegt nicht auf diesem
 Rechner und wird nur angezeigt. Eine fehlende Datei ist eine leere Abbildung. Die Datei steht in
 keinem Projekt und keinem Git.

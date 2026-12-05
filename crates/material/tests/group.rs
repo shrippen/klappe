@@ -200,3 +200,13 @@ fn everything_else_is_one_file_one_recording() {
 fn clips_with_consecutive_numbers_stay_apart() {
     assert_eq!(run(&["v/C0001.MP4", "v/C0002.MP4"]).len(), 2);
 }
+
+/// A still beside a video of the same name is its thumbnail, not a frame of a series:
+/// two takes must not become one recording.
+#[test]
+fn a_thumbnail_beside_a_clip_is_a_sidecar() {
+    let groups = run(&["v/C0001.MP4", "v/C0001.JPG", "v/C0002.MP4", "v/C0002.JPG"]);
+    assert_eq!(groups.len(), 2);
+    let jpg = groups[0].iter().find(|(p, _)| p.ends_with(".JPG")).unwrap();
+    assert_eq!(jpg.1, Part::Sidecar);
+}

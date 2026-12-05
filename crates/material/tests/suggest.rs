@@ -236,3 +236,18 @@ fn a_rejected_suggestion_does_not_come_back() {
     assert_eq!(c.recordings[0].rejected, vec!["role:sound".to_string()]);
     assert!(all(&c).is_empty());
 }
+
+/// Without a creation time the modification time is the clip's end (the camera closes the
+/// file then), so a clip that ended just before the main does not overlap it.
+#[test]
+fn a_modification_time_is_the_end_of_the_clip() {
+    let mut early = clip("B/D1.mp4", "2026-05-01T09:59:59Z", 120.0, "2");
+    early.modified = early.meta.created.take();
+    let mut c = build(vec![
+        clip("A/C1.mp4", "2026-05-01T10:00:00Z", 60.0, "1"),
+        early,
+    ]);
+    c.recordings[0].role = Some("main".into());
+
+    assert!(witnesses(&c, &ClockOffsets::new()).is_empty());
+}

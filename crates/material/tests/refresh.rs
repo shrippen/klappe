@@ -124,3 +124,28 @@ fn forgetting_a_missing_file_drops_it_and_an_empty_recording() {
     assert_eq!(c.recordings[0].files.len(), 1);
     assert_eq!(c.files.len(), 1);
 }
+
+/// A file that closes the gap of a series joins both halves into one recording, as long
+/// as the user set nothing on the second half.
+#[test]
+fn a_filled_gap_joins_the_series() {
+    let first = refresh(
+        &catalog(),
+        files(&["i/DSC_1.NEF", "i/DSC_3.NEF"]),
+        &mut ids(),
+    );
+    assert_eq!(first.recordings.len(), 2);
+
+    let all = files(&["i/DSC_1.NEF", "i/DSC_2.NEF", "i/DSC_3.NEF"]);
+    let joined = refresh(&first, all.clone(), &mut ids());
+    assert_eq!(joined.recordings.len(), 1);
+    assert_eq!(joined.recordings[0].files.len(), 3);
+    assert!(joined.recordings[0]
+        .files
+        .iter()
+        .all(|v| v.part == Part::Frame));
+
+    let mut kept = first.clone();
+    kept.recordings[1].role = Some("scan".into());
+    assert_eq!(refresh(&kept, all, &mut ids()).recordings.len(), 2);
+}

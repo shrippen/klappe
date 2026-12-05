@@ -240,9 +240,14 @@ impl<'a> Ctx<'a> {
         })
     }
 
-    /// Start from `created` (else `modified`), shifted by the camera's clock offset.
+    /// Start from `created`, else the modification time less the length (a camera closes the
+    /// file at the end of the take), shifted by the camera's clock offset.
     fn span(&self, file: &FileInfo) -> Option<Span> {
-        let time = file.meta.created.or(file.modified)?;
+        let length_s = file.meta.duration_s.unwrap_or(0.0);
+        let (time, back_s) = match file.meta.created {
+            Some(created) => (created, 0.0),
+            None => (file.modified?, length_s),
+        };
         let offset_s = file
             .meta
             .camera
@@ -251,8 +256,8 @@ impl<'a> Ctx<'a> {
             .copied()
             .unwrap_or(0.0);
 
-        let start_s = time.as_millisecond() as f64 / 1000.0 + offset_s;
-        let end_s = start_s + file.meta.duration_s.unwrap_or(0.0);
+        let start_s = time.as_millisecond() as f64 / 1000.0 + offset_s - back_s;
+        let end_s = start_s + length_s;
         Some(Span { start_s, end_s })
     }
 }
