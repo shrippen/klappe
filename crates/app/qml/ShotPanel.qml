@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
-import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
 import "ChoiceData.js" as ChoiceData
@@ -188,8 +187,9 @@ Item {
         onRefused: panel.refused++
     }
 
-    FileDialog {
+    AppFileDialog {
         id: imageDialog
+        returnTo: panel.Window.window
         objectName: "shotImageDialog"
         title: panel.texts.t("shot.imagePickTitle")
         nameFilters: [panel.texts.t("background.filter")]

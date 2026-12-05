@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
 import "SelectionData.js" as SelectionData
@@ -63,7 +62,8 @@ ColumnLayout {
     // plan's fields.
     Component {
         id: replaceDialogComponent
-        FileDialog {
+        AppFileDialog {
+            returnTo: card.Window.window
             title: card.texts.t("image.replacePick")
             nameFilters: [card.texts.t("background.filter")]
             onAccepted: card.controller.replaceImage(selectedFile.toString())

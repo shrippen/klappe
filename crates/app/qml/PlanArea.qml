@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
-import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
@@ -220,7 +219,8 @@ Item {
     property point imageAt: Qt.point(0, 0)
     Component {
         id: imageDialogComponent
-        FileDialog {
+        AppFileDialog {
+            returnTo: area.Window.window
             title: area.texts.t("image.pick")
             nameFilters: [area.texts.t("background.filter")]
             onAccepted: area.controller.addImage(selectedFile.toString(), area.imageAt.x, area.imageAt.y)

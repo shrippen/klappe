@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
-import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
 
@@ -155,8 +154,9 @@ ColumnLayout {
         visible: false
     }
 
-    FolderDialog {
+    AppFolderDialog {
         id: mover
+        objectName: "moveDialog"
         parentWindow: form.Window.window
         title: form.texts.t("project.folderPickMove")
         onAccepted: form.moveTo(selectedFolder.toString())

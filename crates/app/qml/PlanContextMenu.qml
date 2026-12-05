@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQml
-import QtQuick.Dialogs
 import Kante
 import "KeyNames.js" as KeyNames
 import "ChoiceData.js" as ChoiceData
@@ -269,7 +268,8 @@ QQC2.Menu {
     property var newShotDialog: null
     Component {
         id: imageDialogComponent
-        FileDialog {
+        AppFileDialog {
+            returnTo: menu.parent ? menu.parent.Window.window : null
             title: menu.texts.t("shot.imagePickTitle")
             nameFilters: [menu.texts.t("background.filter")]
             onAccepted: menu.controller.setShotImage(menu.shotId, selectedFile.toString())
