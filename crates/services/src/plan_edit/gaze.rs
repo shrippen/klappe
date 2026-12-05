@@ -27,7 +27,7 @@ pub(super) fn set_gaze(
     }
 
     let at_s = scope.time_s;
-    let was_deg = facing_at(scope, character, at_s + SHOWN_S);
+    let before = scope.plan.clone();
     let track = scope
         .plan
         .figures
@@ -53,20 +53,33 @@ pub(super) fn set_gaze(
         GazeTarget::Camera { id } => Some(id.as_str()),
         _ => None,
     };
-    if let (Some(was), Some(now)) = (was_deg, facing_at(scope, character, at_s + SHOWN_S)) {
-        let turn = (&mark, normalize_deg(now - was));
-        turn_followers(scope.plan, (character, looked_at), turn);
-    }
+    let set = scope.set.as_deref().cloned().unwrap_or_default();
+    let after = scope.plan.clone();
+
+    // How far the gaze turned the figure at a camera mark's time: nothing before the gaze; at
+    // or after it, once the body has turned (`SHOWN_S`). A later gaze keeps its own turn.
+    let turn_at = |t_s: f64| {
+        if t_s < at_s - SAME_TIME_S {
+            return 0.0;
+        }
+        let t_s = t_s.max(at_s + SHOWN_S);
+        let facing = |plan: &FloorPlan| facing_at(&set, plan, character, t_s);
+
+        match (facing(&before), facing(&after)) {
+            (Some(was), Some(now)) => normalize_deg(now - was),
+            _ => 0.0,
+        }
+    };
+    turn_followers(scope.plan, (character, looked_at), (&mark, &turn_at));
 
     Ok(())
 }
 
-/// Where the figure of `character` faces at `t_s`, once its body has turned.
-fn facing_at(scope: &Scope<'_>, character: &str, t_s: f64) -> Option<f64> {
-    let track = scope.plan.figure(character)?;
-    let set = scope.set.as_deref();
+/// Where the figure of `character` faces at `t_s` in `plan`.
+fn facing_at(set: &SetPlan, plan: &FloorPlan, character: &str, t_s: f64) -> Option<f64> {
+    let track = plan.figure(character)?;
 
-    figure_placed(set.unwrap_or(&SetPlan::default()), scope.plan, track, t_s).map(|p| p.facing_deg)
+    figure_placed(set, plan, track, t_s).map(|p| p.facing_deg)
 }
 
 /// The id of what `target` names when the figure of `character` cannot look at it: itself, an

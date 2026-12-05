@@ -202,6 +202,7 @@ fn a_moved_figure_leaves_the_free_point() {
             .collect()
     };
     let before = points(&s);
+    assert!(!before.is_empty());
 
     s.edit_plan(PlanEdit::Shift {
         source: Source::Figure("burgvogt".into()),
@@ -215,6 +216,23 @@ fn a_moved_figure_leaves_the_free_point() {
         p(17.0, 9.5)
     );
     assert_eq!(points(&s), before);
+}
+
+/// A second gaze at 3 s, while Burgvogt still stands at his mark (0 to 5 s), leaves B's mark
+/// at 0 s: until 3 s he looks as before.
+#[test]
+fn a_later_gaze_leaves_the_camera_mark_before_it() {
+    let mut s = open();
+    s.set_time(3.0);
+    let before = camera_marks(&s, "b");
+
+    s.edit_plan(PlanEdit::SetGaze {
+        character: "burgvogt".into(),
+        target: GazeTarget::Point { at: p(17.0, 7.5) },
+    })
+    .unwrap();
+
+    assert_eq!(camera_marks(&s, "b"), before);
 }
 
 /// A look into the camera that follows him leaves that camera where it is: it is the target.
