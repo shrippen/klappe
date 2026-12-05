@@ -9,7 +9,7 @@ sind behoben (#479 bis #493). Die Bestandsliste ist um einen Eintrag kürzer, un
 halten: Fenster, Kommandozeile, Terminal und Assistent hängen nur an der Sitzung, die neue
 Datenblatt-Crate an nichts im Repo. Neu ist zweierlei. Beim Blickpunkt (D-64) schreibt jede
 Änderung selbst aus, was mit Marken und Blicken in der Zeit geschieht (Funde 2 und 3). Im Fenster
-ist ein bekannter Fehler an zwölf Stellen von Hand umgangen und an fünf Dialogen nicht; dort tritt
+ist ein bekannter Fehler an dreizehn Stellen von Hand umgangen und an fünf Dialogen nicht; dort tritt
 er wieder auf (Fund 1).
 
 ## Kennzahlen
@@ -24,12 +24,12 @@ er wieder auf (Fund 1).
 
 ### 1. Nach fünf Dateidialogen wirken die Tastenkürzel nicht mehr, weil die Umgehung eines Fehlers dort fehlt
 Nach einem Dialog zum Speichern oder Öffnen kommt die Tastatur nicht von selbst ins Fenster zurück
-(QA-Fund Q1-19). Zwölf Dialoge holen sie deshalb selbst zurück, in fünf verschiedenen
+(QA-Fund Q1-19). Dreizehn Stellen holen sie deshalb selbst zurück, in fünf verschiedenen
 Schreibweisen. Fünf tun es nicht: das Bild eines Shots (Shot-Leiste und Kontextmenü), Ersetzen und
 Einfügen eines Bildes im Plan und das Verschieben des Projektordners. Dort tritt der Fehler wieder auf.
 Was es kostet: Jeder neue Dialog muss die Umgehung kennen und abschreiben; kein Test erkennt einen
 Dialog ohne sie. Vorschlag: ein eigener Datei- und Ordnerdialog des Fensters, der die Tastatur
-beim Schließen zurückholt, und alle 17 Dialoge auf ihn umstellen. Aufwand klein, Risiko gering
+beim Schließen zurückholt, und alle 18 Stellen auf ihn umstellen. Aufwand klein, Risiko gering
 (Tests vorhanden). Beleg: mit Umgehung `crates/app/qml/Main.qml:322`, `:330`, `:337`, `:347`,
 `:354`, `:417`, `:423`, `crates/app/qml/ScriptImport.qml:72`, `crates/app/qml/ExportDialog.qml:345`,
 `:357`, `:364`, `crates/app/qml/ScriptPdfDialog.qml:104`, `crates/app/qml/ScriptFdxDialog.qml:37`;
