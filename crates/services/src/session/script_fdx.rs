@@ -17,7 +17,7 @@ impl Session {
         let (xml, mut loss) = klappe_script::write_fdx(&script);
         // The parser has cut the boneyards from the script already.
         loss.boneyards = klappe_script::boneyard_count(self.script_text());
-        write_file(path, xml.into_bytes())?;
+        write_file(&self.dir, path, xml.into_bytes())?;
 
         Ok(loss)
     }

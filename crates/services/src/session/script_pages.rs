@@ -244,7 +244,7 @@ impl Session {
         let mut sheet = layout.sheet(&self.project.script, &plain, &self.project.title, None);
         sheet.header = Some(sides.name);
 
-        write_file(path, klappe_export::script_pdf(&sheet))
+        write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
     }
 
     /// Writes the screenplay as PDF (DB-70) after laying it out again, so the pages are the
@@ -273,7 +273,7 @@ impl Session {
             return Err(ServiceError::NoChangedPages);
         }
 
-        write_file(path, klappe_export::script_pdf(&sheet))
+        write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
     }
 }
 

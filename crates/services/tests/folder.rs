@@ -651,3 +651,26 @@ fn an_autosave_does_not_make_the_folder_again() {
 
     assert_gone(session.autosave(), &dir);
 }
+
+/// An export into the project (the terminal's `drehbuch.pdf`) is a write into the folder; one
+/// to another place stays free.
+#[test]
+fn a_pdf_into_the_project_does_not_make_the_folder_again() {
+    let (mut session, dir) = gone("gone-pdf");
+    session.set_script_text("INT. KELLER - TAG\n\nEin Text.\n");
+    let print = klappe_services::ScriptPrint {
+        scene_numbers: klappe_services::SceneNumbers::Hidden,
+        header: klappe_services::HeaderLine::Off,
+        language: klappe_services::Language::German,
+        revisions: klappe_services::Revisions::Off,
+    };
+    rename_away(&dir);
+
+    assert_gone(
+        session.export_script_pdf(&dir.join("drehbuch.pdf"), &print),
+        &dir,
+    );
+
+    let elsewhere = dir.with_file_name("woanders.klappe").join("aussen.pdf");
+    assert!(session.export_script_pdf(&elsewhere, &print).is_ok());
+}
