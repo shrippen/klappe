@@ -201,7 +201,9 @@ impl Kind {
                 | (Kind::Lens, Value::Lens(_))
                 | (Kind::Filter, Value::Filters(_))
                 | (Kind::Time, Value::Time(_))
-                | (Kind::Distance, Value::Distance(_))
+                // Old focus text that reads as no distance is shown and exported as it is,
+                // until a distance replaces it (LF-18); a page can set only a distance.
+                | (Kind::Distance, Value::Distance(_) | Value::Text(_))
         )
     }
 }

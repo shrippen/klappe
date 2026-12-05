@@ -6,9 +6,6 @@ use super::*;
 
 const START: &str = "focus_start";
 const END: &str = "focus_end";
-const NOTE: &str = "note";
-/// The words before moved focus text, as the app's catalogue gives them (from, to).
-const WORDS: [&str; 2] = ["Focus from: ", "Focus to: "];
 
 fn metres(n: f64) -> Value {
     Value::Distance(Distance {
@@ -142,58 +139,6 @@ fn read_up_agrees_with_the_merge() {
 }
 
 #[test]
-fn settle_moves_unreadable_focus_to_the_note_once() {
-    let (mut rep, _, take) = base();
-    old(&mut rep);
-    typed(&mut rep, 30, take, START, "Wand");
-    typed(&mut rep, 31, take, NOTE, "Gegenlicht");
-    rep.sheet = rep.sheet.clone().read_up().unwrap();
-    assert!(
-        !rep.sheet
-            .template
-            .field(&FieldId::new(NOTE))
-            .unwrap()
-            .enabled
-    );
-
-    let moved = rep.edit(40, |s, now| s.settle_focus(now, WORDS)).unwrap();
-    let again = rep.edit(41, |s, now| s.settle_focus(now, WORDS)).unwrap();
-
-    assert!(moved);
-    assert!(!again, "nothing left to move");
-    assert_eq!(value(&rep.sheet, take, START), None);
-    assert_eq!(
-        value(&rep.sheet, take, NOTE),
-        Some(Value::Text("Gegenlicht\nFocus from: Wand".into()))
-    );
-    assert!(
-        rep.sheet
-            .template
-            .field(&FieldId::new(NOTE))
-            .unwrap()
-            .enabled
-    );
-}
-
-#[test]
-fn settle_reaches_deleted_takes_too() {
-    let (mut rep, _, take) = base();
-    old(&mut rep);
-    typed(&mut rep, 30, take, END, "Wand");
-    rep.edit(31, |s, now| s.remove(EntityKind::Take, take, now))
-        .unwrap();
-    rep.sheet = rep.sheet.clone().read_up().unwrap();
-
-    rep.edit(40, |s, now| s.settle_focus(now, WORDS)).unwrap();
-
-    assert_eq!(value(&rep.sheet, take, END), None);
-    assert_eq!(
-        value(&rep.sheet, take, NOTE),
-        Some(Value::Text("Focus to: Wand".into()))
-    );
-}
-
-#[test]
 fn new_sheet_asks_focus_as_a_distance_pair_in_metres() {
     let sheet = new_sheet("Mythos");
     let start = sheet.template.field(&FieldId::new(START)).unwrap();
@@ -239,6 +184,16 @@ fn a_page_sets_a_distance_and_infinity() {
         )
     });
     assert!(bad.is_err());
+    let text = rep.edit(33, |s, now| {
+        s.set_value(
+            EntityKind::Take,
+            take,
+            &FieldId::new(START),
+            &json!("Wand"),
+            now,
+        )
+    });
+    assert!(text.is_err(), "old text is read, never set");
 }
 
 #[test]
@@ -279,30 +234,26 @@ fn schema_6_settings_read_with_metres() {
 }
 
 #[test]
-fn settle_changes_nothing_when_the_note_cannot_be_switched_on() {
-    let (mut rep, _, take) = base();
-    old(&mut rep);
-    typed(&mut rep, 30, take, START, "Wand");
-    rep.sheet = rep.sheet.clone().read_up().unwrap();
-    // A field of one's own took the note's export key while the note was off.
-    let own = rep
-        .edit(31, |s, now| {
-            s.add_field(Level::Take, "Notiz", Kind::Text, now)
-        })
-        .unwrap();
-    let key = FieldEdit {
-        export_key: Some("notizen".into()),
-        ..FieldEdit::default()
-    };
-    rep.edit(32, |s, now| s.edit_field(&own, key, now)).unwrap();
-    let before = rep.sheet.clone();
+fn unreadable_focus_text_stays_through_merges_and_exports_as_text() {
+    let (mut a, _, take) = base();
+    old(&mut a);
+    let mut b = a.fork(2);
+    typed(&mut a, 30, take, START, "Wand");
+    typed(&mut b, 31, take, END, "Tür");
 
-    let settled = rep.edit(40, |s, now| s.settle_focus(now, WORDS));
+    let merged = join(
+        &a.sheet.clone().read_up().unwrap(),
+        &b.sheet.clone().read_up().unwrap(),
+    );
 
-    assert!(settled.is_err());
-    assert_eq!(rep.sheet, before, "nothing half done");
     assert_eq!(
-        value(&rep.sheet, take, START),
+        value(&merged, take, START),
         Some(Value::Text("Wand".into()))
+    );
+    assert_eq!(value(&merged, take, END), Some(Value::Text("Tür".into())));
+    let yaml = take_yaml(&merged, take).unwrap();
+    assert!(
+        yaml.contains("start: Wand") || yaml.contains("start: \"Wand\""),
+        "{yaml}"
     );
 }

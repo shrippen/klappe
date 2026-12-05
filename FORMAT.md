@@ -730,7 +730,8 @@ kein Programm.
   Einheit (`m` oder `ft`) gehört zum Wert, die des Projekts (`settings.focus_unit`) gilt für neue
   Eingaben. Das ist Schema 7; Schema 4 bis 6 werden gelesen und als 7 weitergeschrieben (ohne
   Shot und Splat, Fokustext wird zur Entfernung in m, wo er sich lesen lässt, LF-18; anderer
-  Text bleibt, bis die Companion ihn an die Notiz des Takes hängt).
+  Text bleibt im Fokusfeld, wird als Text gezeigt und exportiert, bis eine Entfernung ihn
+  ersetzt).
 - Eine Datei mit neuerem `schema`, als das Programm kennt, wird nicht gelesen und nicht
   überschrieben; das Programm meldet es.
 - Shots, Szenen und die VFX-Checkliste bleiben Klappes Dateien; die Companion liest sie nur. Was
