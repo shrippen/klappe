@@ -1,15 +1,19 @@
 //! A figure's gaze (D-64): set at the playhead (the cross of a selected figure, dragged in the
 //! plan); the `Way` around the gazes is derived after every edit.
 
-use klappe_model::{FigureTrack, FloorPlan, Gaze, GazeTarget, Mark, SetPlan};
-use klappe_stellprobe::gaze_target_at;
+use klappe_model::{FigureTrack, FloorPlan, Gaze, GazeTarget, Mark, SetPlan, FULL_TURN_DEG};
+use klappe_stellprobe::{figure_placed, gaze_target_at};
 
-use super::Scope;
+use super::moving::turn_followers;
+use super::{normalize_deg, Scope};
 use crate::error::ServiceError;
 
 /// How long after a gaze the figure still shows it before it turns back to its way: the switch
 /// of `klappe_stellprobe`'s gaze (`SWITCH_S`), so the gaze is seen at its own time.
 const SHOWN_S: f64 = 0.5;
+
+/// Two facings this close (degrees) are the same: a gaze on the same line turns nothing.
+const SAME_FACING_DEG: f64 = 1e-6;
 
 /// A gaze this near (seconds) to another is the one it replaces.
 const SAME_TIME_S: f64 = 0.1;
@@ -26,6 +30,7 @@ pub(super) fn set_gaze(
     }
 
     let at_s = scope.time_s;
+    let before = scope.plan.clone();
     let track = scope
         .plan
         .figures
@@ -40,8 +45,62 @@ pub(super) fn set_gaze(
             target: target.clone(),
         },
     );
+    settle_ways(track);
+    // The mark it stands at or goes to; after the last one it stays there to the end.
+    let last = track.marks.len().saturating_sub(1);
+    let index = target_mark(&track.marks, at_s).min(last);
+    let Some(mark) = track.marks.get(index) else {
+        return Ok(());
+    };
+    let window = match index == last {
+        true => mark.at_s..=f64::INFINITY,
+        false => mark.at_s..=mark.at_s + mark.hold_s,
+    };
+    let centre = mark.at;
+
+    // The cameras that follow the figure turn with it about its mark (LH-37); the one it looks
+    // into stays, or the look would carry it away.
+    let looked_at = match target {
+        GazeTarget::Camera { id } => Some(id.as_str()),
+        _ => None,
+    };
+    let set = scope.set.as_deref().cloned().unwrap_or_default();
+    let after = scope.plan.clone();
+
+    // How far the gaze turned the figure at a camera mark's time: nothing before the gaze; from
+    // the gaze on, which it faces fully (its body turns in the half second before). A later gaze
+    // keeps its own turn.
+    let turn_at = |t_s: f64| {
+        if t_s < at_s - SAME_TIME_S {
+            return 0.0;
+        }
+        let t_s = t_s.max(at_s);
+        let facing = |plan: &FloorPlan| facing_at(&set, plan, character, t_s);
+
+        let (Some(was), Some(now)) = (facing(&before), facing(&after)) else {
+            return 0.0;
+        };
+        // A turn of a rounding error is none: it would move a locked camera by nothing.
+        let deg = normalize_deg(now - was);
+        match deg.min(FULL_TURN_DEG - deg) < SAME_FACING_DEG {
+            true => 0.0,
+            false => deg,
+        }
+    };
+    turn_followers(
+        scope.plan,
+        (character, looked_at),
+        (centre, window, &turn_at),
+    );
 
     Ok(())
+}
+
+/// Where the figure of `character` faces at `t_s` in `plan`.
+fn facing_at(set: &SetPlan, plan: &FloorPlan, character: &str, t_s: f64) -> Option<f64> {
+    let track = plan.figure(character)?;
+
+    figure_placed(set, plan, track, t_s).map(|p| p.facing_deg)
 }
 
 /// The id of what `target` names when the figure of `character` cannot look at it: itself, an

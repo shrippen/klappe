@@ -1,5 +1,7 @@
 //! Moving, turning and bending elements: which points an edit targets and how they move.
 
+use std::ops::RangeInclusive;
+
 use klappe_model::{
     CameraMark, Curve, Drawing, DrawingShape, Extent, FloorPlan, Light, Mark, PlanImage, Point,
     SetObject, Wall, MAX_OBJECT_M, MIN_BEAM_DEG, MIN_OBJECT_M, NOTE_MIN_WIDTH_M,
@@ -514,6 +516,35 @@ pub(super) fn carry_followers(plan: &mut FloorPlan, character: &str, moved: &[(M
             // (LH-21), also to a mark outside the window.
             let old = camera_mark.at;
             camera_mark.at = Point::new(old.x_m + delta_m.0, old.y_m + delta_m.1);
+            keep_bends(&mut camera.marks, i, old, camera_parts);
+        }
+    }
+}
+
+/// Turns the marks of the cameras that follow `character`, but `kept`, about `centre` (its mark),
+/// as its gaze turned it (D-64): a camera mark in `window` (the time it stands there) swings
+/// about it by `turn` of its time, and faces as much further, so distance and angle to the
+/// figure stay.
+pub(super) fn turn_followers(
+    plan: &mut FloorPlan,
+    (character, kept): (&str, Option<&str>),
+    (centre, window, turn): (Point, RangeInclusive<f64>, &dyn Fn(f64) -> f64),
+) {
+    let followers = plan
+        .cameras
+        .iter_mut()
+        .filter(|c| c.follows.as_deref() == Some(character) && Some(c.id.as_str()) != kept);
+    for camera in followers {
+        for i in 0..camera.marks.len() {
+            let camera_mark = &mut camera.marks[i];
+            let deg = turn(camera_mark.at_s);
+            if !window.contains(&camera_mark.at_s) || deg == 0.0 {
+                continue;
+            }
+
+            let old = camera_mark.at;
+            camera_mark.at = old.turned(centre, deg);
+            camera_mark.facing_deg = normalize_deg(camera_mark.facing_deg + deg);
             keep_bends(&mut camera.marks, i, old, camera_parts);
         }
     }
