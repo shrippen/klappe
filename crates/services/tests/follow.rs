@@ -261,6 +261,33 @@ fn a_gaze_at_the_last_mark_turns_the_later_camera_mark() {
     assert_eq!(after[..3], before[..3]);
 }
 
+/// A gaze on a point further along the way Burgvogt already looks turns him by nothing; a
+/// locked camera layer lets it through.
+#[test]
+fn a_gaze_along_the_same_line_leaves_a_locked_camera() {
+    let mut s = open();
+    s.set_time(0.0);
+    let looked = s.plan().unwrap().figure("burgvogt").unwrap().gaze[0]
+        .target
+        .clone();
+    let GazeTarget::Point { at } = looked else {
+        panic!("Burgvogt's first gaze is no point: {looked:?}");
+    };
+    let from = p(17.0, 9.5);
+    let further = p(
+        from.x_m + 3.7 * (at.x_m - from.x_m),
+        from.y_m + 3.7 * (at.y_m - from.y_m),
+    );
+    s.set_lock(Layer::Cameras, Lock::Locked);
+
+    let set = s.edit_plan(PlanEdit::SetGaze {
+        character: "burgvogt".into(),
+        target: GazeTarget::Point { at: further },
+    });
+
+    assert!(set.is_ok(), "{set:?}");
+}
+
 /// A look into the camera that follows him leaves that camera where it is: it is the target.
 #[test]
 fn a_gaze_into_the_following_camera_leaves_it() {
