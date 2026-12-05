@@ -5,6 +5,7 @@
 use serde_norway::{Mapping, Number, Value};
 use uuid::Uuid;
 
+use crate::distance::{Distance, Reach};
 use crate::error::VfxError;
 use crate::model::{Lens, Optics, Sheet, EXPORT_SCHEMA};
 use crate::template::{Field, Kind, Level, Values};
@@ -16,6 +17,8 @@ const FILE_KEY: &str = "datei";
 const INDENT: usize = 2;
 /// The CSV cell of a take with no filters.
 const NO_FILTERS: &str = "-";
+/// A focus at infinity, as text (LF-14).
+const INFINITE_TEXT: &str = "∞";
 /// Whole numbers up to here are written without a decimal point.
 const MAX_WHOLE: f64 = 1e15;
 
@@ -72,6 +75,7 @@ fn plain(kind: &Kind, value: Option<&Val>) -> Value {
         (_, Some(Val::Text(s) | Val::Choice(s))) => text(s),
         (_, Some(Val::Number(n))) => number(*n),
         (_, Some(Val::Time(t))) => text(&t.to_string()),
+        (_, Some(Val::Distance(d))) => text(&distance_text(d)),
         _ => Value::Null,
     }
 }
@@ -259,6 +263,15 @@ pub(super) fn cell(sheet: &Sheet, field: &Field, values: &Values) -> String {
             .map(|l| l.spec.v.name.clone())
             .unwrap_or_default(),
         Val::Filters(list) => filters_cell(sheet, list),
+        Val::Distance(d) => distance_text(d),
+    }
+}
+
+/// A distance as text until `take.yaml` schema 3 writes it as a number: `2.4 m`, `∞`.
+fn distance_text(distance: &Distance) -> String {
+    match distance.reach {
+        Reach::Finite(n) => format!("{} {}", number_text(n), distance.unit.name()),
+        Reach::Infinite => INFINITE_TEXT.to_string(),
     }
 }
 

@@ -86,17 +86,24 @@ pub enum Kind {
     Check,
     YesNo,
     Text,
-    Number { unit: Option<String> },
-    Choice { options: Vec<ChoiceOption> },
+    Number {
+        unit: Option<String>,
+    },
+    Choice {
+        options: Vec<ChoiceOption>,
+    },
     Lens,
     Filter,
     Time,
+    /// A focus distance with its unit, or ∞ (LF-14).
+    Distance,
 }
 
 impl Kind {
-    /// Every kind, in the order a field's kind is offered; number and choice empty. Names
-    /// are read back and catalogue keys checked through this list.
-    pub const ALL: [Kind; 8] = [
+    /// Every kind, in the order a field's kind is offered (those `for_own_fields` allows);
+    /// number and choice empty. Names are read back and catalogue keys checked through this
+    /// list.
+    pub const ALL: [Kind; 9] = [
         Kind::Check,
         Kind::YesNo,
         Kind::Text,
@@ -107,7 +114,14 @@ impl Kind {
         Kind::Lens,
         Kind::Filter,
         Kind::Time,
+        Kind::Distance,
     ];
+
+    /// A field of one's own may have this kind: not a distance, as long as the export has no
+    /// place for its unit (`fokus.einheit` belongs to the focus pair).
+    pub fn for_own_fields(&self) -> bool {
+        *self != Kind::Distance
+    }
 
     pub fn key(&self) -> &'static str {
         match self {
@@ -119,6 +133,7 @@ impl Kind {
             Kind::Lens => "vfx.kind.lens",
             Kind::Filter => "vfx.kind.filter",
             Kind::Time => "vfx.kind.time",
+            Kind::Distance => "vfx.kind.distance",
         }
     }
 
@@ -133,6 +148,7 @@ impl Kind {
             Kind::Lens => "lens",
             Kind::Filter => "filter",
             Kind::Time => "time",
+            Kind::Distance => "distance",
         }
     }
 }
@@ -185,6 +201,9 @@ impl Kind {
                 | (Kind::Lens, Value::Lens(_))
                 | (Kind::Filter, Value::Filters(_))
                 | (Kind::Time, Value::Time(_))
+                // Old focus text that reads as no distance is shown and exported as it is,
+                // until a distance replaces it (LF-18); a page can set only a distance.
+                | (Kind::Distance, Value::Distance(_) | Value::Text(_))
         )
     }
 }
@@ -266,15 +285,17 @@ impl Template {
 }
 
 impl Template {
-    /// The field shown in one row with `field` (LF-14): a text field with the export key
-    /// `<group>.start` goes with the active text field of its level at `<group>.ende`.
+    /// The field shown in one row with `field` (LF-14): a text or distance field with the
+    /// export key `<group>.start` goes with the active field of the same kind of its level at
+    /// `<group>.ende`.
     pub fn pair_of(&self, field: &Field) -> Option<&Field> {
         let group = field.export_key.strip_suffix(PAIR_START)?;
         let end = format!("{group}{PAIR_END}");
+        let pairs = matches!(field.kind, Kind::Text | Kind::Distance);
 
         self.active(field.level)
             .into_iter()
-            .find(|f| f.export_key == end && f.kind == Kind::Text && field.kind == Kind::Text)
+            .find(|f| pairs && f.export_key == end && f.kind == field.kind)
     }
 }
 

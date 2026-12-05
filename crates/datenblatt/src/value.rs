@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use uuid::Uuid;
 
+use crate::distance::Distance;
 use crate::error::VfxError;
 use crate::mark::{Mark, Reg};
 use crate::stamp::Stamp;
@@ -65,6 +66,7 @@ pub enum Value {
     /// The filters of a take; empty is "no filters", which is not the same as no value.
     Filters(Vec<FilterUse>),
     Time(Stamp),
+    Distance(Distance),
 }
 
 impl Value {
@@ -90,7 +92,7 @@ impl Value {
     }
 
     /// Plain JSON for pages: bool, text, number, choice value, lens id, filters as a list of
-    /// `{filter, strength}`, ISO time.
+    /// `{filter, strength}`, ISO time, a distance as `{reach: 2.4 | "inf", unit: "m"}`.
     pub fn to_json(&self) -> Json {
         match self {
             Value::Bool(b) => Json::Bool(*b),
@@ -99,6 +101,7 @@ impl Value {
             Value::Lens(id) => Json::String(id.to_string()),
             Value::Filters(list) => Json::Array(list.iter().map(FilterUse::to_json).collect()),
             Value::Time(t) => Json::String(t.to_string()),
+            Value::Distance(d) => serde_json::to_value(d).unwrap_or(Json::Null),
         }
     }
 }
@@ -164,6 +167,9 @@ impl Field {
             (Kind::Lens, Json::String(s)) => Value::Lens(s.parse().map_err(|_| bad())?),
             (Kind::Filter, Json::Array(items)) => filter_list(items).ok_or_else(bad)?,
             (Kind::Time, Json::String(s)) => Value::Time(s.parse().map_err(|_| bad())?),
+            (Kind::Distance, Json::Object(_)) => {
+                Value::Distance(serde_json::from_value(json.clone()).map_err(|_| bad())?)
+            }
             _ => return Err(bad()),
         };
 
@@ -263,6 +269,17 @@ impl Values {
     /// Sets the value of a field, or clears it with `None`.
     pub fn set(&mut self, id: FieldId, value: Option<Value>, at: Mark) {
         self.0.insert(id, Reg::new(value, at));
+    }
+
+    /// The value of `id` changed in place, its mark kept, where `change` gives a new one: a
+    /// reading of the same value, not an edit.
+    pub(crate) fn convert(&mut self, id: &FieldId, change: impl Fn(&Value) -> Option<Value>) {
+        let Some(reg) = self.0.get_mut(id) else {
+            return;
+        };
+        if let Some(new) = reg.v.as_ref().and_then(&change) {
+            reg.v = Some(new);
+        }
     }
 
     /// Clears every value for which `drop(field, value)` holds.

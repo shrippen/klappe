@@ -28,7 +28,7 @@ kamera:
 witness:
   datei: null                  # über die Klappe zugeordnet
   lief: true
-fokus: {start: "2,4 m", ende: "1,1 m"}
+fokus: {start: "2.4 m", ende: "1.1 m"}
 fokusring: {art: "band"}       # band | graviert
 muster: {drin: true}
 einstellung_neu:               # Felder der Ebene „Neue Einstellung“ dieser Einstellung
@@ -66,8 +66,8 @@ witness:
   datei: null
   lief: true
 fokus:
-  start: "2,4 m"
-  ende: "1,1 m"
+  start: "2.4 m"
+  ende: "1.1 m"
 fokusring:
   art: "band"
 muster:
@@ -382,13 +382,6 @@ nachher:
 #[test]
 fn csv_has_a_column_per_enabled_take_field() {
     let (mut fx, take) = spec_sheet();
-    set(
-        &mut fx.sheet,
-        EntityKind::Take,
-        take,
-        "focus_start",
-        json!("2,4 m, \"links\""),
-    );
     fx.sheet.next_take(take, at(STAMP_A)).unwrap();
 
     let csv = takes_csv(&fx.sheet, fx.day).unwrap();
@@ -400,7 +393,7 @@ fn csv_has_a_column_per_enabled_take_field() {
     );
     assert_eq!(
         lines[1],
-        format!("12,4,3,{TAKE_TIME},800,3200,25,180°,\"SIRUI 75 mm 1,33x\",2.8,ND=0.6|Pol,true,142,true,\"2,4 m, \"\"links\"\"\",\"1,1 m\",band,true,true")
+        format!("12,4,3,{TAKE_TIME},800,3200,25,180°,\"SIRUI 75 mm 1,33x\",2.8,ND=0.6|Pol,true,142,true,2.4 m,1.1 m,band,true,true")
     );
     assert_eq!(lines.len(), 3, "header and two takes");
 }
@@ -633,11 +626,19 @@ fn lookalike(fx: &mut Fx, take: Uuid, text: &str) {
         "shutter",
         json!(text),
     );
+    // The colour profile, switched on: a free text field at `hero.farbraum`.
+    let on = FieldEdit {
+        enabled: Some(true),
+        ..FieldEdit::default()
+    };
+    fx.sheet
+        .edit_field(&id("hero_profile"), on, at(STAMP_A))
+        .unwrap();
     set(
         &mut fx.sheet,
         EntityKind::Take,
         take,
-        "focus_start",
+        "hero_profile",
         json!(text),
     );
 }
@@ -653,7 +654,7 @@ fn lookalike_strings_are_double_quoted() {
             format!("  bild: \"{value}\"\n"),
             format!("  einstellung: \"{value}\"\n"),
             format!("  shutter: \"{value}\"\n"),
-            format!("  start: \"{value}\"\n"),
+            format!("  farbraum: \"{value}\"\n"),
         ] {
             assert!(text.contains(&line), "{value}: {line:?} missing in\n{text}");
         }
@@ -668,7 +669,7 @@ fn hard_text_round_trips() {
 
     let v = parse(&take_yaml(&fx.sheet, take).unwrap());
 
-    assert_eq!(v["fokus"]["start"].as_str(), Some(note));
+    assert_eq!(v["hero"]["farbraum"].as_str(), Some(note));
     assert_eq!(v["klappe"]["bild"].as_str(), Some(note));
 }
 
@@ -725,7 +726,7 @@ fn the_shutter_is_stored_with_its_sign_and_a_point() {
         &mut fx.sheet,
         EntityKind::Take,
         take,
-        "focus_start",
+        "hero_profile",
         json!("2,4 m"),
     );
     let value = fx
@@ -733,7 +734,7 @@ fn the_shutter_is_stored_with_its_sign_and_a_point() {
         .take(take)
         .unwrap()
         .values
-        .get(&id("focus_start"))
+        .get(&id("hero_profile"))
         .cloned();
     assert_eq!(value, Some(Value::Text("2,4 m".to_string())));
 }

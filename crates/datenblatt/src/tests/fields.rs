@@ -219,7 +219,7 @@ fn every_kind_is_listed_once_with_its_key_and_stored_name() {
     let names: Vec<&str> = Kind::ALL.iter().map(Kind::name).collect();
     assert_eq!(
         names,
-        ["check", "yes_no", "text", "number", "choice", "lens", "filter", "time"]
+        ["check", "yes_no", "text", "number", "choice", "lens", "filter", "time", "distance"]
     );
 
     for kind in Kind::ALL {

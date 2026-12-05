@@ -93,15 +93,7 @@ pub fn read_device(yaml: &str) -> Result<Vec<Sheet>, VfxError> {
     checked(file.projects)
 }
 
-/// Each project's schema and settings checked, its template put in order.
-fn checked(mut sheets: Vec<Sheet>) -> Result<Vec<Sheet>, VfxError> {
-    for sheet in &mut sheets {
-        check_schema(Some(u64::from(sheet.schema)))?;
-        // Read is read up: what is written next is the current schema.
-        sheet.schema = SCHEMA;
-        sheet.settings.v.validate()?;
-        sheet.template.normalize();
-    }
-
-    Ok(sheets)
+/// Each project read up to the current schema (`Sheet::read_up`).
+fn checked(sheets: Vec<Sheet>) -> Result<Vec<Sheet>, VfxError> {
+    sheets.into_iter().map(Sheet::read_up).collect()
 }

@@ -33,6 +33,8 @@ pub enum VfxError {
     BadValue(String),
     #[error("this kind of entity holds no field values")]
     NoValues,
+    #[error("the kind {0:?} is not offered for a field of one's own yet")]
+    KindNotOffered(&'static str),
     #[error("standard field {0:?} can only be switched off")]
     StandardField(String),
     #[error("export key {0:?} is empty, or clashes with another key")]
