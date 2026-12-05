@@ -132,3 +132,69 @@ fn the_lens_is_set_on_that_mark() {
     assert_eq!(marks[1].lens_mm, Some(85.0));
     assert_eq!(s.mark_info(&camera_mark(1)).unwrap().lens_mm, Some(85.0));
 }
+
+#[test]
+fn the_hold_is_set_on_that_mark() {
+    let mut s = open_at_first();
+    let first = s.plan().unwrap().camera("a").unwrap().marks[0].hold_s;
+
+    s.edit_plan(PlanEdit::SetHold {
+        source: camera_mark(1),
+        hold_s: 2.0,
+    })
+    .unwrap();
+
+    let marks = &s.plan().unwrap().camera("a").unwrap().marks;
+    assert_eq!(marks[0].hold_s, first);
+    assert_eq!(marks[1].hold_s, 2.0);
+}
+
+#[test]
+fn a_mark_that_is_gone_refuses_the_hold() {
+    let mut s = open_at_first();
+
+    let result = s.edit_plan(PlanEdit::SetHold {
+        source: camera_mark(5),
+        hold_s: 2.0,
+    });
+
+    assert!(matches!(result, Err(ServiceError::Gone)));
+}
+
+#[test]
+fn height_and_tilt_are_set_on_that_mark() {
+    let mut s = open_at_first();
+    let first = s.plan().unwrap().camera("a").unwrap().marks[0].height_m;
+
+    s.edit_plan(PlanEdit::SetCameraAim {
+        source: camera_mark(1),
+        height_m: 2.0,
+        tilt_deg: -10.0,
+    })
+    .unwrap();
+
+    let marks = &s.plan().unwrap().camera("a").unwrap().marks;
+    assert_eq!(marks[0].height_m, first);
+    assert_eq!((marks[1].height_m, marks[1].tilt_deg), (2.0, -10.0));
+}
+
+/// The last mark goes the way of the camera: here a shot still uses it, so both are refused.
+#[test]
+fn the_last_mark_goes_the_way_of_the_camera() {
+    let mut s = open_at_first();
+    s.edit_plan(PlanEdit::Remove {
+        source: camera_mark(1),
+    })
+    .unwrap();
+
+    let mark = s.edit_plan(PlanEdit::Remove {
+        source: camera_mark(0),
+    });
+    let camera = s.edit_plan(PlanEdit::Remove {
+        source: Source::Camera("a".into()),
+    });
+
+    assert!(matches!(mark, Err(ServiceError::CameraInUse { .. })));
+    assert_eq!(format!("{mark:?}"), format!("{camera:?}"));
+    assert_eq!(s.plan().unwrap().camera("a").unwrap().marks.len(), 1);
+}
