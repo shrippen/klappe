@@ -212,9 +212,10 @@ fn a_free_gaze_point_is_placed_with_the_marks() {
         GazeTarget::Point { at } => at,
         _ => panic!("a point"),
     };
-    assert_eq!(gaze.len(), 3);
-    assert_eq!(gaze[1].at_s, 2.9);
-    assert!(near(at(&gaze[0]), p(14.0, 4.0)), "{:?}", gaze[0]);
+    // Four turns, a `Way` after the first three.
+    assert_eq!(gaze.len(), 7);
+    assert_eq!(gaze[2].at_s, 2.9);
+    assert!(near(at(&gaze[0]), p(10.0, 4.0)), "{:?}", gaze[0]);
 }
 
 #[test]
