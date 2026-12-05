@@ -28,7 +28,7 @@ pub enum Unit {
 
 impl Unit {
     /// `m`, `ft`: the stored name and the export's `fokus.einheit`.
-    pub fn name(&self) -> &'static str {
+    pub(crate) fn name(&self) -> &'static str {
         match self {
             Unit::M => "m",
             Unit::Ft => "ft",
@@ -53,7 +53,7 @@ impl Distance {
     /// LF-18: focus text of the data before schema 7, in metres: `2,4 m` is 2.4, `8 ft` or
     /// `8'` is 2.44, `240 cm` is 2.4, a bare number counts as metres, `∞` or `unendlich` is
     /// ∞. `None` for text that is no distance.
-    pub fn from_old_text(text: &str) -> Option<Distance> {
+    pub(crate) fn from_old_text(text: &str) -> Option<Distance> {
         let text = text.trim().to_lowercase();
         if ["∞", "unendlich", INFINITE].contains(&text.as_str()) {
             return Some(Distance {

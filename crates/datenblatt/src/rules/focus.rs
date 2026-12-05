@@ -62,24 +62,45 @@ impl Sheet {
     }
 
     /// Moves focus text that is no distance to the take's note (LF-18), as an edit: the note
-    /// gets `<prefix><text>` (`Fokus: Wand`; the prefix comes from the app's catalogue, this
-    /// crate holds no text), the focus is cleared, the note field is switched on if it was
-    /// off. Whether anything changed.
-    pub fn settle_focus(&mut self, now: Now, prefix: &str) -> Result<bool, VfxError> {
+    /// field is switched on if it was off, the note gets `<words><text>` (`Fokus von: Wand`;
+    /// `words` for from and to come from the app's catalogue, this crate holds no text), the
+    /// focus is cleared. All or nothing: a note that cannot be switched on moves nothing.
+    /// Whether anything changed.
+    pub fn settle_focus(&mut self, now: Now, words: [&str; 2]) -> Result<bool, VfxError> {
         let note = FieldId::new(NOTE_FIELD);
-        let distances: Vec<FieldId> = FOCUS_FIELDS
+        let distances: Vec<(FieldId, &str)> = FOCUS_FIELDS
             .map(FieldId::new)
             .into_iter()
-            .filter(|id| {
+            .zip(words)
+            .filter(|(id, _)| {
                 self.template
                     .field(id)
                     .is_some_and(|f| f.kind == Kind::Distance)
             })
             .collect();
-        let mut moved = false;
+        let unread = |take: &crate::model::Take, id: &FieldId| {
+            matches!(take.values.get(id), Some(Value::Text(_)))
+        };
+        let any = self
+            .takes
+            .iter()
+            .any(|t| distances.iter().any(|(id, _)| unread(t, id)));
+        if !any {
+            return Ok(false);
+        }
+
+        // The note first: if it cannot be switched on, nothing has moved yet.
+        let off = self.template.field(&note).is_some_and(|f| !f.enabled);
+        if off {
+            let on = FieldEdit {
+                enabled: Some(true),
+                ..FieldEdit::default()
+            };
+            self.edit_field(&note, on, now)?;
+        }
 
         for take in &mut self.takes {
-            for id in distances.iter().cloned() {
+            for (id, prefix) in distances.iter().cloned() {
                 let Some(Value::Text(text)) = take.values.get(&id).cloned() else {
                     continue;
                 };
@@ -91,19 +112,9 @@ impl Sheet {
                 take.values
                     .set(note.clone(), Some(Value::Text(joined)), now.mark);
                 take.values.set(id, None, now.mark);
-                moved = true;
             }
         }
 
-        let off = self.template.field(&note).is_some_and(|f| !f.enabled);
-        if moved && off {
-            let on = FieldEdit {
-                enabled: Some(true),
-                ..FieldEdit::default()
-            };
-            self.edit_field(&note, on, now)?;
-        }
-
-        Ok(moved)
+        Ok(true)
     }
 }

@@ -7,6 +7,8 @@ use super::*;
 const START: &str = "focus_start";
 const END: &str = "focus_end";
 const NOTE: &str = "note";
+/// The words before moved focus text, as the app's catalogue gives them (from, to).
+const WORDS: [&str; 2] = ["Focus from: ", "Focus to: "];
 
 fn metres(n: f64) -> Value {
     Value::Distance(Distance {
@@ -154,19 +156,15 @@ fn settle_moves_unreadable_focus_to_the_note_once() {
             .enabled
     );
 
-    let moved = rep
-        .edit(40, |s, now| s.settle_focus(now, "Focus: "))
-        .unwrap();
-    let again = rep
-        .edit(41, |s, now| s.settle_focus(now, "Focus: "))
-        .unwrap();
+    let moved = rep.edit(40, |s, now| s.settle_focus(now, WORDS)).unwrap();
+    let again = rep.edit(41, |s, now| s.settle_focus(now, WORDS)).unwrap();
 
     assert!(moved);
     assert!(!again, "nothing left to move");
     assert_eq!(value(&rep.sheet, take, START), None);
     assert_eq!(
         value(&rep.sheet, take, NOTE),
-        Some(Value::Text("Gegenlicht\nFocus: Wand".into()))
+        Some(Value::Text("Gegenlicht\nFocus from: Wand".into()))
     );
     assert!(
         rep.sheet
@@ -186,13 +184,12 @@ fn settle_reaches_deleted_takes_too() {
         .unwrap();
     rep.sheet = rep.sheet.clone().read_up().unwrap();
 
-    rep.edit(40, |s, now| s.settle_focus(now, "Focus: "))
-        .unwrap();
+    rep.edit(40, |s, now| s.settle_focus(now, WORDS)).unwrap();
 
     assert_eq!(value(&rep.sheet, take, END), None);
     assert_eq!(
         value(&rep.sheet, take, NOTE),
-        Some(Value::Text("Focus: Wand".into()))
+        Some(Value::Text("Focus to: Wand".into()))
     );
 }
 
@@ -279,4 +276,33 @@ fn schema_6_settings_read_with_metres() {
     let settings: Settings = serde_json::from_str(json).unwrap();
 
     assert_eq!(settings.focus_unit, Unit::M);
+}
+
+#[test]
+fn settle_changes_nothing_when_the_note_cannot_be_switched_on() {
+    let (mut rep, _, take) = base();
+    old(&mut rep);
+    typed(&mut rep, 30, take, START, "Wand");
+    rep.sheet = rep.sheet.clone().read_up().unwrap();
+    // A field of one's own took the note's export key while the note was off.
+    let own = rep
+        .edit(31, |s, now| {
+            s.add_field(Level::Take, "Notiz", Kind::Text, now)
+        })
+        .unwrap();
+    let key = FieldEdit {
+        export_key: Some("notizen".into()),
+        ..FieldEdit::default()
+    };
+    rep.edit(32, |s, now| s.edit_field(&own, key, now)).unwrap();
+    let before = rep.sheet.clone();
+
+    let settled = rep.edit(40, |s, now| s.settle_focus(now, WORDS));
+
+    assert!(settled.is_err());
+    assert_eq!(rep.sheet, before, "nothing half done");
+    assert_eq!(
+        value(&rep.sheet, take, START),
+        Some(Value::Text("Wand".into()))
+    );
 }
