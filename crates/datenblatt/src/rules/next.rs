@@ -94,12 +94,14 @@ impl Sheet {
         Ok(())
     }
 
-    /// The splat a new take starts with (LF-17): the last of the day shot before `at`.
+    /// The splat a new take starts with (LF-17): the last of the day shot before `at`; of two
+    /// at the same time the one made later (`splats_of` is in the order made, `max_by_key`
+    /// keeps the last of equals).
     fn splat_before(&self, day_id: Uuid, at: Stamp) -> Option<Uuid> {
         self.splats_of(day_id)
             .filter_map(|s| s.time.v.map(|t| (t.timestamp(), s.id)))
             .filter(|(t, _)| *t <= at.timestamp())
-            .max_by_key(|(t, id)| (*t, *id))
+            .max_by_key(|(t, _)| *t)
             .map(|(_, id)| id)
     }
 

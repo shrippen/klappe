@@ -79,3 +79,24 @@ fn later_choice_wins_between_devices() {
 
     assert_eq!(splat_of(&join(&a.sheet, &b.sheet), take), Some(s2));
 }
+
+#[test]
+fn splats_of_the_same_time_propose_the_one_made_last() {
+    // The ids are random: many rounds, so an order by id would fail almost surely.
+    for _ in 0..32 {
+        let (mut rep, day, _) = base();
+        let first = rep.edit(30, |s, now| s.add_splat(day, now).unwrap());
+        let last = rep.edit(40, |s, now| s.add_splat(day, now).unwrap());
+        let same = rep.sheet.splat(first).unwrap().time.v;
+        let edit = SplatEdit {
+            time: Some(same),
+            ..SplatEdit::default()
+        };
+        rep.edit(41, |s, now| s.edit_splat(last, edit, now))
+            .unwrap();
+
+        let take = rep.take(50, day, slate("12", "5", 1));
+
+        assert_eq!(splat_of(&rep.sheet, take), Some(last));
+    }
+}
