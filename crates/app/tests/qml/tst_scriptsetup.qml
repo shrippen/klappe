@@ -1,4 +1,5 @@
 import QtQuick
+import "FormChoices.js" as FormChoices
 import QtTest
 import "../../qml"
 
@@ -15,6 +16,7 @@ TestCase {
     QtObject {
         id: fake
         property string status: ""
+        property string choicesJson: FormChoices.json
         property var calls: []
         // The project view takes the setup the controller was given, as the session does.
         property var script: ({ language: "de", words: "local", paper: "a4", contd_after_action: false,

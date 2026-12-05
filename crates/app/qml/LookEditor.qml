@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // D-25: one look. The name is applied with "Apply"; costume and make-up elements go in and out
 // at once (a chip's cross, the field below it), each one undo step, like in the scene sheet.
@@ -12,7 +13,7 @@ EditorPane {
     id: form
 
     /// The categories a look is made of, in the sheet's order.
-    readonly property var categories: ["costume", "makeup"]
+    readonly property var categories: ChoiceData.of(controller.choicesJson).lookCategory
     /// The project's characters and elements, as in `projectJson`.
     property var characters: []
     property var elements: []

@@ -56,19 +56,19 @@ impl qobject::Controller {
         height: &QString,
         site: &QString,
     ) -> QString {
-        let input = sizes(width, depth, height, venue_of(venue)).and_then(
-            |(width_m, depth_m, wall_height_m)| {
-                Ok((width_m, depth_m, wall_height_m, site_of(site)?))
-            },
-        );
-        let (width_m, depth_m, wall_height_m, site) = match input {
+        let input = venue_of(venue).and_then(|venue| {
+            let (width_m, depth_m, wall_height_m) = sizes(width, depth, height, venue)?;
+
+            Ok((venue, width_m, depth_m, wall_height_m, site_of(site)?))
+        });
+        let (venue, width_m, depth_m, wall_height_m, site) = match input {
             Ok(input) => input,
             Err(e) => return self.made(Some(Err(e))),
         };
         let result = self.as_mut().session().map(|s| {
             s.add_location(
                 &name.to_string(),
-                venue_of(venue),
+                venue,
                 (width_m, depth_m),
                 wall_height_m,
                 site,
@@ -88,19 +88,19 @@ impl qobject::Controller {
         height: &QString,
         site: &QString,
     ) -> bool {
-        let edit = sizes(width, depth, height, venue_of(venue)).and_then(
-            |(width_m, depth_m, wall_height_m)| {
-                Ok(ProjectEdit::EditLocation {
-                    id: id.to_string(),
-                    name: name.to_string(),
-                    venue: venue_of(venue),
-                    width_m,
-                    depth_m,
-                    wall_height_m,
-                    site: site_of(site)?,
-                })
-            },
-        );
+        let edit = venue_of(venue).and_then(|venue| {
+            let (width_m, depth_m, wall_height_m) = sizes(width, depth, height, venue)?;
+
+            Ok(ProjectEdit::EditLocation {
+                id: id.to_string(),
+                name: name.to_string(),
+                venue,
+                width_m,
+                depth_m,
+                wall_height_m,
+                site: site_of(site)?,
+            })
+        });
         self.commit_project(edit)
     }
 
@@ -115,10 +115,7 @@ impl qobject::Controller {
             .as_ref()
             .map_or(Venue::Indoor, |s| s.new_venue(&place.to_string()));
 
-        QString::from(match venue {
-            Venue::Indoor => "indoor",
-            Venue::Outdoor => "outdoor",
-        })
+        QString::from(venue.name())
     }
 
     pub(super) fn remove_location_ask(&self, id: &QString) -> QString {
@@ -239,12 +236,14 @@ pub(super) fn aliases_of(json: &QString) -> Result<Vec<String>, ServiceError> {
     })
 }
 
-/// The venue the form sends: `outdoor`, else a room.
-fn venue_of(venue: &QString) -> Venue {
-    match venue.to_string().as_str() {
-        "outdoor" => Venue::Outdoor,
-        _ => Venue::Indoor,
-    }
+/// The venue the form sends by its name; any other text is refused.
+fn venue_of(venue: &QString) -> Result<Venue, ServiceError> {
+    let name = venue.to_string();
+
+    Venue::from_name(&name).ok_or(ServiceError::BadValue {
+        field: Field::Kind,
+        value: name,
+    })
 }
 
 /// Latitude, longitude and north typed in the location form.

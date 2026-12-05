@@ -6,9 +6,6 @@ use klappe_model::{free_random_id, ElementCategory, IdCase, Look, Project};
 use super::{bad_name, found_or_new, name_of, sheet_mut, BreakdownEdit};
 use crate::error::ServiceError;
 
-/// The categories whose elements a look is made of.
-const LOOK_CATEGORIES: [ElementCategory; 2] = [ElementCategory::Costume, ElementCategory::Makeup];
-
 /// What the look edits do; the other edits of the breakdown are `super::apply`'s.
 pub(super) fn apply(project: &mut Project, edit: &BreakdownEdit) -> Result<(), ServiceError> {
     match edit {
@@ -100,7 +97,7 @@ fn remove_look(project: &mut Project, id: &str) -> Result<(), ServiceError> {
 /// Takes the element out of every look unless `category` is one a look is made of: a prop in a
 /// look would show as a prop in the extract.
 pub(super) fn fit_looks(project: &mut Project, element: &str, category: ElementCategory) {
-    if LOOK_CATEGORIES.contains(&category) {
+    if ElementCategory::LOOK.contains(&category) {
         return;
     }
 
@@ -118,7 +115,7 @@ fn add_to_look(
     name: &str,
 ) -> Result<(), ServiceError> {
     look_mut(project, look)?;
-    if !LOOK_CATEGORIES.contains(&category) {
+    if !ElementCategory::LOOK.contains(&category) {
         return Err(ServiceError::NotLookElement(name.trim().to_owned()));
     }
     let id = found_or_new(project, category, name)?;

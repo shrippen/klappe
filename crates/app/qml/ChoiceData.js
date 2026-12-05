@@ -9,7 +9,8 @@ const NONE = Object.freeze({
     figure: [], object: [], camera: { bodies: [], lens_sets: [] }, cameras: [], light: [],
     lightKind: [], color: [], dash: [], fill: [], pose: [], arrival: [], departure: [],
     rig: [], curve: [], size: [], angle: [], movement: [], layer: [], fade: [], grid: [],
-    axis: null, template: []
+    axis: null, template: [], venue: [], doorSide: [], hinge: [], language: [], words: [],
+    numbering: [], lookCategory: []
 })
 
 let lastJson = ""

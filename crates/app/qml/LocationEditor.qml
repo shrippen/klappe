@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // Adds a location or changes its name, size, venue (room or open air, D-58), room height
 // (rooms only) and place on Earth (LH-02, LH-90, LH-52, D-08). The set drawn there stays.
@@ -11,6 +12,10 @@ EditorPane {
 
     // Clicking a scripted location here asks for it.
     signal placeRequested(string id)
+
+    // The venues the model names, the first being a new location's.
+    readonly property var venues: ChoiceData.of(controller.choicesJson).venue
+    readonly property bool indoor: venues[venueBox.currentIndex] === "indoor"
 
     // What a new location starts with, in metres.
     readonly property real defaultWidth: 10
@@ -33,7 +38,8 @@ EditorPane {
         widthField.text = texts.num(item ? item.width : defaultWidth, 2)
         depthField.text = texts.num(item ? item.depth : defaultDepth, 2)
         heightField.text = texts.num(item ? item.height : defaultHeight, 2)
-        venueBox.currentIndex = item && item.venue === "outdoor" ? 1 : 0
+        // An indoor location has no `venue` in the overview, like the file.
+        venueBox.currentIndex = venues.indexOf(item && item.venue ? item.venue : venues[0])
         latitudeField.text = item && item.latitude != null ? texts.exact(item.latitude) : ""
         longitudeField.text = item && item.longitude != null ? texts.exact(item.longitude) : ""
         northField.text = item && item.latitude != null ? texts.exact(item.north) : ""
@@ -43,11 +49,11 @@ EditorPane {
     // location, D-21).
     function preset(name, venue) {
         nameField.text = name
-        venueBox.currentIndex = venue === "outdoor" ? 1 : 0
+        venueBox.currentIndex = venues.indexOf(venue)
     }
 
     function venueText() {
-        return venueBox.currentIndex === 1 ? "outdoor" : "indoor"
+        return venues[venueBox.currentIndex]
     }
 
     // The place as the controller takes it: latitude, longitude and north as typed.
@@ -100,16 +106,16 @@ EditorPane {
     KanteSegmented {
         id: venueBox
         objectName: "venueBox"
-        model: [form.texts.t("location.indoor"), form.texts.t("location.outdoor")]
+        model: form.venues.map(v => form.texts.t("location." + v))
     }
     KanteSectionLabel {
-        visible: venueBox.currentIndex === 0
+        visible: form.indoor
         text: form.texts.t("location.height")
     }
     KanteTextField {
         id: heightField
         objectName: "roomHeightField"
-        visible: venueBox.currentIndex === 0
+        visible: form.indoor
         Layout.fillWidth: true
         inputMethodHints: Qt.ImhFormattedNumbersOnly
     }

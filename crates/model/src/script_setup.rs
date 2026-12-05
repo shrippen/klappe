@@ -8,6 +8,8 @@ pub enum ScriptLanguage {
 }
 
 impl ScriptLanguage {
+    pub const ALL: [ScriptLanguage; 2] = [ScriptLanguage::De, ScriptLanguage::En];
+
     pub fn name(self) -> &'static str {
         match self {
             ScriptLanguage::De => "de",
@@ -17,9 +19,7 @@ impl ScriptLanguage {
 
     /// The language `name` names; `None` for any other text.
     pub fn from_name(name: &str) -> Option<Self> {
-        [ScriptLanguage::De, ScriptLanguage::En]
-            .into_iter()
-            .find(|l| l.name() == name)
+        Self::ALL.into_iter().find(|l| l.name() == name)
     }
 }
 
@@ -77,6 +77,8 @@ pub enum ScriptWords {
 }
 
 impl ScriptWords {
+    pub const ALL: [ScriptWords; 2] = [ScriptWords::Local, ScriptWords::International];
+
     pub fn name(self) -> &'static str {
         match self {
             ScriptWords::Local => "local",
@@ -130,6 +132,8 @@ pub enum SceneNumbering {
 }
 
 impl SceneNumbering {
+    pub const ALL: [SceneNumbering; 2] = [SceneNumbering::Automatic, SceneNumbering::Locked];
+
     pub fn name(self) -> &'static str {
         match self {
             SceneNumbering::Automatic => "automatic",
