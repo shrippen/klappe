@@ -140,6 +140,12 @@ impl Sheet {
         takes.into_iter()
     }
 
+    /// The splat a take belongs to (LF-17); a deleted one reads as none (LF-63).
+    pub fn take_splat(&self, take: &Take) -> Option<&Splat> {
+        let id = take.splat.v?;
+        self.splats.iter().find(|s| s.id == id && !s.is_deleted())
+    }
+
     /// Splats of a day, in the order they were made.
     pub fn splats_of(&self, day_id: Uuid) -> impl Iterator<Item = &Splat> {
         let mut splats: Vec<&Splat> = self
@@ -198,7 +204,7 @@ impl Sheet {
                     .chain(d.values.marks())
             }))
             .chain(self.takes.iter().flat_map(|t| {
-                [t.born, t.slate.at, t.time.at, t.deleted.at]
+                [t.born, t.slate.at, t.time.at, t.deleted.at, t.splat.at]
                     .into_iter()
                     .chain(t.values.marks())
             }))
@@ -210,7 +216,7 @@ impl Sheet {
             .chain(
                 self.setups
                     .iter()
-                    .flat_map(|s| std::iter::once(s.born).chain(s.values.marks())),
+                    .flat_map(|s| [s.born, s.shot.at].into_iter().chain(s.values.marks())),
             );
 
         own.into_iter()

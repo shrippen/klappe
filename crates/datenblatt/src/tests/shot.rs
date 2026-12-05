@@ -86,3 +86,17 @@ fn later_shot_wins_between_devices() {
 
     assert_eq!(shot_of(&merged, day, "12", "4"), free("12.4 neu"));
 }
+
+#[test]
+fn shot_choice_counts_for_the_highest_mark() {
+    let (mut rep, day, _) = base();
+
+    // A clock ahead: the choice is the latest change of the sheet.
+    rep.edit(900, |sheet, now| {
+        sheet.set_shot(day, &slate("12", "4", 1), plan("s12-4", "12.4"), now)
+    })
+    .unwrap();
+
+    let id = SetupAnswers::make_id(day, "12", "4");
+    assert_eq!(rep.sheet.high(), rep.sheet.setup(id).unwrap().shot.at);
+}

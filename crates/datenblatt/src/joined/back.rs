@@ -207,6 +207,7 @@ fn update_take(stored: &mut Take, item: &Take) {
     stored.time = item.time.clone();
     stored.deleted = item.deleted.clone();
     stored.values = stored.values.join(&item.values);
+    stored.splat = stored.splat.join(&item.splat);
 }
 
 fn update_splat(stored: &mut Splat, item: &Splat) {

@@ -51,6 +51,7 @@ impl Join for Take {
             time: self.time.join(&other.time),
             deleted: self.deleted.join(&other.deleted),
             values: self.values.join(&other.values),
+            splat: self.splat.join(&other.splat),
             ..self.clone()
         }
     }

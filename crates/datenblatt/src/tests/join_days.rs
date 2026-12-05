@@ -535,3 +535,22 @@ fn shot_chosen_after_joining_days_is_written_back_and_travels() {
     assert_eq!(dev.flat(s.project).setup(id).unwrap().shot.v, chosen);
     assert_eq!(other.flat(s.project).setup(id).unwrap().shot.v, chosen);
 }
+
+#[test]
+fn splat_chosen_after_joining_days_is_written_back_and_travels() {
+    let (mut dev, s) = merged();
+    dev.join_days(50, s.project, s.d1, s.d2);
+    let splat = dev.edit(55, s.project, |sheet, now| {
+        sheet.add_splat(s.d1, now).unwrap()
+    });
+
+    dev.edit(60, s.project, |sheet, now| {
+        sheet.set_take_splat(s.t2, Some(splat), now)
+    })
+    .unwrap();
+    let other = s.c.merged(&dev, 7);
+
+    let of = |sheet: &Sheet| sheet.take_splat(sheet.take(s.t2).unwrap()).map(|p| p.id);
+    assert_eq!(of(&dev.flat(s.project)), Some(splat));
+    assert_eq!(of(&other.flat(s.project)), Some(splat));
+}

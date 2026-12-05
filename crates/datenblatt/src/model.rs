@@ -28,10 +28,10 @@ use crate::stamp::Stamp;
 use crate::template::{Template, Values};
 
 /// Version of the stored data and the backup (NF-09, LF-61). 5 adds the shot of a setup
-/// (LF-73).
-pub const SCHEMA: u32 = 5;
-/// The oldest version still read: 4 lacks only the shot, which reads as none. The data
-/// sheet is in use on set, so its data from before is kept.
+/// (LF-73), 6 the splat of a take (LF-17).
+pub const SCHEMA: u32 = 6;
+/// The oldest version still read: 4 lacks the shot, 4 and 5 the splat of a take, which read
+/// as none. The data sheet is in use on set, so its data from before is kept.
 pub const MIN_SCHEMA: u32 = 4;
 /// Version written into `take.yaml`, `splat.yaml`, `drehtag.yaml` and `datenblatt.json`.
 pub const EXPORT_SCHEMA: u32 = 2;
@@ -236,6 +236,9 @@ pub struct Take {
     pub time: Reg<Stamp>,
     pub values: Values,
     pub deleted: Deleted,
+    /// The splat the take belongs to (LF-17), by id; none in data before schema 6.
+    #[serde(default = "no_splat")]
+    pub splat: Reg<Option<Uuid>>,
 }
 
 /// The answers of the "new setup" level, shared by all takes of a day + picture + setup.
@@ -265,6 +268,10 @@ pub struct ShotRef {
 }
 
 fn no_shot() -> Reg<Option<ShotRef>> {
+    Reg::zero(None)
+}
+
+fn no_splat() -> Reg<Option<Uuid>> {
     Reg::zero(None)
 }
 

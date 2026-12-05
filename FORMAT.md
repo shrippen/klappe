@@ -724,8 +724,9 @@ kein Programm.
   mit Feldvorlage, Objektiven, Filtern, Drehtagen, Takes, Antworten je Einstellung und Splats,
   jeweils mit Marken und Löschvermerken. Eine Einstellung (Bild und Einstellung eines Drehtags)
   nennt ihren Shot, der für alle ihre Takes gilt (LF-73): mit dessen Id und Nummer oder, wenn es
-  den Shot im Plan nicht gibt, nur als freien Text (E-23). Das ist Schema 5; Schema 4 ohne Shot
-  wird gelesen und als 5 weitergeschrieben.
+  den Shot im Plan nicht gibt, nur als freien Text (E-23). Ein Take nennt den Splat, zu dem er
+  gehört (LF-17), mit dessen Id; ein gelöschter Splat liest sich wie keiner. Das ist Schema 6;
+  Schema 4 (ohne Shot und Splat) und 5 (ohne Splat) werden gelesen und als 6 weitergeschrieben.
 - Eine Datei mit neuerem `schema`, als das Programm kennt, wird nicht gelesen und nicht
   überschrieben; das Programm meldet es.
 - Shots, Szenen und die VFX-Checkliste bleiben Klappes Dateien; die Companion liest sie nur. Was
