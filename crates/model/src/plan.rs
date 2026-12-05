@@ -7,7 +7,8 @@ use crate::gaze::Gaze;
 use crate::geometry::Point;
 use crate::light::Light;
 use crate::object_track::ObjectTrack;
-use crate::project::{FigureColor, Note};
+use crate::project::FigureColor;
+use crate::set::Note;
 use crate::shot::Shot;
 use crate::sketch::Sketch;
 

@@ -49,6 +49,7 @@ mod project;
 mod register;
 mod saved_view;
 mod script_setup;
+mod set;
 mod shot;
 mod site;
 mod sketch;
@@ -89,17 +90,19 @@ pub use plan::{
     Pose, ScriptLink,
 };
 pub use project::{
-    is_figure_size_m, is_image_opacity, is_opening_width_m, same_character_name, Background,
-    Character, DoorSide, FigureColor, Hinge, Location, Note, Opening, OpeningKind, PlanImage,
-    Project, Scene, SetObject, SetPlan, Venue, Wall, IMAGE_WIDTH_M, MAX_FIGURE_M, MAX_GROUP,
-    MIN_FIGURE_M, MIN_GROUP, MIN_IMAGE_OPACITY, MIN_OPENING_WIDTH_M, NOTE_MIN_WIDTH_M,
-    NOTE_WIDTH_M,
+    is_figure_size_m, same_character_name, Character, FigureColor, Location, Project, Scene,
+    MAX_FIGURE_M, MAX_GROUP, MIN_FIGURE_M, MIN_GROUP,
 };
 pub use register::{
     free_random_id, id_from_seed, random_id, BookState, IdCase, Kind, LockedNumber, Print, SceneKey,
 };
 pub use saved_view::SavedView;
 pub use script_setup::{SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
+pub use set::{
+    is_image_opacity, is_opening_width_m, Background, DoorSide, Hinge, Note, Opening, OpeningKind,
+    PlanImage, SetObject, SetPlan, Venue, Wall, IMAGE_WIDTH_M, MIN_IMAGE_OPACITY,
+    MIN_OPENING_WIDTH_M, NOTE_MIN_WIDTH_M, NOTE_WIDTH_M,
+};
 pub use shot::{Angle, Movement, Numbering, Shot, ShotSize, VersionOf};
 pub use site::{Site, SunTime, MAX_UTC_OFFSET_MIN};
 pub use sketch::Sketch;
