@@ -445,8 +445,8 @@ fn a_faster_pace_keeps_the_turns() {
     assert!(gaze.windows(2).all(|w| w[1].at_s - w[0].at_s > SAME_TIME_S));
 }
 
-/// Gazes that move onto the gaze before them stay behind it: a point a little, a `Way` by the
-/// time a turn is shown.
+/// Gazes that move onto the gaze before them stay behind it, and a `Way` stays where it is (it is
+/// derived again after the edit).
 #[test]
 fn shifted_gazes_stay_behind_the_one_they_followed() {
     let way = |at_s| Gaze {
@@ -457,14 +457,95 @@ fn shifted_gazes_stay_behind_the_one_they_followed() {
         point_gaze(0.0, 1.0, 0.0),
         way(0.5),
         point_gaze(6.0, 2.0, 0.0),
-        way(6.5),
     ];
 
     shift_between(&mut gazes, (6.0, None), -5.9);
 
     let times: Vec<f64> = gazes.iter().map(|g| g.at_s).collect();
-    assert_eq!(times, vec![0.0, 0.5, 0.6, 1.1]);
-    assert!(matches!(gazes[2].target, GazeTarget::Point { .. }));
+    assert_eq!(times, vec![0.0, 0.1, 0.5]);
+    assert_eq!(gazes[2].target, GazeTarget::Way);
+}
+
+/// The `Way` gazes are derived from the marks and the turns after every edit: a turn of mark 0,
+/// then a mark before it, walks the new way as it goes.
+#[test]
+fn a_mark_before_a_turned_mark_walks_the_new_way() {
+    let mut project = walker();
+
+    turn(&mut project, 0, 90.0);
+    run(
+        &mut project,
+        PlanEdit::AddMarkBefore {
+            source: mark_of(0),
+            at: Point::new(-14.0, 0.0),
+        },
+    );
+
+    is(facing(&project, 5.0), 0.0);
+}
+
+/// A mark added after a turned last mark and removed again leaves the turn alone.
+#[test]
+fn a_mark_added_and_removed_leaves_the_turn() {
+    let mut project = walker();
+
+    turn(&mut project, 2, 270.0);
+    add_mark(&mut project, 10.0, 24.0);
+    run(&mut project, PlanEdit::Remove { source: mark_of(3) });
+
+    is(facing(&project, 25.0), 270.0);
+}
+
+/// A copy of a turned last mark is walked to as it goes, not looking back.
+#[test]
+fn a_copy_of_a_turned_mark_is_walked_to_as_it_goes() {
+    let mut project = walker();
+
+    turn(&mut project, 2, 270.0);
+    run(
+        &mut project,
+        PlanEdit::Duplicate {
+            sources: vec![mark_of(2)],
+            dx_m: 3.0,
+            dy_m: 0.0,
+        },
+    );
+
+    is(facing(&project, 21.5), 0.0);
+}
+
+/// A turn, then a pause: the `Way` after it comes where it comes for a pause, then a turn.
+#[test]
+fn a_turn_then_a_pause_equals_a_pause_then_a_turn() {
+    let way_times = |project: &Project| -> Vec<f64> {
+        let track = &project.scenes[0].plans[0].figures[0];
+
+        track
+            .gaze
+            .iter()
+            .filter(|g| g.target == GazeTarget::Way)
+            .map(|g| g.at_s)
+            .collect()
+    };
+    let hold = |project: &mut Project| {
+        run(
+            project,
+            PlanEdit::SetHold {
+                source: mark_of(1),
+                hold_s: 3.0,
+            },
+        );
+    };
+    let mut turned_first = walker();
+    let mut held_first = walker();
+
+    turn(&mut turned_first, 1, 270.0);
+    hold(&mut turned_first);
+    hold(&mut held_first);
+    turn(&mut held_first, 1, 270.0);
+
+    assert_eq!(way_times(&turned_first), way_times(&held_first));
+    assert!(way_times(&turned_first).contains(&13.0));
 }
 
 /// Removing a turned mark takes its turn and the way after it along.
@@ -512,11 +593,21 @@ fn remove(project: &mut Project, source: klappe_stellprobe::Source) {
     .unwrap();
 }
 
+/// The gazes of "b" that are no derived `Way`.
 fn gaze_of_b(project: &Project) -> Vec<Gaze> {
     project.scenes[0].plans[0]
         .figure("b")
-        .map(|t| t.gaze.clone())
+        .map(|t| looks(&t.gaze))
         .unwrap_or_default()
+}
+
+/// The gazes that are no derived `Way`.
+fn looks(gazes: &[Gaze]) -> Vec<Gaze> {
+    gazes
+        .iter()
+        .filter(|g| g.target != GazeTarget::Way)
+        .cloned()
+        .collect()
 }
 
 fn point_gaze(at_s: f64, x_m: f64, y_m: f64) -> Gaze {
@@ -680,7 +771,7 @@ fn copies_look_at_the_copies() {
     );
     let plan = &project.scenes[0].plans[0];
     let copy_of_b = &plan.figures[3];
-    let target = copy_of_b.gaze[0].target.clone();
+    let target = looks(&copy_of_b.gaze)[0].target.clone();
     let copy_of_a = plan.figures[2].character.clone();
 
     assert_eq!(target, GazeTarget::Figure { id: copy_of_a });
@@ -692,7 +783,7 @@ fn copies_look_at_the_copies() {
 
     let copy_of_b = &project.scenes[0].plans[0].figures[2];
     assert_eq!(
-        copy_of_b.gaze[0].target,
+        looks(&copy_of_b.gaze)[0].target,
         GazeTarget::Figure { id: "a".into() }
     );
 }

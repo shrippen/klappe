@@ -39,7 +39,7 @@ pub use bound::can_label;
 use check::check;
 use drawings::set_drawing_style;
 pub(crate) use edge_snap::snap_to_edges;
-pub(crate) use gaze::shift_between;
+pub(crate) use gaze::{settle_all, shift_between};
 pub(crate) use grid::snap;
 pub use grid::Grid;
 use heights::edit_height;
@@ -137,6 +137,9 @@ pub(crate) fn apply(
         Area::Change => change(&mut scope, dir, edit),
     };
 
+    if done.is_ok() {
+        gaze::settle_all(scope.plan);
+    }
     props::forget_removed(project, &location, removing.as_ref());
     bound::follow(project, at, time_s, &held);
 

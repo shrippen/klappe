@@ -104,3 +104,19 @@ fn a_spin_adds_to_the_facing() {
     assert_eq!(plan.cameras[0].marks[0].facing_deg, 345.0);
     is(facing(&s), 345.0);
 }
+
+/// The gazes of the example lie where the figures leave their marks; an edit derives no `Way`
+/// from them (`settle_ways`), so the files stay as they are.
+#[test]
+fn an_edit_derives_no_way_in_the_example() {
+    let mut s = open();
+
+    s.edit_plan(PlanEdit::AddNote {
+        at: Point::new(1.0, 1.0),
+        text: "x".into(),
+    })
+    .unwrap();
+
+    let gazes = s.plan().unwrap().figures.iter().flat_map(|f| &f.gaze);
+    assert!(gazes.into_iter().all(|g| g.target != GazeTarget::Way));
+}
