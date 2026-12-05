@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use klappe_model::{Curve, Rig};
 use klappe_services::{Layer, Lock, PlanEdit, PlanMode, Point, ServiceError, Session, Source};
 
 fn open() -> Session {
@@ -197,4 +198,35 @@ fn the_last_mark_goes_the_way_of_the_camera() {
     assert!(matches!(mark, Err(ServiceError::CameraInUse { .. })));
     assert_eq!(format!("{mark:?}"), format!("{camera:?}"));
     assert_eq!(s.plan().unwrap().camera("a").unwrap().marks.len(), 1);
+}
+
+#[test]
+fn the_way_shape_is_set_on_that_mark() {
+    let mut s = open_at_first();
+
+    s.edit_plan(PlanEdit::SetCurve {
+        source: camera_mark(1),
+        curve: Curve::Straight,
+    })
+    .unwrap();
+
+    assert_eq!(
+        s.plan().unwrap().camera("a").unwrap().marks[1].curve,
+        Curve::Straight
+    );
+}
+
+#[test]
+fn the_rig_is_set_on_that_mark() {
+    let mut s = open_at_first();
+    let first = s.plan().unwrap().camera("a").unwrap().marks[0].rig;
+
+    s.edit_plan(PlanEdit::SetRig {
+        source: camera_mark(1),
+        rig: Rig::Crane,
+    })
+    .unwrap();
+
+    let marks = &s.plan().unwrap().camera("a").unwrap().marks;
+    assert_eq!((marks[0].rig, marks[1].rig), (first, Rig::Crane));
 }
