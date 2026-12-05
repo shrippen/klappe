@@ -23,17 +23,15 @@ pub(super) fn check(edit: &PlanEdit) -> Result<(), ServiceError> {
         | PlanEdit::AddOpening { at, .. }
         | PlanEdit::AddNote { at, .. }
         | PlanEdit::AddImage { at, .. }
-        | PlanEdit::AddImages { at, .. }
-        | PlanEdit::SetGaze {
-            target: GazeTarget::Point { at },
-            ..
-        } => check_point(*at),
+        | PlanEdit::AddImages { at, .. } => check_point(*at),
         PlanEdit::Shift { dx_m, dy_m, .. }
         | PlanEdit::ShiftWay { dx_m, dy_m, .. }
         | PlanEdit::ShiftGroup { dx_m, dy_m, .. }
         | PlanEdit::Duplicate { dx_m, dy_m, .. } => check_point(Point::new(*dx_m, *dy_m)),
-        PlanEdit::Spin { by_deg, .. } | PlanEdit::SpinGroup { by_deg, .. } => check_angle(*by_deg),
-        PlanEdit::Turn { facing_deg, .. } => check_angle(*facing_deg),
+        PlanEdit::Spin { .. }
+        | PlanEdit::SpinGroup { .. }
+        | PlanEdit::Turn { .. }
+        | PlanEdit::SetGaze { .. } => check_aim(edit),
         PlanEdit::AddCamera { at, facing_deg } => {
             check_point(*at)?;
             check_angle(*facing_deg)
@@ -75,7 +73,6 @@ pub(super) fn check(edit: &PlanEdit) -> Result<(), ServiceError> {
         | PlanEdit::Follow { .. }
         | PlanEdit::SetCameraColor { .. }
         | PlanEdit::SetPose { .. }
-        | PlanEdit::SetGaze { .. }
         | PlanEdit::SetArrival { .. }
         | PlanEdit::SetDeparture { .. }
         | PlanEdit::SetCarrier { .. }
@@ -89,6 +86,19 @@ pub(super) fn check(edit: &PlanEdit) -> Result<(), ServiceError> {
         | PlanEdit::SetLight { .. }
         // `add_shape` checks its outline itself.
         | PlanEdit::AddShape { .. } => Ok(()),
+    }
+}
+
+/// Where something turns or looks: an angle, or a gaze's free point.
+fn check_aim(edit: &PlanEdit) -> Result<(), ServiceError> {
+    match edit {
+        PlanEdit::Spin { by_deg, .. } | PlanEdit::SpinGroup { by_deg, .. } => check_angle(*by_deg),
+        PlanEdit::Turn { facing_deg, .. } => check_angle(*facing_deg),
+        PlanEdit::SetGaze {
+            target: GazeTarget::Point { at },
+            ..
+        } => check_point(*at),
+        _ => Ok(()),
     }
 }
 
