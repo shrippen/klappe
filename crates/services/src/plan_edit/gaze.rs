@@ -43,9 +43,17 @@ pub(super) fn set_gaze(
         },
     );
     settle_ways(track);
-    let Some(mark) = track.marks.get(target_mark(&track.marks, at_s)).cloned() else {
+    // The mark it stands at or goes to; after the last one it stays there to the end.
+    let last = track.marks.len().saturating_sub(1);
+    let index = target_mark(&track.marks, at_s).min(last);
+    let Some(mark) = track.marks.get(index) else {
         return Ok(());
     };
+    let window = match index == last {
+        true => mark.at_s..=f64::INFINITY,
+        false => mark.at_s..=mark.at_s + mark.hold_s,
+    };
+    let centre = mark.at;
 
     // The cameras that follow the figure turn with it about its mark (LH-37); the one it looks
     // into stays, or the look would carry it away.
@@ -70,7 +78,11 @@ pub(super) fn set_gaze(
             _ => 0.0,
         }
     };
-    turn_followers(scope.plan, (character, looked_at), (&mark, &turn_at));
+    turn_followers(
+        scope.plan,
+        (character, looked_at),
+        (centre, window, &turn_at),
+    );
 
     Ok(())
 }

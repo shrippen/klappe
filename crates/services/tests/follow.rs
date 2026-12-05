@@ -235,6 +235,32 @@ fn a_later_gaze_leaves_the_camera_mark_before_it() {
     assert_eq!(camera_marks(&s, "b"), before);
 }
 
+/// Elisabeth's last mark (14 s) is never left, so a gaze after her arrival there holds to the
+/// end: a camera mark of A after it turns with her, the ones before stay.
+#[test]
+fn a_gaze_at_the_last_mark_turns_the_later_camera_mark() {
+    let mut s = open();
+    couple(&mut s, "a", "elisabeth");
+    for at in [p(2.0, 2.0), p(2.0, 12.0)] {
+        let camera = "a".into();
+        s.edit_plan(PlanEdit::AddCameraMark { camera, at }).unwrap();
+    }
+    let later_s = s.plan().unwrap().camera("a").unwrap().marks[3].at_s;
+    assert!(later_s > 14.5, "{later_s}");
+    s.set_time(14.5);
+    let before = camera_marks(&s, "a");
+
+    s.edit_plan(PlanEdit::SetGaze {
+        character: "elisabeth".into(),
+        target: GazeTarget::Point { at: p(0.0, 0.0) },
+    })
+    .unwrap();
+
+    let after = camera_marks(&s, "a");
+    assert!(!near(after[3].0, before[3].0), "{:?}", after[3].0);
+    assert_eq!(after[..3], before[..3]);
+}
+
 /// A look into the camera that follows him leaves that camera where it is: it is the target.
 #[test]
 fn a_gaze_into_the_following_camera_leaves_it() {
