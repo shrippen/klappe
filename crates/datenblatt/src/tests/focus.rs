@@ -258,6 +258,12 @@ fn own_fields_cannot_be_distances_yet() {
     let retyped = rep.edit(32, |s, now| s.edit_field(&field, edit, now));
 
     assert!(matches!(added, Err(VfxError::KindNotOffered("distance"))));
+    let offered: Vec<&str> = Kind::ALL
+        .iter()
+        .filter(|k| k.for_own_fields())
+        .map(Kind::name)
+        .collect();
+    assert!(!offered.contains(&"distance"));
     assert!(matches!(retyped, Err(VfxError::KindNotOffered("distance"))));
 }
 

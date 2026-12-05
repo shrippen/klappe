@@ -100,8 +100,9 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// Every kind, in the order a field's kind is offered; number and choice empty. Names
-    /// are read back and catalogue keys checked through this list.
+    /// Every kind, in the order a field's kind is offered (those `for_own_fields` allows);
+    /// number and choice empty. Names are read back and catalogue keys checked through this
+    /// list.
     pub const ALL: [Kind; 9] = [
         Kind::Check,
         Kind::YesNo,
@@ -115,6 +116,12 @@ impl Kind {
         Kind::Time,
         Kind::Distance,
     ];
+
+    /// A field of one's own may have this kind: not a distance, as long as the export has no
+    /// place for its unit (`fokus.einheit` belongs to the focus pair).
+    pub fn for_own_fields(&self) -> bool {
+        *self != Kind::Distance
+    }
 
     pub fn key(&self) -> &'static str {
         match self {

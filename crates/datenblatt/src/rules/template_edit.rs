@@ -373,10 +373,9 @@ fn retype(id: &FieldId, kind: Option<&Kind>) -> Result<(), VfxError> {
     own_kind(kind)
 }
 
-/// A kind a field of one's own may have: a distance only once its export knows where the
-/// unit goes (`fokus.einheit` belongs to the focus pair).
+/// A kind a field of one's own may have (`Kind::for_own_fields`).
 fn own_kind(kind: &Kind) -> Result<(), VfxError> {
-    if *kind == Kind::Distance {
+    if !kind.for_own_fields() {
         return Err(VfxError::KindNotOffered(kind.name()));
     }
 
