@@ -3,7 +3,7 @@
 
 use klappe_model::{
     is_camera_height_m, leg_rig, Arrival, CameraMark, Curve, Departure, FigureTrack, FloorPlan,
-    Mark, ObjectTrack, Point, Pose, Rig,
+    Gaze, Mark, ObjectTrack, Point, Pose, Rig,
 };
 use klappe_stellprobe::{walked_ways, way_length_m, Source};
 
@@ -174,25 +174,82 @@ fn figure_mark_mut<'a>(
 }
 
 /// The arrival and the pause of the mark `source` names, with those of the marks after it in
-/// the same track.
-struct Timing<'a> {
+/// the same track, and the gazes of a figure's track (cameras and objects have none).
+pub(in crate::plan_edit) struct Timing<'a> {
     /// Per mark of the track: `(at_s, hold_s)`.
     marks: Vec<(&'a mut f64, &'a mut f64)>,
+    gaze: Option<&'a mut [Gaze]>,
     index: usize,
 }
 
-impl Timing<'_> {
-    /// Moves the marks from `first` on by `delta_s`.
-    fn shift_from(&mut self, first: usize, delta_s: f64) {
+/// Which gazes go with marks that move later.
+pub(in crate::plan_edit) enum Gazes {
+    /// Those at and after the arrival of the first mark that moves.
+    FromMark,
+    /// Those after the arrival of the mark before the first that moves: its pause goes along.
+    FromPause,
+}
+
+impl<'a> Timing<'a> {
+    pub(in crate::plan_edit) fn new(
+        marks: Vec<(&'a mut f64, &'a mut f64)>,
+        gaze: Option<&'a mut [Gaze]>,
+        index: usize,
+    ) -> Self {
+        Timing { marks, gaze, index }
+    }
+
+    /// The timing of mark `index` of a figure's track.
+    pub(in crate::plan_edit) fn of_figure(track: &'a mut FigureTrack, index: usize) -> Self {
+        let (marks, gaze) = figure_parts(track);
+
+        Timing::new(marks, Some(gaze), index)
+    }
+
+    /// Moves the marks from `first` on by `delta_s`, and the gazes `gazes` names with them.
+    pub(in crate::plan_edit) fn shift_from(&mut self, first: usize, delta_s: f64, gazes: Gazes) {
+        self.shift_gazes(first, delta_s, gazes);
+
         for (at_s, _) in self.marks.iter_mut().skip(first) {
             **at_s += delta_s;
         }
     }
+
+    /// Moves the gazes before the marks move, as their arrivals are still the old ones.
+    fn shift_gazes(&mut self, first: usize, delta_s: f64, gazes: Gazes) {
+        let Some(gaze) = self.gaze.as_deref_mut() else {
+            return;
+        };
+
+        match gazes {
+            Gazes::FromMark => {
+                if let Some((at_s, _)) = self.marks.get(first) {
+                    shift_from(gaze, **at_s, delta_s);
+                }
+            }
+            Gazes::FromPause => {
+                let before = first.checked_sub(1).and_then(|i| self.marks.get(i));
+                if let Some((at_s, _)) = before {
+                    shift_after(gaze, **at_s, delta_s);
+                }
+            }
+        }
+    }
+}
+
+/// Per mark `(at_s, hold_s)`, and the gazes of a figure's track.
+fn figure_parts(track: &mut FigureTrack) -> (Vec<(&mut f64, &mut f64)>, &mut [Gaze]) {
+    let marks = track.marks.iter_mut();
+
+    (
+        marks.map(|m| (&mut m.at_s, &mut m.hold_s)).collect(),
+        &mut track.gaze,
+    )
 }
 
 fn timing<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Timing<'a>, ServiceError> {
     let time_s = scope.time_s;
-    let (index, marks) = match source {
+    let (index, marks, gaze) = match source {
         Source::Mark { character, index } => {
             let track = scope
                 .plan
@@ -200,14 +257,9 @@ fn timing<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Timing<'a>, S
                 .iter_mut()
                 .find(|f| f.character == *character)
                 .ok_or(ServiceError::Gone)?;
-            let marks = track.marks.iter_mut();
+            let (marks, gaze) = figure_parts(track);
 
-            (
-                Some(*index),
-                marks
-                    .map(|m| (&mut m.at_s, &mut m.hold_s))
-                    .collect::<Vec<_>>(),
-            )
+            (Some(*index), marks, Some(gaze))
         }
         Source::Figure(character) => {
             let track = scope
@@ -217,9 +269,9 @@ fn timing<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Timing<'a>, S
                 .find(|f| f.character == *character)
                 .ok_or(ServiceError::Gone)?;
             let index = current_index(track.marks.iter().map(|m| m.at_s), time_s);
-            let marks = track.marks.iter_mut();
+            let (marks, gaze) = figure_parts(track);
 
-            (index, marks.map(|m| (&mut m.at_s, &mut m.hold_s)).collect())
+            (index, marks, Some(gaze))
         }
         Source::ObjectMark { object, index } => {
             let track = object_track_mut(scope, object)?;
@@ -228,6 +280,7 @@ fn timing<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Timing<'a>, S
             (
                 Some(*index),
                 marks.map(|m| (&mut m.at_s, &mut m.hold_s)).collect(),
+                None,
             )
         }
         Source::Object(object) => {
@@ -235,7 +288,11 @@ fn timing<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Timing<'a>, S
             let index = current_index(track.marks.iter().map(|m| m.at_s), time_s);
             let marks = track.marks.iter_mut();
 
-            (index, marks.map(|m| (&mut m.at_s, &mut m.hold_s)).collect())
+            (
+                index,
+                marks.map(|m| (&mut m.at_s, &mut m.hold_s)).collect(),
+                None,
+            )
         }
         Source::Camera(_) | Source::CameraMark { .. } => {
             let (id, held) = camera_of(source).ok_or(ServiceError::Gone)?;
@@ -248,7 +305,11 @@ fn timing<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Timing<'a>, S
             let index = held.or_else(|| current_index(camera.marks.iter().map(|m| m.at_s), time_s));
             let marks = camera.marks.iter_mut();
 
-            (index, marks.map(|m| (&mut m.at_s, &mut m.hold_s)).collect())
+            (
+                index,
+                marks.map(|m| (&mut m.at_s, &mut m.hold_s)).collect(),
+                None,
+            )
         }
         _ => return Err(bad_mark(Field::Source, "")),
     };
@@ -256,7 +317,7 @@ fn timing<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Timing<'a>, S
         .filter(|i| *i < marks.len())
         .ok_or(ServiceError::Gone)?;
 
-    Ok(Timing { marks, index })
+    Ok(Timing::new(marks, gaze, index))
 }
 
 fn object_track_mut<'a>(
@@ -271,36 +332,13 @@ fn object_track_mut<'a>(
         .ok_or(ServiceError::Gone)
 }
 
-/// A figure's gazes after the mark `source` names move with its later marks when its pause
-/// becomes `hold_s`.
-fn gazes_follow_hold(scope: &mut Scope<'_>, source: &Source, hold_s: f64) {
-    let Some((character, index)) = figure_mark(scope, source) else {
-        return;
-    };
-    let track = scope
-        .plan
-        .figures
-        .iter_mut()
-        .find(|f| f.character == character);
-    let Some(track) = track else {
-        return;
-    };
-    let Some((at_s, was_s)) = track.marks.get(index).map(|m| (m.at_s, m.hold_s)) else {
-        return;
-    };
-
-    shift_after(&mut track.gaze, at_s, hold_s - was_s);
-}
-
 fn set_hold(scope: &mut Scope<'_>, source: &Source, hold_s: f64) -> Result<(), ServiceError> {
-    gazes_follow_hold(scope, source, hold_s);
-
     let mut timing = timing(scope, source)?;
     let index = timing.index;
     let delta_s = hold_s - *timing.marks[index].1;
 
     *timing.marks[index].1 = hold_s;
-    timing.shift_from(index + 1, delta_s);
+    timing.shift_from(index + 1, delta_s, Gazes::FromPause);
 
     Ok(())
 }
@@ -454,16 +492,7 @@ fn set_pace(scope: &mut Scope<'_>, source: &Source, pace: Pace) -> Result<(), Se
     let arrives_s = mark.at_s;
     let delta_s = arrival_s(prev.at_s, prev.hold_s, way_s) - arrives_s;
 
-    let track = scope
-        .plan
-        .figures
-        .iter_mut()
-        .find(|f| f.character == character);
-    if let Some(track) = track {
-        shift_from(&mut track.gaze, arrives_s, delta_s);
-    }
-
-    timing(scope, source)?.shift_from(index, delta_s);
+    timing(scope, source)?.shift_from(index, delta_s, Gazes::FromMark);
 
     Ok(())
 }

@@ -1,7 +1,7 @@
 //! Ways of marks: a mark before the first one, a whole way moved at once, a way's shape.
 //! A way is the path to mark `index` of a figure or camera; the first mark has none.
 
-use klappe_model::{leg_rig, CameraMark, Curve, LinkTarget, Mark, Point};
+use klappe_model::{leg_rig, CameraMark, Curve, Gaze, LinkTarget, Mark, Point};
 use klappe_stellprobe::Source;
 
 use super::{
@@ -10,8 +10,7 @@ use super::{
 };
 use crate::error::ServiceError;
 use crate::field::Field;
-use crate::plan_edit::gaze::shift_from;
-use crate::plan_edit::marks::walk_s;
+use crate::plan_edit::marks::{walk_s, Gazes, Timing};
 use crate::plan_edit::PlanEdit;
 
 /// Marks of both kinds, as a way sees them.
@@ -20,6 +19,7 @@ trait Waypoint {
     fn place(&mut self) -> &mut Point;
     fn via(&mut self) -> &mut Vec<Point>;
     fn curve(&mut self) -> &mut Curve;
+    fn timing(&mut self) -> (&mut f64, &mut f64);
 }
 
 macro_rules! waypoint {
@@ -36,6 +36,9 @@ macro_rules! waypoint {
             }
             fn curve(&mut self) -> &mut Curve {
                 &mut self.curve
+            }
+            fn timing(&mut self) -> (&mut f64, &mut f64) {
+                (&mut self.at_s, &mut self.hold_s)
             }
         }
     };
@@ -207,9 +210,8 @@ fn add_before(scope: &mut Scope<'_>, source: &Source, at: Point) -> Result<(), S
                 curve: Curve::Smooth,
                 ..first.clone()
             };
-            let walk_s = insert_first(&mut track.marks, new);
-            // The old marks moved later, and their gazes go with them.
-            shift_from(&mut track.gaze, track.marks[0].at_s, walk_s);
+            // The old marks move later, and their gazes go with them.
+            insert_first(&mut track.marks, Some(&mut track.gaze), new);
 
             // The old marks move on by one, and so do the links that name them.
             for link in &mut scope.plan.links {
@@ -237,25 +239,22 @@ fn add_before(scope: &mut Scope<'_>, source: &Source, at: Point) -> Result<(), S
                 rig: Default::default(),
                 ..first.clone()
             };
-            insert_first(marks, new);
+            insert_first(marks, None, new);
         }
     }
 
     Ok(())
 }
 
-fn insert_first<M: Waypoint + Clone>(marks: &mut Vec<M>, mut new: M) -> f64 {
+fn insert_first<M: Waypoint + Clone>(marks: &mut Vec<M>, gaze: Option<&mut [Gaze]>, mut new: M) {
     let way_s = walk_s(*marks[0].place(), *new.place());
     *new.at_s() = *marks[0].at_s();
 
     // What was ignored on the first mark counts now, and must not surprise.
     marks[0].via().clear();
     *marks[0].curve() = Curve::Smooth;
-    for mark in marks.iter_mut() {
-        *mark.at_s() += way_s;
-    }
+    let timing = marks.iter_mut().map(|m| m.timing()).collect();
+    Timing::new(timing, gaze, 0).shift_from(0, way_s, Gazes::FromMark);
 
     marks.insert(0, new);
-
-    way_s
 }
