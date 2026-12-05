@@ -183,8 +183,6 @@ pub enum ServiceError {
     },
 }
 
-/// A failed write of the store as the user knows it: "cannot write <path>". Other store
-/// errors stay what they are.
 /// The folder that is gone has its own error, which the surface words alone.
 impl From<StoreError> for ServiceError {
     fn from(error: StoreError) -> Self {
@@ -195,6 +193,8 @@ impl From<StoreError> for ServiceError {
     }
 }
 
+/// A failed write of the store as the user knows it: "cannot write <path>". Other store
+/// errors stay what they are.
 pub(crate) fn write_failed(error: StoreError) -> ServiceError {
     match error {
         StoreError::Io { path, source } => ServiceError::Write { path, source },
