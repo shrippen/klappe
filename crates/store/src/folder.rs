@@ -125,7 +125,11 @@ pub fn move_folder(from: &Path, to: &Path) -> Result<(), StoreError> {
         return Err(e);
     }
     if let Err(e) = move_to_trash(from) {
-        let _ = fs::remove_dir_all(to);
+        // The copy goes only while the original is still whole where it was; a trash that
+        // failed halfway may have taken part of it.
+        if from.is_dir() {
+            let _ = fs::remove_dir_all(to);
+        }
 
         return Err(e);
     }
