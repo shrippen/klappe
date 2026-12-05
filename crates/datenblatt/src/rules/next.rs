@@ -6,6 +6,7 @@ use crate::error::VfxError;
 use crate::mark::{Mark, Now, Reg};
 use crate::model::{SetupAnswers, Sheet, ShotRef, Slate, Take};
 use crate::rules::EntityKind;
+use crate::stamp::Stamp;
 use crate::template::{FieldId, Level, Values};
 use crate::value::Value;
 
@@ -93,8 +94,42 @@ impl Sheet {
         Ok(())
     }
 
+    /// The splat a new take starts with (LF-17): the last of the day shot before `at`.
+    fn splat_before(&self, day_id: Uuid, at: Stamp) -> Option<Uuid> {
+        self.splats_of(day_id)
+            .filter_map(|s| s.time.v.map(|t| (t.timestamp(), s.id)))
+            .filter(|(t, _)| *t <= at.timestamp())
+            .max_by_key(|(t, id)| (*t, *id))
+            .map(|(_, id)| id)
+    }
+
+    /// Sets the splat of a take (LF-17); `None` is "no scan". Only a living splat of the
+    /// take's day.
+    pub fn set_take_splat(
+        &mut self,
+        take_id: Uuid,
+        splat: Option<Uuid>,
+        now: Now,
+    ) -> Result<(), VfxError> {
+        let day_id = self.take(take_id)?.day_id;
+        if let Some(id) = splat {
+            let found = self.splats_of(day_id).any(|s| s.id == id);
+            if !found {
+                return Err(VfxError::NotFound { kind: "splat", id });
+            }
+        }
+
+        let take = self.take_mut(take_id)?;
+        if take.splat.v != splat {
+            take.splat = Reg::new(splat, now.mark);
+        }
+
+        Ok(())
+    }
+
     fn push_take(&mut self, day_id: Uuid, slate: Slate, values: Values, now: Now) -> Uuid {
         self.ensure_setup(day_id, &slate.picture, &slate.setup, now);
+        let splat = self.splat_before(day_id, now.stamp);
         let take = Take {
             id: Uuid::new_v4(),
             born: now.mark,
@@ -103,6 +138,7 @@ impl Sheet {
             time: Reg::new(now.stamp, now.mark),
             values,
             deleted: Reg::zero(None),
+            splat: Reg::new(splat, now.mark),
         };
         let id = take.id;
         self.takes.push(take);
