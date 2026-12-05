@@ -54,3 +54,9 @@ pub enum VfxError {
     #[error("the ZIP would pass the format's limits")]
     ZipTooBig,
 }
+
+impl From<klappe_zip::ZipTooBig> for VfxError {
+    fn from(_: klappe_zip::ZipTooBig) -> Self {
+        Self::ZipTooBig
+    }
+}

@@ -11,6 +11,7 @@ publish.workspace = true
 klappe-imagehead.workspace = true
 klappe-model.workspace = true
 klappe-stellprobe.workspace = true
+klappe-zip.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 

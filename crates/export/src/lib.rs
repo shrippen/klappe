@@ -43,7 +43,6 @@ mod table;
 mod vfx_sheet;
 mod video;
 mod xlsx;
-mod zip;
 
 use klappe_model::FloorPlan;
 
@@ -168,18 +167,18 @@ pub fn script_sheet_pages(sheet: &ScriptSheet) -> Vec<SheetPage> {
 /// `files` (name with `/`, bytes) as one ZIP archive, stored uncompressed: a folder handed on
 /// whole, e.g. a project archived beside its folder. Refuses 4 GiB or more and more than 65535 files (`ZipTooBig`).
 pub fn zip_files(files: &[(&str, &[u8])]) -> Result<Vec<u8>, ExportError> {
-    let mut zip = zip::Zip::default();
+    let mut zip = klappe_zip::Zip::default();
     for (name, bytes) in files {
         zip.add(name, bytes)?;
     }
 
-    zip.finish()
+    Ok(zip.finish()?)
 }
 
 /// Whether `entries` files of `bytes` in all fit a ZIP archive (`zip_files`), so a caller can
 /// ask before it reads them.
 pub fn zip_fits(entries: usize, bytes: u64) -> Result<(), ExportError> {
-    zip::fits(entries, bytes)
+    Ok(klappe_zip::fits(entries, bytes)?)
 }
 
 /// A view of the set as PNG (LH-86), as wide as the picture: print colours, names written in.

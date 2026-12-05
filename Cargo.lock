@@ -966,6 +966,7 @@ name = "klappe-datenblatt"
 version = "0.0.1"
 dependencies = [
  "jiff",
+ "klappe-zip",
  "serde",
  "serde_json",
  "serde_norway",
@@ -992,6 +993,7 @@ dependencies = [
  "klappe-imagehead",
  "klappe-model",
  "klappe-stellprobe",
+ "klappe-zip",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -1072,6 +1074,10 @@ dependencies = [
  "serde_json",
  "unicode-width 0.2.3",
 ]
+
+[[package]]
+name = "klappe-zip"
+version = "0.0.1"
 
 [[package]]
 name = "lab"

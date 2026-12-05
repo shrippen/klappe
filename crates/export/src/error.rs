@@ -21,3 +21,9 @@ pub enum ExportError {
     #[error("video: {0}")]
     Video(String),
 }
+
+impl From<klappe_zip::ZipTooBig> for ExportError {
+    fn from(_: klappe_zip::ZipTooBig) -> Self {
+        Self::ZipTooBig
+    }
+}

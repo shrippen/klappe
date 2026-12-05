@@ -1,8 +1,8 @@
 //! The shot list (and lamp list) as OpenDocument spreadsheet: a ZIP of `mimetype`, a manifest and `content.xml`.
 
 use crate::sheet::{escape, grid, Cell, Sheet};
-use crate::zip::Zip;
 use crate::ExportError;
+use klappe_zip::Zip;
 
 const MIMETYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
 const MANIFEST: &str = concat!(
@@ -29,7 +29,7 @@ pub(crate) fn write(sheets: &[Sheet]) -> Result<Vec<u8>, ExportError> {
     zip.add("META-INF/manifest.xml", MANIFEST.as_bytes())?;
     zip.add("content.xml", content(sheets).as_bytes())?;
 
-    zip.finish()
+    Ok(zip.finish()?)
 }
 
 fn content(sheets: &[Sheet]) -> String {
