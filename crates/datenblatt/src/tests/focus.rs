@@ -154,15 +154,19 @@ fn settle_moves_unreadable_focus_to_the_note_once() {
             .enabled
     );
 
-    let moved = rep.edit(40, |s, now| s.settle_focus(now)).unwrap();
-    let again = rep.edit(41, |s, now| s.settle_focus(now)).unwrap();
+    let moved = rep
+        .edit(40, |s, now| s.settle_focus(now, "Focus: "))
+        .unwrap();
+    let again = rep
+        .edit(41, |s, now| s.settle_focus(now, "Focus: "))
+        .unwrap();
 
     assert!(moved);
     assert!(!again, "nothing left to move");
     assert_eq!(value(&rep.sheet, take, START), None);
     assert_eq!(
         value(&rep.sheet, take, NOTE),
-        Some(Value::Text("Gegenlicht\nFokus: Wand".into()))
+        Some(Value::Text("Gegenlicht\nFocus: Wand".into()))
     );
     assert!(
         rep.sheet
@@ -182,12 +186,13 @@ fn settle_reaches_deleted_takes_too() {
         .unwrap();
     rep.sheet = rep.sheet.clone().read_up().unwrap();
 
-    rep.edit(40, |s, now| s.settle_focus(now)).unwrap();
+    rep.edit(40, |s, now| s.settle_focus(now, "Focus: "))
+        .unwrap();
 
     assert_eq!(value(&rep.sheet, take, END), None);
     assert_eq!(
         value(&rep.sheet, take, NOTE),
-        Some(Value::Text("Fokus: Wand".into()))
+        Some(Value::Text("Focus: Wand".into()))
     );
 }
 

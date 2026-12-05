@@ -4,7 +4,8 @@
 //! read_up  (on every read)          per register, marks kept: "2,4 m" -> 2.4 m, "∞" -> ∞;
 //!                                    text that is no distance stays as it is
 //! settle_focus (by the app, an edit) text left in a focus field -> the take's note
-//!                                    ("Fokus: Wand"), the focus cleared, the note switched on
+//!                                    ("Fokus: Wand", the words from the app's catalogue),
+//!                                    the focus cleared, the note switched on
 //! ```
 //! The read-up is a function of each register alone, so devices reading up the same data
 //! agree and a merge before or after it gives the same. Moving text to the note joins two
@@ -22,8 +23,6 @@ use crate::value::Value;
 const FOCUS_FIELDS: [&str; 2] = ["focus_start", "focus_end"];
 /// The take's note, where unreadable focus text goes.
 const NOTE_FIELD: &str = "note";
-/// What the note says before a moved focus text.
-const NOTE_PREFIX: &str = "Fokus: ";
 
 impl Sheet {
     /// The sheet as this version keeps it, read from any schema it reads: older data is read
@@ -63,9 +62,10 @@ impl Sheet {
     }
 
     /// Moves focus text that is no distance to the take's note (LF-18), as an edit: the note
-    /// gets `Fokus: <text>`, the focus is cleared, the note field is switched on if it was
+    /// gets `<prefix><text>` (`Fokus: Wand`; the prefix comes from the app's catalogue, this
+    /// crate holds no text), the focus is cleared, the note field is switched on if it was
     /// off. Whether anything changed.
-    pub fn settle_focus(&mut self, now: Now) -> Result<bool, VfxError> {
+    pub fn settle_focus(&mut self, now: Now, prefix: &str) -> Result<bool, VfxError> {
         let note = FieldId::new(NOTE_FIELD);
         let distances: Vec<FieldId> = FOCUS_FIELDS
             .map(FieldId::new)
@@ -87,7 +87,7 @@ impl Sheet {
                     Some(Value::Text(old)) if !old.trim().is_empty() => format!("{old}\n"),
                     _ => String::new(),
                 };
-                let joined = format!("{old}{NOTE_PREFIX}{}", text.trim());
+                let joined = format!("{old}{prefix}{}", text.trim());
                 take.values
                     .set(note.clone(), Some(Value::Text(joined)), now.mark);
                 take.values.set(id, None, now.mark);
