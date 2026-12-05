@@ -325,6 +325,9 @@ Item {
                 width: work.scriptApplied
                 height: Math.max(0, body.height - body.colTop)
 
+                WheelStop {
+                    anchors.fill: parent
+                }
                 Loader {
                     objectName: "scriptSlot"
                     anchors.fill: parent
@@ -376,6 +379,9 @@ Item {
                 width: work.shotApplied
                 height: Math.max(0, body.height - y)
 
+                WheelStop {
+                    anchors.fill: parent
+                }
                 Loader {
                     objectName: "shotSlot"
                     anchors.fill: parent

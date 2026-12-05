@@ -98,6 +98,7 @@ const PAGES: &[&str] = &[
     "qml/SpeechVoice.qml",
     "qml/ArmCommands.qml",
     "qml/Timeline.qml",
+    "qml/WheelStop.qml",
     "qml/Workspace.qml",
     "qml/TileDialog.qml",
     "qml/FormDialog.qml",

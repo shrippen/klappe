@@ -265,7 +265,7 @@ FocusScope {
             focus: true
             model: table.items
             currentIndex: table.rowOf(table.selectedId)
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+            QQC2.ScrollBar.vertical: rowsBar
 
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
@@ -510,6 +510,18 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // The rows' bar sits at the table's right edge, not the list's: the list is as wide as all
+    // columns and scrolls sideways under it.
+    QQC2.ScrollBar {
+        id: rowsBar
+        objectName: "shotRowsBar"
+        orientation: Qt.Vertical
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.topMargin: head.height
+        anchors.bottom: parent.bottom
     }
 
     Component {
