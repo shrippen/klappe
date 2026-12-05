@@ -219,4 +219,5 @@ fn update_splat(stored: &mut Splat, item: &Splat) {
 
 fn update_setup(stored: &mut SetupAnswers, item: &SetupAnswers) {
     stored.values = stored.values.join(&item.values);
+    stored.shot = stored.shot.join(&item.shot);
 }

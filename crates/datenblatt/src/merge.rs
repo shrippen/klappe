@@ -60,6 +60,7 @@ impl Join for SetupAnswers {
     fn join_with(&self, other: &Self) -> Self {
         SetupAnswers {
             values: self.values.join(&other.values),
+            shot: self.shot.join(&other.shot),
             ..self.clone()
         }
     }

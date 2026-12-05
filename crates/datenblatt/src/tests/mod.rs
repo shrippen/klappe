@@ -24,6 +24,7 @@ mod projects;
 mod replicas;
 use replicas::{undelete, undelete_field};
 mod rules;
+mod shot;
 mod trash;
 
 const STAMP_A: &str = "2026-12-03T21:30:00+01:00";

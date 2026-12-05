@@ -30,7 +30,7 @@ pub use mark::{DeviceId, Mark, Now, Reg};
 pub use merge::{merge, merge_projects};
 pub use model::{
     Belongs, Day, Deleted, Entity, Filter, FilterSpec, Lens, LensSpec, Optics, Settings,
-    SetupAnswers, Sheet, Slate, Splat, Take, EXPORT_SCHEMA, SCHEMA,
+    SetupAnswers, Sheet, ShotRef, Slate, Splat, Take, EXPORT_SCHEMA, MIN_SCHEMA, SCHEMA,
 };
 pub use projects::{clean_name, find_project, replace_projects, same_name, Added};
 pub use rules::{
