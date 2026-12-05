@@ -56,9 +56,9 @@ fn sides(items: &[klappe_stellprobe::Item]) -> Vec<usize> {
 fn a_form_side_grip_needs_a_side_longer_than_three_grips() {
     let items = handles(
         &Project::new("Test"),
-        &form(),
-        &FloorPlan::new("a", "Plan A"),
+        (&form(), &FloorPlan::new("a", "Plan A")),
         &Source::Object("o".into()),
+        0.0,
     );
 
     // Side 2 (0.4 m, from (4, 2) to (3.6, 2)) is too short.
@@ -81,9 +81,9 @@ fn a_drawing_edge_grip_needs_an_edge_longer_than_three_grips() {
     }];
     let items = handles(
         &Project::new("Test"),
-        &SetPlan::default(),
-        &plan,
+        (&SetPlan::default(), &plan),
         &Source::Drawing("area".into()),
+        0.0,
     );
 
     // Edge 1 is 0.4 m long; edge 0 is 4 m, edge 2 is about 4 m.

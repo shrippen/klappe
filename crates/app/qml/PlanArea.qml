@@ -307,6 +307,13 @@ Item {
                 if (active) {
                     area.controller.extendSelection = (point.modifiers & Qt.ShiftModifier) !== 0
                     area.controller.lassoSelection = (point.modifiers & Qt.ControlModifier) !== 0
+                    area.controller.freeAim = (point.modifiers & Qt.AltModifier) !== 0
+                }
+            }
+            // Alt counts while the gaze cross is dragged: the drop decides the gaze (D-64).
+            onPointChanged: {
+                if (active) {
+                    area.controller.freeAim = (point.modifiers & Qt.AltModifier) !== 0
                 }
             }
         }

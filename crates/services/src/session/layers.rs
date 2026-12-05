@@ -184,6 +184,7 @@ pub(super) fn layer_of(role: Role, source: Option<&Source>) -> Layer {
         | Role::GroupDot
         | Role::FigurePath(_)
         | Role::FigureHandle(_)
+        | Role::GazeLine
         | Role::Mark(..) => Layer::Figures,
     }
 }

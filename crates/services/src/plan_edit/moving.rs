@@ -11,7 +11,6 @@ use klappe_stellprobe::{
 
 use self::forms::{drag_form_point, insert_form_point};
 use super::drawings::{drag_handle, edge_place, insert_point};
-use super::gaze::{mark_facing, turn_mark};
 use super::openings::{drag_edge, edge_m, slide};
 use super::props::placed;
 use super::target::{target, Target};
@@ -429,12 +428,6 @@ pub(super) fn spin(
     source: &Source,
     by_deg: f64,
 ) -> Result<(), ServiceError> {
-    if let Some((character, index)) = figure_mark(scope, source) {
-        let now_deg = mark_facing(scope, &character, index).ok_or(ServiceError::Gone)?;
-
-        return turn_mark(scope, &character, index, now_deg + by_deg);
-    }
-
     let now_deg = match target(scope, source)? {
         Target::Place {
             facing_deg: Some(facing_deg),
@@ -455,10 +448,6 @@ pub(super) fn turn(
     facing_deg: f64,
 ) -> Result<(), ServiceError> {
     let facing_deg = normalize_deg(facing_deg);
-    if let Some((character, index)) = figure_mark(scope, source) {
-        return turn_mark(scope, &character, index, facing_deg);
-    }
-
     match target(scope, source)? {
         Target::Place {
             facing_deg: Some(f),
@@ -480,8 +469,8 @@ pub(super) fn turn(
     Ok(())
 }
 
-/// Runs `change`; if it moved or turned a mark of a figure that cameras follow (LH-37), those
-/// cameras take it along (`carry_followers`). In the same edit, hence one undo step.
+/// Runs `change`; if it moved a mark of a figure that cameras follow (LH-37), those cameras take
+/// it along (`carry_followers`). In the same edit, hence one undo step.
 pub(super) fn carry_cameras(
     scope: &mut Scope<'_>,
     source: &Source,
@@ -492,36 +481,22 @@ pub(super) fn carry_cameras(
     };
     let mark_of = |plan: &FloorPlan| plan.figure(&character)?.marks.get(index).cloned();
     let before = mark_of(scope.plan);
-    let gaze_of = |plan: &FloorPlan| plan.figure(&character).map(|t| t.gaze.clone());
-    let (facing_deg, gaze) = (mark_facing(scope, &character, index), gaze_of(scope.plan));
 
     change(scope)?;
 
     let (Some(before), Some(after)) = (before, mark_of(scope.plan)) else {
         return Ok(());
     };
-    // Only a turn of the gaze turns the cameras; a move of the mark turns the way it faces
-    // without a gaze, which a camera does not follow.
-    let turn_deg = match (facing_deg, mark_facing(scope, &character, index)) {
-        (Some(was), Some(now)) if gaze != gaze_of(scope.plan) => normalize_deg(now - was),
-        _ => 0.0,
-    };
-    carry_followers(scope.plan, &character, &[(before, after)], turn_deg);
+    carry_followers(scope.plan, &character, &[(before, after)]);
 
     Ok(())
 }
 
-/// Moves and turns the marks of the cameras that follow `character` as `moved` moved its marks
-/// (each as it was, then as it is) and as the figure turned by `turn_deg` (its facing, which its
-/// gaze gives): a camera mark within a mark's time window (arrival to the end of the pause)
-/// takes that mark's move and the turn about it, so distance and angle to the figure stay. A
-/// camera mark in two windows goes with the first.
-pub(super) fn carry_followers(
-    plan: &mut FloorPlan,
-    character: &str,
-    moved: &[(Mark, Mark)],
-    turn_deg: f64,
-) {
+/// Moves the marks of the cameras that follow `character` as `moved` moved its marks (each as
+/// it was, then as it is): a camera mark within a mark's time window (arrival to the end of the
+/// pause) takes that mark's move, so distance and angle to the figure stay. A camera mark in two
+/// windows goes with the first.
+pub(super) fn carry_followers(plan: &mut FloorPlan, character: &str, moved: &[(Mark, Mark)]) {
     let followers = plan
         .cameras
         .iter_mut()
@@ -538,8 +513,7 @@ pub(super) fn carry_followers(
             // Moved like a mark moved by hand, so the ways to and from it keep their shape
             // (LH-21), also to a mark outside the window.
             let old = camera_mark.at;
-            camera_mark.at = carry(old, delta_m, after.at, turn_deg);
-            camera_mark.facing_deg = normalize_deg(camera_mark.facing_deg + turn_deg);
+            camera_mark.at = Point::new(old.x_m + delta_m.0, old.y_m + delta_m.1);
             keep_bends(&mut camera.marks, i, old, camera_parts);
         }
     }
@@ -619,12 +593,4 @@ pub(super) fn place_edit(
         }
         _ => Ok(()),
     }
-}
-
-/// `point` shifted by `delta_m`, then turned by `deg` about `centre`: where a following
-/// camera's point goes when its figure moves and turns.
-fn carry(point: Point, delta_m: (f64, f64), centre: Point, deg: f64) -> Point {
-    let moved = Point::new(point.x_m + delta_m.0, point.y_m + delta_m.1);
-
-    moved.turned(centre, deg)
 }

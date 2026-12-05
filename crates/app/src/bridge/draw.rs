@@ -18,7 +18,7 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::error_text;
-use klappe_services::{Grid, PlanEdit, Point, Session, Snapping, Source};
+use klappe_services::{Aim, Grid, PlanEdit, Point, Session, Snapping, Source};
 
 /// How many bends the way of the grip `grip` has.
 fn bends(s: &Session, grip: &Source) -> usize {
@@ -53,15 +53,24 @@ enum Hold {
 
 /// The edit of a drag from `from` to `to` that grabbed `grabbed` (`None`: empty ground) with
 /// `selected` picked: Select moves the whole selection if the grab is one of several, or with
-/// Ctrl on a grip of a way the whole way (LH-107); the other tools draw, Height lifts.
+/// Ctrl on a grip of a way the whole way (LH-107), a gaze cross the gaze at the playhead
+/// (D-64, `aim` says whether it takes the element under the pointer); the other tools draw,
+/// Height lifts.
 fn grabbed_edit(
     s: &Session,
     tool: &Tool,
     (grabbed, selected): (Option<&Source>, &selection::Selection),
-    ctrl: Hold,
+    (ctrl, aim): (Hold, Aim),
     (from, to): (Point, Point),
     style: DrawStyle,
 ) -> Option<PlanEdit> {
+    if let (Tool::Select, Some(Source::Gaze(character))) = (tool, grabbed) {
+        return Some(PlanEdit::SetGaze {
+            character: character.clone(),
+            target: s.gaze_target(character, to, aim),
+        });
+    }
+
     let group = grabbed
         .filter(|_| *tool == Tool::Select)
         .and_then(|g| selection::group_drag_edit(selected, g, from, to));
@@ -209,6 +218,10 @@ impl qobject::Controller {
             true => Hold::Ctrl,
             false => Hold::Nothing,
         };
+        let aim = match self.rust().free_aim {
+            true => Aim::Free,
+            false => Aim::Element,
+        };
         let grip = std::mem::take(&mut self.as_mut().rust_mut().get_mut().tools.grip);
         let Some(s) = self.as_mut().session() else {
             return false;
@@ -226,7 +239,7 @@ impl qobject::Controller {
             s,
             &tool,
             (grabbed.as_ref(), &selected),
-            ctrl,
+            (ctrl, aim),
             (from, to),
             style,
         );
@@ -679,6 +692,42 @@ mod tests {
             index: 1,
             bend,
         }
+    }
+
+    /// A drag of Elisabeth's gaze cross onto the Burgvogt (17, 9.5 at 0 s) makes her look at
+    /// him; with Alt at the point (D-64).
+    #[test]
+    fn a_dragged_cross_sets_the_gaze() {
+        let s = crate::bridge::tests::example();
+        let cross = Source::Gaze("elisabeth".into());
+        let on_him = Point::new(17.0, 9.5);
+        let drag = |aim| {
+            grabbed_edit(
+                &s,
+                &Tool::Select,
+                (Some(&cross), &Selection::of(Some(cross.clone()))),
+                (Hold::Nothing, aim),
+                (Point::new(5.0, 6.5), on_him),
+                DrawStyle::default(),
+            )
+        };
+        let gaze = |target| {
+            Some(PlanEdit::SetGaze {
+                character: "elisabeth".into(),
+                target,
+            })
+        };
+
+        assert_eq!(
+            drag(Aim::Element),
+            gaze(klappe_services::GazeTarget::Figure {
+                id: "burgvogt".into()
+            })
+        );
+        assert_eq!(
+            drag(Aim::Free),
+            gaze(klappe_services::GazeTarget::Point { at: on_him })
+        );
     }
 
     /// The selection after a pull of `grip` by (0, `dy_m`), as `commit_pulled` makes it.

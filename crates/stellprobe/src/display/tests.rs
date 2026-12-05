@@ -11,6 +11,7 @@ use klappe_model::{
 mod camera_aids;
 mod detail;
 mod drawings;
+mod gaze_cross;
 mod labels;
 mod lengths;
 mod props;
@@ -64,8 +65,14 @@ fn mark(at_s: f64, x: f64, y: f64) -> Mark {
 }
 
 /// The grips of `selected` on a plan whose set has no notes.
+/// The grips of `selected`, without the gaze cross (its own tests: `gaze_cross`).
 fn grips_of(plan: &FloorPlan, selected: &Source) -> Vec<Item> {
-    handles(&project(), &SetPlan::default(), plan, selected)
+    let items = handles(&project(), (&SetPlan::default(), plan), selected, 0.0);
+
+    items
+        .into_iter()
+        .filter(|i| i.role != Role::GazeLine && !matches!(i.source, Some(Source::Gaze(_))))
+        .collect()
 }
 
 fn plan() -> FloorPlan {

@@ -1,12 +1,51 @@
-use klappe_model::{Curve, DrawingShape, Point, Project};
-use klappe_stellprobe::{lens_at, Detail, DisplayList, Item, Source};
+use klappe_model::{Curve, DrawingShape, GazeTarget, Point, Project};
+use klappe_stellprobe::{lens_at, Detail, DisplayList, Item, Role, Source};
 
 use super::layers::layer_of;
 use super::{Lock, Session};
 use crate::error::ServiceError;
 use crate::plan_edit::{self, Grid, MarkInfo, PlanEdit, Snapping};
 
+/// What a dropped gaze cross looks at (D-64).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Aim {
+    /// The figure, camera or set object under the point, which the gaze then follows; else
+    /// the point.
+    Element,
+    /// The point itself, also over an element (Alt held).
+    Free,
+}
+
 impl Session {
+    /// What the figure of `character` looks at when its gaze cross is dropped at `at` (D-64):
+    /// with `Aim::Element` the body of another figure, a camera or a set object shown there,
+    /// locked or not; else the point.
+    pub fn gaze_target(&self, character: &str, at: Point, aim: Aim) -> GazeTarget {
+        let free = GazeTarget::Point { at };
+        if aim == Aim::Free {
+            return free;
+        }
+
+        let bodies: Vec<Item> = self
+            .display_list()
+            .items
+            .into_iter()
+            .filter(|i| {
+                matches!(
+                    i.role,
+                    Role::Figure(_) | Role::GroupDot | Role::Camera(_) | Role::Object
+                )
+            })
+            .collect();
+
+        match plan_edit::pick(&bodies, at, |_| false) {
+            Some(Source::Figure(id)) if id != character => GazeTarget::Figure { id },
+            Some(Source::Camera(id)) => GazeTarget::Camera { id },
+            Some(Source::Object(id)) => GazeTarget::Object { id },
+            _ => free,
+        }
+    }
+
     /// The plan at the playhead, without hidden layers and tracks.
     pub fn display_list(&self) -> DisplayList {
         self.list_of(&self.project, None)

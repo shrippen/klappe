@@ -47,7 +47,8 @@ fn describe(s: &Session, key: &str) -> serde_json::Value {
         | ElementKind::ImageSize
         | ElementKind::OpeningEdge
         | ElementKind::LightGrip
-        | ElementKind::ObjectGrip => return grip_hint(s, key),
+        | ElementKind::ObjectGrip
+        | ElementKind::Gaze => return grip_hint(s, key),
         ElementKind::ObjectMark => index.and_then(|i| s.object_mark_hint(id, i)),
     };
 

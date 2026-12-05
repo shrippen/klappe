@@ -28,9 +28,9 @@ fn a_selected_note_has_its_width_grip_at_the_right_edge() {
     for (width_m, edge_m) in [(4.0, 7.0), (2.4, 5.4)] {
         let grips = handles(
             &project,
-            &set(width_m),
-            &FloorPlan::new("a", "Plan A"),
+            (&set(width_m), &FloorPlan::new("a", "Plan A")),
             &note,
+            0.0,
         );
 
         assert_eq!(grips.len(), 1);
@@ -50,7 +50,13 @@ fn the_grip_stays_while_dragged_and_other_elements_have_none() {
     let plan = FloorPlan::new("a", "Plan A");
     let grip = Source::NoteWidth("n1".into());
 
-    assert_eq!(handles(&project, &set(2.4), &plan, &grip).len(), 1);
-    assert!(handles(&project, &set(2.4), &plan, &Source::Wall(0)).is_empty());
-    assert!(handles(&project, &set(2.4), &plan, &Source::Note("zz".into())).is_empty());
+    assert_eq!(handles(&project, (&set(2.4), &plan), &grip, 0.0).len(), 1);
+    assert!(handles(&project, (&set(2.4), &plan), &Source::Wall(0), 0.0).is_empty());
+    assert!(handles(
+        &project,
+        (&set(2.4), &plan),
+        &Source::Note("zz".into()),
+        0.0
+    )
+    .is_empty());
 }

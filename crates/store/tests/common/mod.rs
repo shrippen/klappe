@@ -5,11 +5,11 @@ use klappe_model::{Gaze, GazeTarget, Point};
 /// Gazes at points (time, x, y), turns, and `Way` gazes at the times `ways`.
 fn looks(points: &[(f64, f64, f64)], ways: &[f64]) -> Vec<Gaze> {
     #[rustfmt::skip]
-    let point = |(at_s, x, y): &(f64, f64, f64)| Gaze { turned: true, at_s: *at_s,
+    let point = |(at_s, x, y): &(f64, f64, f64)| Gaze { at_s: *at_s,
         target: GazeTarget::Point { at: Point::new(*x, *y) } };
 
     #[rustfmt::skip]
-    let way = |at_s: &f64| Gaze { turned: false, at_s: *at_s, target: GazeTarget::Way };
+    let way = |at_s: &f64| Gaze { at_s: *at_s, target: GazeTarget::Way };
     let mut gaze: Vec<Gaze> = points
         .iter()
         .map(point)

@@ -162,7 +162,8 @@ impl PlanView {
         sun_on(&mut list, location, scene);
         if let Some(selected) = selected {
             let set = set_at(&location.set, plan, t_s);
-            list.items.extend(handles(project, &set, plan, selected));
+            list.items
+                .extend(handles(project, (&set, plan), selected, t_s));
         }
         self.retain_shown(&mut list);
 

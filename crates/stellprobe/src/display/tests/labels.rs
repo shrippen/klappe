@@ -25,7 +25,7 @@ fn plan_labels_are_drawn_as_notes_with_their_grip() {
     assert_eq!(last.label.as_deref(), Some("Auftritt"));
     assert_eq!(last.source, Some(Source::Note("t1".into())));
 
-    let grips = handles(&project(), &set(), &p, &Source::Note("t1".into()));
+    let grips = handles(&project(), (&set(), &p), &Source::Note("t1".into()), 0.0);
 
     assert_eq!(grips.len(), 1);
     assert_eq!(grips[0].source, Some(Source::NoteWidth("t1".into())));

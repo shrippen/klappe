@@ -22,10 +22,15 @@ fn grips(selected: &Source) -> Vec<(Role, Option<Source>, Shape)> {
     let mut plan = FloorPlan::new("a", "Plan A");
     plan.lights.push(lamp());
 
-    handles(&Project::new("Test"), &SetPlan::default(), &plan, selected)
-        .into_iter()
-        .map(|i| (i.role, i.source, i.shape))
-        .collect()
+    handles(
+        &Project::new("Test"),
+        (&SetPlan::default(), &plan),
+        selected,
+        0.0,
+    )
+    .into_iter()
+    .map(|i| (i.role, i.source, i.shape))
+    .collect()
 }
 
 fn source(grip: LightGrip) -> Option<Source> {

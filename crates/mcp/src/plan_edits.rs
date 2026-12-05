@@ -25,7 +25,7 @@ Variants:
 Move { source, to: Point }
 Shift { source, dx_m, dy_m }
 Spin { source, by_deg }
-Turn { source, facing_deg }   (a figure's mark: the figure looks that way from the mark's time)
+Turn { source, facing_deg }   (not a figure's mark: a figure looks with SetGaze)
 Remove { source }
 ShiftGroup { sources: [Source], dx_m, dy_m }
 SpinGroup { sources: [Source], by_deg }
@@ -73,6 +73,7 @@ SetArrival { source, arrival }
 SetDeparture { source, departure }
 SetHold { source, hold_s }
 SetCameraAim { source, height_m, tilt_deg }
+SetGaze { character, target: {"kind": "point", "at": Point} | {"kind": "figure" | "camera" | "object", "id": id} }   (from the playhead)
 SetRig { source, rig }
 SetMarkLens { source, lens_mm: number or null }
 SetPace { source, pace: @paces@ | {"Speed": m_per_s} }

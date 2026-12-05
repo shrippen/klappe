@@ -39,9 +39,9 @@ fn plan() -> FloorPlan {
 fn grips(selected: &Source) -> Vec<Item> {
     handles(
         &Project::new("Test"),
-        &SetPlan::default(),
-        &plan(),
+        (&SetPlan::default(), &plan()),
         selected,
+        0.0,
     )
 }
 

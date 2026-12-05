@@ -52,6 +52,7 @@ pub struct ControllerRust {
     pub(super) selected_count: i32,
     pub(super) extend_selection: bool,
     pub(super) lasso_selection: bool,
+    pub(super) free_aim: bool,
     pub(super) snapping_on: bool,
     /// The working mode of the window, kept over projects: each session is given it on opening.
     pub(super) plan_mode: PlanMode,

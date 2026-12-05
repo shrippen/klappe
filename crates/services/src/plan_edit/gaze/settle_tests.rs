@@ -1,5 +1,5 @@
-//! The `Way` gazes derived from the marks and the turns (`settle_ways`), and the gazes that go
-//! with their marks in time and in the plan.
+//! The `Way` gazes derived from the marks and the other gazes (`settle_ways`), and the gazes
+//! that go with their marks in time.
 
 use super::super::PlanEdit;
 use super::tests::*;
@@ -148,7 +148,6 @@ fn a_faster_pace_keeps_the_turns() {
 #[test]
 fn shifted_gazes_stay_behind_the_one_they_followed() {
     let way = |at_s| Gaze {
-        turned: false,
         at_s,
         target: GazeTarget::Way,
     };
@@ -247,28 +246,26 @@ fn a_turn_then_a_pause_equals_a_pause_then_a_turn() {
     assert!(way_times(&turned_first).contains(&13.0));
 }
 
-/// A gaze that no turn made (from a file or a template) gets no `Way` derived around it: an
-/// edit of something else leaves the figure looking at its target.
+/// Every gaze gets its way (D-64, stage 2), also one from a file: the figure looks at it while
+/// it stands and where it goes once it walks off.
 #[test]
-fn a_gaze_no_turn_made_gets_no_way() {
+fn a_gaze_from_a_file_gets_its_way() {
     let mut project = walker();
     project.scenes[0].plans[0].figures.push(FigureTrack {
         character: "b".into(),
         gaze: vec![Gaze {
-            turned: false,
             at_s: 0.0,
             target: GazeTarget::Figure { id: "a".into() },
         }],
-        marks: vec![mark(0.0, 0.0, 0.0, 5.0), mark(10.0, 0.0, 10.0, 5.0)],
+        marks: vec![mark(0.0, 5.0, 0.0, 0.0), mark(10.0, 0.0, 0.0, 10.0)],
     });
-    let facing_b = |project: &Project| {
+    let facing_b = |project: &Project, t_s: f64| {
         let plan = &project.scenes[0].plans[0];
 
-        figure_placed(&project.locations[0].set, plan, &plan.figures[1], 5.0)
+        figure_placed(&project.locations[0].set, plan, &plan.figures[1], t_s)
             .unwrap()
             .facing_deg
     };
-    let before = facing_b(&project);
 
     run(
         &mut project,
@@ -278,12 +275,14 @@ fn a_gaze_no_turn_made_gets_no_way() {
         },
     );
 
-    is(facing_b(&project), before);
+    is(facing_b(&project, 3.0), 0.0);
+    is(facing_b(&project, 8.0), 90.0);
 }
 
-/// A turned mark dragged in the plan takes its turn along: it faces where it did.
+/// A gaze's free point stays where it is when its mark moves in the plan (D-64, stage 2): the
+/// figure at the moved mark looks back at it.
 #[test]
-fn a_moved_turned_mark_keeps_its_facing() {
+fn a_moved_mark_leaves_the_free_point() {
     let edits = [
         PlanEdit::Shift {
             source: mark_of(1),
@@ -312,6 +311,6 @@ fn a_moved_turned_mark_keeps_its_facing() {
 
         run(&mut project, edit);
 
-        is(facing(&project, 10.0), 0.0);
+        is(facing(&project, 10.0), 180.0);
     }
 }

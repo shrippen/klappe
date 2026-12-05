@@ -169,6 +169,8 @@ pub(super) fn target<'a>(
             .find(|d| d.id == *id)
             .map(Target::Drawing)
             .ok_or(ServiceError::Gone),
+        // Nothing to move: a drag of the gaze cross is `PlanEdit::SetGaze`.
+        Source::Gaze(_) => Err(ServiceError::Gone),
     }
 }
 

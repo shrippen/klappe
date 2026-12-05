@@ -43,17 +43,22 @@ fn points(set: &SetPlan, selected: &Source) -> Vec<(Source, Point)> {
 fn grips(set: &SetPlan, selected: &Source) -> Vec<(Source, Point)> {
     let project = Project::new("Test");
 
-    handles(&project, set, &FloorPlan::new("a", "Plan A"), selected)
-        .into_iter()
-        .filter_map(|item| {
-            assert_eq!(item.role, Role::Handle);
+    handles(
+        &project,
+        (set, &FloorPlan::new("a", "Plan A")),
+        selected,
+        0.0,
+    )
+    .into_iter()
+    .filter_map(|item| {
+        assert_eq!(item.role, Role::Handle);
 
-            match item.shape {
-                Shape::Circle { center, .. } => Some((item.source.unwrap(), center)),
-                _ => None,
-            }
-        })
-        .collect()
+        match item.shape {
+            Shape::Circle { center, .. } => Some((item.source.unwrap(), center)),
+            _ => None,
+        }
+    })
+    .collect()
 }
 
 fn grip(grip: ObjectGrip) -> Source {
