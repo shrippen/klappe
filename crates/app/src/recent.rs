@@ -26,6 +26,19 @@ pub fn push_recent(list: &[String], path: &str) -> Vec<String> {
     out
 }
 
+/// `list` with `new` where `old` stood (a project that moved); once, if `new` was listed.
+pub fn replace_recent(list: &[String], old: &str, new: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for path in list {
+        let path = if path == old { new } else { path };
+        if !out.iter().any(|p| p == path) {
+            out.push(path.to_owned());
+        }
+    }
+
+    out
+}
+
 /// The list as it is stored.
 pub fn recent_store(list: &[String]) -> String {
     serde_json::to_string(list).unwrap_or_default()
@@ -84,7 +97,7 @@ fn tilde(path: &str, home: &Path) -> String {
     }
 }
 
-fn short_path(path: &str) -> String {
+pub(crate) fn short_path(path: &str) -> String {
     match std::env::var_os(crate::folders::HOME_VAR) {
         Some(home) if !home.is_empty() => tilde(path, Path::new(&home)),
         _ => path.to_owned(),
@@ -114,6 +127,18 @@ mod tests {
         let recent = push_recent(&list(&["/a", "/b", "/c"]), "/b");
 
         assert_eq!(recent, list(&["/b", "/a", "/c"]));
+    }
+
+    #[test]
+    fn a_moved_project_keeps_its_place() {
+        let recent = replace_recent(&list(&["/a", "/b", "/c"]), "/b", "/n");
+
+        assert_eq!(recent, list(&["/a", "/n", "/c"]));
+        assert_eq!(
+            replace_recent(&list(&["/a", "/n", "/b"]), "/b", "/n"),
+            list(&["/a", "/n"])
+        );
+        assert_eq!(replace_recent(&list(&["/a"]), "/x", "/n"), list(&["/a"]));
     }
 
     #[test]

@@ -66,7 +66,7 @@ impl Session {
         }
         let bytes = self.report_bytes(report, figure, format, language)?;
 
-        write_file(path, bytes)
+        write_file(&self.dir, path, bytes)
     }
 
     fn report_bytes(

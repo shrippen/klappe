@@ -11,7 +11,7 @@
 //! load_template_file, save_template_file ◄──► vorlagen.toml, or any template file to pass on
 //! read_tree, encode_tree, load_tree, write_changes   a folder as bytes, what a save writes, reading such bytes as a project, writing only what changed (disk.rs)
 //! write_atomic, write_tree, project_mtime, ..  whole-folder file operations (tree.rs)
-//! read_files, folder_size, free_sibling, free_numbered, set_aside, move_to_trash   a folder as bytes, its size, a free name beside it, renamed to one, the system trash (folder.rs)
+//! read_files, folder_size, free_sibling, free_numbered, set_aside, move_folder, move_to_trash   a folder as bytes, its size, a free name beside it, renamed to one, moved (copied and trashed across disks), the system trash (folder.rs)
 //! ```
 //!
 //! Depends on the model only; knows nothing of Stellprobe or the script parser.
@@ -57,7 +57,9 @@ pub use disk::{
 pub use error::StoreError;
 pub use files::load_script_file;
 use files::{Dir, Kind};
-pub use folder::{folder_size, free_numbered, free_sibling, move_to_trash, read_files, set_aside};
+pub use folder::{
+    folder_size, free_numbered, free_sibling, move_folder, move_to_trash, read_files, set_aside,
+};
 pub use images::{
     add_image, add_image_bytes, image_size, image_stamp, is_image_path, read_image, ImageStamp,
 };
@@ -267,7 +269,7 @@ fn load_production(
     Ok((elements, looks, team::load(dir)?))
 }
 
-/// Writes `project` into `dir`, creating it if needed. Each file is replaced atomically;
+/// Writes `project` into `dir`, creating it if needed (the one write that makes a project folder). Each file is replaced atomically;
 /// location and scene files of other ids are removed, and `bibliothek.toml` and `vorlagen.toml`
 /// when the project has no own objects or templates. `script: None` leaves an existing
 /// `drehbuch.fountain` untouched. `orte.toml` is not the project's: only `save_places` writes
@@ -394,6 +396,7 @@ fn optional_files(dir: &Path, project: &Project) -> Result<Vec<OptionalFile>, St
 ///             remove .sicherung.alt
 /// ```
 pub fn save_backup(dir: &Path, project: &Project, script: Option<&str>) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     let new = dir.join(BACKUP_NEW_DIR);
 
     // A finished leftover may be the only copy: keep it before anything else is deleted.

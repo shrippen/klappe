@@ -47,6 +47,7 @@ pub(crate) fn encode(dir: &Path, places: &[Place]) -> Result<(PathBuf, Vec<u8>),
 /// them, so a program running beside this one keeps its other changes (TUI beside the
 /// window).
 pub fn save_places(dir: &Path, places: &[Place]) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     let (path, bytes) = encode(dir, places)?;
     if places.is_empty() {
         return files::remove_file(&path);

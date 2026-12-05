@@ -131,6 +131,7 @@ const PAGES: &[&str] = &[
     "qml/VfxPoints.qml",
     "qml/ManageList.qml",
     "qml/ProjectDialog.qml",
+    "qml/ProjectFolderForm.qml",
     "qml/ScriptSetupForm.qml",
     "qml/StartPage.qml",
     "qml/RevisionInk.qml",

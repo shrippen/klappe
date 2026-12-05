@@ -1,8 +1,12 @@
 //! The project as the pages read it: the lists as JSON for QML, the open questions and the
 //! VFX checklist, and where a scene or a character occurs.
 
+use std::path::Path;
+
 use klappe_services::{vfx_name, Language, QuestionKey, ScriptLanguage, Session};
 use serde_json::{json, Value};
+
+use crate::{fileurl, folders, recent};
 
 /// `{ scenes, locations, characters, plans, plan }`: lists of plain objects for QML, `plans`
 /// those of the scene on view and `plan` the id of the one shown. The colour is the model's
@@ -13,11 +17,15 @@ use serde_json::{json, Value};
 /// entry id), `figure` (`key` the cue name) or `place` (`key` the place name), answered by
 /// `answerQuestion(kind, key, index)` with the position in `answers`. `vfx` is the checklist
 /// of the project, `[{ id, name }]`, each name as it reads in `language` (LH-125). Each
-/// location lists its `places: [{ id, name }]` (D-57).
+/// location lists its `places: [{ id, name }]` (D-57). `folder` is the project's folder:
+/// `{ path, short, url, draft, matches }`, `short` with the home folder as `~`, `draft` whether
+/// it lies in the program's own drafts folder, `matches` whether its name fits the title
+/// (D-67).
 pub fn project_json(session: &Session, language: Language) -> String {
     let mut value = serde_json::to_value(session.overview()).unwrap_or_default();
     value["questions"] = question_rows(session, language);
     value["vfx"] = vfx_rows(session, language);
+    value["folder"] = folder_row(session.dir(), &session.project().title);
 
     // Without a chosen language the layout uses the window's: the form shows that one and
     // saves it only when something changes.
@@ -26,6 +34,19 @@ pub fn project_json(session: &Session, language: Language) -> String {
     }
 
     value.to_string()
+}
+
+fn folder_row(dir: &Path, title: &str) -> Value {
+    let path = dir.to_string_lossy();
+    let draft = folders::data_dir().is_some_and(|data| folders::is_draft(dir, &data));
+
+    json!({
+        "path": path,
+        "short": recent::short_path(&path),
+        "url": fileurl::from_path(dir),
+        "draft": draft,
+        "matches": klappe_services::folder_named(dir, title),
+    })
 }
 
 /// The question kinds of `questions`: written by `question_rows`, read back by `question_key`.
