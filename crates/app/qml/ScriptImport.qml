@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import Kante
 
 // "Load screenplay …": the file dialog for a Fountain file. A project that has a screenplay
@@ -67,13 +66,9 @@ Item {
         }
     }
 
-    FileDialog {
+    AppFileDialog {
         id: picker
-        onVisibleChanged: {
-            if (!visible && Window.window) {
-                Window.window.requestActivate()
-            }
-        }
+        returnTo: imp.Window.window
         title: imp.texts.t("script.importPick")
         nameFilters: [imp.texts.t("script.filter")]
         onAccepted: imp.load(selectedFile.toString())

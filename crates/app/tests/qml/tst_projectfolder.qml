@@ -154,4 +154,33 @@ TestCase {
         findChild(form, "projectCopy").clicked()
         compare(findChild(form, "projectClipboard").selectedText, "/home/a/Filme/Wartburg.klappe")
     }
+
+    Component { id: strangerComponent; Window { width: 100; height: 100 } }
+
+    // Q1-19: the folder dialog is a window of its own; the window must be active again once it
+    // closes, accepted or not. A window of ours stands for the dialog's (offscreen has none).
+    // The name sorts it last: an opened dialog takes the focus of the tests after it.
+    function test_window_is_active_after_the_move_dialog_data() {
+        return [{ tag: "rejected", accept: false }, { tag: "accepted", accept: true }]
+    }
+
+    function test_window_is_active_after_the_move_dialog(data) {
+        const form = make()
+        const dialog = findChild(form, "moveDialog")
+
+        dialog.open()
+        tryCompare(dialog, "visible", true)
+        const stranger = createTemporaryObject(strangerComponent, null)
+        stranger.show()
+        stranger.requestActivate()
+        tryCompare(tc.Window.window, "active", false)
+        stranger.close()
+        if (data.accept) {
+            dialog.accept()
+        } else {
+            dialog.reject()
+        }
+        tryCompare(dialog, "visible", false)
+        tryCompare(tc.Window.window, "active", true)
+    }
 }

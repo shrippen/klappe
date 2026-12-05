@@ -317,24 +317,24 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    FileDialog {
+    AppFileDialog {
         id: backgroundDialog
-        onVisibleChanged: if (!visible) root.requestActivate()
+        returnTo: root
         title: texts.t("background.pick")
         nameFilters: [texts.t("background.filter")]
         onAccepted: ctl.setBackground(selectedFile.toString())
     }
 
-    FileDialog {
+    AppFileDialog {
         id: libraryImportDialog
-        onVisibleChanged: if (!visible) root.requestActivate()
+        returnTo: root
         title: texts.t("library.importPick")
         nameFilters: [texts.t("library.filter")]
         onAccepted: ctl.importLibrary(selectedFile.toString(), "objects")
     }
-    FileDialog {
+    AppFileDialog {
         id: libraryExportDialog
-        onVisibleChanged: if (!visible) root.requestActivate()
+        returnTo: root
         title: texts.t("library.exportPick")
         nameFilters: [texts.t("library.filter")]
         fileMode: FileDialog.SaveFile
@@ -342,16 +342,16 @@ Kirigami.ApplicationWindow {
         onAccepted: ctl.exportLibrary(selectedFile.toString(), "objects")
     }
 
-    FileDialog {
+    AppFileDialog {
         id: templateImportDialog
-        onVisibleChanged: if (!visible) root.requestActivate()
+        returnTo: root
         title: texts.t("template.importPick")
         nameFilters: [texts.t("template.filter")]
         onAccepted: ctl.importLibrary(selectedFile.toString(), "templates")
     }
-    FileDialog {
+    AppFileDialog {
         id: templateExportDialog
-        onVisibleChanged: if (!visible) root.requestActivate()
+        returnTo: root
         title: texts.t("template.exportPick")
         nameFilters: [texts.t("template.filter")]
         fileMode: FileDialog.SaveFile
@@ -412,15 +412,15 @@ Kirigami.ApplicationWindow {
         guard.run(action, "project.switchSave")
     }
 
-    FolderDialog {
+    AppFolderDialog {
         id: newFolderDialog
-        onVisibleChanged: if (!visible) root.requestActivate()
+        returnTo: root
         title: texts.t("project.pickNew")
         onAccepted: newProjectDialog.show(selectedFolder.toString())
     }
-    FolderDialog {
+    AppFolderDialog {
         id: openFolderDialog
-        onVisibleChanged: if (!visible) root.requestActivate()
+        returnTo: root
         title: texts.t("project.pickOpen")
         onAccepted: ctl.openProject(selectedFolder.toString())
     }

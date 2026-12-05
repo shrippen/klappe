@@ -92,20 +92,13 @@ FormDialog {
         onToggled: dialog.revisions = checked
     }
 
-    // The file dialog is a window of its own; without a window manager nobody hands the keys
-    // back when it closes, and the shortcuts stay dead (Q1-19).
     readonly property var hostWindow: dialog.parent ? dialog.parent.Window.window : null
 
-    FileDialog {
+    AppFileDialog {
         id: files
         objectName: "files"
         parentWindow: dialog.hostWindow
         fileMode: FileDialog.SaveFile
-        onVisibleChanged: {
-            if (!visible && dialog.hostWindow) {
-                dialog.hostWindow.requestActivate()
-            }
-        }
         onAccepted: dialog.save(selectedFile.toString())
     }
 }

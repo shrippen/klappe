@@ -6,7 +6,7 @@ import QtQuick.Dialogs
 // last output, of any dialog, is the controller's to offer.
 //
 //   request() → file dialog → controller.exportScriptFdx(file)
-FileDialog {
+AppFileDialog {
     id: files
 
     required property var texts
@@ -32,12 +32,5 @@ FileDialog {
         return controller.exportScriptFdx(url)
     }
 
-    // The file dialog is a window of its own; without a window manager nobody hands the keys
-    // back when it closes, and the shortcuts stay dead (Q1-19).
-    onVisibleChanged: {
-        if (!visible && parentWindow) {
-            parentWindow.requestActivate()
-        }
-    }
     onAccepted: save(selectedFile.toString())
 }
