@@ -303,41 +303,6 @@ impl qobject::Controller {
         self.report(Some(result))
     }
 
-    /// Tells what became of a change that makes something (`None`: no project open); the id
-    /// of what it made, empty when nothing was.
-    pub(super) fn made(
-        self: Pin<&mut Self>,
-        result: Option<Result<String, ServiceError>>,
-    ) -> QString {
-        let id = match &result {
-            Some(Ok(id)) => id.clone(),
-            _ => String::new(),
-        };
-        self.report(result.map(|r| r.map(drop)));
-
-        q(&id)
-    }
-
-    /// Tells what became of a change (`None`: no project open): an error goes to the status
-    /// line, a change makes an old message stale; the view is redrawn either way.
-    pub(super) fn report(
-        mut self: Pin<&mut Self>,
-        result: Option<Result<(), ServiceError>>,
-    ) -> bool {
-        let Some(result) = result else {
-            return false;
-        };
-        let language = self.rust().language;
-
-        let ok = result.is_ok();
-        match result {
-            Ok(()) => self.as_mut().changed(),
-            Err(e) => self.as_mut().say(error_text(language, &e)),
-        }
-        self.refresh();
-        ok
-    }
-
     /// Makes `next` the open project: the one on screen goes to its backup first, so a
     /// switch loses nothing. A refusal leaves the open project as it is.
     fn switch_to(mut self: Pin<&mut Self>, next: Result<Session, ServiceError>) -> bool {

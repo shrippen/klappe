@@ -664,19 +664,9 @@ impl qobject::Controller {
 
     /// Applies `edit`; an error goes to the status line.
     pub(super) fn commit_edit(mut self: Pin<&mut Self>, edit: PlanEdit) -> bool {
-        let language = self.rust().language;
-        let Some(s) = self.as_mut().session() else {
-            return false;
-        };
+        let result = self.as_mut().session().map(|s| s.edit_plan(edit));
 
-        let result = s.edit_plan(edit);
-        let ok = result.is_ok();
-        match result {
-            Ok(()) => self.as_mut().changed(),
-            Err(e) => self.as_mut().say(error_text(language, &e)),
-        }
-        self.refresh();
-        ok
+        self.report(result)
     }
 }
 

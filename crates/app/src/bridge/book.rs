@@ -5,9 +5,7 @@
 
 use super::qobject;
 use core::pin::Pin;
-use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use klappe_services::error_text;
 
 use crate::overview::question_key;
 
@@ -18,24 +16,17 @@ impl qobject::Controller {
         key: &QString,
         index: i32,
     ) -> bool {
-        let language = self.rust().language;
         let Some(key) = question_key(&kind.to_string(), key.to_string()) else {
-            return false;
-        };
-        let Some(s) = self.as_mut().session() else {
             return false;
         };
         let Ok(at) = usize::try_from(index) else {
             return false;
         };
+        let result = self
+            .as_mut()
+            .session()
+            .map(|s| s.answer_question(&key, at).map(drop));
 
-        if let Err(e) = s.answer_question(&key, at) {
-            self.say(error_text(language, &e));
-            return false;
-        }
-
-        self.as_mut().changed();
-        self.refresh();
-        true
+        self.report(result)
     }
 }

@@ -18,10 +18,10 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList, DoorSide, ElementCategory, Fade,
-    FigureColor, Fill, Grid, Hinge, Language, Layer, LightKind, Movement, Point, Pose, Rig,
-    SceneNumbering, ScriptLanguage, ScriptWords, Session, ShotOrder, ShotSize, Snapping, Source,
-    Venue,
+    error_text, track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList, DoorSide,
+    ElementCategory, Fade, FigureColor, Fill, Grid, Hinge, Language, Layer, LightKind, Movement,
+    Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptWords, ServiceError, Session,
+    ShotOrder, ShotSize, Snapping, Source, Venue,
 };
 use serde_json::json;
 use std::path::Path;
@@ -573,6 +573,41 @@ impl qobject::Controller {
             self.as_mut().set_status_path(QString::default());
             self.set_status(QString::default());
         }
+    }
+
+    /// Tells what became of a change that makes something (`None`: no project open); the id
+    /// of what it made, empty when nothing was.
+    pub(super) fn made(
+        self: Pin<&mut Self>,
+        result: Option<Result<String, ServiceError>>,
+    ) -> QString {
+        let id = match &result {
+            Some(Ok(id)) => id.clone(),
+            _ => String::new(),
+        };
+        self.report(result.map(|r| r.map(drop)));
+
+        q(&id)
+    }
+
+    /// Tells what became of a change (`None`: no project open): an error goes to the status
+    /// line, a change makes an old message stale; the view is redrawn either way.
+    pub(super) fn report(
+        mut self: Pin<&mut Self>,
+        result: Option<Result<(), ServiceError>>,
+    ) -> bool {
+        let Some(result) = result else {
+            return false;
+        };
+        let language = self.rust().language;
+
+        let ok = result.is_ok();
+        match result {
+            Ok(()) => self.as_mut().changed(),
+            Err(e) => self.as_mut().say(error_text(language, &e)),
+        }
+        self.refresh();
+        ok
     }
 }
 

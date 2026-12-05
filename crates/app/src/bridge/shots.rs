@@ -37,20 +37,15 @@ impl qobject::Controller {
         field: &QString,
         value: &QString,
     ) -> bool {
-        let language = self.rust().language;
         let Some(field) = ShotField::from_name(&field.to_string()) else {
             return false;
         };
-        let Some(s) = self.as_mut().session() else {
-            return false;
-        };
-        if let Err(e) = s.edit_shot(&id.to_string(), field, &value.to_string()) {
-            self.say(error_text(language, &e));
-            return false;
-        }
-        self.as_mut().changed();
-        self.refresh();
-        true
+        let result = self
+            .as_mut()
+            .session()
+            .map(|s| s.edit_shot(&id.to_string(), field, &value.to_string()));
+
+        self.report(result)
     }
 
     pub(super) fn set_shot_image(self: Pin<&mut Self>, id: &QString, path: &QString) -> bool {
@@ -145,17 +140,9 @@ impl qobject::Controller {
         mut self: Pin<&mut Self>,
         change: impl FnOnce(&mut Session) -> Result<(), ServiceError>,
     ) -> bool {
-        let language = self.rust().language;
-        let Some(s) = self.as_mut().session() else {
-            return false;
-        };
-        if let Err(e) = change(s) {
-            self.say(error_text(language, &e));
-            return false;
-        }
-        self.as_mut().changed();
-        self.refresh();
-        true
+        let result = self.as_mut().session().map(change);
+
+        self.report(result)
     }
 
     pub(super) fn set_axis(self: Pin<&mut Self>, a: &QString, b: &QString) -> bool {
