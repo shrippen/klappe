@@ -68,7 +68,7 @@ Item {
 
     AppFileDialog {
         id: picker
-        returnTo: Window.window
+        returnTo: imp.Window.window
         title: imp.texts.t("script.importPick")
         nameFilters: [imp.texts.t("script.filter")]
         onAccepted: imp.load(selectedFile.toString())
