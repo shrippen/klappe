@@ -494,74 +494,62 @@ Item {
         }
     }
 
-    Shortcut {
-        sequence: "Escape"
-        enabled: area.tool === "scale" && area.controller.scalePoints > 0 && !area.dragging && !area.controller.armed
-        onActivated: area.controller.cancelScale()
-    }
-
-    // Measure tool: Escape drops the measurement.
-    Shortcut {
-        sequence: "Escape"
-        enabled: area.tool === "measure" && area.controller.measuring && !area.dragging && !area.controller.armed
-        onActivated: area.controller.cancelMeasure()
-    }
-
-    // Area and free form tools: Enter closes the outline, Escape drops it (once its points are
-    // there).
+    // Area and free form tools: Enter closes the outline (once its points are there).
     readonly property bool drawsArea: (area.tool === "area" || area.tool === "freeform")
         && controller.areaPoints > 0 && !area.dragging
-    Shortcut {
-        sequence: "Escape"
-        enabled: area.drawsArea && !area.controller.armed
-        onActivated: area.controller.cancelArea()
-    }
     Shortcut {
         sequences: ["Return", "Enter"]
         enabled: area.drawsArea
         onActivated: area.controller.finishArea()
     }
 
-    // Escape drops the drag in progress; only then, so it stays free for dialogs.
-    Shortcut {
-        sequence: "Escape"
-        enabled: area.dragging
-        onActivated: {
-            area.dragAborted = true
-            area.dragging = false
-            area.controller.cancelDrag()
-        }
-    }
-
-    // Escape ends what a key armed for the next click (LH-104, LH-105, LH-109). It comes first:
-    // the Escapes of scale, measure and area wait until it has been pressed, so at most one is
-    // enabled at a time (the drag's and the fields' have `!dragging` or the field's focus).
-    Shortcut {
-        sequence: "Escape"
-        enabled: !!area.controller.armed && !area.dragging && !area.textFocused && !selection.typing
-        onActivated: area.controller.cancelArm()
-    }
-
-    // Escape clears the selection, which closes its card (Q1-04). Not while a drag, a measure,
-    // a scale or an outline has its own Escape, and not in a text field anywhere in the window
-    // (a cell of the shot table; the card's fields leave the field first).
+    // A text field anywhere in the window (a cell of the shot table; the card's fields leave the
+    // field first) keeps its own Escape.
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     readonly property bool textFocused: !!area.focused && area.focused.cursorPosition !== undefined
-    // Something has an Escape of its own: a drag, an armed click (first, above), an outline, the
-    // points of a scale or a measure.
-    readonly property bool escBusy: area.dragging || freeView.dragging || area.drawsArea || !!area.controller.armed
-        || (area.tool === "scale" && area.controller.scalePoints > 0)
-        || (area.tool === "measure" && area.controller.measuring)
-    // LH-101: Escape ends the operation, then the tool goes back to select, then the selection goes.
-    Shortcut {
-        sequence: "Escape"
-        enabled: area.hasSelection && !area.textFocused && !area.escBusy && area.tool === "select"
-        onActivated: area.controller.clearSelection()
+
+    // A field of the plan or the window has the keyboard and keeps its Escape.
+    readonly property bool fieldTyping: textFocused || selection.typing
+
+    // The one Escape of the plan (LH-101, Q1-04): the first step that applies ends, so a dialog
+    // keeps Escape while none does. The order:
+    //   drag > armed click (LH-104, LH-105, LH-109) > scale > measure > area > selection > tool.
+    // Returns what to run, or null.
+    function escapeStep() {
+        if (dragging) {
+            return () => {
+                dragAborted = true
+                dragging = false
+                controller.cancelDrag()
+            }
+        }
+        if (controller.armed) {
+            return fieldTyping ? null : () => controller.cancelArm()
+        }
+        if (tool === "scale" && controller.scalePoints > 0) {
+            return () => controller.cancelScale()
+        }
+        if (tool === "measure" && controller.measuring) {
+            return () => controller.cancelMeasure()
+        }
+        if (drawsArea) {
+            return () => controller.cancelArea()
+        }
+        if (textFocused || freeView.dragging) {
+            return null
+        }
+        if (hasSelection && tool === "select") {
+            return () => controller.clearSelection()
+        }
+        if (controller.loaded && tool !== "select") {
+            return () => selectToolRequested()
+        }
+        return null
     }
     Shortcut {
         sequence: "Escape"
-        enabled: area.controller.loaded && area.tool !== "select" && !area.textFocused && !area.escBusy
-        onActivated: area.selectToolRequested()
+        enabled: area.escapeStep() !== null
+        onActivated: area.escapeStep()()
     }
 
     // Keys for the selection: Delete removes it, R and Shift+R turn it by 15 degrees (several
