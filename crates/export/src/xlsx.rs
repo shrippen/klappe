@@ -3,8 +3,8 @@
 
 use crate::sheet::{escape, grid, Cell, Sheet};
 use crate::shots::Table;
-use crate::zip::Zip;
 use crate::ExportError;
+use klappe_zip::Zip;
 
 const CONTENT_TYPES: &str = concat!(
     r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
@@ -59,7 +59,7 @@ pub(crate) fn write(sheets: &[Sheet]) -> Result<Vec<u8>, ExportError> {
         )?;
     }
 
-    zip.finish()
+    Ok(zip.finish()?)
 }
 
 /// `template` once per sheet, `{n}` counting from 1.

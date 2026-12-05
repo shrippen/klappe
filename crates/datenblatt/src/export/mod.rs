@@ -3,7 +3,6 @@
 mod backup;
 mod datenblatt;
 mod take_yaml;
-mod zip;
 
 use std::collections::HashSet;
 
@@ -73,7 +72,7 @@ pub fn day_zip_stem(project: &str, day: &Day) -> String {
 /// two equal ones the later made has the number.
 pub fn day_zip(sheet: &Sheet, day_id: Uuid) -> Result<Vec<u8>, VfxError> {
     let root = day_folder(sheet.day(day_id)?);
-    let mut zip = zip::Zip::default();
+    let mut zip = klappe_zip::Zip::default();
 
     let mut used = HashSet::new();
     for take in sheet.takes_of(day_id) {
@@ -112,7 +111,7 @@ pub fn day_zip(sheet: &Sheet, day_id: Uuid) -> Result<Vec<u8>, VfxError> {
         takes_csv(sheet, day_id)?.as_bytes(),
     )?;
 
-    zip.finish()
+    Ok(zip.finish()?)
 }
 
 /// `name`, or `name_2`, `name_3`, ...: the first one not in `used`.

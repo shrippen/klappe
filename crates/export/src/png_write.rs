@@ -4,6 +4,8 @@
 //! absolute values (read as signed bytes), the heuristic the PNG specification suggests:
 //! small bytes compress best. Flat areas come out as zeros under Up or Sub.
 
+use klappe_zip::crc32;
+
 use crate::deflate;
 
 const BPP: usize = 3;
@@ -24,27 +26,6 @@ const FILTERS: [u8; 5] = [
     FILTER_AVERAGE,
     FILTER_PAETH,
 ];
-
-const CRC_POLY: u32 = 0xEDB8_8320;
-const CRC_TABLE: [u32; 256] = {
-    let mut table = [0_u32; 256];
-    let mut n = 0;
-    while n < 256 {
-        let mut c = n as u32;
-        let mut k = 0;
-        while k < 8 {
-            c = match c & 1 {
-                1 => CRC_POLY ^ (c >> 1),
-                _ => c >> 1,
-            };
-            k += 1;
-        }
-        table[n] = c;
-        n += 1;
-    }
-
-    table
-};
 
 /// `rgb` is `width * height * 3` bytes, row by row; `dpi` goes into the `pHYs` chunk so a
 /// printout has the size of the sheet.
@@ -78,12 +59,6 @@ fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     out.extend_from_slice(data);
     let crc = crc32(&out[start..]);
     out.extend_from_slice(&crc.to_be_bytes());
-}
-
-pub(crate) fn crc32(data: &[u8]) -> u32 {
-    !data.iter().fold(!0_u32, |crc, &byte| {
-        CRC_TABLE[usize::from(crc as u8 ^ byte)] ^ (crc >> 8)
-    })
 }
 
 /// Every row behind its filter byte.
@@ -180,12 +155,6 @@ mod tests {
         let parsed = png::parse(file).unwrap();
 
         (parsed.width, parsed.height, parsed.rgb_over(PAPER).unwrap())
-    }
-
-    #[test]
-    fn crc_matches_the_known_value() {
-        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
-        assert_eq!(crc32(b"IEND"), 0xAE42_6082);
     }
 
     #[test]

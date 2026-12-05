@@ -1,0 +1,11 @@
+[package]
+name = "klappe-zip"
+description = "Writes a ZIP archive of stored entries, and the CRC-32 it and PNG need."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

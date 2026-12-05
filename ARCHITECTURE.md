@@ -26,10 +26,11 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 | `raster/` | Fills triangles on the screen into a frame with depth: role, shade, source and edges per pixel, no colours; knows nothing of sets; depends on nothing. |
 | `script/` | Reads and writes Fountain and Final Draft (FDX: `fdx_read.rs`, `fdx_write.rs`, on a small XML reader and writer, `xml.rs`; writing says what FDX has no place for), the rules on its text that every editor shares (completion, the Enter and Tab flow, search and replace, the title page fields, inline marks, the outline of sections, scenes and synopses with moving blocks), lays the screenplay out on pages (`pages/`: Courier 12, A4 or Letter, the break rules, scene lengths in eighths), and searches script text: matches the scenes of two script states (`align`), finds quoted lines in a scene (`find_quote`), detects Git conflict markers; knows the paper only as rows per page (A4, Letter), no file or output format. |
 | `store/` | The only block that reads or writes a project folder (`FORMAT.md`), the register `szenen.toml` and its Git-conflict check and the breakdown's files (`breakdown/`) and the team's (`personen.toml`, `kontakte.toml`) included; also the built-in object library, camera presets and lamps (data files). Klappe Companion uses it with `model/` (Git dependency) to read a project on the phone, never to write one (E-20, E-22). |
-| `export/` | Turns the display list and the shot list into PDF, SVG, PNG, CSV, ODS and XLSX, a view of the set (`stellprobe`'s picture or vector faces) into PNG or PDF pages, report tables and breakdown pages filled by the caller (`report.rs`, `report_sheets.rs`) into PDF, CSV, ODS and XLSX (the frame and title of every page, and the rows and rules of the shot list and report sheets, are `sheet_writer.rs`), a screenplay laid out by the caller (rows and columns of text, `script.rs`) into a Courier PDF and into the same pages as placed texts for a print view, and a folder's files into a ZIP archive, as bytes (the exception: `video.rs` feeds frames to an installed `ffmpeg` and writes the MP4 itself); colours from Kante's `palette.json` (copied by the same script). |
+| `export/` | Turns the display list and the shot list into PDF, SVG, PNG, CSV, ODS and XLSX, a view of the set (`stellprobe`'s picture or vector faces) into PNG or PDF pages, report tables and breakdown pages filled by the caller (`report.rs`, `report_sheets.rs`) into PDF, CSV, ODS and XLSX (the frame and title of every page, and the rows and rules of the shot list and report sheets, are `sheet_writer.rs`), a screenplay laid out by the caller (rows and columns of text, `script.rs`) into a Courier PDF and into the same pages as placed texts for a print view, and a folder's files into a ZIP archive (written by `zip/`), as bytes (the exception: `video.rs` feeds frames to an installed `ffmpeg` and writes the MP4 itself); colours from Kante's `palette.json` (copied by the same script). |
 | `model/` | The project's data, shared by all: project, the register of what is shot (a scene or a content item, with random ids), character, location (the real room with its set; `Location`), scripted location (a place the screenplay's headings name; `Place`, kept in `orte.toml`), floor plan, shot, the breakdown (element, scene sheet; `breakdown.rs`), the team (person, contact, casting; `team.rs`). |
 | `imagehead/` | Reads the header of an image file; depends on nothing. |
-| `datenblatt/` | The data sheet from the set, kept by Klappe Companion (`unterwegs/` in `FORMAT.md`, E-19): shooting days, takes by slate, splats, the project's field template, lenses and filters, their rules, the merge of all devices' files by a mark per value, and the export formats as bytes. No files, no window, no clock; depends on nothing of the workspace. Klappe Companion uses it as a Git dependency. |
+| `zip/` | Writes a ZIP archive of stored entries and the CRC-32 that it and PNG need; depends on nothing. |
+| `datenblatt/` | The data sheet from the set, kept by Klappe Companion (`unterwegs/` in `FORMAT.md`, E-19): shooting days, takes by slate, splats, the project's field template, lenses and filters, their rules, the merge of all devices' files by a mark per value, and the export formats as bytes. No files, no window, no clock; depends only on `zip/` in the workspace. Klappe Companion uses it as a Git dependency. |
 | `demo/` (crate) | Tool, never shipped: writes the example projects into the root folder `demo/`. |
 | `demo/` (root) | The demo world and the generated example projects; only those two projects ship, embedded by `services/`. |
 
@@ -53,6 +54,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
  stellprobe/ ◄─ export/     script/     store/
                             ▼
  model/                                 imagehead/  used by store/ and export/
+                                        zip/        used by export/ and datenblatt/
                                         datenblatt/ used by services/ (and Klappe Companion)
                                         Klappe Companion also reads projects through store/
                                         raster/     used by stellprobe/
@@ -61,7 +63,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 - A block depends only on the layer directly below it; the dependencies are the ones in
   its `Cargo.toml`. Nothing depends upwards.
 - Exception: `services/` also depends on `model/`, whose types it passes on, and on
-  `datenblatt/`, which stands at the bottom beside `imagehead/`.
+  `datenblatt/`, which stands at the bottom beside `imagehead/`; `datenblatt/` itself depends on `zip/`.
 - Surfaces (`app/`, `tui/`, `cli/`) depend on `services/` only (`app/` also on `mcp/`, below):
   never on files, export, `stellprobe/` or `model/` directly. What they need, `services/`
   re-exports.
@@ -69,11 +71,14 @@ Each block is one crate under `crates/`, unless the path says otherwise.
   `app/` uses it. The window owns the session, so it serves the tools: a thread per
   connection hands each call to the Qt thread (`bridge/assistant.rs`), which answers it with
   `mcp/` on the session. `klappe mcp` touches no project; it only pipes calls to the window.
-- `datenblatt/` stands beside `imagehead/` and `raster/`: it depends on nothing of the
-  workspace, and only `services/` uses it. `store/` reads and writes the files of `unterwegs/`
+- `datenblatt/` stands beside `imagehead/` and `raster/`: it depends on `zip/` only in the
+  workspace (Klappe Companion gets `zip/` through it), and only `services/` uses it. `store/` reads and writes the files of `unterwegs/`
   as bytes and never parses them; `services/` hands the bytes to `datenblatt/`. Klappe writes
   only its own file there (E-19); shots and the checklist stay Klappe's own data, and what
   comes from the set reaches them only through an edit in the session (E-20).
+- `zip/` stands beside `imagehead/`: it depends on nothing, and only `export/` and
+  `datenblatt/` use it. The ZIP format and its CRC-32 live there once; `export/` also takes the
+  PNG chunks' CRC from it.
 - `raster/` stands beside `imagehead/`: it depends on nothing, and only `stellprobe/` uses
   it. It gets triangles in pixels and returns a frame; projection and the scene stay in
   `stellprobe/`, colouring in the surfaces.

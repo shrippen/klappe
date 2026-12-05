@@ -16,6 +16,7 @@ klappe-services = { path = "crates/services" }
 klappe-mcp = { path = "crates/mcp" }
 klappe-export = { path = "crates/export" }
 klappe-imagehead = { path = "crates/imagehead" }
+klappe-zip = { path = "crates/zip" }
 klappe-script = { path = "crates/script" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
