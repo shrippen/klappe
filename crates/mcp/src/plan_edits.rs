@@ -19,6 +19,8 @@ Source (names the element; ids from `plan`):
   {"Figure": "id"} {"Camera": "id"} {"Light": "id"} {"Object": "id"} {"Note": "id"}
   {"Image": "id"} {"Drawing": "id"} {"Wall": 0} {"Mark": {"character": "id", "index": 1}}
   {"ObjectMark": {"object": "id", "index": 0}} {"Opening": {"wall": 0, "index": 0}}
+  {"CameraMark": {"camera": "id", "index": 0}} (one camera mark; {"Camera": "id"} means its mark
+  at the playhead)
 Enum values (OpeningKind, Curve, Pose, Rig, ...) are spelled as in the plan JSON.
 
 Variants:
@@ -261,6 +263,7 @@ mod tests {
             json!({ "Wall": 0 }),
             mark.clone(),
             json!({ "ObjectMark": { "object": "id", "index": 0 } }),
+            json!({ "CameraMark": { "camera": "id", "index": 0 } }),
             json!({ "Opening": { "wall": 0, "index": 0 } }),
         ];
         let lights = [
@@ -338,5 +341,10 @@ mod tests {
         ] {
             assert!(TEXT.contains(tag), "`{tag}` is not in the text");
         }
+        // `CameraMark` also hides in `AddCameraMark`: the source form itself must show.
+        assert!(
+            TEXT.contains(r#"{"CameraMark":"#),
+            "the camera mark source is not in the text"
+        );
     }
 }

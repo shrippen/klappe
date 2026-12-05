@@ -128,7 +128,7 @@ fn mark_json(s: &Session, selected: Option<&Source>) -> serde_json::Value {
         return json!({});
     };
     let kind = match selected {
-        Source::Camera(_) => "camera",
+        Source::Camera(_) | Source::CameraMark { .. } => "camera",
         Source::Object(_) | Source::ObjectMark { .. } => "object",
         _ => "figure",
     };

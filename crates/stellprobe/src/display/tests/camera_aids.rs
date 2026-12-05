@@ -97,6 +97,26 @@ fn the_marks_of_a_camera_way_are_numbered() {
     );
 }
 
+/// D-69: a mark's circle stands for that mark; a click on it does not take the camera.
+#[test]
+fn a_mark_circle_names_its_mark() {
+    let list = on_screen(&moving());
+    let sources: Vec<_> = list
+        .items
+        .iter()
+        .filter(|i| matches!(i.role, Role::CameraMark { .. }))
+        .map(|i| i.source.clone())
+        .collect();
+
+    let mark = |index| {
+        Some(Source::CameraMark {
+            camera: "a".into(),
+            index,
+        })
+    };
+    assert_eq!(sources, [mark(0), mark(1)]);
+}
+
 /// One mark is the camera's own place: nothing to number. A printout numbers none either.
 #[test]
 fn a_camera_on_one_mark_has_no_numbers() {
@@ -106,16 +126,12 @@ fn a_camera_on_one_mark_has_no_numbers() {
     assert_eq!(marks(&print), 0);
 }
 
-/// Neither tag nor mark is taken by a click: the camera is picked by its body.
+/// The tag is not taken by a click: the camera is picked by its body.
 #[test]
-fn tag_and_numbers_belong_to_the_camera() {
+fn the_tag_belongs_to_the_camera() {
     let list = on_screen(&moving());
 
-    for item in list
-        .items
-        .iter()
-        .filter(|i| matches!(i.role, Role::ShotTag | Role::CameraMark { .. }))
-    {
+    for item in list.items.iter().filter(|i| i.role == Role::ShotTag) {
         assert_eq!(item.source, Some(Source::Camera("a".into())));
     }
 }

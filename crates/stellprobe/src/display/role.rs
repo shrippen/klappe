@@ -52,7 +52,6 @@ impl Role {
             | Role::ShotTag
             | Role::VfxTag
             | Role::WallLength { .. }
-            | Role::CameraMark { .. }
             | Role::Frustum
             | Role::Axis
             | Role::CameraPath { .. }
@@ -69,6 +68,7 @@ impl Role {
             | Role::Object
             | Role::Light
             | Role::Camera(_)
+            | Role::CameraMark { .. }
             | Role::Note
             | Role::Drawing { .. }
             | Role::ArrowHead(_)

@@ -49,13 +49,21 @@ pub fn departure_edit(selected: Option<&Source>, name: &str) -> Option<PlanEdit>
     })
 }
 
+/// Whether `selected` is a camera, which stands for its mark at the playhead, or one of its marks.
+fn is_camera_mark(selected: &&Source) -> bool {
+    matches!(selected, Source::Camera(_) | Source::CameraMark { .. })
+}
+
 /// The pause typed for the selected mark (figure, camera or object), as an edit.
 pub fn hold_edit(selected: Option<&Source>, text: &str) -> Typed {
     let source = selected.filter(|s| {
         is_figure_mark(s)
             || matches!(
                 s,
-                Source::Camera(_) | Source::Object(_) | Source::ObjectMark { .. }
+                Source::Camera(_)
+                    | Source::CameraMark { .. }
+                    | Source::Object(_)
+                    | Source::ObjectMark { .. }
             )
     })?;
     let hold_s = read_number(Field::HoldS, text, Unit::Second, Range::NotNegative);
@@ -80,7 +88,7 @@ pub fn carrier_edit(selected: Option<&Source>, figure: &str) -> Option<PlanEdit>
 /// The lens height and the tilt typed for the selected camera mark, as an edit (LH-34). The
 /// session checks the limits.
 pub fn aim_edit(selected: Option<&Source>, height: &str, tilt: &str) -> Typed {
-    let source = selected.filter(|s| matches!(s, Source::Camera(_)))?;
+    let source = selected.filter(is_camera_mark)?;
     let height_m = read_number(Field::Height, height, Unit::Metre, Range::Any);
     let aimed = height_m.and_then(|height_m| {
         Ok(PlanEdit::SetCameraAim {
@@ -96,7 +104,7 @@ pub fn aim_edit(selected: Option<&Source>, height: &str, tilt: &str) -> Typed {
 /// The rig `name` for the selected camera mark, as an edit. `None` for a selection that is no
 /// camera or a name that is no rig. The session refuses a tripod that would have to move.
 pub fn rig_edit(selected: Option<&Source>, name: &str) -> Option<PlanEdit> {
-    let source = selected.filter(|s| matches!(s, Source::Camera(_)))?;
+    let source = selected.filter(is_camera_mark)?;
     let rig = Rig::from_name(name)?;
 
     Some(PlanEdit::SetRig {
@@ -108,7 +116,7 @@ pub fn rig_edit(selected: Option<&Source>, name: &str) -> Option<PlanEdit> {
 /// The lens typed for the selected camera mark, as an edit (LH-33): an empty text states
 /// none. The session checks the limits.
 pub fn mark_lens_edit(selected: Option<&Source>, text: &str) -> Typed {
-    let source = selected.filter(|s| matches!(s, Source::Camera(_)))?;
+    let source = selected.filter(is_camera_mark)?;
     let lens_mm = match text.trim().is_empty() {
         true => Ok(None),
         false => read_number(Field::Lens, text, Unit::Millimetre, Range::Positive).map(Some),

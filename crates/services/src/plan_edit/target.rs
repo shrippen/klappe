@@ -83,6 +83,19 @@ fn mark_target<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Target<'
                 facing_deg: None,
             })
         }
+        Source::CameraMark { camera, index } => {
+            let mark = scope
+                .plan
+                .cameras
+                .iter_mut()
+                .find(|c| c.id == *camera)
+                .and_then(|c| c.marks.get_mut(*index))
+                .ok_or(ServiceError::Gone)?;
+            Ok(Target::Place {
+                at: &mut mark.at,
+                facing_deg: Some(&mut mark.facing_deg),
+            })
+        }
         Source::Figure(character) => {
             let track = scope
                 .plan
@@ -134,9 +147,11 @@ pub(super) fn target<'a>(
         | Source::DrawingPoint { .. }
         | Source::DrawingEdge { .. }
         | Source::ObjectGrip { .. } => grip_target(scope, source),
-        Source::Mark { .. } | Source::Figure(_) | Source::Camera(_) | Source::ObjectMark { .. } => {
-            mark_target(scope, source)
-        }
+        Source::Mark { .. }
+        | Source::CameraMark { .. }
+        | Source::Figure(_)
+        | Source::Camera(_)
+        | Source::ObjectMark { .. } => mark_target(scope, source),
         // An object that moves is dragged by its mark at the playhead, like a figure.
         Source::Object(id) if scope.plan.object_track(id).is_some() => mark_target(scope, source),
         Source::Light(_) | Source::LightGrip { .. } => light_target(scope, source),

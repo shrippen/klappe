@@ -243,7 +243,9 @@ fn removable(sources: &[Source]) -> Vec<Source> {
             Source::Mark { character, .. } | Source::FigureVia { character, .. } => {
                 !gone_figure(character)
             }
-            Source::CameraVia { camera, .. } => !gone_camera(camera),
+            Source::CameraMark { camera, .. } | Source::CameraVia { camera, .. } => {
+                !gone_camera(camera)
+            }
             Source::ObjectMark { object, .. } => !gone_object(object),
             _ => true,
         })
@@ -261,9 +263,10 @@ fn removable(sources: &[Source]) -> Vec<Source> {
             grip: ObjectGrip::Point(index),
             ..
         } => (0, Reverse(0), Reverse(*index)),
-        Source::Mark { index, .. } | Source::ObjectMark { index, .. } | Source::Wall(index) => {
-            (1, Reverse(*index), Reverse(0))
-        }
+        Source::Mark { index, .. }
+        | Source::CameraMark { index, .. }
+        | Source::ObjectMark { index, .. }
+        | Source::Wall(index) => (1, Reverse(*index), Reverse(0)),
         _ => (1, Reverse(0), Reverse(0)),
     });
 

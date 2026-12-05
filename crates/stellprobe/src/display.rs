@@ -207,8 +207,8 @@ pub enum Role {
         cm: u32,
     },
     /// A mark of a camera that moves (D-48), numbered 1, 2, 3 … like a figure's, joined by its
-    /// path; the camera's, not a click's of its own. Only the window's list numbers them (the
-    /// label). A drone's marks carry their height in whole metres, numbered or not, on screen
+    /// path; a click on it selects that mark (`Source::CameraMark`). Only the window's list
+    /// numbers them (the label). A drone's marks carry their height in whole metres, numbered or not, on screen
     /// and on paper (D-60); the surface words it with its unit (`Item::caption`).
     CameraMark {
         height_m: Option<u32>,
@@ -239,6 +239,7 @@ impl Source {
             | Source::Camera(_)
             | Source::Figure(_)
             | Source::Mark { .. }
+            | Source::CameraMark { .. }
             | Source::ObjectMark { .. }
             | Source::FigureVia { .. }
             | Source::CameraVia { .. }
@@ -287,6 +288,12 @@ pub enum Source {
         character: String,
         index: usize,
         bend: Bend,
+    },
+    /// Mark `index` of a camera, picked by its circle (D-69); the camera itself stands for its
+    /// mark at the playhead.
+    CameraMark {
+        camera: String,
+        index: usize,
     },
     /// A grip on the way to mark `index` of a camera (LH-21).
     CameraVia {

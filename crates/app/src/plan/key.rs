@@ -14,6 +14,7 @@ pub enum ElementKind {
     Mark,
     ObjectMark,
     FigureVia,
+    CameraMark,
     CameraVia,
     Wall,
     Opening,
@@ -29,7 +30,7 @@ pub enum ElementKind {
 }
 
 /// The first part of the key of each kind.
-const NAMES: [(ElementKind, &str); 21] = [
+const NAMES: [(ElementKind, &str); 22] = [
     (ElementKind::Object, "object"),
     (ElementKind::ObjectGrip, "objectgrip"),
     (ElementKind::Light, "light"),
@@ -39,6 +40,7 @@ const NAMES: [(ElementKind, &str); 21] = [
     (ElementKind::Mark, "mark"),
     (ElementKind::ObjectMark, "objectmark"),
     (ElementKind::FigureVia, "figurevia"),
+    (ElementKind::CameraMark, "cameramark"),
     (ElementKind::CameraVia, "cameravia"),
     (ElementKind::Wall, "wall"),
     (ElementKind::Opening, "opening"),
@@ -97,6 +99,7 @@ pub fn key(source: &Source) -> String {
             character: id,
             index,
         }
+        | Source::CameraMark { camera: id, index }
         | Source::ObjectMark { object: id, index } => (mark_kind(source), format!("{id}:{index}")),
         Source::FigureVia {
             character,
@@ -137,13 +140,13 @@ pub fn key(source: &Source) -> String {
     format!("{}:{rest}", kind.name())
 }
 
-/// The kind of a mark: a figure's or an object's.
+/// The kind of a mark: a figure's, a camera's or an object's.
 fn mark_kind(source: &Source) -> ElementKind {
-    if matches!(source, Source::ObjectMark { .. }) {
-        return ElementKind::ObjectMark;
+    match source {
+        Source::ObjectMark { .. } => ElementKind::ObjectMark,
+        Source::CameraMark { .. } => ElementKind::CameraMark,
+        _ => ElementKind::Mark,
     }
-
-    ElementKind::Mark
 }
 
 /// The last part of a grip's key: `at2` for bend 2, `new0` for the grip of piece 0.
@@ -394,6 +397,15 @@ mod tests {
                 },
                 ElementKind::FigureVia,
                 "e",
+                Some(1),
+            ),
+            (
+                Source::CameraMark {
+                    camera: "a".into(),
+                    index: 1,
+                },
+                ElementKind::CameraMark,
+                "a",
                 Some(1),
             ),
             (
