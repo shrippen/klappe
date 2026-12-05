@@ -36,7 +36,8 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 
 ## Dependencies outside the workspace
 
-- Qt Quick, Kirigami and Kante for the window (see `app/`).
+- Qt Quick, Kirigami and Kante for the window (see `app/`); Qt 6.11 or later, as Kante's
+  plan canvas draws in the scene graph (`QtQuick.Shapes`).
 - **Qt TextToSpeech** (`qt6-speech`, QML module `QtTextToSpeech`): the voice that reads the
   dialogue while playing (LH-64). Only `app/qml/SpeechVoice.qml` uses it, and it makes the
   module from text at run time, so the build needs nothing of it and a system without it
