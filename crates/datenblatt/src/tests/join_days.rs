@@ -515,3 +515,23 @@ fn joined_days_keep_the_later_shot_of_one_setup() {
     let id = SetupAnswers::make_id(s.d1, "12", "4");
     assert_eq!(flat.setup(id).unwrap().shot.v, shot("spät"));
 }
+
+#[test]
+fn shot_chosen_after_joining_days_is_written_back_and_travels() {
+    let (mut dev, s) = merged();
+    dev.join_days(50, s.project, s.d1, s.d2);
+    let chosen = Some(ShotRef {
+        id: Some("s12-4".into()),
+        number: "12.4".into(),
+    });
+
+    dev.edit(60, s.project, |sheet, now| {
+        sheet.set_shot(s.d1, &slate("12", "4", 1), chosen.clone(), now)
+    })
+    .unwrap();
+    let other = s.c.merged(&dev, 7);
+
+    let id = SetupAnswers::make_id(s.d1, "12", "4");
+    assert_eq!(dev.flat(s.project).setup(id).unwrap().shot.v, chosen);
+    assert_eq!(other.flat(s.project).setup(id).unwrap().shot.v, chosen);
+}
