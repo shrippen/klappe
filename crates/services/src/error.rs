@@ -7,7 +7,7 @@ use crate::session::Layer;
 #[derive(Debug, Error)]
 pub enum ServiceError {
     #[error(transparent)]
-    Store(#[from] klappe_store::StoreError),
+    Store(klappe_store::StoreError),
     #[error("no scene {0}")]
     NoScene(String),
     /// The entry has no open question, or the scene is none of its candidates.
@@ -20,6 +20,9 @@ pub enum ServiceError {
     NoPlan(String),
     #[error("there is no backup")]
     NoBackup,
+    /// The project's folder is not there any more (renamed or moved by another program).
+    #[error("{} is gone", .0.display())]
+    FolderGone(std::path::PathBuf),
     #[error("no shot {0}")]
     NoShot(String),
     /// What an edit names is no longer in the plan.
@@ -180,11 +183,21 @@ pub enum ServiceError {
     },
 }
 
+/// The folder that is gone has its own error, which the surface words alone.
+impl From<StoreError> for ServiceError {
+    fn from(error: StoreError) -> Self {
+        match error {
+            StoreError::FolderGone { path } => ServiceError::FolderGone(path),
+            other => ServiceError::Store(other),
+        }
+    }
+}
+
 /// A failed write of the store as the user knows it: "cannot write <path>". Other store
 /// errors stay what they are.
 pub(crate) fn write_failed(error: StoreError) -> ServiceError {
     match error {
         StoreError::Io { path, source } => ServiceError::Write { path, source },
-        other => ServiceError::Store(other),
+        other => ServiceError::from(other),
     }
 }

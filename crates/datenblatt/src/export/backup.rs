@@ -1,10 +1,23 @@
-//! Backup of the whole sheet as JSON and reading it back (LF-61).
+//! Backup of the whole sheet as JSON and reading it back (LF-61), and the device file in a
+//! Klappe project (FORMAT.md, "Daten vom Set"), the same document as YAML:
+//!
+//! ```text
+//! <project>.klappe/unterwegs/vfx/<device>.yaml    schema: 4
+//!                                                 projects: [ … ]   a sheet each, with marks
+//! ```
+//! Each device writes only its own file; a reader joins all of them with `merge_projects`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::VfxError;
+use crate::mark::DeviceId;
 use crate::model::{Sheet, SCHEMA};
+
+/// The folder of the device files inside a Klappe project.
+pub const DEVICE_FOLDER: &str = "unterwegs/vfx";
+/// Git writes this at the start of a line where a merge left a conflict.
+const CONFLICT_MARK: &str = "<<<<<<<";
 
 /// All projects of the device as JSON text, `{schema, projects: [...]}`, with the marks and
 /// the list of what is deleted: what a merge needs (LF-61, 6.3).
@@ -44,7 +57,41 @@ pub fn restore(json: &str) -> Result<Vec<Sheet>, VfxError> {
     check_schema(value.get("schema").and_then(Value::as_u64))?;
 
     let backup: Backup = serde_json::from_value(value)?;
-    let mut sheets = backup.projects;
+    checked(backup.projects)
+}
+
+/// The name of a device's file in `DEVICE_FOLDER`: `<device>.yaml`.
+pub fn device_file(device: DeviceId) -> String {
+    format!("{device}.yaml")
+}
+
+/// The device file of `sheets`: this device's projects of one Klappe project.
+pub fn device_yaml(sheets: &[Sheet]) -> Result<String, VfxError> {
+    let file = Backup {
+        schema: SCHEMA,
+        projects: sheets.to_vec(),
+    };
+
+    Ok(serde_yaml_ng::to_string(&file)?)
+}
+
+/// Reads a device file. One with Git conflict markers or a newer schema is refused; the caller
+/// must then leave it as it is.
+pub fn read_device(yaml: &str) -> Result<Vec<Sheet>, VfxError> {
+    let conflict = yaml.lines().position(|l| l.starts_with(CONFLICT_MARK));
+    if let Some(index) = conflict {
+        return Err(VfxError::Conflict { line: index + 1 });
+    }
+
+    let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml)?;
+    check_schema(value.get("schema").and_then(serde_yaml_ng::Value::as_u64))?;
+
+    let file: Backup = serde_yaml_ng::from_value(value)?;
+    checked(file.projects)
+}
+
+/// Each project's schema and settings checked, its template put in order.
+fn checked(mut sheets: Vec<Sheet>) -> Result<Vec<Sheet>, VfxError> {
     for sheet in &mut sheets {
         check_schema(Some(u64::from(sheet.schema)))?;
         sheet.settings.v.validate()?;

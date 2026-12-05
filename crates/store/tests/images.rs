@@ -42,6 +42,8 @@ fn test_dirs(name: &str) -> (PathBuf, PathBuf) {
     let _ = fs::remove_dir_all(&root);
     let (project, source) = (root.join("projekt.klappe"), root.join("quelle"));
     fs::create_dir_all(&source).unwrap();
+    // The project folder is there: a write into one that is gone is refused.
+    fs::create_dir_all(&project).unwrap();
 
     (project, source)
 }

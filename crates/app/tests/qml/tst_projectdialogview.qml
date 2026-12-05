@@ -19,6 +19,7 @@ TestCase {
         id: fake
         property string status: ""
         property string sceneId: "s1"
+        property string title: "Wartburg"
         property string projectJson: fixture
         readonly property string fixture: JSON.stringify({
             scenes: [
@@ -35,6 +36,8 @@ TestCase {
                   places: [{ id: "saal", name: "Saal" }, { id: "hof", name: "Burghof" }] },
                 { id: "leer", name: "Keller", width: 6, depth: 6, height: 2.6, scenes: 0, places: [] }
             ],
+            folder: { path: "/home/a/Filme/Wartburg.klappe", short: "~/Filme/Wartburg.klappe",
+                      url: "file:///home/a/Filme/Wartburg.klappe", draft: false, matches: true },
             numbering: "scene",
             numberings: ["scene", "camera", "group"],
             papers: [{ id: "a4", label: "A4" }],
@@ -144,6 +147,18 @@ TestCase {
         verify(!findChild(pd, "pick").visible)
         compare(findChild(pd, "tabs").model[settingsTab], "Einstellungen")
         compare(findChild(pd, "tabs").counts[settingsTab], "")
+    }
+
+    // D-67: the project's name and folder come first, before the shot numbers.
+    function test_the_settings_tab_starts_with_the_project_title_and_folder() {
+        const pd = opened()
+
+        verify(!findChild(pd, "projectFolder").visible, "not on the scene tab")
+        showTab(pd, settingsTab)
+        verify(findChild(pd, "projectFolder").visible)
+        compare(findChild(pd, "projectTitle").text, "Wartburg")
+        compare(findChild(pd, "projectPath").text, "~/Filme/Wartburg.klappe")
+        verify(rect(findChild(pd, "projectFolder")).y < rect(findChild(pd, "numberingBox")).y)
     }
 
     function test_a_long_location_name_leaves_the_heading_its_room() {

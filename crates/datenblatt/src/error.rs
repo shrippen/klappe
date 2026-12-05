@@ -15,6 +15,8 @@ pub enum VfxError {
     BadSpan,
     #[error("backup has no schema number")]
     NoSchema,
+    #[error("Git conflict markers at line {line}")]
+    Conflict { line: usize },
     #[error("invalid time {0:?}")]
     Time(String),
     #[error("{0:?} is no id")]

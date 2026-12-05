@@ -1343,10 +1343,25 @@ pub mod qobject {
         #[cxx_name = "forgetRecent"]
         fn forget_recent(self: Pin<&mut Self>, path: &QString);
 
-        /// Gives the recent project in `path` a new title; an error goes to `status`.
+        /// Gives the recent project in `path` a new title and the folder the name
+        /// `<title>.klappe` (D-67); the list follows. An error goes to `status`.
         #[qinvokable]
         #[cxx_name = "renameRecent"]
         fn rename_recent(self: Pin<&mut Self>, path: &QString, title: &QString) -> bool;
+
+        /// Gives the open project the title and the folder name `<title>.klappe` (D-67): saves
+        /// first, goes on in the renamed folder and puts it in the list of recent projects in
+        /// place of the old one. An error goes to `status`; a file changed outside and here
+        /// asks the question of `outsideFiles` and gives false.
+        #[qinvokable]
+        #[cxx_name = "renameFolder"]
+        fn rename_folder(self: Pin<&mut Self>, title: &QString) -> bool;
+
+        /// Moves the open project's folder into the folder `parent` (a path or a `file://`
+        /// URL; D-67), as `renameFolder` does.
+        #[qinvokable]
+        #[cxx_name = "moveFolder"]
+        fn move_folder(self: Pin<&mut Self>, parent: &QString) -> bool;
 
         /// Packs the recent project in `path` into a ZIP beside it, trashes the folder and
         /// takes it off the list; an error goes to `status`.

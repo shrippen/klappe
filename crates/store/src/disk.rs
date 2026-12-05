@@ -192,6 +192,7 @@ pub fn load_tree(dir: &Path, tree: &Tree) -> Result<Loaded, StoreError> {
 /// register last of the writes (a crash leaves a file the register lacks, which loads, never an
 /// entry whose plans are gone), the removals after.
 pub fn write_changes(dir: &Path, changes: &[Change]) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     for (name, change) in ordered(changes) {
         let path = dir.join(name);
         match change {

@@ -41,6 +41,7 @@ pub fn load_lock(dir: &Path) -> Result<Option<Vec<LockedNumber>>, StoreError> {
 
 /// Writes `nummern.toml` of `numbers` in `dir` and nothing else.
 pub fn save_lock(dir: &Path, numbers: &[LockedNumber]) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     let path = dir.join(LOCK_FILE);
     let lock = Lock {
         nummer: numbers

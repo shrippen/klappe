@@ -84,6 +84,7 @@ pub fn load_versions(dir: &Path) -> Result<Vec<Version>, StoreError> {
 
 /// Writes the list of `versions` in `dir` and nothing else.
 pub fn save_versions(dir: &Path, versions: &[Version]) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     check_ids(versions.iter().map(|v| v.id.as_str()))?;
 
     let path = dir.join(VERSIONS_FILE);
@@ -121,6 +122,7 @@ pub fn load_version_text(dir: &Path, id: &str) -> Result<String, StoreError> {
 
 /// Writes the text of version `id` in `dir` atomically and nothing else.
 pub fn save_version_text(dir: &Path, id: &str, text: &str) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     files::write_atomic(&text_path(dir, id)?, text.as_bytes())
 }
 

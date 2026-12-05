@@ -6,6 +6,11 @@ use klappe_imagehead::Unprintable;
 /// Why a project folder could not be read or written. Every variant names the file.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
+    /// The project folder is not there (renamed or moved by another program): a write would
+    /// make it again under the old name.
+    #[error("{}: the project folder is gone", path.display())]
+    FolderGone { path: PathBuf },
+
     #[error("{}: {source}", path.display())]
     Io {
         path: PathBuf,

@@ -57,7 +57,11 @@ impl Session {
             .collect();
         self.set_time(playhead_s);
 
-        write_file(path, klappe_export::pdf_pages(&made?, Theme::Light)?)
+        write_file(
+            &self.dir,
+            path,
+            klappe_export::pdf_pages(&made?, Theme::Light)?,
+        )
     }
 
     /// Writes one PNG per shot or camera (LH-87) into `dir`, named `<scene>-<nr>-<shot or
@@ -91,7 +95,7 @@ impl Session {
             result = self
                 .focus_page(focus, paper, texts)
                 .and_then(|(list, page)| Ok(klappe_export::png(&list, &page, Theme::Light)?))
-                .and_then(|bytes| write_file(&path, bytes));
+                .and_then(|bytes| write_file(&self.dir, &path, bytes));
             if result.is_err() {
                 break;
             }

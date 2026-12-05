@@ -105,6 +105,76 @@ pub fn set_aside(dir: &Path) -> Result<PathBuf, StoreError> {
     Ok(aside)
 }
 
+/// Moves the folder `from` to `to`, a path that is not taken. Across file systems a rename
+/// cannot do it: the folder is copied, then `from` goes to the trash. A copy or a trash that
+/// fails removes the copy again, so nothing is lost or doubled. A symbolic link is copied as
+/// a link (refused where the system has none to make).
+pub fn move_folder(from: &Path, to: &Path) -> Result<(), StoreError> {
+    let Err(e) = fs::rename(from, to) else {
+        return Ok(());
+    };
+    if e.kind() != std::io::ErrorKind::CrossesDevices {
+        return Err(io_err(to, e));
+    }
+
+    // Only what this call made is cleaned up: a `to` that was there is not ours.
+    fs::create_dir(to).map_err(|e| io_err(to, e))?;
+    if let Err(e) = copy_tree(from, to) {
+        let _ = fs::remove_dir_all(to);
+
+        return Err(e);
+    }
+    if let Err(e) = move_to_trash(from) {
+        // The copy goes only while the original is still whole where it was; a trash that
+        // failed halfway may have taken part of it.
+        if from.is_dir() {
+            let _ = fs::remove_dir_all(to);
+        }
+
+        return Err(e);
+    }
+
+    Ok(())
+}
+
+/// Copies what is in `from` into the folder `to`, which exists.
+fn copy_tree(from: &Path, to: &Path) -> Result<(), StoreError> {
+    for entry in fs::read_dir(from).map_err(|e| io_err(from, e))? {
+        let entry = entry.map_err(|e| io_err(from, e))?;
+        let path = entry.path();
+        let target = to.join(entry.file_name());
+        let kind = entry.file_type().map_err(|e| io_err(&path, e))?;
+        if kind.is_symlink() {
+            copy_link(&path, &target)?;
+            continue;
+        }
+        if kind.is_dir() {
+            fs::create_dir(&target).map_err(|e| io_err(&target, e))?;
+            copy_tree(&path, &target)?;
+            continue;
+        }
+
+        fs::copy(&path, &target).map_err(|e| io_err(&path, e))?;
+    }
+
+    Ok(())
+}
+
+#[cfg(unix)]
+fn copy_link(from: &Path, to: &Path) -> Result<(), StoreError> {
+    let target = fs::read_link(from).map_err(|e| io_err(from, e))?;
+
+    std::os::unix::fs::symlink(target, to).map_err(|e| io_err(to, e))
+}
+
+#[cfg(not(unix))]
+fn copy_link(from: &Path, _to: &Path) -> Result<(), StoreError> {
+    Err(io_err(
+        from,
+        std::io::Error::new(std::io::ErrorKind::Unsupported, "symbolic link"),
+    ))
+}
+
 /// Moves `dir` to the system trash (freedesktop, Windows recycle bin, macOS trash).
 #[cfg(not(target_os = "android"))]
 pub fn move_to_trash(dir: &Path) -> Result<(), StoreError> {

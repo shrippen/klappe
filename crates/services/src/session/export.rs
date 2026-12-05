@@ -162,7 +162,7 @@ impl Session {
             None => klappe_export::pdf(&list, &page, Theme::Light)?,
         };
 
-        write_file(path, bytes)
+        write_file(&self.dir, path, bytes)
     }
 
     /// `texts` with the project's VFX checklist (LH-126): its own names, else the names the
@@ -213,7 +213,7 @@ impl Session {
         let size = (VIEW_WIDTH_PX, (VIEW_WIDTH_PX * shown.1 / shown.0).round());
         let picture = self.free_picture(size).ok_or(ServiceError::NoPicture)?;
 
-        write_file(path, self.picture_bytes(&picture)?)
+        write_file(&self.dir, path, self.picture_bytes(&picture)?)
     }
 
     /// Writes the picture of the selected shot's camera at the playhead as PNG (LH-86), else
@@ -228,7 +228,7 @@ impl Session {
             .camera_picture(fallback, VIEW_WIDTH_PX as usize)
             .ok_or(ServiceError::NoPicture)?;
 
-        write_file(path, self.picture_bytes(&picture)?)
+        write_file(&self.dir, path, self.picture_bytes(&picture)?)
     }
 
     /// What camera `id` sees at `t_s` as print PNG, as wide as `VIEW_WIDTH_PX`, in the camera's
@@ -285,7 +285,7 @@ impl Session {
         let (list, page) = self.printout(paper.into(), texts)?;
         let bytes = klappe_export::png(&list, &page, Theme::Light)?;
 
-        write_file(path, bytes)
+        write_file(&self.dir, path, bytes)
     }
 
     /// Writes the current plan as a PNG without the sheet title, for the start page's tile.
@@ -294,7 +294,7 @@ impl Session {
         page.title.clear();
         let bytes = klappe_export::png(&list, &page, Theme::Light)?;
 
-        write_file(path, bytes)
+        write_file(&self.dir, path, bytes)
     }
 
     /// Writes the current plan at the playhead as SVG (LH-81), without the shot list.
@@ -307,7 +307,7 @@ impl Session {
         let (list, page) = self.printout(paper.into(), texts)?;
         let svg = klappe_export::svg(&list, &page, Theme::Light)?;
 
-        write_file(path, svg.into_bytes())
+        write_file(&self.dir, path, svg.into_bytes())
     }
 
     /// The display list at the playhead and the sheet around it, with the images the list
@@ -337,7 +337,7 @@ impl Session {
         let texts = self.with_checklist(texts);
         let csv = klappe_export::shots_csv(self.plan().unwrap_or(&empty), &texts.shots, order);
 
-        write_file(path, csv.into_bytes())
+        write_file(&self.dir, path, csv.into_bytes())
     }
 
     /// Every lamp of the plan on view, hidden ones too: a table lists what the plan holds, as
@@ -369,7 +369,7 @@ impl Session {
             &texts.lamps,
         )?;
 
-        write_file(path, bytes)
+        write_file(&self.dir, path, bytes)
     }
 
     /// Writes the shot list as XLSX (LH-85), the same as `export_ods`.
@@ -390,7 +390,7 @@ impl Session {
             &texts.lamps,
         )?;
 
-        write_file(path, bytes)
+        write_file(&self.dir, path, bytes)
     }
 
     /// Remembers the sheet the plan is exported on in the project, written with the next save.
@@ -469,8 +469,14 @@ fn frame_name(scene: &str, nr: usize, count: usize, at_s: f64) -> String {
     )
 }
 
-/// A failed write names `path`, the file the user chose, not the temp file beside it.
-pub(super) fn write_file(path: &Path, bytes: Vec<u8>) -> Result<(), ServiceError> {
+/// A failed write names `path`, the file the user chose, not the temp file beside it. A file
+/// inside the project folder `dir` is a write into it: refused when the folder is gone
+/// (another program moved it) instead of making it again. Elsewhere the user is free.
+pub(super) fn write_file(dir: &Path, path: &Path, bytes: Vec<u8>) -> Result<(), ServiceError> {
+    if path.starts_with(dir) && !dir.is_dir() {
+        return Err(ServiceError::FolderGone(dir.to_owned()));
+    }
+
     klappe_store::write_atomic(path, &bytes).map_err(|e| match e {
         klappe_store::StoreError::Io { source, .. } => ServiceError::Write {
             path: path.to_owned(),

@@ -61,6 +61,7 @@ pub fn load_figures(dir: &Path) -> Result<(Vec<Character>, Vec<String>), StoreEr
 /// Writes `figuren.toml` of `project` in `dir` and nothing else: the answer about a name of
 /// the book (DB-50) is kept at once, like the register.
 pub fn save_characters(dir: &Path, project: &Project) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
     let (path, bytes) = encode_characters(dir, project)?;
     files::write_atomic(&path, &bytes)
 }

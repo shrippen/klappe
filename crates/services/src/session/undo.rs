@@ -105,6 +105,16 @@ impl Session {
         }
     }
 
+    /// The title in the project and in every undo state, so undoing an earlier step does not
+    /// bring the old title back.
+    pub(super) fn set_title(&mut self, title: &str) {
+        self.project.title = title.to_owned();
+        for state in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+            state.project.title = title.to_owned();
+        }
+        self.touch();
+    }
+
     pub(super) fn touch(&mut self) {
         self.dirty = true;
         self.unbacked = true;
