@@ -184,29 +184,48 @@ impl Drop for VideoWriter {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+    use std::sync::Mutex;
+
+    /// Held while a test writes a script and starts it. A child forked meanwhile by another
+    /// test inherits the script's open write handle until its own exec, and starting the
+    /// script then fails with ETXTBSY ("Text file busy").
+    static SCRIPT_START: Mutex<()> = Mutex::new(());
+
+    /// Writes `script` as an executable `name` in `dir` and starts a writer on it.
+    fn start_script(
+        dir: &Path,
+        name: &str,
+        script: &str,
+        path: &Path,
+        spec: VideoSpec,
+    ) -> VideoWriter {
+        let _guard = SCRIPT_START
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let program = dir.join(name);
+        std::fs::write(&program, script).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        VideoWriter::start(program.to_str().unwrap(), path, spec, (2, 2), [0; 3]).unwrap()
+    }
 
     /// A program that dies by a signal says nothing; the message still names how it ended.
     #[test]
     fn a_signalled_program_is_named() {
         let dir = std::env::temp_dir().join("klappe-video-signal");
         std::fs::create_dir_all(&dir).unwrap();
-        let program = dir.join("dies");
-        std::fs::write(&program, "#!/bin/sh\nkill -KILL $$\n").unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         let spec = VideoSpec {
             width: 2,
             height: 2,
             fps: 1,
         };
 
-        let mut writer = VideoWriter::start(
-            program.to_str().unwrap(),
+        let mut writer = start_script(
+            &dir,
+            "dies",
+            "#!/bin/sh\nkill -KILL $$\n",
             &dir.join("out.mp4"),
             spec,
-            (2, 2),
-            [0; 3],
-        )
-        .unwrap();
+        );
         let result = writer.push(&[0; 12]).and_then(|()| writer.finish());
 
         let message = result.unwrap_err().to_string();
@@ -222,10 +241,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // Stands in for ffmpeg: copies its input to the file named last (`file:<path>`).
-        let program = dir.join("copies");
         let script = "#!/bin/sh\nfor last; do :; done\ncat > \"${last#file:}\"\n";
-        std::fs::write(&program, script).unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         let spec = VideoSpec {
             width: 2,
             height: 2,
@@ -234,8 +250,7 @@ mod tests {
         let path = dir.join("out.mp4");
         let part = dir.join("out.mp4.part");
 
-        let mut writer =
-            VideoWriter::start(program.to_str().unwrap(), &path, spec, (2, 2), [0; 3]).unwrap();
+        let mut writer = start_script(&dir, "copies", script, &path, spec);
         writer.push(&[7; 12]).unwrap();
         let began = std::time::Instant::now();
         while std::fs::metadata(&part).map_or(0, |m| m.len()) == 0
@@ -259,10 +274,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // Stands in for a slow ffmpeg: makes the file named last only after a while.
-        let program = dir.join("slow");
         let script = "#!/bin/sh\nfor last; do :; done\nsleep 0.3\ncat > \"${last#file:}\"\n";
-        std::fs::write(&program, script).unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         let spec = VideoSpec {
             width: 2,
             height: 2,
@@ -271,8 +283,7 @@ mod tests {
         let path = dir.join("out.mp4");
         let part = dir.join("out.mp4.part");
 
-        let mut writer =
-            VideoWriter::start(program.to_str().unwrap(), &path, spec, (2, 2), [0; 3]).unwrap();
+        let mut writer = start_script(&dir, "slow", script, &path, spec);
         writer.push(&[7; 12]).unwrap();
         drop(writer);
         std::thread::sleep(std::time::Duration::from_millis(600));
