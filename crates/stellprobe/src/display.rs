@@ -407,7 +407,7 @@ pub fn render_in(
     light_items(plan, detail.cones, &mut items);
     axis_items(plan, t_s, reach_m, &mut items);
     camera_items(plan, t_s, reach_m, detail, vfx, &mut items);
-    figure_items(project, plan, t_s, &mut items);
+    figure_items(project, set, plan, t_s, &mut items);
     note_items(set, plan, &mut items);
     sketch_items(plan, &mut items);
 

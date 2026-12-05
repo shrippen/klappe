@@ -20,6 +20,6 @@ crates/services/src/error_text.rs	error_text	ccn=60 length=99
 crates/services/src/field.rs	name	ccn=57
 crates/services/src/plan_edit/check.rs	check	ccn=19
 crates/services/src/plan_edit/group.rs	copy	ccn=19
-crates/services/tests/plan_edit.rs	-	lines=841
-crates/store/tests/store.rs	-	lines=837
-crates/store/tests/store.rs	plan	length=125
+crates/services/tests/plan_edit.rs	-	lines=801
+crates/store/tests/store.rs	-	lines=847
+crates/store/tests/store.rs	plan	length=124

@@ -5,6 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use klappe_model::{Gaze, GazeTarget};
 use klappe_services::{
     Field, Layer, Lock, NameEdit, PlanEdit, Point, ProjectEdit, ServiceError, Session, Source,
     TemplateEdit, TemplateEntry,
@@ -116,7 +117,15 @@ fn placeholders_without_a_free_character_make_new_ones() {
     let plan = s.plan().unwrap();
     let first = &plan.figure("a").unwrap().marks[0];
     assert!(near(first.at, p(9.0, 5.0)), "{:?}", first.at);
-    assert_eq!(first.facing_deg, 0.0);
+    // A looks at B's placeholder: at the character made for it.
+    assert_eq!(
+        plan.figure("a").unwrap().gaze,
+        [Gaze {
+            turned: false,
+            at_s: 0.0,
+            target: GazeTarget::Figure { id: "b".into() }
+        }]
+    );
     assert!(near(plan.figure("b").unwrap().marks[0].at, p(11.0, 5.0)));
 
     assert_eq!(labels(&s), ["A", "B", "C", "D", "E"]);
@@ -166,6 +175,47 @@ fn placeholders_take_the_characters_the_plan_has_no_figure_of() {
     ));
     assert_eq!(labels(&s), ["A", "B", "C"]);
     assert!(plan.cameras.iter().all(|c| c.follows.is_none()));
+    assert_eq!(
+        plan.figure("elisabeth").unwrap().gaze[0].target,
+        GazeTarget::Figure {
+            id: "burgvogt".into()
+        }
+    );
+}
+
+/// The gazes of a placed template are no turns: an edit of something else derives no `Way`.
+#[test]
+fn a_placed_template_gets_no_way_from_another_edit() {
+    let mut s = on_empty_plan();
+
+    s.apply_template("shot-reverse", p(10.0, 5.0)).unwrap();
+    s.edit_plan(PlanEdit::AddNote {
+        at: p(1.0, 1.0),
+        text: "x".into(),
+    })
+    .unwrap();
+
+    let plan = s.plan().unwrap();
+    let gazes = plan.figures.iter().flat_map(|f| &f.gaze);
+    assert!(gazes.into_iter().all(|g| g.target != GazeTarget::Way));
+}
+
+/// A free point of a gaze moves with the marks, by the insertion point; the time stays.
+#[test]
+fn a_free_gaze_point_is_placed_with_the_marks() {
+    let mut s = on_empty_plan();
+
+    s.apply_template("long-take", p(8.0, 4.0)).unwrap();
+
+    let gaze = &s.plan().unwrap().figures[0].gaze;
+    let at = |g: &Gaze| match g.target {
+        GazeTarget::Point { at } => at,
+        _ => panic!("a point"),
+    };
+    // Four turns, a `Way` after the first three.
+    assert_eq!(gaze.len(), 7);
+    assert_eq!(gaze[2].at_s, 2.9);
+    assert!(near(at(&gaze[0]), p(10.0, 4.0)), "{:?}", gaze[0]);
 }
 
 #[test]
@@ -333,6 +383,7 @@ fn an_own_template_survives_saving_and_can_be_placed() {
     copy_dir(&example(), &dir);
 
     let mut s = Session::open(&dir).unwrap();
+    let source = s.plan().unwrap().clone();
     s.save_template("Mein Dialog").unwrap();
     s.save(klappe_services::OnOutside::Overwrite).unwrap();
     assert!(dir.join("vorlagen.toml").exists());
@@ -369,6 +420,29 @@ fn an_own_template_survives_saving_and_can_be_placed() {
         .flat_map(|c| c.marks.iter().map(|m| (m.at, m.via.clone())));
     let middle = middle_of(&figures.chain(cameras).collect::<Vec<_>>());
     assert!(near_cm(middle, p(10.0, 10.0)), "{middle:?}");
+
+    // The gaze of the plan filed and placed keeps its time and its point's place to the marks.
+    let source_figures = source
+        .figures
+        .iter()
+        .flat_map(|f| f.marks.iter().map(|m| (m.at, m.via.clone())));
+    let source_cameras = source
+        .cameras
+        .iter()
+        .flat_map(|c| c.marks.iter().map(|m| (m.at, m.via.clone())));
+    let from = middle_of(&source_figures.chain(source_cameras).collect::<Vec<_>>());
+    let point = |g: &Gaze| match g.target {
+        GazeTarget::Point { at } => at,
+        _ => panic!("a point"),
+    };
+    let (was, now) = (&source.figures[0].gaze[0], &plan.figures[0].gaze[0]);
+    let want = p(
+        point(was).x_m - from.x_m + 10.0,
+        point(was).y_m - from.y_m + 10.0,
+    );
+    assert_eq!(now.at_s, was.at_s);
+    assert!(near_cm(point(now), want), "{:?} vs {want:?}", point(now));
+    assert_eq!(plan.figures[1].gaze.len(), source.figures[1].gaze.len());
 }
 
 #[test]

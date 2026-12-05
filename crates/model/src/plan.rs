@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::camera::Camera;
 use crate::curve::Curve;
 use crate::drawing_style::{Dash, Fill};
+use crate::gaze::Gaze;
 use crate::geometry::Point;
 use crate::light::Light;
 use crate::object_track::ObjectTrack;
@@ -221,6 +222,9 @@ pub struct FigureTrack {
     /// Id of the project's character.
     pub character: String,
     pub marks: Vec<Mark>,
+    /// Where the figure looks, in time order (D-64); without any it faces where it walks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gaze: Vec<Gaze>,
 }
 
 /// Where a figure is at a moment: arrives at `at_s`, stays until it leaves for the next mark.
@@ -228,7 +232,6 @@ pub struct FigureTrack {
 pub struct Mark {
     pub at_s: f64,
     pub at: Point,
-    pub facing_deg: f64,
     #[serde(default)]
     pub pose: Pose,
     /// Seconds the figure stays before it walks on (LH-63: pause at a mark).
@@ -492,10 +495,10 @@ mod tests {
         let at = Point::new(0.0, 0.0);
         plan.figures = vec![FigureTrack {
             character: "e".into(),
+            gaze: Vec::new(),
             marks: vec![Mark {
                 at_s: 10.0,
                 at,
-                facing_deg: 0.0,
                 pose: Pose::Standing,
                 hold_s: 5.0,
                 via: Vec::new(),
@@ -516,7 +519,6 @@ mod tests {
         let mark = |at_s, hold_s| Mark {
             at_s,
             at,
-            facing_deg: 0.0,
             pose: Pose::Standing,
             hold_s,
             via: Vec::new(),
@@ -526,6 +528,7 @@ mod tests {
         };
         plan.figures = vec![FigureTrack {
             character: "e".into(),
+            gaze: Vec::new(),
             marks: vec![mark(0.0, 20.0), mark(5.0, 0.0)],
         }];
 
@@ -537,8 +540,7 @@ mod tests {
     #[test]
     fn arrival_and_departure_are_optional_in_json() {
         let mut mark: Mark =
-            serde_json::from_str(r#"{"at_s":0.0,"at":{"x_m":1.0,"y_m":2.0},"facing_deg":0.0}"#)
-                .unwrap();
+            serde_json::from_str(r#"{"at_s":0.0,"at":{"x_m":1.0,"y_m":2.0}}"#).unwrap();
 
         assert_eq!(mark.arrival, Arrival::Walk);
         assert_eq!(mark.departure, Departure::Stay);

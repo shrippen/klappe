@@ -52,6 +52,19 @@ fn a_dropped_mark_arrives_on_the_tenth() {
     assert_eq!(arrivals(&s), vec![0.0, 7.26, 14.0]);
 }
 
+/// Elisabeth's gazes: turns at her marks (0, 6, 14 s), `Way` after the first two (2 and 10 s).
+/// Her second mark dropped at 7 s takes its turn along, and the `Way` after it follows its pause.
+#[test]
+fn a_dropped_mark_takes_its_turn_along() {
+    let mut s = open();
+
+    s.drop_time(&elisabeth(1), 7.0, TimeSnap::Free).unwrap();
+
+    let track = s.plan().unwrap().figure("elisabeth").unwrap();
+    let times: Vec<f64> = track.gaze.iter().map(|g| g.at_s).collect();
+    assert_eq!(times, vec![0.0, 2.0, 7.0, 11.0, 14.0]);
+}
+
 #[test]
 fn a_mark_stays_between_its_neighbours() {
     let mut s = open();

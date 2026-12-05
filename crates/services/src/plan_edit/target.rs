@@ -13,7 +13,8 @@ use crate::error::ServiceError;
 pub(super) enum Target<'a> {
     Place {
         at: &'a mut Point,
-        facing_deg: &'a mut f64,
+        /// `None` for a figure's mark: it has none, its gaze turns it (`gaze.rs`).
+        facing_deg: Option<&'a mut f64>,
     },
     Wall(&'a mut Wall),
     /// An opening, which only slides along its wall.
@@ -79,7 +80,7 @@ fn mark_target<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Target<'
                 .ok_or(ServiceError::Gone)?;
             Ok(Target::Place {
                 at: &mut mark.at,
-                facing_deg: &mut mark.facing_deg,
+                facing_deg: None,
             })
         }
         Source::Figure(character) => {
@@ -94,7 +95,7 @@ fn mark_target<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Target<'
             let mark = track.marks.get_mut(index).ok_or(ServiceError::Gone)?;
             Ok(Target::Place {
                 at: &mut mark.at,
-                facing_deg: &mut mark.facing_deg,
+                facing_deg: None,
             })
         }
         Source::Camera(id) => {
@@ -109,14 +110,14 @@ fn mark_target<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Target<'
             let mark = camera.marks.get_mut(index).ok_or(ServiceError::Gone)?;
             Ok(Target::Place {
                 at: &mut mark.at,
-                facing_deg: &mut mark.facing_deg,
+                facing_deg: Some(&mut mark.facing_deg),
             })
         }
         Source::ObjectMark { .. } | Source::Object(_) => {
             let mark = object_mark_mut(scope, source)?;
             Ok(Target::Place {
                 at: &mut mark.at,
-                facing_deg: &mut mark.rotation_deg,
+                facing_deg: Some(&mut mark.rotation_deg),
             })
         }
         _ => Err(ServiceError::Gone),
@@ -147,7 +148,7 @@ pub(super) fn target<'a>(
                 .ok_or(ServiceError::Gone)?;
             Ok(Target::Place {
                 at: &mut object.at,
-                facing_deg: &mut object.rotation_deg,
+                facing_deg: Some(&mut object.rotation_deg),
             })
         }
         Source::Wall(index) => {
@@ -187,7 +188,7 @@ fn light_target<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Target<
         Source::LightGrip { grip, .. } => Ok(Target::LightEdge { light, grip: *grip }),
         _ => Ok(Target::Place {
             at: &mut light.at,
-            facing_deg: &mut light.facing_deg,
+            facing_deg: Some(&mut light.facing_deg),
         }),
     }
 }
@@ -220,7 +221,7 @@ fn note_target<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Target<'
         Source::NoteWidth(_) => Ok(Target::NoteEdge(note)),
         _ => Ok(Target::Place {
             at: &mut note.at,
-            facing_deg: &mut note.rotation_deg,
+            facing_deg: Some(&mut note.rotation_deg),
         }),
     }
 }
@@ -240,7 +241,7 @@ fn image_target<'a>(scope: &'a mut Scope<'_>, source: &Source) -> Result<Target<
         Source::ImageSize(_) => Ok(Target::ImageEdge(image)),
         _ => Ok(Target::Place {
             at: &mut image.at,
-            facing_deg: &mut image.rotation_deg,
+            facing_deg: Some(&mut image.rotation_deg),
         }),
     }
 }

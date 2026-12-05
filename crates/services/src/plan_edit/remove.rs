@@ -1,9 +1,10 @@
 //! Removing elements: a figure takes what points at it along; a camera a shot uses stays.
 
-use klappe_model::{FloorPlan, LinkTarget};
+use klappe_model::{FloorPlan, GazeTarget, LinkTarget, SetPlan};
 use klappe_stellprobe::{Bend, Source};
 
 use super::bound::remove_note;
+use super::gaze::{drop_turn, free_gazes};
 use super::images;
 use super::moving::forms::remove_grip;
 use super::openings::opening_mut;
@@ -80,6 +81,7 @@ fn remove_item(scope: &mut Scope<'_>, source: &Source) -> Result<(), ServiceErro
             let set = scope.set.as_deref_mut().ok_or(ServiceError::Gone)?;
             let index = set.objects.iter().position(|o| o.id == *id);
             let index = index.ok_or(ServiceError::Gone)?;
+            free_gazes(scope.plan, set, &GazeTarget::Object { id: id.clone() });
             set.objects.remove(index);
             Ok(())
         }
@@ -106,6 +108,7 @@ fn remove_mark(plan: &mut FloorPlan, character: &str, index: usize) -> Result<()
         return Err(ServiceError::Gone);
     }
 
+    drop_turn(track, index);
     track.marks.remove(index);
     if track.marks.is_empty() {
         remove_figure(plan, character);
@@ -139,6 +142,10 @@ fn remove_mark(plan: &mut FloorPlan, character: &str, index: usize) -> Result<()
 
 /// The whole track, with everything that pointed at the figure.
 fn remove_figure(plan: &mut FloorPlan, character: &str) {
+    let removed = GazeTarget::Figure {
+        id: character.into(),
+    };
+    free_gazes(plan, &SetPlan::default(), &removed);
     plan.figures.retain(|f| f.character != character);
     props::drop_carrier(plan, character);
     plan.links
@@ -169,6 +176,9 @@ fn remove_camera(plan: &mut FloorPlan, id: &str) -> Result<(), ServiceError> {
         });
     }
 
+    let removed = GazeTarget::Camera { id: id.into() };
+    free_gazes(plan, &SetPlan::default(), &removed);
     plan.cameras.remove(index);
+
     Ok(())
 }

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::camera::Camera;
+use crate::gaze::Gaze;
 use crate::object_track::ObjectTrack;
 use crate::plan::Mark;
 
@@ -35,4 +36,7 @@ pub struct TemplateFigure {
     /// Unique within the template; also the name of a character made for it.
     pub slot: String,
     pub marks: Vec<Mark>,
+    /// Like `FigureTrack::gaze`; a figure target names a `slot`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gaze: Vec<Gaze>,
 }

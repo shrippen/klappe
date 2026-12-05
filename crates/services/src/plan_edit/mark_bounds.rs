@@ -1,6 +1,8 @@
-//! The marks of a plan after an edit are ones a template file takes (audit 22, finding 3).
+//! The marks and gaze of a plan after an edit are ones a template file takes (audit 22, finding 3).
 
-use klappe_model::{camera_mark_fault_no_height, figure_mark_fault, FloorPlan, MarkFault};
+use klappe_model::{
+    camera_mark_fault_no_height, figure_mark_fault, gazes_fault, FigureTrack, FloorPlan, MarkFault,
+};
 
 use super::bad_mark;
 use crate::error::ServiceError;
@@ -13,12 +15,12 @@ use crate::field::Field;
 /// `check_rig_heights`'s: it counts with the rig.
 pub(crate) fn check_mark_bounds(before: &FloorPlan, after: &FloorPlan) -> Result<(), ServiceError> {
     for track in &after.figures {
-        let faults: Vec<_> = track.marks.iter().filter_map(figure_mark_fault).collect();
+        let faults = figure_faults(track);
         let known = before
             .figures
             .iter()
             .find(|t| t.character == track.character)
-            .map_or(0, |t| t.marks.iter().filter_map(figure_mark_fault).count());
+            .map_or(0, |t| figure_faults(t).len());
 
         if faults.len() > known {
             return Err(refused(faults[0]));
@@ -44,6 +46,13 @@ pub(crate) fn check_mark_bounds(before: &FloorPlan, after: &FloorPlan) -> Result
     }
 
     Ok(())
+}
+
+/// What is out of bounds in a figure's marks and its gaze.
+fn figure_faults(track: &FigureTrack) -> Vec<MarkFault> {
+    let marks = track.marks.iter().filter_map(figure_mark_fault);
+
+    marks.chain(gazes_fault(&track.gaze)).collect()
 }
 
 /// The error that names the part of the mark that fails.

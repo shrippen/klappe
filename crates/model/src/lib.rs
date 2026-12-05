@@ -13,7 +13,7 @@
 //! └── scenes       Scene → FloorPlan   (the register of what is shot: a scene or a content item,
 //!                           by `kind`; its order is the project's order)
 //!                           ├── sheet    Sheet       (the scene sheet: story day, elements, extras)
-//!                           ├── figures  FigureTrack → Mark (time, place, facing)
+//!                           ├── figures  FigureTrack → Mark (time, place), Gaze (time, target)
 //!                           ├── object_tracks ObjectTrack → ObjectMark (a set object's way, LH-24)
 //!                           ├── cameras  Camera      → CameraMark
 //!                           ├── lights   Light
@@ -34,6 +34,7 @@ mod camera_color;
 mod camera_preset;
 mod curve;
 mod drawing_style;
+mod gaze;
 mod geometry;
 mod library;
 mod light;
@@ -62,6 +63,7 @@ pub use camera::{Camera, CameraMark, Rig, Sensor};
 pub use camera_preset::{CameraBody, CameraPresets, LensSet};
 pub use curve::Curve;
 pub use drawing_style::{Dash, Fill};
+pub use gaze::{Gaze, GazeTarget};
 pub use geometry::{normalize_deg, Extent, Point, TurnedRect, FULL_TURN_DEG};
 pub use library::{
     is_floor_offset_m, is_object_height_m, is_object_size_m, is_outline, outline_area_m2,
@@ -76,7 +78,8 @@ pub use limits::{
     MAX_SENSOR_WIDTH_MM, MAX_SET_M, MAX_TILT_DEG, MIN_CAMERA_LENS_MM,
 };
 pub use mark_check::{
-    camera_mark_fault, camera_mark_fault_no_height, figure_mark_fault, object_mark_fault, MarkFault,
+    camera_mark_fault, camera_mark_fault_no_height, figure_mark_fault, gaze_fault, gazes_fault,
+    object_mark_fault, MarkFault,
 };
 pub use object_track::{ObjectMark, ObjectTrack};
 pub use paper::{Orientation, Paper, PaperSetup};
@@ -106,4 +109,4 @@ pub use version::{is_version_date, PageStart, RevisionColor, Version};
 pub use vfx::{Vfx, VfxPoint};
 
 /// The version of the project format this model reads and writes (FORMAT.md).
-pub const FORMAT_VERSION: u32 = 4;
+pub const FORMAT_VERSION: u32 = 5;

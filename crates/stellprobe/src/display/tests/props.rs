@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::prop::object_at;
-use klappe_model::{ObjectMark, ObjectTrack};
+use klappe_model::{Gaze, GazeTarget, ObjectMark, ObjectTrack};
 
 const TRACK_COLOR: FigureColor = FigureColor::Cyan;
 
@@ -146,14 +146,21 @@ fn a_carried_object_keeps_its_offset_to_the_figure() {
 /// with it to 90°.
 #[test]
 fn a_carried_object_turns_with_the_figure() {
-    let (_, mut plan) = with_table(vec![
+    let (set, mut plan) = with_table(vec![
         object_mark(0.0, 5.0, Some("e")),
         object_mark(20.0, 30.0, None),
     ]);
-    plan.figures[0].marks[1].facing_deg = 90.0;
+    let look = |at_s, x_m, y_m| Gaze {
+        turned: false,
+        at_s,
+        target: GazeTarget::Point {
+            at: Point::new(x_m, y_m),
+        },
+    };
+    plan.figures[0].gaze = vec![look(0.0, 12.0, 6.0), look(8.0, 7.0, 16.0)];
     let track = plan.object_track("t").unwrap();
 
-    let place = object_at(&plan, track, 8.0).unwrap();
+    let place = object_at(&set, &plan, track, 8.0).unwrap();
 
     assert!(near(place.at, Point::new(10.0, 9.0)));
     assert!((place.facing_deg - 90.0).abs() < 1e-9);
@@ -162,13 +169,13 @@ fn a_carried_object_turns_with_the_figure() {
 /// A carrier that is not in the scene (or not there yet) leaves the marks to say.
 #[test]
 fn a_carrier_the_plan_does_not_have_changes_nothing() {
-    let (_, plan) = with_table(vec![
+    let (set, plan) = with_table(vec![
         object_mark(0.0, 5.0, Some("nobody")),
         object_mark(10.0, 15.0, None),
     ]);
     let track = plan.object_track("t").unwrap();
 
-    let place = object_at(&plan, track, 5.0).unwrap();
+    let place = object_at(&set, &plan, track, 5.0).unwrap();
 
     assert!(near(place.at, Point::new(10.0, 3.0)));
 }

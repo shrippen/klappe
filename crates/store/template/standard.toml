@@ -1,7 +1,8 @@
 # The built-in templates (LH-07): typical set-ups of figures and cameras. Places are in metres
 # from the insertion point; 0 degrees faces right, y grows downwards (FORMAT.md). A camera's
 # `id` and `label` are placeholders (a placed camera gets free ones), `follows` names a figure's
-# `slot`. The names are in the catalogue (`template.<id>`).
+# `slot`. A figure's `gaze` (D-64) looks at a point, or at a figure's `slot` or a camera's `id`
+# (`kind = "figure"` or `"camera"`). The names are in the catalogue (`template.<id>`).
 
 # Shot and reverse shot: two figures face each other; one camera over each one's shoulder, a
 # wide one for the whole. All stand on one side of the 180 degree line between the figures.
@@ -13,14 +14,20 @@ slot = "A"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = -1.0, y_m = 0.0 }
-facing_deg = 0.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "figure", id = "B" }
 
 [[vorlage.figures]]
 slot = "B"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = 1.0, y_m = 0.0 }
-facing_deg = 180.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "figure", id = "A" }
 
 [[vorlage.cameras]]
 id = "a"
@@ -68,14 +75,20 @@ slot = "A"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = -0.8, y_m = 0.0 }
-facing_deg = 0.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "figure", id = "B" }
 
 [[vorlage.figures]]
 slot = "B"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = 0.8, y_m = 0.0 }
-facing_deg = 180.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "figure", id = "A" }
 
 [[vorlage.cameras]]
 id = "a"
@@ -122,19 +135,47 @@ slot = "A"
 [[vorlage.figures.marks]]
 at_s = 0.0
 at = { x_m = 0.0, y_m = 0.0 }
-facing_deg = 0.0
 [[vorlage.figures.marks]]
 at_s = 2.9
 at = { x_m = 4.0, y_m = 0.0 }
-facing_deg = 0.0
 [[vorlage.figures.marks]]
 at_s = 5.0
 at = { x_m = 4.0, y_m = 3.0 }
-facing_deg = 90.0
 [[vorlage.figures.marks]]
 at_s = 7.1
 at = { x_m = 7.0, y_m = 3.0 }
-facing_deg = 0.0
+
+[[vorlage.figures.gaze]]
+at_s = 0.0
+target = { kind = "point", at = { x_m = 2.0, y_m = 0.0 } }
+turned = true
+
+[[vorlage.figures.gaze]]
+at_s = 0.5
+target = { kind = "way" }
+
+[[vorlage.figures.gaze]]
+at_s = 2.9
+target = { kind = "point", at = { x_m = 6.0, y_m = 0.0 } }
+turned = true
+
+[[vorlage.figures.gaze]]
+at_s = 3.4
+target = { kind = "way" }
+
+[[vorlage.figures.gaze]]
+at_s = 5.0
+target = { kind = "point", at = { x_m = 4.0, y_m = 5.0 } }
+turned = true
+
+[[vorlage.figures.gaze]]
+at_s = 5.5
+target = { kind = "way" }
+
+[[vorlage.figures.gaze]]
+at_s = 7.1
+target = { kind = "point", at = { x_m = 9.0, y_m = 3.0 } }
+turned = true
 
 [[vorlage.cameras]]
 id = "a"

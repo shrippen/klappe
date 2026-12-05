@@ -1,7 +1,8 @@
 //! A scene's floor plans as project edits (LH-04): add, copy, rename, move, remove.
 
 use klappe_model::{
-    Arrival, Departure, FigureTrack, FloorPlan, Mark, Point, Pose, Project, Scene, SetPlan,
+    Arrival, Departure, FigureTrack, FloorPlan, Gaze, GazeTarget, Mark, Point, Pose, Project,
+    Scene, SetPlan,
 };
 
 use super::{slug, unique_id};
@@ -13,10 +14,11 @@ const PLAN_NAME_PREFIX: &str = "Plan";
 const PLAN_LETTERS: std::ops::RangeInclusive<char> = 'A'..='Z';
 
 /// Where the speakers of a scene stand when a plan begins (LH-09): in a row along the top edge
-/// of the set, `SEAT_EDGE_M` in, facing into the set, at most `SEAT_STEP_M` apart.
+/// of the set, `SEAT_EDGE_M` in, looking into the set (a point `SEAT_GAZE_M` ahead of each, D-64),
+/// at most `SEAT_STEP_M` apart.
 const SEAT_EDGE_M: f64 = 0.8;
 const SEAT_STEP_M: f64 = 1.0;
-const SEAT_FACING_DEG: f64 = 90.0;
+const SEAT_GAZE_M: f64 = 2.0;
 
 /// A copy of "Plan A" is named "Plan A (2)", the next "Plan A (3)".
 const COPY_FIRST_NUMBER: usize = 2;
@@ -91,10 +93,17 @@ pub(crate) fn seat_speakers(project: &mut Project, scene: usize, plan: usize, id
     for (id, at) in ids.iter().zip(places) {
         plan.figures.push(FigureTrack {
             character: id.clone(),
+            gaze: vec![Gaze {
+                // The way a seated speaker faces is a turn of its mark.
+                turned: true,
+                at_s: 0.0,
+                target: GazeTarget::Point {
+                    at: Point::new(at.x_m, at.y_m + SEAT_GAZE_M),
+                },
+            }],
             marks: vec![Mark {
                 at_s: 0.0,
                 at,
-                facing_deg: SEAT_FACING_DEG,
                 pose: Pose::Standing,
                 hold_s: 0.0,
                 via: Vec::new(),

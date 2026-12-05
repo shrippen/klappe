@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use klappe_model::LinkTarget;
+use klappe_model::{GazeTarget, LinkTarget};
 use klappe_services::{
     Arrival, Bend, Curve, Layer, Lock, PlanEdit, Point, Rig, Role, ServiceError, Session, Shape,
     Snapping, Source,
@@ -79,8 +79,15 @@ fn a_mark_before_the_first_shifts_the_times_later() {
     assert!(near(track.marks[0].at, p(20.0, 9.5)));
     assert_eq!(track.marks[0].at_s, 0.0);
     assert_eq!(track.marks[0].hold_s, 0.0);
-    // It faces the old first mark, which is to its left.
-    assert_eq!(track.marks[0].facing_deg, 180.0);
+    // The turns (0 s and 9 s) move later with the old marks; the new mark brings none, but the
+    // way to the old first mark looks where it goes (`Way` from the new first mark).
+    let looks = track.gaze.iter().filter(|g| g.target != GazeTarget::Way);
+    let times: Vec<f64> = looks.map(|g| g.at_s).collect();
+    assert_eq!(track.gaze[0].target, GazeTarget::Way);
+    assert_eq!(track.gaze[0].at_s, 0.0);
+    assert_eq!(times.len(), 2);
+    assert!((times[0] - walk_s).abs() < 1e-9);
+    assert!((times[1] - (9.0 + walk_s)).abs() < 1e-9);
     // The old first mark keeps its place and pause; it, and all later ones, come later.
     assert!(near(track.marks[1].at, p(17.0, 9.5)));
     assert_eq!(track.marks[1].hold_s, 5.0);

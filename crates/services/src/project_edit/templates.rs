@@ -2,9 +2,11 @@
 //! placeholder stands for (LH-07).
 
 use klappe_model::{
-    camera_mark_fault, figure_mark_fault, object_mark_fault, Camera, FigureColor, FigureTrack,
-    FloorPlan, ObjectMark, ObjectTrack, Point, Project, Template, TemplateFigure,
+    camera_mark_fault, figure_mark_fault, gaze_fault, object_mark_fault, Camera, FigureColor,
+    FigureTrack, FloorPlan, Gaze, GazeTarget, ObjectMark, ObjectTrack, Point, Project, SetPlan,
+    Template, TemplateFigure,
 };
+use klappe_stellprobe::gaze_target_at;
 use klappe_store::{builtin_templates, check_template};
 
 use super::{add_character, free_character_name, name_of, slug, unique_id, Numbered};
@@ -85,31 +87,135 @@ pub(crate) fn place(
         .and_then(|s| s.plans.get_mut(plan))
         .ok_or(ServiceError::Gone)?;
 
-    for (figure, (_, character)) in template.figures.iter().zip(&bound) {
-        target.figures.push(FigureTrack {
-            character: character.clone(),
-            marks: figure.marks.iter().map(|m| m.shifted(by_m)).collect(),
-        });
-    }
-
+    // Cameras first: a gaze at one needs the id it got on this plan.
+    let mut cameras: Vec<(&str, String)> = Vec::new();
     for camera in &template.cameras {
         let letter = free_letter(&target.cameras)?;
         let follows = camera
             .follows
             .as_ref()
             .and_then(|slot| bound_to(&bound, slot));
+        let id = letter.to_ascii_lowercase().to_string();
 
+        cameras.push((camera.id.as_str(), id.clone()));
         target.cameras.push(Camera {
-            id: letter.to_ascii_lowercase().to_string(),
+            id,
             label: letter.to_string(),
             marks: camera.marks.iter().map(|m| m.shifted(by_m)).collect(),
             follows,
             ..camera.clone()
         });
     }
+
+    let placed = |t: &GazeTarget| placed_target(t, by_m, &bound, &cameras);
+    let figures: Vec<_> = template
+        .figures
+        .iter()
+        .zip(&bound)
+        .map(|(figure, (_, character))| FigureTrack {
+            character: character.clone(),
+            gaze: retarget(&figure.gaze, &placed),
+            marks: figure.marks.iter().map(|m| m.shifted(by_m)).collect(),
+        })
+        .collect();
+    target.figures.extend(figures);
     target.object_tracks.extend(ways);
 
     Ok(())
+}
+
+/// A gaze target of a template put on a plan: a point shifted by `by_m`, a figure or a camera of
+/// the template at the one made for it (`bound`, `cameras`: old id and new id); `None` for one
+/// that has none and for an object.
+fn placed_target(
+    target: &GazeTarget,
+    by_m: (f64, f64),
+    bound: &[(&str, String)],
+    cameras: &[(&str, String)],
+) -> Option<GazeTarget> {
+    match target {
+        GazeTarget::Point { at } => Some(GazeTarget::Point {
+            at: at.shifted(by_m),
+        }),
+        GazeTarget::Figure { id } => bound_to(bound, id).map(|id| GazeTarget::Figure { id }),
+        GazeTarget::Camera { id } => cameras
+            .iter()
+            .find(|(old, _)| old == id)
+            .map(|(_, id)| GazeTarget::Camera { id: id.clone() }),
+        GazeTarget::Way => Some(GazeTarget::Way),
+        // An object id of another set means nothing here; templates file them as points.
+        GazeTarget::Object { .. } => None,
+    }
+}
+
+/// A gaze target of a plan filed in a template: a point relative to `back`, a figure as its
+/// placeholder (`slots`: character and slot), a camera as it is when the plan has it; `None`
+/// for one the template cannot hold (an object: `file_gaze` makes it a point first).
+fn filed_target(
+    target: &GazeTarget,
+    back: Point,
+    slots: &[(String, String)],
+    plan: &FloorPlan,
+) -> Option<GazeTarget> {
+    match target {
+        GazeTarget::Point { at } => Some(GazeTarget::Point {
+            at: filed(*at, back),
+        }),
+        GazeTarget::Figure { id } => {
+            let found = slots.iter().find(|(character, _)| character == id);
+            found.map(|(_, slot)| GazeTarget::Figure { id: slot.clone() })
+        }
+        GazeTarget::Camera { id } => plan.camera(id).map(|_| target.clone()),
+        GazeTarget::Way => Some(target.clone()),
+        // `file_gaze` made it a point before.
+        GazeTarget::Object { .. } => None,
+    }
+}
+
+/// Gives each of `figures` the gaze of the figure of `plan` it was made from, filed as
+/// `filed_target` says; a gaze whose target the template cannot hold is dropped. A gaze at an
+/// object of the plan's set is filed as a free point where the object is at the gaze's time (an id
+/// means nothing in another set); with no such place it is dropped.
+fn file_gaze(
+    figures: &mut [TemplateFigure],
+    (project, plan): (&Project, &FloorPlan),
+    back: Point,
+    slots: &[(String, String)],
+) {
+    let none = SetPlan::default();
+    let set = project
+        .locations
+        .iter()
+        .find(|l| l.id == plan.location)
+        .map_or(&none, |l| &l.set);
+    let filed_gaze = |t: &GazeTarget| filed_target(t, back, slots, plan);
+    let at_place = |g: &Gaze| match g.target {
+        GazeTarget::Object { .. } => gaze_target_at(set, plan, &g.target, g.at_s).map(|at| Gaze {
+            turned: false,
+            at_s: g.at_s,
+            target: GazeTarget::Point { at },
+        }),
+        _ => Some(g.clone()),
+    };
+
+    for (figure, track) in figures.iter_mut().zip(&plan.figures) {
+        let gaze: Vec<Gaze> = track.gaze.iter().filter_map(at_place).collect();
+
+        figure.gaze = retarget(&gaze, &filed_gaze);
+    }
+}
+
+/// `gaze` with each target put through `f`; a gaze whose target `f` has no answer for is dropped.
+fn retarget(gaze: &[Gaze], f: &dyn Fn(&GazeTarget) -> Option<GazeTarget>) -> Vec<Gaze> {
+    gaze.iter()
+        .filter_map(|g| {
+            Some(Gaze {
+                turned: g.turned,
+                at_s: g.at_s,
+                target: f(&g.target)?,
+            })
+        })
+        .collect()
 }
 
 /// Binds each placeholder of `template` to a character for the plan at `scene`, `plan`, in
@@ -229,6 +335,11 @@ fn check_inserted(template: &Template, at: Point) -> Result<(), ServiceError> {
         if let Some(fault) = marks.iter().find_map(figure_mark_fault) {
             return Err(refused(fault));
         }
+
+        let gaze = figure.gaze.iter().map(|g| g.shifted(by_m));
+        if let Some(fault) = gaze.filter_map(|g| gaze_fault(&g)).next() {
+            return Err(refused(fault));
+        }
     }
 
     for camera in &template.cameras {
@@ -295,7 +406,7 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
     let back = Point::new(-origin.x_m, -origin.y_m);
 
     let mut slots: Vec<(String, String)> = Vec::new();
-    let mut figures = Vec::new();
+    let mut figures: Vec<TemplateFigure> = Vec::new();
     for track in &source.figures {
         let base = project
             .character(&track.character)
@@ -310,8 +421,11 @@ fn save(project: &mut Project, scene: &str, plan: &str, name: &str) -> Result<()
                 .iter()
                 .map(|m| m.map_points(|p| filed(p, back)))
                 .collect(),
+            gaze: Vec::new(),
         });
     }
+
+    file_gaze(&mut figures, (project, source), back, &slots);
 
     let cameras = source
         .cameras
@@ -564,6 +678,54 @@ mod tests {
         let way = &project.templates[0].object_tracks[0];
         assert_eq!(way.object, PILLAR);
         assert_eq!(way.marks[0].carried_by, None);
+    }
+
+    /// An object id of a template names nothing on the plan it is put on: dropped.
+    #[test]
+    fn a_gaze_at_an_object_is_not_placed() {
+        let object = GazeTarget::Object {
+            id: "saeule-1".into(),
+        };
+
+        assert_eq!(placed_target(&object, (1.0, 1.0), &[], &[]), None);
+        assert_eq!(
+            placed_target(&GazeTarget::Way, (1.0, 1.0), &[], &[]),
+            Some(GazeTarget::Way)
+        );
+    }
+
+    /// An object's id means nothing in another set: a gaze at the pillar is filed as the free
+    /// point where the pillar stands, like one on that place.
+    #[test]
+    fn a_gaze_at_an_object_is_filed_as_its_place() {
+        let (mut project, scene, plan) = example(Point::new(6.0, 4.0), "burgvogt");
+        let pillar = project.locations[0]
+            .set
+            .objects
+            .iter()
+            .find(|o| o.id == PILLAR)
+            .unwrap()
+            .at;
+        let track = &mut project.scenes[0].plans[0].figures[0];
+        track.gaze = vec![
+            Gaze {
+                turned: false,
+                at_s: 1.0,
+                target: GazeTarget::Object { id: PILLAR.into() },
+            },
+            Gaze {
+                turned: false,
+                at_s: 2.0,
+                target: GazeTarget::Point { at: pillar },
+            },
+        ];
+        project.scenes[0].plans[0].object_tracks.clear();
+
+        save(&mut project, &scene, &plan, "Blick").unwrap();
+
+        let gaze = &project.templates[0].figures[0].gaze;
+        assert_eq!(gaze.len(), 2);
+        assert_eq!(gaze[0].target, gaze[1].target);
     }
 
     /// A way that would leave the bounds of a template where it is put down is refused, like

@@ -1,6 +1,9 @@
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use common::{burgvogt_gaze, elisabeth_gaze};
 use klappe_model::*;
 use klappe_store::{drop_backup, load, load_backup, save, save_backup, save_script, StoreError};
 
@@ -39,11 +42,10 @@ fn object(id: &str, kind: &str, label: &str, at: Point, w: f64, d: f64) -> SetOb
     }
 }
 
-fn mark(at_s: f64, x: f64, y: f64, facing_deg: f64, hold_s: f64) -> Mark {
+fn mark(at_s: f64, x: f64, y: f64, hold_s: f64) -> Mark {
     Mark {
         at_s,
         at: Point::new(x, y),
-        facing_deg,
         pose: Pose::Standing,
         hold_s,
         via: Vec::new(),
@@ -109,21 +111,20 @@ fn plan() -> FloorPlan {
     plan.figures = vec![
         FigureTrack {
             character: "elisabeth".into(),
+            gaze: elisabeth_gaze(),
             marks: vec![
-                mark(0.0, 3.0, 6.5, 0.0, 2.0),
-                mark(6.0, 10.0, 6.5, 0.0, 4.0),
+                mark(0.0, 3.0, 6.5, 2.0),
+                mark(6.0, 10.0, 6.5, 4.0),
                 Mark {
                     via: vec![Point::new(12.0, 3.625)],
-                    ..mark(14.0, 16.0, 3.0, 270.0, 0.0)
+                    ..mark(14.0, 16.0, 3.0, 0.0)
                 },
             ],
         },
         FigureTrack {
             character: "burgvogt".into(),
-            marks: vec![
-                mark(0.0, 17.0, 9.5, 180.0, 5.0),
-                mark(9.0, 12.0, 6.5, 180.0, 0.0),
-            ],
+            gaze: burgvogt_gaze(),
+            marks: vec![mark(0.0, 17.0, 9.5, 5.0), mark(9.0, 12.0, 6.5, 0.0)],
         },
     ];
 

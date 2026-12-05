@@ -1,11 +1,13 @@
 //! The marks of set objects that figures move (LH-24): add, remove, carry.
 
 use klappe_model::{
-    normalize_deg, FloorPlan, ObjectMark, ObjectTrack, Point, Project, SetObject, SetPlan,
+    normalize_deg, FloorPlan, GazeTarget, ObjectMark, ObjectTrack, Point, Project, SetObject,
+    SetPlan,
 };
 use klappe_stellprobe::{object_at, Placement, Source};
 
 use super::free_id;
+use super::gaze::free_gazes;
 use super::marks::WALK_SPEED_M_S;
 use super::{bad_mark, current_index, PlanEdit, Scope};
 use crate::error::ServiceError;
@@ -87,7 +89,7 @@ pub(super) fn add_object_mark(
         .marks
         .last()
         .is_some_and(|m| m.carried_by.is_some() && time_s > m.at_s)
-        .then(|| object_at(scope.plan, track, time_s))
+        .then(|| placed(scope.set.as_deref(), scope.plan, track, time_s))
         .flatten();
     let marks = &mut scope.plan.object_tracks[index].marks;
 
@@ -191,24 +193,30 @@ pub(super) fn object_ids(project: &Project, location: &str) -> Vec<String> {
         .collect()
 }
 
-/// The objects of the set before an edit that may remove some, for `forget_removed`.
-pub(super) fn watch_removal(
-    project: &Project,
-    location: &str,
-    edit: &PlanEdit,
-) -> Option<Vec<String>> {
-    matches!(edit, PlanEdit::Remove { .. } | PlanEdit::RemoveGroup { .. })
-        .then(|| object_ids(project, location))
+/// The set before an edit that may remove objects from it, for `forget_removed`.
+pub(super) fn watch_removal(project: &Project, location: &str, edit: &PlanEdit) -> Option<SetPlan> {
+    if !matches!(edit, PlanEdit::Remove { .. } | PlanEdit::RemoveGroup { .. }) {
+        return None;
+    }
+
+    project
+        .locations
+        .iter()
+        .find(|l| l.id == location)
+        .map(|l| l.set.clone())
 }
 
-/// Takes the tracks of the objects an edit removed from the set out of every plan of that
-/// location: an object removed in one scene leaves no way behind in another. `before` is
-/// `watch_removal` from before the edit; a track that named no object already stays.
-pub(super) fn forget_removed(project: &mut Project, location: &str, before: Option<&[String]>) {
+/// Frees the gazes at the objects an edit removed from the set, and takes their tracks out, in
+/// every plan of that location: an object removed in one scene leaves no way and no gaze
+/// behind in another. `before` is `watch_removal` from before the edit; a track that named no
+/// object already stays.
+pub(super) fn forget_removed(project: &mut Project, location: &str, before: Option<&SetPlan>) {
     let Some(before) = before else {
         return;
     };
     let now = object_ids(project, location);
+    let before_ids: Vec<&str> = before.objects.iter().map(|o| o.id.as_str()).collect();
+    let removed = before_ids.iter().filter(|id| !now.iter().any(|n| n == *id));
 
     for plan in project
         .scenes
@@ -216,14 +224,32 @@ pub(super) fn forget_removed(project: &mut Project, location: &str, before: Opti
         .flat_map(|s| &mut s.plans)
         .filter(|p| p.location == location)
     {
+        for id in removed.clone() {
+            free_gazes(plan, before, &GazeTarget::Object { id: (*id).into() });
+        }
         plan.object_tracks
-            .retain(|t| now.contains(&t.object) || !before.contains(&t.object));
+            .retain(|t| now.contains(&t.object) || !before_ids.contains(&t.object.as_str()));
     }
 }
 
 /// Where object `id` is shown at `time_s` when it has a way.
-pub(super) fn shown(plan: &FloorPlan, id: &str, time_s: f64) -> Option<Placement> {
-    object_at(plan, plan.object_track(id)?, time_s)
+pub(super) fn shown(
+    set: Option<&SetPlan>,
+    plan: &FloorPlan,
+    id: &str,
+    time_s: f64,
+) -> Option<Placement> {
+    placed(set, plan, plan.object_track(id)?, time_s)
+}
+
+/// `object_at` on a set that may be missing: a carrier then looks at nothing there.
+pub(super) fn placed(
+    set: Option<&SetPlan>,
+    plan: &FloorPlan,
+    track: &ObjectTrack,
+    time_s: f64,
+) -> Option<Placement> {
+    object_at(set.unwrap_or(&SetPlan::default()), plan, track, time_s)
 }
 
 /// Puts `object` where it is shown (a copy of a moving object starts there), turned as shown.

@@ -5,6 +5,7 @@ use klappe_model::FloorPlan;
 use super::{Layer, Lock, Session};
 use crate::error::ServiceError;
 use crate::field::Field;
+use crate::plan_edit::{settle_all, shift_between};
 
 /// Snapping to tenths of a second, the step of the timeline's readout.
 const TENTHS_PER_S: f64 = 10.0;
@@ -181,7 +182,26 @@ fn shot<'a>(plan: &'a FloorPlan, id: &str) -> Result<&'a klappe_model::Shot, Ser
         .ok_or_else(|| ServiceError::NoShot(id.to_owned()))
 }
 
+/// The gazes of a figure's mark go with it when it is dragged in time.
+fn move_gazes(plan: &mut FloorPlan, grab: &Grab, t_s: f64) {
+    let Grab::FigureMark { character, index } = grab else {
+        return;
+    };
+    let track = plan.figures.iter_mut().find(|f| f.character == *character);
+    let Some(track) = track else {
+        return;
+    };
+    let Some(mark) = track.marks.get(*index) else {
+        return;
+    };
+    let times = (mark.at_s, track.marks.get(index + 1).map(|m| m.at_s));
+
+    shift_between(&mut track.gaze, times, t_s - mark.at_s);
+}
+
 fn set(plan: &mut FloorPlan, grab: &Grab, t_s: f64) -> Result<(), ServiceError> {
+    move_gazes(plan, grab, t_s);
+
     let slot = match grab {
         Grab::FigureMark { character, index } => plan
             .figures
@@ -214,6 +234,8 @@ fn set(plan: &mut FloorPlan, grab: &Grab, t_s: f64) -> Result<(), ServiceError> 
     };
 
     *slot.ok_or_else(|| bad_grab(grab))? = t_s;
+    settle_all(plan);
+
     Ok(())
 }
 
@@ -221,5 +243,79 @@ fn bad_grab(grab: &Grab) -> ServiceError {
     ServiceError::BadValue {
         field: Field::Source,
         value: format!("{grab:?}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use klappe_model::{
+        Arrival, Curve, Departure, FigureTrack, Gaze, GazeTarget, Mark, Point, Pose, SetPlan,
+    };
+    use klappe_stellprobe::figure_placed;
+
+    use super::*;
+
+    fn mark(at_s: f64, x_m: f64, y_m: f64) -> Mark {
+        Mark {
+            at_s,
+            at: Point::new(x_m, y_m),
+            pose: Pose::Standing,
+            hold_s: 0.0,
+            via: Vec::new(),
+            curve: Curve::default(),
+            arrival: Arrival::Walk,
+            departure: Departure::Stay,
+        }
+    }
+
+    /// Marks 0 s (0, 0), 10 s (10, 0), 20 s (10, 10); mark 1 turned to 270° (a point at its
+    /// time), `Way` before it and after it, as a turn of it sets them.
+    fn turned() -> FloorPlan {
+        let way = |at_s| Gaze {
+            turned: false,
+            at_s,
+            target: GazeTarget::Way,
+        };
+        let mut plan = FloorPlan::new("p", "P");
+        plan.figures = vec![FigureTrack {
+            character: "a".into(),
+            marks: vec![
+                mark(0.0, 0.0, 0.0),
+                mark(10.0, 10.0, 0.0),
+                mark(20.0, 10.0, 10.0),
+            ],
+            gaze: vec![
+                way(0.0),
+                Gaze {
+                    turned: true,
+                    at_s: 10.0,
+                    target: GazeTarget::Point {
+                        at: Point::new(10.0, -2.0),
+                    },
+                },
+                way(10.5),
+            ],
+        }];
+
+        plan
+    }
+
+    /// A mark dragged late in time and back again looks where it goes after its turn, as it
+    /// did before.
+    #[test]
+    fn a_mark_dragged_and_back_walks_on_after_its_turn() {
+        let mut plan = turned();
+        let grab = Grab::FigureMark {
+            character: "a".into(),
+            index: 1,
+        };
+
+        set(&mut plan, &grab, 19.5).unwrap();
+        set(&mut plan, &grab, 10.0).unwrap();
+
+        let facing = figure_placed(&SetPlan::default(), &plan, &plan.figures[0], 15.0)
+            .unwrap()
+            .facing_deg;
+        assert!((facing - 90.0).abs() < 1e-9, "{facing} vs 90");
     }
 }

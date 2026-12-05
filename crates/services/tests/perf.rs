@@ -58,7 +58,6 @@ fn mark(n: usize, at_s: f64, via: Option<Point>) -> Mark {
     Mark {
         at_s,
         at: spot(n),
-        facing_deg: (n * 17 % 360) as f64,
         pose: Pose::Standing,
         hold_s: 1.0,
         via: via.into_iter().collect(),
@@ -90,6 +89,7 @@ fn figure(i: usize) -> FigureTrack {
 
     FigureTrack {
         character: format!("c{i}"),
+        gaze: Vec::new(),
         marks,
     }
 }

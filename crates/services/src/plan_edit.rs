@@ -14,6 +14,7 @@ mod check;
 mod drawings;
 mod edge_snap;
 mod edit;
+mod gaze;
 mod grid;
 mod group;
 mod heights;
@@ -38,6 +39,7 @@ pub use bound::can_label;
 use check::check;
 use drawings::set_drawing_style;
 pub(crate) use edge_snap::snap_to_edges;
+pub(crate) use gaze::{settle_all, shift_between};
 pub(crate) use grid::snap;
 pub use grid::Grid;
 use heights::edit_height;
@@ -129,13 +131,18 @@ pub(crate) fn apply(
         tracked: &tracked,
     };
 
+    let figures_before = scope.plan.figures.clone();
     let done = match edit.area() {
         Area::Arrange => arrange(&mut scope, snap_to, edit),
         Area::Create => create(&mut scope, dir, edit),
         Area::Change => change(&mut scope, dir, edit),
     };
 
-    props::forget_removed(project, &location, removing.as_deref());
+    if done.is_ok() {
+        gaze::follow_marks(&figures_before, scope.plan);
+        gaze::settle_all(scope.plan);
+    }
+    props::forget_removed(project, &location, removing.as_ref());
     bound::follow(project, at, time_s, &held);
 
     done

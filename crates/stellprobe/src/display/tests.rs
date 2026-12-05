@@ -54,7 +54,6 @@ fn mark(at_s: f64, x: f64, y: f64) -> Mark {
     Mark {
         at_s,
         at: Point::new(x, y),
-        facing_deg: 0.0,
         pose: Pose::Standing,
         hold_s: 0.0,
         via: Vec::new(),
@@ -74,10 +73,12 @@ fn plan() -> FloorPlan {
     p.figures = vec![
         FigureTrack {
             character: "e".into(),
+            gaze: Vec::new(),
             marks: vec![mark(0.0, 2.0, 6.0), mark(8.0, 7.0, 6.0)],
         },
         FigureTrack {
             character: "v".into(),
+            gaze: Vec::new(),
             marks: vec![mark(0.0, 12.0, 6.0)],
         },
     ];

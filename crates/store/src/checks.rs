@@ -5,9 +5,9 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use klappe_model::{
-    is_floor_offset_m, is_image_opacity, is_object_height_m, is_object_size_m, is_opening_width_m,
-    is_outline, Binding, Location, ObjectShape, Opening, Scene, MAX_OBJECT_M, MIN_IMAGE_OPACITY,
-    MIN_OBJECT_M, NOTE_MIN_WIDTH_M,
+    gazes_fault, is_floor_offset_m, is_image_opacity, is_object_height_m, is_object_size_m,
+    is_opening_width_m, is_outline, Binding, Location, ObjectShape, Opening, Scene, MAX_OBJECT_M,
+    MIN_IMAGE_OPACITY, MIN_OBJECT_M, NOTE_MIN_WIDTH_M,
 };
 
 use crate::{is_image_path, sun, StoreError, IMAGES_DIR};
@@ -104,6 +104,29 @@ pub(super) fn check_labels(path: &Path, scenes: &[Scene]) -> Result<(), StoreErr
                         label.id, label.bound
                     )));
                 }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// A figure's gazes (D-64) are in order of time, finite and within the bounds of the plan.
+pub(super) fn check_gazes(path: &Path, scenes: &[Scene]) -> Result<(), StoreError> {
+    for scene in scenes {
+        for plan in &scene.plans {
+            for track in &plan.figures {
+                let Some(fault) = gazes_fault(&track.gaze) else {
+                    continue;
+                };
+
+                return Err(StoreError::Parse {
+                    path: path.to_path_buf(),
+                    message: format!(
+                        "{}/{}: gaze of {} is not usable ({fault:?}): times in order, finite, within the set",
+                        scene.id, plan.id, track.character
+                    ),
+                });
             }
         }
     }

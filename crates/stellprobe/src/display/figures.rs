@@ -1,9 +1,12 @@
 //! The figures of a plan: ways, marks with their signs, bodies and the facing wedge.
 
-use klappe_model::{Arrival, Departure, FigureColor, FigureTrack, FloorPlan, Mark, Point, Project};
+use klappe_model::{
+    Arrival, Departure, FigureColor, FigureTrack, FloorPlan, Mark, Point, Project, SetPlan,
+};
 
 use crate::figure::{body_radius_m, group_dots, GROUP_DOT_RADIUS_M, GROUP_RADIUS_M};
-use crate::motion::{figure_at, figure_opacity_at, path, walked_ways};
+use crate::gaze::figure_placed;
+use crate::motion::{figure_opacity_at, path, walked_ways};
 
 use super::{
     Item, Role, Shape, Source, CHEVRON_DEG, FULL_OPACITY, MARK_RADIUS_M, NOSE_HALF_DEG, NOSE_M,
@@ -11,7 +14,13 @@ use super::{
 };
 
 /// The way of a figure and its numbered marks.
-fn way_items(track: &FigureTrack, color: FigureColor, items: &mut Vec<Item>) {
+fn way_items(
+    set: &SetPlan,
+    plan: &FloorPlan,
+    track: &FigureTrack,
+    color: FigureColor,
+    items: &mut Vec<Item>,
+) {
     // A way the figure does not walk (to a mark it appears at, or after it left) is not
     // drawn: the path breaks there (LH-26).
     let walked = walked_ways(track);
@@ -39,7 +48,8 @@ fn way_items(track: &FigureTrack, color: FigureColor, items: &mut Vec<Item>) {
             character: track.character.clone(),
             index,
         });
-        items.extend(sign_items(mark, color, &source));
+        let facing_deg = figure_placed(set, plan, track, mark.at_s).map_or(0.0, |p| p.facing_deg);
+        items.extend(sign_items(mark, facing_deg, color, &source));
         items.push(Item {
             role: Role::Mark(color, mark.pose),
             shape: Shape::Circle {
@@ -53,16 +63,22 @@ fn way_items(track: &FigureTrack, color: FigureColor, items: &mut Vec<Item>) {
     }
 }
 
-pub(super) fn figure_items(project: &Project, plan: &FloorPlan, t_s: f64, items: &mut Vec<Item>) {
+pub(super) fn figure_items(
+    project: &Project,
+    set: &SetPlan,
+    plan: &FloorPlan,
+    t_s: f64,
+    items: &mut Vec<Item>,
+) {
     for track in &plan.figures {
         let Some(character) = project.character(&track.character) else {
             continue;
         };
         let color = character.color;
 
-        way_items(track, color, items);
+        way_items(set, plan, track, color, items);
 
-        let Some(place) = figure_at(track, t_s) else {
+        let Some(place) = figure_placed(set, plan, track, t_s) else {
             continue;
         };
         let opacity = figure_opacity_at(track, t_s);
@@ -112,10 +128,16 @@ pub(super) fn figure_items(project: &Project, plan: &FloorPlan, t_s: f64, items:
 }
 
 /// The chevrons of a mark (LH-26): one behind the ring pointing at it where the figure
-/// appears, one in front pointing away from it where it leaves, along the mark's facing.
-fn sign_items(mark: &Mark, color: FigureColor, source: &Option<Source>) -> Vec<Item> {
+/// appears, one in front pointing away from it where it leaves, along the figure's facing
+/// (`facing_deg`) at the mark's time.
+fn sign_items(
+    mark: &Mark,
+    facing_deg: f64,
+    color: FigureColor,
+    source: &Option<Source>,
+) -> Vec<Item> {
     let mut signs = Vec::new();
-    let heading = mark.facing_deg.to_radians();
+    let heading = facing_deg.to_radians();
     let at = |reach_m: f64| {
         Point::new(
             mark.at.x_m + reach_m * heading.cos(),
@@ -141,7 +163,7 @@ fn sign_items(mark: &Mark, color: FigureColor, source: &Option<Source>) -> Vec<I
         signs.push(Item {
             role: Role::Mark(color, mark.pose),
             shape: Shape::Polyline {
-                points: chevron(at(reach_m), mark.facing_deg),
+                points: chevron(at(reach_m), facing_deg),
             },
             label: None,
             source: source.clone(),

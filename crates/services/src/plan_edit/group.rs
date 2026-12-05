@@ -4,11 +4,12 @@
 use std::cmp::Reverse;
 
 use klappe_model::{
-    normalize_deg, Arrival, Departure, LinkTarget, Mark, ObjectMark, ObjectTrack, Point,
+    Arrival, Departure, GazeTarget, LinkTarget, Mark, ObjectMark, ObjectTrack, Point,
 };
 use klappe_stellprobe::{Bend, ObjectGrip, Source};
 
 use super::bound;
+use super::gaze::{mark_facing, shift_from};
 use super::images;
 use super::marks::WALK_SPEED_M_S;
 use super::props;
@@ -105,17 +106,41 @@ pub(super) fn duplicate(
     by_m: (f64, f64),
 ) -> Result<(), ServiceError> {
     let mut made = 0;
+    let mut renamed = Renamed::new();
 
     for source in copy_order(sources) {
-        if matches!(copy(scope, &source, by_m)?, Copied::Made) {
+        if matches!(copy(scope, &source, by_m, &mut renamed)?, Copied::Made) {
             made += 1;
         }
     }
-    if made > 0 {
-        return Ok(());
+    if made == 0 {
+        return Err(ServiceError::NotCopyable);
     }
 
-    Err(ServiceError::NotCopyable)
+    retarget_copies(scope, &renamed);
+
+    Ok(())
+}
+
+/// Which element each copy of one `duplicate` was made from: (original, copy).
+type Renamed = Vec<(GazeTarget, GazeTarget)>;
+
+/// A gaze of a copied figure at an element copied with it looks at that element's copy.
+fn retarget_copies(scope: &mut Scope<'_>, renamed: &Renamed) {
+    for (_, copy) in renamed {
+        let GazeTarget::Figure { id } = copy else {
+            continue;
+        };
+        let Some(track) = scope.plan.figures.iter_mut().find(|f| f.character == *id) else {
+            continue;
+        };
+
+        for gaze in &mut track.gaze {
+            if let Some((_, copy)) = renamed.iter().find(|(old, _)| *old == gaze.target) {
+                gaze.target = copy.clone();
+            }
+        }
+    }
 }
 
 /// `sources` without repeats, in their order.
@@ -181,9 +206,18 @@ fn placings(scope: &mut Scope<'_>, sources: &[Source]) -> Result<Vec<Placing>, S
     sources
         .iter()
         .map(|source| {
+            // A figure's mark faces as its figure looks at the mark's time (`gaze.rs`).
+            let looking = figure_mark(scope, source)
+                .and_then(|(character, index)| mark_facing(scope, &character, index));
             let held = target(scope, source)?;
             let facing_deg = match &held {
-                Target::Place { facing_deg, .. } => Some(**facing_deg),
+                Target::Place {
+                    facing_deg: Some(facing_deg),
+                    ..
+                } => Some(**facing_deg),
+                Target::Place {
+                    facing_deg: None, ..
+                } => looking,
                 Target::Wall(wall) => Some(wall.from.bearing_deg(wall.to)),
                 Target::Drawing(drawing) => Some(drawing.rotation_deg),
                 _ => None,
@@ -248,9 +282,14 @@ fn bend_number(bend: Bend) -> usize {
     }
 }
 
-fn copy(scope: &mut Scope<'_>, source: &Source, by_m: (f64, f64)) -> Result<Copied, ServiceError> {
+fn copy(
+    scope: &mut Scope<'_>,
+    source: &Source,
+    by_m: (f64, f64),
+    renamed: &mut Renamed,
+) -> Result<Copied, ServiceError> {
     match source {
-        Source::Object(id) => copy_object(scope, id, by_m)?,
+        Source::Object(id) => copy_object(scope, id, by_m, renamed)?,
         Source::Light(id) => {
             let lights = &mut scope.plan.lights;
             let mut light = lights
@@ -292,14 +331,20 @@ fn copy(scope: &mut Scope<'_>, source: &Source, by_m: (f64, f64)) -> Result<Copi
             let mut camera = scope.plan.camera(id).cloned().ok_or(ServiceError::Gone)?;
             let letter = free_letter(&scope.plan.cameras)?;
 
-            camera.id = letter.to_ascii_lowercase().to_string();
+            let old = std::mem::replace(&mut camera.id, letter.to_ascii_lowercase().to_string());
+            renamed.push((
+                GazeTarget::Camera { id: old },
+                GazeTarget::Camera {
+                    id: camera.id.clone(),
+                },
+            ));
             camera.label = letter.to_string();
             for mark in &mut camera.marks {
                 *mark = mark.shifted(by_m);
             }
             scope.plan.cameras.push(camera);
         }
-        _ => return copy_track(scope, source, by_m),
+        _ => return copy_track(scope, source, by_m, renamed),
     }
 
     Ok(Copied::Made)
@@ -311,9 +356,10 @@ fn copy_track(
     scope: &mut Scope<'_>,
     source: &Source,
     by_m: (f64, f64),
+    renamed: &mut Renamed,
 ) -> Result<Copied, ServiceError> {
     match source {
-        Source::Figure(character) => copy_figure(scope, character, by_m)?,
+        Source::Figure(character) => copy_figure(scope, character, by_m, renamed)?,
         Source::Mark { character, index } => copy_mark(scope, character, *index, by_m)?,
         Source::ObjectMark { object, index } => copy_object_mark(scope, object, *index, by_m)?,
         _ => return Ok(Copied::Left),
@@ -325,8 +371,13 @@ fn copy_track(
 /// Copies object `id` into the set, where it is shown plus `by_m`. Its way in this plan comes
 /// along, `by_m` away at the same times; a carrier stays, as a copied camera follows the same
 /// figure.
-fn copy_object(scope: &mut Scope<'_>, id: &str, by_m: (f64, f64)) -> Result<(), ServiceError> {
-    let shown = props::shown(scope.plan, id, scope.time_s);
+fn copy_object(
+    scope: &mut Scope<'_>,
+    id: &str,
+    by_m: (f64, f64),
+    renamed: &mut Renamed,
+) -> Result<(), ServiceError> {
+    let shown = props::shown(scope.set.as_deref(), scope.plan, id, scope.time_s);
     let set = scope.set.as_deref_mut().ok_or(ServiceError::Gone)?;
     let mut object = set
         .objects
@@ -339,6 +390,10 @@ fn copy_object(scope: &mut Scope<'_>, id: &str, by_m: (f64, f64)) -> Result<(), 
     object.id = props::free_object_id(set, scope.tracked);
     object.at = object.at.shifted(by_m);
     let copied = object.id.clone();
+    renamed.push((
+        GazeTarget::Object { id: id.into() },
+        GazeTarget::Object { id: copied.clone() },
+    ));
     set.objects.push(object);
 
     let Some(track) = scope.plan.object_track(id) else {
@@ -358,6 +413,7 @@ fn copy_figure(
     scope: &mut Scope<'_>,
     character: &str,
     by_m: (f64, f64),
+    renamed: &mut Renamed,
 ) -> Result<(), ServiceError> {
     let mut track = scope
         .plan
@@ -366,8 +422,19 @@ fn copy_figure(
         .ok_or(ServiceError::Gone)?;
 
     track.character = copy_character(scope.characters, character)?;
+    renamed.push((
+        GazeTarget::Figure {
+            id: character.into(),
+        },
+        GazeTarget::Figure {
+            id: track.character.clone(),
+        },
+    ));
     for mark in &mut track.marks {
         *mark = mark.shifted(by_m);
+    }
+    for gaze in &mut track.gaze {
+        *gaze = gaze.shifted(by_m);
     }
     scope.plan.figures.push(track);
 
@@ -388,15 +455,18 @@ fn copy_mark(
         .figures
         .iter_mut()
         .find(|f| f.character == character);
-    let marks = &mut track.ok_or(ServiceError::Gone)?.marks;
+    let track = track.ok_or(ServiceError::Gone)?;
+    let marks = &mut track.marks;
     let origin = marks.get(index).cloned().ok_or(ServiceError::Gone)?;
 
     let at = origin.at.shifted(by_m);
     let walk_s = origin.at.distance_m(at) / WALK_SPEED_M_S;
+    if let Some(next) = marks.get(index + 1) {
+        shift_from(&mut track.gaze, next.at_s, walk_s);
+    }
     let new = Mark {
         at_s: origin.at_s + origin.hold_s + walk_s,
         at,
-        facing_deg: normalize_deg(origin.at.bearing_deg(at)),
         hold_s: 0.0,
         via: Vec::new(),
         curve: Default::default(),
@@ -404,12 +474,12 @@ fn copy_mark(
         ..origin
     };
 
-    for later in &mut marks[index + 1..] {
+    for later in &mut track.marks[index + 1..] {
         later.at_s += walk_s;
     }
-    marks.insert(index + 1, new);
+    track.marks.insert(index + 1, new);
     // The figure leaves at the copy, behind the way, not at the mark it was copied from.
-    marks[index].departure = Departure::Stay;
+    track.marks[index].departure = Departure::Stay;
 
     // Links to the marks behind move on by one, as removing a mark moves them up.
     for link in &mut scope.plan.links {

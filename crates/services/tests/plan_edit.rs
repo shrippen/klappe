@@ -145,26 +145,6 @@ fn moves_object_light_and_wall() {
 }
 
 #[test]
-fn turns_are_kept_within_a_full_turn() {
-    let mut s = open();
-    let facing = |s: &Session| s.plan().unwrap().figures[0].marks[0].facing_deg;
-    let turn = |s: &mut Session, deg: f64| {
-        s.edit_plan(PlanEdit::Turn {
-            source: mark("elisabeth", 0),
-            facing_deg: deg,
-        })
-        .unwrap();
-    };
-
-    turn(&mut s, -90.0);
-    assert_eq!(facing(&s), 270.0);
-    turn(&mut s, 450.0);
-    assert_eq!(facing(&s), 90.0);
-    turn(&mut s, 360.0);
-    assert_eq!(facing(&s), 0.0);
-}
-
-#[test]
 fn turns_object_light_and_wall() {
     let mut s = open();
 
@@ -315,10 +295,11 @@ fn removes_object_light_and_wall() {
 }
 
 /// Elisabeth's last mark: (16, 3), arrives at 14 s, no pause. A mark at (16, 7.2) is 4.2 m
-/// away: 4.2 / 1.4 = 3 s, so 17 s, facing 90° (down).
+/// away: 4.2 / 1.4 = 3 s, so 17 s. Her last gaze (a turn) would hold on the way: `Way` follows.
 #[test]
 fn a_new_mark_arrives_after_the_walk() {
     let mut s = open();
+    let gazes = s.plan().unwrap().figures[0].gaze.len();
 
     s.edit_plan(PlanEdit::AddMark {
         character: "elisabeth".into(),
@@ -329,11 +310,11 @@ fn a_new_mark_arrives_after_the_walk() {
     let marks = &s.plan().unwrap().figures[0].marks;
     assert_eq!(marks.len(), 4);
     assert!((marks[3].at_s - 17.0).abs() < 1e-9, "{}", marks[3].at_s);
-    assert!((marks[3].facing_deg - 90.0).abs() < 1e-9);
+    assert_eq!(s.plan().unwrap().figures[0].gaze.len(), gazes + 1);
 }
 
 /// Burgvogt's mark 0 (17, 9.5) arrives at 0 s and stays 5 s; 2.8 m up to (17, 6.7) take 2 s:
-/// 0 + 5 + 2 = 7 s, facing 270° (up).
+/// 0 + 5 + 2 = 7 s; his turn at the removed mark went, the turn at 0 s gets a `Way` from 5 s.
 #[test]
 fn a_new_mark_waits_for_the_pause() {
     let mut s = open();
@@ -350,7 +331,8 @@ fn a_new_mark_waits_for_the_pause() {
 
     let marks = &s.plan().unwrap().figures[1].marks;
     assert!((marks[1].at_s - 7.0).abs() < 1e-9, "{}", marks[1].at_s);
-    assert!((marks[1].facing_deg - 270.0).abs() < 1e-9);
+    let gaze = &s.plan().unwrap().figures[1].gaze;
+    assert_eq!((gaze.len(), gaze[1].at_s), (2, 5.0));
 }
 
 #[test]
@@ -371,7 +353,7 @@ fn a_first_mark_starts_at_the_playhead() {
     let track = s.plan().unwrap().figure("burgvogt").unwrap();
     assert_eq!(track.marks.len(), 1);
     assert_eq!(track.marks[0].at_s, 5.0);
-    assert_eq!(track.marks[0].facing_deg, 0.0);
+    assert!(track.gaze.is_empty());
 }
 
 #[test]
@@ -690,28 +672,6 @@ fn a_shift_keeps_a_wall_start_on_the_grid() {
     let wall = &location_set(&s).walls[index];
     assert!(near(wall.from, p(2.0, 3.0)), "{:?}", wall.from);
     assert!(near(wall.to, p(5.25, 3.0)), "{:?}", wall.to);
-}
-
-/// Camera A faces 330 at the start: 15 more is 345; Elisabeth's first mark faces 0: 15 less
-/// is -15, kept as 345.
-#[test]
-fn a_spin_adds_to_the_facing() {
-    let mut s = open();
-
-    s.edit_plan(PlanEdit::Spin {
-        source: Source::Camera("a".into()),
-        by_deg: 15.0,
-    })
-    .unwrap();
-    s.edit_plan(PlanEdit::Spin {
-        source: mark("elisabeth", 0),
-        by_deg: -15.0,
-    })
-    .unwrap();
-
-    let plan = s.plan().unwrap();
-    assert_eq!(plan.cameras[0].marks[0].facing_deg, 345.0);
-    assert_eq!(plan.figures[0].marks[0].facing_deg, 345.0);
 }
 
 /// Wall 0 runs (0, 0) to (20, 0): direction 0, middle (10, 0), half length 10. Spun by 15 it

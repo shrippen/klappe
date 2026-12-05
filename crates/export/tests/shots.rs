@@ -71,10 +71,10 @@ fn camera(id: &str, label: &str, lens_mm: f64) -> Camera {
 fn figure(id: &str, x: f64) -> FigureTrack {
     FigureTrack {
         character: id.into(),
+        gaze: Vec::new(),
         marks: vec![Mark {
             at_s: 0.0,
             at: Point::new(x, 5.0),
-            facing_deg: 0.0,
             pose: Pose::Standing,
             hold_s: 0.0,
             via: Vec::new(),

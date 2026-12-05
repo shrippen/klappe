@@ -15,7 +15,6 @@
                 "x_m": 3.0,
                 "y_m": 6.5
               },
-              "facing_deg": 0.0,
               "pose": "standing",
               "hold_s": 2.0
             },
@@ -25,7 +24,6 @@
                 "x_m": 10.0,
                 "y_m": 6.5
               },
-              "facing_deg": 0.0,
               "pose": "standing",
               "hold_s": 4.0
             },
@@ -35,7 +33,6 @@
                 "x_m": 16.0,
                 "y_m": 3.0
               },
-              "facing_deg": 270.0,
               "pose": "standing",
               "hold_s": 0.0,
               "via": [
@@ -44,6 +41,53 @@
                   "y_m": 3.625
                 }
               ]
+            }
+          ],
+          "gaze": [
+            {
+              "at_s": 0.0,
+              "target": {
+                "kind": "point",
+                "at": {
+                  "x_m": 5.0,
+                  "y_m": 6.5
+                }
+              },
+              "turned": true
+            },
+            {
+              "at_s": 2.0,
+              "target": {
+                "kind": "way"
+              }
+            },
+            {
+              "at_s": 6.0,
+              "target": {
+                "kind": "point",
+                "at": {
+                  "x_m": 12.0,
+                  "y_m": 6.5
+                }
+              },
+              "turned": true
+            },
+            {
+              "at_s": 10.0,
+              "target": {
+                "kind": "way"
+              }
+            },
+            {
+              "at_s": 14.0,
+              "target": {
+                "kind": "point",
+                "at": {
+                  "x_m": 16.0,
+                  "y_m": 1.0
+                }
+              },
+              "turned": true
             }
           ]
         },
@@ -56,7 +100,6 @@
                 "x_m": 17.0,
                 "y_m": 9.5
               },
-              "facing_deg": 180.0,
               "pose": "standing",
               "hold_s": 5.0
             },
@@ -66,9 +109,38 @@
                 "x_m": 12.0,
                 "y_m": 6.5
               },
-              "facing_deg": 180.0,
               "pose": "standing",
               "hold_s": 0.0
+            }
+          ],
+          "gaze": [
+            {
+              "at_s": 0.0,
+              "target": {
+                "kind": "point",
+                "at": {
+                  "x_m": 15.0,
+                  "y_m": 9.5
+                }
+              },
+              "turned": true
+            },
+            {
+              "at_s": 5.0,
+              "target": {
+                "kind": "way"
+              }
+            },
+            {
+              "at_s": 9.0,
+              "target": {
+                "kind": "point",
+                "at": {
+                  "x_m": 10.0,
+                  "y_m": 6.5
+                }
+              },
+              "turned": true
             }
           ]
         }

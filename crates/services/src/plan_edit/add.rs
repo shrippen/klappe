@@ -55,6 +55,7 @@ pub(super) fn add_mark(
         None => {
             scope.plan.figures.push(FigureTrack {
                 character: character.to_owned(),
+                gaze: Vec::new(),
                 marks: Vec::new(),
             });
             scope.plan.figures.len() - 1
@@ -62,18 +63,14 @@ pub(super) fn add_mark(
     };
     let marks = &mut scope.plan.figures[index].marks;
 
-    // The figure arrives, waits, then walks at `WALK_SPEED_M_S` and faces its way.
-    let (at_s, facing_deg) = match marks.last() {
-        None => (first_s, 0.0),
-        Some(prev) => (
-            prev.at_s + prev.hold_s + prev.at.distance_m(at) / WALK_SPEED_M_S,
-            normalize_deg(prev.at.bearing_deg(at)),
-        ),
+    // The figure arrives, waits, then walks at `WALK_SPEED_M_S`; it faces its way (D-64).
+    let at_s = match marks.last() {
+        None => first_s,
+        Some(prev) => prev.at_s + prev.hold_s + prev.at.distance_m(at) / WALK_SPEED_M_S,
     };
     marks.push(Mark {
         at_s,
         at,
-        facing_deg,
         pose: Pose::Standing,
         hold_s: 0.0,
         via: Vec::new(),

@@ -115,6 +115,7 @@ fn coming_and_going() -> FloorPlan {
     let mut p = plan();
     let mut track = FigureTrack {
         character: "e".into(),
+        gaze: Vec::new(),
         marks: vec![
             mark(0.0, 1.0, 1.0),
             mark(10.0, 5.0, 1.0),

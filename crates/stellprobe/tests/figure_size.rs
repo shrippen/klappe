@@ -26,10 +26,10 @@ fn list(size_m: Option<f64>, group: Option<u32>) -> DisplayList {
     let mut plan = FloorPlan::new("a", "Plan A");
     plan.figures = vec![FigureTrack {
         character: "e".into(),
+        gaze: Vec::new(),
         marks: vec![Mark {
             at_s: 0.0,
             at: Point::new(2.0, 6.0),
-            facing_deg: 0.0,
             pose: Pose::Standing,
             hold_s: 0.0,
             via: Vec::new(),
