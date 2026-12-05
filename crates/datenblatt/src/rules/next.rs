@@ -7,7 +7,7 @@ use crate::mark::{Mark, Now, Reg};
 use crate::model::{SetupAnswers, Sheet, ShotRef, Slate, Take};
 use crate::rules::EntityKind;
 use crate::stamp::Stamp;
-use crate::template::{FieldId, Level, Values};
+use crate::template::{FieldId, Kind, Level, Values};
 use crate::value::Value;
 
 /// The order takes were made in.
@@ -213,6 +213,10 @@ impl Sheet {
             let Some(value) = self.read(field, values).filter(|_| field.carry) else {
                 continue;
             };
+            // Old focus text (LF-18) stays on its take; only a distance goes on.
+            if field.kind == Kind::Distance && !matches!(value, Value::Distance(_)) {
+                continue;
+            }
             out.set(field.id.clone(), Some(value.clone()), now.mark);
         }
 

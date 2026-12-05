@@ -3,10 +3,12 @@
 use super::*;
 
 const SPEC_EXAMPLE: &str = r#"
-schema: 2
+schema: 3
 klappe: {bild: "12", einstellung: "4", take: 3}
+shot: null                     # the example's sheet has no Klappe link
 drehtag: {name: "DT05", datum: "2026-12-03"}
 uhrzeit: "2026-12-03T22:13:00+01:00"
+splat: null                    # and no splat before the take
 hero:
   datei: null                  # über die Klappe zugeordnet
   iso: 800
@@ -28,22 +30,24 @@ kamera:
 witness:
   datei: null                  # über die Klappe zugeordnet
   lief: true
-fokus: {start: "2.4 m", ende: "1.1 m"}
+fokus: {start: 2.4, ende: 1.1, einheit: "m"}
 fokusring: {art: "band"}       # band | graviert
 muster: {drin: true}
 einstellung_neu:               # Felder der Ebene „Neue Einstellung“ dieser Einstellung
   hdri: true
 "#;
 
-const GOLDEN: &str = r#"schema: 2
+const GOLDEN: &str = r#"schema: 3
 klappe:
   bild: "12"
   einstellung: "4"
   take: 3
+shot: null
 drehtag:
   name: "DT05"
   datum: "2026-12-03"
 uhrzeit: "2026-12-03T22:13:00+01:00"
+splat: null
 hero:
   datei: null
   iso: 800
@@ -66,8 +70,9 @@ witness:
   datei: null
   lief: true
 fokus:
-  start: "2.4 m"
-  ende: "1.1 m"
+  start: 2.4
+  ende: 1.1
+  einheit: "m"
 fokusring:
   art: "band"
 muster:
@@ -150,61 +155,6 @@ fn take_yaml_spherical_hidden_and_empty_values() {
     // An unticked check is false.
     assert_eq!(v["witness"]["lief"], Yaml::Bool(false));
     assert!(text.contains("  squeeze: null\n"));
-}
-
-#[test]
-fn an_empty_take_has_the_fixed_keys_and_nulls() {
-    let mut fx = fixture();
-    let take = fx
-        .sheet
-        .add_take(fx.day, slate("1", "2", 3), at(STAMP_A))
-        .unwrap();
-
-    let v = parse(&take_yaml(&fx.sheet, take).unwrap());
-
-    assert_eq!(v["schema"], Yaml::Number(2.into()));
-    assert_eq!(v["klappe"]["take"], Yaml::Number(3.into()));
-    assert_eq!(v["uhrzeit"].as_str(), Some(STAMP_A));
-    assert!(v["hero"]["datei"].is_null() && v["witness"]["datei"].is_null());
-    assert!(v["objektiv"]["name"].is_null());
-    assert!(v["einstellung_neu"]["hdri"].is_null());
-}
-
-#[test]
-fn a_group_without_fields_goes_right_after_uhrzeit() {
-    let mut fx = fixture();
-    for field in ["iso", "kelvin", "fps", "shutter", "osmo"] {
-        let off = FieldEdit {
-            enabled: Some(false),
-            ..FieldEdit::default()
-        };
-        fx.sheet.edit_field(&id(field), off, at(STAMP_A)).unwrap();
-    }
-    let take = fx
-        .sheet
-        .add_take(fx.day, slate("1", "1", 1), at(STAMP_A))
-        .unwrap();
-
-    let mut keys = Vec::new();
-    key_paths(&parse(&take_yaml(&fx.sheet, take).unwrap()), "", &mut keys);
-
-    assert_eq!(
-        keys[..10],
-        [
-            "/schema",
-            "/klappe",
-            "/klappe/bild",
-            "/klappe/einstellung",
-            "/klappe/take",
-            "/drehtag",
-            "/drehtag/name",
-            "/drehtag/datum",
-            "/uhrzeit",
-            "/hero"
-        ]
-    );
-    assert_eq!(keys[10], "/hero/datei");
-    assert_eq!(keys[11], "/witness");
 }
 
 #[test]
@@ -389,11 +339,11 @@ fn csv_has_a_column_per_enabled_take_field() {
     let lines: Vec<_> = csv.lines().collect();
     assert_eq!(
         lines[0],
-        "bild,einstellung,take,uhrzeit,hero.iso,hero.weissabgleich_k,hero.fps,hero.shutter,objektiv,objektiv.blende,filter,kamera.stativ,kamera.hoehe_cm,witness.lief,fokus.start,fokus.ende,fokusring.art,muster.drin,einstellung_neu.hdri"
+        "bild,einstellung,take,shot,uhrzeit,splat,hero.iso,hero.weissabgleich_k,hero.fps,hero.shutter,objektiv,objektiv.blende,filter,kamera.stativ,kamera.hoehe_cm,witness.lief,fokus.start,fokus.ende,fokusring.art,muster.drin,fokus.einheit,einstellung_neu.hdri"
     );
     assert_eq!(
         lines[1],
-        format!("12,4,3,{TAKE_TIME},800,3200,25,180°,\"SIRUI 75 mm 1,33x\",2.8,ND=0.6|Pol,true,142,true,2.4 m,1.1 m,band,true,true")
+        format!("12,4,3,,{TAKE_TIME},,800,3200,25,180°,\"SIRUI 75 mm 1,33x\",2.8,ND=0.6|Pol,true,142,true,2.4,1.1,band,true,m,true")
     );
     assert_eq!(lines.len(), 3, "header and two takes");
 }

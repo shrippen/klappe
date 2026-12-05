@@ -7,14 +7,14 @@ use serde::Serialize;
 use serde_json::to_string_pretty;
 use uuid::Uuid;
 
-use super::take_yaml::cell;
+use super::take_yaml::{cell, group_unit, unit_key};
 use crate::error::VfxError;
 use crate::model::{Entity, Optics, Settings, Sheet, Slate, EXPORT_SCHEMA};
 use crate::stamp::Stamp;
-use crate::template::{FieldId, Kind, Label, Level, Template, Values};
+use crate::template::{Field, FieldId, Kind, Label, Level, Template, Values};
 use crate::value::Value;
 
-const CSV_FIXED: [&str; 4] = ["bild", "einstellung", "take", "uhrzeit"];
+const CSV_FIXED: [&str; 6] = ["bild", "einstellung", "take", "shot", "uhrzeit", "splat"];
 
 /// The values of an entity as plain field id to value; cleared ones are left out.
 type Plain = BTreeMap<FieldId, Value>;
@@ -250,36 +250,50 @@ pub fn day_json(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
     Ok(to_string_pretty(&sheet.of_day(day_id)?)?)
 }
 
-/// One take per row after a header line: the slate, the time, then one column per enabled
-/// take field and then per enabled new-setup field (from the take's setup answers), headed
-/// by its export key. Takes in sheet order.
+/// One take per row after a header line: the slate, shot, time and splat, then one column
+/// per enabled take field, one per unit of a group of distances (`fokus.einheit`), and one
+/// per enabled new-setup field (from the take's setup answers), headed by its export key.
+/// Takes in sheet order.
 pub fn takes_csv(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
     sheet.day(day_id)?;
     let (fields, setup_fields) = (
         sheet.template.active(Level::Take),
         sheet.template.active(Level::NewSetup),
     );
+    // The first distance of each group stands for its unit.
+    let mut grouped: Vec<&Field> = Vec::new();
+    for f in fields.iter().filter(|f| f.kind == Kind::Distance) {
+        if !grouped.iter().any(|g| unit_key(g) == unit_key(f)) {
+            grouped.push(f);
+        }
+    }
 
     let mut header: Vec<String> = CSV_FIXED.iter().map(|h| h.to_string()).collect();
-    header.extend(
-        fields
-            .iter()
-            .chain(&setup_fields)
-            .map(|f| f.export_key.clone()),
-    );
+    header.extend(fields.iter().map(|f| f.export_key.clone()));
+    header.extend(grouped.iter().map(|f| unit_key(f)));
+    header.extend(setup_fields.iter().map(|f| f.export_key.clone()));
     let mut out = header.join(",");
     out.push('\n');
 
     for take in sheet.takes_of(day_id) {
+        let empty = Values::new();
+        let setup = sheet.answers_of(take);
+        let answers = setup.map_or(&empty, |s| &s.values);
+        let shot = setup
+            .and_then(|s| s.shot.v.as_ref())
+            .map(|s| s.number.clone());
+        let splat = sheet.take_splat(take).map(|s| s.label());
         let mut row = vec![
             take.slate.v.picture.clone(),
             take.slate.v.setup.clone(),
             take.slate.v.take.to_string(),
+            shot.unwrap_or_default(),
             take.time.v.to_string(),
+            splat.unwrap_or_default(),
         ];
         row.extend(fields.iter().map(|f| cell(sheet, f, &take.values)));
-        let empty = Values::new();
-        let answers = sheet.answers_of(take).map_or(&empty, |s| &s.values);
+        let units = grouped.iter().map(|f| group_unit(sheet, f, &take.values));
+        row.extend(units.map(|u| u.name().to_string()));
         row.extend(setup_fields.iter().map(|f| cell(sheet, f, answers)));
         let cells: Vec<String> = row.iter().map(|c| quote(c)).collect();
         out.push_str(&cells.join(","));

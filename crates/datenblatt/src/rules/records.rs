@@ -70,6 +70,23 @@ fn filter_text(text: &str, part: FilterPart) -> Result<String, VfxError> {
 }
 
 impl Sheet {
+    /// The name to offer for a new day: the newest day's name counted on, keeping its
+    /// digits' width (`DT05` gives `DT06`, `Tag 9` gives `Tag 10`); `first` while there is
+    /// no day; empty when the newest name ends in no number. `first` comes from the app's
+    /// catalogue: this crate holds no text.
+    pub fn propose_day(&self, first: &str) -> String {
+        let Some(newest) = self.live_days().last().map(|d| d.name.v.clone()) else {
+            return first.to_string();
+        };
+        let head = newest.trim_end_matches(|c: char| c.is_ascii_digit());
+        let digits = &newest[head.len()..];
+        let Ok(n) = digits.parse::<u64>() else {
+            return String::new();
+        };
+
+        format!("{head}{:0width$}", n + 1, width = digits.len())
+    }
+
     /// A new shooting day dated by `now`'s local date, or the day that already has the name
     /// (LF-04). Its id is random: a day of the same name made on another device is another
     /// day (LF-05).

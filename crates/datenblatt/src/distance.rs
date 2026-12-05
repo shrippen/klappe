@@ -34,6 +34,14 @@ impl Unit {
             Unit::Ft => "ft",
         }
     }
+
+    /// One of this unit in metres.
+    fn metres(&self) -> f64 {
+        match self {
+            Unit::M => 1.0,
+            Unit::Ft => FOOT_M,
+        }
+    }
 }
 
 /// How far: a finite, non-negative number, or ∞.
@@ -50,6 +58,16 @@ pub struct Distance {
 }
 
 impl Distance {
+    /// The same distance in `unit`, ∞ staying ∞: 8 ft is 2.4384 m.
+    pub(crate) fn in_unit(&self, unit: Unit) -> Distance {
+        let reach = match self.reach {
+            Reach::Finite(n) => Reach::Finite(n * self.unit.metres() / unit.metres()),
+            Reach::Infinite => Reach::Infinite,
+        };
+
+        Distance { reach, unit }
+    }
+
     /// LF-18: focus text of the data before schema 7, in metres: `2,4 m` is 2.4, `8 ft` or
     /// `8'` is 2.44, `240 cm` is 2.4, a bare number counts as metres, `∞` or `unendlich` is
     /// ∞. `None` for text that is no distance.
