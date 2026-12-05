@@ -21,7 +21,7 @@ fn a_catalog_survives_yaml() {
     c.recordings[0].rejected.push("role:sound".into());
     c.missing.push("gone.mp4".into());
 
-    let text = c.to_yaml();
+    let text = c.to_yaml().unwrap();
 
     assert_eq!(Catalog::from_yaml(&text).unwrap(), c);
 }

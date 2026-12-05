@@ -31,6 +31,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 | `imagehead/` | Reads the header of an image file; depends on nothing. |
 | `zip/` | Writes a ZIP archive of stored entries and the CRC-32 that it and PNG need; depends on nothing. |
 | `datenblatt/` | The data sheet from the set, kept by Klappe Companion (`unterwegs/` in `FORMAT.md`, E-19): shooting days, takes by slate, splats, the project's field template, lenses and filters, their rules, the merge of all devices' files by a mark per value, and the export formats as bytes. No files, no window, no clock; depends only on `zip/` in the workspace. Klappe Companion uses it as a Git dependency. |
+| `material/` | The files of a shoot (D-68): sources, files as scanned, recordings (one take in several files: original, proxy, sidecar, chapters, an image series), roles and tasks, where a recording belongs, and the suggestions for role, slate and witness with their reasons; the catalogue of a source as YAML text. No files, no window, no clock, no processes; depends on nothing in the workspace. |
 | `demo/` (crate) | Tool, never shipped: writes the example projects into the root folder `demo/`. |
 | `demo/` (root) | The demo world and the generated example projects; only those two projects ship, embedded by `services/`. |
 
@@ -56,6 +57,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
  model/                                 imagehead/  used by store/ and export/
                                         zip/        used by export/ and datenblatt/
                                         datenblatt/ used by services/ (and Klappe Companion)
+                                        material/   for services/
                                         Klappe Companion also reads projects through store/
                                         raster/     used by stellprobe/
 ```
@@ -76,6 +78,10 @@ Each block is one crate under `crates/`, unless the path says otherwise.
   as bytes and never parses them; `services/` hands the bytes to `datenblatt/`. Klappe writes
   only its own file there (E-19); shots and the checklist stay Klappe's own data, and what
   comes from the set reaches them only through an edit in the session (E-20).
+- `material/` stands beside `datenblatt/`: it depends on nothing in the workspace, and only
+  `services/` is to use it. As with `unterwegs/`, `store/` reads and writes the catalogue
+  files as bytes and `services/` hands them to `material/`. Reading a file's metadata
+  (ffprobe, exiftool) is an external program, like the MP4's ffmpeg.
 - `zip/` stands beside `imagehead/`: it depends on nothing, and only `export/` and
   `datenblatt/` use it. The ZIP format and its CRC-32 live there once; `export/` also takes the
   PNG chunks' CRC from it.
@@ -157,6 +163,8 @@ A change that needs more places than listed is a finding for the audit.
 
 - `store/` and `services/` do not read or write `unterwegs/` yet (E-19 to E-23, 04.12.2026);
   only Klappe Companion uses `datenblatt/` so far.
+- Nothing uses `material/` yet (D-68 stage 1, 06.12.2026): reading sources, the catalogue
+  files and `klappe-cli material` follow in `store/`, `services/` and `cli/`.
 - The window's screenplay editor (`ScreenplayView.qml`) has what the terminal editor has, but its
   undo is the editor's own text history (`scripthistory.h`), not the session's.
 - The window's screenplay editor shows the emphasis without its marks (D-36); the scene number,

@@ -12,9 +12,9 @@ struct Head {
 }
 
 impl Catalog {
-    pub fn to_yaml(&self) -> String {
-        // These types always serialise; an empty string would only follow a serde bug.
-        serde_norway::to_string(self).unwrap_or_default()
+    /// The catalog as YAML; an error rather than an empty text, which would wipe the file.
+    pub fn to_yaml(&self) -> Result<String, MaterialError> {
+        Ok(serde_norway::to_string(self)?)
     }
 
     pub fn from_yaml(text: &str) -> Result<Catalog, MaterialError> {
