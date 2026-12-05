@@ -4,7 +4,7 @@
 //! read_up  (on every read)          per register, marks kept: "2,4 m" -> 2.4 m, "∞" -> ∞;
 //!                                    text that is no distance stays as it is
 //! settle_focus (by the app, an edit) text left in a focus field -> the take's note
-//!                                    ("Fokus: Wand", the words from the app's catalogue),
+//!                                    ("Fokus von: Wand", the words from the app's catalogue),
 //!                                    the focus cleared, the note switched on
 //! ```
 //! The read-up is a function of each register alone, so devices reading up the same data
