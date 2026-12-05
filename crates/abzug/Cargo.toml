@@ -26,5 +26,9 @@ serde_norway.workspace = true
 # Local time for `{datum}` needs the system time zone.
 jiff = { workspace = true, features = ["tz-system"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Drops a written copy from the page cache, so the check reads the disk (MIT/Apache-2.0).
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
 [lints]
 workspace = true

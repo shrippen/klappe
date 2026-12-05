@@ -1,5 +1,5 @@
 //! Runs the `klappe-abzug` binary on a fake card. Every test works in its own folder
-//! under `$HOME/.cache/claude/klappe-abzug-tests/` (not /tmp), offscreen by nature.
+//! under Cargo's `CARGO_TARGET_TMPDIR` (not /tmp), offscreen by nature.
 
 #![allow(clippy::expect_used)]
 
@@ -27,9 +27,9 @@ impl Sandbox {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos());
-        let home = std::env::var_os("HOME").expect("HOME");
-        let root = PathBuf::from(home)
-            .join(".cache/claude/klappe-abzug-tests")
+        // Cargo's folder for test files: under the target folder, never /tmp, on every system.
+        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+            .join("klappe-abzug-tests")
             .join(format!("{name}-{}-{nanos}", std::process::id()));
         let sandbox = Self { root };
         for (rel, data) in CARD_FILES {

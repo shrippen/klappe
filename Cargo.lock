@@ -946,6 +946,7 @@ version = "0.0.1"
 dependencies = [
  "clap",
  "jiff",
+ "rustix",
  "serde",
  "serde_norway",
  "thiserror 2.0.21",

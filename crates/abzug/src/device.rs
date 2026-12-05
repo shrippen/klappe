@@ -10,14 +10,23 @@ const ID_LEN: usize = 8;
 const APP_DIR: &str = "klappe";
 const FILE_NAME: &str = "geraet";
 
-/// The config folder: `$XDG_CONFIG_HOME`, else `~/.config`.
+/// The config folder: `$XDG_CONFIG_HOME`, else the system's (`%APPDATA%` on Windows,
+/// `~/Library/Application Support` on macOS, `~/.config` elsewhere).
 fn config_dir() -> Result<PathBuf, AbzugError> {
     let var = |name: &str| env::var_os(name).filter(|v| !v.is_empty());
     if let Some(dir) = var("XDG_CONFIG_HOME") {
         return Ok(PathBuf::from(dir));
     }
-    let home = var("HOME").ok_or(AbzugError::NoConfigDir)?;
-    Ok(PathBuf::from(home).join(".config"))
+    if cfg!(windows) {
+        return var("APPDATA")
+            .map(PathBuf::from)
+            .ok_or(AbzugError::NoConfigDir);
+    }
+    let home = PathBuf::from(var("HOME").ok_or(AbzugError::NoConfigDir)?);
+    if cfg!(target_os = "macos") {
+        return Ok(home.join("Library/Application Support"));
+    }
+    Ok(home.join(".config"))
 }
 
 /// A random id; the std hasher's keys come from the operating system.
@@ -64,10 +73,10 @@ mod tests {
 
     #[test]
     fn id_is_made_once() {
-        // Under ~/.cache/claude, not /tmp (tmpfs), per the owner's rules.
-        let home = env::var_os("HOME").unwrap();
-        let base = PathBuf::from(home)
-            .join(".cache/claude/klappe-abzug-tests")
+        // Under ~/.cache/claude, not /tmp (tmpfs), where there is a home (not on Windows CI).
+        let base = env::var_os("HOME")
+            .map_or_else(env::temp_dir, |h| PathBuf::from(h).join(".cache/claude"))
+            .join("klappe-abzug-tests")
             .join(format!("dev-{}", random_id()));
         let first = device_id_in(&base).unwrap();
         assert!(valid(&first));

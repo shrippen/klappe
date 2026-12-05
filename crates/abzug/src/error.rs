@@ -20,7 +20,7 @@ pub enum AbzugError {
     BadSource(PathBuf),
     #[error("{path}: cannot use the report: {reason}")]
     Report { path: PathBuf, reason: String },
-    #[error("no config folder: set XDG_CONFIG_HOME or HOME")]
+    #[error("no config folder: set XDG_CONFIG_HOME")]
     NoConfigDir,
 }
 

@@ -25,7 +25,29 @@ pub(crate) fn hex(hash: u128) -> String {
 
 /// Reads `path` once and returns its checksum.
 pub(crate) fn hash_file(path: &Path) -> Result<u128, AbzugError> {
-    let mut file = File::open(path).map_err(io_at(path))?;
+    let file = File::open(path).map_err(io_at(path))?;
+    hash_open(path, file)
+}
+
+/// The checksum of `path` as the disk holds it: the copy was synced, so dropping the file's
+/// pages from the cache makes the read come from the medium (Linux; elsewhere the cache may
+/// still answer).
+fn hash_on_disk(path: &Path) -> Result<u128, AbzugError> {
+    let file = File::open(path).map_err(io_at(path))?;
+    forget_cached(&file);
+    hash_open(path, file)
+}
+
+#[cfg(target_os = "linux")]
+fn forget_cached(file: &File) {
+    // Only advice: when the kernel ignores it, the check still compares the bytes.
+    let _ = rustix::fs::fadvise(file, 0, None, rustix::fs::Advice::DontNeed);
+}
+
+#[cfg(not(target_os = "linux"))]
+fn forget_cached(_file: &File) {}
+
+fn hash_open(path: &Path, mut file: File) -> Result<u128, AbzugError> {
     let mut hasher = new_hasher();
     let mut buf = vec![0u8; CHUNK];
     loop {
@@ -54,7 +76,7 @@ pub(crate) fn verify_all(
                 continue;
             }
             let path = target.join(&outcome.rel);
-            match hash_file(&path) {
+            match hash_on_disk(&path) {
                 Ok(actual) if actual == expected => {}
                 Ok(_) => {
                     // Failing the copy lets the next run retry instead of hitting a conflict.
