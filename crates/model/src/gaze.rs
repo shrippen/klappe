@@ -75,4 +75,14 @@ mod tests {
             GazeTarget::Way
         );
     }
+
+    /// A gaze saved by stage 1 of D-64 still loads; its `turned` is dropped.
+    #[test]
+    fn an_old_turned_field_is_passed_over() {
+        let gaze: Gaze =
+            serde_json::from_str(r#"{"at_s":1.0,"target":{"kind":"way"},"turned":true}"#).unwrap();
+
+        assert_eq!(gaze.target, GazeTarget::Way);
+        assert!(!serde_json::to_string(&gaze).unwrap().contains("turned"));
+    }
 }

@@ -268,8 +268,8 @@ mod tests {
         }
     }
 
-    /// Marks 0 s (0, 0), 10 s (10, 0), 20 s (10, 10); mark 1 turned to 270° (a point at its
-    /// time), `Way` before it and after it, as a turn of it sets them.
+    /// Marks 0 s (0, 0), 10 s (10, 0), 20 s (10, 10); a gaze on a point at mark 1's time,
+    /// `Way` before it and after it, as `settle_ways` derives them.
     fn turned() -> FloorPlan {
         let way = |at_s| Gaze {
             at_s,
