@@ -11,7 +11,7 @@ use super::{
 use crate::error::ServiceError;
 use crate::field::Field;
 use crate::plan_edit::gaze::shift_from;
-use crate::plan_edit::marks::WALK_SPEED_M_S;
+use crate::plan_edit::marks::walk_s;
 use crate::plan_edit::PlanEdit;
 
 /// Marks of both kinds, as a way sees them.
@@ -245,17 +245,17 @@ fn add_before(scope: &mut Scope<'_>, source: &Source, at: Point) -> Result<(), S
 }
 
 fn insert_first<M: Waypoint + Clone>(marks: &mut Vec<M>, mut new: M) -> f64 {
-    let walk_s = marks[0].place().distance_m(*new.place()) / WALK_SPEED_M_S;
+    let way_s = walk_s(*marks[0].place(), *new.place());
     *new.at_s() = *marks[0].at_s();
 
     // What was ignored on the first mark counts now, and must not surprise.
     marks[0].via().clear();
     *marks[0].curve() = Curve::Smooth;
     for mark in marks.iter_mut() {
-        *mark.at_s() += walk_s;
+        *mark.at_s() += way_s;
     }
 
     marks.insert(0, new);
 
-    walk_s
+    way_s
 }

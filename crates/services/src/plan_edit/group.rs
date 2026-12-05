@@ -11,7 +11,7 @@ use klappe_stellprobe::{Bend, ObjectGrip, Source};
 use super::bound;
 use super::gaze::shift_from;
 use super::images;
-use super::marks::WALK_SPEED_M_S;
+use super::marks::{arrival_s, walk_s};
 use super::props;
 use super::target::{target, Target};
 use super::{
@@ -457,12 +457,12 @@ fn copy_mark(
     let origin = marks.get(index).cloned().ok_or(ServiceError::Gone)?;
 
     let at = origin.at.shifted(by_m);
-    let walk_s = origin.at.distance_m(at) / WALK_SPEED_M_S;
+    let way_s = walk_s(origin.at, at);
     if let Some(next) = marks.get(index + 1) {
-        shift_from(&mut track.gaze, next.at_s, walk_s);
+        shift_from(&mut track.gaze, next.at_s, way_s);
     }
     let new = Mark {
-        at_s: origin.at_s + origin.hold_s + walk_s,
+        at_s: arrival_s(origin.at_s, origin.hold_s, way_s),
         at,
         hold_s: 0.0,
         via: Vec::new(),
@@ -472,7 +472,7 @@ fn copy_mark(
     };
 
     for later in &mut track.marks[index + 1..] {
-        later.at_s += walk_s;
+        later.at_s += way_s;
     }
     track.marks.insert(index + 1, new);
     // The figure leaves at the copy, behind the way, not at the mark it was copied from.
@@ -513,9 +513,9 @@ fn copy_object_mark(
     let origin = marks.get(index).cloned().ok_or(ServiceError::Gone)?;
 
     let at = origin.at.shifted(by_m);
-    let walk_s = origin.at.distance_m(at) / WALK_SPEED_M_S;
+    let way_s = walk_s(origin.at, at);
     let new = ObjectMark {
-        at_s: origin.at_s + origin.hold_s + walk_s,
+        at_s: arrival_s(origin.at_s, origin.hold_s, way_s),
         at,
         rotation_deg: origin.rotation_deg,
         hold_s: 0.0,
@@ -523,7 +523,7 @@ fn copy_object_mark(
     };
 
     for later in &mut marks[index + 1..] {
-        later.at_s += walk_s;
+        later.at_s += way_s;
     }
     marks.insert(index + 1, new);
 
