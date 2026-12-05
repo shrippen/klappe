@@ -308,7 +308,9 @@ fn a_short_pause_turns_the_camera_as_far() {
         camera_marks(&s, "a")[1]
     };
 
+    let before = camera_marks(&open(), "a")[1];
     let (short, long) = (turned(0.6), turned(4.0));
+    assert!(!near(long.0, before.0), "the gaze did not turn camera A");
     assert!(near(short.0, long.0), "{:?} against {:?}", short.0, long.0);
 }
 

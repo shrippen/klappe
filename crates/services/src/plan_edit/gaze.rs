@@ -1,7 +1,7 @@
 //! A figure's gaze (D-64): set at the playhead (the cross of a selected figure, dragged in the
 //! plan); the `Way` around the gazes is derived after every edit.
 
-use klappe_model::{FigureTrack, FloorPlan, Gaze, GazeTarget, Mark, SetPlan};
+use klappe_model::{FigureTrack, FloorPlan, Gaze, GazeTarget, Mark, SetPlan, FULL_TURN_DEG};
 use klappe_stellprobe::{figure_placed, gaze_target_at};
 
 use super::moving::turn_followers;
@@ -11,6 +11,9 @@ use crate::error::ServiceError;
 /// How long after a gaze the figure still shows it before it turns back to its way: the switch
 /// of `klappe_stellprobe`'s gaze (`SWITCH_S`), so the gaze is seen at its own time.
 const SHOWN_S: f64 = 0.5;
+
+/// Two facings this close (degrees) are the same: a gaze on the same line turns nothing.
+const SAME_FACING_DEG: f64 = 1e-6;
 
 /// A gaze this near (seconds) to another is the one it replaces.
 const SAME_TIME_S: f64 = 0.1;
@@ -74,9 +77,14 @@ pub(super) fn set_gaze(
         let t_s = t_s.max(at_s);
         let facing = |plan: &FloorPlan| facing_at(&set, plan, character, t_s);
 
-        match (facing(&before), facing(&after)) {
-            (Some(was), Some(now)) => normalize_deg(now - was),
-            _ => 0.0,
+        let (Some(was), Some(now)) = (facing(&before), facing(&after)) else {
+            return 0.0;
+        };
+        // A turn of a rounding error is none: it would move a locked camera by nothing.
+        let deg = normalize_deg(now - was);
+        match deg.min(FULL_TURN_DEG - deg) < SAME_FACING_DEG {
+            true => 0.0,
+            false => deg,
         }
     };
     turn_followers(
