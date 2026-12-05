@@ -207,8 +207,8 @@ pub enum Role {
         cm: u32,
     },
     /// A mark of a camera that moves (D-48), numbered 1, 2, 3 … like a figure's, joined by its
-    /// path; a click on it selects that mark (`Source::CameraMark`). Only the window's list numbers them (the
-    /// label). A drone's marks carry their height in whole metres, numbered or not, on screen
+    /// path; a click on it selects that mark (`Source::CameraMark`). Only the window's list
+    /// numbers them (the label). A drone's marks carry their height in whole metres, numbered or not, on screen
     /// and on paper (D-60); the surface words it with its unit (`Item::caption`).
     CameraMark {
         height_m: Option<u32>,
