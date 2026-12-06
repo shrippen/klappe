@@ -411,15 +411,20 @@ fn project_run(
 }
 
 /// Refuses a run whose folders in a target lead onto the card: a link already in a target,
-/// named as a folder the template makes (`v1/A001 -> <card>/A001`), would be followed.
+/// named as a folder the template makes (`v1/A001 -> <card>/A001`) or as `ascmhl`, would be
+/// followed.
 fn refuse_folders_on_card(cfg: &Config, rels: &[PathBuf]) -> Result<(), AbzugError> {
     let card = folded(&resolved(&cfg.source)?);
     let folders: std::collections::BTreeSet<&Path> =
         rels.iter().filter_map(|rel| rel.parent()).collect();
 
     for target in &cfg.targets {
-        for folder in &folders {
-            let place = target.join(folder);
+        // The ASC MHL history folder too: `ascmhl` as a link would put it on the card.
+        let places = folders
+            .iter()
+            .map(|folder| target.join(folder))
+            .chain(std::iter::once(crate::mhl::history_dir(target)));
+        for place in places {
             if folded(&resolved(&place)?).starts_with(&card) {
                 return Err(AbzugError::LinkOntoCard(place));
             }

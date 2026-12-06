@@ -21,10 +21,15 @@ use crate::verify::hex;
 use jiff::Timestamp;
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const DIR: &str = "ascmhl";
 const CHAIN_FILE: &str = "ascmhl_chain.xml";
+
+/// The history folder in `target`.
+pub(crate) fn history_dir(target: &Path) -> PathBuf {
+    target.join(DIR)
+}
 const CHAIN_CLOSE: &str = "</ascmhldirectory>";
 const FALLBACK_ROOT: &str = "root";
 const DATE_TIME_FORMAT: &str = "%Y-%m-%dT%H:%M:%S+00:00";

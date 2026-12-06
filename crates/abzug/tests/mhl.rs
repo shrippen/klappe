@@ -338,3 +338,16 @@ fn a_name_with_control_characters_leaves_only_itself_out() {
         assert!(entries.iter().all(|e| !e.0.contains('\u{1}')));
     }
 }
+
+/// `ascmhl` in a target as a link onto a card folder: the history must not land on the card.
+#[cfg(unix)]
+#[test]
+fn an_mhl_folder_link_onto_the_card_is_refused() {
+    let sb = Sandbox::new("mhl-link");
+    let (a, b) = (sb.target("A"), sb.target("B"));
+    fs::create_dir_all(&a).expect("mkdir");
+    std::os::unix::fs::symlink(sb.card().join("A001"), a.join("ascmhl")).expect("symlink");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.card().join("A001/ascmhl_chain.xml").exists());
+}
