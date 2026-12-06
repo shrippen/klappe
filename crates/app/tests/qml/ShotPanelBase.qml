@@ -3,13 +3,15 @@ import QtTest
 import Kante
 import "../../qml"
 
-// The fixture of the ShotPanel tests (tst_shotpanel.qml, tst_shotpanelshots.qml): the panel on
-// a fake controller that records what it is sent.
+// The fixture of the ShotPanel tests (tst_shotpanel.qml, tst_shotpanelshots.qml): the panel (the
+// shots, `make`) and the fields of the selected shot beside it (D-71, `makeFields`) on a fake
+// controller that records what it is sent.
 TestCase {
     id: tc
     // The ids of this file, for the tests that build on it.
     readonly property alias fake: fake
     readonly property alias panelComponent: panelComponent
+    readonly property alias fieldsComponent: fieldsComponent
     name: "ShotPanel"
     width: 480
     height: 700
@@ -107,16 +109,43 @@ TestCase {
         }
     }
 
-    function make(own, follows, hint) {
+    Component {
+        id: fieldsComponent
+        ShotFields {
+            width: 480
+            height: 700
+            texts: catalogue
+            controller: fake
+        }
+    }
+
+    function reset() {
         fake.calls = []
         fake.projectJson = "{}"
         fake.follows = []
         fake.axisCalls = []
         fake.shotCalls = []
         fake.accept = true
-        const panel = createTemporaryObject(panelComponent, tc, { shot: Object.assign(row(own, follows), { movement_hint: hint || "" }) })
+    }
+
+    function shotOf(own, follows, hint) {
+        return Object.assign(row(own, follows), { movement_hint: hint || "" })
+    }
+
+    // The panel with a selected shot.
+    function make(own, follows, hint) {
+        reset()
+        const panel = createTemporaryObject(panelComponent, tc, { shot: shotOf(own, follows, hint) })
         verify(panel)
         return panel
+    }
+
+    // The fields of a selected shot.
+    function makeFields(own, follows, hint) {
+        reset()
+        const fields = createTemporaryObject(fieldsComponent, tc, { shot: shotOf(own, follows, hint) })
+        verify(fields)
+        return fields
     }
 
     // Typing keeps the text binding alive, unlike `field.text = ...`.

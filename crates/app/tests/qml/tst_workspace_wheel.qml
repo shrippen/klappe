@@ -29,9 +29,15 @@ TestCase {
         Qt.application.domain = "klappe.test"
     }
 
-    function make() {
+    readonly property var shotRow: ({
+        follows: "", id: "s12-3", number: "12.3", camera: "a", camera_label: "A", size: "medium",
+        angle: "eye-level", movement: "static", lens_mm: 50, own_lens_mm: null,
+        description: "", props: "", gear: "", crew: "", note: "", axis_jump: false, axis_against: ""
+    })
+
+    function make(shot) {
         fake.planJson = JSON.stringify({ width: 20, depth: 13, shapes: [] })
-        const win = createTemporaryObject(windowComponent, tc, { width: 1700, height: 900 })
+        const win = createTemporaryObject(windowComponent, tc, { width: 1700, height: 900, shot: shot || null })
         verify(win)
         const work = win.workspace
         work.fold("script", false)

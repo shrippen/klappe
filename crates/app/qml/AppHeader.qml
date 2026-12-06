@@ -29,6 +29,7 @@ RowLayout {
     property bool showScript: true
     property bool showShot: true
     property bool showTimeline: true
+    property bool focused: false
     /// The modules of the bar (`{ id, name, icon }`) and the id of the open one (D-11).
     property var modules: []
     property string module: "stellprobe"
@@ -235,6 +236,7 @@ RowLayout {
         KanteMenuItem { objectName: "script"; action: cmds.actScript }
         KanteMenuItem { objectName: "shot"; action: cmds.actShot }
         KanteMenuItem { objectName: "timeline"; action: cmds.actTimeline }
+        KanteMenuItem { objectName: "focus"; action: cmds.actFocus }
         KanteMenuItem { objectName: "scriptShow"; action: cmds.jumpCommands.scriptAction }
         KanteMenuItem { objectName: "planShow"; action: cmds.jumpCommands.planAction }
         KanteMenuSection { text: header.texts.t("script.title") }
@@ -294,6 +296,7 @@ RowLayout {
         showScript: header.showScript
         showShot: header.showShot
         showTimeline: header.showTimeline
+        focused: header.focused
         modules: header.modules
         module: header.module
         showCameraViews: header.showCameraViews

@@ -117,6 +117,23 @@ TestCase {
         return findChild(line, "tracks").tracks.map(t => t.name)
     }
 
+    // D-71: shots that do not overlap share one row of the cut order; one that overlaps another
+    // gets a row of its own (the lanes come from the session, `cut_tracks`).
+    function test_shots_that_do_not_overlap_share_a_row() {
+        const cut = (id, lane, segments) => ({
+            kind: "cut", id: id, name: "", label: "yellow", shown: true, markers: [], lane: lane,
+            layer: "cameras", selected: false,
+            segments: segments.map(s => ({ from_s: s[0], to_s: s[1], text: s[2], key: "s" + s[2], selected: false })) })
+        fake.tracksJson = JSON.stringify([cut("cut", 1, [[0, 6, "1"], [6, 12, "2"], [12, 20, "3"]])])
+        const line = make(de)
+        compare(rows(line), ["Schnittfolge"])
+        compare(findChild(line, "tracks").tracks[0].segments.length, 3)
+
+        fake.tracksJson = JSON.stringify([cut("cut", 1, [[0, 6, "1"], [6, 12, "2"]]), cut("cut-2", 2, [[4, 9, "3"]])])
+        compare(rows(line), ["Schnittfolge", "Schnittfolge 2"])
+        compare(findChild(line, "tracks").tracks.map(t => t.segments.length), [2, 1])
+    }
+
     // D-45: the cut order alone, with the selected element's row; all of them on request.
     function test_folded_shows_the_cut_and_the_selected_row() {
         fake.tracksJson = tracksOfFour
@@ -176,15 +193,18 @@ TestCase {
         fake.tracksJson = tracksOfFour
         const line = make(de)
         const lanes = findChild(line, "tracks")
-        // The layout passes lazily: the height follows the rows, one track and then five.
+        // The layout passes lazily: the rows' height follows the tracks, one and then five; the
+        // timeline's own height is the window's (D-71) and stays.
         wait(300)
-        const folded = line.implicitHeight
+        const folded = lanes.implicitHeight
+        const height = line.height
         line.allTracks = true
         compare(rows(line), ["Schnittfolge", "Anna", "Ben", "A", "L1"])
-        tryCompare(line, "implicitHeight", folded + 4 * lanes.trackHeight)
+        tryCompare(lanes, "implicitHeight", folded + 4 * lanes.trackHeight)
+        compare(line.height, height)
         line.allTracks = false
         compare(rows(line), ["Schnittfolge"])
-        tryCompare(line, "implicitHeight", folded)
+        tryCompare(lanes, "implicitHeight", folded)
     }
 
     function test_the_all_tracks_switch_asks_the_window() {

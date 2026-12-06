@@ -34,7 +34,7 @@ QQC2.ScrollView {
     signal sent(string id, string field, var value)
     /// A value was refused.
     signal turnedDown()
-    /// The storyboard picture is to be picked: the panel owns the file dialog.
+    /// The storyboard picture is to be picked: ShotFields owns the file dialog.
     signal imageRequested()
 
     contentWidth: availableWidth

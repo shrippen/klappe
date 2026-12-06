@@ -32,6 +32,8 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 | `zip/` | Writes a ZIP archive of stored entries and the CRC-32 that it and PNG need; depends on nothing. |
 | `datenblatt/` | The data sheet from the set, kept by Klappe Companion (`unterwegs/` in `FORMAT.md`, E-19): shooting days, takes by slate, splats, the project's field template, lenses and filters, their rules, the merge of all devices' files by a mark per value, and the export formats as bytes. No files, no window, no clock; depends only on `zip/` in the workspace. Klappe Companion uses it as a Git dependency. |
 | `material/` | The files of a shoot (D-68): sources, files as scanned, recordings (one take in several files: original, proxy, sidecar, chapters, an image series), roles and tasks, where a recording belongs, and the suggestions for role, slate and witness with their reasons; the catalogue of a source as YAML text. No files, no window, no clock, no processes; depends on nothing in the workspace. |
+| `remote/` | The only door to a server (D-73): WebDAV over HTTPS (list a folder with ETag, size and date, fetch, put and delete under a condition such as `If-Match`, make a folder) with the account it is given, trusting only the system's certificates; bytes in and out, no project, no files, no keystore. Moved here from Klappe Companion, which uses it as a Git dependency. |
+| `abgleich/` | The WebDAV sync's decisions (D-73): from this machine's files, the server's listing and the state of each file at the last sync, which files go up, come down, are deleted or clash; the state as YAML text. No files, no network, no clock; depends on nothing in the workspace. |
 | `abzug/` | Its own program `klappe-abzug`: copies a memory card to two or more folders in one read, with an XXH3-128 checksum per file, checks every copy, sorts by a folder template only, writes a manifest and an ASC MHL history (`ascmhl/`, `mhl.rs`, with its own C4 id in `c4.rs`) into each target and, given a project, its run into `unterwegs/abzug/<gerät>.yaml`. Works without a project; depends on nothing in the workspace. |
 | `abzug-fenster/` | The window of `abzug/` (D-70): its own program `klappe-abzug-fenster`, Qt Quick with Kante through cxx-qt, for offloading a memory card and nothing else. One page: card (volumes found, any folder), targets with free space, folder template with an example path, project (optional), "Abziehen", then progress and the end. Layers inside: QML (`qml/`) → `bridge.rs` → `session.rs` (what the page shows) with `settings.rs` (targets, template and project per machine, `klappe/abzug-fenster.yaml` in the config folder), `cards.rs` (volumes), `disk.rs` (free space, card size), `plan.rs` (what can start) and `offload.rs` (the run, on a thread of its own, steps queued to the Qt thread) → `abzug/`. Own catalogue (`i18n/`, German and English, compiled in). Runs on a machine without Klappe; depends on `abzug/` only. Takes Kante from the app's `qml/Kante` (one copy in the repository). |
 | `demo/` (crate) | Tool, never shipped: writes the example projects into the root folder `demo/`. |
@@ -61,6 +63,8 @@ Each block is one crate under `crates/`, unless the path says otherwise.
                                         zip/        used by export/ and datenblatt/
                                         datenblatt/ used by services/ (and Klappe Companion)
                                         material/   for services/
+                                        abgleich/   for services/ (sync decisions)
+                                        remote/     used by services/ (WebDAV; and Klappe Companion)
                                         Klappe Companion also reads projects through store/
                                         raster/     used by stellprobe/
  abzug/  a program of its own beside the surfaces; uses no block
@@ -88,6 +92,12 @@ Each block is one crate under `crates/`, unless the path says otherwise.
   `services/` is to use it. As with `unterwegs/`, `store/` reads and writes the catalogue
   files as bytes and `services/` hands them to `material/`. Reading a file's metadata
   (ffprobe, exiftool) is an external program, like the MP4's ffmpeg.
+- `abgleich/` and `remote/` stand beside `material/` (D-73). `abgleich/` depends on nothing in the
+  workspace and only decides; `remote/` is the only block that talks to a server and knows no
+  project. Only `services/` uses either: it has `store/` read and write the project's files and
+  the sync state (outside the project, in this machine's config folder), asks `remote/` for the
+  server's side and lets `abgleich/` decide. The password reaches `services/` from the window,
+  which reads it from the system's keystore (Qt code in `app/`); no block writes it anywhere.
 - `zip/` stands beside `imagehead/`: it depends on nothing, and only `export/` and
   `datenblatt/` use it. The ZIP format and its CRC-32 live there once; `export/` also takes the
   PNG chunks' CRC from it.
@@ -176,6 +186,9 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
+- `remote/` is used by no block yet and `abgleich/` does not exist yet; `services/` binds both
+  in the stages of D-73 (stage 2, PR #547, adds `abgleich/`; stage 3 the session and the
+  window). Klappe Companion still has its own copy of `remote/` until its switch PR.
 - `store/` and `services/` do not read or write `unterwegs/` yet (E-19 to E-23, 04.12.2026);
   only Klappe Companion uses `datenblatt/` so far.
 - The window's screenplay editor (`ScreenplayView.qml`) has what the terminal editor has, but its
