@@ -228,3 +228,11 @@ fn every_kind_is_listed_once_with_its_key_and_stored_name() {
         assert_eq!(stored["type"], kind.name());
     }
 }
+
+#[test]
+fn only_numbers_and_texts_take_suggestions() {
+    assert!(Kind::Text.takes_suggestions());
+    assert!(Kind::Number { unit: None }.takes_suggestions());
+    assert!(!Kind::Check.takes_suggestions());
+    assert!(!Kind::Distance.takes_suggestions());
+}

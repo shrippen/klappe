@@ -209,6 +209,9 @@ impl Field {
         if list.is_empty() {
             return Ok(Vec::new());
         }
+        if !kind.takes_suggestions() {
+            return Err(bad());
+        }
 
         let mut out: Vec<String> = Vec::new();
         for entry in list.iter().filter(|e| !e.trim().is_empty()) {
