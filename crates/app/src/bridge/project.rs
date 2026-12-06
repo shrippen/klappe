@@ -382,6 +382,8 @@ impl qobject::Controller {
         if !notes.is_empty() {
             self.as_mut().say(notes);
         }
+        // An offload since the last opening is read in now (D-70).
+        self.as_mut().check_abzug();
         self.remember(&dir);
         true
     }

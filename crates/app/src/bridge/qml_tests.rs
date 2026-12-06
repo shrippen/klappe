@@ -52,6 +52,30 @@ const MATERIAL_FILES: [&str; 3] = [
     "DT1/Main/C0001.NEV",
     "Ton/012-003_001.WAV",
 ];
+/// The copy of the example `abzug_read.qml` opens, with the report of a card offload of this
+/// machine (device id `ABZUG_DEVICE` in the config folder). `abzug-ziel` is the first target of
+/// the run `eins`. The scenario marks (a file it exports) that the project is open and read;
+/// `play_offloads_when_marked` then appends the runs `zwei`, `drei` and `vier` to the report, as
+/// the offload program would, and plugs in the drive of `drei` on the second marker. The drive of
+/// `vier` never comes back.
+const ABZUG_PROJECT: &str = "abzug-projekt";
+const ABZUG_DEVICE: &str = "0a1b2c3d";
+const ABZUG_MARKS: [&str; 4] = [
+    "abzug-marke.svg",
+    "abzug-marke2.svg",
+    "abzug-marke3.svg",
+    "abzug-marke4.svg",
+];
+/// A report of a newer program: the window cannot read it.
+const ABZUG_NEWER: &str = "schema: 2\nruns: []\n";
+const MARKER_POLL: std::time::Duration = std::time::Duration::from_millis(50);
+const MARKER_TRIES: u32 = 2400;
+const ABZUG_TARGETS: [(&str, &str); 4] = [
+    ("abzug-ziel", "eins"),
+    ("abzug-ziel2", "zwei"),
+    ("abzug-ziel3", "drei"),
+    ("abzug-ziel4", "vier"),
+];
 /// The scripted location of the example, and the name the copy has before the scenario renames it.
 const PLACE_NAME: &str = "SÄNGERSAAL";
 const PLACE_OLD_NAME: &str = "FESTSAAL";
@@ -104,6 +128,7 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(VERSIONS_OUTSIDE_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_UNREADABLE_PROJECT));
     copy_dir(&example, &base.join(MATERIAL_PROJECT));
+    copy_dir(&example, &base.join(ABZUG_PROJECT));
 
     let unreadable = base.join(VERSIONS_UNREADABLE_PROJECT).join("drehbuch");
     std::fs::create_dir_all(&unreadable).unwrap();
@@ -123,6 +148,75 @@ fn write_material_card(base: &Path) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, b"invented").unwrap();
     }
+}
+
+/// The report of `abzug_read.qml` with the first run, and the card files the first two runs
+/// left at their targets (invented). The third target is a drive that is out: `plug_in` makes it.
+/// Returns the report's path and its text with all three runs.
+fn write_abzug_reports(base: &Path) -> (PathBuf, String) {
+    let mut runs = Vec::new();
+    for (target, id) in ABZUG_TARGETS {
+        let folder = base.join(target);
+        runs.push(format!(
+            "- id: {id}\n  started: 2026-12-06T09:00:00Z\n  finished: 2026-12-06T09:10:00Z\n  \
+             card: A001\n  targets:\n  - {folder:?}\n  file_count: 2\n  bytes: 16\n  \
+             state: ok\n  files: []\n"
+        ));
+    }
+    for (target, _) in &ABZUG_TARGETS[..2] {
+        plug_in(&base.join(target));
+    }
+    let report = |runs: &[String]| format!("schema: 1\nruns:\n{}", runs.concat());
+    let dir = base.join(ABZUG_PROJECT).join("unterwegs/abzug");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(format!("{ABZUG_DEVICE}.yaml"));
+    std::fs::write(&file, report(&runs[..1])).unwrap();
+
+    let machine = base.join("config/klappe");
+    std::fs::create_dir_all(&machine).unwrap();
+    std::fs::write(machine.join("geraet"), ABZUG_DEVICE).unwrap();
+
+    (file, report(&runs))
+}
+
+/// The card files of an offload at `folder`.
+fn plug_in(folder: &Path) {
+    for file in &MATERIAL_FILES[..2] {
+        std::fs::create_dir_all(folder.join(file).parent().unwrap()).unwrap();
+        std::fs::write(folder.join(file), b"invented").unwrap();
+    }
+}
+
+/// Plays what happens to the project while `abzug_read.qml` runs, each step when the scenario
+/// has exported its marker below `base`: the report gets `text` (three more runs, two to drives
+/// that are out), then the drive of the third run is plugged in, then the report becomes one the
+/// window cannot read, then the report with the runs again.
+fn play_offloads_when_marked(base: &Path, report: PathBuf, text: String) {
+    let [first, second, third, fourth] = ABZUG_MARKS.map(|name| base.join(name));
+    let drive = base.join(ABZUG_TARGETS[2].0);
+    std::thread::spawn(move || {
+        let wait = |marker: &Path| {
+            for _ in 0..MARKER_TRIES {
+                if marker.exists() {
+                    return true;
+                }
+                std::thread::sleep(MARKER_POLL);
+            }
+            false
+        };
+        if wait(&first) {
+            std::fs::write(&report, &text).unwrap();
+        }
+        if wait(&second) {
+            plug_in(&drive);
+        }
+        if wait(&third) {
+            std::fs::write(&report, ABZUG_NEWER).unwrap();
+        }
+        if wait(&fourth) {
+            std::fs::write(&report, &text).unwrap();
+        }
+    });
 }
 
 /// What `place_answer.qml` answered is in `orte.toml`: the old name is called the heading's
@@ -340,6 +434,8 @@ fn controller_scenarios_hold() {
     write_crlf_project(&base);
     write_hervor_project(&base);
     write_material_card(&base);
+    let (report, later) = write_abzug_reports(&base);
+    play_offloads_when_marked(&base, report, later);
     let locks = folder_lock_works(&base);
     if locks {
         write_locked_projects(&base);
