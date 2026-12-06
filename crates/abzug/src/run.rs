@@ -371,7 +371,16 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
     if let Some(project) = &cfg.project {
         let id = format!("{stamp}-{:09}", started.subsec_nanosecond());
         let entry = project_run(cfg, &head, &outcomes, &sum, id);
-        sum.project_report = Some(merge_project(project, &device_id()?, entry)?);
+        // Like a manifest: the copies are made, so a report that fails is a problem of the
+        // run, and the summary still tells which files are not right everywhere.
+        match device_id().and_then(|device| merge_project(project, &device, entry)) {
+            Ok(path) => sum.project_report = Some(path),
+            Err(err) => {
+                sum.problems
+                    .push(format!("project report not written: {err}"));
+                sum.state = FileState::Failed;
+            }
+        }
     }
     Ok(sum)
 }

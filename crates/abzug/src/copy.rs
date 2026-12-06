@@ -7,7 +7,7 @@
 //! ```
 
 use crate::error::{io_at, AbzugError};
-use crate::verify::{hash_file, new_hasher, CHUNK};
+use crate::verify::{hash_on_disk, new_hasher, CHUNK};
 use jiff::Timestamp;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Write};
@@ -165,7 +165,9 @@ fn discard(slots: &[Slot]) {
 fn finish_slot(slot: Slot, hash: u128) -> TargetState {
     match slot {
         Slot::Done(state) => state,
-        Slot::Same(dest) => match hash_file(&dest) {
+        // From the disk, as the check reads: a copy left unchecked by an aborted run must not
+        // pass from the cache.
+        Slot::Same(dest) => match hash_on_disk(&dest) {
             Ok(existing) if existing == hash => TargetState::Skipped,
             Ok(_) => TargetState::Conflict,
             Err(err) => TargetState::Failed(err.to_string()),

@@ -23,16 +23,10 @@ pub(crate) fn hex(hash: u128) -> String {
     format!("{hash:032x}")
 }
 
-/// Reads `path` once and returns its checksum.
-pub(crate) fn hash_file(path: &Path) -> Result<u128, AbzugError> {
-    let file = File::open(path).map_err(io_at(path))?;
-    hash_open(path, file)
-}
-
 /// The checksum of `path` as the disk holds it: the copy was synced, so dropping the file's
 /// pages from the cache makes the read come from the medium (Linux; elsewhere the cache may
 /// still answer).
-fn hash_on_disk(path: &Path) -> Result<u128, AbzugError> {
+pub(crate) fn hash_on_disk(path: &Path) -> Result<u128, AbzugError> {
     let file = File::open(path).map_err(io_at(path))?;
     forget_cached(&file);
     hash_open(path, file)

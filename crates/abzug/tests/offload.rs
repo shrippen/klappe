@@ -382,3 +382,26 @@ fn a_failed_manifest_keeps_the_other_target() {
     assert!(stdout(&out).contains("manifest"), "{}", stdout(&out));
     assert_eq!(manifests(&b).len(), 2);
 }
+
+/// A project report that cannot be written comes after the copies: the summary with its
+/// problems is still printed.
+#[cfg(unix)]
+#[test]
+fn a_failed_project_report_keeps_the_summary() {
+    use std::os::unix::fs::PermissionsExt;
+    let sb = Sandbox::new("report-fails");
+    let project = sb.project();
+    fs::create_dir_all(&project).expect("mkdir");
+    fs::set_permissions(&project, fs::Permissions::from_mode(0o555)).expect("chmod");
+    if fs::write(project.join("probe"), b"x").is_ok() {
+        // Root writes anyway: nothing to test here.
+        return;
+    }
+    let (a, b) = (sb.target("A"), sb.target("B"));
+    let project_arg = project.to_str().expect("utf-8 path");
+    let out = sb.abzug_with(&["--projekt", project_arg], &[&a, &b]);
+    fs::set_permissions(&project, fs::Permissions::from_mode(0o755)).expect("chmod back");
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(stdout(&out).contains("4 files"), "{}", stdout(&out));
+    assert!(stdout(&out).contains("project report"), "{}", stdout(&out));
+}
