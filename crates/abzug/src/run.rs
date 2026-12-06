@@ -4,8 +4,8 @@ use crate::copy::{copy_file, scan, FileOutcome, SourceFile, TargetState};
 use crate::device::device_id;
 use crate::error::{io_at, AbzugError};
 use crate::report::{
-    merge_project, write_manifest, FileState, Manifest, ManifestFile, ProjectFile, ProjectRun,
-    SCHEMA,
+    merge_project, report_dir, write_manifest, FileState, Manifest, ManifestFile, ProjectFile,
+    ProjectRun, SCHEMA,
 };
 use crate::template::{FileFacts, Template};
 use crate::verify::{hex, verify_all, ALGORITHM};
@@ -149,7 +149,11 @@ fn check_project(project: Option<&Path>, card: &Path) -> Result<(), AbzugError> 
     let Some(project) = project else {
         return Ok(());
     };
-    let on_card = climbs(project) || folded(&resolved(project)?).starts_with(card);
+    // The report folder too: `unterwegs` as a link onto the card would put the report there.
+    let reports = report_dir(project);
+    let on_card = climbs(project)
+        || folded(&resolved(project)?).starts_with(card)
+        || folded(&resolved(&reports)?).starts_with(card);
     if on_card || !project.join(PROJECT_FILE).is_file() {
         return Err(AbzugError::BadProject(project.to_path_buf()));
     }
@@ -366,7 +370,7 @@ fn refuse_folders_on_card(cfg: &Config, rels: &[PathBuf]) -> Result<(), AbzugErr
         for folder in &folders {
             let place = target.join(folder);
             if folded(&resolved(&place)?).starts_with(&card) {
-                return Err(AbzugError::BadTarget(place));
+                return Err(AbzugError::LinkOntoCard(place));
             }
         }
     }

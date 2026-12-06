@@ -5,6 +5,7 @@
 //! <project>/unterwegs/abzug/<geraet>.yaml                   runs of this device
 //! ```
 
+use crate::copy::create_fresh;
 use crate::error::{io_at, AbzugError};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -84,7 +85,9 @@ fn write_atomic(path: &Path, text: &str) -> Result<(), AbzugError> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(PART_SUFFIX);
     let temp = path.with_file_name(name);
-    fs::write(&temp, text).map_err(io_at(&temp))?;
+    let mut file = create_fresh(&temp).map_err(io_at(&temp))?;
+    std::io::Write::write_all(&mut file, text.as_bytes()).map_err(io_at(&temp))?;
+    drop(file);
     fs::rename(&temp, path).map_err(io_at(path))
 }
 
@@ -126,14 +129,19 @@ pub(crate) fn write_manifest(
 
 /// Adds `run` to this device's report in the project, keeping earlier runs. The file is
 /// read again first and rewritten whole; an unreadable file is an error, never replaced.
+/// The folder of the project reports in `project`.
+pub(crate) fn report_dir(project: &Path) -> PathBuf {
+    PROJECT_DIR
+        .iter()
+        .fold(project.to_path_buf(), |p, s| p.join(s))
+}
+
 pub(crate) fn merge_project(
     project: &Path,
     device: &str,
     run: ProjectRun,
 ) -> Result<PathBuf, AbzugError> {
-    let dir = PROJECT_DIR
-        .iter()
-        .fold(project.to_path_buf(), |p, s| p.join(s));
+    let dir = report_dir(project);
     let path = dir.join(format!("{device}.yaml"));
     let mut report = match fs::read_to_string(&path) {
         Ok(text) => {
