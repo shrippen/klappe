@@ -244,7 +244,7 @@ TestCase {
         verify(shown.every(v => v), "all shown first: " + shown)
         const planHeight = plan.height
 
-        work.toggleFocus()
+        work.focused = true
         waitForRendering(work)
 
         compare(work.focused, true)
@@ -260,7 +260,7 @@ TestCase {
         compare(work.scriptFolded, false)
         compare(work.shotFolded, false)
 
-        work.toggleFocus()
+        work.focused = false
         waitForRendering(work)
 
         compare(work.focused, false)
@@ -275,10 +275,53 @@ TestCase {
         const work = make(1700, 900)
         work.fold("script", true)
 
-        work.toggleFocus()
-        work.toggleFocus()
+        work.focused = true
+        work.focused = false
 
         verify(!part(work, "scriptColumn").visible)
         verify(part(work, "shotColumn").visible)
+    }
+
+    // K: a request to show a column ends the focus, and the column shows.
+    function test_revealing_the_script_ends_the_focus() {
+        const work = make(1700, 900)
+        work.fold("script", true)
+        work.focused = true
+
+        work.revealScript(-1)
+
+        compare(work.focused, false)
+        verify(part(work, "scriptColumn").visible)
+    }
+
+    // K: while focused the View menu shows the columns as off; its toggle shows one and ends the focus.
+    function test_the_view_menu_ends_the_focus() {
+        const work = make(1700, 900)
+        work.focused = true
+        compare(work.scriptShown, false)
+        compare(work.shotShown, false)
+
+        work.setArea("shot", true)
+
+        compare(work.focused, false)
+        verify(part(work, "shotColumn").visible)
+        verify(part(work, "scriptColumn").visible, "the other column is as it was")
+    }
+
+    // D-44: at 1100 px with both columns open and a shot selected the plan keeps its room: the
+    // script column yields, the fields stay.
+    function test_the_fields_count_for_the_plans_room() {
+        const work = make(1100, 900)
+        const plan = part(work, "plan")
+
+        verify(work.shotShown)
+        verify(part(work, "fieldsColumn").visible)
+        compare(work.scriptShown, false)
+        const free = work.width - plan.leftInset - plan.rightInset
+        verify(free >= work.planMin - tolerance, "the plan has " + free + " of " + work.planMin)
+
+        work.fold("script", false)
+        verify(work.scriptShown)
+        compare(work.shotShown, false)
     }
 }

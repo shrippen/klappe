@@ -93,8 +93,9 @@ Item {
     readonly property var _leftTabs: ["scenes", "text"]
 
     /// What the View menu shows as on: the column is open.
-    readonly property bool scriptShown: !scriptFolded
-    readonly property bool shotShown: !shotFolded
+    /// (While focused (D-71) no column shows.)
+    readonly property bool scriptShown: !focused && !scriptFolded
+    readonly property bool shotShown: !focused && !shotFolded
     /// Widths in px, as the handles set them; a folded column shows only its grip. Wide keeps its
     /// folds, the other steps start folded and keep theirs apart (`_foldKey`).
     property alias scriptWidth: store.scriptWidth
@@ -102,7 +103,12 @@ Item {
     /// Both open would leave the plan between them less than `planMin`: one column then (the shot
     /// column yields when both were left open and the window shrank; the settings keep the choice).
     readonly property bool _bothFit: width - 2 * gripWidth - 2 * paneMin >= planMin
+    /// The same with the fields column of a selected shot (D-71): where it does not fit, the
+    /// script column yields and the fields stay.
+    readonly property bool _fieldsFit: shot === null || width - 2 * gripWidth - 2 * paneMin - fieldsWidth - _handleWidth >= planMin
+    readonly property real _handleWidth: shotHandle.width
     readonly property bool scriptFolded: store[_foldKey("script")]
+        || (_bothFit && !_fieldsFit && !store[_foldKey("shot")])
     readonly property bool shotFolded: store[_foldKey("shot")] || (!scriptFolded && !_bothFit)
     /// The left column's tab, remembered (D-14): "scenes" or "text".
     property alias leftTab: store.leftTab
@@ -127,11 +133,6 @@ Item {
     /// Zooms the plan: "in", "out" or "fit".
     function zoomPlan(how) {
         plan.zoomBy(how)
-    }
-
-    /// The focus key's toggle.
-    function toggleFocus() {
-        focused = !focused
     }
 
     function togglePlay() {
@@ -159,13 +160,20 @@ Item {
         store[_foldKey(name)] = folded
         if (folded) {
             store[_foldKey(other)] = otherFolded
-        } else if (!_bothFit) {
+        } else if (!_bothFit || (name === "script" && !_fieldsFit)) {
             store[_foldKey(other)] = true
         }
     }
 
     /// The View menu's toggle for `name` ("script" or "shot"): the column opens or folds.
     function setArea(name, shown) {
+        // Focus (D-71) shows no column: a request to show one ends it, a fold has nothing to do.
+        if (focused) {
+            focused = false
+            if (!shown) {
+                return
+            }
+        }
         fold(name, !shown)
     }
 
@@ -225,7 +233,7 @@ Item {
     // the columns yield to them, so the plan keeps its room.
     readonly property bool fieldsShown: !focused && !shotFolded && shot !== null
     readonly property real fieldsWidth: Kirigami.Units.gridUnit * 16
-    readonly property real _fieldsTaken: fieldsShown ? fieldsWidth + shotHandle.width : 0
+    readonly property real _fieldsTaken: fieldsShown ? fieldsWidth + _handleWidth : 0
 
     // The timeline's height (D-71): at least its bar with the ruler and one row, at most what leaves
     // the plan `planHeightMin`; folded, its bar alone.

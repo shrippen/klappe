@@ -244,6 +244,8 @@ TestCase {
     // step: the steps keep their folds apart).
     function test_both_columns_come_back_when_the_window_widens() {
         const work = make(980, 800)
+        // Two columns without the fields of a selected shot (D-71, tst_planspace).
+        win.shot = null
         work.fold("script", false)
         work.fold("shot", false)
         compare(work.scriptFolded, false)
@@ -287,6 +289,8 @@ TestCase {
     // window leaves the shot column's stored choice, which comes back when the window widens.
     function test_opening_an_open_column_keeps_the_other_choice() {
         const work = make(980, 800)
+        // Two columns without the fields of a selected shot (D-71, tst_planspace).
+        win.shot = null
         work.fold("script", false)
         work.fold("shot", false)
         win.width = 800

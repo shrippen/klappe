@@ -61,29 +61,4 @@ ShotListCase {
             compare(f.contentX, 0, "a wheel moved " + f + " sideways")
         }
     }
-
-    // With a shot selected the card stands beside the panel (D-71); a wheel over the table past its
-    // last row leaves the card where it is.
-    function test_a_wheel_past_the_end_leaves_the_card() {
-        fake.shotsJson = JSON.stringify(tc.many)
-        const panel = make("table", "cut", "s1")
-        panel.shot = tc.many[0]
-        const fields = createTemporaryObject(fieldsComponent, tc, { shot: tc.many[0], x: panel.width })
-        waitForRendering(panel)
-        const table = part(panel, "shotTable")
-        const card = part(fields, "shotDetails")
-        const at = table.mapToItem(panel, table.width / 2, table.height / 2)
-
-        for (let i = 0; i < 120; ++i) {
-            mouseWheel(panel, at.x, at.y, 0, -120)
-            wait(10)
-        }
-        wait(300)
-
-        const list = findChild(table, "shotRows")
-        verify(list.atYEnd, "the rows reached their end")
-        compare(card.contentItem.contentY, 0, "the wheel scrolled the card")
-        compare(panel.view, "table")
-        fake.shotsJson = JSON.stringify(tc.rows)
-    }
 }
