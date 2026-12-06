@@ -286,9 +286,10 @@ Entschieden vom Eigentümer am 2026-11-17:
 ## 9. Abgleich (Sync)
 
 Ein Projekt lässt sich mit anderen Geräten und Personen abgleichen. Klappe sieht dafür mehrere
-Wege vor, hinter einer gemeinsamen Schicht, damit Teilbereiche nichts vom Weg wissen. Sie wird ein
-eigener Baustein neben `store/`, festgelegt mit dem Lastenheft-Kapitel Abgleich (ändert dann
-„Layers“ in `ARCHITECTURE.md`, mit Bestätigung des Eigentümers):
+Wege vor, damit Teilbereiche nichts vom Weg wissen. Der Weg WebDAV ist in D-73 entschieden: die
+Bausteine `remote/` und `abgleich/` neben `material/`, genutzt von `services/`. Eine gemeinsame
+Schicht für die übrigen Wege (Git, Klappe-Server, p2panda) kommt, wenn einer davon gebaut wird
+(ändert dann „Layers“ in `ARCHITECTURE.md`, mit Bestätigung des Eigentümers):
 
 | Weg | Wofür | Hinweise |
 |---|---|---|
