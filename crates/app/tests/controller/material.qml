@@ -22,6 +22,11 @@ Item {
         Qt.exit(1)
     }
 
+    // An empty folder for a new project, made by no one yet.
+    function fresh() {
+        return StandardPaths.writableLocation(StandardPaths.TempLocation) + "/klappe-export-test/material-neu"
+    }
+
     function material() { return JSON.parse(ctl.materialJson) }
 
     // The recording with a file of this name.
@@ -65,7 +70,8 @@ Item {
                 return root.fail("a change while reading must be refused")
             }
             // The thread writes into the project's folder: it stays where it is and open.
-            if (ctl.renameFolder("Umbenannt") || ctl.closeProject()) {
+            if (ctl.renameFolder("Umbenannt") || ctl.closeProject()
+                    || ctl.createProject(root.fresh(), "Neu")) {
                 return root.fail("renaming or closing while reading must be refused")
             }
             root.reading = true
@@ -162,6 +168,10 @@ Item {
     function checkClosed() {
         if (!ctl.closeProject() || ctl.materialJson !== "") {
             return root.failed("the material stayed after the project closed")
+        }
+        // The refused one left nothing: the folder takes a new project now.
+        if (!ctl.createProject(root.fresh(), "Neu")) {
+            return root.failed("a refused new project was written: " + ctl.status)
         }
         Qt.exit(0)
     }

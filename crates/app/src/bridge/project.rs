@@ -145,7 +145,14 @@ impl qobject::Controller {
         false
     }
 
-    pub(super) fn create_project(self: Pin<&mut Self>, path: &QString, title: &QString) -> bool {
+    pub(super) fn create_project(
+        mut self: Pin<&mut Self>,
+        path: &QString,
+        title: &QString,
+    ) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let dir = fileurl::to_path(&path.to_string());
         let created = Session::create(&dir, &title.to_string(), self.rust().language);
 
@@ -196,6 +203,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn open_example(mut self: Pin<&mut Self>) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let language = self.rust().language;
 
         // Without a data folder the copy would land in a temporary one and vanish unnoticed.
@@ -225,7 +235,10 @@ impl qobject::Controller {
         true
     }
 
-    pub(super) fn open_blank(self: Pin<&mut Self>) -> bool {
+    pub(super) fn open_blank(mut self: Pin<&mut Self>) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let language = self.rust().language;
 
         let Some(data) = folders::data_dir() else {
