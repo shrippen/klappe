@@ -150,6 +150,39 @@ fn the_setup_proposal_counts_numbers_only() {
 }
 
 #[test]
+fn a_gap_filled_later_names_the_takes_that_copied_it() {
+    let mut fx = fixture();
+    let first = first_take(&mut fx);
+    let second = fx.sheet.next_take(first, at(STAMP_A)).unwrap();
+    let third = fx.sheet.next_take(second, at(STAMP_A)).unwrap();
+    let fourth = fx.sheet.next_take(third, at(STAMP_A)).unwrap();
+    set(&mut fx.sheet, EntityKind::Take, fourth, "fps", json!(25));
+
+    let fps = fx.sheet.gap_followers(first, &id("fps")).unwrap();
+    let note = fx.sheet.gap_followers(first, &id("note")).unwrap();
+
+    assert_eq!(fps, vec![second, third]);
+    assert!(note.is_empty(), "a field not carried over is not offered");
+}
+
+#[test]
+fn a_splat_new_since_the_take_before_is_a_change() {
+    let mut fx = fixture();
+    let first = first_take(&mut fx);
+    let second = fx.sheet.next_take(first, at(STAMP_A)).unwrap();
+    assert!(!fx.sheet.splat_changed(second).unwrap());
+
+    let day = fx.sheet.take(first).unwrap().day_id;
+    let splat = fx.sheet.add_splat(day, at(STAMP_A)).unwrap();
+    fx.sheet
+        .set_take_splat(second, Some(splat), at(STAMP_A))
+        .unwrap();
+
+    assert!(fx.sheet.splat_changed(second).unwrap());
+    assert!(!fx.sheet.splat_changed(first).unwrap());
+}
+
+#[test]
 fn a_tick_set_and_taken_back_is_no_change() {
     let mut fx = fixture();
     let first = first_take(&mut fx);
