@@ -150,7 +150,11 @@ impl Abgleich {
         let ctx = self.context()?;
         let planned = plan(&ctx.local, &ctx.remote, &ctx.state, &ctx.ziel, &[]);
         if let Some(refusal) = planned.refused {
-            return Ok(Lauf::held(refusal, planned.held, &ctx.local, &ctx.remote));
+            let held = Lauf::held(refusal, planned.held, &ctx.local, &ctx.remote);
+            return Ok(Lauf {
+                left_out: ctx.left_out,
+                ..held
+            });
         }
 
         Job::new(self, ctx).apply(&planned.steps)

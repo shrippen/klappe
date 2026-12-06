@@ -376,6 +376,22 @@ fn a_file_renamed_to_a_left_out_name_is_not_deleted_here() {
     assert_eq!(run.left_out, vec!["a: neu.txt".to_string()]);
 }
 
+/// A held run names what it left out too: the plan it shows may hold deletes that are not
+/// carried out while names are left out.
+#[test]
+fn a_held_run_names_the_left_out_names() {
+    let f = synced("gehalten");
+    f.ab.run().unwrap();
+    f.dav.remove(&remote("szenen/b.txt"));
+    f.dav.remove(&remote("szenen/c.txt"));
+    f.dav.inject(FOLDER, "sz%3Aenen");
+
+    let run = f.ab.run().unwrap();
+
+    assert!(run.held.is_some());
+    assert_eq!(run.left_out, vec!["sz:enen".to_string()]);
+}
+
 #[test]
 fn hidden_names_on_the_server_are_neither_listed_nor_fetched() {
     let f = fix("hidden-server");
