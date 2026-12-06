@@ -34,6 +34,15 @@ function ofShooting(json) {
     return readShooting(json)
 }
 
+// The keys the plan's window shortcuts use (PlanKeys: F2, Enter, Delete, R, G, Ctrl+D); a row or
+// the fields' card keeps them for itself, so they do not reach the plan.
+const planKeys = [Qt.Key_F2, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Delete, Qt.Key_R, Qt.Key_G]
+
+function keepsPlanKey(event) {
+    const duplicate = event.key === Qt.Key_D && (event.modifiers & Qt.ControlModifier)
+    return planKeys.indexOf(event.key) >= 0 || duplicate
+}
+
 // The lens of a shot at its start as text, a span for a zoom (LH-33); `texts` is the catalogue.
 function lensLabel(texts, row) {
     if (row.lens_to_mm === null) {

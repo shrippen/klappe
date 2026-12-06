@@ -57,6 +57,7 @@ Item {
     // A new shot asks for its short name and description first (LH-110); the shot is made
     // with them on OK or Enter, and Esc makes none.
     function newShot() {
+        keysWereInList = inList(panel.Window.window ? panel.Window.window.activeFocusItem : null)
         newShotDialog.ask()
     }
 
@@ -131,6 +132,10 @@ Item {
 
     // Counts refused values; the fields' text bindings read it, so they snap back to the model.
     property int refused: 0
+
+    // The keyboard was in the list when the new-shot dialog was asked for: when the dialog has
+    // closed and given it back, it goes to the new shot's card (the rows are hidden by then).
+    property bool keysWereInList: false
 
     // A new, copied or versioned shot is selected by the controller, not picked: its fields open.
     function madeOpens(made) {
@@ -232,6 +237,12 @@ Item {
     NewShotDialog {
         id: newShotDialog
         onMade: panel.madeOpens(true)
+        onClosed: {
+            if (panel.keysWereInList && panel.fieldsOpen) {
+                Qt.callLater(fields.focusCard)
+            }
+            panel.keysWereInList = false
+        }
         texts: panel.texts
         controller: panel.controller
         onRefused: panel.refused++

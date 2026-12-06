@@ -4,6 +4,7 @@ import QtQml
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ShotData.js" as ShotData
 
 // The shot list as a table (D-05, LH-71): the picture of the shot first (D-49), then the columns of the
 // exported list (15), the short name and the setup, a row per shot in the order given, in shooting order a band per setup (LH-72). A click on a row
@@ -116,8 +117,6 @@ FocusScope {
             text: table.texts.t(modelData.title)
         }
     }
-
-    readonly property var planKeys: [Qt.Key_F2, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Delete, Qt.Key_R, Qt.Key_G]
 
     // The rows plus a band before each new setup in shooting order.
     readonly property var items: {
@@ -292,10 +291,7 @@ FocusScope {
             Keys.onReturnPressed: event => table.enter(event)
             Keys.onEnterPressed: event => table.enter(event)
             // The plan's window shortcuts (F2, Enter, Delete, R, G, Ctrl+D) are not for a row.
-            Keys.onShortcutOverride: event => {
-                const duplicate = event.key === Qt.Key_D && (event.modifiers & Qt.ControlModifier)
-                event.accepted = table.planKeys.indexOf(event.key) >= 0 || duplicate
-            }
+            Keys.onShortcutOverride: event => event.accepted = ShotData.keepsPlanKey(event)
             Keys.onPressed: event => {
                 if (event.key !== Qt.Key_F2) {
                     return

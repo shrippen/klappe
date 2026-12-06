@@ -16,6 +16,9 @@ Item {
     /// Esc in a field: the panel shows its list again.
     signal backRequested()
 
+    // The plan's window shortcuts do not reach the plan from here: Esc always goes back to the list.
+    Keys.onShortcutOverride: event => event.accepted = ShotData.keepsPlanKey(event) || event.key === Qt.Key_Escape
+
     Keys.onEscapePressed: event => {
         backRequested()
         event.accepted = true

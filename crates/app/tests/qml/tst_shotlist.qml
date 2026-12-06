@@ -452,6 +452,51 @@ ShotListCase {
         verify(!part(panel, "shotDetails").visible, "no shot appears in the fake: nothing to show")
     }
 
+    // The window's own shortcuts of the plan (PlanKeys): they must not reach the plan from the card.
+    property int deletes: 0
+    property int escapes: 0
+    property bool planKeysOn: false
+    Shortcut { sequence: "Delete"; enabled: tc.planKeysOn; onActivated: tc.deletes++ }
+    Shortcut { sequence: "Escape"; enabled: tc.planKeysOn; onActivated: tc.escapes++ }
+
+    // S (or the palette) with the keyboard in the rows: the dialog takes it, and when it closes the
+    // keyboard goes to the new shot's card, not back to the hidden rows.
+    function test_a_new_shot_from_the_rows_moves_the_keyboard_to_the_card() {
+        const panel = make("table", "cut", "s2")
+        part(panel, "shotRows").forceActiveFocus()
+
+        keyClick(Qt.Key_S)
+        const dialog = part(panel, "newShotDialog")
+        verify(dialog.opened)
+        dialog.accept()
+
+        verify(part(panel, "shotDetails").visible)
+        tryVerify(() => !dialog.visible)
+        tryVerify(() => inside(panel.Window.window.activeFocusItem, part(panel, "shotDetails")), 2000, "the keyboard is in the card")
+        checkKeysEditNothing(panel)
+    }
+
+    // On the card the plan's keys stay with the card; Esc always goes back to the list.
+    function test_the_plans_keys_do_not_reach_the_plan_from_the_card() {
+        const panel = make("table", "cut", "s2")
+        fake.selectShot("s2")
+        tc.deletes = 0
+        tc.escapes = 0
+        tc.planKeysOn = true
+        part(panel, "shotDetails").forceActiveFocus()
+
+        keyClick(Qt.Key_Delete)
+        keyClick(Qt.Key_R)
+        keyClick(Qt.Key_G)
+        compare(tc.deletes, 0, "Delete reached the plan")
+        verify(part(panel, "shotDetails").visible)
+
+        keyClick(Qt.Key_Escape)
+        verify(part(panel, "shotTable").visible, "Esc returns the list")
+        compare(tc.escapes, 0, "Esc reached the plan")
+        tc.planKeysOn = false
+    }
+
     // D-49: the scene head, the rare commands in a menu and nothing wider than the panel.
 
     readonly property var scene: ({ number: "14", heading: "INT. LEUCHTTURM GRAUFELD – WACHRAUM – NACHT",
