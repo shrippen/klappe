@@ -1,5 +1,6 @@
 //! Photos and voice notes: the join, the schema and the backup (rules: further down).
 
+use super::devices::{project, Dev};
 use super::replicas::*;
 use super::*;
 
@@ -243,4 +244,75 @@ fn an_edit_marks_a_medium_above_the_sheets_high_mark() {
     let now = Rep::new(3, sheet.clone()).now(20);
     sheet.remove_media(id, now).unwrap();
     assert_eq!(sheet.high(), now.mark);
+}
+/// A medium made on the project as the app shows it, like the session adds one.
+fn add_medium(dev: &mut Dev, secs: i64, project: Uuid, owner: Uuid, kind: MediaKind) -> Uuid {
+    dev.edit(secs, project, |s, now| {
+        let media = Media {
+            id: Uuid::new_v4(),
+            born: now.mark,
+            owner,
+            kind,
+            deleted: Reg::zero(None),
+        };
+        let id = media.id;
+        s.media.push(media);
+
+        id
+    })
+}
+
+#[test]
+fn joined_projects_keep_the_media_of_both() {
+    let (mut a, mut b) = (Dev::new(1, Vec::new()), Dev::new(2, Vec::new()));
+    let p1 = project(&mut a, 5, "Mythos");
+    let p2 = project(&mut b, 6, "mythos ");
+    let d1 = a.day(10, p1, "DT01");
+    let t1 = a.take(11, p1, d1, slate("12", "4", 1));
+    let d2 = b.day(20, p2, "DT02");
+    let t2 = b.take(21, p2, d2, slate("5", "1", 1));
+    let m1 = add_medium(&mut a, 12, p1, t1, MediaKind::Photo);
+    let m2 = add_medium(&mut b, 22, p2, t2, MediaKind::Voice);
+
+    let mut dev = a.merged(&b, 3);
+    dev.join_projects(50, p2, p1);
+    let flat = dev.flat(p1);
+
+    let ids: Vec<_> = flat.media.iter().map(|m| m.id).collect();
+    assert_eq!(ids, vec![m1, m2]);
+    assert_eq!(flat.media_of(t1).count(), 1);
+    assert_eq!(flat.media_of(t2).count(), 1);
+
+    // A medium made on the joined project is stored once; deleting it is written back.
+    let m3 = add_medium(&mut dev, 60, p1, t2, MediaKind::Photo);
+    assert_eq!(dev.flat(p1).media.len(), 3);
+    let stored: usize = dev.sheets.iter().map(|s| s.media.len()).sum();
+    assert_eq!(stored, 3);
+    dev.edit(70, p1, |s, now| s.remove_media(m3, now).unwrap());
+    assert_eq!(dev.flat(p1).media_of(t2).count(), 1);
+}
+
+#[test]
+fn joined_days_keep_the_media_of_both_days_takes() {
+    let mut base = new_sheet("Mythos");
+    let project = base.id;
+    base.add_day("DT05", at(STAMP_A)).unwrap();
+    base.days.clear();
+    let mut a = Dev::new(1, vec![base.clone()]);
+    let mut b = Dev::new(2, vec![base]);
+    let d1 = a.day(10, project, "DT05");
+    let t1 = a.take(11, project, d1, slate("12", "4", 1));
+    let d2 = b.day(20, project, "DT05");
+    let t2 = b.take(21, project, d2, slate("12", "4", 2));
+    let m1 = add_medium(&mut a, 12, project, t1, MediaKind::Photo);
+    let m2 = add_medium(&mut b, 22, project, t2, MediaKind::Voice);
+
+    let mut dev = a.merged(&b, 3);
+    dev.join_days(50, project, d2, d1);
+    let flat = dev.flat(project);
+
+    assert_eq!(flat.takes_of(d1).count(), 2);
+    assert_eq!(flat.media_of(t1).map(|m| m.id).collect::<Vec<_>>(), [m1]);
+    assert_eq!(flat.media_of(t2).map(|m| m.id).collect::<Vec<_>>(), [m2]);
+    assert_eq!(dev.stored(project).media.len(), 2);
 }
