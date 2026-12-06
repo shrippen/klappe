@@ -8,7 +8,8 @@ use std::time::{Duration, SystemTime};
 
 use klappe_services::{
     missing_tool_text, reason_text, role_name, task_name, Assignment, CatalogueFault, Language,
-    MaterialProblem, Materials, ProbeTool, Proposal, RecordingRow, ServiceError, Session,
+    MaterialProblem, MaterialView, Materials, ProbeTool, Proposal, RecordingRow, ServiceError,
+    Session,
 };
 
 fn example() -> PathBuf {
@@ -356,6 +357,126 @@ fn a_shot_needs_its_scene() {
         materials.set_assignment(&id, &recording, lone),
         Err(ServiceError::NoShot(_))
     ));
+}
+
+/// The ids of a filter of the view by its key.
+fn ids_of<'a>(view: &'a MaterialView, key: &str) -> &'a [String] {
+    &view.filters.iter().find(|f| f.key == key).unwrap().ids
+}
+
+#[test]
+fn the_view_of_no_source_is_empty() {
+    let f = Fixture::new("view-empty");
+
+    let view = f.materials(1).view(Language::English, "").unwrap();
+
+    assert_eq!(view.current, "");
+    assert!(view.sources.is_empty() && view.recordings.is_empty());
+    assert_eq!(view.filters[0].key, "all");
+    assert_eq!(view.filters[0].count, 0);
+    assert!(view.roles.iter().any(|r| r.id == "reject"));
+    assert!(view
+        .scenes
+        .iter()
+        .any(|s| s.number == "12" && s.shots.len() == 5));
+}
+
+#[test]
+fn the_view_words_rows_and_sorts_them_into_filters() {
+    let f = Fixture::new("view-rows");
+    f.put("DT1/Main/C0001.MP4");
+    f.put("DT1/Main/C0001.NEV");
+    f.put("DT2/Drohne/D0001.MP4");
+    f.put("Ton/012-003_001.WAV");
+    let (materials, id) = f.scanned();
+    let rows = materials.recordings(&id).unwrap();
+    let main = find(&rows, "DT1/Main/C0001.MP4").id.clone();
+    let drone = find(&rows, "DT2/Drohne/D0001.MP4").id.clone();
+    let sound = find(&rows, "Ton/012-003_001.WAV");
+    let slate = key_starting(sound, "slate").to_string();
+    let sound = sound.id.clone();
+    materials.accept(&id, &main, "role:main").unwrap();
+    materials.accept(&id, &sound, &slate).unwrap();
+    materials.set_role(&id, &drone, Some("reject")).unwrap();
+
+    let view = materials.view(Language::English, &id).unwrap();
+
+    assert_eq!(view.current, id);
+    let by_id = |recording: &str| view.recordings.iter().find(|r| r.id == recording).unwrap();
+    let card = by_id(&main);
+    assert_eq!(card.role_name, "Main shot");
+    // An N-RAW file is the original, the MP4 beside it its proxy.
+    assert_eq!((card.name.as_str(), card.file_count), ("C0001.NEV", 2));
+    let proxy = card.files.iter().find(|f| f.name == "C0001.MP4").unwrap();
+    assert_eq!(proxy.part, "Proxy");
+    assert!(!card.missing && card.suggestions.is_empty());
+    let card = by_id(&sound);
+    assert_eq!(
+        (
+            card.scene_number.as_str(),
+            card.shot_number.as_str(),
+            card.take
+        ),
+        ("12", "12.3", Some(1))
+    );
+    assert_eq!(ids_of(&view, "reject"), [drone]);
+    assert_eq!(ids_of(&view, "unassigned"), [main]);
+    let scene = f.session.scene_by_number("12").unwrap();
+    assert_eq!(ids_of(&view, &format!("scene:{}", scene.id)), [sound]);
+    let scenes = view.filters.iter().filter(|f| f.key.starts_with("scene:"));
+    assert_eq!(scenes.count(), 1);
+}
+
+#[test]
+fn a_suggestion_is_worded_with_its_reason_in_both_languages() {
+    let f = Fixture::new("view-suggestion");
+    f.put("DT1/Main/C0001.MP4");
+    let (materials, id) = f.scanned();
+
+    let english = materials.view(Language::English, &id).unwrap();
+    let german = materials.view(Language::German, &id).unwrap();
+
+    let card = &english.recordings[0];
+    assert_eq!(card.suggestions[0].key, "role:main");
+    assert_eq!(card.suggestions[0].text, "Role: Main shot");
+    assert!(card.suggestions[0].reason.contains("Main"));
+    assert_eq!(german.recordings[0].suggestions[0].text, "Rolle: Hauptshot");
+    assert_eq!(
+        ids_of(&english, "suggestions"),
+        std::slice::from_ref(&card.id)
+    );
+    assert_eq!(english.filters.last().unwrap().label, "Suggestions");
+    assert_eq!(german.filters.last().unwrap().label, "Vorschläge");
+    assert_eq!(english.sources[0].counts, "Recordings: 1 · Suggestions: 1");
+}
+
+#[test]
+fn a_missing_file_marks_its_recording_and_a_source_elsewhere_has_no_path() {
+    let f = Fixture::new("view-missing");
+    f.put("DT1/Main/C0001.MP4");
+    f.put("DT1/Main/C0001.NEV");
+    let (materials, id) = f.scanned();
+    fs::remove_file(f.card().join("DT1/Main/C0001.NEV")).unwrap();
+    materials.rescan(&id).unwrap();
+
+    let view = materials.view(Language::English, &id).unwrap();
+    let elsewhere = f.materials(2).view(Language::English, &id).unwrap();
+
+    assert!(view.recordings[0].missing);
+    assert!(view.recordings[0].files.iter().any(|file| file.missing));
+    assert!(view.sources[0].counts.contains("Missing: 1"));
+    assert_eq!(elsewhere.sources[0].path, None);
+    assert_eq!(elsewhere.recordings.len(), 1);
+}
+
+#[test]
+fn an_unknown_source_shows_the_first() {
+    let f = Fixture::new("view-first");
+    let (materials, id) = f.scanned();
+
+    let view = materials.view(Language::English, "nonesuch").unwrap();
+
+    assert_eq!(view.current, id);
 }
 
 /// A catalogue that cannot be read (broken, or from a newer Klappe through Git) is listed as

@@ -32,6 +32,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn rename_recent(mut self: Pin<&mut Self>, path: &QString, title: &QString) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let renamed =
             klappe_services::rename_project(Path::new(&path.to_string()), &title.to_string());
         let (dir, error) = match renamed {
@@ -68,6 +71,9 @@ impl qobject::Controller {
         mut self: Pin<&mut Self>,
         change: impl FnOnce(&mut Session) -> Result<Saved, ServiceError>,
     ) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         // The save takes over what changed outside only; this tells it (`outsideTaken`).
         self.as_mut().check_outside();
         let Some(s) = self.as_mut().session() else {
@@ -101,6 +107,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn archive_recent(mut self: Pin<&mut Self>, path: &QString) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let archived = klappe_services::archive_project(Path::new(&path.to_string()));
         if !self.as_mut().finish_folder(archived.map(|_| ())) {
             return false;
@@ -111,6 +120,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn trash_recent(mut self: Pin<&mut Self>, path: &QString) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let trashed = klappe_services::trash_project(Path::new(&path.to_string()));
         if !self.as_mut().finish_folder(trashed) {
             return false;
@@ -133,7 +145,14 @@ impl qobject::Controller {
         false
     }
 
-    pub(super) fn create_project(self: Pin<&mut Self>, path: &QString, title: &QString) -> bool {
+    pub(super) fn create_project(
+        mut self: Pin<&mut Self>,
+        path: &QString,
+        title: &QString,
+    ) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let dir = fileurl::to_path(&path.to_string());
         let created = Session::create(&dir, &title.to_string(), self.rust().language);
 
@@ -148,6 +167,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn close_project(mut self: Pin<&mut Self>) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let language = self.rust().language;
         let Some(old) = self.as_mut().session() else {
             return true;
@@ -168,6 +190,7 @@ impl qobject::Controller {
         self.as_mut().rust_mut().get_mut().shown = String::new();
         self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
         self.as_mut().set_loaded(false);
+        self.as_mut().material_reset();
         self.as_mut().set_status(QString::default());
         self.as_mut().set_example_aside(QString::default());
         self.as_mut().rust_mut().get_mut().notice.say(String::new());
@@ -180,6 +203,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn open_example(mut self: Pin<&mut Self>) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let language = self.rust().language;
 
         // Without a data folder the copy would land in a temporary one and vanish unnoticed.
@@ -209,7 +235,10 @@ impl qobject::Controller {
         true
     }
 
-    pub(super) fn open_blank(self: Pin<&mut Self>) -> bool {
+    pub(super) fn open_blank(mut self: Pin<&mut Self>) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let language = self.rust().language;
 
         let Some(data) = folders::data_dir() else {
@@ -306,6 +335,9 @@ impl qobject::Controller {
     /// Makes `next` the open project: the one on screen goes to its backup first, so a
     /// switch loses nothing. A refusal leaves the open project as it is.
     fn switch_to(mut self: Pin<&mut Self>, next: Result<Session, ServiceError>) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let language = self.rust().language;
         let mut session = match next {
             Ok(session) => session,
@@ -341,6 +373,7 @@ impl qobject::Controller {
         }
         self.as_mut().switched();
         self.as_mut().set_example_aside(QString::default());
+        self.as_mut().material_reset();
         self.as_mut().set_loaded(true);
         self.as_mut().changed();
         self.as_mut().refresh();

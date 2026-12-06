@@ -81,6 +81,11 @@ pub struct ControllerRust {
     /// is in it. Only for this run of the program, never saved.
     pub(super) output_folder: Option<std::path::PathBuf>,
     pub(super) video_running: bool,
+    pub(super) material_json: QString,
+    pub(super) material_busy: QString,
+    pub(super) material_notice: QString,
+    /// The source the material window shows; empty for the first.
+    pub(super) material_source: String,
     pub(super) example_aside: QString,
     pub(super) import_report: QString,
     pub(super) backup_state: QString,

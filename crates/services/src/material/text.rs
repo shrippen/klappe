@@ -1,6 +1,6 @@
 //! The words for roles, tasks, reasons and the hint for a missing program.
 
-use klappe_material::{Reason, Role, Task};
+use klappe_material::{Part, Reason, Role, Task};
 use klappe_store::Tool;
 
 use crate::catalog::Language;
@@ -64,4 +64,21 @@ pub fn missing_tool_text(language: Language, tool: Tool) -> String {
         .replace("{arch}", packages.arch)
         .replace("{debian}", packages.debian)
         .replace("{brew}", packages.brew)
+}
+
+/// What a file is within its recording: `Original`, `Chapter 2`.
+pub fn part_text(language: Language, part: Part) -> String {
+    let key = match part {
+        Part::Original => "material.part.original",
+        Part::Proxy => "material.part.proxy",
+        Part::Sidecar => "material.part.sidecar",
+        Part::Frame => "material.part.frame",
+        Part::Piece(n) => {
+            return language
+                .text("material.part.piece")
+                .replace("{n}", &n.to_string())
+        }
+    };
+
+    language.text(key)
 }
