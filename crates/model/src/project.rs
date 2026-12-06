@@ -8,6 +8,7 @@ use crate::place::capitals;
 use crate::plan::FloorPlan;
 use crate::register::{BookState, Kind, Print, SceneKey};
 use crate::saved_view::SavedView;
+use crate::schedule::Schedule;
 use crate::script_setup::ScriptSetup;
 use crate::set::SetPlan;
 use crate::shot::Numbering;
@@ -38,6 +39,8 @@ pub struct Project {
     pub team: Team,
     /// The characters' looks (DB-60); a scene's sheet names them by id.
     pub looks: Vec<Look>,
+    /// The versions of the shooting schedule, sorted by id; at most one is active.
+    pub schedules: Vec<Schedule>,
     /// The sheet the plan was last exported on; the export dialog starts from it.
     pub paper: PaperSetup,
     /// How the shots are numbered (LH-76).
@@ -65,6 +68,7 @@ impl Project {
             elements: Vec::new(),
             team: Team::default(),
             looks: Vec::new(),
+            schedules: Vec::new(),
             paper: PaperSetup::default(),
             numbering: Numbering::default(),
             script: ScriptSetup::default(),

@@ -258,7 +258,8 @@ kann auf ein Element zeigen; im Breakdown einer Szene erscheint es dann als **Vo
 2. Breakdown: Elemente, Szenenblatt, Figuren der Szene, Vorschläge aus dem Set; Zuordnung
    Spielort → Drehort (`orte.toml`, Rest von DB-51; fertig, D-21, Formatversion 4).
 3. Besetzung/Team (Daten, `store/`, `services/` und Berichte fertig; die Oberfläche folgt).
-4. Drehplan (Stripboard, Versionen, Day out of Days).
+4. Drehplan (Stripboard, Versionen, Day out of Days); Kern fertig, Lastenheft
+   [`drehplan/LASTENHEFT.md`](drehplan/LASTENHEFT.md).
 5. Dispo als Druckvorlage.
 6. Storyboard-Ansicht über den Shots.
 

@@ -44,6 +44,7 @@ mod revision_report;
 mod saved;
 mod scene;
 mod scene_book;
+mod schedule;
 mod script_export;
 mod script_pages;
 mod set_data;

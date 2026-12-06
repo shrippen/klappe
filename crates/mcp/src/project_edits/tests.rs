@@ -7,7 +7,7 @@ use klappe_services::{
 use super::*;
 
 /// Each enum the text lists: its source, its name and the heading it is listed under.
-const ENUMS: [(&str, &str, &str); 6] = [
+const ENUMS: [(&str, &str, &str); 7] = [
     (
         include_str!("../../../services/src/project_edit.rs"),
         "ProjectEdit",
@@ -37,6 +37,11 @@ const ENUMS: [(&str, &str, &str); 6] = [
         include_str!("../../../services/src/project_edit/team.rs"),
         "TeamEdit",
         "Team:",
+    ),
+    (
+        include_str!("../../../services/src/project_edit/schedule.rs"),
+        "ScheduleEdit",
+        "Schedule:",
     ),
 ];
 

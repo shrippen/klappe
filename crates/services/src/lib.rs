@@ -93,8 +93,8 @@ pub use plan_edit::{
     can_label, layer_of_source, Grid, MarkInfo, ObjectChange, Pace, PlanEdit, Snapping,
 };
 pub use project_edit::{
-    BreakdownEdit, LibraryEdit, MarkTarget, NameEdit, PlanShift, ProjectEdit, ShotsGo, TeamEdit,
-    TemplateEdit,
+    BreakdownEdit, LibraryEdit, MarkTarget, NameEdit, PlanShift, ProjectEdit, ScheduleEdit,
+    ShotsGo, TeamEdit, TemplateEdit,
 };
 pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
@@ -123,14 +123,14 @@ pub use klappe_datenblatt::{
 };
 pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};
 pub use views::{
-    AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow,
-    Elsewhere, FormatCheckRow, Hint, KindRow, LibraryEntry, LinkKind, LocationPlace, LocationRow,
-    LookElement, LookRow, Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, ReportRow,
-    ReportTableView, SceneCard, SceneLinks, SceneRef, SceneRow, SceneUse, ScriptFormatRow,
-    ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter,
-    SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory, SheetElement, SheetFigure,
-    SheetLookElement, SheetView, ShotFigure, ShotRow, Suggestion, SunTexts, TemplateEntry, Track,
-    TrackKind, VideoChoices, VideoSizeRow, ViewRow,
+    AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, DayView, DoodLine,
+    ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow, LibraryEntry, LinkKind, LocationPlace,
+    LocationRow, LookElement, LookRow, Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow,
+    ReportRow, ReportTableView, SceneCard, SceneLinks, SceneRef, SceneRow, SceneUse, ScheduleView,
+    ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault,
+    SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory,
+    SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow,
+    Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.
@@ -148,8 +148,8 @@ pub use klappe_model::{
     FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Hinge, LensSet, LightKind,
     LightPreset, LineSlack, Movement, Numbering, ObjectShape, OpeningKind, Orientation, Paper,
     PaperSetup, Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup,
-    ScriptWords, Sensor, ShotSize, Site, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
-    MIN_OBJECT_HEIGHT_M,
+    ScriptWords, Sensor, ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint,
+    MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,
