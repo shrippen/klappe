@@ -362,3 +362,18 @@ fn listed_device_names_are_refused_and_plain_ones_listed() {
         "Szene 1.yaml"
     );
 }
+
+#[test]
+fn wildcards_are_refused_unsent() {
+    let server = serve(|_| (200, b"x".to_vec()));
+    let client = client(&server);
+
+    for name in ["x?y.yaml", "x\"y", "a*b", "a<b", "a>b", "a|b"] {
+        let path = format!("a/{name}");
+        assert!(
+            matches!(client.get(&path), Err(RemoteError::Path(_))),
+            "{name:?}"
+        );
+    }
+    assert!(seen(&server).is_empty());
+}

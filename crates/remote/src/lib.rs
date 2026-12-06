@@ -364,6 +364,8 @@ enum Kind {
 const WINDOWS_DEVICES: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
 const WINDOWS_NUMBERED: [&str; 2] = ["COM", "LPT"];
 const WINDOWS_DIGITS: &str = "123456789\u{b9}\u{b2}\u{b3}";
+/// Characters Windows refuses in a name (`ntpath.isreserved`), path separators included.
+const WINDOWS_FORBIDDEN: [char; 9] = ['/', '\\', ':', '"', '*', '<', '>', '?', '|'];
 
 /// Whether `name` is one plain path segment: not `.` or `..`, and not reserved on Windows.
 /// The rule follows `ntpath.isreserved` (Python 3.13): reserved are a name ending in `.` or
@@ -375,7 +377,7 @@ pub(crate) fn is_plain_name(name: &str) -> bool {
     if name == "." || name == ".." || name.ends_with(['.', ' ']) {
         return false;
     }
-    if name.contains(['/', '\\', ':']) || name.chars().any(char::is_control) {
+    if name.contains(WINDOWS_FORBIDDEN) || name.chars().any(char::is_control) {
         return false;
     }
 
