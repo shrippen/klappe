@@ -1,0 +1,332 @@
+//! The only block that talks to a server (ARCHITECTURE.md): WebDAV over HTTPS.
+//!
+//! ```text
+//! services ──Account, certificates──▶ Client ──HTTPS, Basic auth──▶ WebDAV server
+//!          ◀──bytes, folder entries──
+//! ```
+//! Paths are relative to the account's address, `/`-separated (`Film/unterwegs/vfx`); each
+//! segment is percent-encoded here, so callers use plain names. Only the certificates handed
+//! over are trusted, and only HTTPS is spoken.
+
+mod listing;
+mod tree;
+
+use std::fmt;
+use std::sync::Arc;
+use std::time::Duration;
+
+use base64::Engine as _;
+use percent_encoding::{utf8_percent_encode, AsciiSet, CONTROLS};
+use ureq::http::{Method, Request, Response};
+use ureq::tls::{parse_pem, Certificate, PemItem, RootCerts, TlsConfig};
+use ureq::{Agent, Body};
+
+pub use listing::{Entry, EntryKind};
+pub use tree::Fetched;
+
+/// A stalled connection on set gives up after this, so a sync never hangs.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// The largest answer read; ureq's own default (10 MB) is too tight for a long production.
+const MAX_BODY: u64 = 256 * 1024 * 1024;
+
+// HTTP and WebDAV status codes (RFC 9110, RFC 4918).
+const OK: u16 = 200;
+const CREATED: u16 = 201;
+const NO_CONTENT: u16 = 204;
+const MULTI_STATUS: u16 = 207;
+const UNAUTHORIZED: u16 = 401;
+const NOT_FOUND: u16 = 404;
+const METHOD_NOT_ALLOWED: u16 = 405;
+
+const PROPFIND: &str = "PROPFIND";
+const MKCOL: &str = "MKCOL";
+
+/// The properties a folder listing asks for: only whether an entry is a folder.
+const PROPFIND_BODY: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"#;
+
+/// What a path segment keeps literally; everything else is percent-encoded.
+const SEGMENT: &AsciiSet = &CONTROLS
+    .add(b' ')
+    .add(b'"')
+    .add(b'#')
+    .add(b'%')
+    .add(b'/')
+    .add(b'<')
+    .add(b'>')
+    .add(b'?')
+    .add(b'[')
+    .add(b']')
+    .add(b'^')
+    .add(b'`')
+    .add(b'{')
+    .add(b'|')
+    .add(b'}');
+
+/// What can go wrong talking to the server.
+#[derive(Debug, thiserror::Error)]
+pub enum RemoteError {
+    #[error("address is not https: {0:?}")]
+    Address(String),
+    #[error("no trusted certificate")]
+    NoCertificates,
+    #[error("user or password refused")]
+    Login,
+    #[error("server answered {status} to {method} {path:?}")]
+    Status {
+        method: &'static str,
+        path: String,
+        status: u16,
+    },
+    #[error("server answer unreadable: {0}")]
+    Answer(String),
+    #[error("network: {0}")]
+    Network(#[from] ureq::Error),
+}
+
+/// Which server certificates a client accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trust {
+    /// Those that lead to one of the given roots.
+    Roots,
+    /// Any, also a self-signed one, for a test server. Debug builds only: a release build
+    /// has no way to turn the check off.
+    #[cfg(debug_assertions)]
+    Any,
+}
+
+/// Where and as whom to log in. The password lives here in memory only.
+#[derive(Clone)]
+pub struct Account {
+    /// The WebDAV address, e.g. `https://cloud.example/remote.php/dav/files/anna/`.
+    pub url: String,
+    pub user: String,
+    pub password: String,
+}
+
+/// Never prints the password, so no log or panic message can carry it.
+impl fmt::Debug for Account {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Account")
+            .field("url", &self.url)
+            .field("user", &self.user)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A connection to one account.
+pub struct Client {
+    agent: Agent,
+    base: String,
+    auth: String,
+}
+
+impl fmt::Debug for Client {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Client")
+            .field("base", &self.base)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Client {
+    /// Connects nothing yet; checks the address and keeps the trusted certificates, given as
+    /// PEM (`-----BEGIN CERTIFICATE-----` blocks, as the platform hands them over).
+    pub fn new(account: &Account, roots_pem: &[u8], trust: Trust) -> Result<Self, RemoteError> {
+        if !account.url.starts_with("https://") {
+            return Err(RemoteError::Address(account.url.clone()));
+        }
+
+        let tls = match trust {
+            Trust::Roots => trusting(roots_pem)?,
+            #[cfg(debug_assertions)]
+            Trust::Any => TlsConfig::builder()
+                .disable_verification(true)
+                .unversioned_rustls_crypto_provider(crypto())
+                .build(),
+        };
+        let agent = Agent::config_builder()
+            .tls_config(tls)
+            .https_only(true)
+            .http_status_as_error(false)
+            .allow_non_standard_methods(true)
+            // A redirect is an error: followed, it would turn PUT into GET and lose the upload.
+            .max_redirects(0)
+            .timeout_connect(Some(CONNECT_TIMEOUT))
+            .timeout_global(Some(REQUEST_TIMEOUT))
+            .build()
+            .new_agent();
+
+        let credentials = format!("{}:{}", account.user, account.password);
+        let auth = format!(
+            "Basic {}",
+            base64::engine::general_purpose::STANDARD.encode(credentials)
+        );
+        let base = format!("{}/", account.url.trim_end_matches('/'));
+        Ok(Self { agent, base, auth })
+    }
+
+    /// The entries of folder `path`, without the folder itself; `None` if it does not exist.
+    pub fn list(&self, path: &str) -> Result<Option<Vec<Entry>>, RemoteError> {
+        let url = self.url(path, Kind::Folder);
+        let request = self
+            .request(dav_method(PROPFIND)?, &url)
+            .header("Depth", "1")
+            .header("Content-Type", "application/xml; charset=utf-8")
+            .body(PROPFIND_BODY.as_bytes().to_vec())
+            .map_err(|e| RemoteError::Answer(e.to_string()))?;
+        let mut response = self.agent.run(request)?;
+
+        match status(&response) {
+            MULTI_STATUS => {}
+            NOT_FOUND => return Ok(None),
+            other => return Err(self.failed(PROPFIND, path, other)),
+        }
+        let xml = read_body(&mut response)?;
+        listing::parse(&xml, &url).map(Some)
+    }
+
+    /// The bytes of file `path`; `None` if it does not exist.
+    pub fn get(&self, path: &str) -> Result<Option<Vec<u8>>, RemoteError> {
+        let url = self.url(path, Kind::File);
+        let request = self
+            .request(Method::GET, &url)
+            .body(())
+            .map_err(|e| RemoteError::Answer(e.to_string()))?;
+        let mut response = self.agent.run(request)?;
+
+        match status(&response) {
+            OK => Ok(Some(read_body(&mut response)?)),
+            NOT_FOUND => Ok(None),
+            other => Err(self.failed("GET", path, other)),
+        }
+    }
+
+    /// Writes file `path`, replacing it. Its folder must exist (`make_folder`).
+    pub fn put(&self, path: &str, bytes: &[u8]) -> Result<(), RemoteError> {
+        let url = self.url(path, Kind::File);
+        let request = self
+            .request(Method::PUT, &url)
+            .body(bytes.to_vec())
+            .map_err(|e| RemoteError::Answer(e.to_string()))?;
+        let response = self.agent.run(request)?;
+
+        match status(&response) {
+            OK | CREATED | NO_CONTENT => Ok(()),
+            other => Err(self.failed("PUT", path, other)),
+        }
+    }
+
+    /// Makes folder `path` and every missing folder above it; an existing one is left as is.
+    pub fn make_folder(&self, path: &str) -> Result<(), RemoteError> {
+        let mut done = String::new();
+        for segment in path.split('/').filter(|s| !s.is_empty()) {
+            done.push_str(segment);
+            self.make_one(&done)?;
+            done.push('/');
+        }
+        Ok(())
+    }
+
+    /// One MKCOL; 405 means the folder is already there (RFC 4918, 9.3.1).
+    fn make_one(&self, path: &str) -> Result<(), RemoteError> {
+        let url = self.url(path, Kind::Folder);
+        let request = self
+            .request(dav_method(MKCOL)?, &url)
+            .body(())
+            .map_err(|e| RemoteError::Answer(e.to_string()))?;
+        let response = self.agent.run(request)?;
+
+        match status(&response) {
+            CREATED | METHOD_NOT_ALLOWED => Ok(()),
+            other => Err(self.failed(MKCOL, path, other)),
+        }
+    }
+
+    fn request(&self, method: Method, url: &str) -> ureq::http::request::Builder {
+        Request::builder()
+            .method(method)
+            .uri(url)
+            .header("Authorization", &self.auth)
+    }
+
+    /// `Film/Szene 1` → `<base>Film/Szene%201`, with a trailing `/` for a folder.
+    fn url(&self, path: &str, kind: Kind) -> String {
+        let encoded: Vec<String> = path
+            .split('/')
+            .filter(|s| !s.is_empty())
+            .map(|s| utf8_percent_encode(s, SEGMENT).to_string())
+            .collect();
+        let mut url = format!("{}{}", self.base, encoded.join("/"));
+        if kind == Kind::Folder && !url.ends_with('/') {
+            url.push('/');
+        }
+        url
+    }
+
+    fn failed(&self, method: &'static str, path: &str, status: u16) -> RemoteError {
+        if status == UNAUTHORIZED {
+            return RemoteError::Login;
+        }
+        RemoteError::Status {
+            method,
+            path: path.to_string(),
+            status,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    File,
+    Folder,
+}
+
+/// TLS that accepts only certificates leading to one of `roots_pem`.
+fn trusting(roots_pem: &[u8]) -> Result<TlsConfig, RemoteError> {
+    let certs: Vec<Certificate<'static>> = parse_pem(roots_pem)
+        .filter_map(|item| match item {
+            Ok(PemItem::Certificate(cert)) => Some(cert),
+            _ => None,
+        })
+        .collect();
+    if certs.is_empty() {
+        return Err(RemoteError::NoCertificates);
+    }
+
+    Ok(TlsConfig::builder()
+        .root_certs(RootCerts::new_with_certs(&certs))
+        .unversioned_rustls_crypto_provider(crypto())
+        .build())
+}
+
+/// The crypto of rustls: ring, which builds for Android with the NDK alone. rustls 0.23.48
+/// deprecates it for lacking post-quantum key exchange; aws-lc-rs has it, but needs CMake for
+/// every target.
+#[allow(deprecated)]
+fn crypto() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
+/// A WebDAV method (`PROPFIND`, `MKCOL`), which `http` knows only by name.
+fn dav_method(name: &str) -> Result<Method, RemoteError> {
+    Method::from_bytes(name.as_bytes()).map_err(|e| RemoteError::Answer(e.to_string()))
+}
+
+fn read_body(response: &mut Response<Body>) -> Result<Vec<u8>, RemoteError> {
+    let bytes = response
+        .body_mut()
+        .with_config()
+        .limit(MAX_BODY)
+        .read_to_vec()?;
+    Ok(bytes)
+}
+
+fn status(response: &Response<Body>) -> u16 {
+    response.status().as_u16()
+}
+
+#[cfg(test)]
+mod tests;
