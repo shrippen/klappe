@@ -3,8 +3,8 @@
 //!
 //! ```text
 //! <project>/...                          sync_files, read/write/remove_sync_file
-//! <config>/klappe/konto.yaml             address and user of the account (never the password)
-//! <config>/klappe/abgleich/<hash>.yaml   the state of one project, named by its folder's hash
+//! <config>/klappe/abgleich/<key>.yaml        the state of one project (key: sync_key of its folder)
+//! <config>/klappe/abgleich/<key>.konto.yaml  its account: address and user, never the password
 //! ```
 //! Nothing hidden (a name starting with `.`: `.git`, `.sicherung`, locks) and no symbolic
 //! link is listed. A path handed in by the sync, which comes from a server, is checked again
@@ -53,15 +53,31 @@ pub fn konto_file(dir: &Path) -> Result<PathBuf, StoreError> {
 
 /// Removes the account file; gone already is fine.
 pub fn remove_konto(file: &Path) -> Result<(), StoreError> {
-    match fs::remove_file(file) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(io_err(file, e)),
-    }
+    remove_if_there(file)
 }
 
-/// The name of project `dir` in this machine's sync files and keystore: the hash of its
-/// canonical path, so two spellings of one folder share it.
+/// Renames the state and account files of the project whose key was `from` to those of its
+/// folder `to`, after the folder moved or was renamed; files not there are left out.
+pub fn move_sync_files(from: &str, to: &Path) -> Result<(), StoreError> {
+    let dir = config_dir()?.join(STATE_DIR);
+    let key = sync_key(to)?;
+
+    for suffix in [STATE_EXT.to_string(), format!("{KONTO_SUFFIX}.{STATE_EXT}")] {
+        let old = dir.join(format!("{from}.{suffix}"));
+        let new = dir.join(format!("{key}.{suffix}"));
+        match fs::rename(&old, &new) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io_err(&old, e)),
+        }
+    }
+
+    Ok(())
+}
+
+/// The name of project `dir` in this machine's sync files: the hash of its canonical path, so
+/// two spellings of one folder share it. A moved folder takes its files along
+/// (`move_sync_files`).
 pub fn sync_key(dir: &Path) -> Result<String, StoreError> {
     let canonical = fs::canonicalize(dir).map_err(|e| io_err(dir, e))?;
     Ok(sync_hash(canonical.to_string_lossy().as_bytes()))

@@ -97,7 +97,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
   project. Only `services/` uses either: it has `store/` read and write the project's files and
   the sync state (outside the project, in this machine's config folder), asks `remote/` for the
   server's side and lets `abgleich/` decide. The password reaches `services/` from the window,
-  which reads it from the system's keystore (`app/`, under the project's `sync_key`); no block writes it anywhere. The account (address and user) and the state belong to one project on this machine.
+  which reads it from the system's keystore (`app/`, under the account's `Konto::key`, user and address); no block writes it anywhere. The account (address and user) and the state belong to one project on this machine, named by its folder's path; a renamed or moved project takes them along (`services/` `folder.rs`).
 - `zip/` stands beside `imagehead/`: it depends on nothing, and only `export/` and
   `datenblatt/` use it. The ZIP format and its CRC-32 live there once; `export/` also takes the
   PNG chunks' CRC from it.

@@ -10,12 +10,20 @@ use crate::abgleich::problem::SyncProblem;
 use crate::error::ServiceError;
 
 /// The account of one project on this machine (D-73), without the password: the window keeps
-/// that in the system's keystore under `sync_key` and hands it over when it connects.
+/// that in the system's keystore under `key()` and hands it over when it connects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Konto {
     /// The WebDAV address, e.g. `https://cloud.example/remote.php/dav/files/anna/`.
     pub url: String,
     pub user: String,
+}
+
+impl Konto {
+    /// The account's name in the system's keystore: user and address, so it stays the same
+    /// when the project's folder moves, and two projects on one account share the password.
+    pub fn key(&self) -> String {
+        format!("{} {}", self.user, self.url)
+    }
 }
 
 /// The account of project `dir`; `None` if none is set up.
@@ -45,11 +53,6 @@ pub fn remove_konto(dir: &Path) -> Result<(), ServiceError> {
     klappe_store::remove_state(&klappe_store::state_file(dir)?)?;
 
     Ok(())
-}
-
-/// The name of project `dir` in the system's keystore (and this machine's sync files).
-pub fn sync_key(dir: &Path) -> Result<String, ServiceError> {
-    Ok(klappe_store::sync_key(dir)?)
 }
 
 /// A Nextcloud login begun on the server, waiting for the person in the browser.

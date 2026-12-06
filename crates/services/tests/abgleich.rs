@@ -9,7 +9,7 @@ use std::sync::Once;
 
 use dav_server::{Dav, APP_PASSWORD, LOGIN_TOKEN};
 use klappe_services::{
-    read_konto, remove_konto, sync_key, write_konto, Abgleich, ConflictKind, HeldReason, Keep,
+    move_project, read_konto, remove_konto, write_konto, Abgleich, ConflictKind, HeldReason, Keep,
     Konflikt, Konto, Language, NextcloudLogin, ServiceError, SyncSide,
 };
 
@@ -507,15 +507,40 @@ fn each_project_keeps_its_own_account_without_a_password() {
 
     assert_eq!(read_konto(&f.dir).unwrap(), Some(anna));
     assert_eq!(read_konto(&g.dir).unwrap(), None);
-    let key = sync_key(&f.dir).unwrap();
-    let file = tmp("config").join(format!("klappe/abgleich/{key}.konto.yaml"));
-    let text = fs::read_to_string(file).unwrap();
-    assert!(text.contains("anna") && !text.to_lowercase().contains("password"));
+    let kept: Vec<String> = fs::read_dir(tmp("config").join("klappe/abgleich"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.to_string_lossy().ends_with(".konto.yaml"))
+        .map(|p| fs::read_to_string(p).unwrap())
+        .filter(|t| t.contains("anna"))
+        .collect();
+    assert!(!kept.is_empty());
+    assert!(kept.iter().all(|t| !t.to_lowercase().contains("password")));
     assert!(!fs::read_dir(&f.dir).unwrap().any(|e| e
         .unwrap()
         .file_name()
         .to_string_lossy()
         .contains("konto")));
+}
+
+/// The account and the link follow the project when its folder moves or is renamed (D-67).
+#[test]
+fn account_and_link_follow_a_moved_folder() {
+    let f = fix("folgt");
+    let konto = Konto {
+        url: f.dav.url.clone(),
+        user: "anna".into(),
+    };
+    write_konto(&f.dir, &konto).unwrap();
+    let parent = tmp("folgt-ziel");
+    let _ = fs::remove_dir_all(&parent);
+    fs::create_dir_all(&parent).unwrap();
+
+    let moved = move_project(&f.dir, &parent).unwrap();
+
+    assert_eq!(read_konto(&moved).unwrap(), Some(konto.clone()));
+    let ab = Abgleich::with_roots(&moved, &konto, PASSWORD, &f.dav.ca).unwrap();
+    assert_eq!(ab.link().unwrap().as_deref(), Some(FOLDER));
 }
 
 #[test]
