@@ -448,3 +448,19 @@ fn a_target_through_a_link_onto_the_card_is_refused() {
     assert!(!out.status.success(), "{}", stdout(&out));
     assert!(!sb.card().join("kopie").exists());
 }
+
+/// A missing folder, `..` and then a link into the card: the folder is made while copying,
+/// and the link leads onto the card.
+#[cfg(unix)]
+#[test]
+fn a_target_through_a_missing_folder_and_a_link_is_refused() {
+    let sb = Sandbox::new("missing-link-target");
+    let home = sb.root.join("home");
+    fs::create_dir_all(&home).expect("mkdir");
+    std::os::unix::fs::symlink(sb.card().join("A001"), home.join("link")).expect("symlink");
+    let a = sb.target("A");
+    let sneaky = home.join("neu/../link/../kopie");
+    let out = sb.abzug(&[&a, &sneaky]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.card().join("kopie").exists());
+}

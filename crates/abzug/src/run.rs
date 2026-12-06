@@ -124,6 +124,9 @@ fn check(cfg: &Config) -> Result<(), AbzugError> {
     let card = resolved(&cfg.source)?;
     let mut seen: Vec<PathBuf> = Vec::new();
     for target in &cfg.targets {
+        if climbs(target) {
+            return Err(AbzugError::BadTarget(target.clone()));
+        }
         let place = resolved(target)?;
         if place.starts_with(&card) || card.starts_with(&place) {
             return Err(AbzugError::BadTarget(target.clone()));
@@ -145,7 +148,7 @@ fn check_project(project: Option<&Path>, card: &Path) -> Result<(), AbzugError> 
     let Some(project) = project else {
         return Ok(());
     };
-    let on_card = resolved(project)?.starts_with(card);
+    let on_card = climbs(project) || resolved(project)?.starts_with(card);
     if on_card || !project.join(PROJECT_FILE).is_file() {
         return Err(AbzugError::BadProject(project.to_path_buf()));
     }
@@ -155,34 +158,32 @@ fn check_project(project: Option<&Path>, card: &Path) -> Result<(), AbzugError> 
 /// The file every Klappe project folder holds.
 const PROJECT_FILE: &str = "projekt.toml";
 
-/// Where `path` really is, walked part by part: while the path so far exists the system
-/// resolves it (links, and `..` from where a link points); after the first part that does
-/// not exist yet, `.` is dropped and `..` takes back the part before it, by the text alone.
-/// `/media/x/neu/../CARD01` is `/media/x/CARD01` while `neu` does not exist.
+/// Where `path` really is: its longest existing head resolved by the system (links
+/// included), the parts not made yet appended as they are. Callers refuse `..` first, so the
+/// parts appended cannot climb back into a folder that exists.
 fn resolved(path: &Path) -> Result<PathBuf, AbzugError> {
     let absolute = std::path::absolute(path).map_err(io_at(path))?;
-    let mut out = PathBuf::new();
-    let mut on_disk = true;
-    for part in absolute.components() {
-        if on_disk {
-            let next = out.join(part);
-            match next.canonicalize() {
-                Ok(real) => {
-                    out = real;
-                    continue;
-                }
-                Err(_) => on_disk = false,
-            }
+    let mut rest = Vec::new();
+    let mut head = absolute.as_path();
+    loop {
+        if let Ok(real) = head.canonicalize() {
+            return Ok(rest
+                .iter()
+                .rev()
+                .fold(real, |acc: PathBuf, part| acc.join(part)));
         }
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                out.pop();
-            }
-            other => out.push(other),
-        }
+        let (Some(parent), Some(name)) = (head.parent(), head.file_name()) else {
+            return Ok(absolute.clone());
+        };
+        rest.push(name.to_os_string());
+        head = parent;
     }
-    Ok(out)
+}
+
+/// A target or project given with `..`: refused. Through a folder made only while copying,
+/// or a link, `..` can end up anywhere, also on the card; no offload needs it.
+fn climbs(path: &Path) -> bool {
+    path.components().any(|part| part == Component::ParentDir)
 }
 
 /// Copies every file to all targets, then verifies what was written.
