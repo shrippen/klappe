@@ -88,7 +88,7 @@ ShotPanelBase {
 
     function test_s_in_a_field_adds_no_shot() {
         const panel = make(null)
-        const number = field(panel, "numberField")
+        const number = field(createTemporaryObject(fieldsComponent, tc, { shot: panel.shot }), "numberField")
         number.forceActiveFocus()
         verify(number.activeFocus)
 
@@ -182,7 +182,7 @@ ShotPanelBase {
     }
 
     function test_the_short_name_field_sends_its_change() {
-        const panel = make(null)
+        const panel = makeFields(null)
 
         type(field(panel, "shortNameField"), "Auftritt")
         field(panel, "shortNameField").editingFinished()
@@ -193,7 +193,7 @@ ShotPanelBase {
     // LH-75: the button takes the still of the camera view for the shot.
     function test_the_still_button_takes_the_camera_view() {
         fake.stillCalls = []
-        const panel = make(null)
+        const panel = makeFields(null)
 
         verify(field(panel, "shotStill").enabled)
         field(panel, "shotStill").clicked()
@@ -204,7 +204,7 @@ ShotPanelBase {
     // LH-74: the picture can be taken away; it has a button only with one.
     function test_the_storyboard_picture_is_removed_with_its_button() {
         fake.imageCalls = []
-        const panel = make(null)
+        const panel = makeFields(null)
         verify(!field(panel, "shotImageRemove").enabled)
 
         panel.shot = Object.assign(row(null), { image: "bilder/a.png", image_url: "file:///x/bilder/a.png" })
@@ -214,9 +214,19 @@ ShotPanelBase {
         compare(fake.imageCalls, [["s12-3", ""]])
     }
 
+    // D-05: the fields of the selected shot sit on a card.
+    function test_the_fields_sit_on_a_card() {
+        const fields = makeFields(null)
+        const card = field(fields, "shotDetailsCard")
+
+        verify(card.visible)
+        verify(card.width > 0 && card.height > 0)
+        compare(card.color, KanteStyle.cardColor)
+    }
+
     // D-49: the fields first, the picture smaller below them.
     function test_the_fields_come_before_the_picture() {
-        const panel = make(null)
+        const panel = makeFields(null)
         const at = name => field(panel, name).mapToItem(panel, 0, 0).y
 
         verify(at("numberField") < at("cameraBox") + 1)
@@ -227,7 +237,7 @@ ShotPanelBase {
 
     // No scrolling for the first fields in a panel of the height of a 900 px window's shot area.
     function test_the_first_fields_are_in_view() {
-        const panel = make(null)
+        const panel = makeFields(null)
         const number = field(panel, "numberField")
         const bottom = number.mapToItem(panel, 0, number.height).y
 
@@ -240,7 +250,7 @@ ShotPanelBase {
     function test_no_field_sticks_out_of_a_narrow_card() {
         const was = KanteStyle.kind
         KanteStyle.kind = KanteStyle.Kind.Kante
-        const panel = createTemporaryObject(panelComponent, tc, { width: 360, shot: Object.assign(row(null), { movement_hint: "" }) })
+        const panel = createTemporaryObject(fieldsComponent, tc, { width: 360, shot: Object.assign(row(null), { movement_hint: "" }) })
         waitForRendering(panel)
         wait(50)
         const card = field(panel, "shotDetailsCard")
@@ -263,7 +273,7 @@ ShotPanelBase {
 
     // D-62: the cameras and the figures narrow while typing, and a pick goes to the controller.
     function test_typing_narrows_the_cameras_and_a_pick_is_sent() {
-        const box = field(make(null), "cameraBox")
+        const box = field(makeFields(null), "cameraBox")
 
         box.forceActiveFocus()
         verify(box.activeFocus)
@@ -275,7 +285,7 @@ ShotPanelBase {
     }
 
     function test_typing_narrows_the_figures_of_the_follow_and_axis_choosers() {
-        const panel = make(null, "burgvogt")
+        const panel = makeFields(null, "burgvogt")
         const follow = field(panel, "followBox")
 
         follow.forceActiveFocus()
@@ -294,7 +304,7 @@ ShotPanelBase {
 
     // The list opens on the current entry: Down then Enter picks it again and sends nothing.
     function test_down_and_enter_in_the_follow_chooser_keep_the_figure() {
-        const box = field(make(null, "burgvogt"), "followBox")
+        const box = field(makeFields(null, "burgvogt"), "followBox")
 
         box.forceActiveFocus()
         verify(box.activeFocus)

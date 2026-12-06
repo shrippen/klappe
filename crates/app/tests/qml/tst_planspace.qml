@@ -5,7 +5,8 @@ import QtCore
 import "../../qml"
 
 // D-71, the plan's room: the timeline has a height of its own (a divider sets it, a double click
-// folds it, its tracks scroll inside).
+// folds it, its tracks scroll inside) and the fields of the selected shot are a column left of the
+// shot panel.
 TestCase {
     id: tc
     name: "PlanSpace"
@@ -182,5 +183,54 @@ TestCase {
         compare(work.timelineFolded, false)
         tryCompare(line, "height", was)
         verify(part(work, "tracksScroll").visible)
+    }
+
+    // S: the fields stand beside the shot column while a shot is selected, and only then.
+    function test_the_fields_column_shows_only_with_a_selected_shot() {
+        const work = make(1700, 900)
+        const column = part(work, "fieldsColumn")
+        const shot = box(work, "shotColumn")
+        const plan = part(work, "plan")
+
+        verify(column.visible)
+        const fields = box(work, "fieldsColumn")
+        verify(fields.x + fields.w <= shot.x + tolerance, "the fields end at " + (fields.x + fields.w) + ", the shot column starts at " + shot.x)
+        compare(fields.y, shot.y)
+        compare(fields.h, shot.h)
+        const withFields = plan.rightInset
+        verify(work.width - withFields <= fields.x + tolerance, "the plan leaves the fields' room")
+
+        win.shot = null
+        verify(!column.visible)
+        verify(plan.rightInset < withFields, "no shot, the plan gets the room")
+        compare(plan.rightInset, part(work, "shotGrip").width + work.shotApplied)
+
+        win.shot = tc.shotRow
+        verify(column.visible)
+        compare(plan.rightInset, withFields)
+    }
+
+    // S: with the shot column folded there are no fields either.
+    function test_a_folded_shot_column_takes_the_fields_with_it() {
+        const work = make(1700, 900)
+
+        work.fold("shot", true)
+
+        verify(!part(work, "fieldsColumn").visible)
+    }
+
+    // S: the list has the whole height of the shot column, selected shot or not.
+    function test_the_table_has_the_height_of_the_shot_column() {
+        const work = make(1700, 900)
+        const table = part(work, "shotTable")
+        const column = part(work, "shotColumn")
+
+        for (const shot of [tc.shotRow, null]) {
+            win.shot = shot
+            waitForRendering(work)
+            const bottom = table.mapToItem(column, 0, table.height).y
+            fuzzyCompare(bottom, column.height, 2 * tolerance, "the table ends at " + bottom + " of " + column.height)
+            verify(table.height > column.height / 2)
+        }
     }
 }

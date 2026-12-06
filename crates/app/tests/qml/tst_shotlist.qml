@@ -234,24 +234,20 @@ ShotListCase {
         compare(fake.selects, ["s2", "s1"])
     }
 
-    // D-05: the details of the selected shot sit on a card.
-    function test_the_details_sit_on_a_card() {
-        const panel = make("table", "cut", "s2")
-        const card = part(panel, "shotDetailsCard")
+    // D-71: the list has the whole panel under its head, selected shot or not; the fields are
+    // not in the panel (ShotFields, a column of the Workspace).
+    function test_the_list_fills_the_panel_with_or_without_a_shot() {
+        for (const view of ["table", "tiles"]) {
+            for (const selected of ["s2", ""]) {
+                const panel = make(view, "cut", selected)
+                const list = part(panel, view === "table" ? "shotTable" : "shotTiles")
+                const bottom = list.mapToItem(panel, 0, list.height).y
 
-        verify(card.visible)
-        verify(card.width > 0 && card.height > 0)
-        compare(card.color, KanteStyle.cardColor)
-        verify(!part(make("table"), "shotDetailsCard").visible)
-    }
-
-    // The details of the selected shot stay under the list.
-    function test_the_details_stay_under_the_list() {
-        const panel = make("table", "cut", "s2")
-
-        verify(part(panel, "numberField").visible)
-        compare(part(panel, "numberField").text, "12.2")
-        verify(part(panel, "numberField").mapToItem(panel, 0, 0).y > part(panel, "shotTable").mapToItem(panel, 0, 0).y)
+                verify(list.height > panel.height / 2, view + " is " + list.height + " of " + panel.height + " px high")
+                fuzzyCompare(bottom, panel.height, 1, view + " ends at " + bottom + " of " + panel.height)
+                compare(findChild(panel, "shotDetails"), null)
+            }
+        }
     }
 
     // D-49: the scene head, the rare commands in a menu and nothing wider than the panel.

@@ -33,3 +33,11 @@ function of(json) {
 function ofShooting(json) {
     return readShooting(json)
 }
+
+// The lens of a shot at its start as text, a span for a zoom (LH-33); `texts` is the catalogue.
+function lensLabel(texts, row) {
+    if (row.lens_to_mm === null) {
+        return texts.t("camera.lensValue", { lens: texts.num(row.lens_mm, 1) })
+    }
+    return texts.t("shot.lensSpan", { from: texts.num(row.lens_mm, 1), to: texts.num(row.lens_to_mm, 1) })
+}

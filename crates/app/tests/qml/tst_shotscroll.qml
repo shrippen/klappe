@@ -62,15 +62,16 @@ ShotListCase {
         }
     }
 
-    // With a shot selected the card sits below the table; a wheel over the table past its last
-    // row leaves the card where it is.
+    // With a shot selected the card stands beside the panel (D-71); a wheel over the table past its
+    // last row leaves the card where it is.
     function test_a_wheel_past_the_end_leaves_the_card() {
         fake.shotsJson = JSON.stringify(tc.many)
         const panel = make("table", "cut", "s1")
         panel.shot = tc.many[0]
+        const fields = createTemporaryObject(fieldsComponent, tc, { shot: tc.many[0], x: panel.width })
         waitForRendering(panel)
         const table = part(panel, "shotTable")
-        const card = part(panel, "shotDetails")
+        const card = part(fields, "shotDetails")
         const at = table.mapToItem(panel, table.width / 2, table.height / 2)
 
         for (let i = 0; i < 120; ++i) {

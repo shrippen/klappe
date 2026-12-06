@@ -76,6 +76,18 @@ TestCase {
         }
     }
 
+    property alias fieldsComponent: fieldsComponent
+
+    Component {
+        id: fieldsComponent
+        ShotFields {
+            width: 360
+            height: 760
+            texts: de
+            controller: fake
+        }
+    }
+
     function make(view, order, selected) {
         fake.calls = []
         fake.selects = []

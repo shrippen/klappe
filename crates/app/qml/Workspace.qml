@@ -12,15 +12,16 @@ import "ProjectData.js" as ProjectData
 //
 //  ┌─┬──────────────────────────────────┬─┐
 //  │ │ ┌────────┐   Plan, edge to edge  │ │ Ebenen
-//  │S│ │ Szenen │                       │S│ ┌────────┐
-//  │c│ │ Text   │                       │h│ │ Shots  │
-//  │.│ │        │ Maßstab    [- 87 % +] │ │ │        │
-//  │ │ └────────┘                       │ │ └────────┘
+//  │S│ │ Szenen │                       │S│ ┌──────┐┌────────┐
+//  │c│ │ Text   │                       │h│ │Felder││ Shots  │
+//  │.│ │        │ Maßstab    [- 87 % +] │ │ │      ││        │
+//  │ │ └────────┘                       │ │ └──────┘└────────┘
 //  ├─┴────────────────≡─────────────────┴─┤
 //  │              Zeitleiste              │
 //  └──────────────────────────────────────┘
-// The divider over the timeline (D-71) sets its height (a double click folds it to its bar, the
-// settings keep both); its tracks scroll inside.
+// The fields of the selected shot (D-71) are a column left of the shot column, there only while
+// a shot is selected. The divider over the timeline sets its height (a double click folds it to
+// its bar, the settings keep both); its tracks scroll inside.
 // Wide (>= 1400): the columns start as the settings left them. Medium (1000-1400) and Narrow
 // (< 1000, D-09): they start folded as grips, so the plan has the room; a grip or the View menu
 // opens one. The step is kept for that and for the widths: drag the handle on a column's inner
@@ -187,8 +188,9 @@ Item {
         setArea("shot", true)
         // The pane may just have been made by the step above.
         Qt.callLater(() => {
-            if (_shot) {
-                _shot.ask(what)
+            const target = what === "image" ? fields : _shot
+            if (target) {
+                target.ask(what)
             }
         })
     }
@@ -196,9 +198,9 @@ Item {
     /// The shot panel on screen, for `askShot`.
     property var _shot: null
 
-    /// The most a column may take: the plan keeps `planMin` beside the columns and grips.
+    /// The most a column may take: the plan keeps `planMin` beside the columns, the fields and grips.
     function _limit(other) {
-        return Math.max(paneMin, Math.min(paneMax, width - other - 2 * gripWidth - planMin))
+        return Math.max(paneMin, Math.min(paneMax, width - other - 2 * gripWidth - _fieldsTaken - planMin))
     }
 
     // The remembered widths may not fit this window: the columns are cut to leave the plan its
@@ -209,6 +211,12 @@ Item {
     readonly property real shotApplied: Math.min(shotWidth, _limit(_scriptTaken))
     readonly property real _scriptTaken: scriptFolded ? 0 : scriptApplied
     readonly property real _shotTaken: shotFolded ? 0 : shotApplied
+
+    // The fields of the selected shot (D-71) stand left of the shot column while one is selected;
+    // the columns yield to them, so the plan keeps its room.
+    readonly property bool fieldsShown: !shotFolded && shot !== null
+    readonly property real fieldsWidth: Kirigami.Units.gridUnit * 16
+    readonly property real _fieldsTaken: fieldsShown ? fieldsWidth + shotHandle.width : 0
 
     // The timeline's height (D-71): at least its bar with the ruler and one row, at most what leaves
     // the plan `planHeightMin`; folded, its bar alone.
@@ -299,6 +307,7 @@ Item {
                 toolHint: work.toolHint
                 leftInset: scriptGrip.width + (work.scriptFolded ? 0 : work.scriptApplied)
                 rightInset: shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
+                           + work._fieldsTaken
                 gridShown: work.gridShown
                 onGridToggled: shown => work.gridShown = shown
                 lengthsShown: work.lengthsShown
@@ -421,6 +430,30 @@ Item {
                 collapsed: work.shotFolded
                 onMoved: v => work.shotWidth = v
                 onCollapseToggled: folded => work.fold("shot", folded)
+            }
+
+            // The fields of the selected shot, left of the shot column (D-71).
+            KanteFloatingCard {
+                id: fieldsColumn
+                objectName: "fieldsColumn"
+                visible: work.fieldsShown
+                x: shotHandle.x - width
+                y: shotColumn.y
+                padding: 0
+                width: work.fieldsWidth
+                height: shotColumn.height
+
+                WheelStop {
+                    anchors.fill: parent
+                }
+                ShotFields {
+                    id: fields
+                    anchors.fill: parent
+                    clip: true
+                    texts: work.texts
+                    controller: work.controller
+                    shot: work.shot
+                }
             }
         }
 

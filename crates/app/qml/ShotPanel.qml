@@ -7,16 +7,15 @@ import "ChoiceData.js" as ChoiceData
 import "ShotData.js" as ShotData
 import "TrackData.js" as TrackData
 
-// The shots of the plan, as storyboard tiles or as a table (D-05), and under them the selected
-// shot: the camera view (LH-36) and its fields, edited in place (LH-71). Every change is one
-// undo step; a field left unchanged edits nothing.
+// The shots of the plan, as storyboard tiles or as a table (D-05), over the whole height of the
+// panel (D-71). The selected shot's fields are a column of their own beside it (ShotFields).
 //
 //  [Neuer Shot] [Kopieren] [Löschen] […]   (rare commands in the menu; the row wraps)
 //  14 INT. LEUCHTTURM …                    the scene (D-49)
 //  [Kacheln|Tabelle] [Schnitt|Drehreihenfolge]
 //  ┌ tiles or table ─────────────────┐
+//  │                                 │
 //  └─────────────────────────────────┘
-//  Shot 12.3: the fields first, then the picture, smaller
 Item {
     id: panel
 
@@ -40,7 +39,7 @@ Item {
     // The shots in the chosen order, each with its lens as shown.
     readonly property var listed: {
         const rows = order === "shooting" ? ShotData.ofShooting(controller.shotsShootingJson) : ShotData.of(controller.shotsJson)
-        return rows.map(s => Object.assign({}, s, { lens_label: lensLabel(s), image_url: imageUrl(s) }))
+        return rows.map(s => Object.assign({}, s, { lens_label: ShotData.lensLabel(texts, s), image_url: imageUrl(s) }))
     }
 
     // The storyboard picture of a row as a URL (LH-74); empty for none.
@@ -57,51 +56,23 @@ Item {
         newShotDialog.ask()
     }
 
-    // A command of the palette that needs a dialog of this area (ShotCommands): "new", "delete"
-    // or "image"; the last two only with a shot on view.
+    // A command of the palette that needs a dialog of this panel (ShotCommands): "new" or
+    // "delete", the last only with a shot on view. The picture's dialog is ShotFields'.
     function ask(what) {
         if (what === "new") {
             newShot()
             return
         }
-        if (!shot) {
-            return
-        }
-        if (what === "delete") {
+        if (shot && what === "delete") {
             confirmDelete.open()
-            return
-        }
-        if (what === "image") {
-            imageDialog.open()
         }
     }
 
     // Cameras of the plan (the timeline's camera tracks), for the camera chooser.
     readonly property var cameras: TrackData.of(controller.tracksJson).filter(t => t.kind === "camera")
 
-    // Figures of the plan, for the follow chooser.
-    readonly property var figures: TrackData.of(controller.tracksJson).filter(t => t.kind === "figure")
-
-    // The characters the 180° axis runs between: {a, b, own}, or null (LH-40).
-    readonly property var axis: ChoiceData.of(controller.choicesJson).axis
-
     // Counts refused values; the fields' text bindings read it, so they snap back to the model.
     property int refused: 0
-
-    // The shot's own lens as text; empty if it follows its camera.
-    readonly property string ownLens: shot && shot.own_lens_mm !== null ? texts.num(shot.own_lens_mm, 1) : ""
-
-    // The camera's marks state a lens: they give the shot's, a span for a zoom (LH-33).
-    readonly property bool lensMarked: !!shot && shot.lens_from_marks
-    readonly property string markedLens: shot ? lensLabel(shot) : ""
-
-    // The lens of a shot at its start, a span for a zoom.
-    function lensLabel(row) {
-        if (row.lens_to_mm === null) {
-            return texts.t("camera.lensValue", { lens: texts.num(row.lens_mm, 1) })
-        }
-        return texts.t("shot.lensSpan", { from: texts.num(row.lens_mm, 1), to: texts.num(row.lens_to_mm, 1) })
-    }
 
     // Sends one field of shot `id`; a refusal resets the fields.
     function send(id, field, value) {
@@ -187,19 +158,6 @@ Item {
         onRefused: panel.refused++
     }
 
-    AppFileDialog {
-        id: imageDialog
-        returnTo: panel.Window.window
-        objectName: "shotImageDialog"
-        title: panel.texts.t("shot.imagePickTitle")
-        nameFilters: [panel.texts.t("background.filter")]
-        onAccepted: {
-            if (panel.shot && !panel.controller.setShotImage(panel.shot.id, selectedFile.toString())) {
-                panel.refused++
-            }
-        }
-    }
-
     KanteDialog {
         id: confirmDelete
         objectName: "confirmDelete"
@@ -260,12 +218,10 @@ Item {
             }
         }
 
-        // The list takes what the details leave: about three tenths with a shot selected, so
-        // the fields have room (D-49).
+        // The list takes the rest of the panel (D-71).
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: panel.height * 0.3
 
             ShotTiles {
                 objectName: "shotTiles"
@@ -295,41 +251,6 @@ Item {
                 onPicked: id => panel.controller.selectShot(id)
                 onEdited: (id, field, value) => panel.send(id, field, value)
             }
-        }
-
-        KanteEmptyState {
-            Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
-            visible: panel.shot === null
-            title: panel.texts.t("toggle.shot")
-            text: panel.texts.t("shot.none")
-        }
-
-        ShotCard {
-            id: details
-            objectName: "shotDetails"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.fillHeight: true
-            Layout.preferredHeight: panel.height * 0.7
-            Layout.margins: Kirigami.Units.smallSpacing
-            visible: panel.shot !== null
-            texts: panel.texts
-            controller: panel.controller
-            shot: panel.shot
-            refused: panel.refused
-            cameras: panel.cameras
-            figures: panel.figures
-            axis: panel.axis
-            sizes: panel.sizes
-            angles: panel.angles
-            movements: panel.movements
-            ownLens: panel.ownLens
-            lensMarked: panel.lensMarked
-            markedLens: panel.markedLens
-            onSent: (id, field, value) => panel.send(id, field, value)
-            onTurnedDown: panel.refused++
-            onImageRequested: imageDialog.open()
         }
     }
 }

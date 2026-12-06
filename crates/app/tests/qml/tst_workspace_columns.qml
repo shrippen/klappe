@@ -330,6 +330,8 @@ TestCase {
 
     function test_a_handle_sets_the_width_and_keeps_the_plan() {
         const work = make(1600)
+        // The fields of the selected shot would take room of their own (D-71).
+        win.shot = null
         const handle = part(work, "scriptHandle")
 
         handle.setValue(500)
@@ -347,6 +349,7 @@ TestCase {
 
     function test_the_shot_handle_is_inverted() {
         const work = make(1600)
+        win.shot = null
         const handle = part(work, "shotHandle")
 
         compare(handle.inverted, true)
@@ -405,9 +408,12 @@ TestCase {
             const barAt = bar.mapToItem(work, 0, 0)
             const clusterAt = cluster.mapToItem(work, 0, 0)
             verify(barAt.x < clusterAt.x || barAt.y < clusterAt.y, "scale bar at the left of the cluster or above it")
-            verify(clusterAt.x + cluster.width <= work.width + tolerance && clusterAt.x + cluster.width > work.width / 2, "cluster at the right")
+            // D-71: the free area ends at the fields column, which stands left of the shot column.
+            const plan = part(work, "plan")
+            const free = { left: plan.leftInset, right: work.width - plan.rightInset }
+            verify(clusterAt.x + cluster.width <= free.right + tolerance && clusterAt.x + cluster.width > (free.left + free.right) / 2, "cluster at the right")
             // Q3-02: the columns reach down to the timeline, the controls stand between them.
-            for (const name of ["scriptColumn", "shotColumn"]) {
+            for (const name of ["scriptColumn", "shotColumn", "fieldsColumn"]) {
                 const column = box(work, name)
                 verify(!overlaps(boxOfItem(work, bar, "scale bar"), column), name + " lies on the scale bar")
                 verify(!overlaps(boxOfItem(work, cluster, "cluster"), column), name + " lies on the zoom cluster")
