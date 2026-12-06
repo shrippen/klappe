@@ -728,7 +728,9 @@ kein Programm.
   gehört (LF-17), mit dessen Id; ein gelöschter Splat liest sich wie keiner. Fokus von und bis
   sind Entfernungen (Art `distance`, LF-14): `{reach: 2.4, unit: m}`, ∞ als `reach: "inf"`; die
   Einheit (`m` oder `ft`) gehört zum Wert, die des Projekts (`settings.focus_unit`) gilt für neue
-  Eingaben. Das ist Schema 7; Schema 4 bis 6 werden gelesen und als 7 weitergeschrieben (ohne
+  Eingaben. `settings.first_day` ist der Name des ersten Drehtags (Vorgabe `DT01`, endet auf eine
+  Ziffer; fehlt er, gilt `DT01`); weitere Tage zählen vom neuesten weiter. Das ist Schema 7;
+  Schema 4 bis 6 werden gelesen und als 7 weitergeschrieben (ohne
   Shot und Splat, Fokustext wird zur Entfernung in m, wo er sich lesen lässt, LF-18; anderer
   Text bleibt im Fokusfeld, wird als Text gezeigt und exportiert, bis eine Entfernung ihn
   ersetzt).
@@ -747,3 +749,76 @@ kein Programm.
   hängt den Lauf an.
 - `unterwegs/` gehört nicht zu den Dateien, die `save` schreibt oder aufräumt; die
   Formatversion gilt dafür nicht.
+
+## Material: `material/<quelle>.yaml`
+
+Entscheidung D-68 (`planung/DESIGN.md`). Logik und Text der Datei: `crates/material`
+(`Catalog::to_yaml`, `from_yaml`); Lesen und Schreiben der Bytes: `crates/store` (`material.rs`);
+die Quellen verwaltet `services/` (`Materials`). Das Material gehört nicht zum `Project`: `save`
+schreibt und räumt `material/` nicht auf, die Formatversion gilt dafür nicht (eigenes `schema`).
+
+- Je Quelle (benannter Wurzelordner, etwa eine Speicherkarte oder ein Ordner des Drehs) eine
+  Datei `material/<quellen-id>.yaml`, immer ganz geschrieben (Temp-Datei, dann umbenannt). Die
+  Quellen-Id ist zufällig (8 Zeichen) und gleich dem Dateinamen.
+- `files`: die Dateien, die der letzte Scan fand, mit Pfad unter der Wurzel (immer `/`), Größe
+  in Bytes, Änderungszeit und `meta` (Art `video`, `audio`, `image`, `other`; wo ffprobe oder
+  exiftool etwas fanden: `created` samt `created_offset_s` (Sekunden östlich von UTC, in dem die
+  Kamera schrieb), Länge `duration_s`, Bildrate, Bildzahl, Start-Timecode, `camera` mit Marke,
+  Modell und Seriennummer, Bildgröße, `colour_profile`). Fehlende Angaben stehen nicht in der
+  Datei.
+- `missing`: Pfade von Dateien einer Aufnahme, die der letzte Scan nicht fand. Sie bleiben in ihrer
+  Aufnahme, bis der Benutzer sie aufgibt.
+- `recordings`: eine Aufnahme ist, was einmal aufgenommen wurde, in einer oder mehreren Dateien.
+  `id` (zufällig, bleibt), `files` mit `part` je Datei, `role` (Id aus der Rollenliste), `assigned`
+  (`day`, `scene`, `shot`, `take`, `splat`, `location`: Ids, `take` eine Zahl; alles
+  wahlweise), `witness_of` (Id der Hauptaufnahme) und `rejected` (Schlüssel abgelehnter
+  Vorschläge, die nicht wiederkehren). Vorschläge selbst werden nicht gespeichert, nur berechnet.
+- `part` ist `original`, `proxy`, `sidecar`, `frame` oder `!piece n` (Kapitel n einer Aufnahme).
+- Eine Datei mit neuerem `schema`, als das Programm kennt, wird nicht gelesen und nicht
+  überschrieben; das Programm meldet es.
+
+```yaml
+schema: 1
+source:
+  id: 26skhhvv
+  name: Karte A
+files:
+- path: DT1/Main/C0001.NEV
+  size: 812345678
+  modified: 2026-12-03T09:20:00Z
+  meta:
+    kind: video
+    created: 2026-12-03T09:15:30Z
+    created_offset_s: 3600
+    duration_s: 12.5
+    frame_rate: 25.0
+    camera: {make: Acme, model: Z9, serial: '1234567'}
+    colour_profile: N-Log
+- path: DT1/Main/C0001.MP4
+  size: 20345678
+  meta:
+    kind: video
+missing:
+- DT1/Main/C0003.NEV
+recordings:
+- id: reyoda26
+  files:
+  - {path: DT1/Main/C0001.NEV, part: original}
+  - {path: DT1/Main/C0001.MP4, part: proxy}
+  role: main
+  assigned: {scene: m4djbtj6, shot: s12-3, take: 1}
+  rejected: ['role:sound']
+```
+
+### Wo die Quellen auf diesem Rechner liegen: `quellen.yaml`
+
+Außerhalb des Projekts, je Rechner: `$XDG_CONFIG_HOME/klappe/quellen.yaml`, sonst im
+Konfigurationsordner des Systems (`~/.config/klappe/`, Windows `%APPDATA%\klappe\`, macOS
+`~/Library/Application Support/klappe/`). Eine Abbildung von Quellen-Id auf den absoluten Ordner dieses
+Rechners; die Ids sind die der Projektdateien. Eine Quelle ohne Eintrag liegt nicht auf diesem
+Rechner und wird nur angezeigt. Eine fehlende Datei ist eine leere Abbildung. Die Datei steht in
+keinem Projekt und keinem Git.
+
+```yaml
+26skhhvv: /media/karten/A
+```
