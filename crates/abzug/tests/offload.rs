@@ -464,3 +464,53 @@ fn a_target_through_a_missing_folder_and_a_link_is_refused() {
     assert!(!out.status.success(), "{}", stdout(&out));
     assert!(!sb.card().join("kopie").exists());
 }
+
+/// On exFAT, NTFS or APFS `Dreh` and `dreh` are one folder: two targets that differ only in
+/// case would write into each other.
+#[test]
+fn targets_that_differ_only_in_case_are_refused() {
+    let sb = Sandbox::new("case-targets");
+    let a = sb.target("t/Dreh");
+    let b = sb.target("t/dreh");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!a.exists() && !b.exists());
+}
+
+/// Two card files whose paths differ only in case land on one file on such a target.
+#[test]
+fn card_files_that_differ_only_in_case_are_refused() {
+    let sb = Sandbox::new("case-files");
+    fs::write(sb.card().join("A001/CLIP1.MOV"), b"upper case twin").expect("write twin");
+    // A card folder that ignores case itself (NTFS, APFS) cannot hold both files.
+    let names = fs::read_dir(sb.card().join("A001")).expect("list").count();
+    if names < 3 {
+        return;
+    }
+    let a = sb.target("A");
+    let b = sb.target("B");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!a.exists() && !b.exists());
+}
+
+/// The card's folder typed in other case is the card itself on exFAT: refused.
+#[test]
+fn a_target_on_the_card_in_other_case_is_refused() {
+    let sb = Sandbox::new("case-card");
+    let a = sb.target("A");
+    let sneaky = sb.root.join("card01").join("kopie");
+    let out = sb.abzug(&[&a, &sneaky]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sneaky.exists());
+}
+
+/// Greek capital sigma folds to `σ` letter by letter, as exFAT and NTFS compare.
+#[test]
+fn targets_with_a_final_sigma_are_compared_letter_by_letter() {
+    let sb = Sandbox::new("case-sigma");
+    let a = sb.target("t/ΟΔΟΣ");
+    let b = sb.target("t/οδοσ");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+}

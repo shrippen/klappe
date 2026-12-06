@@ -14,7 +14,7 @@ pub enum AbzugError {
     Template(String),
     #[error("at least two targets are needed (one with --nur-ein-ziel ja), got {0}")]
     TooFewTargets(usize),
-    #[error("target is the card, inside it, another target's folder, or has `..`: {0}")]
+    #[error("target is the card, inside it, another target's folder (upper and lower case count as one), or has `..`: {0}")]
     BadTarget(PathBuf),
     #[error("no Klappe project (projekt.toml), or it lies on the card: {0}")]
     BadProject(PathBuf),
