@@ -159,6 +159,7 @@ fn main() {
             "qml/ShotData.js",
             "qml/TrackData.js",
             "qml/VfxRows.js",
+            "qml/PlanData.js",
         ])
         .qt_module("Quick")
         .qt_module("Widgets")
