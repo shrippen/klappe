@@ -27,8 +27,12 @@ impl Sheet {
         if !is_take && kind == MediaKind::Voice && self.splat(owner).is_ok() {
             return Err(VfxError::VoiceOnSplat);
         }
-        if !is_take {
-            self.splat(owner)?;
+        // Neither a living take nor a living splat: name the owner, not one of the two kinds.
+        if !is_take && self.splat(owner).is_err() {
+            return Err(VfxError::NotFound {
+                kind: "owner",
+                id: owner,
+            });
         }
 
         let media = Media {

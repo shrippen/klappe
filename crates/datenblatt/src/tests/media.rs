@@ -149,7 +149,10 @@ fn the_owner_must_exist_and_be_living() {
 
     for kind in [MediaKind::Photo, MediaKind::Voice] {
         let err = sheet.add_media(unknown, kind, at(STAMP_A));
-        assert!(matches!(err, Err(VfxError::NotFound { .. })), "{kind:?}");
+        assert!(
+            matches!(err, Err(VfxError::NotFound { kind: "owner", .. })),
+            "{kind:?}: {err:?}"
+        );
     }
 
     sheet.remove(EntityKind::Take, take, at(STAMP_A)).unwrap();
@@ -162,7 +165,10 @@ fn the_owner_must_exist_and_be_living() {
         (splat, MediaKind::Voice),
     ] {
         let err = sheet.add_media(owner, kind, at(STAMP_A));
-        assert!(matches!(err, Err(VfxError::NotFound { .. })), "{kind:?}");
+        assert!(
+            matches!(err, Err(VfxError::NotFound { kind: "owner", .. })),
+            "{kind:?}: {err:?}"
+        );
     }
     assert!(sheet.media.is_empty());
 }
