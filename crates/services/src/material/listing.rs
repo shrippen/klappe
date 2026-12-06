@@ -309,7 +309,10 @@ mod tests {
             shots: HashMap::new(),
             figures: Vec::new(),
         };
-        let loaded = vec![Loaded { catalog, folder: None }];
+        let loaded = vec![Loaded {
+            catalog,
+            folder: None,
+        }];
 
         let text = yaml(loaded, &RoleList::standard(), &names, Timestamp::UNIX_EPOCH).unwrap();
         let value: serde_norway::Value = serde_norway::from_str(&text).unwrap();

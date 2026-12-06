@@ -92,7 +92,7 @@ fn prepared(root: &Path) -> (PathBuf, PathBuf, String, String) {
 fn listing(project: &Path) -> serde_norway::Value {
     let output = Command::new(env!("CARGO_BIN_EXE_klappe-cli"))
         .args(["material", "--language", "en", "--project"])
-        .arg(&project)
+        .arg(project)
         .output()
         .unwrap();
     assert!(
