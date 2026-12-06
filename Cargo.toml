@@ -19,6 +19,7 @@ klappe-imagehead = { path = "crates/imagehead" }
 klappe-zip = { path = "crates/zip" }
 klappe-script = { path = "crates/script" }
 klappe-material = { path = "crates/material" }
+klappe-abzug = { path = "crates/abzug" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

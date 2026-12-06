@@ -2,7 +2,8 @@
 # Runs the app's QML tests (crates/app/tests/qml) offscreen. Needs qmltestrunner
 # (qt6-declarative) and Kirigami. Without qmltestrunner it skips with a note locally, but
 # fails in CI (CI set), so a missing package cannot turn the step green.
-# An argument names another folder of tests (`make perf`).
+# An argument names another folder of tests (`make perf`). Without one it also runs the tests
+# of the Abzug window (crates/abzug-fenster/tests/qml).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,3 +35,6 @@ CONFIG=$(mktemp -d)
 trap 'rm -rf "$CONFIG"' EXIT
 export XDG_CONFIG_HOME="$CONFIG"
 "$RUNNER" -import crates/app/qml -import crates/app/qml/Kante -input "${1:-crates/app/tests/qml}"
+if [ $# -eq 0 ]; then
+    "$RUNNER" -import crates/app/qml -import crates/app/qml/Kante -input crates/abzug-fenster/tests/qml
+fi
