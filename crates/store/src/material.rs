@@ -7,6 +7,7 @@
 //! <source folder>                       scanned and probed (probe.rs), never written
 //! ```
 
+mod offload;
 mod probe;
 
 use std::collections::BTreeMap;
@@ -19,6 +20,9 @@ use jiff::Timestamp;
 use crate::error::StoreError;
 use crate::files::{self, io_err};
 
+pub use offload::{
+    offload_stamp, read_offload_runs, read_taken_runs, write_taken_runs, OffloadRun, RunState,
+};
 pub use probe::{probe_folder, FileProbe, Probe, Tool};
 
 const MATERIAL_DIR: &str = "material";

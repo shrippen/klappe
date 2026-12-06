@@ -10,7 +10,7 @@
 //!                            builtin_templates, vorlagen.toml (the project's own templates)
 //! load_template_file, save_template_file ◄──► vorlagen.toml, or any template file to pass on
 //! read_tree, encode_tree, load_tree, write_changes   a folder as bytes, what a save writes, reading such bytes as a project, writing only what changed (disk.rs)
-//! read_catalogs, write_catalog, read_source_paths, scan_folder, probe_folder   the material sources (material.rs): the catalogues of `material/` as bytes, this machine's folders for them, the scan and the metadata of a source folder
+//! read_catalogs, write_catalog, read_source_paths, scan_folder, probe_folder   the material sources (material.rs): the catalogues of `material/` as bytes, this machine's folders for them, the scan and the metadata of a source folder; read_offload_runs, read_taken_runs, write_taken_runs, offload_stamp: the report of klappe-abzug and the runs taken from it
 //! write_atomic, write_tree, project_mtime, ..  whole-folder file operations (tree.rs)
 //! read_files, folder_size, free_sibling, free_numbered, set_aside, move_folder, move_to_trash   a folder as bytes, its size, a free name beside it, renamed to one, moved (copied and trashed across disks), the system trash (folder.rs)
 //! ```
@@ -70,8 +70,9 @@ pub use library::{builtin_forms, builtin_library, load_library, save_library};
 pub use light::builtin_lights;
 pub use lock::{load_lock, save_lock};
 pub use material::{
-    probe_folder, read_catalogs, read_source_paths, scan_folder, sources_file, write_catalog,
-    write_source_paths, FileProbe, Probe, Scanned, SourcePaths, Tool,
+    offload_stamp, probe_folder, read_catalogs, read_offload_runs, read_source_paths,
+    read_taken_runs, scan_folder, sources_file, write_catalog, write_source_paths,
+    write_taken_runs, FileProbe, OffloadRun, Probe, RunState, Scanned, SourcePaths, Tool,
 };
 pub use partial::{save_contd, save_register, save_scene_numbering, save_script, save_settings};
 pub use places::{load_places, save_places};

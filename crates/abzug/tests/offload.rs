@@ -482,3 +482,37 @@ fn a_report_temp_link_onto_the_card_is_not_followed() {
     let _ = sb.abzug_with(&["--projekt", project.to_str().expect("utf8")], &[&a, &b]);
     assert_eq!(fs::read(&card_file).expect("card file"), b"root file");
 }
+
+/// Klappe reads the report's targets as folders of this machine: a relative `--ziel` is
+/// written in its absolute, resolved form.
+#[test]
+fn a_relative_target_lands_absolute_in_the_project_report() {
+    let sb = Sandbox::new("relative");
+    let project = sb.project();
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_klappe-abzug"))
+        .current_dir(&sb.root)
+        .env("XDG_CONFIG_HOME", sb.root.join("config"))
+        .args(["--quelle", "CARD01", "--ziel", "rel-a", "--ziel", "./rel-b"])
+        .args(["--projekt", "projekt"])
+        .output()
+        .expect("run klappe-abzug");
+    assert!(out.status.success(), "{}", stdout(&out));
+
+    let device = fs::read_to_string(sb.root.join("config/klappe/geraet")).expect("device file");
+    let path = project
+        .join("unterwegs/abzug")
+        .join(format!("{}.yaml", device.trim()));
+    let report: Value =
+        serde_norway::from_str(&fs::read_to_string(path).expect("report")).expect("report yaml");
+    let targets: Vec<&str> = report["runs"][0]["targets"]
+        .as_sequence()
+        .expect("targets")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let root = fs::canonicalize(&sb.root).expect("root");
+    assert_eq!(
+        targets,
+        [root.join("rel-a"), root.join("rel-b")].map(|p| p.display().to_string())
+    );
+}

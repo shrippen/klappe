@@ -741,7 +741,7 @@ kein Programm.
   Änderung (E-20).
 - `unterwegs/abzug/<gerät>.yaml` schreibt das Programm `klappe-abzug` (Kartenabzug), wenn es
   mit `--projekt` läuft: `schema` (1) und `runs`, je Lauf `id`, `started`, `finished` (UTC),
-  `card` (Name der Karte), `targets` (Zielordner), `file_count`, `bytes`, `state` (`ok`,
+  `card` (Name der Karte), `targets` (Zielordner, als absoluter, aufgelöster Pfad dieses Rechners, auch wenn `--ziel` relativ angegeben war), `file_count`, `bytes`, `state` (`ok`,
   `conflict`, `failed`; der schlimmste Stand einer Datei) und `files` (Pfad unter dem Ziel und
   XXH3-128 als 32 Hexziffern, nur Dateien, die an jedem Ziel stimmen). `<gerät>` steht in `klappe/geraet` im
   Konfigurationsordner (`$XDG_CONFIG_HOME`, sonst `~/.config`, Windows `%APPDATA%`, macOS
@@ -763,6 +763,22 @@ kein Programm.
   oder weicht ihre C4-Id von der der Kette ab, wird für dieses Ziel nichts geschrieben und der Lauf
   meldet es als Problem; die anderen Ziele und die Listen bleiben. Eine Datei, deren Name sich in
   XML 1.0 nicht schreiben lässt (Steuerzeichen), fehlt in der Generation und wird als Problem genannt.
+- Klappe liest diesen Bericht, aber nur den dieses Geräts (die Zielordner gelten für diesen
+  Rechner), beim Öffnen des Projekts und, solange es offen ist, alle paar Sekunden, wenn sich die
+  Änderungszeit der Datei ändert (D-70 A3, F4). Aus jedem Lauf mit `state` `ok` oder `conflict`,
+  der noch nicht genommen ist, wird das erste Ziel eine Quelle des Materials (Name: der Ordnername;
+  unter `material/` und in `quellen.yaml`), wenn das Projekt keine Quelle mit diesem Ordner hat
+  (verglichen als aufgelöste Pfade), und die Quelle wird eingelesen. Ein Lauf mit `failed` wird
+  nicht genommen; ein Lauf, dessen Zielordner fehlt (Laufwerk nicht da), bleibt liegen und wird
+  geprüft, bis das Laufwerk da ist oder der Benutzer „Nicht mehr warten“ wählt; dann wird er
+  ohne Einlesen als genommen eingetragen und nie eingelesen, auch wenn das Laufwerk
+  wiederkommt. Ein Lauf mit relativem Zielpfad wird nicht gelesen.
+- `unterwegs/abzug/<gerät>.genommen.yaml` schreibt Klappe: `schema` (1) und `runs`, die Ids der
+  Läufe, die es eingelesen hat, damit ein Lauf nur einmal eingelesen wird. Eine Id kommt erst
+  hinein, wenn das Einlesen der Quelle gelungen ist; bricht es ab (Programmende, Fehler), kommt der
+  Lauf beim nächsten Öffnen wieder. Einzige Ausnahme: „Nicht mehr warten“ schreibt die Ids
+  wartender Läufe ohne Einlesen. Je Projekt und Gerät, wie
+  der Bericht; die Datei bleibt beim Projekt und übersteht einen Neustart.
 - `unterwegs/` gehört nicht zu den Dateien, die `save` schreibt oder aufräumt; die
   Formatversion gilt dafür nicht.
 

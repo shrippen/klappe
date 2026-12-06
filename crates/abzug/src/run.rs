@@ -382,7 +382,13 @@ fn project_run(
     outcomes: &[FileOutcome],
     sum: &Summary,
     id: String,
-) -> ProjectRun {
+) -> Result<ProjectRun, AbzugError> {
+    // Klappe reads the targets as folders of this machine: absolute, as typed or not.
+    let targets = cfg
+        .targets
+        .iter()
+        .map(|t| Ok(resolved(t)?.display().to_string()))
+        .collect::<Result<Vec<_>, AbzugError>>()?;
     let files = outcomes
         .iter()
         .filter(|o| o.targets.iter().all(|t| file_state(t) == FileState::Ok))
@@ -393,21 +399,17 @@ fn project_run(
             })
         })
         .collect();
-    ProjectRun {
+    Ok(ProjectRun {
         id,
         started: head.started.clone(),
         finished: head.finished.clone(),
         card: head.card.clone(),
-        targets: cfg
-            .targets
-            .iter()
-            .map(|t| t.display().to_string())
-            .collect(),
+        targets,
         file_count: sum.files as u64,
         bytes: sum.bytes,
         state: sum.state,
         files,
-    }
+    })
 }
 
 /// Refuses a run whose folders in a target lead onto the card: a link already in a target,
@@ -492,7 +494,10 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
         let entry = project_run(cfg, &head, &outcomes, &sum, id);
         // Like a manifest: the copies are made, so a report that fails is a problem of the
         // run, and the summary still tells which files are not right everywhere.
-        match device_id().and_then(|device| merge_project(project, &device, entry)) {
+        let written = entry.and_then(|entry| {
+            device_id().and_then(|device| merge_project(project, &device, entry))
+        });
+        match written {
             Ok(path) => sum.project_report = Some(path),
             Err(err) => {
                 sum.problems
