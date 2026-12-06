@@ -25,7 +25,6 @@
   "project.none": "Ohne Projekt gibt es keinen Bericht für Klappe.",
   "project.invalid": "Kein Klappe-Projekt: In diesem Ordner fehlt projekt.toml.",
   "settings.broken": "Die Einstellungsdatei {path} ist unlesbar. Beim nächsten Ändern bleibt eine Kopie als .kaputt, dann wird sie neu geschrieben.",
-  "settings.gone": "Die Einstellungsdatei fehlt; eine Kopie der unlesbaren steht noch in {path}. Beim nächsten Ändern wird sie neu geschrieben.",
   "start": "Abziehen",
   "gap.card": "Wähle eine Karte.",
   "gap.targets": "Es braucht mindestens zwei Ziele.",

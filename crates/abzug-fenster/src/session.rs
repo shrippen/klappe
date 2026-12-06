@@ -28,18 +28,10 @@ pub(crate) struct Session {
     card: Option<PathBuf>,
     card_name: String,
     card_size: CardSize,
-    /// What the user is told about the settings file, until a good one is written.
-    notice: Option<Notice>,
+    /// The settings file that cannot be read, told to the user until a good one is written.
+    broken: Option<PathBuf>,
     /// A copy of the unreadable file is kept with the first write.
     keep_due: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Notice {
-    /// The file cannot be read.
-    Broken(PathBuf),
-    /// There is no file, only a kept copy of one that could not be read.
-    Gone(PathBuf),
 }
 
 /// A run that may start: the plan as it was at the click.
@@ -63,7 +55,7 @@ pub(crate) struct View {
     pub project: String,
     /// The catalogue key of what keeps the run from starting; empty when it can start.
     pub gap: String,
-    /// `{ kind, path }` with `kind` `broken` or `gone`; empty for nothing to tell.
+    /// The path of the settings file that cannot be read; empty when it can.
     pub notice: String,
 }
 
@@ -84,19 +76,15 @@ impl Session {
     }
 
     pub(crate) fn open(config: Option<PathBuf>) -> Self {
-        let mut notice = None;
+        let mut broken = None;
         let mut settings = Settings::default();
         if let Some(dir) = config.as_deref() {
             match Settings::load(dir) {
-                Ok(loaded) => {
-                    // A crash after the copy but before the rename leaves only the copy.
-                    notice = Settings::kept_copy(dir).map(Notice::Gone);
-                    settings = loaded;
-                }
+                Ok(loaded) => settings = loaded,
                 Err(e) => {
                     // Told; the file stays until the user changes something.
                     eprintln!("klappe-abzug-fenster: {e}");
-                    notice = Some(Notice::Broken(file_in(dir)));
+                    broken = Some(file_in(dir));
                 }
             }
         }
@@ -108,8 +96,8 @@ impl Session {
             card: None,
             card_name: String::new(),
             card_size: CardSize { files: 0, bytes: 0 },
-            keep_due: matches!(notice, Some(Notice::Broken(_))),
-            notice,
+            keep_due: broken.is_some(),
+            broken,
         }
     }
 
@@ -185,7 +173,7 @@ impl Session {
             preview: self.preview_json(),
             project: self.project_json(&plan),
             gap: plan.gap().map(|g| g.key().to_string()).unwrap_or_default(),
-            notice: self.notice_json(),
+            notice: self.broken.as_deref().map(text_of).unwrap_or_default(),
         }
     }
 
@@ -218,17 +206,7 @@ impl Session {
             return;
         }
         self.keep_due = false;
-        self.notice = None;
-    }
-
-    fn notice_json(&self) -> String {
-        let (kind, path) = match &self.notice {
-            Some(Notice::Broken(path)) => ("broken", path),
-            Some(Notice::Gone(path)) => ("gone", path),
-            None => return String::new(),
-        };
-
-        json!({ "kind": kind, "path": text_of(path) }).to_string()
+        self.broken = None;
     }
 
     fn cards_json(&self) -> String {
@@ -447,12 +425,7 @@ mod tests {
         let mut session = Session::open(Some(root.join("config")));
         session.refresh();
 
-        let notice = json_of(&session.view().notice);
-        assert_eq!(notice["kind"], "broken");
-        assert!(notice["path"]
-            .as_str()
-            .unwrap()
-            .ends_with("abzug-fenster.yaml"));
+        assert!(session.view().notice.ends_with("abzug-fenster.yaml"));
         assert_eq!(fs::read_to_string(&file).unwrap(), "targets: {\n");
 
         session.set_template("{karte}");
@@ -498,20 +471,5 @@ mod tests {
         let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
         assert_eq!(read("abzug-fenster.yaml.kaputt"), "old\n");
         assert_eq!(read("abzug-fenster.yaml.kaputt-2"), "targets: {\n");
-    }
-
-    #[test]
-    fn a_kept_copy_without_a_file_is_told() {
-        let (config, dir) = broken_in("session-gone");
-        fs::rename(
-            dir.join("abzug-fenster.yaml"),
-            dir.join("abzug-fenster.yaml.kaputt"),
-        )
-        .unwrap();
-
-        let notice = json_of(&Session::open(Some(config)).view().notice);
-
-        assert_eq!(notice["kind"], "gone");
-        assert!(notice["path"].as_str().unwrap().ends_with(".kaputt"));
     }
 }

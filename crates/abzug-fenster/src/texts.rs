@@ -65,7 +65,6 @@ mod tests {
 
     fn looks_like_key(text: &str) -> bool {
         KEY_AREAS.iter().any(|area| text.starts_with(area))
-            && !text.ends_with('.')
             && text.chars().all(|c| c.is_ascii_lowercase() || c == '.')
     }
 
@@ -104,8 +103,6 @@ mod tests {
                 }
             }
         }
-        // Named by the page from the kind of the notice.
-        used.extend(["settings.broken".to_string(), "settings.gone".to_string()]);
         for gap in [
             crate::plan::Gap::NoCard,
             crate::plan::Gap::TooFewTargets,

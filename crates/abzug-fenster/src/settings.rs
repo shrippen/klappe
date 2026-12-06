@@ -85,12 +85,12 @@ impl Settings {
     ///
     /// ```text
     /// 1. write  abzug-fenster.yaml.teil
-    /// 2. copy   abzug-fenster.yaml  -> .kaputt, .kaputt-2, … (the first name free)
+    /// 2. copy   abzug-fenster.yaml  -> .kaputt, .kaputt-2, … .kaputt-99 (the first name free)
     /// 3. rename .teil over abzug-fenster.yaml
     /// ```
     ///
     /// A crash at any step leaves the old file in place, so the user's text is never only in
-    /// memory and no older copy is overwritten.
+    /// memory. Copies are not overwritten, up to `.kaputt-99`; after that one name is reused.
     pub(crate) fn save(&self, config: &Path, old: OldFile) -> Result<(), FensterError> {
         let path = file_in(config);
         let text = serde_norway::to_string(self).map_err(|e| FensterError::Yaml {
@@ -112,18 +112,6 @@ impl Settings {
         }
 
         fs::rename(&part, &path).map_err(io)
-    }
-
-    /// A copy kept of an unreadable file, if one is there and the file is not.
-    pub(crate) fn kept_copy(config: &Path) -> Option<PathBuf> {
-        let path = file_in(config);
-        if path.exists() {
-            return None;
-        }
-
-        (1..=MAX_COPIES)
-            .map(|n| kept_name(&path, n))
-            .find(|p| p.exists())
     }
 }
 
