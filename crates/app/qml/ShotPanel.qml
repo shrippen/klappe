@@ -9,9 +9,10 @@ import "TrackData.js" as TrackData
 
 // The shots of the plan, as storyboard tiles or as a table (D-05), over the whole height of the
 // panel (D-71). The fields of the selected shot (ShotFields) take the list's place when a shot is
-// picked from outside the table (tiles, plan, timeline, script chip: `Controller.shotPicked`) or on
-// request ("Felder", Ctrl+Enter on a row). Working inside the table (click, arrows, a cell's edit)
-// never leaves it. "Zur Liste" or Esc in a field brings the list back, the shot still selected.
+// picked from outside the table (tiles, timeline, script chip: `Controller.shotPicked`), when one
+// is made (new, copy, version) or on request ("Felder", Ctrl+Enter on a row). Working inside the
+// table (click, arrows, a cell's edit) never leaves it. "Zur Liste" or Esc in a field brings the
+// list back, the shot still selected.
 //
 //  [Neuer Shot] [Kopieren] [Löschen] […]   (rare commands in the menu; the row wraps)
 //  14 INT. LEUCHTTURM …                    the scene (D-49)
@@ -67,6 +68,24 @@ Item {
         }
     }
 
+    // The fields take the list's place. A keyboard that was in the list (rows or tiles) goes to the
+    // card itself, not to an input: a stray key edits nothing. Elsewhere it stays.
+    function openFields() {
+        fieldsOpen = true
+        if (shot && inList(panel.Window.window ? panel.Window.window.activeFocusItem : null)) {
+            fields.focusCard()
+        }
+    }
+
+    function inList(item) {
+        for (let p = item; p; p = p.parent) {
+            if (p === listArea) {
+                return true
+            }
+        }
+        return false
+    }
+
     // The list takes the keyboard back, so a key does not reach the hidden fields.
     function showList() {
         fieldsOpen = false
@@ -84,7 +103,7 @@ Item {
         ignoreUnknownSignals: true
         function onShotPicked(id) {
             if (!panel.quiet && panel.shot) {
-                panel.fieldsOpen = true
+                panel.openFields()
             }
         }
     }
@@ -103,7 +122,7 @@ Item {
             confirmDelete.open()
             return
         }
-        fieldsOpen = true
+        openFields()
         fields.ask(what)
     }
 
@@ -112,6 +131,13 @@ Item {
 
     // Counts refused values; the fields' text bindings read it, so they snap back to the model.
     property int refused: 0
+
+    // A new, copied or versioned shot is selected by the controller, not picked: its fields open.
+    function madeOpens(made) {
+        if (made && shot) {
+            openFields()
+        }
+    }
 
     // A row was picked in the table: selected, the table stays.
     function pickInTable(id) {
@@ -150,13 +176,13 @@ Item {
             objectName: "openFields"
             enabled: panel.shot !== null && !panel.fieldsOpen
             text: panel.texts.t("shots.fields")
-            onClicked: panel.fieldsOpen = true
+            onClicked: panel.openFields()
         }
         KanteToolButton {
             objectName: "copyShotButton"
             enabled: panel.shot !== null
             text: panel.texts.t("shot.copy")
-            onClicked: panel.controller.copyShot(panel.shot.id)
+            onClicked: panel.madeOpens(panel.controller.copyShot(panel.shot.id))
         }
         KanteToolButton {
             objectName: "deleteShotButton"
@@ -188,7 +214,7 @@ Item {
             objectName: "versionShotButton"
             enabled: panel.shot !== null
             text: panel.texts.t("shot.version")
-            onTriggered: panel.controller.versionShot(panel.shot.id)
+            onTriggered: panel.madeOpens(panel.controller.versionShot(panel.shot.id))
         }
         KanteMenuItem {
             objectName: "renumberShotsButton"
@@ -205,6 +231,7 @@ Item {
 
     NewShotDialog {
         id: newShotDialog
+        onMade: panel.madeOpens(true)
         texts: panel.texts
         controller: panel.controller
         onRefused: panel.refused++
@@ -282,6 +309,7 @@ Item {
 
         // The list takes the rest of the panel (D-71), unless the fields of a shot stand in its place.
         Item {
+            id: listArea
             visible: !panel.fieldsOpen
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -313,7 +341,7 @@ Item {
                 movements: panel.movements
                 refused: panel.refused
                 onPicked: id => panel.pickInTable(id)
-                onOpenRequested: panel.fieldsOpen = panel.shot !== null
+                onOpenRequested: panel.openFields()
                 onEdited: (id, field, value) => panel.send(id, field, value)
             }
         }

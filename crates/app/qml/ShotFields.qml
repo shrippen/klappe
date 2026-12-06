@@ -21,6 +21,11 @@ Item {
         event.accepted = true
     }
 
+    /// The card itself has the keyboard, no input: keys that were meant for the list edit nothing.
+    function focusCard() {
+        details.forceActiveFocus()
+    }
+
     /// A command of the palette that needs this column's dialog (ShotPanel `ask`): "image".
     function ask(what) {
         if (what === "image" && shot) {

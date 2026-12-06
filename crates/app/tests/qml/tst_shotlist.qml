@@ -374,6 +374,84 @@ ShotListCase {
         verify(part(panel, "shotTable").visible, "a shot selected without a pick shows the list")
     }
 
+    // Whether `item` is `root` or below it.
+    function inside(item, root) {
+        for (let p = item; p; p = p.parent) {
+            if (p === root) {
+                return true
+            }
+        }
+        return false
+    }
+
+    // The fields took the keyboard from the list: stray keys edit nothing.
+    function checkKeysEditNothing(panel) {
+        const fields = part(panel, "shotDetails")
+        verify(inside(panel.Window.window.activeFocusItem, fields), "the keyboard is in the fields")
+        fake.calls = []
+        fake.selects = []
+
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Return)
+        keyClick("7")
+        keyClick(Qt.Key_Return)
+
+        compare(fake.calls, [])
+        compare(fake.selects, [])
+    }
+
+    function test_ctrl_enter_moves_the_keyboard_into_the_fields() {
+        const panel = make("table", "cut", "s2")
+        part(panel, "shotRows").forceActiveFocus()
+
+        keyClick(Qt.Key_Return, Qt.ControlModifier)
+
+        verify(part(panel, "shotDetails").visible)
+        checkKeysEditNothing(panel)
+    }
+
+    function test_a_pick_from_outside_moves_the_keyboard_from_the_list() {
+        const panel = make("table", "cut", "s2")
+        part(panel, "shotRows").forceActiveFocus()
+
+        fake.selectShot("s2")
+
+        checkKeysEditNothing(panel)
+    }
+
+    // Focus elsewhere (the plan, the timeline, a button) stays where it is.
+    function test_a_pick_leaves_the_keyboard_elsewhere() {
+        const panel = make("table", "cut", "s2")
+        const button = part(panel, "newShotButton")
+        button.forceActiveFocus()
+
+        fake.selectShot("s2")
+
+        verify(part(panel, "shotDetails").visible)
+        verify(button.activeFocus, "the keyboard stays")
+    }
+
+    // A new, copied or versioned shot is selected by the controller without a pick: its fields open.
+    function test_a_new_copied_or_versioned_shot_opens_its_fields() {
+        let panel = make("table", "cut", "s2")
+        part(panel, "copyShotButton").clicked()
+        verify(part(panel, "shotDetails").visible, "copy")
+
+        panel = make("table", "cut", "s2")
+        part(panel, "versionShotButton").triggered()
+        verify(part(panel, "shotDetails").visible, "version")
+
+        panel = make("table", "cut", "s2")
+        part(panel, "newShotButton").clicked()
+        part(panel, "newShotDialog").accept()
+        verify(part(panel, "shotDetails").visible, "new")
+
+        panel = make("table", "cut", "")
+        part(panel, "newShotButton").clicked()
+        part(panel, "newShotDialog").accept()
+        verify(!part(panel, "shotDetails").visible, "no shot appears in the fake: nothing to show")
+    }
+
     // D-49: the scene head, the rare commands in a menu and nothing wider than the panel.
 
     readonly property var scene: ({ number: "14", heading: "INT. LEUCHTTURM GRAUFELD – WACHRAUM – NACHT",
