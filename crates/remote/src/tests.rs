@@ -30,6 +30,8 @@ impl Seen {
 }
 
 type Answer = fn(&Seen) -> (u16, Vec<u8>);
+/// An answer with extra response headers.
+type Headed = fn(&Seen) -> (u16, Vec<(&'static str, &'static str)>, Vec<u8>);
 
 struct Server {
     url: String,
@@ -54,6 +56,23 @@ fn certificates() -> (CertificateDer<'static>, PrivateKeyDer<'static>, Vec<u8>) 
 
 /// Serves every connection with `answer`, one request each, and records what came.
 fn serve(answer: Answer) -> Server {
+    serve_inner(Box::new(move |r| {
+        let (status, body) = answer(r);
+        (status, Vec::new(), body)
+    }))
+}
+
+/// Like `serve`, with response headers.
+fn serve_headed(answer: Headed) -> Server {
+    serve_inner(Box::new(move |r| {
+        let (status, headers, body) = answer(r);
+        (status, headers, body)
+    }))
+}
+
+type Inner = Box<dyn Fn(&Seen) -> (u16, Vec<(&'static str, &'static str)>, Vec<u8>) + Send>;
+
+fn serve_inner(answer: Inner) -> Server {
     let (cert, key, ca) = certificates();
     let config = ServerConfig::builder_with_provider(crypto())
         .with_safe_default_protocol_versions()
@@ -77,9 +96,10 @@ fn serve(answer: Answer) -> Server {
             };
             log.lock().unwrap().push(request.clone());
 
-            let (status, body) = answer(&request);
+            let (status, extra, body) = answer(&request);
+            let extra: String = extra.iter().map(|(n, v)| format!("{n}: {v}\r\n")).collect();
             let head = format!(
-                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\n{extra}Connection: close\r\n\r\n",
                 body.len()
             );
             let _ = tls.write_all(head.as_bytes());
@@ -181,7 +201,7 @@ fn refused_login_is_named() {
 fn other_status_is_an_error() {
     let server = serve(|_| (500, Vec::new()));
 
-    let result = client(&server).put("x.yaml", b"a");
+    let result = client(&server).put("x.yaml", b"a", Condition::Any);
 
     assert!(matches!(
         result,
@@ -194,7 +214,7 @@ fn put_sends_the_bytes() {
     let server = serve(|_| (201, Vec::new()));
 
     client(&server)
-        .put("unterwegs/vfx/g1.yaml", b"takes: []")
+        .put("unterwegs/vfx/g1.yaml", b"takes: []", Condition::Any)
         .unwrap();
 
     let request = &seen(&server)[0];
@@ -242,7 +262,10 @@ fn list_reads_the_folder() {
         entries,
         Some(vec![Entry {
             name: "g1.yaml".into(),
-            kind: EntryKind::File
+            kind: EntryKind::File,
+            etag: String::new(),
+            size: None,
+            modified: String::new(),
         }])
     );
     let request = &seen(&server)[0];
@@ -349,7 +372,7 @@ fn redirect_is_an_error_not_followed() {
         _ => (200, Vec::new()),
     });
 
-    let result = client(&server).put("x.yaml", b"a");
+    let result = client(&server).put("x.yaml", b"a", Condition::Any);
 
     assert!(matches!(
         result,
@@ -426,4 +449,205 @@ fn fetch_tree_of_missing_folder_is_none() {
         client(&server).fetch_tree("Fehlt", |_| false).unwrap(),
         None
     );
+}
+
+/// A 207 answer that names `href` inside the listed folder `/dav/a/`.
+fn listing_with(href: &str) -> (u16, Vec<u8>) {
+    let xml = format!(
+        r#"<d:multistatus xmlns:d="DAV:">
+<d:response><d:href>/dav/a/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+<d:response><d:href>{href}</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>
+</d:multistatus>"#
+    );
+    (207, xml.into_bytes())
+}
+
+#[test]
+fn list_refuses_names_that_leave_the_folder() {
+    // Dot names, a separator hidden in one name, backslashes, a control character.
+    let hrefs: [Answer; 6] = [
+        |_| listing_with("/dav/a/%2E%2E"),
+        |_| listing_with("/dav/a/%2e"),
+        |_| listing_with("/dav/a/..%5C..%5Cevil.txt"),
+        |_| listing_with("/dav/a/x%2Fy"),
+        |_| listing_with("/dav/a/x%0Ay"),
+        |_| listing_with("/dav/a/.."),
+    ];
+
+    for answer in hrefs {
+        let server = serve(answer);
+
+        let result = client(&server).list("a");
+
+        assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+    }
+}
+
+#[test]
+fn fetch_tree_refuses_names_that_leave_the_folder() {
+    let server = serve(|_| listing_with("/dav/a/..%5Cevil.txt"));
+
+    let result = client(&server).fetch_tree("a", |_| false);
+
+    assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+    assert_eq!(seen(&server).len(), 1, "nothing fetched after the listing");
+}
+
+#[test]
+fn paths_that_leave_the_account_are_refused_unsent() {
+    let server = serve(|_| (200, b"x".to_vec()));
+    let client = client(&server);
+
+    for path in ["a/../../b", "..", "./a", "a\\b", "a/b\nc"] {
+        assert!(
+            matches!(client.get(path), Err(RemoteError::Path(_))),
+            "{path:?}"
+        );
+        assert!(
+            matches!(client.list(path), Err(RemoteError::Path(_))),
+            "{path:?}"
+        );
+        assert!(
+            matches!(client.make_folder(path), Err(RemoteError::Path(_))),
+            "{path:?}"
+        );
+    }
+
+    assert!(seen(&server).is_empty());
+}
+
+#[test]
+fn list_reads_etag_size_and_date_and_asks_for_them() {
+    let server = serve(|_| {
+        let xml = r#"<d:multistatus xmlns:d="DAV:">
+<d:response><d:href>/dav/a/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+<d:response><d:href>/dav/a/g1.yaml</d:href><d:propstat><d:prop><d:resourcetype/>
+<d:getetag>&quot;abc123&quot;</d:getetag><d:getcontentlength>42</d:getcontentlength>
+<d:getlastmodified>Tue, 15 Nov 1994 08:12:31 GMT</d:getlastmodified></d:prop></d:propstat></d:response>
+<d:response><d:href>/dav/a/g2.yaml</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag/></d:prop></d:propstat></d:response>
+</d:multistatus>"#;
+        (207, xml.as_bytes().to_vec())
+    });
+
+    let entries = client(&server).list("a").unwrap().unwrap();
+
+    assert_eq!(entries[0].etag, "\"abc123\"");
+    assert_eq!(entries[0].size, Some(42));
+    assert_eq!(entries[0].modified, "Tue, 15 Nov 1994 08:12:31 GMT");
+    assert_eq!(entries[1].etag, "");
+    assert_eq!(entries[1].size, None);
+    assert_eq!(entries[1].modified, "");
+    let body = String::from_utf8(seen(&server)[0].body.clone()).unwrap();
+    for property in ["getetag", "getcontentlength", "getlastmodified"] {
+        assert!(body.contains(property), "{property}");
+    }
+}
+
+#[test]
+fn put_returns_the_new_etag() {
+    let server = serve_headed(|_| (201, vec![("ETag", "\"v2\"")], Vec::new()));
+
+    let etag = client(&server).put("a.yaml", b"x", Condition::Any).unwrap();
+
+    assert_eq!(etag, Some("\"v2\"".to_string()));
+    assert_eq!(seen(&server)[0].header("if-match"), None);
+    assert_eq!(seen(&server)[0].header("if-none-match"), None);
+}
+
+#[test]
+fn put_without_etag_in_answer_gives_none() {
+    let server = serve(|_| (204, Vec::new()));
+
+    assert_eq!(
+        client(&server).put("a.yaml", b"x", Condition::Any).unwrap(),
+        None
+    );
+}
+
+#[test]
+fn put_if_match_and_if_new_send_their_condition() {
+    let server = serve(|_| (204, Vec::new()));
+    let client = client(&server);
+
+    client
+        .put("a.yaml", b"x", Condition::IfMatch("\"v1\"".into()))
+        .unwrap();
+    client.put("b.yaml", b"x", Condition::IfNew).unwrap();
+
+    let all = seen(&server);
+    assert_eq!(all[0].header("if-match"), Some("\"v1\""));
+    assert_eq!(all[1].header("if-none-match"), Some("*"));
+}
+
+#[test]
+fn put_of_a_changed_file_is_changed_not_status() {
+    let server = serve(|_| (412, Vec::new()));
+    let client = client(&server);
+
+    let match_ = client.put("a.yaml", b"x", Condition::IfMatch("\"v1\"".into()));
+    let new = client.put("a.yaml", b"x", Condition::IfNew);
+
+    assert!(
+        matches!(match_, Err(RemoteError::Changed { .. })),
+        "{match_:?}"
+    );
+    assert!(matches!(new, Err(RemoteError::Changed { .. })), "{new:?}");
+}
+
+#[test]
+fn delete_sends_if_match_and_takes_gone_as_done() {
+    let server = serve(|r| match r.path.as_str() {
+        "/dav/gone.yaml" => (404, Vec::new()),
+        _ => (204, Vec::new()),
+    });
+    let client = client(&server);
+
+    client.delete("a.yaml", Some("\"v1\"")).unwrap();
+    client.delete("b.yaml", None).unwrap();
+    client.delete("gone.yaml", None).unwrap();
+
+    let all = seen(&server);
+    assert_eq!(all[0].method, "DELETE");
+    assert_eq!(all[0].path, "/dav/a.yaml");
+    assert_eq!(all[0].header("if-match"), Some("\"v1\""));
+    assert_eq!(all[1].header("if-match"), None);
+}
+
+#[test]
+fn delete_of_a_changed_file_is_changed_and_others_are_status() {
+    let changed = serve(|_| (412, Vec::new()));
+    let broken = serve(|_| (500, Vec::new()));
+
+    let first = client(&changed).delete("a.yaml", Some("\"v1\""));
+    let second = client(&broken).delete("a.yaml", None);
+
+    assert!(
+        matches!(first, Err(RemoteError::Changed { .. })),
+        "{first:?}"
+    );
+    assert!(matches!(
+        second,
+        Err(RemoteError::Status { status: 500, .. })
+    ));
+}
+
+#[test]
+fn address_user_info_is_in_no_error_and_no_debug() {
+    let account = |url: &str| Account {
+        url: url.into(),
+        user: "anna".into(),
+        password: "geheim".into(),
+    };
+    let (_, _, ca) = certificates();
+    let http = account("http://anna:geheim@h.example/dav/");
+    let https = account("https://anna:geheim@127.0.0.1:1/dav/");
+
+    let refused = Client::new(&http, &ca, Trust::Roots).unwrap_err();
+    let client = Client::new(&https, &ca, Trust::Roots).unwrap();
+    let unreachable = client.get("x.yaml").unwrap_err();
+
+    let printed =
+        format!("{refused} {refused:?} {unreachable} {unreachable:?} {https:?} {client:?}");
+    assert!(!printed.contains("geheim"), "{printed}");
+    assert!(printed.contains("h.example"));
 }
