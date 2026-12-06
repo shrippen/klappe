@@ -110,9 +110,21 @@ pub fn probe_folder(root: &Path, is_av: &dyn Fn(&str) -> bool) -> Probe {
     // ffprobe looks at every video or audio file: those the scan finds by name, also where
     // exiftool knows no such type (DJI .LRF, .OSV), and those exiftool's MIME type names.
     let mut av: BTreeSet<String> = super::scan_folder(root)
-        .map(|files| files.into_iter().map(|f| f.path).filter(|p| is_av(p)).collect())
+        .map(|files| {
+            files
+                .into_iter()
+                .map(|f| f.path)
+                .filter(|p| is_av(p))
+                .collect()
+        })
         .unwrap_or_default();
-    av.extend(probe.files.iter().filter(|(_, f)| mime_is_av(f)).map(|(p, _)| p.clone()));
+    av.extend(
+        probe
+            .files
+            .iter()
+            .filter(|(_, f)| mime_is_av(f))
+            .map(|(p, _)| p.clone()),
+    );
 
     let mut ffprobe_found = true;
     for path in av {
