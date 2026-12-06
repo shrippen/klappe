@@ -4,8 +4,8 @@ use crate::copy::{copy_file, scan, FileOutcome, SourceFile, TargetState};
 use crate::device::device_id;
 use crate::error::{io_at, AbzugError};
 use crate::report::{
-    merge_project, write_manifest, FileState, Manifest, ManifestFile, ProjectFile, ProjectRun,
-    SCHEMA,
+    merge_project, report_dir, write_manifest, FileState, Manifest, ManifestFile, ProjectFile,
+    ProjectRun, SCHEMA,
 };
 use crate::template::{FileFacts, Template};
 use crate::verify::{hex, verify_all, ALGORITHM};
@@ -149,7 +149,11 @@ fn check_project(project: Option<&Path>, card: &Path) -> Result<(), AbzugError> 
     let Some(project) = project else {
         return Ok(());
     };
-    let on_card = climbs(project) || folded(&resolved(project)?).starts_with(card);
+    // The report folder too: `unterwegs` as a link onto the card would put the report there.
+    let reports = report_dir(project);
+    let on_card = climbs(project)
+        || folded(&resolved(project)?).starts_with(card)
+        || folded(&resolved(&reports)?).starts_with(card);
     if on_card || !project.join(PROJECT_FILE).is_file() {
         return Err(AbzugError::BadProject(project.to_path_buf()));
     }
@@ -355,6 +359,24 @@ fn project_run(
     }
 }
 
+/// Refuses a run whose folders in a target lead onto the card: a link already in a target,
+/// named as a folder the template makes (`v1/A001 -> <card>/A001`), would be followed.
+fn refuse_folders_on_card(cfg: &Config, rels: &[PathBuf]) -> Result<(), AbzugError> {
+    let card = folded(&resolved(&cfg.source)?);
+    let folders: std::collections::BTreeSet<&Path> =
+        rels.iter().filter_map(|rel| rel.parent()).collect();
+
+    for target in &cfg.targets {
+        for folder in &folders {
+            let place = target.join(folder);
+            if folded(&resolved(&place)?).starts_with(&card) {
+                return Err(AbzugError::LinkOntoCard(place));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Refuses a template that puts two card files on one path (`{karte}/{datei}` with
 /// DCIM/100CANON/IMG_0001.JPG and DCIM/101CANON/IMG_0001.JPG).
 fn refuse_shared_paths(rels: &[PathBuf]) -> Result<(), AbzugError> {
@@ -383,6 +405,7 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
         .map(|f| cfg.template.render(&facts(f, &card)))
         .collect::<Result<Vec<_>, _>>()?;
     refuse_shared_paths(&rels)?;
+    refuse_folders_on_card(cfg, &rels)?;
     let outcomes = copy_and_verify(cfg, &files, &rels, progress);
 
     let finished = Zoned::now();

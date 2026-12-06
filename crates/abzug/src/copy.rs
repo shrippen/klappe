@@ -118,6 +118,19 @@ fn part_path(dest: &Path) -> PathBuf {
     dest.with_file_name(name)
 }
 
+/// A new, empty file at `path`. Whatever stands there (a part file left by a stopped run, or a
+/// link that would lead onto the card) is removed first, not followed: `create_new` never opens
+/// through a link.
+pub(crate) fn create_fresh(path: &Path) -> std::io::Result<File> {
+    if fs::symlink_metadata(path).is_ok() {
+        fs::remove_file(path)?;
+    }
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+}
+
 fn open_slot(dest: PathBuf, size: u64) -> Slot {
     match fs::symlink_metadata(&dest) {
         Ok(meta) if meta.is_file() && meta.len() == size => return Slot::Same(dest),
@@ -131,7 +144,7 @@ fn open_slot(dest: PathBuf, size: u64) -> Slot {
     let created = dest
         .parent()
         .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| File::create(&part));
+        .and_then(|()| create_fresh(&part));
     match created {
         Ok(out) => Slot::Open { part, dest, out },
         Err(err) => Slot::Done(TargetState::Failed(format!("{}: {err}", part.display()))),

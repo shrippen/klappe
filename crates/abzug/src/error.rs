@@ -16,6 +16,8 @@ pub enum AbzugError {
     TooFewTargets(usize),
     #[error("target is the card, inside it, another target's folder (upper and lower case count as one), or has `..`: {0}")]
     BadTarget(PathBuf),
+    #[error("a folder in a target leads onto the card through a link; remove the link: {0}")]
+    LinkOntoCard(PathBuf),
     #[error("no Klappe project (projekt.toml), or it lies on the card: {0}")]
     BadProject(PathBuf),
     #[error("source is not a folder: {0}")]
