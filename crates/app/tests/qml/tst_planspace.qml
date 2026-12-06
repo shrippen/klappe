@@ -308,20 +308,49 @@ TestCase {
         verify(part(work, "scriptColumn").visible, "the other column is as it was")
     }
 
-    // D-44: at 1100 px with both columns open and a shot selected the plan keeps its room: the
-    // script column yields, the fields stay.
-    function test_the_fields_count_for_the_plans_room() {
-        const work = make(1100, 900)
+    // The room of the plan (D-44, D-71): a selection never folds a column; the fields column
+    // floats over the plan's edge where the plan would fall under `planMin`.
+    function freeOf(work) {
         const plan = part(work, "plan")
+        return work.width - plan.leftInset - plan.rightInset
+    }
+
+    function test_a_selected_shot_folds_no_column() {
+        for (const w of [1000, 1150]) {
+            const work = make(w, 900)
+            compare(work.scriptShown, true, "script at " + w)
+            compare(work.shotShown, true, "shot at " + w)
+
+            win.shot = null
+            win.shot = tc.shotRow
+
+            compare(work.scriptShown, true, "script after the selection at " + w)
+            compare(work.shotShown, true)
+            verify(part(work, "fieldsColumn").visible, "fields at " + w)
+            verify(freeOf(work) >= work.planMin - tolerance, "the plan has " + freeOf(work) + " at " + w)
+        }
+    }
+
+    function test_the_shot_column_alone_leaves_the_plan_its_room() {
+        const work = make(800, 900)
+        work.fold("script", true)
 
         verify(work.shotShown)
         verify(part(work, "fieldsColumn").visible)
-        compare(work.scriptShown, false)
-        const free = work.width - plan.leftInset - plan.rightInset
-        verify(free >= work.planMin - tolerance, "the plan has " + free + " of " + work.planMin)
+        verify(freeOf(work) >= work.planMin - tolerance, "the plan has " + freeOf(work))
+    }
 
-        work.fold("script", false)
-        verify(work.scriptShown)
-        compare(work.shotShown, false)
+    // K: in focus the View menu shows the timeline as off; its toggle ends the focus and shows it.
+    function test_the_view_menu_timeline_ends_the_focus() {
+        const work = make(1700, 900)
+        const asked = []
+        work.timelineToggled.connect(on => asked.push(on))
+        work.focused = true
+        compare(work.timelineOn, false)
+
+        work.setArea("timeline", true)
+
+        compare(work.focused, false)
+        compare(asked, [true])
     }
 }

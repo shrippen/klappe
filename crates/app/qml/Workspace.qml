@@ -42,6 +42,8 @@ Item {
     property var voice: null
     property bool speak: false
     signal speakToggled(bool on)
+    /// The View menu shows or hides the timeline (`showTimeline`, the window's).
+    signal timelineToggled(bool shown)
 
     // The scene on view as the script's head shows it: { id, number, heading, inBook } or null.
     readonly property var sceneOnView: {
@@ -103,12 +105,7 @@ Item {
     /// Both open would leave the plan between them less than `planMin`: one column then (the shot
     /// column yields when both were left open and the window shrank; the settings keep the choice).
     readonly property bool _bothFit: width - 2 * gripWidth - 2 * paneMin >= planMin
-    /// The same with the fields column of a selected shot (D-71): where it does not fit, the
-    /// script column yields and the fields stay.
-    readonly property bool _fieldsFit: shot === null || width - 2 * gripWidth - 2 * paneMin - fieldsWidth - _handleWidth >= planMin
-    readonly property real _handleWidth: shotHandle.width
     readonly property bool scriptFolded: store[_foldKey("script")]
-        || (_bothFit && !_fieldsFit && !store[_foldKey("shot")])
     readonly property bool shotFolded: store[_foldKey("shot")] || (!scriptFolded && !_bothFit)
     /// The left column's tab, remembered (D-14): "scenes" or "text".
     property alias leftTab: store.leftTab
@@ -160,19 +157,22 @@ Item {
         store[_foldKey(name)] = folded
         if (folded) {
             store[_foldKey(other)] = otherFolded
-        } else if (!_bothFit || (name === "script" && !_fieldsFit)) {
+        } else if (!_bothFit) {
             store[_foldKey(other)] = true
         }
     }
 
     /// The View menu's toggle for `name` ("script" or "shot"): the column opens or folds.
     function setArea(name, shown) {
-        // Focus (D-71) shows no column: a request to show one ends it, a fold has nothing to do.
-        if (focused) {
-            focused = false
-            if (!shown) {
-                return
-            }
+        // Focus (D-71) shows no area: a request to show one ends it, a fold has nothing to do.
+        const wasFocused = focused
+        focused = false
+        if (wasFocused && !shown) {
+            return
+        }
+        if (name === "timeline") {
+            timelineToggled(shown)
+            return
         }
         fold(name, !shown)
     }
@@ -215,9 +215,9 @@ Item {
     /// The shot panel on screen, for `askShot`.
     property var _shot: null
 
-    /// The most a column may take: the plan keeps `planMin` beside the columns, the fields and grips.
+    /// The most a column may take: the plan keeps `planMin` beside the columns and grips.
     function _limit(other) {
-        return Math.max(paneMin, Math.min(paneMax, width - other - 2 * gripWidth - _fieldsTaken - planMin))
+        return Math.max(paneMin, Math.min(paneMax, width - other - 2 * gripWidth - planMin))
     }
 
     // The remembered widths may not fit this window: the columns are cut to leave the plan its
@@ -229,11 +229,15 @@ Item {
     readonly property real _scriptTaken: scriptFolded ? 0 : scriptApplied
     readonly property real _shotTaken: shotFolded ? 0 : shotApplied
 
-    // The fields of the selected shot (D-71) stand left of the shot column while one is selected;
-    // the columns yield to them, so the plan keeps its room.
+    // The fields of the selected shot (D-71) stand left of the shot column while one is selected.
+    // They push the plan's edge only while the plan keeps `planMin`; else they float over the plan.
+    // No selection folds a column.
     readonly property bool fieldsShown: !focused && !shotFolded && shot !== null
     readonly property real fieldsWidth: Kirigami.Units.gridUnit * 16
-    readonly property real _fieldsTaken: fieldsShown ? fieldsWidth + _handleWidth : 0
+    readonly property real _fieldsWidthTaken: fieldsWidth + shotHandle.width
+    readonly property real _planFree: width - scriptGrip.width - (scriptFolded ? 0 : scriptApplied)
+                                      - shotGrip.width - (shotFolded ? 0 : shotApplied)
+    readonly property real _fieldsTaken: fieldsShown && _planFree - _fieldsWidthTaken >= planMin ? _fieldsWidthTaken : 0
 
     // The timeline's height (D-71): at least its bar with the ruler and one row, at most what leaves
     // the plan `planHeightMin`; folded, its bar alone.
