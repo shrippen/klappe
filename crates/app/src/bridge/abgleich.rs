@@ -287,6 +287,14 @@ impl qobject::Controller {
         self.as_mut().set_sync_state(q(state_of(&lauf)));
         self.as_mut().set_sync_last(now_ms());
 
+        // Names the server holds but Klappe leaves out: told, as they keep deletes here back.
+        if !lauf.left_out.is_empty() {
+            let language = self.rust().language;
+            let names = lauf.left_out.join(", ");
+            let text = language.text("sync.leftOut").replace("{names}", &names);
+            self.as_mut().say(text);
+        }
+
         let downloaded = lauf.down > 0;
         let hold = &mut self.as_mut().rust_mut().get_mut().sync;
         hold.kept = lauf.held.is_some().then_some(lauf);

@@ -1866,5 +1866,6 @@
  "sync.action.same": "gleich",
  "sync.action.forget": "vergessen",
  "sync.heldDelete": "Löschen",
+ "sync.leftOut": "Auf dem Server ausgelassen, weil der Name nicht auf jedem System geht: {names}. Solange es solche Dateien gibt, löscht der Abgleich hier nichts.",
  "sync.heldNothing": "Nichts tun"
 }

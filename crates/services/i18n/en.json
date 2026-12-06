@@ -1866,5 +1866,6 @@
  "sync.action.same": "same",
  "sync.action.forget": "forget",
  "sync.heldDelete": "Delete",
+ "sync.leftOut": "Left out on the server, as the name does not work on every system: {names}. While there are such files, the sync deletes nothing here.",
  "sync.heldNothing": "Do nothing"
 }
