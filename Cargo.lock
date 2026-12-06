@@ -1059,6 +1059,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "klappe-abgleich"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_norway",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "klappe-abzug"
 version = "0.0.1"
 dependencies = [
