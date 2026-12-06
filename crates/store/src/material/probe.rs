@@ -148,7 +148,9 @@ fn mime_is_av(file: &FileProbe) -> bool {
 }
 
 fn exif_args() -> Vec<&'static str> {
-    let mut args = vec!["-json", "-n", "-r"];
+    // QuickTime stores its times in UTC (MP4, MOV); `QuickTimeUTC` makes exiftool give them
+    // in local time with the zone, as it gives EXIF times, instead of UTC without a zone.
+    let mut args = vec!["-json", "-n", "-r", "-api", "QuickTimeUTC"];
     args.extend(EXIF_TAGS);
     args.push(".");
 

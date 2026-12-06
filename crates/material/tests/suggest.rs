@@ -251,3 +251,12 @@ fn a_modification_time_is_the_end_of_the_clip() {
 
     assert!(witnesses(&c, &ClockOffsets::new()).is_empty());
 }
+
+/// A role the user set is the answer: no folder suggests another one.
+#[test]
+fn a_set_role_hides_every_role_suggestion() {
+    let mut c = build(vec![file("DT1/Main/C1.mp4")]);
+    c.recordings[0].role = Some("sound".into());
+
+    assert!(all(&c).iter().all(|s| !s.key.starts_with("role:")));
+}

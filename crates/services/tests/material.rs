@@ -357,3 +357,24 @@ fn a_shot_needs_its_scene() {
         Err(ServiceError::NoShot(_))
     ));
 }
+
+/// A catalogue that cannot be read (broken, or from a newer Klappe through Git) is listed as
+/// such; the other sources stay usable.
+#[test]
+fn an_unreadable_catalogue_does_not_hide_the_others() {
+    let f = Fixture::new("unreadable");
+    let materials = f.materials(1);
+    let id = materials.add_source("Karte A", &f.card()).unwrap();
+    fs::write(
+        f.session.dir().join("material/zukunft.yaml"),
+        "schema: 99\nsource: {id: zukunft, name: Neu}\n",
+    )
+    .unwrap();
+
+    let rows = materials.sources().unwrap();
+    assert_eq!(rows.len(), 2);
+    let good = rows.iter().find(|r| r.id == id).unwrap();
+    assert!(!good.unreadable);
+    let bad = rows.iter().find(|r| r.id == "zukunft").unwrap();
+    assert!(bad.unreadable);
+}

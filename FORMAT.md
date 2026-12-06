@@ -810,5 +810,5 @@ Rechner und wird nur angezeigt. Eine fehlende Datei ist eine leere Abbildung. Di
 keinem Projekt und keinem Git.
 
 ```yaml
-26skhhvv: /media/arian/KartenA
+26skhhvv: /media/karten/A
 ```
