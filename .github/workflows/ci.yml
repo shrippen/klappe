@@ -76,7 +76,7 @@ jobs:
       - name: Structure limits
         run: pipx run tools/structure-check.py
       # The Qt app builds in the job `app` (Arch: current Qt 6 and Kirigami).
-      - run: cargo clippy --workspace --exclude klappe-app --all-targets -- -D warnings
+      - run: cargo clippy --workspace --exclude klappe-app --exclude klappe-abzug-fenster --all-targets -- -D warnings
       - run: cargo test --workspace --exclude klappe-app
       # Klappe Companion's take.yaml as the VFX pipeline reads it: PyYAML (YAML 1.1), every free
       # text a string (crates/datenblatt, E-22).
@@ -104,8 +104,8 @@ jobs:
             ~/.cargo/registry
             target
           key: windows-${{ hashFiles('Cargo.lock') }}
-      - run: cargo clippy --workspace --exclude klappe-app --all-targets -- -D warnings
-      - run: cargo test --workspace --exclude klappe-app --no-fail-fast
+      - run: cargo clippy --workspace --exclude klappe-app --exclude klappe-abzug-fenster --all-targets -- -D warnings
+      - run: cargo test --workspace --exclude klappe-app --exclude klappe-abzug-fenster --no-fail-fast
 
   app:
     # The Qt app against current Qt 6 and Kirigami (ci-regeln: KDE/Qt projects run in Arch).
@@ -128,8 +128,8 @@ jobs:
             ~/.cargo/registry
             target
           key: app-arch-${{ hashFiles('Cargo.lock') }}
-      - run: cargo clippy -p klappe-app --all-targets -- -D warnings
-      - run: cargo test -p klappe-app
+      - run: cargo clippy -p klappe-app -p klappe-abzug-fenster --all-targets -- -D warnings
+      - run: cargo test -p klappe-app -p klappe-abzug-fenster
       # qmltestrunner comes with qt6-declarative; runs offscreen.
       - run: scripts/check-qml.sh
       - name: Screenshots (de, en)
