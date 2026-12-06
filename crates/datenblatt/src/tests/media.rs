@@ -107,3 +107,140 @@ fn a_backup_and_a_device_file_keep_the_media() {
     assert_eq!(restore(&backup_json(sheets).unwrap()).unwrap(), sheets);
     assert_eq!(read_device(&device_yaml(sheets).unwrap()).unwrap(), sheets);
 }
+
+/// A sheet with one day, a take and a splat.
+fn owners() -> (Sheet, Uuid, Uuid, Uuid) {
+    let mut sheet = new_sheet("Mythos");
+    let day = sheet.add_day("DT05", at(STAMP_A)).unwrap().id();
+    let take = sheet
+        .add_take(day, slate("12", "4", 1), at(STAMP_A))
+        .unwrap();
+    let splat = sheet.add_splat(day, at(STAMP_A)).unwrap();
+
+    (sheet, day, take, splat)
+}
+
+#[test]
+fn a_photo_goes_to_a_take_or_a_splat_a_voice_note_to_a_take_only() {
+    let (mut sheet, _, take, splat) = owners();
+
+    sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    sheet
+        .add_media(take, MediaKind::Voice, at(STAMP_A))
+        .unwrap();
+    sheet
+        .add_media(splat, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    let voice_on_splat = sheet.add_media(splat, MediaKind::Voice, at(STAMP_A));
+
+    assert!(matches!(voice_on_splat, Err(VfxError::VoiceOnSplat)));
+    assert_eq!(sheet.media.len(), 3);
+    assert_eq!(sheet.media_of(take).count(), 2);
+    assert_eq!(sheet.media_of(splat).count(), 1);
+}
+
+#[test]
+fn the_owner_must_exist_and_be_living() {
+    let (mut sheet, _, take, splat) = owners();
+    let unknown = Uuid::new_v4();
+
+    for kind in [MediaKind::Photo, MediaKind::Voice] {
+        let err = sheet.add_media(unknown, kind, at(STAMP_A));
+        assert!(matches!(err, Err(VfxError::NotFound { .. })), "{kind:?}");
+    }
+
+    sheet.remove(EntityKind::Take, take, at(STAMP_A)).unwrap();
+    sheet.remove(EntityKind::Splat, splat, at(STAMP_A)).unwrap();
+    for (owner, kind) in [
+        (take, MediaKind::Photo),
+        (take, MediaKind::Voice),
+        (splat, MediaKind::Photo),
+        // A deleted splat is not found, so the refusal is the same as for an unknown id.
+        (splat, MediaKind::Voice),
+    ] {
+        let err = sheet.add_media(owner, kind, at(STAMP_A));
+        assert!(matches!(err, Err(VfxError::NotFound { .. })), "{kind:?}");
+    }
+    assert!(sheet.media.is_empty());
+}
+
+#[test]
+fn media_are_listed_in_birth_order_and_a_deleted_one_is_hidden() {
+    let (mut sheet, _, take, _) = owners();
+    let first = sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    let second = sheet
+        .add_media(take, MediaKind::Voice, at(STAMP_A))
+        .unwrap();
+    let third = sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    let ids = |s: &Sheet| s.media_of(take).map(|m| m.id).collect::<Vec<_>>();
+    assert_eq!(ids(&sheet), [first, second, third]);
+
+    sheet.remove_media(second, at(STAMP_A)).unwrap();
+
+    assert_eq!(ids(&sheet), [first, third]);
+    // Not removed: the entry is deleted, its id stays taken.
+    assert_eq!(sheet.media.len(), 3);
+    assert!(sheet.remove_media(second, at(STAMP_A)).is_err());
+}
+
+#[test]
+fn a_deleted_medium_comes_back_with_a_restore() {
+    let (mut sheet, _, take, _) = owners();
+    let id = sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+
+    assert!(sheet.restore_media(id, at(STAMP_A)).is_err());
+    sheet.remove_media(id, at(STAMP_A)).unwrap();
+    sheet.restore_media(id, at(STAMP_A)).unwrap();
+
+    assert_eq!(sheet.media_of(take).count(), 1);
+}
+
+#[test]
+fn the_media_of_a_deleted_take_or_splat_read_as_gone_and_are_back_with_it() {
+    let (mut sheet, day, take, splat) = owners();
+    sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    sheet
+        .add_media(splat, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+
+    sheet.remove(EntityKind::Take, take, at(STAMP_A)).unwrap();
+    sheet.remove(EntityKind::Day, day, at(STAMP_A)).unwrap();
+    assert_eq!(sheet.media_of(take).count(), 0);
+    assert_eq!(sheet.media_of(splat).count(), 0);
+    assert!(sheet.media.iter().all(|m| !m.is_deleted()));
+
+    sheet
+        .restore(TrashKind::Take, &take.to_string(), at(STAMP_A))
+        .unwrap();
+    sheet
+        .restore(TrashKind::Splat, &splat.to_string(), at(STAMP_A))
+        .unwrap();
+    assert_eq!(sheet.media_of(take).count(), 1);
+    assert_eq!(sheet.media_of(splat).count(), 1);
+}
+
+#[test]
+fn an_edit_marks_a_medium_above_the_sheets_high_mark() {
+    let (mut sheet, _, take, _) = owners();
+    let mut rep = Rep::new(3, sheet.clone());
+    let id = rep.edit(10, |s, now| {
+        s.add_media(take, MediaKind::Photo, now).unwrap()
+    });
+    sheet = rep.sheet;
+    let born = sheet.media[0].born;
+
+    assert_eq!(sheet.high(), born);
+    let now = Rep::new(3, sheet.clone()).now(20);
+    sheet.remove_media(id, now).unwrap();
+    assert_eq!(sheet.high(), now.mark);
+}
