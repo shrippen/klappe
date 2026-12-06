@@ -271,7 +271,7 @@ impl qobject::Controller {
 
             // Fails only when the window is gone; then nobody reads the result.
             let _ = qt.queue(move |mut this| {
-                let ok = outcome.is_ok();
+                let result = super::offload::outcome_of(&outcome);
                 match outcome {
                     Ok(notice) => {
                         this.as_mut().set_material_notice(q(&notice));
@@ -284,7 +284,7 @@ impl qobject::Controller {
                 // The data first: whoever sees the source free reads the new recordings.
                 this.as_mut().material_show(&QString::default());
                 this.as_mut().set_material_busy(QString::default());
-                this.as_mut().offload_read(&runs, ok);
+                this.as_mut().offload_read(&runs, result);
                 this.rescan_next();
             });
         });

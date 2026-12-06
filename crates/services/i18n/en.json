@@ -1703,6 +1703,7 @@
  "material.offloadTaken": "Offload {card} read: {count} file(s)",
  "material.offloadWaits": "Offload {card} waits for {path}",
  "material.offloadGiveUp": "Stop waiting",
+ "material.offloadGiveUpHint": "“Stop waiting” marks the offload as read: it is not read in any more, even if the drive comes back.",
  "material.notHere": "Not on this machine",
  "material.role.main": "Main shot",
  "material.role.witness": "Witness",

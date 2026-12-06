@@ -51,7 +51,15 @@ Item {
         repeat: true
         onTriggered: {
             ctl.checkAbzug()
-            if (ctl.materialBusy !== "") {
+            if (root.phase === 4 && ctl.offloadWaiting === "") {
+                stop()
+                root.mark("abzug-marke4.svg", 5)
+            } else if (root.phase === 5 && ctl.offloadWaiting.includes("abzug-ziel4")) {
+                stop()
+                if (root.giveUp()) {
+                    root.checkOnce()
+                }
+            } else if (root.phase < 4 && ctl.materialBusy !== "") {
                 stop()
             }
         }
@@ -77,8 +85,8 @@ Item {
             root.mark("abzug-marke.svg", 2)
         } else if (root.phase === 2 && root.checkSecond()) {
             root.mark("abzug-marke2.svg", 3)
-        } else if (root.phase === 3 && root.checkThird() && root.giveUp()) {
-            root.checkOnce()
+        } else if (root.phase === 3 && root.checkThird()) {
+            root.mark("abzug-marke3.svg", 4)
         }
     }
 
@@ -131,7 +139,7 @@ Item {
         return true
     }
 
-    // The fourth run still waits and is named; giving up ends it.
+    // The fourth run waits and is named; giving up ends it.
     function giveUp() {
         const waiting = ctl.offloadWaiting
         if (!waiting.includes("A001") || !waiting.includes("abzug-ziel4") || waiting.includes("abzug-ziel3")) {

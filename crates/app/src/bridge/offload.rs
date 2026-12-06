@@ -27,6 +27,21 @@ pub(super) struct Offloads {
     queue: Vec<Queued>,
 }
 
+/// How the read of a source ended.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Outcome {
+    Read,
+    Failed,
+}
+
+/// The outcome of a result of reading a source: only success counts as read.
+pub(super) fn outcome_of<T, E>(result: &Result<T, E>) -> Outcome {
+    match result {
+        Ok(_) => Outcome::Read,
+        Err(_) => Outcome::Failed,
+    }
+}
+
 /// A source an offload made ready, waiting for its read; runs onto one source share an entry.
 pub(super) struct Queued {
     source: String,
@@ -76,9 +91,25 @@ impl Offloads {
         added
     }
 
-    /// The runs are off the list: read in, or failed (`failed`).
-    fn leave(&mut self, runs: &[String]) {
+    /// The runs are off the list; a failed read is not tried again before a new report.
+    fn finish(&mut self, runs: &[String], outcome: Outcome) {
         self.busy.retain(|run| !runs.contains(run));
+        if outcome == Outcome::Failed {
+            self.failed.extend_from_slice(runs);
+        }
+    }
+
+    /// The waiting runs that "Nicht mehr warten" gives up: those whose folder is still not
+    /// there. A run whose drive is back is left; the next look reads it.
+    fn giveable(&self, is_dir: impl Fn(&Path) -> bool) -> Vec<String> {
+        let out = self.waiting.iter().filter(|w| !is_dir(&w.target));
+
+        out.map(|w| w.run.clone()).collect()
+    }
+
+    /// The runs are given up: they wait no more.
+    fn forget_waiting(&mut self, runs: &[String]) {
+        self.waiting.retain(|w| !runs.contains(&w.run));
     }
 
     /// The text of the runs that wait, a line each.
@@ -119,20 +150,27 @@ impl qobject::Controller {
             self.as_mut().rust_mut().get_mut().offload.see_report(stamp);
         }
 
-        let pending = match found.pending_offloads() {
-            Ok(pending) => pending,
+        // What waits follows the answer; on an error nothing is known to wait, and the error is
+        // said once: nothing asks again before a new report.
+        let answer = found.pending_offloads();
+        let this = self.as_mut().rust_mut().get_mut();
+        let (offloads, error) = match answer {
+            Ok(pending) => {
+                this.offload.waiting = pending.waiting;
+                (pending.offloads, None)
+            }
             Err(e) => {
-                // Said once: nothing asks again before a new report.
-                self.as_mut().rust_mut().get_mut().offload.waiting.clear();
-                self.say(error_text(language, &e));
-                return;
+                this.offload.waiting.clear();
+                (Vec::new(), Some(e))
             }
         };
-        let this = self.as_mut().rust_mut().get_mut();
-        this.offload.waiting = pending.waiting;
         let lines = this.offload.waiting_lines(language);
-        let added = this.offload.admit(pending.offloads);
+        let added = this.offload.admit(offloads);
         self.as_mut().set_offload_waiting(q(&lines));
+        if let Some(e) = error {
+            self.say(error_text(language, &e));
+            return;
+        }
         if !added {
             return;
         }
@@ -141,16 +179,15 @@ impl qobject::Controller {
         self.rescan_next();
     }
 
-    /// Stops waiting for the drives: the waiting runs count as read in, unread.
+    /// Stops waiting for the drives that are still out: those runs count as read in, unread. A
+    /// run whose folder is there now stays and is read at the next look. Refused while a source
+    /// is read: that thread writes the same list of runs.
     pub(super) fn offload_give_up(mut self: Pin<&mut Self>) {
+        if self.as_mut().reading_refuses() {
+            return;
+        }
         let language = self.rust().language;
-        let runs: Vec<String> = self
-            .rust()
-            .offload
-            .waiting
-            .iter()
-            .map(|w| w.run.clone())
-            .collect();
+        let runs = self.rust().offload.giveable(Path::is_dir);
         let marked = match self.as_mut().session().map(|s| s.materials()) {
             Some(Ok(materials)) => materials.mark_offloads_read(&runs),
             Some(Err(e)) => Err(e),
@@ -161,8 +198,10 @@ impl qobject::Controller {
             return;
         }
 
-        self.as_mut().rust_mut().get_mut().offload.waiting.clear();
-        self.set_offload_waiting(QString::default());
+        let this = self.as_mut().rust_mut().get_mut();
+        this.offload.forget_waiting(&runs);
+        let lines = this.offload.waiting_lines(language);
+        self.set_offload_waiting(q(&lines));
     }
 
     /// Starts the next source of the list if nothing is being read.
@@ -180,18 +219,13 @@ impl qobject::Controller {
         let lead = offload_text(language, &next.card, next.files);
         let runs = next.runs.clone();
         if !self.as_mut().rescan_with(&q(&next.source), lead, next.runs) {
-            self.offload_read(&runs, false);
+            self.offload_read(&runs, Outcome::Failed);
         }
     }
 
-    /// The runs are off the list: read in, or (`ok` false) not to be tried again before a new
-    /// report.
-    pub(super) fn offload_read(self: Pin<&mut Self>, runs: &[String], ok: bool) {
-        let list = &mut self.rust_mut().get_mut().offload;
-        list.leave(runs);
-        if !ok {
-            list.failed.extend_from_slice(runs);
-        }
+    /// The runs are off the list: read in, or not to be tried again before a new report.
+    pub(super) fn offload_read(self: Pin<&mut Self>, runs: &[String], outcome: Outcome) {
+        self.rust_mut().get_mut().offload.finish(runs, outcome);
     }
 }
 
@@ -254,12 +288,47 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_read_is_failed_and_a_good_one_is_read() {
+        let failed: Result<String, String> = Err("x".into());
+        let read: Result<String, String> = Ok(String::new());
+
+        assert_eq!(outcome_of(&failed), Outcome::Failed);
+        assert_eq!(outcome_of(&read), Outcome::Read);
+    }
+
+    #[test]
+    fn a_read_run_is_off_the_list_and_may_be_asked_again() {
+        let mut list = Offloads::default();
+        list.admit(vec![offload("r1", "s")]);
+
+        list.finish(&["r1".to_string()], Outcome::Read);
+
+        assert!(list.busy.is_empty());
+        assert!(list.failed.is_empty());
+    }
+
+    #[test]
+    fn giving_up_leaves_a_run_whose_drive_is_back() {
+        let mut list = Offloads {
+            waiting: vec![waits("r1", "/mnt/out"), waits("r2", "/mnt/back")],
+            ..Offloads::default()
+        };
+
+        let runs = list.giveable(|p| p == Path::new("/mnt/back"));
+        list.forget_waiting(&runs);
+
+        assert_eq!(runs, ["r1"]);
+        assert_eq!(list.waiting.len(), 1);
+        assert_eq!(list.waiting[0].run, "r2");
+    }
+
+    #[test]
     fn a_run_whose_read_failed_is_not_asked_for_until_a_new_report() {
         let mut list = Offloads::default();
         list.see_report(at(1));
         list.admit(vec![offload("r1", "s")]);
-        list.leave(&["r1".to_string()]);
-        list.failed.push("r1".into());
+        let result: Result<(), String> = Err("no catalogue".into());
+        list.finish(&["r1".to_string()], outcome_of(&result));
 
         // The waiting run of another drive makes the next look: r1 comes up again.
         assert!(!list.admit(vec![offload("r1", "s")]));

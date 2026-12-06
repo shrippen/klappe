@@ -60,7 +60,14 @@ const MATERIAL_FILES: [&str; 3] = [
 /// `vier` never comes back.
 const ABZUG_PROJECT: &str = "abzug-projekt";
 const ABZUG_DEVICE: &str = "0a1b2c3d";
-const ABZUG_MARKS: [&str; 2] = ["abzug-marke.svg", "abzug-marke2.svg"];
+const ABZUG_MARKS: [&str; 4] = [
+    "abzug-marke.svg",
+    "abzug-marke2.svg",
+    "abzug-marke3.svg",
+    "abzug-marke4.svg",
+];
+/// A report of a newer program: the window cannot read it.
+const ABZUG_NEWER: &str = "schema: 2\nruns: []\n";
 const MARKER_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 const MARKER_TRIES: u32 = 2400;
 const ABZUG_TARGETS: [(&str, &str); 4] = [
@@ -182,9 +189,10 @@ fn plug_in(folder: &Path) {
 
 /// Plays what happens to the project while `abzug_read.qml` runs, each step when the scenario
 /// has exported its marker below `base`: the report gets `text` (three more runs, two to drives
-/// that are out), then the drive of the third run is plugged in.
+/// that are out), then the drive of the third run is plugged in, then the report becomes one the
+/// window cannot read, then the report with the runs again.
 fn play_offloads_when_marked(base: &Path, report: PathBuf, text: String) {
-    let [first, second] = ABZUG_MARKS.map(|name| base.join(name));
+    let [first, second, third, fourth] = ABZUG_MARKS.map(|name| base.join(name));
     let drive = base.join(ABZUG_TARGETS[2].0);
     std::thread::spawn(move || {
         let wait = |marker: &Path| {
@@ -197,10 +205,16 @@ fn play_offloads_when_marked(base: &Path, report: PathBuf, text: String) {
             false
         };
         if wait(&first) {
-            std::fs::write(report, text).unwrap();
+            std::fs::write(&report, &text).unwrap();
         }
         if wait(&second) {
             plug_in(&drive);
+        }
+        if wait(&third) {
+            std::fs::write(&report, ABZUG_NEWER).unwrap();
+        }
+        if wait(&fourth) {
+            std::fs::write(&report, &text).unwrap();
         }
     });
 }

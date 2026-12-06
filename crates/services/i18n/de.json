@@ -1703,6 +1703,7 @@
  "material.offloadTaken": "Abzug {card} eingelesen: {count} Datei(en)",
  "material.offloadWaits": "Abzug {card} wartet auf {path}",
  "material.offloadGiveUp": "Nicht mehr warten",
+ "material.offloadGiveUpHint": "„Nicht mehr warten“ trägt den Abzug als gelesen ein: er wird dann nicht mehr eingelesen, auch wenn das Laufwerk wiederkommt.",
  "material.notHere": "Nicht auf diesem Rechner",
  "material.role.main": "Hauptshot",
  "material.role.witness": "Witness",

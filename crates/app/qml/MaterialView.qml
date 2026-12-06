@@ -65,7 +65,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.margins: Kirigami.Units.smallSpacing
         kind: KanteCallout.Kind.Info
-        text: view.controller.offloadWaiting
+        text: view.controller.offloadWaiting + "\n" + view.texts.t("material.offloadGiveUpHint")
 
         KanteButton {
             objectName: "offloadGiveUp"
