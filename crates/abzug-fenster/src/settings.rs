@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 const APP_DIR: &str = "klappe";
 const FILE_NAME: &str = "abzug-fenster.yaml";
 const PART_SUFFIX: &str = ".teil";
+/// How many kept copies are looked for; the last name is reused beyond.
+const MAX_COPIES: usize = 99;
 const BROKEN_SUFFIX: &str = ".kaputt";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,7 +80,18 @@ impl Settings {
         })
     }
 
-    pub(crate) fn save(&self, config: &Path) -> Result<(), FensterError> {
+    /// Writes the settings. Over an unreadable file (`OldFile::Keep`) a copy of it is kept
+    /// first.
+    ///
+    /// ```text
+    /// 1. write  abzug-fenster.yaml.teil
+    /// 2. copy   abzug-fenster.yaml  -> .kaputt, .kaputt-2, … (the first name free)
+    /// 3. rename .teil over abzug-fenster.yaml
+    /// ```
+    ///
+    /// A crash at any step leaves the old file in place, so the user's text is never only in
+    /// memory and no older copy is overwritten.
+    pub(crate) fn save(&self, config: &Path, old: OldFile) -> Result<(), FensterError> {
         let path = file_in(config);
         let text = serde_norway::to_string(self).map_err(|e| FensterError::Yaml {
             path: path.clone(),
@@ -92,20 +105,59 @@ impl Settings {
             fs::create_dir_all(dir).map_err(io)?;
         }
 
-        // Written beside, then renamed: a crash leaves the old file whole.
         let part = suffixed(&path, PART_SUFFIX);
         fs::write(&part, text).map_err(io)?;
+        if old == OldFile::Keep {
+            keep_copy(&path)?;
+        }
 
         fs::rename(&part, &path).map_err(io)
     }
 
-    /// Moves a file that cannot be read to `<name>.kaputt`, so a new one can be written
-    /// without losing what the user had.
-    pub(crate) fn set_aside(config: &Path) -> Result<(), FensterError> {
+    /// A copy kept of an unreadable file, if one is there and the file is not.
+    pub(crate) fn kept_copy(config: &Path) -> Option<PathBuf> {
         let path = file_in(config);
+        if path.exists() {
+            return None;
+        }
 
-        fs::rename(&path, suffixed(&path, BROKEN_SUFFIX))
-            .map_err(|source| FensterError::Io { path, source })
+        (1..=MAX_COPIES)
+            .map(|n| kept_name(&path, n))
+            .find(|p| p.exists())
+    }
+}
+
+/// What the file to write over is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OldFile {
+    /// Nothing worth keeping: a good file or none.
+    Replace,
+    /// Unreadable, to be kept as a `.kaputt` copy.
+    Keep,
+}
+
+fn kept_name(path: &Path, n: usize) -> PathBuf {
+    if n == 1 {
+        return suffixed(path, BROKEN_SUFFIX);
+    }
+
+    suffixed(path, &format!("{BROKEN_SUFFIX}-{n}"))
+}
+
+/// Copies `path` to the first `.kaputt` name that is free; a file that is gone has nothing
+/// to keep.
+fn keep_copy(path: &Path) -> Result<(), FensterError> {
+    let to = (1..=MAX_COPIES)
+        .map(|n| kept_name(path, n))
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| kept_name(path, MAX_COPIES));
+    match fs::copy(path, to) {
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(source) => Err(FensterError::Io {
+            path: path.to_path_buf(),
+            source,
+        }),
     }
 }
 
@@ -140,7 +192,7 @@ mod tests {
             project: Some("/film/projekt".into()),
         };
 
-        settings.save(&config).unwrap();
+        settings.save(&config, OldFile::Replace).unwrap();
 
         assert!(config.join("klappe/abzug-fenster.yaml").is_file());
         assert_eq!(Settings::load(&config).unwrap(), settings);

@@ -13,7 +13,7 @@ use crate::disk::{self, CardSize};
 use crate::offload;
 pub(crate) use crate::offload::{Outcome, Update};
 use crate::plan::{self, Plan};
-use crate::settings::{config_dir, file_in, Settings};
+use crate::settings::{config_dir, file_in, OldFile, Settings};
 use jiff::Zoned;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -28,10 +28,18 @@ pub(crate) struct Session {
     card: Option<PathBuf>,
     card_name: String,
     card_size: CardSize,
-    /// The settings file that could not be read, told to the user.
-    broken: Option<PathBuf>,
-    /// It is set aside before the first write, once.
-    aside_due: bool,
+    /// What the user is told about the settings file, until a good one is written.
+    notice: Option<Notice>,
+    /// A copy of the unreadable file is kept with the first write.
+    keep_due: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Notice {
+    /// The file cannot be read.
+    Broken(PathBuf),
+    /// There is no file, only a kept copy of one that could not be read.
+    Gone(PathBuf),
 }
 
 /// A run that may start: the plan as it was at the click.
@@ -55,7 +63,7 @@ pub(crate) struct View {
     pub project: String,
     /// The catalogue key of what keeps the run from starting; empty when it can start.
     pub gap: String,
-    /// The settings file that could not be read, empty when it could.
+    /// `{ kind, path }` with `kind` `broken` or `gone`; empty for nothing to tell.
     pub notice: String,
 }
 
@@ -76,15 +84,19 @@ impl Session {
     }
 
     pub(crate) fn open(config: Option<PathBuf>) -> Self {
-        let mut broken = None;
+        let mut notice = None;
         let mut settings = Settings::default();
         if let Some(dir) = config.as_deref() {
             match Settings::load(dir) {
-                Ok(loaded) => settings = loaded,
+                Ok(loaded) => {
+                    // A crash after the copy but before the rename leaves only the copy.
+                    notice = Settings::kept_copy(dir).map(Notice::Gone);
+                    settings = loaded;
+                }
                 Err(e) => {
                     // Told; the file stays until the user changes something.
                     eprintln!("klappe-abzug-fenster: {e}");
-                    broken = Some(file_in(dir));
+                    notice = Some(Notice::Broken(file_in(dir)));
                 }
             }
         }
@@ -96,8 +108,8 @@ impl Session {
             card: None,
             card_name: String::new(),
             card_size: CardSize { files: 0, bytes: 0 },
-            aside_due: broken.is_some(),
-            broken,
+            keep_due: matches!(notice, Some(Notice::Broken(_))),
+            notice,
         }
     }
 
@@ -173,7 +185,7 @@ impl Session {
             preview: self.preview_json(),
             project: self.project_json(&plan),
             gap: plan.gap().map(|g| g.key().to_string()).unwrap_or_default(),
-            notice: self.broken.as_deref().map(text_of).unwrap_or_default(),
+            notice: self.notice_json(),
         }
     }
 
@@ -195,18 +207,28 @@ impl Session {
         let Some(config) = self.config.clone() else {
             return;
         };
-        // The user changed something: the unreadable file goes aside first, once.
-        if self.aside_due {
-            if let Err(e) = Settings::set_aside(&config) {
-                eprintln!("klappe-abzug-fenster: {e}");
-                return;
-            }
-            self.aside_due = false;
-        }
+        let old = if self.keep_due {
+            OldFile::Keep
+        } else {
+            OldFile::Replace
+        };
         // Losing the settings is no reason to stop the offload.
-        if let Err(e) = self.settings.save(&config) {
+        if let Err(e) = self.settings.save(&config, old) {
             eprintln!("klappe-abzug-fenster: {e}");
+            return;
         }
+        self.keep_due = false;
+        self.notice = None;
+    }
+
+    fn notice_json(&self) -> String {
+        let (kind, path) = match &self.notice {
+            Some(Notice::Broken(path)) => ("broken", path),
+            Some(Notice::Gone(path)) => ("gone", path),
+            None => return String::new(),
+        };
+
+        json!({ "kind": kind, "path": text_of(path) }).to_string()
     }
 
     fn cards_json(&self) -> String {
@@ -425,7 +447,12 @@ mod tests {
         let mut session = Session::open(Some(root.join("config")));
         session.refresh();
 
-        assert!(session.view().notice.ends_with("abzug-fenster.yaml"));
+        let notice = json_of(&session.view().notice);
+        assert_eq!(notice["kind"], "broken");
+        assert!(notice["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("abzug-fenster.yaml"));
         assert_eq!(fs::read_to_string(&file).unwrap(), "targets: {\n");
 
         session.set_template("{karte}");
@@ -436,5 +463,55 @@ mod tests {
             Session::open(Some(root.join("config"))).template(),
             "{karte}"
         );
+        // Written well: nothing to tell any more.
+        assert_eq!(session.view().notice, "");
+    }
+
+    fn broken_in(name: &str) -> (PathBuf, PathBuf) {
+        let root = scratch(name);
+        let dir = root.join("config/klappe");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("abzug-fenster.yaml"), "targets: {\n").unwrap();
+
+        (root.join("config"), dir)
+    }
+
+    #[test]
+    fn a_file_deleted_meanwhile_does_not_stop_saving() {
+        let (config, dir) = broken_in("session-deleted");
+        let mut session = Session::open(Some(config.clone()));
+        fs::remove_file(dir.join("abzug-fenster.yaml")).unwrap();
+
+        session.set_template("{karte}");
+
+        assert_eq!(Session::open(Some(config)).template(), "{karte}");
+    }
+
+    #[test]
+    fn an_older_kept_copy_is_not_overwritten() {
+        let (config, dir) = broken_in("session-older");
+        fs::write(dir.join("abzug-fenster.yaml.kaputt"), "old\n").unwrap();
+        let mut session = Session::open(Some(config));
+
+        session.set_template("{karte}");
+
+        let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+        assert_eq!(read("abzug-fenster.yaml.kaputt"), "old\n");
+        assert_eq!(read("abzug-fenster.yaml.kaputt-2"), "targets: {\n");
+    }
+
+    #[test]
+    fn a_kept_copy_without_a_file_is_told() {
+        let (config, dir) = broken_in("session-gone");
+        fs::rename(
+            dir.join("abzug-fenster.yaml"),
+            dir.join("abzug-fenster.yaml.kaputt"),
+        )
+        .unwrap();
+
+        let notice = json_of(&Session::open(Some(config)).view().notice);
+
+        assert_eq!(notice["kind"], "gone");
+        assert!(notice["path"].as_str().unwrap().ends_with(".kaputt"));
     }
 }

@@ -35,6 +35,7 @@ Item {
     readonly property var project: Data.of(controller.projectJson)
     readonly property var step: Data.of(controller.progressJson)
     readonly property var outcome: Data.of(controller.outcomeJson)
+    readonly property var notice: Data.of(controller.settingsNotice)
 
     // The question belongs to the run it was asked in.
     onPhaseChanged: {
@@ -58,9 +59,10 @@ Item {
                 Layout.fillWidth: true
                 Layout.margins: KanteStyle.unit(16)
                 Layout.bottomMargin: 0
-                visible: page.controller.settingsNotice !== ""
+                visible: page.notice !== null
                 kind: KanteCallout.Kind.Warn
-                text: page.texts.t("settings.broken", {path: page.controller.settingsNotice})
+                text: page.notice === null ? ""
+                    : page.texts.t("settings." + page.notice.kind, {path: page.notice.path})
             }
 
             StopAsk {

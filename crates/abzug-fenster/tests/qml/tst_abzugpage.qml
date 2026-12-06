@@ -318,10 +318,14 @@ TestCase {
         const page = make()
         compare(find(page, "settingsNotice").visible, false)
 
-        fake.settingsNotice = "/home/u/.config/klappe/abzug-fenster.yaml"
+        fake.settingsNotice = JSON.stringify({kind: "broken", path: "/home/u/.config/klappe/abzug-fenster.yaml"})
 
         verify(find(page, "settingsNotice").visible)
+        verify(find(page, "settingsNotice").text.indexOf("unlesbar") >= 0)
         verify(find(page, "settingsNotice").text.indexOf("abzug-fenster.yaml") >= 0)
+
+        fake.settingsNotice = JSON.stringify({kind: "gone", path: "/home/u/.config/klappe/abzug-fenster.yaml.kaputt"})
+        verify(find(page, "settingsNotice").text.indexOf("fehlt") >= 0)
     }
 
     function test_no_question_without_a_run() {
