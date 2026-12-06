@@ -132,7 +132,7 @@ ShotListCase {
     // QtTest's clicks never add up to a double tap (it spaces them by the double-click time),
     // so the cell's `open`, which a double tap calls, is called.
     function test_a_double_tap_edits_the_cell() {
-        const panel = make("table", "cut", "s1")
+        const panel = makeList("table", "cut", "s1")
         const list = part(panel, "shotRows")
         waitForRendering(list)
 

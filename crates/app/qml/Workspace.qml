@@ -12,17 +12,17 @@ import "ProjectData.js" as ProjectData
 //
 //  ┌─┬──────────────────────────────────┬─┐
 //  │ │ ┌────────┐   Plan, edge to edge  │ │ Ebenen
-//  │S│ │ Szenen │                       │S│ ┌──────┐┌────────┐
-//  │c│ │ Text   │                       │h│ │Felder││ Shots  │
-//  │.│ │        │ Maßstab    [- 87 % +] │ │ │      ││        │
-//  │ │ └────────┘                       │ │ └──────┘└────────┘
+//  │S│ │ Szenen │                       │S│ ┌────────┐
+//  │c│ │ Text   │                       │h│ │ Shots  │
+//  │.│ │        │ Maßstab    [- 87 % +] │ │ │        │
+//  │ │ └────────┘                       │ │ └────────┘
 //  ├─┴────────────────≡─────────────────┴─┤
 //  │              Zeitleiste              │
 //  └──────────────────────────────────────┘
-// The fields of the selected shot (D-71) are a column left of the shot column, there only while
-// a shot is selected. The divider over the timeline sets its height (a double click folds it to
-// its bar, the settings keep both); its tracks scroll inside. The focus key (`focused`) hides
-// the columns and the timeline: the plan takes the whole window.
+// The divider over the timeline (D-71) sets its height (a double click folds it to its bar, the
+// settings keep both); its tracks scroll inside. The focus key (`focused`) hides the columns and
+// the timeline: the plan takes the whole window. A selected shot shows its fields in the shot
+// column, in place of the list (ShotPanel).
 // Wide (>= 1400): the columns start as the settings left them. Medium (1000-1400) and Narrow
 // (< 1000, D-09): they start folded as grips, so the plan has the room; a grip or the View menu
 // opens one. The step is kept for that and for the widths: drag the handle on a column's inner
@@ -205,9 +205,8 @@ Item {
         focused = false
         // The pane may just have been made by the step above.
         Qt.callLater(() => {
-            const target = what === "image" ? fields : _shot
-            if (target) {
-                target.ask(what)
+            if (_shot) {
+                _shot.ask(what)
             }
         })
     }
@@ -228,16 +227,6 @@ Item {
     readonly property real shotApplied: Math.min(shotWidth, _limit(_scriptTaken))
     readonly property real _scriptTaken: scriptFolded ? 0 : scriptApplied
     readonly property real _shotTaken: shotFolded ? 0 : shotApplied
-
-    // The fields of the selected shot (D-71) stand left of the shot column while one is selected.
-    // They push the plan's edge only while the plan keeps `planMin`; else they float over the plan.
-    // No selection folds a column.
-    readonly property bool fieldsShown: !focused && !shotFolded && shot !== null
-    readonly property real fieldsWidth: Kirigami.Units.gridUnit * 16
-    readonly property real _fieldsWidthTaken: fieldsWidth + shotHandle.width
-    readonly property real _planFree: width - scriptGrip.width - (scriptFolded ? 0 : scriptApplied)
-                                      - shotGrip.width - (shotFolded ? 0 : shotApplied)
-    readonly property real _fieldsTaken: fieldsShown && _planFree - _fieldsWidthTaken >= planMin ? _fieldsWidthTaken : 0
 
     // The timeline's height (D-71): at least its bar with the ruler and one row, at most what leaves
     // the plan `planHeightMin`; folded, its bar alone.
@@ -329,9 +318,6 @@ Item {
                 toolHint: work.toolHint
                 leftInset: work.focused ? 0 : scriptGrip.width + (work.scriptFolded ? 0 : work.scriptApplied)
                 rightInset: work.focused ? 0 : shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
-                           + work._fieldsTaken
-                controlsInset: work.focused ? 0 : shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
-                               + (work.fieldsShown ? work._fieldsWidthTaken : 0)
                 gridShown: work.gridShown
                 onGridToggled: shown => work.gridShown = shown
                 lengthsShown: work.lengthsShown
@@ -456,30 +442,6 @@ Item {
                 collapsed: work.shotFolded
                 onMoved: v => work.shotWidth = v
                 onCollapseToggled: folded => work.fold("shot", folded)
-            }
-
-            // The fields of the selected shot, left of the shot column (D-71).
-            KanteFloatingCard {
-                id: fieldsColumn
-                objectName: "fieldsColumn"
-                visible: work.fieldsShown
-                x: shotHandle.x - width
-                y: shotColumn.y
-                padding: 0
-                width: work.fieldsWidth
-                height: shotColumn.height
-
-                WheelStop {
-                    anchors.fill: parent
-                }
-                ShotFields {
-                    id: fields
-                    anchors.fill: parent
-                    clip: true
-                    texts: work.texts
-                    controller: work.controller
-                    shot: work.shot
-                }
             }
         }
 

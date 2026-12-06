@@ -77,25 +77,6 @@ TestCase {
         compare([canvas.zoom, canvas.panX, canvas.panY], view)
     }
 
-    // D-71: the fields column beside the shot column keeps the wheel too.
-    function test_a_wheel_over_the_fields_column_leaves_the_plan() {
-        const work = make(tc.shotRow)
-        const canvas = findChild(work, "planCanvas")
-        const view = [canvas.zoom, canvas.panX, canvas.panY]
-        verify(findChild(work, "fieldsColumn").visible)
-
-        // On the column's edge, beside the card, which takes the wheel itself where it sits.
-        const column = findChild(work, "fieldsColumn")
-        const at = column.mapToItem(work, 2, column.height / 2)
-        for (let i = 0; i < 10; ++i) {
-            mouseWheel(work, at.x, at.y, 0, -120)
-            wait(10)
-        }
-        wait(100)
-
-        compare([canvas.zoom, canvas.panX, canvas.panY], view)
-    }
-
     function test_a_wheel_over_the_script_column_leaves_the_plan() {
         const work = make()
         const canvas = findChild(work, "planCanvas")

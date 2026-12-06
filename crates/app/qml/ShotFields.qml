@@ -13,6 +13,13 @@ Item {
     required property var texts
     required property var controller
     property var shot: null
+    /// Esc in a field: the panel shows its list again.
+    signal backRequested()
+
+    Keys.onEscapePressed: event => {
+        backRequested()
+        event.accepted = true
+    }
 
     /// A command of the palette that needs this column's dialog (ShotPanel `ask`): "image".
     function ask(what) {

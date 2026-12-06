@@ -8,14 +8,15 @@ import "ShotData.js" as ShotData
 import "TrackData.js" as TrackData
 
 // The shots of the plan, as storyboard tiles or as a table (D-05), over the whole height of the
-// panel (D-71). The selected shot's fields are a column of their own beside it (ShotFields).
+// panel (D-71). A selected shot shows its fields (ShotFields) in place of the list; "Zur Liste"
+// or Esc in a field brings the list back with the shot still selected.
 //
 //  [Neuer Shot] [Kopieren] [Löschen] […]   (rare commands in the menu; the row wraps)
 //  14 INT. LEUCHTTURM …                    the scene (D-49)
 //  [Kacheln|Tabelle] [Schnitt|Drehreihenfolge]
-//  ┌ tiles or table ─────────────────┐
-//  │                                 │
-//  └─────────────────────────────────┘
+//  ┌ tiles or table ─────────────────┐     with a shot open instead:
+//  │                                 │     [Zur Liste]
+//  └─────────────────────────────────┘     ┌ the fields ─┐
 Item {
     id: panel
 
@@ -56,16 +57,28 @@ Item {
         newShotDialog.ask()
     }
 
-    // A command of the palette that needs a dialog of this panel (ShotCommands): "new" or
-    // "delete", the last only with a shot on view. The picture's dialog is ShotFields'.
+    // The list was asked for with a shot selected ("Zur Liste"); a new selection shows the fields.
+    property bool listAsked: false
+    readonly property string shotId: shot ? shot.id : ""
+    readonly property bool fieldsOpen: shot !== null && !listAsked
+    onShotIdChanged: listAsked = false
+
+    // A command of the palette that needs a dialog of this panel (ShotCommands): "new", "delete"
+    // or "image", the last two only with a shot on view.
     function ask(what) {
         if (what === "new") {
             newShot()
             return
         }
-        if (shot && what === "delete") {
-            confirmDelete.open()
+        if (!shot) {
+            return
         }
+        if (what === "delete") {
+            confirmDelete.open()
+            return
+        }
+        listAsked = false
+        fields.ask(what)
     }
 
     // Cameras of the plan (the timeline's camera tracks), for the camera chooser.
@@ -73,6 +86,12 @@ Item {
 
     // Counts refused values; the fields' text bindings read it, so they snap back to the model.
     property int refused: 0
+
+    // A row or tile was picked: its fields show, also for the shot that is selected already.
+    function pick(id) {
+        listAsked = false
+        controller.selectShot(id)
+    }
 
     // Sends one field of shot `id`; a refusal resets the fields.
     function send(id, field, value) {
@@ -188,8 +207,17 @@ Item {
         anchors.right: parent.right
         spacing: Kirigami.Units.smallSpacing
 
+        KanteToolButton {
+            objectName: "backToList"
+            visible: panel.fieldsOpen
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            text: panel.texts.t("shots.back")
+            onClicked: panel.listAsked = true
+        }
+
         ShotSceneHead {
             objectName: "sceneHead"
+            visible: panel.scene !== null && !panel.fieldsOpen
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.smallSpacing
             Layout.rightMargin: Kirigami.Units.smallSpacing
@@ -199,6 +227,7 @@ Item {
 
         // Wraps instead of widening the panel: the two switches need more than a narrow column.
         Flow {
+            visible: !panel.fieldsOpen
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.smallSpacing
             Layout.rightMargin: Kirigami.Units.smallSpacing
@@ -218,8 +247,9 @@ Item {
             }
         }
 
-        // The list takes the rest of the panel (D-71).
+        // The list takes the rest of the panel (D-71), unless the fields of a shot stand in its place.
         Item {
+            visible: !panel.fieldsOpen
             Layout.fillWidth: true
             Layout.fillHeight: true
 
@@ -231,7 +261,7 @@ Item {
                 shots: panel.listed
                 controller: panel.controller
                 selectedId: panel.shot ? panel.shot.id : ""
-                onPicked: id => panel.controller.selectShot(id)
+                onPicked: id => panel.pick(id)
             }
             ShotTable {
                 objectName: "shotTable"
@@ -248,9 +278,21 @@ Item {
                 angles: panel.angles
                 movements: panel.movements
                 refused: panel.refused
-                onPicked: id => panel.controller.selectShot(id)
+                onPicked: id => panel.pick(id)
                 onEdited: (id, field, value) => panel.send(id, field, value)
             }
+        }
+
+        ShotFields {
+            id: fields
+            visible: panel.fieldsOpen
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            texts: panel.texts
+            controller: panel.controller
+            shot: panel.shot
+            onBackRequested: panel.listAsked = true
         }
     }
 }

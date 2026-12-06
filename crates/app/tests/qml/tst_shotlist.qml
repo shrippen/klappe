@@ -195,7 +195,7 @@ ShotListCase {
 
     // LH-112: the selected shot's description is a second line under its row.
     function test_the_description_opens_a_second_line() {
-        const panel = make("table", "cut", "s2")
+        const panel = makeList("table", "cut", "s2")
         const table = part(panel, "shotTable")
         const list = part(panel, "shotRows")
         waitForRendering(list)
@@ -212,7 +212,7 @@ ShotListCase {
     }
 
     function test_a_click_on_a_row_selects_the_shot() {
-        const panel = make("table", "cut", "s1")
+        const panel = makeList("table", "cut", "s1")
         const list = part(panel, "shotRows")
         waitForRendering(list)
 
@@ -234,20 +234,84 @@ ShotListCase {
         compare(fake.selects, ["s2", "s1"])
     }
 
-    // D-71: the list has the whole panel under its head, selected shot or not; the fields are
-    // not in the panel (ShotFields, a column of the Workspace).
-    function test_the_list_fills_the_panel_with_or_without_a_shot() {
+    // D-71 (owner, 06.12.): a selected shot shows its fields instead of the list, in the same
+    // panel; the buttons of the head stay.
+    function test_a_selected_shot_shows_its_fields_in_place_of_the_list() {
         for (const view of ["table", "tiles"]) {
-            for (const selected of ["s2", ""]) {
-                const panel = make(view, "cut", selected)
-                const list = part(panel, view === "table" ? "shotTable" : "shotTiles")
-                const bottom = list.mapToItem(panel, 0, list.height).y
+            const panel = make(view, "cut", "s2")
+            const list = part(panel, view === "table" ? "shotTable" : "shotTiles")
+            const fields = part(panel, "shotDetails")
 
-                verify(list.height > panel.height / 2, view + " is " + list.height + " of " + panel.height + " px high")
-                fuzzyCompare(bottom, panel.height, 1, view + " ends at " + bottom + " of " + panel.height)
-                compare(findChild(panel, "shotDetails"), null)
-            }
+            verify(fields.visible, "the fields show")
+            verify(!list.visible, view + " is hidden")
+            verify(part(panel, "backToList").visible)
+            verify(part(panel, "newShotButton").visible && part(panel, "copyShotButton").visible)
+            compare(part(panel, "numberField").text, "12.2")
+            verify(fields.height > panel.height / 2)
         }
+    }
+
+    // Nothing selected: the list fills the panel under its head and there is no way back.
+    function test_without_a_shot_the_list_fills_the_panel() {
+        for (const view of ["table", "tiles"]) {
+            const panel = make(view, "cut", "")
+            const list = part(panel, view === "table" ? "shotTable" : "shotTiles")
+            const bottom = list.mapToItem(panel, 0, list.height).y
+
+            verify(list.visible)
+            verify(list.height > panel.height / 2)
+            fuzzyCompare(bottom, panel.height, 1, view + " ends at " + bottom + " of " + panel.height)
+            verify(!part(panel, "backToList").visible)
+        }
+    }
+
+    // "Zur Liste" and Esc in a field bring the list back at full height, the shot still selected.
+    function test_back_shows_the_list_again_with_the_shot_selected() {
+        const panel = make("table", "cut", "s2")
+        const table = part(panel, "shotTable")
+
+        part(panel, "backToList").clicked()
+
+        verify(table.visible)
+        verify(!part(panel, "shotDetails").visible)
+        compare(table.selectedId, "s2")
+        compare(panel.shot.id, "s2")
+        tryVerify(() => Math.abs(table.mapToItem(panel, 0, table.height).y - panel.height) < 1.5, 2000, "the list has the full height")
+
+        // The same row again opens the fields again.
+        panel.controller.selectShot("s2")
+        table.picked("s2")
+        verify(part(panel, "shotDetails").visible)
+
+        part(panel, "numberField").forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        verify(table.visible, "Esc in a field shows the list")
+        verify(!part(panel, "shotDetails").visible)
+    }
+
+    // Another shot (plan, timeline, script chip) shows its fields; none at all shows the list.
+    function test_another_shot_opens_its_fields_and_none_the_list() {
+        const panel = make("table", "cut", "s2")
+        part(panel, "backToList").clicked()
+        verify(part(panel, "shotTable").visible)
+
+        panel.shot = tc.rows.find(r => r.id === "s3")
+        verify(part(panel, "shotDetails").visible)
+        compare(part(panel, "numberField").text, "12.3")
+
+        panel.shot = null
+        verify(part(panel, "shotTable").visible)
+        verify(!part(panel, "shotDetails").visible)
+    }
+
+    // An edit of the selected shot (a new row object, same id) does not throw the list away.
+    function test_an_edit_keeps_the_list_shown() {
+        const panel = make("table", "cut", "s2")
+        part(panel, "backToList").clicked()
+
+        panel.shot = Object.assign({}, panel.shot, { description: "neu" })
+
+        verify(part(panel, "shotTable").visible)
     }
 
     // D-49: the scene head, the rare commands in a menu and nothing wider than the panel.

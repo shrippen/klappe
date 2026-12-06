@@ -186,52 +186,69 @@ TestCase {
         verify(part(work, "tracksScroll").visible)
     }
 
-    // S: the fields stand beside the shot column while a shot is selected, and only then.
-    function test_the_fields_column_shows_only_with_a_selected_shot() {
-        const work = make(1700, 900)
-        const column = part(work, "fieldsColumn")
-        const shot = box(work, "shotColumn")
-        const plan = part(work, "plan")
-
-        verify(column.visible)
-        const fields = box(work, "fieldsColumn")
-        verify(fields.x + fields.w <= shot.x + tolerance, "the fields end at " + (fields.x + fields.w) + ", the shot column starts at " + shot.x)
-        compare(fields.y, shot.y)
-        compare(fields.h, shot.h)
-        const withFields = plan.rightInset
-        verify(work.width - withFields <= fields.x + tolerance, "the plan leaves the fields' room")
-
-        win.shot = null
-        verify(!column.visible)
-        verify(plan.rightInset < withFields, "no shot, the plan gets the room")
-        compare(plan.rightInset, part(work, "shotGrip").width + work.shotApplied)
-
-        win.shot = tc.shotRow
-        verify(column.visible)
-        compare(plan.rightInset, withFields)
+    // The visible plan: the strip between the open columns, measured from their boxes.
+    function freeOf(work) {
+        const left = work.scriptShown ? box(work, "scriptColumn") : null
+        const right = work.shotShown ? box(work, "shotColumn") : null
+        const from = left ? left.x + left.w : part(work, "scriptGrip").width
+        const to = right ? right.x : work.width - part(work, "shotGrip").width
+        return to - from
     }
 
-    // S: with the shot column folded there are no fields either.
-    function test_a_folded_shot_column_takes_the_fields_with_it() {
+    // S (owner, 06.12.): a selected shot shows its fields in the shot column, in place of the list.
+    function test_a_selected_shot_shows_its_fields_in_the_shot_column() {
+        const work = make(1700, 900)
+        const column = box(work, "shotColumn")
+        const fields = box(work, "shotDetails")
+
+        verify(part(work, "shotDetails").visible)
+        verify(!part(work, "shotTable").visible, "the list is hidden")
+        verify(fields.x >= column.x - tolerance && fields.x + fields.w <= column.x + column.w + tolerance)
+        verify(fields.y + fields.h <= column.y + column.h + tolerance)
+        compare(findChild(work, "fieldsColumn"), null)
+    }
+
+    // S: "Zur Liste" brings the list back at the column's full height; none selected shows it too.
+    function test_back_shows_the_list_at_the_full_height_of_the_column() {
+        const work = make(1700, 900)
+        const column = part(work, "shotColumn")
+        const table = part(work, "shotTable")
+
+        part(work, "backToList").clicked()
+
+        verify(table.visible)
+        verify(!part(work, "shotDetails").visible)
+        tryVerify(() => table.mapToItem(column, 0, table.height).y > column.height - 2, 2000, "the table reaches the column's bottom")
+        verify(table.height > column.height / 2)
+
+        win.shot = null
+        verify(table.visible)
+    }
+
+    // S: with the shot column folded there is nothing to show.
+    function test_a_folded_shot_column_shows_no_fields() {
         const work = make(1700, 900)
 
         work.fold("shot", true)
 
-        verify(!part(work, "fieldsColumn").visible)
+        verify(!part(work, "shotColumn").visible)
     }
 
-    // S: the list has the whole height of the shot column, selected shot or not.
-    function test_the_table_has_the_height_of_the_shot_column() {
-        const work = make(1700, 900)
-        const table = part(work, "shotTable")
-        const column = part(work, "shotColumn")
-
-        for (const shot of [tc.shotRow, null]) {
-            win.shot = shot
+    // D-44, D-71: a selection never changes the plan's visible width or folds a column.
+    function test_a_selection_leaves_the_plan_as_it_is() {
+        for (const w of [1000, 1280, 1440]) {
+            const work = make(w, 900)
+            win.shot = null
             waitForRendering(work)
-            const bottom = table.mapToItem(column, 0, table.height).y
-            fuzzyCompare(bottom, column.height, 2 * tolerance, "the table ends at " + bottom + " of " + column.height)
-            verify(table.height > column.height / 2)
+            const before = freeOf(work)
+            const open = [work.scriptShown, work.shotShown]
+
+            win.shot = tc.shotRow
+            waitForRendering(work)
+
+            compare(freeOf(work), before, "the plan's width at " + w)
+            compare([work.scriptShown, work.shotShown], open, "the columns at " + w)
+            verify(before >= work.planMin - tolerance, "the plan has " + before + " at " + w)
         }
     }
 
@@ -239,7 +256,7 @@ TestCase {
     function test_the_focus_key_hides_the_three_areas_and_shows_them_again() {
         const work = make(1700, 900)
         const plan = part(work, "plan")
-        const names = ["scriptColumn", "scriptGrip", "shotColumn", "shotGrip", "fieldsColumn", "timeline", "timelineHandle"]
+        const names = ["scriptColumn", "scriptGrip", "shotColumn", "shotGrip", "timeline", "timelineHandle"]
         const shown = names.map(n => part(work, n).visible)
         verify(shown.every(v => v), "all shown first: " + shown)
         const planHeight = plan.height
@@ -306,38 +323,6 @@ TestCase {
         compare(work.focused, false)
         verify(part(work, "shotColumn").visible)
         verify(part(work, "scriptColumn").visible, "the other column is as it was")
-    }
-
-    // The room of the plan (D-44, D-71): a selection never folds a column; the fields column
-    // floats over the plan's edge where the plan would fall under `planMin`.
-    function freeOf(work) {
-        const plan = part(work, "plan")
-        return work.width - plan.leftInset - plan.rightInset
-    }
-
-    function test_a_selected_shot_folds_no_column() {
-        for (const w of [1000, 1150]) {
-            const work = make(w, 900)
-            compare(work.scriptShown, true, "script at " + w)
-            compare(work.shotShown, true, "shot at " + w)
-
-            win.shot = null
-            win.shot = tc.shotRow
-
-            compare(work.scriptShown, true, "script after the selection at " + w)
-            compare(work.shotShown, true)
-            verify(part(work, "fieldsColumn").visible, "fields at " + w)
-            verify(freeOf(work) >= work.planMin - tolerance, "the plan has " + freeOf(work) + " at " + w)
-        }
-    }
-
-    function test_the_shot_column_alone_leaves_the_plan_its_room() {
-        const work = make(800, 900)
-        work.fold("script", true)
-
-        verify(work.shotShown)
-        verify(part(work, "fieldsColumn").visible)
-        verify(freeOf(work) >= work.planMin - tolerance, "the plan has " + freeOf(work))
     }
 
     // K: in focus the View menu shows the timeline as off; its toggle ends the focus and shows it.

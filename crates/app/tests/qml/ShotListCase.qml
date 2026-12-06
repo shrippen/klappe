@@ -87,6 +87,13 @@ TestCase {
         return panel
     }
 
+    // The panel with the list shown although a shot is selected ("Zur Liste").
+    function makeList(view, order, selected) {
+        const panel = make(view, order, selected)
+        panel.listAsked = true
+        return panel
+    }
+
     function part(panel, name) {
         const item = findChild(panel, name)
         verify(item, name)
