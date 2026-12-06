@@ -9,6 +9,7 @@
 //!
 //! There is no undo for material in this stage: a change is written when it is made.
 
+mod listing;
 mod problem;
 mod resolve;
 mod rows;
@@ -29,6 +30,7 @@ pub use rows::{CatalogueFault, FileRow, RecordingRow, SourceRow, SuggestionRow};
 pub use text::{missing_tool_text, reason_text, role_name, task_name};
 
 use crate::error::ServiceError;
+use listing::{Loaded, Names};
 use resolve::Slates;
 
 /// The material of one project folder on this machine.
@@ -37,6 +39,7 @@ pub struct Materials {
     dir: PathBuf,
     sources_file: PathBuf,
     slates: Slates,
+    names: Names,
 }
 
 impl Materials {
@@ -47,6 +50,7 @@ impl Materials {
             dir: dir.to_path_buf(),
             sources_file: sources_file.to_path_buf(),
             slates: Slates::of(project),
+            names: Names::of(project),
         }
     }
 
@@ -89,15 +93,35 @@ impl Materials {
             let path = paths.get(&id);
             match Catalog::from_yaml(&String::from_utf8_lossy(&bytes)) {
                 Ok(catalog) => rows.push(SourceRow::of(&catalog, paths.get(&catalog.source.id))),
-                Err(MaterialError::NewerSchema { .. }) => {
-                    rows.push(SourceRow::unreadable(&id, path, CatalogueFault::Newer));
-                }
-                Err(_) => rows.push(SourceRow::unreadable(&id, path, CatalogueFault::Broken)),
+                Err(err) => rows.push(SourceRow::unreadable(&id, path, fault_of(&err))),
             }
         }
         rows.sort_by(|a, b| a.name.cmp(&b.name));
 
         Ok(rows)
+    }
+
+    /// Every source with its recordings and the project's characters as YAML, for other
+    /// programs (`klappe-cli material`). Read-only.
+    pub fn listing_yaml(&self) -> Result<String, ServiceError> {
+        let paths = self.paths()?;
+        let mut sources = Vec::new();
+        // One catalogue that cannot be read is listed empty with its fault; the others stay.
+        for (id, bytes) in klappe_store::read_catalogs(&self.dir)? {
+            let folder = paths.get(&id).cloned();
+            let (catalog, fault) = match Catalog::from_yaml(&String::from_utf8_lossy(&bytes)) {
+                Ok(catalog) => (catalog, None),
+                Err(err) => (empty_catalog(&id), Some(fault_of(&err))),
+            };
+            sources.push(Loaded {
+                catalog,
+                folder,
+                fault,
+            });
+        }
+        sources.sort_by(|a, b| a.catalog.source.name.cmp(&b.catalog.source.name));
+
+        listing::yaml(sources, &roles(), &self.names, jiff::Timestamp::now())
     }
 
     /// Reads the source's folder again and brings the catalogue up to date. Returns the
@@ -220,6 +244,22 @@ impl Materials {
 /// The roles in use: the built-in list (a project's own list follows with D-68 M2).
 fn roles() -> RoleList {
     RoleList::standard()
+}
+
+/// Why a catalogue could not be read: a newer Klappe wrote it, or it is broken.
+fn fault_of(err: &MaterialError) -> CatalogueFault {
+    match err {
+        MaterialError::NewerSchema { .. } => CatalogueFault::Newer,
+        _ => CatalogueFault::Broken,
+    }
+}
+
+/// The empty catalogue that stands for one that could not be read, named by its id.
+fn empty_catalog(id: &str) -> Catalog {
+    Catalog::new(Source {
+        id: id.to_string(),
+        name: id.to_string(),
+    })
 }
 
 fn parse(bytes: &[u8]) -> Result<Catalog, ServiceError> {

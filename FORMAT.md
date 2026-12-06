@@ -822,3 +822,55 @@ keinem Projekt und keinem Git.
 ```yaml
 26skhhvv: /media/karten/A
 ```
+
+### Das Material für andere Programme: `klappe-cli material`
+
+`klappe-cli material --project <Ordner>` schreibt das Material des Projekts als YAML auf stdout
+(`Materials::listing_yaml`, nur lesend; Klecks ruft es auf). Schlüssel auf Englisch, unbekannte
+Angaben fehlen statt `null` zu sein. `generated` ist die Zeit des Aufrufs in UTC, `schema` die
+Version dieser Ausgabe. `path` einer Quelle und die absoluten Dateipfade gibt es nur, wenn die
+Quelle auf diesem Rechner liegt (`quellen.yaml`), sonst steht der Pfad unter der Quelle und
+`path` fehlt. Je Aufnahme: `id`, `source`, `role`, `witness_of` (Id der Hauptaufnahme), `day`, `splat`,
+`location` (Ids der Zuordnung), `take`, `tasks`, `files`. `scene` und `shot` tragen die Id und die
+Nummer, wie Klappe sie zeigt (`number` fehlt, wenn das Projekt die Szene oder den Shot nicht mehr
+hat); `tasks` sind
+die Aufgaben der Rolle aus der Rollenliste; `recorded_at` ist `created` mit `created_offset_s`;
+`part` ist `original`, `proxy`, `sidecar`, `frame` (Bild einer Serie) oder `piece` (Teil einer
+geteilten Aufnahme, z. B. GoPro-Kapitel), dann ordnet `piece: <n>` die Teile;
+`missing: true` steht nur bei einer Datei, die der Scan nicht mehr fand. Je Datei weiter
+`recorded_at`, `duration_s`, `frame_rate`, `frames`, `start_timecode`, `camera` und
+`colour_profile`, soweit bekannt. Eine Quelle, deren Katalog nicht lesbar ist, steht mit
+`unreadable: newer` (von einem neueren Klappe geschrieben) oder `unreadable: broken` und ohne
+Aufnahmen in der Liste, `name` ist dann ihre Id; die übrigen Quellen kommen trotzdem. `figures` sind die
+Figuren des Projekts mit dem Namen der Person, die sie spielt (festgelegte Besetzung).
+
+```yaml
+schema: 1
+generated: 2026-12-06T01:23:45Z
+sources:
+- id: 26skhhvv
+  name: Karte A
+  path: /media/karten/A
+recordings:
+- id: reyoda26
+  source: 26skhhvv
+  role: main
+  scene: {id: m4djbtj6, number: '12'}
+  shot: {id: s12-3, number: '12.3'}
+  take: 2
+  tasks: [edit, grade]
+  files:
+  - path: /media/karten/A/DT1/Main/C0001.NEV
+    part: original
+    recorded_at: 2026-12-03T10:15:30+01:00
+    duration_s: 12.5
+    frame_rate: 25.0
+    camera: {make: Acme, model: Z9, serial: '1234567'}
+    colour_profile: N-Log
+  - path: /media/karten/A/DT1/Main/C0001.MP4
+    part: proxy
+figures:
+- id: elisabeth
+  name: Elisabeth
+  actor: Clara Voss
+```

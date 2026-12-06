@@ -16,5 +16,8 @@ klappe-services.workspace = true
 # Argument parsing (MIT/Apache-2.0).
 clap = { version = "4.5", features = ["derive"] }
 
+[dev-dependencies]
+serde_norway.workspace = true
+
 [lints]
 workspace = true

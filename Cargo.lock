@@ -973,6 +973,7 @@ version = "0.0.1"
 dependencies = [
  "clap",
  "klappe-services",
+ "serde_norway",
 ]
 
 [[package]]
@@ -1057,6 +1058,7 @@ dependencies = [
 name = "klappe-services"
 version = "0.0.1"
 dependencies = [
+ "jiff",
  "klappe-export",
  "klappe-material",
  "klappe-model",
@@ -1065,6 +1067,7 @@ dependencies = [
  "klappe-store",
  "serde",
  "serde_json",
+ "serde_norway",
  "thiserror 2.0.21",
 ]
 
