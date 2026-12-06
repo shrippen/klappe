@@ -23,8 +23,10 @@
 //!                     [--script-paper a4|letter] [--contd-after-action on|off]
 //!                     [--scene-numbering automatic|locked] [--first-scene <n>]
 //!                     [--shot-numbering scene|camera|group] [--language de|en]
+//! klappe-cli material --project <folder> [--language de|en]      (YAML on stdout, read-only)
 //! ```
 
+mod material;
 mod open;
 mod script;
 mod settings;
@@ -198,6 +200,9 @@ enum Command {
         #[arg(long, value_enum)]
         language: Option<LanguageArg>,
     },
+    /// The project's material as YAML on stdout, read-only: sources, recordings with their
+    /// files and where they belong, the characters (D-68; read by Klecks).
+    Material(material::MaterialArgs),
     #[command(flatten)]
     Versions(versions::VersionCommand),
     /// The project's settings of the project form (DN-05, DB-31, DB-33, LH-76), one per line;
@@ -283,6 +288,7 @@ fn main() -> ExitCode {
         } => sides_pdf(&project, &figure, &out, language_of(language)),
         Command::Versions(command) => command.run(),
         Command::Settings(args) => args.run(),
+        Command::Material(args) => args.run(),
     }
 }
 

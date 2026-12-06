@@ -9,6 +9,7 @@
 //!
 //! There is no undo for material in this stage: a change is written when it is made.
 
+mod listing;
 mod problem;
 mod resolve;
 mod rows;
@@ -29,6 +30,7 @@ pub use rows::{FileRow, RecordingRow, SourceRow, SuggestionRow};
 pub use text::{missing_tool_text, reason_text, role_name, task_name};
 
 use crate::error::ServiceError;
+use listing::{Loaded, Names};
 use resolve::Slates;
 
 /// The material of one project folder on this machine.
@@ -37,6 +39,7 @@ pub struct Materials {
     dir: PathBuf,
     sources_file: PathBuf,
     slates: Slates,
+    names: Names,
 }
 
 impl Materials {
@@ -47,6 +50,7 @@ impl Materials {
             dir: dir.to_path_buf(),
             sources_file: sources_file.to_path_buf(),
             slates: Slates::of(project),
+            names: Names::of(project),
         }
     }
 
@@ -91,6 +95,21 @@ impl Materials {
         rows.sort_by(|a, b| a.name.cmp(&b.name));
 
         Ok(rows)
+    }
+
+    /// Every source with its recordings and the project's characters as YAML, for other
+    /// programs (`klappe-cli material`). Read-only.
+    pub fn listing_yaml(&self) -> Result<String, ServiceError> {
+        let paths = self.paths()?;
+        let mut sources = Vec::new();
+        for (_, bytes) in klappe_store::read_catalogs(&self.dir)? {
+            let catalog = parse(&bytes)?;
+            let folder = paths.get(&catalog.source.id).cloned();
+            sources.push(Loaded { catalog, folder });
+        }
+        sources.sort_by(|a, b| a.catalog.source.name.cmp(&b.catalog.source.name));
+
+        listing::yaml(sources, &roles(), &self.names, jiff::Timestamp::now())
     }
 
     /// Reads the source's folder again and brings the catalogue up to date. Returns the
