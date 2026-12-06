@@ -32,6 +32,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 | `zip/` | Writes a ZIP archive of stored entries and the CRC-32 that it and PNG need; depends on nothing. |
 | `datenblatt/` | The data sheet from the set, kept by Klappe Companion (`unterwegs/` in `FORMAT.md`, E-19): shooting days, takes by slate, splats, the project's field template, lenses and filters, their rules, the merge of all devices' files by a mark per value, and the export formats as bytes. No files, no window, no clock; depends only on `zip/` in the workspace. Klappe Companion uses it as a Git dependency. |
 | `material/` | The files of a shoot (D-68): sources, files as scanned, recordings (one take in several files: original, proxy, sidecar, chapters, an image series), roles and tasks, where a recording belongs, and the suggestions for role, slate and witness with their reasons; the catalogue of a source as YAML text. No files, no window, no clock, no processes; depends on nothing in the workspace. |
+| `abzug/` | Its own program `klappe-abzug`: copies a memory card to two or more folders in one read, with an XXH3-128 checksum per file, checks every copy, sorts by a folder template only, writes a manifest into each target and, given a project, its run into `unterwegs/abzug/<gerät>.yaml`. Works without a project; depends on nothing in the workspace. |
 | `demo/` (crate) | Tool, never shipped: writes the example projects into the root folder `demo/`. |
 | `demo/` (root) | The demo world and the generated example projects; only those two projects ship, embedded by `services/`. |
 
@@ -61,6 +62,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
                                         material/   for services/
                                         Klappe Companion also reads projects through store/
                                         raster/     used by stellprobe/
+ abzug/  a program of its own beside the surfaces; uses no block
 ```
 
 - A block depends only on the layer directly below it; the dependencies are the ones in
@@ -98,7 +100,11 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 - `app/src/bridge.rs` holds only the declarations of the one QML object (properties, calls,
   signals); cxx-qt needs them in one module, so the file grows with the window and has no
   length limit (`structure.baseline` excludes it). Logic goes into `bridge/<area>.rs`.
-- Only `store/` touches a project's files. `export/` returns bytes; `services/` has
+- `abzug/` is a program of its own, like Klappe Companion: no block depends on it and it
+  depends on none. In a project it writes only its device's file in `unterwegs/abzug/`.
+  Its command line speaks English in code, as it reaches no catalogue; a window for it takes
+  its texts from `services/i18n` like every surface.
+- Only `store/` touches a project's files (except `abzug/`, above). `export/` returns bytes; `services/` has
   `store/` write them. One exception: the MP4 is written by ffmpeg, an external program;
   `export/` (`video.rs`) only drives it.
 - Surfaces draw the display list. Geometry, hit tests and calculations belong in

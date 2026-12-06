@@ -1,0 +1,19 @@
+//! Abzug: offloads a memory card to two or more targets with checksums.
+//!
+//! ```text
+//! scan card -> template -> copy (one read, N writes, hash) -> verify -> manifests
+//!                                                                    -> project report
+//! ```
+
+mod copy;
+mod device;
+mod error;
+mod report;
+mod run;
+mod template;
+mod verify;
+
+pub use error::AbzugError;
+pub use report::FileState;
+pub use run::{run, Config, Progress, SingleTarget, Summary};
+pub use template::{Template, DEFAULT as DEFAULT_TEMPLATE};
