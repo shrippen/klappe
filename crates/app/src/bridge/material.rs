@@ -212,6 +212,17 @@ impl qobject::Controller {
         self.material_edit(|m| m.forget_file(&source.to_string(), &path.to_string()))
     }
 
+    /// `true` (and the status line says why) while a source is read: the thread writes into the
+    /// open project's folder, so that folder stays and stays open until it is done.
+    pub(super) fn reading_refuses(mut self: Pin<&mut Self>) -> bool {
+        if self.material_busy().is_empty() {
+            return false;
+        }
+        let language = self.rust().language;
+        self.as_mut().say(language.text("material.busyProject"));
+        true
+    }
+
     /// Reads the source's folder again on a thread of its own; the notice says which program is
     /// missing. `true` if it started.
     pub(super) fn material_rescan(mut self: Pin<&mut Self>, source: &QString) -> bool {

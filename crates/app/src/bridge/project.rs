@@ -32,6 +32,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn rename_recent(mut self: Pin<&mut Self>, path: &QString, title: &QString) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let renamed =
             klappe_services::rename_project(Path::new(&path.to_string()), &title.to_string());
         let (dir, error) = match renamed {
@@ -68,6 +71,9 @@ impl qobject::Controller {
         mut self: Pin<&mut Self>,
         change: impl FnOnce(&mut Session) -> Result<Saved, ServiceError>,
     ) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         // The save takes over what changed outside only; this tells it (`outsideTaken`).
         self.as_mut().check_outside();
         let Some(s) = self.as_mut().session() else {
@@ -101,6 +107,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn archive_recent(mut self: Pin<&mut Self>, path: &QString) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let archived = klappe_services::archive_project(Path::new(&path.to_string()));
         if !self.as_mut().finish_folder(archived.map(|_| ())) {
             return false;
@@ -111,6 +120,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn trash_recent(mut self: Pin<&mut Self>, path: &QString) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let trashed = klappe_services::trash_project(Path::new(&path.to_string()));
         if !self.as_mut().finish_folder(trashed) {
             return false;
@@ -148,6 +160,9 @@ impl qobject::Controller {
     }
 
     pub(super) fn close_project(mut self: Pin<&mut Self>) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let language = self.rust().language;
         let Some(old) = self.as_mut().session() else {
             return true;
@@ -307,6 +322,9 @@ impl qobject::Controller {
     /// Makes `next` the open project: the one on screen goes to its backup first, so a
     /// switch loses nothing. A refusal leaves the open project as it is.
     fn switch_to(mut self: Pin<&mut Self>, next: Result<Session, ServiceError>) -> bool {
+        if self.as_mut().reading_refuses() {
+            return false;
+        }
         let language = self.rust().language;
         let mut session = match next {
             Ok(session) => session,

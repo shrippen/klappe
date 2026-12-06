@@ -1699,6 +1699,7 @@
  "error.noRole": "Role not found: {detail}",
  "error.notMissing": "The file is not missing: {detail}",
  "error.slateNotFound": "The project has no scene {scene} with a shot {shot}; the suggestion stays.",
+ "material.busyProject": "Only once reading the source is done: it writes into the project's folder.",
  "material.notHere": "Not on this machine",
  "material.role.main": "Main shot",
  "material.role.witness": "Witness",

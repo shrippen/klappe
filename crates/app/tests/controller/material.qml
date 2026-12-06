@@ -64,6 +64,10 @@ Item {
             if (ctl.materialRole(root.source, "none", "main") || ctl.materialRescan(root.source)) {
                 return root.fail("a change while reading must be refused")
             }
+            // The thread writes into the project's folder: it stays where it is and open.
+            if (ctl.renameFolder("Umbenannt") || ctl.closeProject()) {
+                return root.fail("renaming or closing while reading must be refused")
+            }
             root.reading = true
         }
     }
