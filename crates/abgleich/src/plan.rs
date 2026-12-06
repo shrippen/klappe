@@ -5,10 +5,10 @@ use unicode_normalization::UnicodeNormalization;
 use crate::name::is_conflict_copy;
 use crate::state::{norm_ziel, Seen, State};
 
-/// Folders never synced, at any depth: Git's and the project folder's short-lived one.
 /// Fewer deletes than this never trip the "most gone" guard.
 const MASS_DELETE_MIN: usize = 2;
 
+/// Folders never synced, at any depth: Git's and the project folder's short-lived one.
 const FIXED_SKIP: [&str; 2] = [".git", ".abgleich"];
 
 /// A file on this machine; `hash` is whatever the caller computes, only compared.

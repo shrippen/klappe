@@ -52,8 +52,8 @@ struct Body {
 
 impl State {
     /// No file remembered yet for the server folder `ziel`, stored in one form: no trailing
-    /// `/`, scheme and host in lower case, percent escapes decoded and re-encoded in capitals
-    /// (`HTTPS://Cloud/dav/%66ilm/` is `https://cloud/dav/film`).
+    /// `/`, scheme and host in lower case, percent escapes decoded and re-encoded in capitals,
+    /// except `%2F` (`HTTPS://Cloud/dav/%66ilm/` is `https://cloud/dav/film`).
     pub fn new(ziel: &str) -> State {
         State {
             ziel: norm_ziel(ziel),
@@ -161,10 +161,11 @@ pub(crate) fn norm_ziel(ziel: &str) -> String {
     format!("{head}{authority}{}", recode(path))
 }
 
-/// Decodes `%XX` and encodes again: everything but `plain_byte` as `%` and two capitals.
+/// Decodes `%XX` and encodes again: everything but `plain_byte` as `%` and two capitals. An
+/// escaped `/` (`%2F`) stays escaped, so `a%2Fb` and `a/b` remain two folders.
 fn recode(path: &str) -> String {
     let bytes = path.as_bytes();
-    let mut raw = Vec::with_capacity(bytes.len());
+    let mut out = String::new();
     let mut i = 0;
     while i < bytes.len() {
         let hex = bytes
@@ -173,25 +174,18 @@ fn recode(path: &str) -> String {
         let decoded = hex
             .filter(|_| bytes[i] == b'%')
             .and_then(|h| u8::from_str_radix(h, 16).ok());
-        match decoded {
-            Some(b) => {
-                raw.push(b);
-                i += 3;
-            }
-            None => {
-                raw.push(bytes[i]);
-                i += 1;
-            }
-        }
-    }
+        let (b, escaped) = match decoded {
+            Some(b) => (b, true),
+            None => (bytes[i], false),
+        };
+        i += if escaped { 3 } else { 1 };
 
-    let mut out = String::new();
-    for b in raw {
-        if plain_byte(b) {
+        if plain_byte(b) && !(escaped && b == b'/') {
             out.push(b as char);
             continue;
         }
         out.push_str(&format!("%{b:02X}"));
     }
+
     out
 }

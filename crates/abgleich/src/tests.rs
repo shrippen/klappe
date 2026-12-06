@@ -772,3 +772,18 @@ fn state_stores_the_normal_form() {
     assert_eq!(state.ziel(), "https://cloud/dav/Film%20x");
     assert_eq!(State::parse(&state.write().unwrap()).unwrap(), state);
 }
+
+#[test]
+fn encoded_slash_stays_different_from_a_slash() {
+    let state = State::new("https://cloud/dav/a%2fb");
+
+    assert_eq!(state.ziel(), "https://cloud/dav/a%2Fb");
+    assert_ne!(state.ziel(), State::new("https://cloud/dav/a/b").ziel());
+}
+
+#[test]
+fn parse_normalises_the_stored_ziel() {
+    let state = State::parse("schema: 1\nziel: HTTPS://Cloud/dav/film/\nfiles: {}\n").unwrap();
+
+    assert_eq!(state.ziel(), "https://cloud/dav/film");
+}
