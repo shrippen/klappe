@@ -231,6 +231,7 @@ fn schema_6_settings_read_with_metres() {
     let settings: Settings = serde_json::from_str(json).unwrap();
 
     assert_eq!(settings.focus_unit, Unit::M);
+    assert_eq!(settings.first_day, "DT01");
 }
 
 #[test]
