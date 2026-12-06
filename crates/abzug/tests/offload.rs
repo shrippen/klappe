@@ -482,9 +482,9 @@ fn targets_that_differ_only_in_case_are_refused() {
 fn card_files_that_differ_only_in_case_are_refused() {
     let sb = Sandbox::new("case-files");
     fs::write(sb.card().join("A001/CLIP1.MOV"), b"upper case twin").expect("write twin");
-    // A card folder that ignores case itself (NTFS, APFS) cannot hold both files.
-    let names = fs::read_dir(sb.card().join("A001")).expect("list").count();
-    if names < 3 {
+    // A card folder that ignores case itself (NTFS, APFS) kept one file: the twin overwrote it.
+    let first = fs::read(sb.card().join("A001/clip1.mov")).expect("read clip1");
+    if first != CARD_FILES[0].1 {
         return;
     }
     let a = sb.target("A");
@@ -513,4 +513,20 @@ fn targets_with_a_final_sigma_are_compared_letter_by_letter() {
     let b = sb.target("t/οδοσ");
     let out = sb.abzug(&[&a, &b]);
     assert!(!out.status.success(), "{}", stdout(&out));
+}
+
+/// A link inside a target, named as a folder the template makes, can lead onto the card:
+/// `v1/CARD01 -> <card>/A001` with `{karte}/{pfad}` would write `A001/A001/…` on the card.
+#[cfg(unix)]
+#[test]
+fn a_link_inside_a_target_onto_the_card_is_refused() {
+    let sb = Sandbox::new("inner-link");
+    let a = sb.target("v1");
+    let b = sb.target("v2");
+    fs::create_dir_all(&a).expect("mkdir");
+    std::os::unix::fs::symlink(sb.card().join("A001"), a.join("CARD01")).expect("symlink");
+    let out = sb.abzug_with(&["--vorlage", "{karte}/{pfad}"], &[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.card().join("A001/A001").exists());
+    assert!(!b.exists());
 }

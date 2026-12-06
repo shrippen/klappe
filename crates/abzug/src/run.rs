@@ -355,6 +355,24 @@ fn project_run(
     }
 }
 
+/// Refuses a run whose folders in a target lead onto the card: a link already in a target,
+/// named as a folder the template makes (`v1/A001 -> <card>/A001`), would be followed.
+fn refuse_folders_on_card(cfg: &Config, rels: &[PathBuf]) -> Result<(), AbzugError> {
+    let card = folded(&resolved(&cfg.source)?);
+    let folders: std::collections::BTreeSet<&Path> =
+        rels.iter().filter_map(|rel| rel.parent()).collect();
+
+    for target in &cfg.targets {
+        for folder in &folders {
+            let place = target.join(folder);
+            if folded(&resolved(&place)?).starts_with(&card) {
+                return Err(AbzugError::BadTarget(place));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Refuses a template that puts two card files on one path (`{karte}/{datei}` with
 /// DCIM/100CANON/IMG_0001.JPG and DCIM/101CANON/IMG_0001.JPG).
 fn refuse_shared_paths(rels: &[PathBuf]) -> Result<(), AbzugError> {
@@ -383,6 +401,7 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
         .map(|f| cfg.template.render(&facts(f, &card)))
         .collect::<Result<Vec<_>, _>>()?;
     refuse_shared_paths(&rels)?;
+    refuse_folders_on_card(cfg, &rels)?;
     let outcomes = copy_and_verify(cfg, &files, &rels, progress);
 
     let finished = Zoned::now();
