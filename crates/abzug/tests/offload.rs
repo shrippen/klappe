@@ -464,3 +464,27 @@ fn a_target_through_a_missing_folder_and_a_link_is_refused() {
     assert!(!out.status.success(), "{}", stdout(&out));
     assert!(!sb.card().join("kopie").exists());
 }
+
+/// On exFAT, NTFS or APFS `Dreh` and `dreh` are one folder: two targets that differ only in
+/// case would write into each other.
+#[test]
+fn targets_that_differ_only_in_case_are_refused() {
+    let sb = Sandbox::new("case-targets");
+    let a = sb.target("t/Dreh");
+    let b = sb.target("t/dreh");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!a.exists() && !b.exists());
+}
+
+/// Two card files whose paths differ only in case land on one file on such a target.
+#[test]
+fn card_files_that_differ_only_in_case_are_refused() {
+    let sb = Sandbox::new("case-files");
+    fs::write(sb.card().join("A001/CLIP1.MOV"), b"upper case twin").expect("write twin");
+    let a = sb.target("A");
+    let b = sb.target("B");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!a.exists() && !b.exists());
+}

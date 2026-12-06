@@ -131,6 +131,8 @@ fn check(cfg: &Config) -> Result<(), AbzugError> {
         if place.starts_with(&card) || card.starts_with(&place) {
             return Err(AbzugError::BadTarget(target.clone()));
         }
+        // Compared without case: on exFAT, NTFS or APFS `Dreh` and `dreh` are one folder.
+        let place = folded(&place);
         if seen
             .iter()
             .any(|s| s.starts_with(&place) || place.starts_with(s))
@@ -178,6 +180,11 @@ fn resolved(path: &Path) -> Result<PathBuf, AbzugError> {
         rest.push(name.to_os_string());
         head = parent;
     }
+}
+
+/// `path` in lower case, for comparing on file systems that ignore case.
+fn folded(path: &Path) -> PathBuf {
+    PathBuf::from(path.to_string_lossy().to_lowercase())
 }
 
 /// A target or project given with `..`: refused. Through a folder made only while copying,
@@ -348,9 +355,10 @@ fn project_run(
 fn refuse_shared_paths(rels: &[PathBuf]) -> Result<(), AbzugError> {
     let mut seen = std::collections::HashSet::new();
     for rel in rels {
-        if !seen.insert(rel) {
+        // `A.MOV` and `a.mov` are one file on a target that ignores case.
+        if !seen.insert(folded(rel)) {
             return Err(AbzugError::Template(format!(
-                "two card files go to {}; add {{pfad}}",
+                "two card files go to {} (upper and lower case count as one); add {{pfad}}",
                 rel.display()
             )));
         }
