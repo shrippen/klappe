@@ -1230,12 +1230,16 @@ name = "klappe-services"
 version = "0.0.1"
 dependencies = [
  "jiff",
+ "klappe-abgleich",
  "klappe-export",
  "klappe-material",
  "klappe-model",
+ "klappe-remote",
  "klappe-script",
  "klappe-stellprobe",
  "klappe-store",
+ "rcgen",
+ "rustls",
  "serde",
  "serde_json",
  "serde_norway",

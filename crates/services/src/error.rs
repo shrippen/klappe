@@ -173,6 +173,9 @@ pub enum ServiceError {
     /// The material management refused (D-68).
     #[error(transparent)]
     Material(crate::material::MaterialProblem),
+    /// The WebDAV sync refused (D-73).
+    #[error(transparent)]
+    Sync(crate::abgleich::SyncProblem),
     /// The example's old copy was set aside, then the fresh one could not be written.
     #[error("{source}; the old copy is at {}", .aside.display())]
     ExampleAside {

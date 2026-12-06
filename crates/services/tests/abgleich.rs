@@ -1,0 +1,479 @@
+//! The WebDAV sync of a project, against a server of its own (tests/dav_server).
+#![allow(clippy::unwrap_used)]
+
+mod dav_server;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Once;
+
+use dav_server::{Dav, APP_PASSWORD, LOGIN_TOKEN};
+use klappe_services::{
+    read_konto, write_konto, Abgleich, ConflictKind, HeldReason, Keep, Konflikt, Konto, Language,
+    NextcloudLogin, ServiceError, SyncSide,
+};
+
+const PASSWORD: &str = "geheim";
+const FOLDER: &str = "Film";
+
+fn tmp(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("sync-{name}"))
+}
+
+/// The config folder of the whole test binary: each project has its own state file in it.
+fn config() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| std::env::set_var("XDG_CONFIG_HOME", tmp("config")));
+}
+
+struct Fix {
+    dav: Dav,
+    dir: PathBuf,
+    ab: Abgleich,
+}
+
+fn fix(name: &str) -> Fix {
+    config();
+    let dir = tmp(name);
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let dav = Dav::start();
+    let konto = Konto {
+        url: dav.url.clone(),
+        user: "anna".into(),
+    };
+    let ab = Abgleich::with_roots(&dir, &konto, PASSWORD, &dav.ca).unwrap();
+    ab.set_link(FOLDER).unwrap();
+
+    Fix { dav, dir, ab }
+}
+
+fn write(dir: &Path, path: &str, text: &str) {
+    let file = dir.join(path);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, text).unwrap();
+}
+
+fn read(dir: &Path, path: &str) -> String {
+    fs::read_to_string(dir.join(path)).unwrap()
+}
+
+fn remote(path: &str) -> String {
+    format!("{FOLDER}/{path}")
+}
+
+/// Three files up and a clean second run.
+fn synced(name: &str) -> Fix {
+    let f = fix(name);
+    write(&f.dir, "a.txt", "eins");
+    write(&f.dir, "szenen/b.txt", "zwei");
+    write(&f.dir, "szenen/c.txt", "drei");
+    let first = f.ab.run().unwrap();
+    assert_eq!(first.up, 3);
+
+    f
+}
+
+/// The conflict copies of `a.txt` here.
+fn copies(dir: &Path) -> Vec<String> {
+    let mut found: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.contains(".konflikt-"))
+        .collect();
+    found.sort();
+
+    found
+}
+
+fn conflict(f: &Fix) {
+    f.dav.put(&remote("a.txt"), b"fern");
+    write(&f.dir, "a.txt", "lokal");
+    let run = f.ab.run().unwrap();
+    assert_eq!(
+        run.conflicts,
+        vec![Konflikt {
+            path: "a.txt".into(),
+            kind: ConflictKind::BothChanged
+        }]
+    );
+}
+
+#[test]
+fn the_first_run_sends_everything_and_the_second_nothing() {
+    let f = fix("first");
+    write(&f.dir, "a.txt", "eins");
+    write(&f.dir, "szenen/b.txt", "zwei");
+    write(&f.dir, "szenen/c.txt", "drei");
+
+    let first = f.ab.run().unwrap();
+
+    assert_eq!((first.up, first.down, first.deleted), (3, 0, 0));
+    assert!(first.conflicts.is_empty() && first.skipped.is_empty());
+    assert_eq!(
+        f.dav.paths(),
+        vec![
+            remote("a.txt"),
+            remote("szenen/b.txt"),
+            remote("szenen/c.txt")
+        ]
+    );
+    assert!(f
+        .dav
+        .puts()
+        .iter()
+        .all(|p| p.if_none_match.as_deref() == Some("*")));
+
+    let before = f.dav.requests().len();
+    let second = f.ab.run().unwrap();
+
+    assert_eq!((second.up, second.down, second.deleted), (0, 0, 0));
+    assert!(second.conflicts.is_empty() && second.skipped.is_empty());
+    assert!(f.dav.requests()[before..]
+        .iter()
+        .all(|r| r.method == "PROPFIND"));
+    assert_eq!(f.ab.link().unwrap().as_deref(), Some(FOLDER));
+}
+
+#[test]
+fn a_change_on_the_server_comes_down_and_one_here_goes_up_with_if_match() {
+    let f = synced("changes");
+
+    f.dav.put(&remote("a.txt"), b"neu");
+    let down = f.ab.run().unwrap();
+    assert_eq!((down.up, down.down), (0, 1));
+    assert_eq!(read(&f.dir, "a.txt"), "neu");
+
+    write(&f.dir, "a.txt", "lokal");
+    let up = f.ab.run().unwrap();
+    assert_eq!((up.up, up.down), (1, 0));
+    assert_eq!(f.dav.get(&remote("a.txt")), Some(b"lokal".to_vec()));
+    let put = f.dav.puts().pop().unwrap();
+    assert!(put.if_match.is_some() && put.if_none_match.is_none());
+    assert_eq!(f.ab.run().unwrap().up, 0);
+}
+
+#[test]
+fn a_file_changed_on_both_sides_is_a_conflict_and_nothing_is_overwritten() {
+    let f = synced("conflict");
+
+    conflict(&f);
+
+    assert_eq!(read(&f.dir, "a.txt"), "lokal");
+    assert_eq!(f.dav.get(&remote("a.txt")), Some(b"fern".to_vec()));
+    assert!(copies(&f.dir).is_empty());
+}
+
+#[test]
+fn the_same_content_on_both_sides_is_no_conflict() {
+    let f = synced("same");
+
+    f.dav.put(&remote("a.txt"), b"gleich");
+    write(&f.dir, "a.txt", "gleich");
+    let run = f.ab.run().unwrap();
+
+    assert!(run.conflicts.is_empty() && run.skipped.is_empty());
+    assert_eq!((run.up, run.down), (0, 0));
+    let again = f.ab.run().unwrap();
+    assert!(again.conflicts.is_empty());
+}
+
+#[test]
+fn keeping_mine_sends_my_file_and_keeps_the_servers_as_a_copy() {
+    let f = synced("mine");
+    conflict(&f);
+
+    f.ab.resolve("a.txt", Keep::Mine).unwrap();
+
+    assert_eq!(f.dav.get(&remote("a.txt")), Some(b"lokal".to_vec()));
+    assert_eq!(read(&f.dir, "a.txt"), "lokal");
+    let found = copies(&f.dir);
+    assert_eq!(found.len(), 1);
+    assert!(found[0].starts_with("a.konflikt-") && found[0].ends_with(".txt"));
+    assert_eq!(read(&f.dir, &found[0]), "fern");
+
+    let run = f.ab.run().unwrap();
+    assert!(run.conflicts.is_empty() && run.skipped.is_empty());
+    assert_eq!((run.up, run.down), (0, 0));
+    assert!(f.dav.paths().iter().all(|p| !p.contains(".konflikt-")));
+}
+
+#[test]
+fn keeping_theirs_takes_the_servers_file_and_keeps_mine_as_a_copy() {
+    let f = synced("theirs");
+    conflict(&f);
+
+    f.ab.resolve("a.txt", Keep::Theirs).unwrap();
+
+    assert_eq!(read(&f.dir, "a.txt"), "fern");
+    assert_eq!(f.dav.get(&remote("a.txt")), Some(b"fern".to_vec()));
+    let found = copies(&f.dir);
+    assert_eq!(found.len(), 1);
+    assert_eq!(read(&f.dir, &found[0]), "lokal");
+
+    let run = f.ab.run().unwrap();
+    assert!(run.conflicts.is_empty() && run.skipped.is_empty());
+    assert_eq!((run.up, run.down), (0, 0));
+}
+
+#[test]
+fn resolving_a_path_that_is_no_conflict_fails() {
+    let f = synced("noconflict");
+
+    let result = f.ab.resolve("a.txt", Keep::Mine);
+
+    assert!(matches!(result, Err(ServiceError::Sync(_))));
+}
+
+#[test]
+fn deleted_on_one_side_and_changed_on_the_other_is_settled_by_the_choice() {
+    let f = synced("deleted");
+    fs::remove_file(f.dir.join("a.txt")).unwrap();
+    f.dav.put(&remote("a.txt"), b"fern");
+    let run = f.ab.run().unwrap();
+    assert_eq!(run.conflicts[0].kind, ConflictKind::DeletedHereChangedThere);
+
+    f.ab.resolve("a.txt", Keep::Theirs).unwrap();
+    assert_eq!(read(&f.dir, "a.txt"), "fern");
+
+    write(&f.dir, "szenen/b.txt", "lokal");
+    f.dav.remove(&remote("szenen/b.txt"));
+    let run = f.ab.run().unwrap();
+    assert_eq!(run.conflicts[0].kind, ConflictKind::ChangedHereDeletedThere);
+
+    f.ab.resolve("szenen/b.txt", Keep::Mine).unwrap();
+    assert_eq!(f.dav.get(&remote("szenen/b.txt")), Some(b"lokal".to_vec()));
+    assert!(f.ab.run().unwrap().conflicts.is_empty());
+}
+
+#[test]
+fn an_empty_server_holds_the_plan_and_confirm_deletes_here() {
+    let f = synced("held");
+    for path in ["a.txt", "szenen/b.txt", "szenen/c.txt"] {
+        f.dav.remove(&remote(path));
+    }
+
+    let run = f.ab.run().unwrap();
+
+    let held = run.held.as_ref().unwrap();
+    assert_eq!(held.reason, HeldReason::SideEmpty(SyncSide::There));
+    assert_eq!(held.steps.len(), 3);
+    assert_eq!((run.up, run.down, run.deleted), (0, 0, 0));
+    assert_eq!(read(&f.dir, "a.txt"), "eins");
+    assert_eq!(f.ab.run().unwrap().held.unwrap().steps.len(), 3);
+
+    let done = f.ab.confirm(&run).unwrap();
+
+    assert_eq!(done.deleted, 3);
+    assert!(done.skipped.is_empty());
+    assert!(!f.dir.join("a.txt").exists());
+    assert!(!f.dir.join("szenen/b.txt").exists());
+}
+
+#[test]
+fn confirm_leaves_a_file_that_changed_since_the_hold() {
+    let f = synced("held-changed");
+    for path in ["a.txt", "szenen/b.txt", "szenen/c.txt"] {
+        f.dav.remove(&remote(path));
+    }
+    let run = f.ab.run().unwrap();
+    write(&f.dir, "a.txt", "inzwischen geaendert");
+
+    let done = f.ab.confirm(&run).unwrap();
+
+    assert_eq!(done.deleted, 2);
+    assert_eq!(done.skipped, vec!["a.txt".to_string()]);
+    assert_eq!(read(&f.dir, "a.txt"), "inzwischen geaendert");
+}
+
+#[test]
+fn a_file_changed_during_the_run_is_skipped_and_kept_for_the_next() {
+    let f = synced("race");
+    write(&f.dir, "a.txt", "lokal");
+    f.dav.fail_next_put(&remote("a.txt"));
+
+    let run = f.ab.run().unwrap();
+
+    assert_eq!(run.up, 0);
+    assert_eq!(run.skipped, vec!["a.txt".to_string()]);
+    assert_eq!(f.dav.get(&remote("a.txt")), Some(b"eins".to_vec()));
+    let next = f.ab.run().unwrap();
+    assert_eq!(next.up, 1);
+    assert!(next.skipped.is_empty());
+}
+
+#[test]
+fn an_upload_without_an_etag_in_the_answer_is_recorded_from_a_listing() {
+    let f = fix("no-etag");
+    f.dav.no_put_etag();
+    write(&f.dir, "a.txt", "eins");
+
+    let run = f.ab.run().unwrap();
+
+    assert_eq!(run.up, 1);
+    assert!(run.skipped.is_empty());
+    let before = f.dav.puts().len();
+    let again = f.ab.run().unwrap();
+    assert_eq!((again.up, again.down), (0, 0));
+    assert_eq!(f.dav.puts().len(), before);
+}
+
+#[test]
+fn a_name_that_leaves_the_project_is_not_written() {
+    for raw in ["..", "..%5Cx", "a%5Cb.txt", "C%3Ax.txt"] {
+        let f = fix("evil");
+        f.dav.put(&remote("gut.txt"), b"gut");
+        f.dav.inject(FOLDER, raw);
+
+        let run = f.ab.run();
+
+        assert!(run.is_err(), "{raw}");
+        let outside = f.dir.parent().unwrap();
+        assert!(!outside.join("x").exists() && !outside.join("a\\b.txt").exists());
+        assert!(!f.dir.join("a\\b.txt").exists());
+    }
+}
+
+#[test]
+fn hidden_names_on_the_server_are_neither_listed_nor_fetched() {
+    let f = fix("hidden-server");
+    f.dav.put(&remote(".versteckt"), b"x");
+    f.dav.put(&remote(".git/HEAD"), b"x");
+    f.dav.put(&remote("gut.txt"), b"gut");
+
+    let run = f.ab.run().unwrap();
+
+    assert_eq!(run.down, 1);
+    assert!(!f.dir.join(".versteckt").exists() && !f.dir.join(".git").exists());
+}
+
+#[test]
+fn hidden_folders_are_never_sent() {
+    let f = fix("hidden");
+    write(&f.dir, "a.txt", "eins");
+    write(&f.dir, ".sicherung/x.txt", "x");
+    write(&f.dir, ".git/HEAD", "x");
+    write(&f.dir, ".abgleich/y", "x");
+    write(&f.dir, ".sperre", "x");
+
+    let run = f.ab.run().unwrap();
+
+    assert_eq!(run.up, 1);
+    assert_eq!(f.dav.paths(), vec![remote("a.txt")]);
+}
+
+#[test]
+fn an_unlinked_project_does_not_run_and_a_link_can_be_dropped() {
+    let f = fix("unlink");
+    assert_eq!(f.ab.link().unwrap().as_deref(), Some(FOLDER));
+
+    f.ab.unlink().unwrap();
+
+    assert_eq!(f.ab.link().unwrap(), None);
+    assert!(matches!(f.ab.run(), Err(ServiceError::Sync(_))));
+}
+
+#[test]
+fn folders_are_listed_made_and_checked() {
+    let f = fix("folders");
+    f.dav.put("Alpha/x.txt", b"x");
+
+    f.ab.make_folder("Beta/Tief").unwrap();
+
+    f.ab.check().unwrap();
+    assert_eq!(f.ab.folders("").unwrap(), vec!["Alpha", "Beta"]);
+    assert_eq!(f.ab.folders("Beta").unwrap(), vec!["Tief"]);
+    assert!(f.ab.folders("Gibtsnicht").unwrap().is_empty());
+}
+
+#[test]
+fn a_linked_folder_with_a_blank_in_its_name_comes_back_as_set() {
+    let f = fix("blank");
+    f.dav.put("Mein Film/x.txt", b"x");
+
+    f.ab.set_link("/Mein Film/").unwrap();
+
+    assert_eq!(f.ab.link().unwrap().as_deref(), Some("Mein Film"));
+    assert_eq!(f.ab.run().unwrap().down, 1);
+}
+
+#[test]
+fn a_missing_server_folder_is_made_by_the_first_run() {
+    let f = fix("made");
+    f.ab.set_link("Neu/Film").unwrap();
+    write(&f.dir, "a.txt", "eins");
+
+    let run = f.ab.run().unwrap();
+
+    assert_eq!(run.up, 1);
+    assert_eq!(f.dav.paths(), vec!["Neu/Film/a.txt".to_string()]);
+}
+
+#[test]
+fn a_refused_login_has_its_own_text() {
+    let f = fix("login");
+    f.dav.refuse_login();
+
+    let error = f.ab.check().unwrap_err();
+
+    let german = klappe_services::error_text(Language::German, &error);
+    let english = klappe_services::error_text(Language::English, &error);
+    assert!(german.starts_with("Anmeldung abgelehnt"), "{german}");
+    assert!(english.starts_with("Login refused"), "{english}");
+    assert!(matches!(f.ab.run(), Err(ServiceError::Sync(_))));
+}
+
+#[test]
+fn an_error_text_holds_no_password() {
+    let f = fix("network");
+    let konto = Konto {
+        url: "https://localhost:1/dav/".into(),
+        user: "anna".into(),
+    };
+    let nowhere = Abgleich::with_roots(&f.dir, &konto, PASSWORD, &f.dav.ca).unwrap();
+
+    let error = nowhere.check().unwrap_err();
+
+    let text = klappe_services::error_text(Language::German, &error);
+    assert!(!text.contains(PASSWORD) && !format!("{error:?}").contains(PASSWORD));
+}
+
+#[test]
+fn no_debug_output_shows_the_password_or_the_login_token() {
+    let f = fix("debug");
+    let shown = format!("{:?}", f.ab);
+    assert!(!shown.contains(PASSWORD), "{shown}");
+
+    let login = NextcloudLogin::with_roots(&f.dav.base, &f.dav.ca).unwrap();
+    assert_eq!(login.browser_url(), format!("{}/login/flow", f.dav.base));
+    assert!(login.poll().unwrap().is_none());
+    f.dav.grant();
+    let (konto, password) = login.poll().unwrap().unwrap();
+
+    assert_eq!(password, APP_PASSWORD);
+    assert_eq!(konto.user, "anna");
+    assert_eq!(
+        konto.url,
+        format!("{}/remote.php/dav/files/anna/", f.dav.base)
+    );
+    let shown = format!("{login:?}");
+    assert!(
+        !shown.contains(LOGIN_TOKEN) && !shown.contains(APP_PASSWORD),
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_account_is_kept_without_a_password() {
+    config();
+    let konto = Konto {
+        url: "https://cloud.example/remote.php/dav/files/anna/".into(),
+        user: "anna".into(),
+    };
+
+    write_konto(&konto).unwrap();
+
+    assert_eq!(read_konto().unwrap(), Some(konto));
+    let file = fs::read_to_string(tmp("config").join("klappe/konto.yaml")).unwrap();
+    assert!(file.contains("anna") && !file.to_lowercase().contains("password"));
+}
