@@ -39,13 +39,14 @@ const MULTI_STATUS: u16 = 207;
 const UNAUTHORIZED: u16 = 401;
 const NOT_FOUND: u16 = 404;
 const METHOD_NOT_ALLOWED: u16 = 405;
+const PRECONDITION_FAILED: u16 = 412;
 
 const PROPFIND: &str = "PROPFIND";
 const MKCOL: &str = "MKCOL";
 
-/// The properties a folder listing asks for: only whether an entry is a folder.
+/// The properties a folder listing asks for: folder or file, and what tells a changed file.
 const PROPFIND_BODY: &str = r#"<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"#;
+<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>"#;
 
 /// What a path segment keeps literally; everything else is percent-encoded.
 const SEGMENT: &AsciiSet = &CONTROLS
@@ -70,6 +71,8 @@ const SEGMENT: &AsciiSet = &CONTROLS
 pub enum RemoteError {
     #[error("address is not https: {0:?}")]
     Address(String),
+    #[error("path not allowed: {0:?}")]
+    Path(String),
     #[error("no trusted certificate")]
     NoCertificates,
     #[error("user or password refused")]
@@ -80,6 +83,8 @@ pub enum RemoteError {
         path: String,
         status: u16,
     },
+    #[error("{path:?} was changed by someone else")]
+    Changed { path: String },
     #[error("server answer unreadable: {0}")]
     Answer(String),
     #[error("network: {0}")]
@@ -97,6 +102,18 @@ pub enum Trust {
     Any,
 }
 
+/// What a write needs to be true of the file on the server, so it never overwrites a version
+/// it has not seen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Condition {
+    /// Nothing: replace or create.
+    Any,
+    /// The file still has this ETag (as listed or returned, quotes kept).
+    IfMatch(String),
+    /// The file does not exist yet.
+    IfNew,
+}
+
 /// Where and as whom to log in. The password lives here in memory only.
 #[derive(Clone)]
 pub struct Account {
@@ -110,7 +127,7 @@ pub struct Account {
 impl fmt::Debug for Account {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Account")
-            .field("url", &self.url)
+            .field("url", &without_userinfo(&self.url))
             .field("user", &self.user)
             .finish_non_exhaustive()
     }
@@ -136,7 +153,7 @@ impl Client {
     /// PEM (`-----BEGIN CERTIFICATE-----` blocks, as the platform hands them over).
     pub fn new(account: &Account, roots_pem: &[u8], trust: Trust) -> Result<Self, RemoteError> {
         if !account.url.starts_with("https://") {
-            return Err(RemoteError::Address(account.url.clone()));
+            return Err(RemoteError::Address(without_userinfo(&account.url)));
         }
 
         let tls = match trust {
@@ -164,13 +181,14 @@ impl Client {
             "Basic {}",
             base64::engine::general_purpose::STANDARD.encode(credentials)
         );
-        let base = format!("{}/", account.url.trim_end_matches('/'));
+        // No `user:pass@` in the address: it would show in errors and `Debug`.
+        let base = format!("{}/", without_userinfo(&account.url).trim_end_matches('/'));
         Ok(Self { agent, base, auth })
     }
 
     /// The entries of folder `path`, without the folder itself; `None` if it does not exist.
     pub fn list(&self, path: &str) -> Result<Option<Vec<Entry>>, RemoteError> {
-        let url = self.url(path, Kind::Folder);
+        let url = self.url(path, Kind::Folder)?;
         let request = self
             .request(dav_method(PROPFIND)?, &url)
             .header("Depth", "1")
@@ -190,7 +208,7 @@ impl Client {
 
     /// The bytes of file `path`; `None` if it does not exist.
     pub fn get(&self, path: &str) -> Result<Option<Vec<u8>>, RemoteError> {
-        let url = self.url(path, Kind::File);
+        let url = self.url(path, Kind::File)?;
         let request = self
             .request(Method::GET, &url)
             .body(())
@@ -204,23 +222,66 @@ impl Client {
         }
     }
 
-    /// Writes file `path`, replacing it. Its folder must exist (`make_folder`).
-    pub fn put(&self, path: &str, bytes: &[u8]) -> Result<(), RemoteError> {
-        let url = self.url(path, Kind::File);
-        let request = self
-            .request(Method::PUT, &url)
+    /// Writes file `path`, if `condition` holds. Its folder must exist (`make_folder`).
+    /// Returns the new ETag, if the server sends one; `Changed` if the condition failed.
+    pub fn put(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        condition: Condition,
+    ) -> Result<Option<String>, RemoteError> {
+        let url = self.url(path, Kind::File)?;
+        let mut builder = self.request(Method::PUT, &url);
+        match &condition {
+            Condition::Any => {}
+            Condition::IfMatch(etag) => builder = builder.header("If-Match", etag),
+            Condition::IfNew => builder = builder.header("If-None-Match", "*"),
+        }
+        let request = builder
             .body(bytes.to_vec())
             .map_err(|e| RemoteError::Answer(e.to_string()))?;
         let response = self.agent.run(request)?;
 
         match status(&response) {
-            OK | CREATED | NO_CONTENT => Ok(()),
+            OK | CREATED | NO_CONTENT => Ok(response
+                .headers()
+                .get("ETag")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string)),
+            PRECONDITION_FAILED => Err(RemoteError::Changed {
+                path: path.to_string(),
+            }),
             other => Err(self.failed("PUT", path, other)),
+        }
+    }
+
+    /// Deletes file `path`, if it still has ETag `if_match` (any, for `None`). A file that
+    /// is gone already is fine; `Changed` if the ETag differs.
+    pub fn delete(&self, path: &str, if_match: Option<&str>) -> Result<(), RemoteError> {
+        let url = self.url(path, Kind::File)?;
+        let mut builder = self.request(Method::DELETE, &url);
+        if let Some(etag) = if_match {
+            builder = builder.header("If-Match", etag);
+        }
+        let request = builder
+            .body(())
+            .map_err(|e| RemoteError::Answer(e.to_string()))?;
+        let response = self.agent.run(request)?;
+
+        match status(&response) {
+            OK | NO_CONTENT | NOT_FOUND => Ok(()),
+            PRECONDITION_FAILED => Err(RemoteError::Changed {
+                path: path.to_string(),
+            }),
+            other => Err(self.failed("DELETE", path, other)),
         }
     }
 
     /// Makes folder `path` and every missing folder above it; an existing one is left as is.
     pub fn make_folder(&self, path: &str) -> Result<(), RemoteError> {
+        // All of it first, so a bad path creates no folder at all.
+        self.url(path, Kind::Folder)?;
+
         let mut done = String::new();
         for segment in path.split('/').filter(|s| !s.is_empty()) {
             done.push_str(segment);
@@ -232,7 +293,7 @@ impl Client {
 
     /// One MKCOL; 405 means the folder is already there (RFC 4918, 9.3.1).
     fn make_one(&self, path: &str) -> Result<(), RemoteError> {
-        let url = self.url(path, Kind::Folder);
+        let url = self.url(path, Kind::Folder)?;
         let request = self
             .request(dav_method(MKCOL)?, &url)
             .body(())
@@ -252,18 +313,22 @@ impl Client {
             .header("Authorization", &self.auth)
     }
 
-    /// `Film/Szene 1` → `<base>Film/Szene%201`, with a trailing `/` for a folder.
-    fn url(&self, path: &str, kind: Kind) -> String {
-        let encoded: Vec<String> = path
-            .split('/')
-            .filter(|s| !s.is_empty())
-            .map(|s| utf8_percent_encode(s, SEGMENT).to_string())
-            .collect();
+    /// `Film/Szene 1` → `<base>Film/Szene%201`, with a trailing `/` for a folder. A path
+    /// that could leave the account (`..`) is refused before anything is sent.
+    fn url(&self, path: &str, kind: Kind) -> Result<String, RemoteError> {
+        let mut encoded = Vec::new();
+        for segment in path.split('/').filter(|s| !s.is_empty()) {
+            if !is_plain_name(segment) {
+                return Err(RemoteError::Path(path.to_string()));
+            }
+            encoded.push(utf8_percent_encode(segment, SEGMENT).to_string());
+        }
+
         let mut url = format!("{}{}", self.base, encoded.join("/"));
         if kind == Kind::Folder && !url.ends_with('/') {
             url.push('/');
         }
-        url
+        Ok(url)
     }
 
     fn failed(&self, method: &'static str, path: &str, status: u16) -> RemoteError {
@@ -282,6 +347,26 @@ impl Client {
 enum Kind {
     File,
     Folder,
+}
+
+/// Whether `name` is one plain path segment: not `.` or `..`, no separator, no control
+/// character. Checked on every path sent and on every name the server lists.
+pub(crate) fn is_plain_name(name: &str) -> bool {
+    name != "."
+        && name != ".."
+        && !name.contains(['/', '\\'])
+        && !name.chars().any(char::is_control)
+}
+
+/// `https://anna:geheim@h/dav/` → `https://h/dav/`.
+fn without_userinfo(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_string();
+    };
+    let end = rest.find('/').unwrap_or(rest.len());
+    let (authority, tail) = rest.split_at(end);
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    format!("{scheme}://{host}{tail}")
 }
 
 /// TLS that accepts only certificates leading to one of `roots_pem`.

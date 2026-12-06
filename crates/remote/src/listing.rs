@@ -11,7 +11,7 @@ use quick_xml::events::Event;
 use quick_xml::name::{Namespace, ResolveResult};
 use quick_xml::NsReader;
 
-use crate::RemoteError;
+use crate::{is_plain_name, RemoteError};
 
 const DAV: Namespace<'static> = Namespace("DAV:");
 
@@ -21,6 +21,12 @@ pub struct Entry {
     /// The plain name, decoded (`a b.yaml`).
     pub name: String,
     pub kind: EntryKind,
+    /// The ETag as the server sent it, quotes kept; empty if it sent none.
+    pub etag: String,
+    /// The size in bytes; `None` for a folder or if the server sent none.
+    pub size: Option<u64>,
+    /// The raw HTTP date of the last change (`Tue, 15 Nov 1994 08:12:31 GMT`); empty if missing.
+    pub modified: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,11 +35,25 @@ pub enum EntryKind {
     Folder,
 }
 
+/// The text properties of a response that are read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Field {
+    Href,
+    Etag,
+    Length,
+    Modified,
+}
+
 /// What one `<d:response>` said so far.
 #[derive(Default)]
 struct Response {
     href: String,
-    in_href: bool,
+    etag: String,
+    length: String,
+    modified: String,
+    /// The property whose text is being read, with the text so far (still escaped).
+    field: Option<Field>,
+    text: String,
     folder: bool,
 }
 
@@ -69,14 +89,19 @@ struct Walk {
 impl Walk {
     fn step(&mut self, dav: bool, event: Event<'_>) -> Result<(), RemoteError> {
         match event {
-            Event::Start(e) | Event::Empty(e) if dav => self.open(e.local_name().as_ref()),
-            Event::End(e) if dav => return self.close(e.local_name().as_ref()),
-            Event::Text(t) if self.current.in_href => {
-                self.current.href.push_str(&t.xml10_content());
+            Event::Start(e) if dav => self.open(e.local_name().as_ref()),
+            Event::Empty(e) if dav => {
+                // No text follows: an empty `<d:getetag/>` is an empty value.
+                self.open(e.local_name().as_ref());
+                return self.close_field(e.local_name().as_ref());
             }
-            Event::GeneralRef(r) if self.current.in_href => {
-                // `&amp;` arrives apart from the text; it is unescaped with the whole href.
-                self.current.href.push_str(&format!("&{};", r.into_inner()));
+            Event::End(e) if dav => return self.close(e.local_name().as_ref()),
+            Event::Text(t) if self.current.field.is_some() => {
+                self.current.text.push_str(&t.xml10_content());
+            }
+            Event::GeneralRef(r) if self.current.field.is_some() => {
+                // `&amp;` arrives apart from the text; it is unescaped with the whole value.
+                self.current.text.push_str(&format!("&{};", r.into_inner()));
             }
             _ => {}
         }
@@ -86,55 +111,105 @@ impl Walk {
     fn open(&mut self, name: &str) {
         match name {
             "response" => self.current = Response::default(),
-            "href" => self.current.in_href = true,
             "collection" => self.current.folder = true,
-            _ => {}
+            _ => {
+                self.current.field = match name {
+                    "href" => Some(Field::Href),
+                    "getetag" => Some(Field::Etag),
+                    "getcontentlength" => Some(Field::Length),
+                    "getlastmodified" => Some(Field::Modified),
+                    _ => return,
+                };
+                self.current.text.clear();
+            }
         }
     }
 
     fn close(&mut self, name: &str) -> Result<(), RemoteError> {
-        match name {
-            "href" => self.current.in_href = false,
-            "response" => {
-                let done = std::mem::take(&mut self.current);
-                self.entries.extend(entry(&done, &self.own)?);
-            }
-            _ => {}
+        if name != "response" {
+            return self.close_field(name);
+        }
+
+        let done = std::mem::take(&mut self.current);
+        self.entries.extend(entry(&done, &self.own)?);
+        Ok(())
+    }
+
+    /// Keeps the text read for the property that ends here.
+    fn close_field(&mut self, name: &str) -> Result<(), RemoteError> {
+        let current = &mut self.current;
+        let Some(field) = current.field.take() else {
+            return Ok(());
+        };
+        if !matches!(
+            (field, name),
+            (Field::Href, "href")
+                | (Field::Etag, "getetag")
+                | (Field::Length, "getcontentlength")
+                | (Field::Modified, "getlastmodified")
+        ) {
+            return Ok(());
+        }
+
+        let text = quick_xml::escape::unescape(&current.text)
+            .map_err(|e| RemoteError::Answer(e.to_string()))?
+            .trim()
+            .to_string();
+        match field {
+            Field::Href => current.href = text,
+            Field::Etag => current.etag = text,
+            Field::Length => current.length = text,
+            Field::Modified => current.modified = text,
         }
         Ok(())
     }
 }
 
-/// The entry one response names; `None` for the listed folder itself.
+/// The entry one response names; `None` for the listed folder itself. A name that is not
+/// plain (`..`, a separator, a control character) is an error: it would leave the folder.
 fn entry(response: &Response, own: &str) -> Result<Option<Entry>, RemoteError> {
-    let href = quick_xml::escape::unescape(response.href.trim())
-        .map_err(|e| RemoteError::Answer(e.to_string()))?;
-    let path = path_of(&href);
-    if path == own {
+    let href = &response.href;
+    if path_of(href) == own {
         return Ok(None);
     }
 
-    let Some(name) = path.rsplit('/').next().filter(|n| !n.is_empty()) else {
+    // The last segment before decoding, so `%2F` stays inside one name.
+    let raw = raw_path(href).trim_end_matches('/');
+    let name = percent_decode_str(raw.rsplit('/').next().unwrap_or(""))
+        .decode_utf8_lossy()
+        .to_string();
+    if name.is_empty() {
         return Err(RemoteError::Answer(format!("href without name: {href:?}")));
-    };
+    }
+    if !is_plain_name(&name) {
+        return Err(RemoteError::Answer(format!("unsafe name: {name:?}")));
+    }
+
     let kind = match response.folder {
         true => EntryKind::Folder,
         false => EntryKind::File,
     };
     Ok(Some(Entry {
-        name: name.to_string(),
+        name,
         kind,
+        etag: response.etag.clone(),
+        size: response.length.parse().ok(),
+        modified: response.modified.clone(),
     }))
+}
+
+/// The still encoded path of a URL or an absolute path.
+fn raw_path(href: &str) -> &str {
+    match href.split_once("://") {
+        Some((_, rest)) => rest.find('/').map_or("", |i| &rest[i..]),
+        None => href,
+    }
 }
 
 /// The decoded path of a URL or an absolute path, without a trailing `/`:
 /// `https://h/dav/Film%201/` and `/dav/Film%201` both give `/dav/Film 1`.
 fn path_of(href: &str) -> String {
-    let path = match href.split_once("://") {
-        Some((_, rest)) => rest.find('/').map_or("", |i| &rest[i..]),
-        None => href,
-    };
-    let decoded = percent_decode_str(path).decode_utf8_lossy();
+    let decoded = percent_decode_str(raw_path(href)).decode_utf8_lossy();
     decoded.trim_end_matches('/').to_string()
 }
 
@@ -166,11 +241,17 @@ mod tests {
             vec![
                 Entry {
                     name: "a b.yaml".into(),
-                    kind: EntryKind::File
+                    kind: EntryKind::File,
+                    etag: String::new(),
+                    size: None,
+                    modified: String::new(),
                 },
                 Entry {
                     name: "unterwegs".into(),
-                    kind: EntryKind::Folder
+                    kind: EntryKind::Folder,
+                    etag: String::new(),
+                    size: None,
+                    modified: String::new(),
                 },
             ]
         );
