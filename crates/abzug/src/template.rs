@@ -4,7 +4,7 @@
 //! becomes `2026-12-06/CARD/A001/clip.mov`.
 
 use crate::error::AbzugError;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 /// The template when none is given.
 pub const DEFAULT: &str = "{karte}/{pfad}";
@@ -93,7 +93,7 @@ impl Template {
 
 /// Splits on `/` and `\` (a folder separator on Windows), drops empty and `.` parts, refuses
 /// `..` and absolute paths (a leading separator or a drive such as `C:`). A colon elsewhere is
-/// part of a name.
+/// part of a name (on Linux and macOS; on Windows a part with a drive is refused).
 fn relative_path(text: &str) -> Result<PathBuf, AbzugError> {
     let bad = |why: &str| AbzugError::Template(format!("{why}: {text}"));
     let drive = text.as_bytes().get(1) == Some(&b':')
@@ -106,6 +106,13 @@ fn relative_path(text: &str) -> Result<PathBuf, AbzugError> {
     for part in parts.filter(|p| !p.is_empty() && *p != ".") {
         if part == ".." {
             return Err(bad("`..` in path"));
+        }
+        // On Windows `B:1` is a drive and would replace the path pushed so far.
+        let plain = Path::new(part)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)));
+        if !plain {
+            return Err(bad("absolute part in path"));
         }
         out.push(part);
     }

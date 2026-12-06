@@ -173,7 +173,10 @@ fn finish_slot(slot: Slot, hash: u128) -> TargetState {
             Err(err) => TargetState::Failed(err.to_string()),
         },
         Slot::Open { part, dest, out } => {
-            let done = out.sync_all().and_then(|()| fs::rename(&part, &dest));
+            let done = out
+                .sync_all()
+                .and_then(|()| fs::rename(&part, &dest))
+                .and_then(|()| sync_folder(&dest));
             match done {
                 Ok(()) => TargetState::Written,
                 Err(err) => {
@@ -183,6 +186,17 @@ fn finish_slot(slot: Slot, hash: u128) -> TargetState {
             }
         }
     }
+}
+
+/// Writes the folder entry of a renamed copy to the disk, so a power loss right after an `ok`
+/// run cannot lose the name (Unix; Windows has no folder handle to sync).
+fn sync_folder(dest: &Path) -> std::io::Result<()> {
+    if cfg!(unix) {
+        if let Some(folder) = dest.parent() {
+            File::open(folder)?.sync_all()?;
+        }
+    }
+    Ok(())
 }
 
 /// Reads `file` once, writes it to all `dests`, returns its hash and the state per

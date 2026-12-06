@@ -95,6 +95,8 @@ Each block is one crate under `crates/`, unless the path says otherwise.
   length limit (`structure.baseline` excludes it). Logic goes into `bridge/<area>.rs`.
 - `abzug/` is a program of its own, like Klappe Companion: no block depends on it and it
   depends on none. In a project it writes only its device's file in `unterwegs/abzug/`.
+  Its command line speaks English in code, as it reaches no catalogue; a window for it takes
+  its texts from `services/i18n` like every surface.
 - Only `store/` touches a project's files (except `abzug/`, above). `export/` returns bytes; `services/` has
   `store/` write them. One exception: the MP4 is written by ffmpeg, an external program;
   `export/` (`video.rs`) only drives it.
