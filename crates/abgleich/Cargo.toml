@@ -1,0 +1,18 @@
+[package]
+name = "klappe-abgleich"
+description = "Decisions of the WebDAV sync: what goes up, comes down, is deleted or clashes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+serde_norway.workspace = true
+# NFC for comparing paths (MIT/Apache-2.0).
+unicode-normalization = "0.1"
+
+[lints]
+workspace = true
