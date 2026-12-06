@@ -1,0 +1,186 @@
+import QtQuick
+import QtQuick.Layouts
+import QtTest
+import QtCore
+import "../../qml"
+
+// D-71, the plan's room: the timeline has a height of its own (a divider sets it, a double click
+// folds it, its tracks scroll inside).
+TestCase {
+    id: tc
+    name: "PlanSpace"
+    width: 1700
+    height: 900
+    when: windowShown
+    visible: true
+
+    readonly property real tolerance: 1
+
+    WorkspaceFake { id: fake }
+
+    readonly property var shotRow: ({
+        follows: "", id: "s12-3", number: "12.3", camera: "a", camera_label: "A", size: "medium",
+        angle: "eye-level", movement: "static", lens_mm: 50, own_lens_mm: null,
+        description: "", props: "", gear: "", crew: "", note: "", axis_jump: false, axis_against: ""
+    })
+
+    TestTexts { id: de; language: "de" }
+
+    Component {
+        id: windowComponent
+        WorkspaceWindow {
+            texts: de
+            controller: fake
+            shot: tc.shotRow
+        }
+    }
+
+    property var win: null
+    // The fake's tracks as it starts, which the tests that add some start from again.
+    property string tracksOne: ""
+
+    // The settings need the names the app sets; the runner has none.
+    function initTestCase() {
+        Qt.application.organization = "klappe-test"
+        Qt.application.domain = "klappe.test"
+        tracksOne = fake.tracksJson
+    }
+
+    function init() {
+        fake.tracksJson = tracksOne
+    }
+
+    function make(w, h, withShot) {
+        win = createTemporaryObject(windowComponent, tc, { width: w, height: h, shot: withShot === false ? null : tc.shotRow })
+        verify(win)
+        const work = win.workspace
+        work.scriptWidth = work.paneDefault
+        work.shotWidth = work.paneDefault
+        work.fold("script", false)
+        work.fold("shot", false)
+        work.shotView = "table"
+        work.allTracks = false
+        work.timelineHeight = work.timelineDefault
+        work.timelineFolded = false
+        waitForRendering(work)
+        return work
+    }
+
+    function part(work, name) {
+        const item = findChild(work, name)
+        verify(item, name)
+        return item
+    }
+
+    function box(work, name) {
+        const item = part(work, name)
+        const at = item.mapToItem(work, 0, 0)
+        return { x: at.x, y: at.y, w: item.width, h: item.height }
+    }
+
+    // The cut row and `n` more rows (cameras), as the timeline's tracks.
+    function manyTracks(n) {
+        const tracks = JSON.parse(tracksOne).filter(t => t.kind === "cut")
+        for (let i = 0; i < n; i++) {
+            tracks.push({ kind: "camera", id: "c" + i, name: "C" + i, label: "", shown: true, markers: [], segments: [] })
+        }
+        return JSON.stringify(tracks)
+    }
+
+    // Z: the height is the window's; more tracks fill the list, which scrolls.
+    function test_the_timeline_keeps_its_height_when_tracks_are_added() {
+        const work = make(1400, 900)
+        const line = part(work, "timeline")
+        const scroll = part(work, "tracksScroll")
+        const height = line.height
+
+        compare(height, work.timelineDefault)
+        tryVerify(() => !scroll.scrollable, 2000, "one row needs no scroll bar")
+
+        work.allTracks = true
+        fake.tracksJson = manyTracks(12)
+        wait(100)
+        compare(line.height, height)
+        tryVerify(() => scroll.scrollable, 2000, "twelve rows scroll")
+        compare(part(work, "tracks").implicitHeight > scroll.height, true)
+    }
+
+    // Z: the bar stays where it is while the rows scroll under it.
+    function test_the_transport_bar_stays_when_the_rows_scroll() {
+        const work = make(1400, 900)
+        const bar = part(work, "transport")
+        work.allTracks = true
+        fake.tracksJson = manyTracks(12)
+        const scroll = part(work, "tracksScroll")
+        tryVerify(() => scroll.scrollable)
+        const top = bar.mapToItem(work, 0, 0).y
+        const rows = part(work, "tracks")
+        const rowsTop = rows.mapToItem(work, 0, 0).y
+
+        scroll.scrollTo(scroll.maxY, true)
+
+        compare(bar.mapToItem(work, 0, 0).y, top)
+        verify(rows.mapToItem(work, 0, 0).y < rowsTop, "the rows moved up")
+    }
+
+    // Z: a drag on the divider sets the height, the plan gets the rest; the settings keep it.
+    function test_dragging_the_divider_changes_and_keeps_the_height() {
+        const work = make(1400, 900)
+        const handle = part(work, "timelineHandle")
+        const line = part(work, "timeline")
+        const was = line.height
+
+        // A drag in steps, as a hand makes it: the handler starts after its threshold.
+        mousePress(handle, handle.width / 2, handle.height / 2)
+        for (let dy = 10; dy <= 60; dy += 10) {
+            mouseMove(handle, handle.width / 2, handle.height / 2 - dy)
+        }
+        mouseRelease(handle, handle.width / 2, handle.height / 2 - 60)
+
+        compare(work.timelineHeight, was + 60)
+        tryCompare(line, "height", was + 60)
+        const plan = box(work, "plan")
+        verify(Math.abs(plan.y + plan.h - line.mapToItem(work, 0, 0).y) <= work.timelineHeight, "the plan fills the rest")
+
+        wait(50)
+        win.destroy()
+        wait(50)
+        const next = createTemporaryObject(windowComponent, tc, { width: 1400, height: 900 }).workspace
+        compare(next.timelineHeight, was + 60)
+    }
+
+    // Z: the divider keeps the timeline between a bar with one row and what leaves the plan its room.
+    function test_the_divider_has_limits() {
+        const work = make(1400, 900)
+        const line = part(work, "timeline")
+
+        work.timelineHeight = 100000
+        tryVerify(() => line.height > work.timelineDefault, 2000, "the timeline did not grow")
+        verify(work.height - line.height >= work.planHeightMin - tolerance, "the plan has " + (work.height - line.height))
+
+        work.timelineHeight = 1
+        tryCompare(line, "height", line.rowsMin)
+    }
+
+    // Z: a double click folds the timeline to its bar and opens it to the height it had.
+    function test_a_double_click_folds_the_timeline_to_its_bar() {
+        const work = make(1400, 900)
+        const handle = part(work, "timelineHandle")
+        const line = part(work, "timeline")
+        const was = line.height
+
+        mouseDoubleClickSequence(handle, handle.width / 2, handle.height / 2)
+
+        compare(work.timelineFolded, true)
+        tryCompare(line, "height", line.headHeight)
+        compare(part(work, "tracksScroll").visible, false)
+        verify(part(work, "transport").visible)
+        compare(handle.visible, true)
+
+        mouseDoubleClickSequence(handle, handle.width / 2, handle.height / 2)
+
+        compare(work.timelineFolded, false)
+        tryCompare(line, "height", was)
+        verify(part(work, "tracksScroll").visible)
+    }
+}

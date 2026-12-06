@@ -165,9 +165,10 @@ TestCase {
             compare(at.x, 0, "x at " + w)
             compare(at.y, 0, "y at " + w)
             compare(plan.width, work.width, "width at " + w)
-            // Down to the timeline, with the rule between them.
+            // Down to the timeline, with its divider between them (D-71).
             const lineTop = line.mapToItem(work, 0, 0).y
-            verify(Math.abs(at.y + plan.height - lineTop) <= 1 + tolerance, "plan ends at " + (at.y + plan.height) + ", timeline starts at " + lineTop)
+            const planEnd = lineTop - part(work, "timelineHandle").height
+            verify(Math.abs(at.y + plan.height - planEnd) <= 1 + tolerance, "plan ends at " + (at.y + plan.height) + ", timeline starts at " + lineTop)
             verify(work.height - (lineTop + line.height) <= tolerance, "timeline docked at the bottom, " + w)
         }
     }

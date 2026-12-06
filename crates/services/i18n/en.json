@@ -294,6 +294,7 @@
  "toggle.timeline": "Timeline",
  "layout.splitScript": "Width of the script",
  "layout.splitShot": "Width of the shot pane",
+ "layout.splitTimeline": "Height of the timeline",
  "tool.options": "Options",
  "layer.title": "Layers",
  "layer.set": "Set",

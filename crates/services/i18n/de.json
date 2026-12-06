@@ -294,6 +294,7 @@
  "toggle.timeline": "Zeitleiste",
  "layout.splitScript": "Breite des Drehbuchs",
  "layout.splitShot": "Breite des Shot-Feldes",
+ "layout.splitTimeline": "Höhe der Zeitleiste",
  "tool.options": "Optionen",
  "layer.title": "Ebenen",
  "layer.set": "Set",
