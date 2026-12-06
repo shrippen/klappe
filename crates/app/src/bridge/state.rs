@@ -86,6 +86,10 @@ pub struct ControllerRust {
     pub(super) material_notice: QString,
     /// The source the material window shows; empty for the first.
     pub(super) material_source: String,
+    /// When the offload report was last read; `None` before the first look.
+    pub(super) offload_stamp: Option<std::time::SystemTime>,
+    /// Sources an offload made ready and the words for each, read one after the other.
+    pub(super) rescan_queue: Vec<(String, String)>,
     pub(super) example_aside: QString,
     pub(super) import_report: QString,
     pub(super) backup_state: QString,

@@ -39,6 +39,8 @@ impl ControllerRust {
     pub(super) fn forget_material(&mut self) {
         self.material_json = QString::default();
         self.material_source = String::new();
+        self.offload_stamp = None;
+        self.rescan_queue.clear();
     }
 }
 
@@ -225,7 +227,12 @@ impl qobject::Controller {
 
     /// Reads the source's folder again on a thread of its own; the notice says which program is
     /// missing. `true` if it started.
-    pub(super) fn material_rescan(mut self: Pin<&mut Self>, source: &QString) -> bool {
+    pub(super) fn material_rescan(self: Pin<&mut Self>, source: &QString) -> bool {
+        self.rescan_with(source, String::new())
+    }
+
+    /// `material_rescan`, with `lead` (what an offload read in) before the notice when done.
+    pub(super) fn rescan_with(mut self: Pin<&mut Self>, source: &QString, lead: String) -> bool {
         if !self.material_busy().is_empty() {
             return false;
         }
@@ -247,18 +254,24 @@ impl qobject::Controller {
             // Words are made here: the error type stays on this thread.
             let outcome = materials
                 .rescan(&id)
-                .map(|missing| notice_of(language, &missing))
+                .map(|missing| notice_of(language, &missing, &lead))
                 .map_err(|e| error_text(language, &e));
 
             // Fails only when the window is gone; then nobody reads the result.
             let _ = qt.queue(move |mut this| {
                 match outcome {
-                    Ok(notice) => this.as_mut().set_material_notice(q(&notice)),
+                    Ok(notice) => {
+                        this.as_mut().set_material_notice(q(&notice));
+                        if !lead.is_empty() {
+                            this.as_mut().say(lead);
+                        }
+                    }
                     Err(message) => this.as_mut().say(message),
                 }
                 // The data first: whoever sees the source free reads the new recordings.
                 this.as_mut().material_show(&QString::default());
-                this.set_material_busy(QString::default());
+                this.as_mut().set_material_busy(QString::default());
+                this.rescan_next();
             });
         });
 
@@ -266,11 +279,16 @@ impl qobject::Controller {
     }
 }
 
-/// What to tell about the programs that were not found.
-fn notice_of(language: crate::catalog::Language, missing: &[ProbeTool]) -> String {
-    missing
+/// What to tell: `lead`, then about the programs that were not found.
+fn notice_of(language: crate::catalog::Language, missing: &[ProbeTool], lead: &str) -> String {
+    let hints = missing
         .iter()
         .map(|tool| missing_tool_text(language, *tool))
+        .collect::<Vec<_>>();
+
+    std::iter::once(lead.to_string())
+        .chain(hints)
+        .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
         .join(NOTICE_SEPARATOR)
 }

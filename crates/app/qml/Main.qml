@@ -482,6 +482,15 @@ Kirigami.ApplicationWindow {
         onTriggered: ctl.autosave()
     }
 
+    // A card offload of this machine (D-70) is read in at once, also while the project is open:
+    // a look at the report's time costs next to nothing, a read runs on a thread of its own.
+    Timer {
+        interval: 3000
+        running: ctl.loaded
+        repeat: true
+        onTriggered: ctl.checkAbzug()
+    }
+
     // Tests and release screenshots: --screenshot PATH [--screenshot-after MS], then quit.
     Timer {
         interval: Math.max(100, ctl.screenshotAfter)

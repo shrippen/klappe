@@ -67,6 +67,8 @@ impl ControllerRust {
             material_busy: QString::default(),
             material_notice: QString::default(),
             material_source: String::new(),
+            offload_stamp: None,
+            rescan_queue: Vec::new(),
             example_aside: QString::default(),
             import_report: QString::default(),
             notice,

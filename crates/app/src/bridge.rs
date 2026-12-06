@@ -1253,6 +1253,13 @@ pub mod qobject {
         #[cxx_name = "materialRescan"]
         fn material_rescan(self: Pin<&mut Self>, source: &QString) -> bool;
 
+        /// Looks for a card offload of this machine that was not read in yet (D-70): its first
+        /// target becomes a source, if none has that folder, and is read on a thread of its
+        /// own. Cheap when the report did not change; the window calls it every few seconds.
+        #[qinvokable]
+        #[cxx_name = "checkAbzug"]
+        fn check_abzug(self: Pin<&mut Self>);
+
         /// Takes the suggestion `key` of the recording.
         #[qinvokable]
         #[cxx_name = "materialAccept"]
@@ -1959,6 +1966,7 @@ mod material;
 mod measure;
 mod names;
 mod notes;
+mod offload;
 mod outside;
 mod picture;
 mod places;
