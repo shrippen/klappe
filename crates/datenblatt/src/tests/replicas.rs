@@ -103,7 +103,7 @@ pub(super) fn base() -> (Rep, Uuid, Uuid) {
 }
 
 pub(super) fn names(sheet: &Sheet, day: Uuid) -> Vec<String> {
-    let zip = day_zip(sheet, day).unwrap();
+    let zip = zip_of(sheet, day);
 
     super::export::unzip(&zip)
         .into_iter()
