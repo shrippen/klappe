@@ -286,4 +286,40 @@ mod tests {
         );
         assert_eq!(recorded_at(None, Some(7200)), None);
     }
+
+    /// A source of another machine: no folder, paths as the catalogue has them; a vanished
+    /// file says so, and a chapter its number.
+    #[test]
+    fn another_machine_keeps_relative_paths_missing_and_pieces() {
+        let mut catalog = Catalog::new(klappe_material::Source {
+            id: "src".into(),
+            name: "Karte".into(),
+        });
+        let files = ["g/GX010001.MP4", "g/GX020001.MP4"]
+            .map(|p| FileInfo::new(p, 1))
+            .to_vec();
+        let mut n = 0;
+        catalog = klappe_material::refresh(&catalog, files, &mut || {
+            n += 1;
+            format!("r{n}")
+        });
+        catalog.missing.push("g/GX020001.MP4".into());
+        let names = Names {
+            scenes: HashMap::new(),
+            shots: HashMap::new(),
+            figures: Vec::new(),
+        };
+        let loaded = vec![Loaded { catalog, folder: None }];
+
+        let text = yaml(loaded, &RoleList::standard(), &names, Timestamp::UNIX_EPOCH).unwrap();
+        let value: serde_norway::Value = serde_norway::from_str(&text).unwrap();
+
+        assert!(value["sources"][0].get("path").is_none());
+        let files = &value["recordings"][0]["files"];
+        assert_eq!(files[0]["path"], "g/GX010001.MP4");
+        assert_eq!(files[1]["part"], "piece");
+        assert_eq!(files[1]["piece"], 2);
+        assert_eq!(files[1]["missing"], true);
+        assert!(files[0].get("missing").is_none());
+    }
 }
