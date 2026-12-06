@@ -69,7 +69,10 @@ impl qobject::Controller {
             Err(e) => e.clone(),
         };
         self.as_mut().say(message);
-        self.refresh();
+        self.as_mut().refresh();
+        if result.is_ok() {
+            self.as_mut().sync_now();
+        }
         result.is_ok()
     }
 
@@ -81,7 +84,8 @@ impl qobject::Controller {
 
         // Written: nothing to show. Clean and Held: nothing to write.
         match s.autosave() {
-            Ok(Autosave::Written | Autosave::Clean | Autosave::Held) => {}
+            Ok(Autosave::Written) => self.sync_now(),
+            Ok(Autosave::Clean | Autosave::Held) => {}
             Err(e) => self.say(error_text(language, &e)),
         }
     }

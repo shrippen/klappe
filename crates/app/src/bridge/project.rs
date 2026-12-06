@@ -191,6 +191,7 @@ impl qobject::Controller {
         self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
         self.as_mut().set_loaded(false);
         self.as_mut().material_reset();
+        self.as_mut().sync_reset();
         self.as_mut().set_status(QString::default());
         self.as_mut().set_example_aside(QString::default());
         self.as_mut().rust_mut().get_mut().notice.say(String::new());
@@ -384,6 +385,7 @@ impl qobject::Controller {
         }
         // An offload since the last opening is read in now (D-70).
         self.as_mut().check_abzug();
+        self.as_mut().sync_open();
         self.remember(&dir);
         true
     }

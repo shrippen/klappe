@@ -128,6 +128,29 @@ pub mod qobject {
         /// The files changed outside and in the window, worded; empty for none. Answer with
         /// `reloadProject` or `saveOverwrite`.
         #[qproperty(QString, outside_files, cxx_name = "outsideFiles")]
+        /// The sync of the project (D-73): empty when it is not linked to a server folder, else
+        /// `ok`, `busy`, `conflicts`, `held`, `offline` or `error`.
+        #[qproperty(QString, sync_state, cxx_name = "syncState")]
+        /// The account as `anna@cloud.example`; empty when none is set up for the project.
+        #[qproperty(QString, sync_account, cxx_name = "syncAccount")]
+        /// The server folder of the project; empty when none is chosen.
+        #[qproperty(QString, sync_folder, cxx_name = "syncFolder")]
+        /// When the last run ended without a failure, in milliseconds since 1970; 0 for none.
+        #[qproperty(f64, sync_last, cxx_name = "syncLast")]
+        /// `[{ path, kind, choose }]`: the files both sides changed, for `syncResolve`.
+        #[qproperty(QString, sync_conflicts, cxx_name = "syncConflicts")]
+        /// `{ reason, side, steps: [{ path, action }] }`: the plan a run kept back for
+        /// `syncConfirm`; empty for none.
+        #[qproperty(QString, sync_held, cxx_name = "syncHeld")]
+        /// `{ path, names, failed }`: the folders under `path` on the server, as `syncBrowse`
+        /// found them; empty before the first.
+        #[qproperty(QString, sync_folders, cxx_name = "syncFolders")]
+        /// What a login or the check of an account is waiting for: `nextcloud` (the browser),
+        /// `server` (the check); empty for nothing.
+        #[qproperty(QString, sync_login, cxx_name = "syncLogin")]
+        /// Why the last login, check or folder action failed, already translated; empty for
+        /// none.
+        #[qproperty(QString, sync_message, cxx_name = "syncMessage")]
         /// Milliseconds between two calls of `autosave`.
         #[qproperty(i32, autosave_ms, cxx_name = "autosaveMs")]
         /// `{ scenes, locations, characters }` of the project, for the project view.
@@ -414,6 +437,79 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "outsideAsked"]
         fn outside_asked(self: Pin<&mut Self>);
+
+        /// Reads the project's sync account and folder and syncs: the window calls it once
+        /// at start; opening a project does it itself.
+        #[qinvokable]
+        #[cxx_name = "syncOpen"]
+        fn sync_open(self: Pin<&mut Self>);
+
+        /// Syncs now (a run during a run waits for it and runs once).
+        #[qinvokable]
+        #[cxx_name = "syncNow"]
+        fn sync_now(self: Pin<&mut Self>);
+
+        /// Begins Nextcloud's login at `address` (`cloud.example`): `syncBrowserUrl` hands over
+        /// the page to open, then the call waits for the grant (2 s apart, 20 minutes).
+        #[qinvokable]
+        #[cxx_name = "syncLoginNextcloud"]
+        fn sync_login_nextcloud(self: Pin<&mut Self>, address: &QString);
+
+        /// Ends the wait of `syncLoginNextcloud`.
+        #[qinvokable]
+        #[cxx_name = "syncLoginCancel"]
+        fn sync_login_cancel(self: Pin<&mut Self>);
+
+        /// Checks the account of another WebDAV server and keeps it if the server takes it.
+        #[qinvokable]
+        #[cxx_name = "syncLoginServer"]
+        fn sync_login_server(
+            self: Pin<&mut Self>,
+            address: &QString,
+            user: &QString,
+            password: &QString,
+        );
+
+        /// Lists the folders in server folder `path` (empty: the top) into `syncFolders`.
+        #[qinvokable]
+        #[cxx_name = "syncBrowse"]
+        fn sync_browse(self: Pin<&mut Self>, path: &QString);
+
+        /// Makes server folder `path` and lists it into `syncFolders`.
+        #[qinvokable]
+        #[cxx_name = "syncMakeFolder"]
+        fn sync_make_folder(self: Pin<&mut Self>, path: &QString);
+
+        /// Links the project to server folder `path` and syncs.
+        #[qinvokable]
+        #[cxx_name = "syncChoose"]
+        fn sync_choose(self: Pin<&mut Self>, path: &QString);
+
+        /// Settles the conflicts: `choices` is `[{ path, keep }]`, `keep` `mine` or `theirs`.
+        /// A run follows.
+        #[qinvokable]
+        #[cxx_name = "syncResolve"]
+        fn sync_resolve(self: Pin<&mut Self>, choices: &QString);
+
+        /// Carries out the plan `syncHeld` shows.
+        #[qinvokable]
+        #[cxx_name = "syncConfirm"]
+        fn sync_confirm(self: Pin<&mut Self>);
+
+        /// Drops the plan `syncHeld` shows; the next run makes it again.
+        #[qinvokable]
+        #[cxx_name = "syncDiscard"]
+        fn sync_discard(self: Pin<&mut Self>);
+
+        /// The project is local again: the account, the state and the password are forgotten.
+        #[qinvokable]
+        #[cxx_name = "syncLogout"]
+        fn sync_logout(self: Pin<&mut Self>);
+
+        /// The page of Nextcloud's login, to open in the browser.
+        #[qsignal]
+        #[cxx_name = "syncBrowserUrl"]
+        fn sync_browser_url(self: Pin<&mut Self>, url: &QString);
 
         /// Lays the screenplay out again if it changed since the last time (DN-02): the editor
         /// calls this after 5 s without a key; the scene list then shows the new lengths.
@@ -1962,6 +2058,7 @@ use cxx_qt_lib::QString;
 
 pub use state::ControllerRust;
 
+mod abgleich;
 mod arm;
 mod assistant;
 mod book;
