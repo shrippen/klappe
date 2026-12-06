@@ -49,6 +49,10 @@ fn list_leaves_out_a_name_windows_reserves_and_keeps_the_rest() {
 
         assert_eq!(names, vec!["ok.txt".to_string()]);
     }
+
+    let server = serve(|_| listing_beside("/dav/a/Notizen%3A%20Dreh.txt"));
+    let listing = client(&server).list_all("a").unwrap().unwrap();
+    assert_eq!(listing.left_out, vec!["Notizen: Dreh.txt".to_string()]);
 }
 
 #[test]

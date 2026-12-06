@@ -29,6 +29,23 @@ pub struct Entry {
     pub modified: String,
 }
 
+/// A folder's listing: its entries, and the names left out because they are not plain.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Listing {
+    pub entries: Vec<Entry>,
+    /// Decoded names the server listed but that are not plain (`a: b.txt`, `CON`, `..`).
+    pub left_out: Vec<String>,
+}
+
+/// What one response of a listing names.
+enum Listed {
+    /// The listed folder itself.
+    Own,
+    Entry(Entry),
+    /// A name that is not plain, decoded.
+    LeftOut(String),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryKind {
     File,
@@ -58,12 +75,12 @@ struct Response {
 }
 
 /// The entries of the answer for the folder at `url`, which itself is left out.
-pub(crate) fn parse(xml: &[u8], url: &str) -> Result<Vec<Entry>, RemoteError> {
+pub(crate) fn parse(xml: &[u8], url: &str) -> Result<Listing, RemoteError> {
     let text = std::str::from_utf8(xml).map_err(|e| RemoteError::Answer(e.to_string()))?;
     let mut reader = NsReader::from_str(text);
     let mut walk = Walk {
         own: path_of(url),
-        entries: Vec::new(),
+        listing: Listing::default(),
         current: Response::default(),
     };
 
@@ -72,7 +89,7 @@ pub(crate) fn parse(xml: &[u8], url: &str) -> Result<Vec<Entry>, RemoteError> {
             .read_resolved_event()
             .map_err(|e| RemoteError::Answer(e.to_string()))?;
         if matches!(event, Event::Eof) {
-            return Ok(walk.entries);
+            return Ok(walk.listing);
         }
         let dav = matches!(ns, ResolveResult::Bound(n) if n == DAV);
         walk.step(dav, event)?;
@@ -82,7 +99,7 @@ pub(crate) fn parse(xml: &[u8], url: &str) -> Result<Vec<Entry>, RemoteError> {
 /// The state while reading the answer, one event after the other.
 struct Walk {
     own: String,
-    entries: Vec<Entry>,
+    listing: Listing,
     current: Response,
 }
 
@@ -131,7 +148,11 @@ impl Walk {
         }
 
         let done = std::mem::take(&mut self.current);
-        self.entries.extend(entry(&done, &self.own)?);
+        match entry(&done, &self.own)? {
+            Listed::Own => {}
+            Listed::Entry(entry) => self.listing.entries.push(entry),
+            Listed::LeftOut(name) => self.listing.left_out.push(name),
+        }
         Ok(())
     }
 
@@ -165,14 +186,14 @@ impl Walk {
     }
 }
 
-/// The entry one response names; `None` for the listed folder itself and for a name that is
-/// not plain (`..`, a separator, a control character, one Windows reserves: `a:b`, `CON`):
-/// it could leave the folder or not be written on every system, so it is left out, and one
-/// such file never stops the listing of the others.
-fn entry(response: &Response, own: &str) -> Result<Option<Entry>, RemoteError> {
+/// What one response names. A name that is not plain (`..`, a separator, a control
+/// character, one Windows reserves: `a:b`, `CON`) could leave the folder or not be written on
+/// every system: it is left out, named in `Listing::left_out`, and one such file never stops
+/// the listing of the others.
+fn entry(response: &Response, own: &str) -> Result<Listed, RemoteError> {
     let href = &response.href;
     if path_of(href) == own {
-        return Ok(None);
+        return Ok(Listed::Own);
     }
 
     // The last segment before decoding, so `%2F` stays inside one name.
@@ -185,14 +206,14 @@ fn entry(response: &Response, own: &str) -> Result<Option<Entry>, RemoteError> {
         return Err(RemoteError::Answer(format!("href without name: {href:?}")));
     }
     if !is_plain_name(&name) {
-        return Ok(None);
+        return Ok(Listed::LeftOut(name));
     }
 
     let kind = match response.folder {
         true => EntryKind::Folder,
         false => EntryKind::File,
     };
-    Ok(Some(Entry {
+    Ok(Listed::Entry(Entry {
         name,
         kind,
         etag: response.etag.clone(),
@@ -237,7 +258,7 @@ mod tests {
   </d:response>
 </d:multistatus>"#;
 
-        let entries = parse(xml, URL).unwrap();
+        let entries = parse(xml, URL).unwrap().entries;
 
         assert_eq!(
             entries,
@@ -269,7 +290,7 @@ mod tests {
     <D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat></D:response>
 </D:multistatus>"#;
 
-        let entries = parse(xml, URL).unwrap();
+        let entries = parse(xml, URL).unwrap().entries;
 
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].name, "R&D.yaml");
@@ -283,7 +304,7 @@ mod tests {
   </d:response>
 </d:multistatus>"#;
 
-        let entries = parse(xml, URL).unwrap();
+        let entries = parse(xml, URL).unwrap().entries;
 
         assert_eq!(entries[0].kind, EntryKind::File);
     }

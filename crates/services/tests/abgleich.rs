@@ -356,6 +356,26 @@ fn a_name_that_leaves_the_project_is_not_written() {
     }
 }
 
+/// A file renamed on the server to a name Klappe leaves out (`a: neu.txt`) looks deleted
+/// there: the run must not delete it here, and tells which name it left out.
+#[test]
+fn a_file_renamed_to_a_left_out_name_is_not_deleted_here() {
+    let f = synced("umbenannt");
+    f.ab.run().unwrap();
+    f.dav.remove(&remote("a.txt"));
+    f.dav.inject(FOLDER, "a%3A%20neu.txt");
+
+    let run = f.ab.run().unwrap();
+
+    assert_eq!(
+        read(&f.dir, "a.txt"),
+        "eins",
+        "deleted although only left out"
+    );
+    assert_eq!(run.deleted, 0);
+    assert_eq!(run.left_out, vec!["a: neu.txt".to_string()]);
+}
+
 #[test]
 fn hidden_names_on_the_server_are_neither_listed_nor_fetched() {
     let f = fix("hidden-server");
