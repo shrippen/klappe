@@ -48,7 +48,8 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    const KEY_AREAS: [&str; 11] = [
+    const KEY_AREAS: [&str; 12] = [
+        "settings.",
         "app.",
         "card.",
         "target.",

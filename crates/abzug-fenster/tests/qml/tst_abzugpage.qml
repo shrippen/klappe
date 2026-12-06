@@ -45,6 +45,7 @@ TestCase {
         fake.gap = "gap.card"
         fake.progressJson = ""
         fake.outcomeJson = ""
+        fake.settingsNotice = ""
         fake.previewJson = JSON.stringify({example: "2026-12-06/A001/…", fault: null})
         fake.calls = []
         de.language = "de"
@@ -295,6 +296,32 @@ TestCase {
         page.askStop = true
         find(page, "stopQuit").clicked()
         compare(quitSpy.count, 1)
+    }
+
+    function test_the_question_does_not_outlive_the_run() {
+        ready()
+        fake.state = "running"
+        const page = make()
+
+        page.askStop = true
+        verify(find(page, "stopAsk").visible)
+        fake.state = "finished"
+        fake.state = "idle"
+        fake.state = "running"
+
+        compare(page.askStop, false)
+        compare(find(page, "stopAsk").visible, false)
+    }
+
+    function test_a_broken_settings_file_is_told() {
+        ready()
+        const page = make()
+        compare(find(page, "settingsNotice").visible, false)
+
+        fake.settingsNotice = "/home/u/.config/klappe/abzug-fenster.yaml"
+
+        verify(find(page, "settingsNotice").visible)
+        verify(find(page, "settingsNotice").text.indexOf("abzug-fenster.yaml") >= 0)
     }
 
     function test_no_question_without_a_run() {

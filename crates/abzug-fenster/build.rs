@@ -18,6 +18,8 @@ const PAGES: &[&str] = &[
 
 fn main() {
     CxxQtBuilder::new_qml_module(QmlModule::new("io.github.shrippen.abzug").qml_files(PAGES))
+        // Plain JavaScript is no QML file of the module; it goes in as a resource beside the pages.
+        .qrc_resources(["qml/AbzugData.js"])
         .qt_module("Quick")
         .files(["src/bridge.rs"])
         .build();

@@ -13,6 +13,7 @@ QtObject {
     property string gap: "gap.card"
     property string progressJson: ""
     property string outcomeJson: ""
+    property string settingsNotice: ""
     property var calls: []
 
     function chooseCard(folder) { calls.push(["chooseCard", folder]) }

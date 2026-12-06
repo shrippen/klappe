@@ -13,8 +13,8 @@ ColumnLayout {
     required property bool locked
     signal pickFolder()
 
-    readonly property var card: JSON.parse(controller.cardJson)
-    readonly property var found: JSON.parse(controller.cardsJson)
+    required property var card
+    required property var found
 
     spacing: KanteStyle.unit(8)
 

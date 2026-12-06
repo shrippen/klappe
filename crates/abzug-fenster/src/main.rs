@@ -2,7 +2,7 @@
 //! own that runs without Klappe and calls nothing but the crate `abzug`.
 //!
 //! ```text
-//! QML (Kante) ─► bridge ─► session, settings, cards, disk, plan, offload ─► klappe_abzug
+//! QML (Kante) ─► bridge ─► session ─► settings, cards, disk, plan, offload ─► klappe_abzug
 //! ```
 //!
 //! Offscreen for checks: `QT_QPA_PLATFORM=offscreen` (agent.md: never a visible window in

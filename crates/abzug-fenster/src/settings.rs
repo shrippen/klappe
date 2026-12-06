@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 
 const APP_DIR: &str = "klappe";
 const FILE_NAME: &str = "abzug-fenster.yaml";
+const PART_SUFFIX: &str = ".teil";
+const BROKEN_SUFFIX: &str = ".kaputt";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Settings {
@@ -55,7 +57,8 @@ pub(crate) fn config_dir() -> Result<PathBuf, FensterError> {
     Ok(home.join(".config"))
 }
 
-fn file_in(config: &Path) -> PathBuf {
+/// Where the settings file lies in `config`.
+pub(crate) fn file_in(config: &Path) -> PathBuf {
     config.join(APP_DIR).join(FILE_NAME)
 }
 
@@ -89,8 +92,28 @@ impl Settings {
             fs::create_dir_all(dir).map_err(io)?;
         }
 
-        fs::write(&path, text).map_err(io)
+        // Written beside, then renamed: a crash leaves the old file whole.
+        let part = suffixed(&path, PART_SUFFIX);
+        fs::write(&part, text).map_err(io)?;
+
+        fs::rename(&part, &path).map_err(io)
     }
+
+    /// Moves a file that cannot be read to `<name>.kaputt`, so a new one can be written
+    /// without losing what the user had.
+    pub(crate) fn set_aside(config: &Path) -> Result<(), FensterError> {
+        let path = file_in(config);
+
+        fs::rename(&path, suffixed(&path, BROKEN_SUFFIX))
+            .map_err(|source| FensterError::Io { path, source })
+    }
+}
+
+fn suffixed(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(suffix);
+
+    PathBuf::from(name)
 }
 
 #[cfg(test)]

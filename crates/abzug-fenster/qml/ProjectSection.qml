@@ -12,7 +12,7 @@ ColumnLayout {
     required property bool locked
     signal pickFolder()
 
-    readonly property var project: JSON.parse(controller.projectJson)
+    required property var project
 
     spacing: KanteStyle.unit(8)
 

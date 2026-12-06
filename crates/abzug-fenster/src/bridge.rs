@@ -33,6 +33,8 @@ pub mod qobject {
         #[qproperty(QString, project_json, cxx_name = "projectJson")]
         /// The catalogue key of what keeps the run from starting; empty when it can start.
         #[qproperty(QString, gap)]
+        /// The settings file that could not be read, empty when it could.
+        #[qproperty(QString, settings_notice, cxx_name = "settingsNotice")]
         /// The last step of the run: `{ phase, file, files, name, bytes_done, bytes_total,
         /// bytes_per_s, left_s }`.
         #[qproperty(QString, progress_json, cxx_name = "progressJson")]
@@ -85,9 +87,7 @@ pub mod qobject {
 }
 
 use crate::fileurl;
-use crate::offload::{offload, Outcome, Update};
-use crate::session::Session;
-use crate::settings::config_dir;
+use crate::session::{Outcome, Session, Update};
 use crate::texts::Language;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
@@ -117,13 +117,14 @@ pub struct ControllerRust {
     preview_json: QString,
     project_json: QString,
     gap: QString,
+    settings_notice: QString,
     progress_json: QString,
     outcome_json: QString,
 }
 
 impl Default for ControllerRust {
     fn default() -> Self {
-        let mut session = Session::open(config_dir().ok());
+        let mut session = Session::system();
         session.refresh();
         let view = session.view();
 
@@ -137,6 +138,7 @@ impl Default for ControllerRust {
             preview_json: q(&view.preview),
             project_json: q(&view.project),
             gap: q(&view.gap),
+            settings_notice: q(&view.notice),
             progress_json: QString::default(),
             outcome_json: QString::default(),
             session,
@@ -156,7 +158,8 @@ impl qobject::Controller {
         self.as_mut().set_template_text(template);
         self.as_mut().set_preview_json(q(&view.preview));
         self.as_mut().set_project_json(q(&view.project));
-        self.set_gap(q(&view.gap));
+        self.as_mut().set_gap(q(&view.gap));
+        self.set_settings_notice(q(&view.notice));
     }
 
     fn running(&self) -> bool {
@@ -249,10 +252,14 @@ impl qobject::Controller {
     }
 
     pub(super) fn start(mut self: Pin<&mut Self>) {
-        if self.running() || !self.gap().is_empty() {
+        if self.running() {
             return;
         }
-        let plan = self.rust().session.plan();
+        // The plan as it is now, not as the page last showed it.
+        let Some(run) = self.rust().session.begin() else {
+            self.show();
+            return;
+        };
         self.as_mut().set_progress_json(QString::default());
         self.as_mut().set_outcome_json(QString::default());
         self.as_mut().set_state(q(STATE_RUNNING));
@@ -260,7 +267,7 @@ impl qobject::Controller {
         // The thread ends with the run; closing the window mid-run ends the process.
         let qt = self.qt_thread();
         std::thread::spawn(move || {
-            let outcome = offload(&plan, &mut |update: Update| {
+            let outcome = run.go(&mut |update: Update| {
                 let json = json_of(&update);
                 // Fails only when the window is gone; then nobody reads the step.
                 let _ = qt.queue(move |mut this| this.as_mut().set_progress_json(json));

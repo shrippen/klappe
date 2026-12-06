@@ -24,6 +24,7 @@
   "project.clear": "No project",
   "project.none": "Without a project there is no report for Klappe.",
   "project.invalid": "Not a Klappe project: this folder has no projekt.toml.",
+  "settings.broken": "The settings file {path} cannot be read. At the next change a copy stays as .kaputt, then it is written anew.",
   "start": "Offload",
   "gap.card": "Choose a card.",
   "gap.targets": "It takes at least two targets.",

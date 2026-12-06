@@ -12,8 +12,7 @@ ColumnLayout {
     required property var texts
     signal again()
 
-    readonly property var outcome: section.controller.outcomeJson === ""
-        ? null : JSON.parse(section.controller.outcomeJson)
+    required property var outcome
     readonly property string verdict: outcome === null ? "" : outcome.state
     readonly property var titleKeys: ({
         ok: "result.ok",

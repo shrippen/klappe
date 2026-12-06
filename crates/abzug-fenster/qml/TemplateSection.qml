@@ -11,7 +11,7 @@ ColumnLayout {
     required property var texts
     required property bool locked
 
-    readonly property var preview: JSON.parse(controller.previewJson)
+    required property var preview
     readonly property var faultKeys: ({
         empty: "template.fault.empty",
         syntax: "template.fault.syntax",

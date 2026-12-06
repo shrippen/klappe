@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import Kante
+import "AbzugData.js" as Data
 
 // D-70 F1: the one page of the Abzug window.
 //
@@ -26,6 +27,22 @@ Item {
     readonly property string phase: controller.state
     readonly property bool locked: phase !== "idle"
 
+    // Each JSON text of the controller is read here, once.
+    readonly property var card: Data.of(controller.cardJson)
+    readonly property var found: Data.of(controller.cardsJson)
+    readonly property var targets: Data.of(controller.targetsJson)
+    readonly property var preview: Data.of(controller.previewJson)
+    readonly property var project: Data.of(controller.projectJson)
+    readonly property var step: Data.of(controller.progressJson)
+    readonly property var outcome: Data.of(controller.outcomeJson)
+
+    // The question belongs to the run it was asked in.
+    onPhaseChanged: {
+        if (phase !== "running") {
+            askStop = false
+        }
+    }
+
     implicitWidth: KanteStyle.unit(640)
     implicitHeight: KanteStyle.unit(720)
 
@@ -35,6 +52,16 @@ Item {
         ColumnLayout {
             width: parent.width
             spacing: KanteStyle.unit(20)
+
+            KanteCallout {
+                objectName: "settingsNotice"
+                Layout.fillWidth: true
+                Layout.margins: KanteStyle.unit(16)
+                Layout.bottomMargin: 0
+                visible: page.controller.settingsNotice !== ""
+                kind: KanteCallout.Kind.Warn
+                text: page.texts.t("settings.broken", {path: page.controller.settingsNotice})
+            }
 
             StopAsk {
                 objectName: "stopAsk"
@@ -57,6 +84,8 @@ Item {
 
                 CardSection {
                     Layout.fillWidth: true
+                    card: page.card
+                    found: page.found
                     controller: page.controller
                     texts: page.texts
                     locked: page.locked
@@ -64,6 +93,7 @@ Item {
                 }
                 TargetSection {
                     Layout.fillWidth: true
+                    targets: page.targets
                     controller: page.controller
                     texts: page.texts
                     locked: page.locked
@@ -71,12 +101,14 @@ Item {
                 }
                 TemplateSection {
                     Layout.fillWidth: true
+                    preview: page.preview
                     controller: page.controller
                     texts: page.texts
                     locked: page.locked
                 }
                 ProjectSection {
                     Layout.fillWidth: true
+                    project: page.project
                     controller: page.controller
                     texts: page.texts
                     locked: page.locked
@@ -110,6 +142,8 @@ Item {
                     objectName: "run"
                     Layout.fillWidth: true
                     visible: page.phase === "running"
+                    step: page.step
+                    targets: page.targets
                     controller: page.controller
                     texts: page.texts
                 }
@@ -117,6 +151,7 @@ Item {
                     objectName: "result"
                     Layout.fillWidth: true
                     visible: page.phase === "finished"
+                    outcome: page.outcome
                     controller: page.controller
                     texts: page.texts
                     onAgain: page.controller.again()

@@ -12,9 +12,8 @@ ColumnLayout {
     required property var controller
     required property var texts
 
-    readonly property var step: section.controller.progressJson === ""
-        ? null : JSON.parse(section.controller.progressJson)
-    readonly property var targets: JSON.parse(controller.targetsJson)
+    required property var step
+    required property var targets
     readonly property bool copying: step !== null && step.phase === "copy"
     readonly property real fraction: {
         if (step === null) {

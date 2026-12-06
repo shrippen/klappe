@@ -1,17 +1,19 @@
 //! What the window knows between two clicks: the settings, the card chosen, the volumes
-//! found. The bridge calls it and shows its `View`.
+//! found. The bridge calls only this and shows its `View`.
 //!
 //! ```text
 //! QML ─► bridge ─► Session ─┬─► settings.rs (file)      ─► View (JSON for QML)
 //!                           ├─► cards.rs, disk.rs (disks)
 //!                           ├─► plan.rs (what can start)
-//!                           └─► offload.rs (the run) ─► klappe_abzug
+//!                           └─► Run ─► offload.rs ─► klappe_abzug
 //! ```
 
 use crate::cards::{self, Card};
 use crate::disk::{self, CardSize};
+use crate::offload;
+pub(crate) use crate::offload::{Outcome, Update};
 use crate::plan::{self, Plan};
-use crate::settings::Settings;
+use crate::settings::{config_dir, file_in, Settings};
 use jiff::Zoned;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -26,6 +28,21 @@ pub(crate) struct Session {
     card: Option<PathBuf>,
     card_name: String,
     card_size: CardSize,
+    /// The settings file that could not be read, told to the user.
+    broken: Option<PathBuf>,
+    /// It is set aside before the first write, once.
+    aside_due: bool,
+}
+
+/// A run that may start: the plan as it was at the click.
+#[derive(Debug, Clone)]
+pub(crate) struct Run(Plan);
+
+impl Run {
+    /// Runs it and blocks until it ends; `on_update` sees every step.
+    pub(crate) fn go(&self, on_update: &mut dyn FnMut(Update)) -> Outcome {
+        offload::offload(&self.0, on_update)
+    }
 }
 
 /// Everything the page shows, as JSON text for QML.
@@ -38,6 +55,8 @@ pub(crate) struct View {
     pub project: String,
     /// The catalogue key of what keeps the run from starting; empty when it can start.
     pub gap: String,
+    /// The settings file that could not be read, empty when it could.
+    pub notice: String,
 }
 
 fn name_of(path: &Path) -> String {
@@ -51,12 +70,24 @@ fn text_of(path: &Path) -> String {
 }
 
 impl Session {
+    /// The session of this machine: settings in the system's config folder.
+    pub(crate) fn system() -> Self {
+        Self::open(config_dir().ok())
+    }
+
     pub(crate) fn open(config: Option<PathBuf>) -> Self {
-        // A file that cannot be read gives the defaults; the next change writes it anew.
-        let settings = config
-            .as_deref()
-            .and_then(|dir| Settings::load(dir).ok())
-            .unwrap_or_default();
+        let mut broken = None;
+        let mut settings = Settings::default();
+        if let Some(dir) = config.as_deref() {
+            match Settings::load(dir) {
+                Ok(loaded) => settings = loaded,
+                Err(e) => {
+                    // Told; the file stays until the user changes something.
+                    eprintln!("klappe-abzug-fenster: {e}");
+                    broken = Some(file_in(dir));
+                }
+            }
+        }
 
         Self {
             config,
@@ -65,6 +96,8 @@ impl Session {
             card: None,
             card_name: String::new(),
             card_size: CardSize { files: 0, bytes: 0 },
+            aside_due: broken.is_some(),
+            broken,
         }
     }
 
@@ -140,19 +173,38 @@ impl Session {
             preview: self.preview_json(),
             project: self.project_json(&plan),
             gap: plan.gap().map(|g| g.key().to_string()).unwrap_or_default(),
+            notice: self.broken.as_deref().map(text_of).unwrap_or_default(),
         }
+    }
+
+    /// The run, if the plan is complete now; the page's `gap` may be older.
+    pub(crate) fn begin(&self) -> Option<Run> {
+        let plan = self.plan();
+        if plan.gap().is_some() {
+            return None;
+        }
+
+        Some(Run(plan))
     }
 
     pub(crate) fn template(&self) -> &str {
         &self.settings.template
     }
 
-    fn save(&self) {
-        let Some(config) = &self.config else {
+    fn save(&mut self) {
+        let Some(config) = self.config.clone() else {
             return;
         };
+        // The user changed something: the unreadable file goes aside first, once.
+        if self.aside_due {
+            if let Err(e) = Settings::set_aside(&config) {
+                eprintln!("klappe-abzug-fenster: {e}");
+                return;
+            }
+            self.aside_due = false;
+        }
         // Losing the settings is no reason to stop the offload.
-        if let Err(e) = self.settings.save(config) {
+        if let Err(e) = self.settings.save(&config) {
             eprintln!("klappe-abzug-fenster: {e}");
         }
     }
@@ -342,5 +394,47 @@ mod tests {
 
         fs::write(root.join("film/projekt.toml"), "").unwrap();
         assert_eq!(json_of(&session.view().project)["valid"], true);
+    }
+
+    #[test]
+    fn begin_checks_the_plan_at_the_click() {
+        let root = scratch("session-begin");
+        for name in ["A001", "ssd1", "ssd2"] {
+            fs::create_dir_all(root.join(name)).unwrap();
+        }
+        let mut session = Session::open(None);
+        session.choose_card(&root.join("A001"));
+        session.add_target(&root.join("ssd1"));
+        session.add_target(&root.join("ssd2"));
+        assert_eq!(session.view().gap, "");
+        assert!(session.begin().is_some());
+
+        // The disk is pulled after the page was drawn.
+        fs::remove_dir_all(root.join("ssd2")).unwrap();
+
+        assert!(session.begin().is_none());
+    }
+
+    #[test]
+    fn a_broken_file_is_told_and_left_alone_until_a_change() {
+        let root = scratch("session-broken");
+        let file = root.join("config/klappe/abzug-fenster.yaml");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, "targets: {\n").unwrap();
+
+        let mut session = Session::open(Some(root.join("config")));
+        session.refresh();
+
+        assert!(session.view().notice.ends_with("abzug-fenster.yaml"));
+        assert_eq!(fs::read_to_string(&file).unwrap(), "targets: {\n");
+
+        session.set_template("{karte}");
+
+        let kept = root.join("config/klappe/abzug-fenster.yaml.kaputt");
+        assert_eq!(fs::read_to_string(kept).unwrap(), "targets: {\n");
+        assert_eq!(
+            Session::open(Some(root.join("config"))).template(),
+            "{karte}"
+        );
     }
 }
