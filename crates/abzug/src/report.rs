@@ -127,8 +127,6 @@ pub(crate) fn write_manifest(
     Ok(path)
 }
 
-/// Adds `run` to this device's report in the project, keeping earlier runs. The file is
-/// read again first and rewritten whole; an unreadable file is an error, never replaced.
 /// The folder of the project reports in `project`.
 pub(crate) fn report_dir(project: &Path) -> PathBuf {
     PROJECT_DIR
@@ -136,6 +134,8 @@ pub(crate) fn report_dir(project: &Path) -> PathBuf {
         .fold(project.to_path_buf(), |p, s| p.join(s))
 }
 
+/// Adds `run` to this device's report in the project, keeping earlier runs. The file is
+/// read again first and rewritten whole; an unreadable file is an error, never replaced.
 pub(crate) fn merge_project(
     project: &Path,
     device: &str,
