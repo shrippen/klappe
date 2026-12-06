@@ -60,6 +60,11 @@ pub enum StoreError {
     #[error("{}: JPEG the PDF export cannot print ({reason:?})", path.display())]
     ImageUnprintable { path: PathBuf, reason: Unprintable },
 
+    /// A path inside a project that the sync does not write or read: not a plain relative
+    /// path, or one that runs through a symbolic link.
+    #[error("{path:?} is not a plain path inside the project")]
+    BadPath { path: String },
+
     /// An image file whose name cannot be used in the project folder.
     #[error("{name:?} is not usable as an image file name")]
     ImageName { name: String },

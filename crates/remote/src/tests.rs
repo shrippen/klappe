@@ -451,4 +451,5 @@ fn fetch_tree_of_missing_folder_is_none() {
     );
 }
 
+mod login;
 mod names;

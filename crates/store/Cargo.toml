@@ -16,6 +16,8 @@ serde_norway.workspace = true
 jiff.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+# Fast 128-bit checksum XXH3 (MIT): the sync's file hashes and the state file's name.
+twox-hash = { version = "2", default-features = false, features = ["std", "xxhash3_128"] }
 
 # The system trash; Android has none (move_to_trash refuses there), and trash does not build for it.
 [target.'cfg(not(target_os = "android"))'.dependencies]

@@ -9,6 +9,7 @@
 //!        └─► views: ShotRow, Track, ScriptLine  (plain data, ready to show)
 //! ```
 
+mod abgleich;
 mod answer_way;
 mod book;
 mod camera_edit;
@@ -53,6 +54,10 @@ mod vfx;
 mod video_options;
 mod views;
 
+pub use abgleich::{
+    read_konto, write_konto, Abgleich, ConflictKind, Held, HeldReason, HeldStep, Keep, Konflikt,
+    Konto, Lauf, NextcloudLogin, SyncAction, SyncProblem, SyncSide,
+};
 pub use book::{BookReport, Candidate, Choice, ImportReport, PendingScene};
 pub use catalog::Language;
 pub use edit::ShotField;

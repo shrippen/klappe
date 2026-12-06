@@ -16,6 +16,13 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 quick-xml = "0.42"
 percent-encoding = "2"
 base64 = "0.23"
+serde.workspace = true
+serde_json.workspace = true
+rustls-native-certs = { version = "0.8", optional = true }
+
+[features]
+# The desktop reads the system's certificates itself; Klappe Companion hands Android's over.
+system-roots = ["dep:rustls-native-certs"]
 
 [lints]
 workspace = true

@@ -14,11 +14,19 @@ klappe-script.workspace = true
 klappe-store.workspace = true
 klappe-export.workspace = true
 klappe-material.workspace = true
+klappe-abgleich.workspace = true
+klappe-remote = { workspace = true, features = ["system-roots"] }
 serde.workspace = true
 serde_norway.workspace = true
-jiff.workspace = true
+# The local time of a conflict copy needs the system time zone.
+jiff = { workspace = true, features = ["tz-system"] }
 serde_json.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+# The sync tests run against a WebDAV server of their own with a test CA (as in klappe-remote).
+rcgen = { version = "0.14", default-features = false, features = ["ring", "crypto", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [lints]
 workspace = true

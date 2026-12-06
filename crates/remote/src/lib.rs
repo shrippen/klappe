@@ -9,6 +9,9 @@
 //! over are trusted, and only HTTPS is spoken.
 
 mod listing;
+mod login;
+#[cfg(feature = "system-roots")]
+mod roots;
 mod tree;
 
 use std::fmt;
@@ -22,6 +25,9 @@ use ureq::tls::{parse_pem, Certificate, PemItem, RootCerts, TlsConfig};
 use ureq::{Agent, Body};
 
 pub use listing::{Entry, EntryKind};
+pub use login::Login;
+#[cfg(feature = "system-roots")]
+pub use roots::system_roots;
 pub use tree::Fetched;
 
 /// A stalled connection on set gives up after this, so a sync never hangs.
@@ -156,31 +162,8 @@ impl Client {
             return Err(RemoteError::Address(without_userinfo(&account.url)));
         }
 
-        let tls = match trust {
-            Trust::Roots => trusting(roots_pem)?,
-            #[cfg(debug_assertions)]
-            Trust::Any => TlsConfig::builder()
-                .disable_verification(true)
-                .unversioned_rustls_crypto_provider(crypto())
-                .build(),
-        };
-        let agent = Agent::config_builder()
-            .tls_config(tls)
-            .https_only(true)
-            .http_status_as_error(false)
-            .allow_non_standard_methods(true)
-            // A redirect is an error: followed, it would turn PUT into GET and lose the upload.
-            .max_redirects(0)
-            .timeout_connect(Some(CONNECT_TIMEOUT))
-            .timeout_global(Some(REQUEST_TIMEOUT))
-            .build()
-            .new_agent();
-
-        let credentials = format!("{}:{}", account.user, account.password);
-        let auth = format!(
-            "Basic {}",
-            base64::engine::general_purpose::STANDARD.encode(credentials)
-        );
+        let agent = agent(roots_pem, trust)?;
+        let auth = basic_auth(&account.user, &account.password);
         // No `user:pass@` in the address: it would show in errors and `Debug`.
         let base = format!("{}/", without_userinfo(&account.url).trim_end_matches('/'));
         Ok(Self { agent, base, auth })
@@ -405,6 +388,38 @@ fn without_userinfo(url: &str) -> String {
     let (authority, tail) = rest.split_at(end);
     let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
     format!("{scheme}://{host}{tail}")
+}
+
+/// An HTTPS client trusting what `trust` says: never plain HTTP, never a redirect.
+fn agent(roots_pem: &[u8], trust: Trust) -> Result<Agent, RemoteError> {
+    let tls = match trust {
+        Trust::Roots => trusting(roots_pem)?,
+        #[cfg(debug_assertions)]
+        Trust::Any => TlsConfig::builder()
+            .disable_verification(true)
+            .unversioned_rustls_crypto_provider(crypto())
+            .build(),
+    };
+    Ok(Agent::config_builder()
+        .tls_config(tls)
+        .https_only(true)
+        .http_status_as_error(false)
+        .allow_non_standard_methods(true)
+        // A redirect is an error: followed, it would turn PUT into GET and lose the upload.
+        .max_redirects(0)
+        .timeout_connect(Some(CONNECT_TIMEOUT))
+        .timeout_global(Some(REQUEST_TIMEOUT))
+        .build()
+        .new_agent())
+}
+
+/// The `Authorization` value for HTTP Basic (RFC 7617).
+fn basic_auth(user: &str, password: &str) -> String {
+    let credentials = format!("{user}:{password}");
+    format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(credentials)
+    )
 }
 
 /// TLS that accepts only certificates leading to one of `roots_pem`.
