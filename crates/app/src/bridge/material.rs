@@ -39,8 +39,7 @@ impl ControllerRust {
     pub(super) fn forget_material(&mut self) {
         self.material_json = QString::default();
         self.material_source = String::new();
-        self.offload_stamp = None;
-        self.rescan_queue.clear();
+        self.offload = Default::default();
     }
 }
 
@@ -228,11 +227,17 @@ impl qobject::Controller {
     /// Reads the source's folder again on a thread of its own; the notice says which program is
     /// missing. `true` if it started.
     pub(super) fn material_rescan(self: Pin<&mut Self>, source: &QString) -> bool {
-        self.rescan_with(source, String::new())
+        self.rescan_with(source, String::new(), Vec::new())
     }
 
-    /// `material_rescan`, with `lead` (what an offload read in) before the notice when done.
-    pub(super) fn rescan_with(mut self: Pin<&mut Self>, source: &QString, lead: String) -> bool {
+    /// `material_rescan`, with `lead` (what an offload read in) before the notice when done and
+    /// the offload `runs` that count as read in once the reading succeeded.
+    pub(super) fn rescan_with(
+        mut self: Pin<&mut Self>,
+        source: &QString,
+        lead: String,
+        runs: Vec<String>,
+    ) -> bool {
         if !self.material_busy().is_empty() {
             return false;
         }
@@ -252,8 +257,14 @@ impl qobject::Controller {
         let id = source.to_string();
         std::thread::spawn(move || {
             // Words are made here: the error type stays on this thread.
+            // A run is read in only when its source was; a failure leaves it for the next look.
             let outcome = materials
                 .rescan(&id)
+                .and_then(|missing| {
+                    materials.mark_offloads_read(&runs)?;
+
+                    Ok(missing)
+                })
                 .map(|missing| notice_of(language, &missing, &lead))
                 .map_err(|e| error_text(language, &e));
 
@@ -271,6 +282,7 @@ impl qobject::Controller {
                 // The data first: whoever sees the source free reads the new recordings.
                 this.as_mut().material_show(&QString::default());
                 this.as_mut().set_material_busy(QString::default());
+                this.as_mut().offload_read(&runs);
                 this.rescan_next();
             });
         });

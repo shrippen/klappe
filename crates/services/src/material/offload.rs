@@ -2,7 +2,7 @@
 //! source, if none is yet, and is read in. Only the report of this machine is read.
 //!
 //! ```text
-//! unterwegs/abzug/<device>.yaml            runs (klappe-abzug) ──► take_offloads ──► source per target
+//! unterwegs/abzug/<device>.yaml            runs (klappe-abzug) ──► pending_offloads ──► source per target
 //! unterwegs/abzug/<device>.genommen.yaml   ids of the runs taken, so a run is read in once
 //! ```
 
@@ -15,33 +15,45 @@ use super::Materials;
 use crate::catalog::Language;
 use crate::error::ServiceError;
 
-/// A source made ready by offload runs; it still has to be read (`Materials::rescan`).
+/// A run of the report that is to be read in; its source exists, it is not read yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Taken {
+pub struct Offload {
+    pub run: String,
     pub source: String,
-    /// The card of the latest run onto the source.
     pub card: String,
-    /// Files of all the runs taken onto it.
     pub file_count: u64,
 }
 
-impl Materials {
-    /// Takes every run of this machine's report that was not taken yet and did not fail: its
-    /// first target becomes a source if none of the project has that folder. One entry per
-    /// source. A run whose target folder is not there (a drive that is out) is left for later;
-    /// a failed run is never taken. Nothing is scanned.
-    pub fn take_offloads(&self) -> Result<Vec<Taken>, ServiceError> {
-        let runs = klappe_store::read_offload_runs(&self.dir, &self.sources_file)?;
-        let mut done = klappe_store::read_taken_runs(&self.dir, &self.sources_file)?;
-        let mut folders = self.source_folders()?;
-        let mut taken: Vec<Taken> = Vec::new();
+/// What the report asks for now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pending {
+    pub offloads: Vec<Offload>,
+    /// A run whose target folder is not there (a drive that is out): look again.
+    pub waiting: bool,
+}
 
-        let fresh: Vec<&OffloadRun> = runs.iter().filter(|r| is_new(r, &done)).collect();
-        for run in fresh {
-            let Some(target) = run.targets.first() else {
+impl Materials {
+    /// The runs of this machine's report that are not read in yet and did not fail, each with
+    /// the source of its first target: a source of the project that has that folder, else a
+    /// new one (made here, so asking again finds it and makes no second). A run whose target
+    /// is not there (`waiting`) or not an absolute path is left out. Nothing is scanned and
+    /// nothing marked: a run counts as read in only after `mark_offloads_read`, so a read
+    /// that did not finish is asked for again.
+    pub fn pending_offloads(&self) -> Result<Pending, ServiceError> {
+        let runs = klappe_store::read_offload_runs(&self.dir, &self.sources_file)?;
+        let done = klappe_store::read_taken_runs(&self.dir, &self.sources_file)?;
+        let mut folders = self.source_folders()?;
+        let mut pending = Pending {
+            offloads: Vec::new(),
+            waiting: false,
+        };
+
+        for run in runs.iter().filter(|r| is_new(r, &done)) {
+            let Some(target) = run.targets.first().filter(|t| t.is_absolute()) else {
                 continue;
             };
             if !target.is_dir() {
+                pending.waiting = true;
                 continue;
             }
 
@@ -53,14 +65,32 @@ impl Materials {
                     id
                 }
             };
-            add(&mut taken, source, run);
-            done.push(run.id.clone());
-        }
-        if !taken.is_empty() {
-            klappe_store::write_taken_runs(&self.dir, &self.sources_file, &done)?;
+            pending.offloads.push(Offload {
+                run: run.id.clone(),
+                source,
+                card: run.card.clone(),
+                file_count: run.file_count,
+            });
         }
 
-        Ok(taken)
+        Ok(pending)
+    }
+
+    /// Records the runs as read in, so they are not asked for again. Call it after the
+    /// source's `rescan` succeeded.
+    pub fn mark_offloads_read(&self, runs: &[String]) -> Result<(), ServiceError> {
+        if runs.is_empty() {
+            return Ok(());
+        }
+        let mut done = klappe_store::read_taken_runs(&self.dir, &self.sources_file)?;
+        let fresh: Vec<String> = runs.iter().filter(|r| !done.contains(r)).cloned().collect();
+        done.extend(fresh);
+
+        Ok(klappe_store::write_taken_runs(
+            &self.dir,
+            &self.sources_file,
+            &done,
+        )?)
     }
 
     /// When this machine's report was last written; a change since the last look is news.
@@ -79,12 +109,12 @@ impl Materials {
     }
 }
 
-/// What the status line says of a source made ready.
-pub fn offload_text(language: Language, taken: &Taken) -> String {
+/// What the status line says of a card read in: `files` is the count the report names.
+pub fn offload_text(language: Language, card: &str, files: u64) -> String {
     language
         .text("material.offloadTaken")
-        .replace("{card}", &taken.card)
-        .replace("{count}", &taken.file_count.to_string())
+        .replace("{card}", card)
+        .replace("{count}", &files.to_string())
 }
 
 fn is_new(run: &OffloadRun, done: &[String]) -> bool {
@@ -114,18 +144,4 @@ fn name_of(target: &Path, card: &str) -> String {
         Some(name) => name.to_string_lossy().into_owned(),
         None => card.to_string(),
     }
-}
-
-/// Counts `run` for `source`, in the entry the source has or a new one.
-fn add(taken: &mut Vec<Taken>, source: String, run: &OffloadRun) {
-    let Some(entry) = taken.iter_mut().find(|t| t.source == source) else {
-        taken.push(Taken {
-            source,
-            card: run.card.clone(),
-            file_count: run.file_count,
-        });
-        return;
-    };
-    entry.card = run.card.clone();
-    entry.file_count += run.file_count;
 }

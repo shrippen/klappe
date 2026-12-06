@@ -70,8 +70,8 @@ pub use light_edit::LightChange;
 pub use material::{
     missing_tool_text, offload_text, part_text, reason_text, role_name, task_name, Assignment,
     CatalogueFault, FileRow, MaterialProblem, MaterialRole, MaterialTask, MaterialView, Materials,
-    MediaKind, Part, ProbeTool, Proposal, Reason, RecordingRow, RoleList, SourceRow, SuggestionRow,
-    Taken,
+    MediaKind, Offload, Part, Pending, ProbeTool, Proposal, Reason, RecordingRow, RoleList,
+    SourceRow, SuggestionRow,
 };
 pub use measure::measure_angle_deg;
 pub use number::{read_number, Range, Unit};

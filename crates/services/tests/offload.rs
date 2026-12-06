@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klappe_services::{offload_text, Language, Materials, Session, Taken};
+use klappe_services::{offload_text, Language, Materials, Offload, Session};
 
 const DEVICE: &str = "0a1b2c3d";
 
@@ -89,25 +89,50 @@ fn the_first_target_becomes_a_source_that_reads_in_once() {
     f.report(DEVICE, &[("run1", "A001", &rushes, 1, "ok")]);
     let materials = f.materials();
 
-    let taken = materials.take_offloads().unwrap();
+    let pending = materials.pending_offloads().unwrap();
 
     let rows = materials.sources().unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].name, "rushes");
     assert_eq!(rows[0].path.as_deref(), Some(rushes.as_path()));
-    let expected = Taken {
+    let expected = Offload {
+        run: "run1".into(),
         source: rows[0].id.clone(),
         card: "A001".into(),
         file_count: 1,
     };
-    assert_eq!(taken, vec![expected]);
+    assert_eq!(pending.offloads, vec![expected]);
+    assert!(!pending.waiting);
     materials.rescan(&rows[0].id).unwrap();
     assert_eq!(materials.recordings(&rows[0].id).unwrap().len(), 1);
+    materials.mark_offloads_read(&["run1".into()]).unwrap();
 
-    // Taken once, also by a window that opens the project again.
-    assert!(materials.take_offloads().unwrap().is_empty());
-    assert!(f.materials().take_offloads().unwrap().is_empty());
+    // Read in once, also by a window that opens the project again.
+    assert!(materials.pending_offloads().unwrap().offloads.is_empty());
+    assert!(f
+        .materials()
+        .pending_offloads()
+        .unwrap()
+        .offloads
+        .is_empty());
     assert_eq!(materials.sources().unwrap().len(), 1);
+}
+
+#[test]
+fn a_run_not_read_in_comes_again() {
+    let f = Fixture::new("unread");
+    let rushes = f.target("rushes", "C0001.MP4");
+    f.report(DEVICE, &[("run1", "A001", &rushes, 1, "ok")]);
+    let materials = f.materials();
+
+    // The ask makes the source; the read never finishes (quit, crash): nothing is marked.
+    assert_eq!(materials.pending_offloads().unwrap().offloads.len(), 1);
+
+    // The next opening: the run is there again, on the same source, none made twice.
+    let again = f.materials().pending_offloads().unwrap();
+    assert_eq!(again.offloads.len(), 1);
+    assert_eq!(materials.sources().unwrap().len(), 1);
+    assert_eq!(again.offloads[0].source, materials.sources().unwrap()[0].id);
 }
 
 #[test]
@@ -121,10 +146,10 @@ fn a_folder_that_is_a_source_already_is_not_added_twice() {
         .unwrap();
     f.report(DEVICE, &[("run1", "A001", &rushes, 1, "ok")]);
 
-    let taken = materials.take_offloads().unwrap();
+    let pending = materials.pending_offloads().unwrap();
 
-    assert_eq!(taken.len(), 1);
-    assert_eq!(taken[0].source, id);
+    assert_eq!(pending.offloads.len(), 1);
+    assert_eq!(pending.offloads[0].source, id);
     assert_eq!(materials.sources().unwrap().len(), 1);
 }
 
@@ -143,11 +168,12 @@ fn a_failed_run_is_left_and_a_conflict_counts() {
     );
     let materials = f.materials();
 
-    let taken = materials.take_offloads().unwrap();
+    let pending = materials.pending_offloads().unwrap();
 
-    // Two runs onto one folder: one source, the files added, the latest card named.
-    assert_eq!(taken.len(), 1);
-    assert_eq!((taken[0].card.as_str(), taken[0].file_count), ("A003", 5));
+    // Two runs onto one folder: one source for both, the failed run is not asked for.
+    let runs: Vec<&str> = pending.offloads.iter().map(|o| o.run.as_str()).collect();
+    assert_eq!(runs, ["odd", "fine"]);
+    assert_eq!(pending.offloads[0].source, pending.offloads[1].source);
     assert_eq!(materials.sources().unwrap().len(), 1);
 }
 
@@ -158,11 +184,30 @@ fn a_target_that_is_not_there_waits_for_its_drive() {
     f.report(DEVICE, &[("run1", "A001", &rushes, 1, "ok")]);
     let materials = f.materials();
 
-    assert!(materials.take_offloads().unwrap().is_empty());
+    let waiting = materials.pending_offloads().unwrap();
+    assert!(waiting.offloads.is_empty());
+    assert!(waiting.waiting);
     assert!(materials.sources().unwrap().is_empty());
 
     f.target("rushes", "C0001.MP4");
-    assert_eq!(materials.take_offloads().unwrap().len(), 1);
+    let plugged = materials.pending_offloads().unwrap();
+    assert_eq!(plugged.offloads.len(), 1);
+    assert!(!plugged.waiting);
+}
+
+/// `src` is a folder beside the tests' working directory: a relative path that exists. The
+/// report holds absolute folders; a relative one is not read as one of this machine.
+#[test]
+fn a_relative_target_is_left_alone() {
+    let f = Fixture::new("relative");
+    f.report(DEVICE, &[("run1", "A001", Path::new("src"), 1, "ok")]);
+    let materials = f.materials();
+
+    let pending = materials.pending_offloads().unwrap();
+
+    assert!(pending.offloads.is_empty());
+    assert!(!pending.waiting);
+    assert!(materials.sources().unwrap().is_empty());
 }
 
 #[test]
@@ -172,7 +217,7 @@ fn only_the_report_of_this_machine_counts() {
     f.report("ffffffff", &[("run1", "A001", &rushes, 1, "ok")]);
     let materials = f.materials();
 
-    assert!(materials.take_offloads().unwrap().is_empty());
+    assert!(materials.pending_offloads().unwrap().offloads.is_empty());
     assert!(materials.offload_stamp().is_none());
     assert!(materials.sources().unwrap().is_empty());
 
@@ -190,21 +235,15 @@ fn a_report_of_a_newer_schema_is_refused_not_read() {
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(&file, "schema: 2\nruns: []\n").unwrap();
 
-    let err = f.materials().take_offloads().unwrap_err();
+    let err = f.materials().pending_offloads().unwrap_err();
 
     assert!(err.to_string().contains("newer"), "{err}");
 }
 
 #[test]
 fn the_notice_names_the_card_and_the_files() {
-    let taken = Taken {
-        source: "x".into(),
-        card: "A001".into(),
-        file_count: 240,
-    };
-
     assert_eq!(
-        offload_text(Language::German, &taken),
+        offload_text(Language::German, "A001", 240),
         "Abzug A001 eingelesen: 240 Datei(en)"
     );
 }

@@ -6,9 +6,10 @@ import "lib"
 // D-70 A3 and F4: a card offload of this machine becomes a source of the material and is read
 // in on a thread of the bridge. The run in the report is taken when the project opens; a second
 // run, appended to the report while the project is open, is taken by a later look
-// (`checkAbzug`, which a timer of the window calls every few seconds); a run is taken once. The
-// report and the files are invented, the second run is appended by qml_tests.rs as soon as this
-// scenario has exported a marker file.
+// (`checkAbzug`, which a timer of the window calls every few seconds); a third run whose target
+// is a drive that is out is taken when the drive is plugged in; a run is read in once. The report
+// and the files are invented; qml_tests.rs appends the runs and makes the third folder as soon
+// as this scenario has exported a marker file for each step.
 Item {
     id: root
 
@@ -31,6 +32,8 @@ Item {
 
     function material() { return JSON.parse(ctl.materialJson) }
 
+    function names() { return material().sources.map(s => s.name).sort() }
+
     Connections {
         target: ctl
         function onMaterialBusyChanged() {
@@ -42,13 +45,13 @@ Item {
 
     // The window's look, quicker: until the run that appears while the project is open is read.
     Timer {
+        id: look
         interval: 100
         repeat: true
-        running: root.phase === 2
         onTriggered: {
             ctl.checkAbzug()
             if (ctl.materialBusy !== "") {
-                running = false
+                stop()
             }
         }
     }
@@ -70,8 +73,10 @@ Item {
 
     function next() {
         if (root.phase === 1 && root.checkFirst()) {
-            root.markOpen()
+            root.mark("abzug-marke.svg", 2)
         } else if (root.phase === 2 && root.checkSecond()) {
+            root.mark("abzug-marke2.svg", 3)
+        } else if (root.phase === 3 && root.checkThird()) {
             root.checkOnce()
         }
     }
@@ -91,40 +96,53 @@ Item {
         return true
     }
 
-    // The project stays open and nothing is new: a look reads nothing. The marker tells the
-    // test that a second run may appear in the report now; the timer above finds it.
-    function markOpen() {
-        ctl.checkAbzug()
-        if (ctl.materialBusy !== "") {
-            return root.fail("a look without news read a source")
+    // The project stays open. The marker tells the test what to play next; the look finds it.
+    // Before the first step nothing is new: a look reads nothing.
+    function mark(name, phase) {
+        if (phase === 2) {
+            ctl.checkAbzug()
+            if (ctl.materialBusy !== "") {
+                return root.fail("a look without news read a source")
+            }
         }
-        if (!ctl.exportTo("svg", "cut", "a4", root.base + "/abzug-marke.svg")) {
+        if (!ctl.exportTo("svg", "cut", "a4", root.base + "/" + name)) {
             return root.fail("the marker was not written: " + ctl.status)
         }
-        root.phase = 2
+        root.phase = phase
+        look.start()
     }
 
+    // The second run is read; the third waits for its drive and makes no source.
     function checkSecond() {
-        const names = material().sources.map(s => s.name).sort()
+        const names = root.names()
         if (names.length !== 2 || names[0] !== "abzug-ziel" || names[1] !== "abzug-ziel2") {
             return root.failed("the second target is no source: " + ctl.materialJson)
         }
         return true
     }
 
-    // Both runs are taken: neither a look nor a new opening reads anything again.
+    // The drive is plugged in while the project is open: the third run is read.
+    function checkThird() {
+        const names = root.names()
+        if (names.length !== 3 || names[2] !== "abzug-ziel3") {
+            return root.failed("the drive's run was not read: " + ctl.materialJson)
+        }
+        return true
+    }
+
+    // All runs are read in: neither a look nor a new opening reads anything again.
     function checkOnce() {
         ctl.checkAbzug()
         if (ctl.materialBusy !== "") {
-            return root.fail("a run was taken twice (look)")
+            return root.fail("a run was read twice (look)")
         }
         root.phase = 0
         if (!ctl.closeProject() || !ctl.openProject(root.base + "/abzug-projekt")) {
             return root.fail("reopening failed: " + ctl.status)
         }
         ctl.materialShow("")
-        if (ctl.materialBusy !== "" || material().sources.length !== 2) {
-            return root.fail("a run was taken twice (opening): " + ctl.materialJson)
+        if (ctl.materialBusy !== "" || material().sources.length !== 3) {
+            return root.fail("a run was read twice (opening): " + ctl.materialJson)
         }
         Qt.exit(0)
     }
