@@ -186,9 +186,9 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
-- `remote/` is used by no block yet and `abgleich/` does not exist yet; `services/` binds both
-  in the stages of D-73 (stage 2, PR #547, adds `abgleich/`; stage 3 the session and the
-  window). Klappe Companion still has its own copy of `remote/` until its switch PR.
+- `abgleich/` exists, but no block calls it yet, and `remote/` is used by no block either;
+  `services/` binds `remote/` and `abgleich/` in stage 3 of D-73 (the session and the window).
+  Klappe Companion still has its own copy of `remote/` until its switch PR.
 - `store/` and `services/` do not read or write `unterwegs/` yet (E-19 to E-23, 04.12.2026);
   only Klappe Companion uses `datenblatt/` so far.
 - The window's screenplay editor (`ScreenplayView.qml`) has what the terminal editor has, but its

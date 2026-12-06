@@ -51,10 +51,12 @@ struct Body {
 }
 
 impl State {
-    /// No file remembered yet for the server folder `ziel`.
+    /// No file remembered yet for the server folder `ziel`, stored in one form: no trailing
+    /// `/`, scheme and host in lower case, percent escapes decoded and re-encoded in capitals
+    /// (`HTTPS://Cloud/dav/%66ilm/` is `https://cloud/dav/film`).
     pub fn new(ziel: &str) -> State {
         State {
-            ziel: ziel.to_string(),
+            ziel: norm_ziel(ziel),
             files: BTreeMap::new(),
         }
     }
@@ -82,7 +84,7 @@ impl State {
         let body: Body = serde_norway::from_str(text).map_err(yaml_error)?;
 
         Ok(State {
-            ziel: body.ziel,
+            ziel: norm_ziel(&body.ziel),
             files: body.files,
         })
     }
@@ -115,6 +117,7 @@ pub enum Outcome {
 /// or dropped. Paths without an outcome (unresolved conflicts, failed steps, skipped files)
 /// keep their old entry; an `old` made for another folder is forgotten first.
 pub fn next_state(old: &State, ziel: &str, applied: &[(String, Outcome)]) -> State {
+    let ziel = norm_ziel(ziel);
     let mut files = if old.ziel == ziel {
         old.files.clone()
     } else {
@@ -131,8 +134,64 @@ pub fn next_state(old: &State, ziel: &str, applied: &[(String, Outcome)]) -> Sta
         }
     }
 
-    State {
-        ziel: ziel.to_string(),
-        files,
+    State { ziel, files }
+}
+
+/// Bytes a path keeps unescaped: unreserved characters and the separators of a URL.
+fn plain_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b"-._~/:@".contains(&b)
+}
+
+/// The one form of a folder address, see `State::new`.
+pub(crate) fn norm_ziel(ziel: &str) -> String {
+    let ziel = ziel.trim_end_matches('/');
+    let (head, rest) = match ziel.split_once("://") {
+        Some((scheme, rest)) => (format!("{}://", scheme.to_lowercase()), rest),
+        None => (String::new(), ziel),
+    };
+    let (authority, path) = match rest.find('/') {
+        Some(i) => rest.split_at(i),
+        None => (rest, ""),
+    };
+    let authority = match authority.rsplit_once('@') {
+        Some((user, host)) => format!("{user}@{}", host.to_lowercase()),
+        None => authority.to_lowercase(),
+    };
+
+    format!("{head}{authority}{}", recode(path))
+}
+
+/// Decodes `%XX` and encodes again: everything but `plain_byte` as `%` and two capitals.
+fn recode(path: &str) -> String {
+    let bytes = path.as_bytes();
+    let mut raw = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok());
+        let decoded = hex
+            .filter(|_| bytes[i] == b'%')
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match decoded {
+            Some(b) => {
+                raw.push(b);
+                i += 3;
+            }
+            None => {
+                raw.push(bytes[i]);
+                i += 1;
+            }
+        }
     }
+
+    let mut out = String::new();
+    for b in raw {
+        if plain_byte(b) {
+            out.push(b as char);
+            continue;
+        }
+        out.push_str(&format!("%{b:02X}"));
+    }
+    out
 }

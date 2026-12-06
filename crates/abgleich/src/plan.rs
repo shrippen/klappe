@@ -3,9 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::name::is_conflict_copy;
-use crate::state::{Seen, State};
+use crate::state::{norm_ziel, Seen, State};
 
 /// Folders never synced, at any depth: Git's and the project folder's short-lived one.
+/// Fewer deletes than this never trip the "most gone" guard.
+const MASS_DELETE_MIN: usize = 2;
+
 const FIXED_SKIP: [&str; 2] = [".git", ".abgleich"];
 
 /// A file on this machine; `hash` is whatever the caller computes, only compared.
@@ -64,13 +67,18 @@ pub enum Refusal {
     /// This side holds none of the remembered files (an empty folder, a wrong mount, a server
     /// that lost its data): deleting every file on the other side is not done.
     SideEmpty(Side),
+    /// More than half of the remembered files (at least two) are gone on this side.
+    MostGone(Side),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {
     pub steps: Vec<Step>,
-    /// Set when deletes were left out of `steps`; the caller shows it.
+    /// Set when the delete guard tripped: `steps` is then empty and `held` has the whole plan.
+    /// The caller shows it; only a user's confirmation executes `held`. Unconfirmed, nothing
+    /// happens, the state stays and the next run trips again.
     pub refused: Option<Refusal>,
+    pub held: Vec<Step>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,10 +123,12 @@ struct Found<'a> {
 ///
 /// - Paths are matched in NFC; a `Step` keeps each side's own spelling.
 /// - Keys that differ only in case clash (`CaseClash`), as do two spellings of one key on a side.
-/// - If a side holds none of the remembered files, the deletes it would cause are left out of
-///   `steps` and `refused` says so.
+/// - `ziel` is compared in the form of `State::new`.
+/// - Mass-delete guard: if a side holds none of the remembered files, or more than half of
+///   them (at least two) would be deleted on the other side, `steps` is empty, `held` is the
+///   whole plan and `refused` says why. Executing `held` is the user's confirmed choice.
 pub fn plan(local: &[Local], remote: &[Remote], state: &State, ziel: &str, skip: &[&str]) -> Plan {
-    let known = if state.ziel() == ziel {
+    let known = if state.ziel() == norm_ziel(ziel) {
         state.clone()
     } else {
         State::new(ziel)
@@ -159,8 +169,7 @@ pub fn plan(local: &[Local], remote: &[Remote], state: &State, ziel: &str, skip:
         steps.push(step(path, here, there, action));
     }
 
-    let refused = guard(&mut steps, &found, &known);
-    Plan { steps, refused }
+    guard(steps, &found, &known)
 }
 
 fn step(path: &str, here: Option<&Local>, there: Option<&Remote>, action: Action) -> Step {
@@ -190,30 +199,71 @@ fn clashing_keys<'a>(found: &'a BTreeMap<String, Found>) -> BTreeSet<&'a str> {
         .collect()
 }
 
-/// Drops the deletes of a side that holds none of the remembered files: that looks like a
-/// lost folder, not like the user deleting everything.
-fn guard(steps: &mut Vec<Step>, found: &BTreeMap<String, Found>, known: &State) -> Option<Refusal> {
-    let remembered = || known.paths().filter_map(|p| found.get(p));
-    let local_empty = !remembered().any(|f| !f.here.is_empty());
-    let remote_empty = !remembered().any(|f| !f.there.is_empty());
+/// Trips on a mass delete: a side that holds none of the remembered files, or more than half
+/// of them (at least two) would be deleted on the other side. That looks like a lost folder,
+/// not like the user's work. Then nothing is executed: `held` keeps the whole plan.
+fn guard(steps: Vec<Step>, found: &BTreeMap<String, Found>, known: &State) -> Plan {
+    let remembered: Vec<&Found> = known.paths().filter_map(|p| found.get(p)).collect();
+    let total = remembered.len();
+    let count = |action| steps.iter().filter(|s| s.action == action).count();
 
-    let before = steps.len();
-    steps.retain(|s| {
-        let held_back = match s.action {
-            Action::DeleteLocal => remote_empty,
-            Action::DeleteRemote => local_empty,
-            _ => false,
+    let remote_gone = trip(
+        count(Action::DeleteLocal),
+        !remembered.iter().any(|f| !f.there.is_empty()),
+        total,
+    );
+    let local_gone = trip(
+        count(Action::DeleteRemote),
+        !remembered.iter().any(|f| !f.here.is_empty()),
+        total,
+    );
+    let refused = remote_gone
+        .map(|t| t.with(Side::Remote))
+        .or_else(|| local_gone.map(|t| t.with(Side::Local)));
+    let Some(refused) = refused else {
+        return Plan {
+            steps,
+            refused: None,
+            held: Vec::new(),
         };
-        !held_back
-    });
-    if steps.len() == before {
+    };
+
+    Plan {
+        steps: Vec::new(),
+        refused: Some(refused),
+        held: steps,
+    }
+}
+
+/// The guard's verdict for one side before it is told which side.
+#[derive(Clone, Copy)]
+enum Trip {
+    Empty,
+    Most,
+}
+
+impl Trip {
+    fn with(self, side: Side) -> Refusal {
+        match self {
+            Trip::Empty => Refusal::SideEmpty(side),
+            Trip::Most => Refusal::MostGone(side),
+        }
+    }
+}
+
+/// `deletes` of `total` remembered files, `empty` when the side holds none of them.
+fn trip(deletes: usize, empty: bool, total: usize) -> Option<Trip> {
+    if deletes == 0 {
         return None;
     }
-    if remote_empty {
-        return Some(Refusal::SideEmpty(Side::Remote));
+    if empty {
+        return Some(Trip::Empty);
+    }
+    if deletes >= MASS_DELETE_MIN && deletes * 2 > total {
+        return Some(Trip::Most);
     }
 
-    Some(Refusal::SideEmpty(Side::Local))
+    None
 }
 
 /// `.git` or `.abgleich` anywhere in the path, a conflict copy, or under a caller's entry.

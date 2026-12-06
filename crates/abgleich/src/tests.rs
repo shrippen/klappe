@@ -332,6 +332,7 @@ fn empty_server_does_not_delete_everything_here() {
     let p = full(&[l("a", "h1"), l("b", "h1")], &[], &old);
 
     assert!(p.steps.is_empty());
+    assert_eq!(p.held.len(), 2);
     assert_eq!(p.refused, Some(Refusal::SideEmpty(Side::Remote)));
 }
 
@@ -341,6 +342,7 @@ fn empty_folder_does_not_delete_everything_there() {
     let p = full(&[], &[r("a", "e1"), r("b", "e1")], &old);
 
     assert!(p.steps.is_empty());
+    assert_eq!(p.held.len(), 2);
     assert_eq!(p.refused, Some(Refusal::SideEmpty(Side::Local)));
 }
 
@@ -349,7 +351,11 @@ fn server_missing_all_remembered_files_is_refused_too() {
     let old = state_of(&["a", "b"]);
     let p = full(&[l("a", "h1"), l("b", "h1")], &[r("new", "e9")], &old);
 
-    assert_eq!(actions(&p), [Action::Download]);
+    assert!(p.steps.is_empty());
+    assert_eq!(
+        p.held.iter().map(|s| s.action).collect::<Vec<_>>(),
+        [Action::DeleteLocal, Action::DeleteLocal, Action::Download]
+    );
     assert_eq!(p.refused, Some(Refusal::SideEmpty(Side::Remote)));
 }
 
@@ -634,4 +640,135 @@ fn the_abgleich_folder_is_never_synced() {
     );
 
     assert_eq!(p.steps.len(), 1);
+}
+
+// Two runs: the guard trips again when nothing was executed.
+
+#[test]
+fn guard_trips_again_on_the_next_run_here_empty() {
+    let state = state_of(&["a", "b"]);
+    let remote = [r("a", "e1"), r("b", "e1"), r("d", "e9")];
+    let first = full(&[], &remote, &state);
+
+    assert!(first.steps.is_empty());
+    assert_eq!(first.refused, Some(Refusal::SideEmpty(Side::Local)));
+    assert!(first.held.iter().any(|s| s.action == Action::Download));
+
+    // Nothing ran, so the state is the same.
+    let second = full(&[], &remote, &state);
+
+    assert_eq!(second, first);
+}
+
+#[test]
+fn guard_trips_again_on_the_next_run_server_empty() {
+    let state = state_of(&["a", "b"]);
+    let local = [l("a", "h1"), l("b", "h1"), l("d", "h9")];
+    let first = full(&local, &[], &state);
+
+    assert!(first.steps.is_empty());
+    assert_eq!(first.refused, Some(Refusal::SideEmpty(Side::Remote)));
+    assert_eq!(full(&local, &[], &state), first);
+}
+
+#[test]
+fn held_is_the_whole_plan() {
+    let state = state_of(&["a", "b"]);
+    let p = full(&[l("a", "h1"), l("b", "h1"), l("n", "h")], &[], &state);
+
+    assert_eq!(
+        p.held.iter().map(|s| s.action).collect::<Vec<_>>(),
+        [Action::DeleteLocal, Action::DeleteLocal, Action::Upload]
+    );
+}
+
+#[test]
+fn most_gone_trips_the_guard() {
+    let state = state_of(&["a", "b", "c", "d"]);
+    let local = [l("a", "h1"), l("b", "h1"), l("c", "h1"), l("d", "h1")];
+    let p = full(&local, &[r("d", "e1")], &state);
+
+    assert!(p.steps.is_empty());
+    assert_eq!(p.refused, Some(Refusal::MostGone(Side::Remote)));
+    assert_eq!(p.held.len(), 4);
+}
+
+#[test]
+fn half_gone_does_not_trip() {
+    let state = state_of(&["a", "b", "c", "d"]);
+    let local = [l("a", "h1"), l("b", "h1"), l("c", "h1"), l("d", "h1")];
+    let p = full(&local, &[r("c", "e1"), r("d", "e1")], &state);
+
+    assert_eq!(p.refused, None);
+    assert_eq!(p.steps.len(), 4);
+}
+
+#[test]
+fn one_of_four_gone_deletes_normally() {
+    let state = state_of(&["a", "b", "c", "d"]);
+    let local = [l("a", "h1"), l("b", "h1"), l("c", "h1"), l("d", "h1")];
+    let remote = [r("b", "e1"), r("c", "e1"), r("d", "e1")];
+    let p = full(&local, &remote, &state);
+
+    assert_eq!(p.refused, None);
+    assert_eq!(p.steps[0].action, Action::DeleteLocal);
+}
+
+#[test]
+fn most_deleted_here_trips_for_the_server() {
+    let state = state_of(&["a", "b", "c", "d"]);
+    let remote = [r("a", "e1"), r("b", "e1"), r("c", "e1"), r("d", "e1")];
+    let p = full(&[l("d", "h1")], &remote, &state);
+
+    assert_eq!(p.refused, Some(Refusal::MostGone(Side::Local)));
+    assert!(p.steps.is_empty());
+}
+
+// The folder address.
+
+#[test]
+fn ziel_is_compared_in_one_form() {
+    let state = state_of(&["a"]);
+    let state = next_state(&state, "https://cloud/dav/film", &[]);
+    let state = next_state(
+        &state,
+        "https://cloud/dav/film",
+        &[("a".into(), Outcome::Synced(seen("h1", "e1")))],
+    );
+
+    for ziel in [
+        "https://cloud/dav/film/",
+        "HTTPS://Cloud/dav/film",
+        "https://cloud/dav/%66ilm",
+    ] {
+        let p = plan(&[l("a", "h1")], &[r("a", "e1")], &state, ziel, &[]);
+
+        assert_eq!(actions(&p), [Action::Same], "{ziel}");
+    }
+}
+
+#[test]
+fn ziel_keeps_what_differs() {
+    let state = next_state(
+        &State::new("https://cloud/dav/film"),
+        "https://cloud/dav/film",
+        &[("a".into(), Outcome::Synced(seen("h1", "e1")))],
+    );
+    let p = plan(
+        &[l("a", "h1")],
+        &[r("a", "e1")],
+        &state,
+        "https://cloud/dav/Film",
+        &[],
+    );
+
+    assert_eq!(actions(&p), [Action::Conflict(ConflictKind::BothAdded)]);
+}
+
+#[test]
+fn state_stores_the_normal_form() {
+    let state = State::new("HTTPS://Cloud/dav/Film%20x/");
+
+    assert_eq!(state.ziel(), "https://cloud/dav/Film%20x");
+    assert_eq!(State::parse(&state.write().unwrap()).unwrap(), state);
 }

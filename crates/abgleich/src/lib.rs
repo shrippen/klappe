@@ -14,9 +14,13 @@
 //!   unknown before a download, so two changed (or two added) sides are always a conflict; the
 //!   caller compares the content then and may call it `Same`.
 //! - Paths equal after case folding but not equal clash (`CaseClash`) and are never touched.
-//! - A state made for another server folder (`ziel`) counts as none: nothing is deleted.
-//! - If a side holds none of the remembered files, `plan` leaves out the deletes that causes
-//!   and reports `Refusal::SideEmpty`; the caller shows it.
+//! - A state made for another server folder (`ziel`, compared in the normal form of
+//!   `State::new`) counts as none: nothing is deleted.
+//! - Mass-delete guard: if a side holds none of the remembered files (`SideEmpty`), or more
+//!   than half of them, at least two (`MostGone`), would be deleted on the other side, `plan`
+//!   returns no `steps`, the whole plan as `held` and the `Refusal`. The caller shows it and
+//!   runs `held` only on the user's confirmation; otherwise nothing changes and the next run
+//!   trips again.
 //! - Never synced: `.git`, `.abgleich`, conflict copies (`conflict_name`), the caller's `skip` list.
 
 mod name;
