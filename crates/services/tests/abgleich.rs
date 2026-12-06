@@ -9,8 +9,8 @@ use std::sync::Once;
 
 use dav_server::{Dav, APP_PASSWORD, LOGIN_TOKEN};
 use klappe_services::{
-    read_konto, write_konto, Abgleich, ConflictKind, HeldReason, Keep, Konflikt, Konto, Language,
-    NextcloudLogin, ServiceError, SyncSide,
+    read_konto, remove_konto, sync_key, write_konto, Abgleich, ConflictKind, HeldReason, Keep,
+    Konflikt, Konto, Language, NextcloudLogin, ServiceError, SyncSide,
 };
 
 const PASSWORD: &str = "geheim";
@@ -493,17 +493,42 @@ fn no_debug_output_shows_the_password_or_the_login_token() {
     );
 }
 
+/// D-73, owner 06.12.: an account per project, not per machine; kept outside the project.
 #[test]
-fn the_account_is_kept_without_a_password() {
-    config();
-    let konto = Konto {
+fn each_project_keeps_its_own_account_without_a_password() {
+    let f = fix("konto-a");
+    let g = fix("konto-b");
+    let anna = Konto {
         url: "https://cloud.example/remote.php/dav/files/anna/".into(),
         user: "anna".into(),
     };
 
-    write_konto(&konto).unwrap();
+    write_konto(&f.dir, &anna).unwrap();
 
-    assert_eq!(read_konto().unwrap(), Some(konto));
-    let file = fs::read_to_string(tmp("config").join("klappe/konto.yaml")).unwrap();
-    assert!(file.contains("anna") && !file.to_lowercase().contains("password"));
+    assert_eq!(read_konto(&f.dir).unwrap(), Some(anna));
+    assert_eq!(read_konto(&g.dir).unwrap(), None);
+    let key = sync_key(&f.dir).unwrap();
+    let file = tmp("config").join(format!("klappe/abgleich/{key}.konto.yaml"));
+    let text = fs::read_to_string(file).unwrap();
+    assert!(text.contains("anna") && !text.to_lowercase().contains("password"));
+    assert!(!fs::read_dir(&f.dir).unwrap().any(|e| e
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .contains("konto")));
+}
+
+#[test]
+fn removing_the_account_unlinks_the_project() {
+    let f = fix("konto-weg");
+    let konto = Konto {
+        url: f.dav.url.clone(),
+        user: "anna".into(),
+    };
+    write_konto(&f.dir, &konto).unwrap();
+
+    remove_konto(&f.dir).unwrap();
+
+    assert_eq!(read_konto(&f.dir).unwrap(), None);
+    assert_eq!(f.ab.link().unwrap(), None);
 }

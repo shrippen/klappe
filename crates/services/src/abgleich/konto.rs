@@ -1,4 +1,6 @@
-//! The account of this machine and Nextcloud's browser login.
+//! The account of a project and Nextcloud's browser login.
+
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -7,8 +9,8 @@ use klappe_remote::{Login, Trust};
 use crate::abgleich::problem::SyncProblem;
 use crate::error::ServiceError;
 
-/// The account of this machine, without the password: the window keeps that in the system's
-/// keystore and hands it over when it connects.
+/// The account of one project on this machine (D-73), without the password: the window keeps
+/// that in the system's keystore under `sync_key` and hands it over when it connects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Konto {
     /// The WebDAV address, e.g. `https://cloud.example/remote.php/dav/files/anna/`.
@@ -16,9 +18,9 @@ pub struct Konto {
     pub user: String,
 }
 
-/// The account of this machine; `None` if none is set up.
-pub fn read_konto() -> Result<Option<Konto>, ServiceError> {
-    let file = klappe_store::konto_file()?;
+/// The account of project `dir`; `None` if none is set up.
+pub fn read_konto(dir: &Path) -> Result<Option<Konto>, ServiceError> {
+    let file = klappe_store::konto_file(dir)?;
     let Some(bytes) = klappe_store::read_konto(&file)? else {
         return Ok(None);
     };
@@ -28,13 +30,26 @@ pub fn read_konto() -> Result<Option<Konto>, ServiceError> {
         .map_err(|e| SyncProblem::Konto(e.to_string()).into())
 }
 
-pub fn write_konto(konto: &Konto) -> Result<(), ServiceError> {
+pub fn write_konto(dir: &Path, konto: &Konto) -> Result<(), ServiceError> {
     let text = serde_norway::to_string(konto).map_err(|e| SyncProblem::Konto(e.to_string()))?;
 
     Ok(klappe_store::write_konto(
-        &klappe_store::konto_file()?,
+        &klappe_store::konto_file(dir)?,
         text.as_bytes(),
     )?)
+}
+
+/// Forgets the account of project `dir` and its sync state: the project is local again.
+pub fn remove_konto(dir: &Path) -> Result<(), ServiceError> {
+    klappe_store::remove_konto(&klappe_store::konto_file(dir)?)?;
+    klappe_store::remove_state(&klappe_store::state_file(dir)?)?;
+
+    Ok(())
+}
+
+/// The name of project `dir` in the system's keystore (and this machine's sync files).
+pub fn sync_key(dir: &Path) -> Result<String, ServiceError> {
+    Ok(klappe_store::sync_key(dir)?)
 }
 
 /// A Nextcloud login begun on the server, waiting for the person in the browser.

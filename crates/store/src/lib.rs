@@ -52,8 +52,9 @@ use klappe_model::{
 use serde::{Deserialize, Serialize};
 
 pub use abgleich::{
-    konto_file, read_konto, read_state, read_sync_file, remove_state, remove_sync_file, state_file,
-    sync_files, sync_hash, write_konto, write_state, write_sync_file, SyncFile,
+    konto_file, read_konto, read_state, read_sync_file, remove_konto, remove_state,
+    remove_sync_file, state_file, sync_files, sync_hash, sync_key, write_konto, write_state,
+    write_sync_file, SyncFile,
 };
 pub use camera::builtin_camera_presets;
 use characters::{encode_characters, load_characters};

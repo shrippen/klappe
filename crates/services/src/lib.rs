@@ -55,8 +55,8 @@ mod video_options;
 mod views;
 
 pub use abgleich::{
-    read_konto, write_konto, Abgleich, ConflictKind, Held, HeldReason, HeldStep, Keep, Konflikt,
-    Konto, Lauf, NextcloudLogin, SyncAction, SyncProblem, SyncSide,
+    read_konto, remove_konto, sync_key, write_konto, Abgleich, ConflictKind, Held, HeldReason,
+    HeldStep, Keep, Konflikt, Konto, Lauf, NextcloudLogin, SyncAction, SyncProblem, SyncSide,
 };
 pub use book::{BookReport, Candidate, Choice, ImportReport, PendingScene};
 pub use catalog::Language;
