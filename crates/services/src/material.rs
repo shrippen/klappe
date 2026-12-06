@@ -10,6 +10,7 @@
 //! There is no undo for material in this stage: a change is written when it is made.
 
 mod listing;
+mod offload;
 mod problem;
 mod resolve;
 mod rows;
@@ -26,6 +27,7 @@ use klappe_store::SourcePaths;
 pub use klappe_material::{Assignment, MediaKind, Part, Proposal, Reason, RoleList};
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
 pub use klappe_store::Tool as ProbeTool;
+pub use offload::{offload_text, Taken};
 pub use problem::MaterialProblem;
 pub use rows::{CatalogueFault, FileRow, RecordingRow, SourceRow, SuggestionRow};
 pub use text::{missing_tool_text, part_text, reason_text, role_name, task_name};

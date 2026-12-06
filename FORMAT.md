@@ -747,6 +747,16 @@ kein Programm.
   Konfigurationsordner (`$XDG_CONFIG_HOME`, sonst `~/.config`, Windows `%APPDATA%`, macOS
   `~/Library/Application Support`). Das Programm liest seine Datei vor dem Schreiben neu und
   hängt den Lauf an.
+- Klappe liest diesen Bericht, aber nur den dieses Geräts (die Zielordner gelten für diesen
+  Rechner), beim Öffnen des Projekts und, solange es offen ist, alle paar Sekunden, wenn sich die
+  Änderungszeit der Datei ändert (D-70 A3, F4). Aus jedem Lauf mit `state` `ok` oder `conflict`,
+  der noch nicht genommen ist, wird das erste Ziel eine Quelle des Materials (Name: der Ordnername;
+  unter `material/` und in `quellen.yaml`), wenn das Projekt keine Quelle mit diesem Ordner hat
+  (verglichen als aufgelöste Pfade), und die Quelle wird eingelesen. Ein Lauf mit `failed` wird
+  nicht genommen; ein Lauf, dessen Zielordner fehlt (Laufwerk nicht da), bleibt für später.
+- `unterwegs/abzug/<gerät>.genommen.yaml` schreibt Klappe: `schema` (1) und `runs`, die Ids der
+  Läufe, die es genommen hat, damit ein Lauf nur einmal eingelesen wird. Je Projekt und Gerät, wie
+  der Bericht; die Datei bleibt beim Projekt und übersteht einen Neustart.
 - `unterwegs/` gehört nicht zu den Dateien, die `save` schreibt oder aufräumt; die
   Formatversion gilt dafür nicht.
 
