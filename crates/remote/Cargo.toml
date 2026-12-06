@@ -1,0 +1,24 @@
+[package]
+name = "klappe-remote"
+description = "The only door to a server: WebDAV over HTTPS, bytes in and out."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider"] }
+# The crypto of rustls; ureq's own `rustls` feature would also bring webpki-roots (CDLA),
+# and only the platform's certificates are trusted anyway.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+quick-xml = "0.42"
+percent-encoding = "2"
+base64 = "0.23"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["ring", "crypto", "pem"] }
