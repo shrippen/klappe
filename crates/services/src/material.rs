@@ -17,7 +17,7 @@ mod text;
 
 use std::path::{Path, PathBuf};
 
-use klappe_material::{Catalog, Source};
+use klappe_material::{Catalog, MaterialError, Source};
 use klappe_model::{random_id, Project};
 use klappe_store::SourcePaths;
 
@@ -25,7 +25,7 @@ pub use klappe_material::{Assignment, MediaKind, Part, Proposal, Reason, RoleLis
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
 pub use klappe_store::Tool as ProbeTool;
 pub use problem::MaterialProblem;
-pub use rows::{FileRow, RecordingRow, SourceRow, SuggestionRow};
+pub use rows::{CatalogueFault, FileRow, RecordingRow, SourceRow, SuggestionRow};
 pub use text::{missing_tool_text, reason_text, role_name, task_name};
 
 use crate::error::ServiceError;
@@ -86,9 +86,13 @@ impl Materials {
         let mut rows = Vec::new();
         // One catalogue that cannot be read hides only its own source.
         for (id, bytes) in klappe_store::read_catalogs(&self.dir)? {
-            match parse(&bytes) {
+            let path = paths.get(&id);
+            match Catalog::from_yaml(&String::from_utf8_lossy(&bytes)) {
                 Ok(catalog) => rows.push(SourceRow::of(&catalog, paths.get(&catalog.source.id))),
-                Err(_) => rows.push(SourceRow::unreadable(&id, paths.get(&id))),
+                Err(MaterialError::NewerSchema { .. }) => {
+                    rows.push(SourceRow::unreadable(&id, path, CatalogueFault::Newer));
+                }
+                Err(_) => rows.push(SourceRow::unreadable(&id, path, CatalogueFault::Broken)),
             }
         }
         rows.sort_by(|a, b| a.name.cmp(&b.name));

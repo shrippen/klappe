@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use klappe_services::{
-    missing_tool_text, reason_text, role_name, task_name, Assignment, Language, MaterialProblem,
-    Materials, ProbeTool, Proposal, RecordingRow, ServiceError, Session,
+    missing_tool_text, reason_text, role_name, task_name, Assignment, CatalogueFault, Language,
+    MaterialProblem, Materials, ProbeTool, Proposal, RecordingRow, ServiceError, Session,
 };
 
 fn example() -> PathBuf {
@@ -374,7 +374,12 @@ fn an_unreadable_catalogue_does_not_hide_the_others() {
     let rows = materials.sources().unwrap();
     assert_eq!(rows.len(), 2);
     let good = rows.iter().find(|r| r.id == id).unwrap();
-    assert!(!good.unreadable);
+    assert_eq!(good.unreadable, None);
     let bad = rows.iter().find(|r| r.id == "zukunft").unwrap();
-    assert!(bad.unreadable);
+    assert_eq!(bad.unreadable, Some(CatalogueFault::Newer));
+
+    fs::write(f.session.dir().join("material/kaputt.yaml"), "schema: [").unwrap();
+    let rows = materials.sources().unwrap();
+    let broken = rows.iter().find(|r| r.id == "kaputt").unwrap();
+    assert_eq!(broken.unreadable, Some(CatalogueFault::Broken));
 }
