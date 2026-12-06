@@ -15,9 +15,6 @@ pub const STATE_HELD: &str = "held";
 pub const STATE_OFFLINE: &str = "offline";
 pub const STATE_ERROR: &str = "error";
 
-/// What the debug text of the network error of the server's client begins with. The window
-/// cannot name that error type (it calls `services/` only), and `services/` offers no test.
-
 /// What a request to start a run meets.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Begin {
