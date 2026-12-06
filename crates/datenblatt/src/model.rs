@@ -171,7 +171,7 @@ fn default_first_day() -> String {
 }
 
 impl Settings {
-    /// The span is a number of hours of 0 or more.
+    /// The span is a number of hours of 0 or more; the first day's name ends in a digit.
     pub fn validate(&self) -> Result<(), VfxError> {
         if !self.scan_gap_h.is_finite() || self.scan_gap_h < 0.0 {
             return Err(VfxError::BadSpan);
