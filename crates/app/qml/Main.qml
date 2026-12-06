@@ -109,6 +109,8 @@ Kirigami.ApplicationWindow {
                 onOpenRequested: root.switchProject(() => openFolderDialog.open())
                 onCloseRequested: guard.run(() => ctl.closeProject(), "project.closeSave")
                 onProjectRequested: projectDialog.open()
+                onSyncConflictsRequested: syncConflicts.open()
+                onSyncHeldRequested: syncHeld.open()
                 onBookRequested: bookDialog.open()
                 onTemplateImportRequested: templateImportDialog.open()
                 onTemplateExportRequested: templateExportDialog.open()
@@ -450,6 +452,16 @@ Kirigami.ApplicationWindow {
         texts: texts
         controller: ctl
     }
+    SyncConflictDialog {
+        id: syncConflicts
+        texts: texts
+        controller: ctl
+    }
+    SyncHeldDialog {
+        id: syncHeld
+        texts: texts
+        controller: ctl
+    }
     BookDialog {
         id: bookDialog
         texts: texts
@@ -471,6 +483,8 @@ Kirigami.ApplicationWindow {
     Component.onCompleted: {
         ctl.loadRecent(recent.projects)
         ctl.serveAssistant()
+        // The project opened at start syncs too; a later one does it on opening.
+        ctl.syncOpen()
     }
 
     // Closing keeps the last seconds too: they go to the backup, offered at the next open.

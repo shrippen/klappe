@@ -359,6 +359,15 @@ Item {
                         folder: root.project.folder || root.noFolder
                     }
 
+                    // The sync with a server (D-73).
+                    SyncForm {
+                        objectName: "syncForm"
+                        Layout.fillWidth: true
+                        texts: root.texts
+                        controller: root.controller
+                        title: root.controller.title
+                    }
+
                     // How new shots are numbered (LH-76): one scheme per project.
                     ColumnLayout {
                         Layout.fillWidth: true

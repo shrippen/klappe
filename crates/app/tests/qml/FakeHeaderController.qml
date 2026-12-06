@@ -9,6 +9,11 @@ QtObject {
     property string status: ""
     property string statusPath: ""
     property bool dirty: false
+    // The sync's button (D-73): none while the project is not linked.
+    property string syncState: ""
+    property string syncConflicts: ""
+    property real syncLast: 0
+    function syncNow() { call("syncNow", []) }
     property bool canUndo: true
     property bool canRedo: true
     property string undoStep: ""
