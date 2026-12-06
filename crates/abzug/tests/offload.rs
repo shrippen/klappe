@@ -432,3 +432,19 @@ fn a_folder_without_a_project_is_refused() {
     assert!(!typo.exists());
     assert!(!a.exists());
 }
+
+/// `..` behind a link goes up from where the link points: a link into the card followed by
+/// `..` is a target on the card.
+#[cfg(unix)]
+#[test]
+fn a_target_through_a_link_onto_the_card_is_refused() {
+    let sb = Sandbox::new("link-target");
+    let home = sb.root.join("home");
+    fs::create_dir_all(&home).expect("mkdir");
+    std::os::unix::fs::symlink(sb.card().join("A001"), home.join("link")).expect("symlink");
+    let a = sb.target("A");
+    let sneaky = home.join("link/../kopie");
+    let out = sb.abzug(&[&a, &sneaky]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.card().join("kopie").exists());
+}

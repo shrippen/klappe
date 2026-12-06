@@ -155,11 +155,25 @@ fn check_project(project: Option<&Path>, card: &Path) -> Result<(), AbzugError> 
 /// The file every Klappe project folder holds.
 const PROJECT_FILE: &str = "projekt.toml";
 
-/// `path` with `.` dropped and each `..` taking back the part before it, by the text alone:
-/// `/media/x/neu/../CARD01` is `/media/x/CARD01` even while `neu` does not exist.
-fn lexical(path: &Path) -> PathBuf {
+/// Where `path` really is, walked part by part: while the path so far exists the system
+/// resolves it (links, and `..` from where a link points); after the first part that does
+/// not exist yet, `.` is dropped and `..` takes back the part before it, by the text alone.
+/// `/media/x/neu/../CARD01` is `/media/x/CARD01` while `neu` does not exist.
+fn resolved(path: &Path) -> Result<PathBuf, AbzugError> {
+    let absolute = std::path::absolute(path).map_err(io_at(path))?;
     let mut out = PathBuf::new();
-    for part in path.components() {
+    let mut on_disk = true;
+    for part in absolute.components() {
+        if on_disk {
+            let next = out.join(part);
+            match next.canonicalize() {
+                Ok(real) => {
+                    out = real;
+                    continue;
+                }
+                Err(_) => on_disk = false,
+            }
+        }
         match part {
             Component::CurDir => {}
             Component::ParentDir => {
@@ -168,28 +182,7 @@ fn lexical(path: &Path) -> PathBuf {
             other => out.push(other),
         }
     }
-    out
-}
-
-/// Where `path` really is, links and `.` resolved, also for a folder not made yet: its
-/// nearest existing parent resolved, the rest appended.
-fn resolved(path: &Path) -> Result<PathBuf, AbzugError> {
-    let absolute = lexical(&std::path::absolute(path).map_err(io_at(path))?);
-    let mut rest = Vec::new();
-    let mut head = absolute.as_path();
-    loop {
-        if let Ok(real) = head.canonicalize() {
-            return Ok(rest
-                .iter()
-                .rev()
-                .fold(real, |acc: PathBuf, part| acc.join(part)));
-        }
-        let (Some(parent), Some(name)) = (head.parent(), head.file_name()) else {
-            return Ok(absolute.components().collect());
-        };
-        rest.push(name.to_os_string());
-        head = parent;
-    }
+    Ok(out)
 }
 
 /// Copies every file to all targets, then verifies what was written.
