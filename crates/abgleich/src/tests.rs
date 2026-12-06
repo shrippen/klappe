@@ -624,3 +624,14 @@ fn skip_entry_with_leading_slash() {
 
     assert_eq!(p.steps.len(), 1);
 }
+
+#[test]
+fn the_abgleich_folder_is_never_synced() {
+    let p = full(
+        &[l(".abgleich/a.yaml", "x"), l(".abgleich", "x"), l("k", "x")],
+        &[r(".abgleich/b.yaml", "x")],
+        &State::new(ZIEL),
+    );
+
+    assert_eq!(p.steps.len(), 1);
+}

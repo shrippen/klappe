@@ -5,7 +5,8 @@ use unicode_normalization::UnicodeNormalization;
 use crate::name::is_conflict_copy;
 use crate::state::{Seen, State};
 
-const GIT_DIR: &str = ".git";
+/// Folders never synced, at any depth: Git's and the project folder's short-lived one.
+const FIXED_SKIP: [&str; 2] = [".git", ".abgleich"];
 
 /// A file on this machine; `hash` is whatever the caller computes, only compared.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,7 +111,7 @@ struct Found<'a> {
 
 /// The plan, sorted by NFC path. `ziel` is the server folder; a `state` made for another one
 /// counts as none. `skip` lists folders or files (`.sicherung/`) never synced, on top of
-/// `.git` and conflict copies.
+/// `.git`, `.abgleich` and conflict copies.
 ///
 /// - Paths are matched in NFC; a `Step` keeps each side's own spelling.
 /// - Keys that differ only in case clash (`CaseClash`), as do two spellings of one key on a side.
@@ -215,11 +216,14 @@ fn guard(steps: &mut Vec<Step>, found: &BTreeMap<String, Found>, known: &State) 
     Some(Refusal::SideEmpty(Side::Local))
 }
 
-/// `.git` anywhere in the path, a conflict copy, or under a caller's entry.
+/// `.git` or `.abgleich` anywhere in the path, a conflict copy, or under a caller's entry.
 fn excluded(path: &str, skip: &[String]) -> bool {
     let mut parts = path.split('/');
     let name = parts.next_back().unwrap_or(path);
-    if is_conflict_copy(name) || parts.any(|p| p == GIT_DIR) || name == GIT_DIR {
+    if is_conflict_copy(name)
+        || FIXED_SKIP.contains(&name)
+        || parts.any(|p| FIXED_SKIP.contains(&p))
+    {
         return true;
     }
     skip.iter().any(|entry| {

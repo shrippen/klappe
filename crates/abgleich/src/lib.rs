@@ -17,7 +17,7 @@
 //! - A state made for another server folder (`ziel`) counts as none: nothing is deleted.
 //! - If a side holds none of the remembered files, `plan` leaves out the deletes that causes
 //!   and reports `Refusal::SideEmpty`; the caller shows it.
-//! - Never synced: `.git`, conflict copies (`conflict_name`), the caller's `skip` list.
+//! - Never synced: `.git`, `.abgleich`, conflict copies (`conflict_name`), the caller's `skip` list.
 
 mod name;
 mod plan;
