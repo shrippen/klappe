@@ -246,6 +246,25 @@ fn deleted_on_one_side_and_changed_on_the_other_is_settled_by_the_choice() {
     assert!(f.ab.run().unwrap().conflicts.is_empty());
 }
 
+/// D-73: whichever side is kept, the other version stays beside it as a copy.
+#[test]
+fn keeping_my_delete_keeps_the_servers_change_as_a_copy() {
+    let f = synced("keep-delete");
+    fs::remove_file(f.dir.join("a.txt")).unwrap();
+    f.dav.put(&remote("a.txt"), b"fern geaendert");
+    assert_eq!(
+        f.ab.run().unwrap().conflicts[0].kind,
+        ConflictKind::DeletedHereChangedThere
+    );
+
+    f.ab.resolve("a.txt", Keep::Mine).unwrap();
+
+    assert_eq!(f.dav.get(&remote("a.txt")), None);
+    let kept = copies(&f.dir);
+    assert_eq!(kept.len(), 1, "the server's changed version is lost");
+    assert_eq!(read(&f.dir, &kept[0]), "fern geaendert");
+}
+
 #[test]
 fn an_empty_server_holds_the_plan_and_confirm_deletes_here() {
     let f = synced("held");

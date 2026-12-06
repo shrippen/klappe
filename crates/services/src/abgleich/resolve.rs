@@ -85,6 +85,8 @@ impl Job<'_> {
                 Ok(Some(Outcome::Gone))
             }
             (_, Keep::Mine) => {
+                let theirs = self.theirs(step)?;
+                self.aside(step, &theirs)?;
                 let remote = self.remote_of(step)?;
                 let etag = Some(remote.etag.as_str()).filter(|e| !e.is_empty());
                 self.ab
