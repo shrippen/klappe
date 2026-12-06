@@ -831,7 +831,7 @@ geteilten Aufnahme, z. B. GoPro-Kapitel), dann ordnet `piece: <n>` die Teile;
 `recorded_at`, `duration_s`, `frame_rate`, `frames`, `start_timecode`, `camera` und
 `colour_profile`, soweit bekannt. Eine Quelle, deren Katalog nicht lesbar ist, steht mit
 `unreadable: newer` (von einem neueren Klappe geschrieben) oder `unreadable: broken` und ohne
-Aufnahmen in der Liste; die übrigen Quellen kommen trotzdem. `figures` sind die
+Aufnahmen in der Liste, `name` ist dann ihre Id; die übrigen Quellen kommen trotzdem. `figures` sind die
 Figuren des Projekts mit dem Namen der Person, die sie spielt (festgelegte Besetzung).
 
 ```yaml
