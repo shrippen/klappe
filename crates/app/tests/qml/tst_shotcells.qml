@@ -15,6 +15,8 @@ ShotListCase {
         const table = part(panel, "shotTable")
 
         table.edit("s2", col(table, "lens"))
+        // D-71: working in the table never leaves it for the fields.
+        verify(table.visible)
         const editor = part(panel, "cellEditor")
         compare(editor.text, "")
         type(editor, "100")
@@ -22,6 +24,7 @@ ShotListCase {
 
         compare(fake.calls, [["s2", "lens", "100"]])
         compare(table.editId, "")
+        verify(table.visible)
     }
 
     function test_a_cell_left_unchanged_edits_nothing() {
@@ -132,11 +135,13 @@ ShotListCase {
     // QtTest's clicks never add up to a double tap (it spaces them by the double-click time),
     // so the cell's `open`, which a double tap calls, is called.
     function test_a_double_tap_edits_the_cell() {
-        const panel = makeList("table", "cut", "s1")
+        const panel = make("table", "cut", "s1")
         const list = part(panel, "shotRows")
         waitForRendering(list)
 
         findChild(list.itemAtIndex(1), "cell-description").parent.open()
+        verify(part(panel, "shotTable").visible, "the table stays")
+        verify(!part(panel, "shotDetails").visible)
 
         compare(part(panel, "shotTable").editId, "s2")
         compare(part(panel, "shotTable").editColumn, col(part(panel, "shotTable"), "description"))

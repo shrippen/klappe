@@ -146,6 +146,12 @@ pub mod qobject {
         #[qsignal]
         fn switched(self: Pin<&mut Self>);
 
+        /// A shot was picked in the list, the timeline or by a script chip, also one that is
+        /// selected already: the shot panel then shows its fields (D-71).
+        #[qsignal]
+        #[cxx_name = "shotPicked"]
+        fn shot_picked(self: Pin<&mut Self>, id: &QString);
+
         /// A loop in `advance` started over at `to_s` seconds; comes before the move of the
         /// playhead it belongs to, so a reader can tell it from a seek.
         #[qsignal]

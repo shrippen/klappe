@@ -45,6 +45,8 @@ FocusScope {
     property url surfaceSource: Qt.resolvedUrl("CameraSurface.qml")
 
     signal picked(string id)
+    /// Ctrl+Enter on a row: the shot's fields are asked for (D-71); every other key stays in the table.
+    signal openRequested(string id)
     /// A cell was edited: the column's key is the field `editShot` names.
     signal edited(string id, string field, string value)
 
@@ -209,6 +211,20 @@ FocusScope {
         editId = id
     }
 
+    /// The rows take the keyboard (the panel gives it back after the fields were shown).
+    function focusRows() {
+        list.forceActiveFocus()
+    }
+
+    // Enter edits the cell, Ctrl+Enter asks for the shot's fields.
+    function enter(event) {
+        if (event.modifiers & Qt.ControlModifier) {
+            openRequested(selectedId)
+            return
+        }
+        edit(selectedId, currentColumn)
+    }
+
     function stopEdit() {
         editId = ""
         list.forceActiveFocus()
@@ -273,8 +289,8 @@ FocusScope {
             Keys.onDownPressed: table.step(1)
             Keys.onLeftPressed: table.currentColumn = Math.max(0, table.currentColumn - 1)
             Keys.onRightPressed: table.currentColumn = Math.min(table.columns.length - 1, table.currentColumn + 1)
-            Keys.onReturnPressed: table.edit(table.selectedId, table.currentColumn)
-            Keys.onEnterPressed: table.edit(table.selectedId, table.currentColumn)
+            Keys.onReturnPressed: event => table.enter(event)
+            Keys.onEnterPressed: event => table.enter(event)
             // The plan's window shortcuts (F2, Enter, Delete, R, G, Ctrl+D) are not for a row.
             Keys.onShortcutOverride: event => {
                 const duplicate = event.key === Qt.Key_D && (event.modifiers & Qt.ControlModifier)

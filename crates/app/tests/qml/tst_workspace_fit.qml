@@ -58,6 +58,9 @@ TestCase {
         work.shotView = "tiles"
         work.shotOrder = "cut"
         work.allTracks = false
+        if (shot) {
+            fake.shotPicked(tc.shotRow.id)
+        }
         work.timelineHeight = work.timelineDefault
         work.timelineFolded = false
         waitForRendering(work)

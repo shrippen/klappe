@@ -162,7 +162,7 @@ Item {
         }
     }
 
-    /// The View menu's toggle for `name` ("script" or "shot"): the column opens or folds.
+    /// The View menu's toggle for `name` ("script", "shot" or "timeline"): the area shows or hides.
     function setArea(name, shown) {
         // Focus (D-71) shows no area: a request to show one ends it, a fold has nothing to do.
         const wasFocused = focused
@@ -202,7 +202,6 @@ Item {
     /// `what` ("new", "delete", "image") asks.
     function askShot(what) {
         setArea("shot", true)
-        focused = false
         // The pane may just have been made by the step above.
         Qt.callLater(() => {
             if (_shot) {

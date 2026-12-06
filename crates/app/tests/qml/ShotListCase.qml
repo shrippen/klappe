@@ -52,7 +52,12 @@ TestCase {
         function deleteShot() { return true }
         function setupChoices() { return "[]" }
         function setFollow() { return true }
-        function selectShot(id) { selects.push(id) }
+        // Every pick says so, also of the shot that is selected already (Controller `shotPicked`).
+        signal shotPicked(string id)
+        function selectShot(id) {
+            selects.push(id)
+            shotPicked(id)
+        }
         function editShot(id, field, value) {
             calls.push([id, field, value])
             return accept
@@ -84,13 +89,6 @@ TestCase {
             view: view, order: order || "cut", shot: selected ? rows.find(r => r.id === selected) : null
         })
         verify(panel)
-        return panel
-    }
-
-    // The panel with the list shown although a shot is selected ("Zur Liste").
-    function makeList(view, order, selected) {
-        const panel = make(view, order, selected)
-        panel.listAsked = true
         return panel
     }
 

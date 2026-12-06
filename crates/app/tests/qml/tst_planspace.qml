@@ -5,8 +5,8 @@ import QtCore
 import "../../qml"
 
 // D-71, the plan's room: the timeline has a height of its own (a divider sets it, a double click
-// folds it, its tracks scroll inside), the fields of the selected shot are a column left of the
-// shot panel, and the focus key leaves the plan alone in the window.
+// folds it, its tracks scroll inside), the fields of a shot stand in the shot column in place of
+// the list, and the focus key leaves the plan alone in the window.
 TestCase {
     id: tc
     name: "PlanSpace"
@@ -64,6 +64,9 @@ TestCase {
         work.timelineHeight = work.timelineDefault
         work.timelineFolded = false
         work.focused = false
+        if (withShot !== false) {
+            fake.shotPicked(tc.shotRow.id)
+        }
         waitForRendering(work)
         return work
     }

@@ -295,6 +295,7 @@
  "toggle.focus": "Focus: plan only",
  "layout.splitScript": "Width of the script",
  "layout.splitShot": "Width of the shot pane",
+ "shots.fields": "Fields",
  "shots.back": "Back to the list",
  "layout.splitTimeline": "Height of the timeline",
  "tool.options": "Options",

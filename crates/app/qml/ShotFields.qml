@@ -4,9 +4,9 @@ import "ChoiceData.js" as ChoiceData
 import "ShotData.js" as ShotData
 import "TrackData.js" as TrackData
 
-// The fields of the selected shot (D-71): the card of ShotCard on its own, a column left of the
-// shot panel that Workspace shows while a shot is selected. Every change is one undo step; a
-// field left unchanged edits nothing (ShotCard).
+// The fields of the selected shot (D-71): ShotCard with the file dialog of its picture, in the
+// shot panel in place of the list (ShotPanel). Every change is one undo step; a field left
+// unchanged edits nothing (ShotCard).
 Item {
     id: fields
 

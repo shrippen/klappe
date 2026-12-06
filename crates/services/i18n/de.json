@@ -295,6 +295,7 @@
  "toggle.focus": "Fokus: nur der Plan",
  "layout.splitScript": "Breite des Drehbuchs",
  "layout.splitShot": "Breite des Shot-Feldes",
+ "shots.fields": "Felder",
  "shots.back": "Zur Liste",
  "layout.splitTimeline": "Höhe der Zeitleiste",
  "tool.options": "Optionen",
