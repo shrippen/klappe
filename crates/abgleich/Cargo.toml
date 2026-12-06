@@ -11,6 +11,8 @@ publish.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 serde_norway.workspace = true
+# NFC for comparing paths (MIT/Apache-2.0).
+unicode-normalization = "0.1"
 
 [lints]
 workspace = true

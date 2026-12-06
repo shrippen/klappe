@@ -17,17 +17,23 @@ pub enum AbgleichError {
 pub struct Seen {
     pub hash: String,
     pub etag: String,
+    /// The server file's size and last-modified at the sync, for servers without ETags.
+    pub size: u64,
+    pub modified: String,
 }
 
-/// What the last sync left: per path, the local hash and the server's ETag.
+/// What the last sync left: per path (NFC), what both sides had, and the server folder
+/// (`ziel`) it was made against. A state for another folder counts as none.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct State {
+    ziel: String,
     files: BTreeMap<String, Seen>,
 }
 
 #[derive(Serialize)]
 struct Doc<'a> {
     schema: u32,
+    ziel: &'a str,
     files: &'a BTreeMap<String, Seen>,
 }
 
@@ -39,10 +45,25 @@ struct Head {
 #[derive(Deserialize)]
 struct Body {
     #[serde(default)]
+    ziel: String,
+    #[serde(default)]
     files: BTreeMap<String, Seen>,
 }
 
 impl State {
+    /// No file remembered yet for the server folder `ziel`.
+    pub fn new(ziel: &str) -> State {
+        State {
+            ziel: ziel.to_string(),
+            files: BTreeMap::new(),
+        }
+    }
+
+    pub fn ziel(&self) -> &str {
+        &self.ziel
+    }
+
+    /// `path` must be NFC, as `Step::path` is.
     pub fn get(&self, path: &str) -> Option<&Seen> {
         self.files.get(path)
     }
@@ -60,12 +81,16 @@ impl State {
         }
         let body: Body = serde_norway::from_str(text).map_err(yaml_error)?;
 
-        Ok(State { files: body.files })
+        Ok(State {
+            ziel: body.ziel,
+            files: body.files,
+        })
     }
 
     pub fn write(&self) -> Result<String, AbgleichError> {
         let doc = Doc {
             schema: SCHEMA,
+            ziel: &self.ziel,
             files: &self.files,
         };
 
@@ -86,10 +111,15 @@ pub enum Outcome {
     Gone,
 }
 
-/// The state after a run: `old` with each applied path replaced or dropped. Paths without an
-/// outcome (unresolved conflicts, failed steps, skipped files) keep their old entry.
-pub fn next_state(old: &State, applied: &[(String, Outcome)]) -> State {
-    let mut files = old.files.clone();
+/// The state after a run against `ziel`: `old` with each applied path (`Step::path`) replaced
+/// or dropped. Paths without an outcome (unresolved conflicts, failed steps, skipped files)
+/// keep their old entry; an `old` made for another folder is forgotten first.
+pub fn next_state(old: &State, ziel: &str, applied: &[(String, Outcome)]) -> State {
+    let mut files = if old.ziel == ziel {
+        old.files.clone()
+    } else {
+        BTreeMap::new()
+    };
     for (path, outcome) in applied {
         match outcome {
             Outcome::Synced(seen) => {
@@ -101,5 +131,8 @@ pub fn next_state(old: &State, applied: &[(String, Outcome)]) -> State {
         }
     }
 
-    State { files }
+    State {
+        ziel: ziel.to_string(),
+        files,
+    }
 }

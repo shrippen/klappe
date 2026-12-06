@@ -1,5 +1,24 @@
-/// Marks a conflict copy; such files are never synced.
-pub(crate) const CONFLICT_MARK: &str = ".konflikt-";
+/// Starts a conflict copy's mark; such files are never synced.
+const CONFLICT_MARK: &str = ".konflikt-";
+/// `JJJJ-MM-TT-HHMMSS`: digits at the `0`, dashes at the `-`.
+const STAMP_SHAPE: &[u8] = b"0000-00-00-000000";
+
+/// Is `name` (no folder) made by `conflict_name`: the mark, a full stamp, then the end or the
+/// extension? `notizen.konflikt-liste.md` is not.
+pub(crate) fn is_conflict_copy(name: &str) -> bool {
+    name.match_indices(CONFLICT_MARK).any(|(i, mark)| {
+        let rest = &name.as_bytes()[i + mark.len()..];
+        let Some(stamp) = rest.get(..STAMP_SHAPE.len()) else {
+            return false;
+        };
+        let shaped = stamp.iter().zip(STAMP_SHAPE).all(|(c, shape)| match shape {
+            b'0' => c.is_ascii_digit(),
+            dash => c == dash,
+        });
+
+        shaped && matches!(rest.get(STAMP_SHAPE.len()), None | Some(b'.'))
+    })
+}
 
 /// A moment, in the caller's local time, for a conflict copy's name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

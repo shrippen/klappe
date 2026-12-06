@@ -5,10 +5,19 @@
 //! server listing ├─▶ plan() ─▶ one Step per path ─▶ caller applies ─▶ next_state()
 //! State (last sync) ┘
 //! ```
-//! A path counts as changed on a side when it differs from the `State`: the local hash from
-//! the recorded hash, the server's ETag from the recorded ETag. The server's content hash is
-//! unknown before a download, so two sides that both changed (or both added a path) are always
-//! a `Conflict`; the caller compares the content then and may call it `Same`.
+//! Rules, per path (compared in NFC; keys of `State` are NFC):
+//! - Changed on a side means: the local hash differs from the recorded one; the server's ETag
+//!   differs when both are known, else its size or date differs, and with no ETag and no date
+//!   the server counts as changed (a conflict at worst, never an overwrite).
+//! - Changed on one side only: that side wins. Deleted on one side, unchanged on the other:
+//!   deleted there. Anything else that differs is a `Conflict`. The server's content hash is
+//!   unknown before a download, so two changed (or two added) sides are always a conflict; the
+//!   caller compares the content then and may call it `Same`.
+//! - Paths equal after case folding but not equal clash (`CaseClash`) and are never touched.
+//! - A state made for another server folder (`ziel`) counts as none: nothing is deleted.
+//! - If a side holds none of the remembered files, `plan` leaves out the deletes that causes
+//!   and reports `Refusal::SideEmpty`; the caller shows it.
+//! - Never synced: `.git`, conflict copies (`conflict_name`), the caller's `skip` list.
 
 mod name;
 mod plan;
@@ -18,5 +27,5 @@ mod state;
 mod tests;
 
 pub use name::{conflict_name, Stamp};
-pub use plan::{plan, Action, ConflictKind, Local, Remote, Step};
+pub use plan::{plan, Action, ConflictKind, Local, Plan, Refusal, Remote, Side, Step};
 pub use state::{next_state, AbgleichError, Outcome, Seen, State};
