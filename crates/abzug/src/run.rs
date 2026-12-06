@@ -121,18 +121,17 @@ fn check(cfg: &Config) -> Result<(), AbzugError> {
         return Err(AbzugError::BadSource(cfg.source.clone()));
     }
 
-    let card = resolved(&cfg.source)?;
+    // Compared without case: on exFAT, NTFS or APFS `Dreh` and `dreh` are one folder.
+    let card = folded(&resolved(&cfg.source)?);
     let mut seen: Vec<PathBuf> = Vec::new();
     for target in &cfg.targets {
         if climbs(target) {
             return Err(AbzugError::BadTarget(target.clone()));
         }
-        let place = resolved(target)?;
+        let place = folded(&resolved(target)?);
         if place.starts_with(&card) || card.starts_with(&place) {
             return Err(AbzugError::BadTarget(target.clone()));
         }
-        // Compared without case: on exFAT, NTFS or APFS `Dreh` and `dreh` are one folder.
-        let place = folded(&place);
         if seen
             .iter()
             .any(|s| s.starts_with(&place) || place.starts_with(s))
@@ -150,7 +149,7 @@ fn check_project(project: Option<&Path>, card: &Path) -> Result<(), AbzugError> 
     let Some(project) = project else {
         return Ok(());
     };
-    let on_card = climbs(project) || resolved(project)?.starts_with(card);
+    let on_card = climbs(project) || folded(&resolved(project)?).starts_with(card);
     if on_card || !project.join(PROJECT_FILE).is_file() {
         return Err(AbzugError::BadProject(project.to_path_buf()));
     }
@@ -182,9 +181,15 @@ fn resolved(path: &Path) -> Result<PathBuf, AbzugError> {
     }
 }
 
-/// `path` in lower case, for comparing on file systems that ignore case.
+/// `path` in lower case letter by letter, as exFAT and NTFS compare (`Σ` is `σ` also at a
+/// word's end, unlike `str::to_lowercase`).
 fn folded(path: &Path) -> PathBuf {
-    PathBuf::from(path.to_string_lossy().to_lowercase())
+    let text: String = path
+        .to_string_lossy()
+        .chars()
+        .flat_map(char::to_lowercase)
+        .collect();
+    PathBuf::from(text)
 }
 
 /// A target or project given with `..`: refused. Through a folder made only while copying,

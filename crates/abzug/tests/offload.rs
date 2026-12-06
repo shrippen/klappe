@@ -488,3 +488,24 @@ fn card_files_that_differ_only_in_case_are_refused() {
     assert!(!out.status.success(), "{}", stdout(&out));
     assert!(!a.exists() && !b.exists());
 }
+
+/// The card's folder typed in other case is the card itself on exFAT: refused.
+#[test]
+fn a_target_on_the_card_in_other_case_is_refused() {
+    let sb = Sandbox::new("case-card");
+    let a = sb.target("A");
+    let sneaky = sb.root.join("card01").join("kopie");
+    let out = sb.abzug(&[&a, &sneaky]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sneaky.exists());
+}
+
+/// Greek capital sigma folds to `σ` letter by letter, as exFAT and NTFS compare.
+#[test]
+fn targets_with_a_final_sigma_are_compared_letter_by_letter() {
+    let sb = Sandbox::new("case-sigma");
+    let a = sb.target("t/ΟΔΟΣ");
+    let b = sb.target("t/οδοσ");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+}
