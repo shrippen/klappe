@@ -383,3 +383,26 @@ fn an_unreadable_catalogue_does_not_hide_the_others() {
     let broken = rows.iter().find(|r| r.id == "kaputt").unwrap();
     assert_eq!(broken.unreadable, Some(CatalogueFault::Broken));
 }
+
+/// The listing for other programs keeps the readable sources when a catalogue is broken or
+/// from a newer Klappe: those come as sources with their fault and no recordings.
+#[test]
+fn the_listing_survives_an_unreadable_catalogue() {
+    let f = Fixture::new("listing-unreadable");
+    f.put("DT1/Main/C0001.MP4");
+    let (materials, id) = f.scanned();
+    let dir = f.session.dir().join("material");
+    fs::write(dir.join("kaputt.yaml"), "schema: [").unwrap();
+    fs::write(
+        dir.join("zukunft.yaml"),
+        "schema: 99\nsource: {id: zukunft, name: Neu}\n",
+    )
+    .unwrap();
+
+    let text = materials.listing_yaml().unwrap();
+
+    assert!(text.contains(&format!("id: {id}")), "{text}");
+    assert!(text.contains("unreadable: broken"), "{text}");
+    assert!(text.contains("unreadable: newer"), "{text}");
+    assert!(!text.contains("null"), "{text}");
+}
