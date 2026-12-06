@@ -15,6 +15,7 @@ mod resolve;
 mod rows;
 mod scan;
 mod text;
+mod view;
 
 use std::path::{Path, PathBuf};
 
@@ -27,8 +28,10 @@ pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
 pub use klappe_store::Tool as ProbeTool;
 pub use problem::MaterialProblem;
 pub use rows::{FileRow, RecordingRow, SourceRow, SuggestionRow};
-pub use text::{missing_tool_text, reason_text, role_name, task_name};
+pub use text::{missing_tool_text, part_text, reason_text, role_name, task_name};
+pub use view::MaterialView;
 
+use crate::catalog::Language;
 use crate::error::ServiceError;
 use listing::{Loaded, Names};
 use resolve::Slates;
@@ -40,6 +43,7 @@ pub struct Materials {
     sources_file: PathBuf,
     slates: Slates,
     names: Names,
+    scenes: Vec<view::MaterialScene>,
 }
 
 impl Materials {
@@ -51,6 +55,7 @@ impl Materials {
             sources_file: sources_file.to_path_buf(),
             slates: Slates::of(project),
             names: Names::of(project),
+            scenes: view::scenes_of(project),
         }
     }
 
@@ -95,6 +100,26 @@ impl Materials {
         rows.sort_by(|a, b| a.name.cmp(&b.name));
 
         Ok(rows)
+    }
+
+    /// What the window shows: the sources and, of the source `source` (the first when it is
+    /// empty or unknown), its filters and recordings, worded in `language`.
+    pub fn view(&self, language: Language, source: &str) -> Result<MaterialView, ServiceError> {
+        let sources = self.sources()?;
+        let current = sources
+            .iter()
+            .find(|row| row.id == source)
+            .or(sources.first())
+            .map(|row| self.load(&row.id))
+            .transpose()?;
+        let roles = roles();
+        let context = view::Context {
+            language,
+            roles: &roles,
+            scenes: &self.scenes,
+        };
+
+        Ok(view::build(&context, &sources, current.as_ref()))
     }
 
     /// Every source with its recordings and the project's characters as YAML, for other
@@ -185,6 +210,26 @@ impl Materials {
         resolve::recording_mut(&mut catalog, recording)?.assigned = assigned;
 
         self.save(&catalog)
+    }
+
+    /// Sets scene, shot and take of a recording, as `set_assignment` checks them, and keeps its
+    /// day, splat and location.
+    pub fn set_slate(
+        &self,
+        id: &str,
+        recording: &str,
+        scene: Option<&str>,
+        shot: Option<&str>,
+        take: Option<u32>,
+    ) -> Result<(), ServiceError> {
+        let mut assigned = resolve::recording_mut(&mut self.load(id)?, recording)?
+            .assigned
+            .clone();
+        assigned.scene = scene.map(str::to_string);
+        assigned.shot = shot.map(str::to_string);
+        assigned.take = take;
+
+        self.set_assignment(id, recording, assigned)
     }
 
     /// Gives up a file the scan did not find: out of its recording and the catalogue.

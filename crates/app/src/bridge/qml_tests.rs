@@ -43,6 +43,15 @@ const VERSIONS_OUTSIDE_PROJECT: &str = "versionen-aussen-projekt";
 const VERSIONS_UNREADABLE_PROJECT: &str = "versionen-fehlt-projekt";
 /// The list of that copy: one version, no `drehbuch/fassungen/fehlt.fountain`.
 const UNREADABLE_LIST: &str = "[[fassung]]\nid = \"fehlt\"\nname = \"Drehfassung\"\ndatum = \"2026-11-25\"\nfarbe = \"white\"\n";
+/// The copy of the example `material.qml` adds a source to, and the card it reads: invented
+/// files, a clip with its sidecar and a sound file named by its slate.
+const MATERIAL_PROJECT: &str = "material-projekt";
+const MATERIAL_CARD: &str = "material-karte";
+const MATERIAL_FILES: [&str; 3] = [
+    "DT1/Main/C0001.MP4",
+    "DT1/Main/C0001.NEV",
+    "Ton/012-003_001.WAV",
+];
 /// The scripted location of the example, and the name the copy has before the scenario renames it.
 const PLACE_NAME: &str = "SÄNGERSAAL";
 const PLACE_OLD_NAME: &str = "FESTSAAL";
@@ -94,6 +103,7 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(VERSIONS_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_OUTSIDE_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_UNREADABLE_PROJECT));
+    copy_dir(&example, &base.join(MATERIAL_PROJECT));
 
     let unreadable = base.join(VERSIONS_UNREADABLE_PROJECT).join("drehbuch");
     std::fs::create_dir_all(&unreadable).unwrap();
@@ -104,6 +114,15 @@ fn copy_example(base: &Path) {
     let old = std::fs::read_to_string(&places).unwrap();
     assert!(old.contains(PLACE_NAME));
     std::fs::write(places, old.replace(PLACE_NAME, PLACE_OLD_NAME)).unwrap();
+}
+
+/// The card of `material.qml`: files with invented content, never real footage.
+fn write_material_card(base: &Path) {
+    for file in MATERIAL_FILES {
+        let path = base.join(MATERIAL_CARD).join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"invented").unwrap();
+    }
 }
 
 /// What `place_answer.qml` answered is in `orte.toml`: the old name is called the heading's
@@ -320,6 +339,7 @@ fn controller_scenarios_hold() {
     copy_example(&base);
     write_crlf_project(&base);
     write_hervor_project(&base);
+    write_material_card(&base);
     let locks = folder_lock_works(&base);
     if locks {
         write_locked_projects(&base);

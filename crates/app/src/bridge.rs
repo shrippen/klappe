@@ -102,6 +102,15 @@ pub mod qobject {
         #[qproperty(QString, status_path, cxx_name = "statusPath")]
         /// A video is being written (LH-84); `cancelVideo` stops it.
         #[qproperty(bool, video_running, cxx_name = "videoRunning")]
+        /// The material window's data (D-68) as JSON, read through `MaterialData.js`; empty
+        /// without a project. `materialShow` and every call below that changes a catalogue make
+        /// it again.
+        #[qproperty(QString, material_json, cxx_name = "materialJson")]
+        /// The id of the source being read; empty when none (reading runs on a thread).
+        #[qproperty(QString, material_busy, cxx_name = "materialBusy")]
+        /// What the last reading could not do for want of a program, already translated;
+        /// empty for nothing.
+        #[qproperty(QString, material_notice, cxx_name = "materialNotice")]
         /// What the last `importScript` made of the register, as JSON `{ scenes, created,
         /// pending, notInBook, stylesLost }`; empty before the first import.
         #[qproperty(QString, import_report, cxx_name = "importReport")]
@@ -1226,6 +1235,71 @@ pub mod qobject {
         #[cxx_name = "cancelVideo"]
         fn cancel_video(self: Pin<&mut Self>);
 
+        /// Makes `materialJson` for the source `source` (D-68); the one in view when empty.
+        #[qinvokable]
+        #[cxx_name = "materialShow"]
+        fn material_show(self: Pin<&mut Self>, source: &QString);
+
+        /// Adds the folder (a path or `file://` URL) as a source named after it and reads it.
+        /// Returns its id, empty when refused.
+        #[qinvokable]
+        #[cxx_name = "materialAdd"]
+        fn material_add(self: Pin<&mut Self>, folder: &QString) -> QString;
+
+        /// Reads the source's folder again on a thread of its own: `materialBusy` names the
+        /// source until it is done, `materialNotice` a program that is missing. `true` if it
+        /// started.
+        #[qinvokable]
+        #[cxx_name = "materialRescan"]
+        fn material_rescan(self: Pin<&mut Self>, source: &QString) -> bool;
+
+        /// Takes the suggestion `key` of the recording.
+        #[qinvokable]
+        #[cxx_name = "materialAccept"]
+        fn material_accept(
+            self: Pin<&mut Self>,
+            source: &QString,
+            recording: &QString,
+            key: &QString,
+        ) -> bool;
+
+        /// Turns the suggestion `key` of the recording down for good.
+        #[qinvokable]
+        #[cxx_name = "materialReject"]
+        fn material_reject(
+            self: Pin<&mut Self>,
+            source: &QString,
+            recording: &QString,
+            key: &QString,
+        ) -> bool;
+
+        /// The role of the recording, an id of `materialJson.roles`; empty clears it.
+        #[qinvokable]
+        #[cxx_name = "materialRole"]
+        fn material_role(
+            self: Pin<&mut Self>,
+            source: &QString,
+            recording: &QString,
+            role: &QString,
+        ) -> bool;
+
+        /// Where the recording belongs: scene and shot ids (empty for none), the take as typed.
+        #[qinvokable]
+        #[cxx_name = "materialAssign"]
+        fn material_assign(
+            self: Pin<&mut Self>,
+            source: &QString,
+            recording: &QString,
+            scene: &QString,
+            shot: &QString,
+            take: &QString,
+        ) -> bool;
+
+        /// Gives up a file the last reading did not find (path as in `materialJson`).
+        #[qinvokable]
+        #[cxx_name = "materialForget"]
+        fn material_forget(self: Pin<&mut Self>, source: &QString, path: &QString) -> bool;
+
         /// The file URL an export of `kind` is offered under: next to the project
         /// folder, named by the plan; empty without a project.
         #[qinvokable]
@@ -1881,6 +1955,7 @@ mod jump;
 mod layers;
 mod library;
 mod marks;
+mod material;
 mod measure;
 mod names;
 mod notes;

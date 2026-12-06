@@ -119,6 +119,10 @@ const PAGES: &[&str] = &[
     "qml/CastingEditor.qml",
     "qml/TeamView.qml",
     "qml/TeamList.qml",
+    "qml/MaterialView.qml",
+    "qml/MaterialSources.qml",
+    "qml/MaterialTable.qml",
+    "qml/MaterialRecording.qml",
     "qml/PersonEditor.qml",
     "qml/SceneSheet.qml",
     "qml/SceneText.qml",
@@ -153,6 +157,7 @@ fn main() {
         .qrc_resources([
             "qml/ChoiceData.js",
             "qml/LayerData.js",
+            "qml/MaterialData.js",
             "qml/ProjectData.js",
             "qml/KeyNames.js",
             "qml/SelectionData.js",

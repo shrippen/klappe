@@ -39,7 +39,8 @@ Kirigami.ApplicationWindow {
         { id: "stellprobe", name: "module.stellprobe", icon: "view-split-left-right" },
         { id: "breakdown", name: "module.breakdown", icon: "view-list-details" },
         { id: "casting", name: "module.casting", icon: "view-media-artist" },
-        { id: "team", name: "module.team", icon: "system-users" }
+        { id: "team", name: "module.team", icon: "system-users" },
+        { id: "material", name: "module.material", icon: "folder-video" }
     ]
     // The open module; the settings keep it over a restart (an unknown stored id gives Stellprobe).
     readonly property string module: modules.some(m => m.id === windowStore.module) ? windowStore.module : "stellprobe"
@@ -294,6 +295,16 @@ Kirigami.ApplicationWindow {
                     TeamView {
                         objectName: "team"
                         visible: ctl.loaded && root.module === "team"
+                        enabled: !backupNotice.blocking
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        texts: texts
+                        controller: ctl
+                    }
+
+                    MaterialView {
+                        objectName: "material"
+                        visible: ctl.loaded && root.module === "material"
                         enabled: !backupNotice.blocking
                         Layout.fillWidth: true
                         Layout.fillHeight: true

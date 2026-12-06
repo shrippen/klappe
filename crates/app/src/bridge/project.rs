@@ -168,6 +168,7 @@ impl qobject::Controller {
         self.as_mut().rust_mut().get_mut().shown = String::new();
         self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
         self.as_mut().set_loaded(false);
+        self.as_mut().material_reset();
         self.as_mut().set_status(QString::default());
         self.as_mut().set_example_aside(QString::default());
         self.as_mut().rust_mut().get_mut().notice.say(String::new());
@@ -341,6 +342,7 @@ impl qobject::Controller {
         }
         self.as_mut().switched();
         self.as_mut().set_example_aside(QString::default());
+        self.as_mut().material_reset();
         self.as_mut().set_loaded(true);
         self.as_mut().changed();
         self.as_mut().refresh();
