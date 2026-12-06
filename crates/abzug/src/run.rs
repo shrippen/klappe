@@ -3,6 +3,7 @@
 use crate::copy::{copy_file, scan, FileOutcome, SourceFile, TargetState};
 use crate::device::device_id;
 use crate::error::{io_at, AbzugError};
+use crate::mhl::{write_generation, Entry};
 use crate::report::{
     merge_project, write_manifest, FileState, Manifest, ManifestFile, ProjectFile, ProjectRun,
     SCHEMA,
@@ -275,6 +276,34 @@ fn manifest_for(target: usize, outcomes: &[FileOutcome], head: &Manifest) -> Man
     }
 }
 
+/// Adds this run's files that are right at `target` to its ASC MHL history. A problem is
+/// the run's, like a manifest that fails: the copies are made.
+fn write_mhl(
+    target: &Path,
+    index: usize,
+    outcomes: &[FileOutcome],
+    at: Timestamp,
+    sum: &mut Summary,
+) {
+    let entries: Vec<Entry> = outcomes
+        .iter()
+        .filter(|o| file_state(&o.targets[index]) == FileState::Ok)
+        .filter_map(|o| {
+            Some(Entry {
+                path: o.rel.to_string_lossy().replace('\\', "/"),
+                hash: o.hash?,
+            })
+        })
+        .collect();
+    if entries.is_empty() {
+        return;
+    }
+    if let Err(err) = write_generation(target, &entries, at) {
+        sum.problems.push(format!("ASC MHL not written: {err}"));
+        sum.state = FileState::Failed;
+    }
+}
+
 fn summarize(cfg: &Config, outcomes: &[FileOutcome]) -> Summary {
     let mut sum = Summary {
         files: outcomes.len(),
@@ -393,6 +422,7 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
                 sum.state = FileState::Failed;
             }
         }
+        write_mhl(target, index, &outcomes, finished.timestamp(), &mut sum);
     }
     if let Some(project) = &cfg.project {
         let id = format!("{stamp}-{:09}", started.subsec_nanosecond());
