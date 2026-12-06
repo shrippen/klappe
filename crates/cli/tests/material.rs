@@ -12,11 +12,10 @@ const SHOT_ID: &str = "s12-3";
 const FIGURE_ID: &str = "elisabeth";
 const ACTOR: &str = "Clara Voss";
 
-/// A folder of its own under the cache folder, never `/tmp`.
+/// A folder of its own in Cargo's test folder (under the target folder, never `/tmp`).
 fn scratch(name: &str) -> PathBuf {
-    let home = std::env::var_os("HOME").unwrap();
-    let dir = Path::new(&home)
-        .join(".cache/claude/klappe-cli-tests")
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("klappe-cli-tests")
         .join(format!("{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
