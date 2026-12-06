@@ -337,6 +337,8 @@ fn an_upload_without_an_etag_in_the_answer_is_recorded_from_a_listing() {
     assert_eq!(f.dav.puts().len(), before);
 }
 
+/// A name that could leave the project, or one Windows reserves, is left out of the server's
+/// listing: never written, and the other files still sync.
 #[test]
 fn a_name_that_leaves_the_project_is_not_written() {
     for raw in ["..", "..%5Cx", "a%5Cb.txt", "C%3Ax.txt"] {
@@ -344,9 +346,10 @@ fn a_name_that_leaves_the_project_is_not_written() {
         f.dav.put(&remote("gut.txt"), b"gut");
         f.dav.inject(FOLDER, raw);
 
-        let run = f.ab.run();
+        let run = f.ab.run().unwrap();
 
-        assert!(run.is_err(), "{raw}");
+        assert_eq!(run.down, 1, "{raw}");
+        assert_eq!(read(&f.dir, "gut.txt"), "gut");
         let outside = f.dir.parent().unwrap();
         assert!(!outside.join("x").exists() && !outside.join("a\\b.txt").exists());
         assert!(!f.dir.join("a\\b.txt").exists());

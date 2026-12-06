@@ -165,8 +165,10 @@ impl Walk {
     }
 }
 
-/// The entry one response names; `None` for the listed folder itself. A name that is not
-/// plain (`..`, a separator, a control character) is an error: it would leave the folder.
+/// The entry one response names; `None` for the listed folder itself and for a name that is
+/// not plain (`..`, a separator, a control character, one Windows reserves: `a:b`, `CON`):
+/// it could leave the folder or not be written on every system, so it is left out, and one
+/// such file never stops the listing of the others.
 fn entry(response: &Response, own: &str) -> Result<Option<Entry>, RemoteError> {
     let href = &response.href;
     if path_of(href) == own {
@@ -183,7 +185,7 @@ fn entry(response: &Response, own: &str) -> Result<Option<Entry>, RemoteError> {
         return Err(RemoteError::Answer(format!("href without name: {href:?}")));
     }
     if !is_plain_name(&name) {
-        return Err(RemoteError::Answer(format!("unsafe name: {name:?}")));
+        return Ok(None);
     }
 
     let kind = match response.folder {
