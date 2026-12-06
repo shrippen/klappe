@@ -71,12 +71,12 @@ fn filter_text(text: &str, part: FilterPart) -> Result<String, VfxError> {
 
 impl Sheet {
     /// The name to offer for a new day: the newest day's name counted on, keeping its
-    /// digits' width (`DT05` gives `DT06`, `Tag 9` gives `Tag 10`); `first` while there is
-    /// no day; empty when the newest name ends in no number. `first` comes from the app's
-    /// catalogue: this crate holds no text.
-    pub fn propose_day(&self, first: &str) -> String {
+    /// digits' width (`DT05` gives `DT06`, `Tag 9` gives `Tag 10`); the project's first day
+    /// name (`settings.first_day`) while there is no day; empty when the newest name ends in
+    /// no number.
+    pub fn propose_day(&self) -> String {
         let Some(newest) = self.live_days().last().map(|d| d.name.v.clone()) else {
-            return first.to_string();
+            return self.settings.v.first_day.trim().to_string();
         };
         let head = newest.trim_end_matches(|c: char| c.is_ascii_digit());
         let digits = &newest[head.len()..];

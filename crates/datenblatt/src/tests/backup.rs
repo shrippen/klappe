@@ -195,3 +195,25 @@ fn older_schemas_read_without_shot_or_splat_and_are_written_as_current() {
         );
     }
 }
+
+#[test]
+fn the_first_day_name_must_end_in_a_digit() {
+    for bad in ["", "  ", "Tag"] {
+        let settings = Settings {
+            first_day: bad.to_string(),
+            ..Settings::default()
+        };
+        assert!(
+            matches!(settings.validate(), Err(VfxError::BadDayName)),
+            "{bad:?}"
+        );
+    }
+
+    for preset in DAY_PRESETS {
+        let settings = Settings {
+            first_day: preset.to_string(),
+            ..Settings::default()
+        };
+        assert!(settings.validate().is_ok(), "{preset}");
+    }
+}

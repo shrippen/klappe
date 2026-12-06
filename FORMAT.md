@@ -728,7 +728,9 @@ kein Programm.
   gehört (LF-17), mit dessen Id; ein gelöschter Splat liest sich wie keiner. Fokus von und bis
   sind Entfernungen (Art `distance`, LF-14): `{reach: 2.4, unit: m}`, ∞ als `reach: "inf"`; die
   Einheit (`m` oder `ft`) gehört zum Wert, die des Projekts (`settings.focus_unit`) gilt für neue
-  Eingaben. Das ist Schema 7; Schema 4 bis 6 werden gelesen und als 7 weitergeschrieben (ohne
+  Eingaben. `settings.first_day` ist der Name des ersten Drehtags (Vorgabe `DT01`, endet auf eine
+  Ziffer; fehlt er, gilt `DT01`); weitere Tage zählen vom neuesten weiter. Das ist Schema 7;
+  Schema 4 bis 6 werden gelesen und als 7 weitergeschrieben (ohne
   Shot und Splat, Fokustext wird zur Entfernung in m, wo er sich lesen lässt, LF-18; anderer
   Text bleibt im Fokusfeld, wird als Text gezeigt und exportiert, bis eine Entfernung ihn
   ersetzt).
