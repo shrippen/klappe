@@ -183,6 +183,30 @@ fn a_splat_new_since_the_take_before_is_a_change() {
 }
 
 #[test]
+fn a_tick_set_and_taken_back_is_no_change() {
+    let mut fx = fixture();
+    let first = first_take(&mut fx);
+    let second = fx.sheet.next_take(first, at(STAMP_A)).unwrap();
+
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        second,
+        "tripod",
+        json!(true),
+    );
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        second,
+        "tripod",
+        json!(false),
+    );
+
+    assert!(fx.sheet.changed_fields(second).unwrap().is_empty());
+}
+
+#[test]
 fn changed_fields_are_the_ones_that_differ_from_the_previous_take() {
     let mut fx = fixture();
     let first = first_take(&mut fx);

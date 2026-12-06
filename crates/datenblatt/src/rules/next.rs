@@ -23,6 +23,15 @@ fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
     }
 }
 
+/// A check box not ticked reads as empty: ticked and taken back is no change (Q3-01 of the
+/// Companion's QA). A yes/no answer "no" stays a value.
+fn ticked<'a>(kind: &Kind, value: Option<&'a Value>) -> Option<&'a Value> {
+    match (kind, value) {
+        (Kind::Check, Some(Value::Bool(false))) => None,
+        _ => value,
+    }
+}
+
 impl Sheet {
     /// The previous take (LF-11, LF-12, LF-20): the take of the same day made right before
     /// this one (by `born`, then id), whatever its setup; `None` for the first.
@@ -331,7 +340,11 @@ impl Sheet {
             .template
             .active(Level::Take)
             .into_iter()
-            .filter(|f| !same(self.read(f, &take.values), self.read(f, &before.values)))
+            .filter(|f| {
+                let now = ticked(&f.kind, self.read(f, &take.values));
+                let then = ticked(&f.kind, self.read(f, &before.values));
+                !same(now, then)
+            })
             .map(|f| f.id.clone())
             .collect())
     }
