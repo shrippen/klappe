@@ -55,17 +55,19 @@ const MATERIAL_FILES: [&str; 3] = [
 /// The copy of the example `abzug_read.qml` opens, with the report of a card offload of this
 /// machine (device id `ABZUG_DEVICE` in the config folder). `abzug-ziel` is the first target of
 /// the run `eins`. The scenario marks (a file it exports) that the project is open and read;
-/// `play_offloads_when_marked` then appends the runs `zwei` and `drei` to the report, as the
-/// offload program would, and plugs in the drive of `drei` on the second marker.
+/// `play_offloads_when_marked` then appends the runs `zwei`, `drei` and `vier` to the report, as
+/// the offload program would, and plugs in the drive of `drei` on the second marker. The drive of
+/// `vier` never comes back.
 const ABZUG_PROJECT: &str = "abzug-projekt";
 const ABZUG_DEVICE: &str = "0a1b2c3d";
 const ABZUG_MARKS: [&str; 2] = ["abzug-marke.svg", "abzug-marke2.svg"];
 const MARKER_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 const MARKER_TRIES: u32 = 2400;
-const ABZUG_TARGETS: [(&str, &str); 3] = [
+const ABZUG_TARGETS: [(&str, &str); 4] = [
     ("abzug-ziel", "eins"),
     ("abzug-ziel2", "zwei"),
     ("abzug-ziel3", "drei"),
+    ("abzug-ziel4", "vier"),
 ];
 /// The scripted location of the example, and the name the copy has before the scenario renames it.
 const PLACE_NAME: &str = "SÄNGERSAAL";
@@ -179,8 +181,8 @@ fn plug_in(folder: &Path) {
 }
 
 /// Plays what happens to the project while `abzug_read.qml` runs, each step when the scenario
-/// has exported its marker below `base`: the report gets `text` (two more runs, the third to a
-/// drive that is out), then the drive is plugged in.
+/// has exported its marker below `base`: the report gets `text` (three more runs, two to drives
+/// that are out), then the drive of the third run is plugged in.
 fn play_offloads_when_marked(base: &Path, report: PathBuf, text: String) {
     let [first, second] = ABZUG_MARKS.map(|name| base.join(name));
     let drive = base.join(ABZUG_TARGETS[2].0);

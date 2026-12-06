@@ -19,11 +19,13 @@ TestCase {
         property string materialJson: ""
         property string materialBusy: ""
         property string materialNotice: ""
+        property string offloadWaiting: ""
 
         function call(name, args) {
             calls.push([name].concat(args))
             return true
         }
+        function offloadGiveUp() { call("offloadGiveUp", []) }
         function materialShow(id) { call("materialShow", [id]) }
         function materialAdd(folder) { return call("materialAdd", [folder]) ? "new" : "" }
         function materialRescan(id) { return call("materialRescan", [id]) }
@@ -93,6 +95,7 @@ TestCase {
         fake.materialJson = fixture()
         fake.materialBusy = ""
         fake.materialNotice = ""
+        fake.offloadWaiting = ""
     }
 
     function view() {
@@ -107,6 +110,22 @@ TestCase {
         verify(row)
         mouseClick(row, row.width / 2, row.height / 2)
         return findChild(v, "materialRecording")
+    }
+
+    function test_a_run_that_waits_for_its_drive_can_be_given_up() {
+        const v = view()
+        verify(!findChild(v, "offloadWaiting").visible)
+
+        fake.offloadWaiting = "Abzug A001 wartet auf /mnt/shuttle"
+        waitForRendering(v)
+        const callout = findChild(v, "offloadWaiting")
+        verify(callout.visible)
+        compare(callout.text, "Abzug A001 wartet auf /mnt/shuttle")
+        const button = findChild(v, "offloadGiveUp")
+        compare(button.text, "Nicht mehr warten")
+        mouseClick(button, button.width / 2, button.height / 2)
+
+        compare(fake.calls[fake.calls.length - 1], ["offloadGiveUp"])
     }
 
     function test_the_window_asks_for_the_data_when_it_shows() {

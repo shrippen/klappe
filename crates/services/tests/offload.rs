@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klappe_services::{offload_text, Language, Materials, Offload, Session};
+use klappe_services::{offload_text, waiting_text, Language, Materials, Offload, Session, Waiting};
 
 const DEVICE: &str = "0a1b2c3d";
 
@@ -102,7 +102,7 @@ fn the_first_target_becomes_a_source_that_reads_in_once() {
         file_count: 1,
     };
     assert_eq!(pending.offloads, vec![expected]);
-    assert!(!pending.waiting);
+    assert!(pending.waiting.is_empty());
     materials.rescan(&rows[0].id).unwrap();
     assert_eq!(materials.recordings(&rows[0].id).unwrap().len(), 1);
     materials.mark_offloads_read(&["run1".into()]).unwrap();
@@ -186,13 +186,22 @@ fn a_target_that_is_not_there_waits_for_its_drive() {
 
     let waiting = materials.pending_offloads().unwrap();
     assert!(waiting.offloads.is_empty());
-    assert!(waiting.waiting);
+    let expected = Waiting {
+        run: "run1".into(),
+        card: "A001".into(),
+        target: rushes.clone(),
+    };
+    assert_eq!(waiting.waiting, vec![expected.clone()]);
+    assert_eq!(
+        waiting_text(Language::German, &expected),
+        format!("Abzug A001 wartet auf {}", rushes.display())
+    );
     assert!(materials.sources().unwrap().is_empty());
 
     f.target("rushes", "C0001.MP4");
     let plugged = materials.pending_offloads().unwrap();
     assert_eq!(plugged.offloads.len(), 1);
-    assert!(!plugged.waiting);
+    assert!(plugged.waiting.is_empty());
 }
 
 /// `src` is a folder beside the tests' working directory: a relative path that exists. The
@@ -206,7 +215,7 @@ fn a_relative_target_is_left_alone() {
     let pending = materials.pending_offloads().unwrap();
 
     assert!(pending.offloads.is_empty());
-    assert!(!pending.waiting);
+    assert!(pending.waiting.is_empty());
     assert!(materials.sources().unwrap().is_empty());
 }
 

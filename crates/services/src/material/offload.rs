@@ -28,8 +28,16 @@ pub struct Offload {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pending {
     pub offloads: Vec<Offload>,
-    /// A run whose target folder is not there (a drive that is out): look again.
-    pub waiting: bool,
+    /// Runs whose target folder is not there (a drive that is out).
+    pub waiting: Vec<Waiting>,
+}
+
+/// A run that waits for its target folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Waiting {
+    pub run: String,
+    pub card: String,
+    pub target: PathBuf,
 }
 
 impl Materials {
@@ -45,7 +53,7 @@ impl Materials {
         let mut folders = self.source_folders()?;
         let mut pending = Pending {
             offloads: Vec::new(),
-            waiting: false,
+            waiting: Vec::new(),
         };
 
         for run in runs.iter().filter(|r| is_new(r, &done)) {
@@ -53,7 +61,11 @@ impl Materials {
                 continue;
             };
             if !target.is_dir() {
-                pending.waiting = true;
+                pending.waiting.push(Waiting {
+                    run: run.id.clone(),
+                    card: run.card.clone(),
+                    target: target.clone(),
+                });
                 continue;
             }
 
@@ -115,6 +127,14 @@ pub fn offload_text(language: Language, card: &str, files: u64) -> String {
         .text("material.offloadTaken")
         .replace("{card}", card)
         .replace("{count}", &files.to_string())
+}
+
+/// What the material notice says of a run that waits: "Abzug A001 wartet auf /mnt/shuttle".
+pub fn waiting_text(language: Language, waiting: &Waiting) -> String {
+    language
+        .text("material.offloadWaits")
+        .replace("{card}", &waiting.card)
+        .replace("{path}", &waiting.target.to_string_lossy())
 }
 
 fn is_new(run: &OffloadRun, done: &[String]) -> bool {

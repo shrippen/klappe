@@ -58,6 +58,22 @@ ColumnLayout {
         text: view.controller.materialNotice
     }
 
+    // A card offload whose target folder is not there (a drive that is out): the way out.
+    KanteCallout {
+        objectName: "offloadWaiting"
+        visible: view.controller.offloadWaiting !== ""
+        Layout.fillWidth: true
+        Layout.margins: Kirigami.Units.smallSpacing
+        kind: KanteCallout.Kind.Info
+        text: view.controller.offloadWaiting
+
+        KanteButton {
+            objectName: "offloadGiveUp"
+            text: view.texts.t("material.offloadGiveUp")
+            onClicked: view.controller.offloadGiveUp()
+        }
+    }
+
     // Nothing to show yet: say what a source is and offer to add one.
     KanteEmptyState {
         objectName: "materialEmpty"

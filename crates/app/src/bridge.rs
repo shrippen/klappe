@@ -111,6 +111,9 @@ pub mod qobject {
         /// What the last reading could not do for want of a program, already translated;
         /// empty for nothing.
         #[qproperty(QString, material_notice, cxx_name = "materialNotice")]
+        /// The card offloads that wait for their target folder (a drive that is out), a line
+        /// each, already translated; empty for none. `offloadGiveUp` ends the waiting.
+        #[qproperty(QString, offload_waiting, cxx_name = "offloadWaiting")]
         /// What the last `importScript` made of the register, as JSON `{ scenes, created,
         /// pending, notInBook, stylesLost }`; empty before the first import.
         #[qproperty(QString, import_report, cxx_name = "importReport")]
@@ -1259,6 +1262,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "checkAbzug"]
         fn check_abzug(self: Pin<&mut Self>);
+
+        /// Stops waiting for the card offloads that wait for their drive: they count as read in,
+        /// unread (D-70).
+        #[qinvokable]
+        #[cxx_name = "offloadGiveUp"]
+        fn offload_give_up(self: Pin<&mut Self>);
 
         /// Takes the suggestion `key` of the recording.
         #[qinvokable]

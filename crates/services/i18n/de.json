@@ -1701,6 +1701,8 @@
  "error.slateNotFound": "Das Projekt hat keine Szene {scene} mit Shot {shot}; der Vorschlag bleibt.",
  "material.busyProject": "Erst wenn das Einlesen fertig ist: es schreibt in den Ordner des Projekts.",
  "material.offloadTaken": "Abzug {card} eingelesen: {count} Datei(en)",
+ "material.offloadWaits": "Abzug {card} wartet auf {path}",
+ "material.offloadGiveUp": "Nicht mehr warten",
  "material.notHere": "Nicht auf diesem Rechner",
  "material.role.main": "Hauptshot",
  "material.role.witness": "Witness",

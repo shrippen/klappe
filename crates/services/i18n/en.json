@@ -1701,6 +1701,8 @@
  "error.slateNotFound": "The project has no scene {scene} with a shot {shot}; the suggestion stays.",
  "material.busyProject": "Only once reading the source is done: it writes into the project's folder.",
  "material.offloadTaken": "Offload {card} read: {count} file(s)",
+ "material.offloadWaits": "Offload {card} waits for {path}",
+ "material.offloadGiveUp": "Stop waiting",
  "material.notHere": "Not on this machine",
  "material.role.main": "Main shot",
  "material.role.witness": "Witness",

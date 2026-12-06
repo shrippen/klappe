@@ -7,7 +7,8 @@ import "lib"
 // in on a thread of the bridge. The run in the report is taken when the project opens; a second
 // run, appended to the report while the project is open, is taken by a later look
 // (`checkAbzug`, which a timer of the window calls every few seconds); a third run whose target
-// is a drive that is out is taken when the drive is plugged in; a run is read in once. The report
+// is a drive that is out is taken when the drive is plugged in; a fourth run whose drive never
+// comes back is shown as waiting and can be given up; a run is read in once. The report
 // and the files are invented; qml_tests.rs appends the runs and makes the third folder as soon
 // as this scenario has exported a marker file for each step.
 Item {
@@ -76,7 +77,7 @@ Item {
             root.mark("abzug-marke.svg", 2)
         } else if (root.phase === 2 && root.checkSecond()) {
             root.mark("abzug-marke2.svg", 3)
-        } else if (root.phase === 3 && root.checkThird()) {
+        } else if (root.phase === 3 && root.checkThird() && root.giveUp()) {
             root.checkOnce()
         }
     }
@@ -130,6 +131,19 @@ Item {
         return true
     }
 
+    // The fourth run still waits and is named; giving up ends it.
+    function giveUp() {
+        const waiting = ctl.offloadWaiting
+        if (!waiting.includes("A001") || !waiting.includes("abzug-ziel4") || waiting.includes("abzug-ziel3")) {
+            return root.failed("the waiting run is not named: " + waiting)
+        }
+        ctl.offloadGiveUp()
+        if (ctl.offloadWaiting !== "") {
+            return root.failed("giving up left the waiting: " + ctl.offloadWaiting)
+        }
+        return true
+    }
+
     // All runs are read in: neither a look nor a new opening reads anything again.
     function checkOnce() {
         ctl.checkAbzug()
@@ -141,7 +155,7 @@ Item {
             return root.fail("reopening failed: " + ctl.status)
         }
         ctl.materialShow("")
-        if (ctl.materialBusy !== "" || material().sources.length !== 3) {
+        if (ctl.materialBusy !== "" || material().sources.length !== 3 || ctl.offloadWaiting !== "") {
             return root.fail("a run was read twice (opening): " + ctl.materialJson)
         }
         Qt.exit(0)

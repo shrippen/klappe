@@ -66,6 +66,7 @@ impl ControllerRust {
             material_json: QString::default(),
             material_busy: QString::default(),
             material_notice: QString::default(),
+            offload_waiting: QString::default(),
             material_source: String::new(),
             offload: Default::default(),
             example_aside: QString::default(),

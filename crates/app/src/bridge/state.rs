@@ -84,6 +84,7 @@ pub struct ControllerRust {
     pub(super) material_json: QString,
     pub(super) material_busy: QString,
     pub(super) material_notice: QString,
+    pub(super) offload_waiting: QString,
     /// The source the material window shows; empty for the first.
     pub(super) material_source: String,
     /// What the window knows of card offloads (D-70).

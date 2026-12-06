@@ -53,7 +53,8 @@ impl qobject::Controller {
     pub(super) fn material_reset(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().get_mut().forget_material();
         self.as_mut().set_material_json(QString::default());
-        self.set_material_notice(QString::default());
+        self.as_mut().set_material_notice(QString::default());
+        self.set_offload_waiting(QString::default());
     }
 
     /// Builds `materialJson` for `source` again, the one in view when it is empty.
@@ -270,6 +271,7 @@ impl qobject::Controller {
 
             // Fails only when the window is gone; then nobody reads the result.
             let _ = qt.queue(move |mut this| {
+                let ok = outcome.is_ok();
                 match outcome {
                     Ok(notice) => {
                         this.as_mut().set_material_notice(q(&notice));
@@ -282,7 +284,7 @@ impl qobject::Controller {
                 // The data first: whoever sees the source free reads the new recordings.
                 this.as_mut().material_show(&QString::default());
                 this.as_mut().set_material_busy(QString::default());
-                this.as_mut().offload_read(&runs);
+                this.as_mut().offload_read(&runs, ok);
                 this.rescan_next();
             });
         });

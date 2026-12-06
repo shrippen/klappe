@@ -68,10 +68,10 @@ pub use folder::{
 pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
 pub use material::{
-    missing_tool_text, offload_text, part_text, reason_text, role_name, task_name, Assignment,
-    CatalogueFault, FileRow, MaterialProblem, MaterialRole, MaterialTask, MaterialView, Materials,
-    MediaKind, Offload, Part, Pending, ProbeTool, Proposal, Reason, RecordingRow, RoleList,
-    SourceRow, SuggestionRow,
+    missing_tool_text, offload_text, part_text, reason_text, role_name, task_name, waiting_text,
+    Assignment, CatalogueFault, FileRow, MaterialProblem, MaterialRole, MaterialTask, MaterialView,
+    Materials, MediaKind, Offload, Part, Pending, ProbeTool, Proposal, Reason, RecordingRow,
+    RoleList, SourceRow, SuggestionRow, Waiting,
 };
 pub use measure::measure_angle_deg;
 pub use number::{read_number, Range, Unit};

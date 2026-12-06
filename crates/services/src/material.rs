@@ -27,7 +27,7 @@ use klappe_store::SourcePaths;
 pub use klappe_material::{Assignment, MediaKind, Part, Proposal, Reason, RoleList};
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
 pub use klappe_store::Tool as ProbeTool;
-pub use offload::{offload_text, Offload, Pending};
+pub use offload::{offload_text, waiting_text, Offload, Pending, Waiting};
 pub use problem::MaterialProblem;
 pub use rows::{CatalogueFault, FileRow, RecordingRow, SourceRow, SuggestionRow};
 pub use text::{missing_tool_text, part_text, reason_text, role_name, task_name};
