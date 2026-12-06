@@ -136,13 +136,18 @@ fn check(cfg: &Config) -> Result<(), AbzugError> {
         }
         seen.push(place);
     }
+    check_project(cfg.project.as_deref(), &card)
+}
 
-    let Some(project) = &cfg.project else {
+/// A project must be one (it holds `projekt.toml`) and lie off the card: a typo must not
+/// make a report in a new folder.
+fn check_project(project: Option<&Path>, card: &Path) -> Result<(), AbzugError> {
+    let Some(project) = project else {
         return Ok(());
     };
-    let on_card = resolved(project)?.starts_with(&card);
+    let on_card = resolved(project)?.starts_with(card);
     if on_card || !project.join(PROJECT_FILE).is_file() {
-        return Err(AbzugError::BadProject(project.clone()));
+        return Err(AbzugError::BadProject(project.to_path_buf()));
     }
     Ok(())
 }
