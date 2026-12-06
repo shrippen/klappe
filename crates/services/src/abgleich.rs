@@ -183,7 +183,10 @@ impl Abgleich {
     }
 
     /// The address of server folder `path`, as the state names it.
+    /// The state's address of folder `path`. A `%` in a name is written `%25`, so the
+    /// state's normal form (which decodes `%XX`) cannot turn `a%20b` into `a b`.
     fn address(&self, path: &str) -> String {
+        let path = path.replace('%', "%25");
         format!("{}/{path}", self.url.trim_end_matches(PATH_SEPARATOR))
     }
 

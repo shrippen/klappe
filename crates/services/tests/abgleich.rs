@@ -397,6 +397,17 @@ fn a_linked_folder_with_a_blank_in_its_name_comes_back_as_set() {
     assert_eq!(f.ab.run().unwrap().down, 1);
 }
 
+/// `%` is a plain character in a folder name: `a%20b` and `x%2Fy` stay one folder each.
+#[test]
+fn a_linked_folder_with_a_percent_sign_comes_back_as_set() {
+    let f = fix("percent");
+
+    for name in ["a%20b", "x%2Fy", "100%"] {
+        f.ab.set_link(name).unwrap();
+        assert_eq!(f.ab.link().unwrap().as_deref(), Some(name));
+    }
+}
+
 #[test]
 fn a_missing_server_folder_is_made_by_the_first_run() {
     let f = fix("made");
