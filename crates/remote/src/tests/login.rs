@@ -147,3 +147,24 @@ fn pem_of_reads_back_as_the_same_certificate() {
     assert_eq!(back.len(), 1);
     assert!(matches!(&back[0], Ok(PemItem::Certificate(c)) if c.der() == cert.as_ref()));
 }
+
+/// Nextcloud forgets a login at the first granted poll: a failure after that must not lose it.
+#[test]
+fn a_failure_after_the_grant_keeps_the_login() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static FAILED_ONCE: AtomicBool = AtomicBool::new(false);
+    static GRANTED_ONCE: AtomicBool = AtomicBool::new(false);
+
+    let server = serve(|seen| match seen.path.as_str() {
+        "/login/v2/poll" if GRANTED_ONCE.swap(true, Ordering::SeqCst) => (404, Vec::new()),
+        "/ocs/v2.php/cloud/user?format=json" if !FAILED_ONCE.swap(true, Ordering::SeqCst) => {
+            (503, Vec::new())
+        }
+        _ => nextcloud(seen),
+    });
+    let login = Login::start(&base(&server), &server.ca, Trust::Roots).unwrap();
+
+    assert!(login.poll().is_err());
+    let account = login.poll().unwrap().expect("the granted login is kept");
+    assert_eq!(account.password, "app-geheim");
+}

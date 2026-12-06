@@ -13,6 +13,7 @@
 //! ```
 
 use std::fmt;
+use std::sync::Mutex;
 
 use percent_encoding::utf8_percent_encode;
 use serde::Deserialize;
@@ -36,6 +37,9 @@ pub struct Login {
     browser: String,
     endpoint: String,
     token: String,
+    /// Nextcloud forgets the login at the first granted poll; kept here until the account is
+    /// built, so a failure after the grant can be retried instead of lost.
+    granted: Mutex<Option<Granted>>,
 }
 
 /// Never prints the poll token: whoever has it gets the app password.
@@ -59,7 +63,7 @@ struct Poll {
     endpoint: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Granted {
     server: String,
@@ -114,6 +118,7 @@ impl Login {
             browser: started.login,
             endpoint: started.poll.endpoint,
             token: started.poll.token,
+            granted: Mutex::new(None),
         })
     }
 
@@ -123,9 +128,15 @@ impl Login {
     }
 
     /// The account, once the person has granted access in the browser; `None` until then.
-    /// Nextcloud keeps a login open for 20 minutes; after that, `Status` with 404 never ends,
-    /// so the caller gives up on its own clock.
+    /// Nextcloud keeps a login open for 20 minutes, then answers `None` for ever, so the caller
+    /// gives up on its own clock. An error after the grant (the user lookup failed) keeps the
+    /// grant: the next call retries only the lookup.
     pub fn poll(&self) -> Result<Option<Account>, RemoteError> {
+        let kept = self.kept().clone();
+        if let Some(granted) = kept {
+            return self.account(granted).map(Some);
+        }
+
         let body = format!("token={}", form_encoded(&self.token));
         let request = Request::builder()
             .method(Method::POST)
@@ -148,13 +159,18 @@ impl Login {
             }
         }
         let granted: Granted = json(&read_body(&mut response)?)?;
-        https_only(&granted.server)?;
+        *self.kept() = Some(granted.clone());
         self.account(granted).map(Some)
+    }
+
+    fn kept(&self) -> std::sync::MutexGuard<'_, Option<Granted>> {
+        self.granted.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// The WebDAV address needs the user's id, which may differ from the name typed at login
     /// (an e-mail address, say).
     fn account(&self, granted: Granted) -> Result<Account, RemoteError> {
+        https_only(&granted.server)?;
         let server = granted.server.trim_end_matches('/');
         let request = Request::builder()
             .method(Method::GET)
