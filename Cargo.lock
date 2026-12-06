@@ -954,6 +954,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "klappe-abzug-fenster"
+version = "0.0.1"
+dependencies = [
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "jiff",
+ "klappe-abzug",
+ "rustix",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "klappe-app"
 version = "0.0.1"
 dependencies = [
