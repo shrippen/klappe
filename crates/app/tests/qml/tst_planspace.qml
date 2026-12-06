@@ -5,8 +5,8 @@ import QtCore
 import "../../qml"
 
 // D-71, the plan's room: the timeline has a height of its own (a divider sets it, a double click
-// folds it, its tracks scroll inside) and the fields of the selected shot are a column left of the
-// shot panel.
+// folds it, its tracks scroll inside), the fields of the selected shot are a column left of the
+// shot panel, and the focus key leaves the plan alone in the window.
 TestCase {
     id: tc
     name: "PlanSpace"
@@ -63,6 +63,7 @@ TestCase {
         work.allTracks = false
         work.timelineHeight = work.timelineDefault
         work.timelineFolded = false
+        work.focused = false
         waitForRendering(work)
         return work
     }
@@ -232,5 +233,52 @@ TestCase {
             fuzzyCompare(bottom, column.height, 2 * tolerance, "the table ends at " + bottom + " of " + column.height)
             verify(table.height > column.height / 2)
         }
+    }
+
+    // K: the focus key hides the columns, the grips and the timeline; the plan has the window.
+    function test_the_focus_key_hides_the_three_areas_and_shows_them_again() {
+        const work = make(1700, 900)
+        const plan = part(work, "plan")
+        const names = ["scriptColumn", "scriptGrip", "shotColumn", "shotGrip", "fieldsColumn", "timeline", "timelineHandle"]
+        const shown = names.map(n => part(work, n).visible)
+        verify(shown.every(v => v), "all shown first: " + shown)
+        const planHeight = plan.height
+
+        work.toggleFocus()
+        waitForRendering(work)
+
+        compare(work.focused, true)
+        for (const n of names) {
+            verify(!part(work, n).visible, n + " is still shown")
+        }
+        compare(plan.leftInset, 0)
+        compare(plan.rightInset, 0)
+        compare(plan.width, work.width)
+        compare(plan.height, work.height)
+        verify(plan.height > planHeight)
+        // The folds are not touched: they are what comes back.
+        compare(work.scriptFolded, false)
+        compare(work.shotFolded, false)
+
+        work.toggleFocus()
+        waitForRendering(work)
+
+        compare(work.focused, false)
+        for (const n of names) {
+            verify(part(work, n).visible, n + " did not come back")
+        }
+        compare(plan.height, planHeight)
+    }
+
+    // K: a column folded before the focus stays folded after it.
+    function test_the_focus_returns_a_folded_column_as_it_was() {
+        const work = make(1700, 900)
+        work.fold("script", true)
+
+        work.toggleFocus()
+        work.toggleFocus()
+
+        verify(!part(work, "scriptColumn").visible)
+        verify(part(work, "shotColumn").visible)
     }
 }

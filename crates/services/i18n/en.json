@@ -292,6 +292,7 @@
  "toggle.script": "Script",
  "toggle.shot": "Shot",
  "toggle.timeline": "Timeline",
+ "toggle.focus": "Focus: plan only",
  "layout.splitScript": "Width of the script",
  "layout.splitShot": "Width of the shot pane",
  "layout.splitTimeline": "Height of the timeline",

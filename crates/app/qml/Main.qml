@@ -95,6 +95,7 @@ Kirigami.ApplicationWindow {
                 showScript: workspace.scriptShown
                 showShot: workspace.shotShown
                 showTimeline: root.showTimeline
+                focused: workspace.focused
                 modules: root.modules
                 module: root.module
                 showCameraViews: root.showCameraViews
@@ -122,6 +123,7 @@ Kirigami.ApplicationWindow {
                     case "script":
                     case "shot": workspace.setArea(area, shown); break
                     case "timeline": root.showTimeline = shown; break
+                    case "focus": workspace.focused = shown; break
                     case "cameraViews": root.showCameraViews = shown; break
                     case "shotDescription": root.showShotDescription = shown; break
                     case "scriptSource": screenplay.showSource(shown); break

@@ -21,7 +21,8 @@ import "ProjectData.js" as ProjectData
 //  └──────────────────────────────────────┘
 // The fields of the selected shot (D-71) are a column left of the shot column, there only while
 // a shot is selected. The divider over the timeline sets its height (a double click folds it to
-// its bar, the settings keep both); its tracks scroll inside.
+// its bar, the settings keep both); its tracks scroll inside. The focus key (`focused`) hides
+// the columns and the timeline: the plan takes the whole window.
 // Wide (>= 1400): the columns start as the settings left them. Medium (1000-1400) and Narrow
 // (< 1000, D-09): they start folded as grips, so the plan has the room; a grip or the View menu
 // opens one. The step is kept for that and for the widths: drag the handle on a column's inner
@@ -68,6 +69,8 @@ Item {
     /// The shot on view in the shot panel.
     property var shot: null
     property bool showTimeline: true
+    /// The focus key (D-71): the columns and the timeline are hidden, the plan has the window.
+    property bool focused: false
     /// The camera pictures in the plan (LH-113) and the long description in the shot table (LH-112).
     property bool cameraViews: true
     property bool shotDescription: false
@@ -124,6 +127,11 @@ Item {
     /// Zooms the plan: "in", "out" or "fit".
     function zoomPlan(how) {
         plan.zoomBy(how)
+    }
+
+    /// The focus key's toggle.
+    function toggleFocus() {
+        focused = !focused
     }
 
     function togglePlay() {
@@ -186,6 +194,7 @@ Item {
     /// `what` ("new", "delete", "image") asks.
     function askShot(what) {
         setArea("shot", true)
+        focused = false
         // The pane may just have been made by the step above.
         Qt.callLater(() => {
             const target = what === "image" ? fields : _shot
@@ -214,7 +223,7 @@ Item {
 
     // The fields of the selected shot (D-71) stand left of the shot column while one is selected;
     // the columns yield to them, so the plan keeps its room.
-    readonly property bool fieldsShown: !shotFolded && shot !== null
+    readonly property bool fieldsShown: !focused && !shotFolded && shot !== null
     readonly property real fieldsWidth: Kirigami.Units.gridUnit * 16
     readonly property real _fieldsTaken: fieldsShown ? fieldsWidth + shotHandle.width : 0
 
@@ -225,6 +234,7 @@ Item {
     readonly property real timelineMax: Math.max(timeline.rowsMin, height - planHeightMin - timelineHandle.height)
     readonly property real timelineApplied: timelineFolded ? timeline.headHeight
         : Math.max(timeline.rowsMin, Math.min(timelineHeight, timelineMax))
+    readonly property bool timelineOn: showTimeline && !focused
 
     // The left column (D-14): tabs "Szenen" (the project's scene list, D-13) and "Text" (the
     // scene's script). Both stay alive, so the script can be shown from a jump (`revealScript`).
@@ -305,8 +315,8 @@ Item {
                 tool: work.tool
                 cameraViews: work.cameraViews
                 toolHint: work.toolHint
-                leftInset: scriptGrip.width + (work.scriptFolded ? 0 : work.scriptApplied)
-                rightInset: shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
+                leftInset: work.focused ? 0 : scriptGrip.width + (work.scriptFolded ? 0 : work.scriptApplied)
+                rightInset: work.focused ? 0 : shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
                            + work._fieldsTaken
                 gridShown: work.gridShown
                 onGridToggled: shown => work.gridShown = shown
@@ -327,6 +337,7 @@ Item {
             KanteEdgeGrip {
                 id: scriptGrip
                 objectName: "scriptGrip"
+                visible: !work.focused
                 x: 0
                 y: body.colTop
                 edge: Qt.LeftEdge
@@ -340,7 +351,7 @@ Item {
             KanteFloatingCard {
                 id: scriptColumn
                 objectName: "scriptColumn"
-                visible: !work.scriptFolded
+                visible: !work.focused && !work.scriptFolded
                 x: scriptGrip.width
                 y: body.colTop
                 padding: 0
@@ -381,6 +392,7 @@ Item {
             KanteEdgeGrip {
                 id: shotGrip
                 objectName: "shotGrip"
+                visible: !work.focused
                 x: body.width - width
                 y: shotColumn.y
                 edge: Qt.RightEdge
@@ -394,7 +406,7 @@ Item {
             KanteFloatingCard {
                 id: shotColumn
                 objectName: "shotColumn"
-                visible: !work.shotFolded
+                visible: !work.focused && !work.shotFolded
                 x: shotGrip.x - width
                 y: plan.topBand
                 padding: 0
@@ -462,7 +474,7 @@ Item {
             id: timelineHandle
             objectName: "timelineHandle"
             Layout.fillWidth: true
-            visible: work.showTimeline
+            visible: work.timelineOn
             orientation: Qt.Vertical
             inverted: true
             accessibleName: work.texts.t("layout.splitTimeline")
@@ -487,7 +499,7 @@ Item {
             Layout.preferredHeight: work.timelineApplied
             Layout.minimumHeight: work.timelineApplied
             Layout.maximumHeight: work.timelineApplied
-            visible: work.showTimeline
+            visible: work.timelineOn
             folded: work.timelineFolded
             texts: work.texts
             controller: work.controller
