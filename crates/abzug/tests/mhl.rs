@@ -9,6 +9,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// A card file name XML must escape; Windows forbids `<` and `>` in names.
+#[cfg(unix)]
+const AWKWARD: &str = "Tom & <Jerry> \u{fc}.mov";
+#[cfg(not(unix))]
+const AWKWARD: &str = "Tom & 'Jerry' \u{fc}.mov";
+/// `AWKWARD` as it stands in the MHL.
+#[cfg(unix)]
+const AWKWARD_XML: &str = "Tom &amp; &lt;Jerry&gt; \u{fc}.mov";
+#[cfg(not(unix))]
+const AWKWARD_XML: &str = "Tom &amp; 'Jerry' \u{fc}.mov";
+
 /// The generation files in `<target>/ascmhl`, oldest first.
 fn mhl_files(target: &Path) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = fs::read_dir(target.join("ascmhl"))
@@ -168,14 +179,14 @@ fn a_changed_file_is_failed_in_the_next_generation() {
 fn awkward_names_are_escaped_and_read_back() {
     let sb = Sandbox::new("mhl-escape");
     let (a, b) = (sb.target("A"), sb.target("B"));
-    fs::write(sb.card().join("Tom & <Jerry> \u{fc}.mov"), b"cartoon").expect("write");
+    fs::write(sb.card().join(AWKWARD), b"cartoon").expect("write");
     assert!(sb.abzug(&[&a, &b]).status.success());
     assert!(sb.abzug(&[&a, &b]).status.success());
 
     let files = mhl_files(&a);
     let text = fs::read_to_string(&files[0]).expect("read");
     assert!(
-        text.contains("CARD01/Tom &amp; &lt;Jerry&gt; \u{fc}.mov</path>"),
+        text.contains(&format!("CARD01/{AWKWARD_XML}</path>")),
         "{text}"
     );
     // Read back from the first generation: the second says verified, not original.
@@ -224,7 +235,7 @@ fn the_mhl_files_validate_against_the_schemas() {
 
     let sb = Sandbox::new("mhl-schema");
     let (a, b) = (sb.target("A"), sb.target("B"));
-    fs::write(sb.card().join("Tom & <Jerry> \u{fc}.mov"), b"cartoon").expect("write");
+    fs::write(sb.card().join(AWKWARD), b"cartoon").expect("write");
     assert!(sb.abzug(&[&a, &b]).status.success());
     assert!(sb.abzug(&[&a, &b]).status.success());
     for file in mhl_files(&a) {
@@ -318,6 +329,8 @@ fn an_unreadable_chain_stops_that_target_only() {
     assert_a_alone_failed(&a, &b, &text, 1);
 }
 
+/// Windows forbids control characters in names; such a card exists only elsewhere.
+#[cfg(unix)]
 #[test]
 fn a_name_with_control_characters_leaves_only_itself_out() {
     let sb = Sandbox::new("mhl-control");
