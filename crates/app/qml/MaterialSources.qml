@@ -57,28 +57,34 @@ ColumnLayout {
             selected: modelData.id === column.material.current
             onClicked: column.sourcePicked(modelData.id)
 
-            trailing: Row {
-                spacing: Kirigami.Units.smallSpacing
-                KanteBusyIndicator {
-                    running: column.busy === row.modelData.id
-                    width: Kirigami.Units.iconSizes.small
-                    height: Kirigami.Units.iconSizes.small
-                }
-                KanteButton {
-                    objectName: "rescan." + row.modelData.id
-                    text: column.texts.t("material.rescan")
-                    enabled: row.modelData.path !== null && column.busy === ""
-                    onClicked: column.rescanRequested(row.modelData.id)
-                }
+            trailing: KanteBusyIndicator {
+                running: column.busy === row.modelData.id
+                visible: running
+                width: Kirigami.Units.iconSizes.small
+                height: Kirigami.Units.iconSizes.small
             }
         }
     }
 
-    KanteButton {
-        objectName: "addSource"
-        text: column.texts.t("material.add")
-        enabled: column.busy === ""
-        onClicked: column.addRequested()
+    // Below the list, not in each row: a narrow column keeps the counts of a source readable.
+    Flow {
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
+
+        KanteButton {
+            objectName: "addSource"
+            text: column.texts.t("material.add")
+            enabled: column.busy === ""
+            onClicked: column.addRequested()
+        }
+        KanteButton {
+            objectName: "rescan"
+            readonly property var source: column.material.sources.find(s => s.id === column.material.current)
+            visible: source !== undefined
+            text: column.texts.t("material.rescan")
+            enabled: source !== undefined && source.path !== null && column.busy === ""
+            onClicked: column.rescanRequested(column.material.current)
+        }
     }
 
     KanteSectionLabel {

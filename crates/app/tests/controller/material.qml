@@ -68,75 +68,96 @@ Item {
         }
     }
 
+    // Reports a failure and tells the caller to stop.
+    function failed(text) {
+        root.fail(text)
+        return false
+    }
+
     function checkRead() {
         const view = material()
         if (view.current !== root.source || view.sources[0].name !== "material-karte") {
-            return root.fail("the source is not in view: " + ctl.materialJson)
+            return root.failed("the source is not in view: " + ctl.materialJson)
         }
         if (view.recordings.length !== 2) {
-            return root.fail("expected two recordings, got " + view.recordings.length)
+            return root.failed("expected two recordings, got " + view.recordings.length)
         }
         const main = recordingOf("C0001.MP4")
         const sound = recordingOf("012-003_001.WAV")
         if (!main || main.files.length !== 2 || !sound) {
-            return root.fail("the files are not grouped: " + ctl.materialJson)
+            return root.failed("the files are not grouped: " + ctl.materialJson)
         }
         if (!main.suggestions.some(s => s.key === "role:main")) {
-            return root.fail("no suggestion for the folder Main")
+            return root.failed("no suggestion for the folder Main")
         }
+        if (checkSuggestions(main, sound) && checkByHand(main) && checkRefusals(main)) {
+            checkClosed()
+        }
+    }
 
-        // Suggestions: take one, turn one down.
+    // Suggestions: take one, turn one down.
+    function checkSuggestions(main, sound) {
         if (!ctl.materialAccept(root.source, main.id, "role:main")) {
-            return root.fail("accept failed: " + ctl.status)
+            return root.failed("accept failed: " + ctl.status)
         }
         if (recordingOf("C0001.MP4").role !== "main" || recordingOf("C0001.MP4").roleName === "") {
-            return root.fail("the role is not set: " + ctl.materialJson)
+            return root.failed("the role is not set: " + ctl.materialJson)
         }
         const slate = sound.suggestions.find(s => s.key.startsWith("slate"))
         if (!slate || !ctl.materialAccept(root.source, sound.id, slate.key)) {
-            return root.fail("the slate was not taken: " + ctl.status)
+            return root.failed("the slate was not taken: " + ctl.status)
         }
         if (recordingOf("012-003_001.WAV").sceneNumber !== "12" || recordingOf("012-003_001.WAV").take !== 1) {
-            return root.fail("the slate did not assign: " + ctl.materialJson)
+            return root.failed("the slate did not assign: " + ctl.materialJson)
         }
+        return true
+    }
 
-        // Role and assignment by hand.
+    // Role and assignment by hand.
+    function checkByHand(main) {
         const scene = material().scenes[0]
         if (!ctl.materialRole(root.source, main.id, "reject") || recordingOf("C0001.MP4").role !== "reject") {
-            return root.fail("the role was not changed: " + ctl.status)
+            return root.failed("the role was not changed: " + ctl.status)
         }
         if (!ctl.materialAssign(root.source, main.id, scene.id, scene.shots[1].id, "4")) {
-            return root.fail("the assignment was refused: " + ctl.status)
+            return root.failed("the assignment was refused: " + ctl.status)
         }
         const assigned = recordingOf("C0001.MP4")
         if (assigned.scene !== scene.id || assigned.shot !== scene.shots[1].id || assigned.take !== 4) {
-            return root.fail("the assignment is not shown: " + ctl.materialJson)
+            return root.failed("the assignment is not shown: " + ctl.materialJson)
         }
         if (!material().filters.some(f => f.key === "scene:" + scene.id)) {
-            return root.fail("the scene has no filter: " + ctl.materialJson)
+            return root.failed("the scene has no filter: " + ctl.materialJson)
         }
+        return true
+    }
 
-        // Refusals: a shot without its scene, a take that is no number, an unknown role, a file
-        // that is not missing.
+    // Refusals: a shot without its scene, a take that is no number, an unknown role, a file
+    // that is not missing.
+    function checkRefusals(main) {
+        const scene = material().scenes[0]
         if (ctl.materialAssign(root.source, main.id, "", scene.shots[0].id, "")) {
-            return root.fail("a shot without a scene must be refused")
+            return root.failed("a shot without a scene must be refused")
         }
         if (ctl.materialAssign(root.source, main.id, scene.id, "", "vier")) {
-            return root.fail("a take that is no number must be refused")
+            return root.failed("a take that is no number must be refused")
         }
         if (ctl.materialRole(root.source, main.id, "nonesuch")) {
-            return root.fail("an unknown role must be refused")
+            return root.failed("an unknown role must be refused")
         }
         if (ctl.materialForget(root.source, "DT1/Main/C0001.MP4")) {
-            return root.fail("a file that is there cannot be forgotten")
+            return root.failed("a file that is there cannot be forgotten")
         }
         if (recordingOf("C0001.MP4").take !== 4) {
-            return root.fail("a refused change changed the recording")
+            return root.failed("a refused change changed the recording")
         }
+        return true
+    }
 
-        // The material goes with the project.
+    // The material goes with the project.
+    function checkClosed() {
         if (!ctl.closeProject() || ctl.materialJson !== "") {
-            return root.fail("the material stayed after the project closed")
+            return root.failed("the material stayed after the project closed")
         }
         Qt.exit(0)
     }

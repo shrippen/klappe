@@ -136,14 +136,14 @@ TestCase {
 
         compare(findChild(v, "source.src1").subtitle, "Aufnahmen: 3")
         compare(findChild(v, "source.src2").subtitle, "Nicht auf diesem Rechner · Aufnahmen: 0")
-        verify(findChild(v, "rescan.src1").enabled)
-        verify(!findChild(v, "rescan.src2").enabled)
+        // The source shown (src1) lies on this machine: it can be read again.
+        verify(findChild(v, "rescan").enabled)
     }
 
     function test_read_again_and_a_picked_source_call_the_controller() {
         const v = view()
 
-        findChild(v, "rescan.src1").clicked()
+        findChild(v, "rescan").clicked()
         findChild(v, "source.src2").clicked()
 
         compare(fake.calls.filter(c => c[0] === "materialRescan"), [["materialRescan", "src1"]])
@@ -282,7 +282,7 @@ TestCase {
         const v = view()
         const pane = pick(v, "r1")
 
-        verify(!findChild(v, "rescan.src1").enabled)
+        verify(!findChild(v, "rescan").enabled)
         verify(!findChild(v, "addSource").enabled)
         verify(!pane.enabled)
     }
