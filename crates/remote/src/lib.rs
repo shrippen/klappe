@@ -255,8 +255,10 @@ impl Client {
         }
     }
 
-    /// Deletes file `path` (never a folder), if it still has ETag `if_match` (any, for `None`). A file that
-    /// is gone already is fine; `Changed` if the ETag differs.
+    /// Sends DELETE for `path`, if it still has ETag `if_match` (any, for `None`). A path
+    /// without a trailing `/` may still be a folder on the server, which may delete it with
+    /// its content: pass only paths the server listed as files. Gone already is fine;
+    /// `Changed` if the ETag differs.
     pub fn delete(&self, path: &str, if_match: Option<&str>) -> Result<(), RemoteError> {
         let url = self.file_url(path)?;
         let mut builder = self.request(Method::DELETE, &url);
@@ -357,13 +359,18 @@ enum Kind {
     Folder,
 }
 
-/// The device names Windows opens instead of a file (`CON.txt` is `CON`).
-const WINDOWS_RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+/// The DOS device names (stem, uppercased) Windows opens instead of a file. The list is that
+/// of `ntpath.isreserved` in Python 3.13: the numbered ones also with superscript digits.
+const WINDOWS_DEVICES: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
+const WINDOWS_NUMBERED: [&str; 2] = ["COM", "LPT"];
+const WINDOWS_DIGITS: &str = "123456789\u{b9}\u{b2}\u{b3}";
 
-/// Whether `name` is one plain path segment: not `.` or `..`, no separator, no control
-/// character, and nothing a Windows machine reads as a drive (`C:evil`), a stream
-/// (`x.txt:ads`), a device (`CON`) or another name (`x.`, `x `). Checked on every path sent
-/// and on every name the server lists, so a later join on any system stays below its base.
+/// Whether `name` is one plain path segment: not `.` or `..`, and not reserved on Windows.
+/// The rule follows `ntpath.isreserved` (Python 3.13): reserved are a name ending in `.` or
+/// space, one with a control character or one of `"*/:<>?\|` (drive `C:evil`, stream
+/// `x.txt:ads`), and one whose stem (before the first `.`, trailing spaces removed) is a
+/// device name (`CON`, `nul .txt`, `COM¹`). Checked on every path sent and on every name the
+/// server lists, so a later join on any system stays below its base.
 pub(crate) fn is_plain_name(name: &str) -> bool {
     if name == "." || name == ".." || name.ends_with(['.', ' ']) {
         return false;
@@ -372,12 +379,13 @@ pub(crate) fn is_plain_name(name: &str) -> bool {
         return false;
     }
 
-    let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
-    let numbered = |prefix: &str| {
-        stem.strip_prefix(prefix)
-            .is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
-    };
-    !(WINDOWS_RESERVED.contains(&stem.as_str()) || numbered("COM") || numbered("LPT"))
+    let stem = name.split('.').next().unwrap_or("").trim_end_matches(' ');
+    let stem = stem.to_uppercase();
+    let numbered = WINDOWS_NUMBERED.iter().any(|prefix| {
+        let mut digit = stem.strip_prefix(prefix).unwrap_or("").chars();
+        matches!((digit.next(), digit.next()), (Some(d), None) if WINDOWS_DIGITS.contains(d))
+    });
+    !(WINDOWS_DEVICES.contains(&stem.as_str()) || numbered)
 }
 
 /// Whether `path` names a file: at least one segment, no trailing `/`. The account's root
