@@ -319,14 +319,16 @@ impl Sheet {
     }
 
     /// LF-12 for the splat (LF-17): the take belongs to another splat than the previous take,
-    /// e.g. a scan made between them (the Companion's QA, Q2-05). False for the first take.
+    /// e.g. a scan made between them (the Companion's QA, Q2-05). A deleted splat is no splat,
+    /// as everywhere it is read. False for the first take.
     pub fn splat_changed(&self, id: Uuid) -> Result<bool, VfxError> {
         let take = self.take(id)?;
         let Some(before) = self.previous_take(id)? else {
             return Ok(false);
         };
+        let held = |t| self.take_splat(t).map(|s| s.id);
 
-        Ok(take.splat.v != before.splat.v)
+        Ok(held(take) != held(before))
     }
 
     /// LF-12: active take fields whose value differs from the previous take's.

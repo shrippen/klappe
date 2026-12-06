@@ -183,6 +183,27 @@ fn a_splat_new_since_the_take_before_is_a_change() {
 }
 
 #[test]
+fn a_deleted_splat_is_no_scan_and_no_change() {
+    let mut fx = fixture();
+    let first = first_take(&mut fx);
+    let second = fx.sheet.next_take(first, at(STAMP_A)).unwrap();
+    let day = fx.sheet.take(first).unwrap().day_id;
+    let splat = fx.sheet.add_splat(day, at(STAMP_A)).unwrap();
+    fx.sheet
+        .set_take_splat(second, Some(splat), at(STAMP_A))
+        .unwrap();
+
+    fx.sheet
+        .remove(EntityKind::Splat, splat, at(STAMP_A))
+        .unwrap();
+
+    assert!(
+        !fx.sheet.splat_changed(second).unwrap(),
+        "both takes have no scan"
+    );
+}
+
+#[test]
 fn a_tick_set_and_taken_back_is_no_change() {
     let mut fx = fixture();
     let first = first_take(&mut fx);
