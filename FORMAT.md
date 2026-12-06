@@ -758,8 +758,11 @@ kein Programm.
   Liste, 32 Hexziffern). `action` ist `original`, wenn keine frühere Generation den Pfad kennt,
   `verified` bei gleichem Hash, `failed` bei anderem. Ein späterer Lauf liest die Kette, hängt die
   nächste Generation an und ändert keine frühere. Ordner-Hashes (`directoryhash`, `roothash`)
-  schreibt das Programm nicht. Lässt sich die Kette oder eine Generation nicht lesen, wird nichts
-  geschrieben und der Lauf meldet es als Problem.
+  schreibt das Programm nicht. Ein `failed` meldet der Lauf je Datei und Ziel als Problem (Stand
+  `failed`, Ausgang nicht null). Lässt sich die Kette oder eine Generation nicht lesen, fehlt sie
+  oder weicht ihre C4-Id von der der Kette ab, wird für dieses Ziel nichts geschrieben und der Lauf
+  meldet es als Problem; die anderen Ziele und die Listen bleiben. Eine Datei, deren Name sich in
+  XML 1.0 nicht schreiben lässt (Steuerzeichen), fehlt in der Generation und wird als Problem genannt.
 - `unterwegs/` gehört nicht zu den Dateien, die `save` schreibt oder aufräumt; die
   Formatversion gilt dafür nicht.
 

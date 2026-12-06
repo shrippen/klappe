@@ -310,9 +310,31 @@ fn write_mhl(
     if entries.is_empty() {
         return;
     }
-    if let Err(err) = write_generation(target, &entries, at) {
-        sum.problems.push(format!("ASC MHL not written: {err}"));
-        sum.state = FileState::Failed;
+    let at_target = |path: &str| target.join(path).display().to_string();
+    match write_generation(target, &entries, at) {
+        Ok(written) => {
+            for path in &written.failed {
+                let line = format!(
+                    "ASC MHL: hash differs from an earlier generation: {}",
+                    at_target(path)
+                );
+                sum.problems.push(line);
+            }
+            for path in &written.left_out {
+                let line = format!(
+                    "ASC MHL: left out, name not fit for XML: {}",
+                    at_target(path)
+                );
+                sum.problems.push(line);
+            }
+            if !written.failed.is_empty() || !written.left_out.is_empty() {
+                sum.state = FileState::Failed;
+            }
+        }
+        Err(err) => {
+            sum.problems.push(format!("ASC MHL not written: {err}"));
+            sum.state = FileState::Failed;
+        }
     }
 }
 

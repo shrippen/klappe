@@ -21,7 +21,7 @@ use crate::verify::hex;
 use jiff::Timestamp;
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const DIR: &str = "ascmhl";
 const CHAIN_FILE: &str = "ascmhl_chain.xml";
@@ -46,8 +46,8 @@ pub(crate) struct Entry {
     pub hash: u128,
 }
 
-fn report_error(path: &Path, reason: impl Into<String>) -> AbzugError {
-    AbzugError::Report {
+fn mhl_error(path: &Path, reason: impl Into<String>) -> AbzugError {
+    AbzugError::Mhl {
         path: path.to_path_buf(),
         reason: reason.into(),
     }
@@ -112,10 +112,13 @@ fn unescape(text: &str) -> String {
     out
 }
 
-/// XML 1.0 forbids most control characters, also as references.
+/// A character XML 1.0 allows (production `Char`); the C1 controls U+0080..U+009F are in.
+fn is_xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}')
+}
+
 fn is_xml_text(text: &str) -> bool {
-    text.chars()
-        .all(|c| !c.is_control() || matches!(c, '\t' | '\n' | '\r'))
+    text.chars().all(is_xml_char)
 }
 
 /// Every `<tag ...>inner</tag>` in `text` as `(attributes, inner)`. Only what this program
@@ -152,29 +155,48 @@ fn attribute<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
     after[1..].split(quote).next()
 }
 
-/// The chain's generations: `(sequence number, file name)`.
-fn generations(chain: &str, path: &Path) -> Result<Vec<(u32, String)>, AbzugError> {
+/// A generation as the chain lists it.
+struct Listed {
+    number: u32,
+    name: String,
+    c4: String,
+}
+
+/// The chain's generations.
+fn generations(chain: &str, path: &Path) -> Result<Vec<Listed>, AbzugError> {
+    let listed = |(attrs, inner): (&str, &str)| {
+        let number = attribute(attrs, "sequencenr").and_then(|n| n.trim().parse().ok())?;
+        let text = |tag| {
+            elements(inner, tag)
+                .first()
+                .map(|(_, t)| unescape(t.trim()))
+        };
+        Some(Listed {
+            number,
+            name: text("path")?,
+            c4: text("c4")?,
+        })
+    };
     elements(chain, "hashlist")
         .into_iter()
-        .map(|(attrs, inner)| {
-            let number = attribute(attrs, "sequencenr").and_then(|n| n.trim().parse().ok());
-            let name = elements(inner, "path")
-                .first()
-                .map(|(_, n)| unescape(n.trim()));
-            number
-                .zip(name)
-                .ok_or_else(|| report_error(path, "a generation without number or file"))
+        .map(|item| {
+            listed(item).ok_or_else(|| mhl_error(path, "a generation without number, file or c4"))
         })
         .collect()
 }
 
 /// Path to hash of every file the generations in `dir` hold, the earliest hash of a path
-/// winning (the original).
-fn history(dir: &Path, listed: &[(u32, String)]) -> Result<HashMap<String, u128>, AbzugError> {
+/// winning (the original). A generation that is gone, or whose C4 id is not the chain's,
+/// was changed behind the history's back: an error.
+fn history(dir: &Path, listed: &[Listed]) -> Result<HashMap<String, u128>, AbzugError> {
     let mut known = HashMap::new();
-    for (_, name) in listed {
-        let file = dir.join(name);
-        let text = fs::read_to_string(&file).map_err(io_at(&file))?;
+    for generation in listed {
+        let file = dir.join(&generation.name);
+        let bytes = fs::read(&file).map_err(unreadable(&file))?;
+        if c4_id(&bytes) != generation.c4 {
+            return Err(mhl_error(&file, "changed since the chain recorded it"));
+        }
+        let text = String::from_utf8_lossy(&bytes);
         for (_, block) in elements(&text, "hash") {
             let path = elements(block, "path").first().map(|(_, p)| unescape(p));
             let hash = elements(block, "xxh128")
@@ -186,6 +208,11 @@ fn history(dir: &Path, listed: &[(u32, String)]) -> Result<HashMap<String, u128>
         }
     }
     Ok(known)
+}
+
+/// An I/O error on a file of the history, worded as the history's.
+fn unreadable(path: &Path) -> impl FnOnce(std::io::Error) -> AbzugError + '_ {
+    move |err| mhl_error(path, format!("cannot read: {err}"))
 }
 
 fn action(known: &HashMap<String, u128>, entry: &Entry) -> &'static str {
@@ -231,7 +258,7 @@ fn hash_element(
 /// The text of a generation.
 fn render(
     target: &Path,
-    entries: &[Entry],
+    entries: &[&Entry],
     known: &HashMap<String, u128>,
     at: Timestamp,
 ) -> Result<String, AbzugError> {
@@ -249,7 +276,7 @@ fn render(
         text.push_str(&format!("      <pattern>{pattern}</pattern>\n"));
     }
     text.push_str("    </ignore>\n  </processinfo>\n  <hashes>\n");
-    let mut sorted: Vec<&Entry> = entries.iter().collect();
+    let mut sorted = entries.to_vec();
     sorted.sort_by(|a, b| a.path.cmp(&b.path));
     for entry in sorted {
         text.push_str(&hash_element(target, entry, action(known, entry), &stamp)?);
@@ -278,7 +305,7 @@ fn chain_with(
     };
     let end = old
         .rfind(CHAIN_CLOSE)
-        .ok_or_else(|| report_error(path, "no closing </ascmhldirectory>"))?;
+        .ok_or_else(|| mhl_error(path, "no closing </ascmhldirectory>"))?;
     Ok(format!("{}{item}{}", &old[..end], &old[end..]))
 }
 
@@ -291,35 +318,49 @@ fn root_name(target: &Path) -> String {
     name.unwrap_or_else(|| FALLBACK_ROOT.to_string())
 }
 
-/// Adds a generation with `entries` (not empty) to the history at `target`, made at `at`;
-/// returns its path. An unreadable chain or generation is an error and nothing is written:
-/// without the history every file would read as new.
+/// What `write_generation` found wrong with the files; the generation is written unless none was fit.
+#[derive(Debug)]
+pub(crate) struct Written {
+    /// Files whose hash differs from an earlier generation's (written as `failed`).
+    pub failed: Vec<String>,
+    /// Files left out because their name cannot be written in XML.
+    pub left_out: Vec<String>,
+}
+
+/// Adds a generation with `entries` to the history at `target`, made at `at`. An unreadable
+/// or altered chain or generation is an error and nothing is written: without the history
+/// every file would read as new.
 pub(crate) fn write_generation(
     target: &Path,
     entries: &[Entry],
     at: Timestamp,
-) -> Result<PathBuf, AbzugError> {
-    if let Some(bad) = entries.iter().find(|e| !is_xml_text(&e.path)) {
-        return Err(report_error(
-            target,
-            format!("name not fit for XML: {:?}", bad.path),
-        ));
-    }
+) -> Result<Written, AbzugError> {
+    let (fit, unfit): (Vec<&Entry>, Vec<&Entry>) =
+        entries.iter().partition(|e| is_xml_text(&e.path));
+    let left_out = unfit.iter().map(|e| e.path.clone()).collect();
     let dir = target.join(DIR);
     let chain_path = dir.join(CHAIN_FILE);
     let old = match fs::read_to_string(&chain_path) {
         Ok(text) => Some(text),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-        Err(err) => return Err(io_at(&chain_path)(err)),
+        Err(err) => return Err(unreadable(&chain_path)(err)),
     };
     let listed = match &old {
         Some(text) => generations(text, &chain_path)?,
         None => Vec::new(),
     };
     let known = history(&dir, &listed)?;
-    let number = listed.iter().map(|(n, _)| *n).max().unwrap_or(0) + 1;
+    let failed = fit
+        .iter()
+        .filter(|e| action(&known, e) == ACTION_FAILED)
+        .map(|e| e.path.clone())
+        .collect();
+    if fit.is_empty() {
+        return Ok(Written { failed, left_out });
+    }
+    let number = listed.iter().map(|g| g.number).max().unwrap_or(0) + 1;
 
-    let text = render(target, entries, &known, at)?;
+    let text = render(target, &fit, &known, at)?;
     let name = format!(
         "{number:04}_{}_{}Z.mhl",
         root_name(target),
@@ -336,7 +377,7 @@ pub(crate) fn write_generation(
     let path = dir.join(&name);
     write_atomic(&path, &text)?;
     write_atomic(&chain_path, &chain)?;
-    Ok(path)
+    Ok(Written { failed, left_out })
 }
 
 #[cfg(test)]
@@ -383,6 +424,7 @@ mod tests {
         let path = Path::new("chain");
         assert!(chain_with(Some("<ascmhldirectory>"), path, 2, "x.mhl", "c4").is_err());
         let two = chain_with(Some("<a>\n</ascmhldirectory>\n"), path, 2, "x.mhl", "c4").unwrap();
-        assert_eq!(generations(&two, path).unwrap(), [(2, "x.mhl".to_string())]);
+        let listed = generations(&two, path).unwrap();
+        assert_eq!((listed[0].number, listed[0].name.as_str()), (2, "x.mhl"));
     }
 }
