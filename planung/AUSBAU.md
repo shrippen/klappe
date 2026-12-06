@@ -168,7 +168,7 @@ kein Code, kein Text, kein Dateiformat (`.fuz` bleibt geschlossen).
 | N-32 | Zeiten je Darsteller mit Vorlauf der Departments | Du stellst einmal ein: „Maske 90 min vor Drehbeginn, Kostüm 45, Licht 60“. Klappe füllt daraus die Tabelle je Darsteller (Nummer, Rolle, Name, Day-out-of-Days-Zeichen, Abholung, Ankunft, Maske, Kostüm, Probe, drehfertig, Info) rückwärts vom ersten Auftritt und die Zeiten je Department; du änderst sie. Liegt ein Vorlauf in einer Sperrzeit, warnt Klappe. Die meistgelesene und arbeitsreichste Tabelle jeder Dispo. | M | N-29, N-16, N-24, N-51 | YA-28, FC-04 |
 | N-40 | Szenentabelle mit Spaltenwahl | Alle Szenen als Tabelle, in der du die Spalten selbst wählst (Drehtag, Unit, Rollen-Nummern, Vorstopp, Seiten, Spieltag, abgedreht, je Kategorie die Elemente); sortieren und suchen, die Wahl bleibt gemerkt. Für Regieassistenz und Produktion die schnellste Übersicht; die Szenenliste von heute zeigt nur Nummer, Kopf und Marken. | M | D-22 | YA-01 |
 | N-41 | Szene abgedreht, gestrichen, zählt nicht | Ein Status je Szene: abgedreht (im Plan blass oder abgehakt), gestrichen aus Produktionsgründen (fällt aus Summen und Ausdrucken, bleibt im Buch), „zählt nicht in Statistiken“ (zum Beispiel Archivmaterial) und „markiert“ als freie Merkhilfe. Liste, Plan und Dispo zeigen ihn, die Statistik rechnet den Rest („noch 14 Seiten offen“). Stehen Takes der Companion an allen Shots einer Szene, schlägt Klappe „abgedreht“ vor. Ohne Status bleibt der Plan während des Drehs blind. | S | D-22, K-77 | YA-02, FC-11 |
-| N-51 | Nicht verfügbar: Sperrzeiten für Personen und Drehorte | Für jede Person und jeden Drehort trägst du ein, wann sie nicht können (ganze Tage oder Stunden, mit Titel wie „Theater Hamburg“ oder „Führung“). Im Drehplan wird ein Streifen rot, sobald er so einen Tag trifft; der Tooltip nennt den Grund, der Tagteiler die Kürzel, im Day out of Days steht der Tag grau. Der häufigste Grund, einen Plan umzustellen. Gilt je Darsteller oder Drehort, nicht je Rolle oder Spielort. | M | N-01, D-26, K-61 | YA-38, YA-41, FC-01 |
+| N-51 | Nicht verfügbar: Sperrzeiten für Personen und Drehorte | Für jede Person und jeden Drehort trägst du ein, wann sie nicht können (ganze Tage oder Stunden, mit Titel wie „Theater Hamburg“ oder „Führung“). Im Drehplan wird ein Streifen rot, sobald er so einen Tag trifft; bei einem Drehort nennt der Tooltip den Grund, bei einer Person zeigt der Plan nur „nicht verfügbar“ ohne Titel (der Grund steht vertraulich in `kontakte.toml`, D-74), der Tagteiler die Kürzel, im Day out of Days steht der Tag grau. Der häufigste Grund, einen Plan umzustellen. Gilt je Darsteller oder Drehort, nicht je Rolle oder Spielort. | M | N-01, D-26, K-61 | YA-38, YA-41, FC-01 |
 
 ## Teil 2, Stufe 2 (Priorität mittel)
 
@@ -192,7 +192,7 @@ kein Code, kein Text, kein Dateiformat (`.fuz` bleibt geschlossen).
 | N-33 | Fahrten und Abholungen | Liste der Fahrten des Tages (Zeit, Fahrgäste, Fahrzeug, Anmerkung „zurück“), vorgeschlagen aus den Abholzeiten der Darsteller (gleiche Zeit gleich eine Fahrt). Kleine Teams tragen das sonst von Hand zusammen. | S | N-32 | YA-29 |
 | N-34 | Block „Tagesaktuell“ und Catering-Zahlen | Freie Zeilen „Bezeichnung und Inhalt“ (Set-Aufnahmeleitung mit Telefon, WC, Garderobe, Catering), dazu die Zahl der Personen für das Catering, gezählt aus den Darstellern des Tages und dem Team; Ernährung und Allergien als Summe („2 vegetarisch, 1 Nussallergie“, ohne Namen). Catering fragt jeden Tag danach. | S | N-29, N-52 | YA-30 |
 | N-35 | Zustand und Begleittext der Dispo | Jede Dispo hat einen Zustand (in Arbeit, final, verschickt) und einen kurzen Begleittext an alle („Beginn 30 min früher“), der oben auf der Seite oder im Mailtext steht; die Liste der Dispos ordnet nach Zustand und Datum, vergangene getrennt. | S | N-29 | YA-31 |
-| N-36 | Dispo verschicken über das eigene Mailprogramm | „Verschicken …“ legt das PDF (auf Wunsch je Empfänger mit Wasserzeichen) in den Projektordner und öffnet je Verteiler eine Mail im eigenen Mailprogramm mit Anhang, Empfängern und Begleittext; Klappe merkt sich, wer welche Fassung bekommen hat. „Gelesen“ und „bestätigt“ gibt es ohne Server nicht. | M | N-35, N-54, K-16 | YA-32 |
+| N-36 | Dispo verschicken über das Mailprogramm oder direkt | „Verschicken …“ legt das PDF (auf Wunsch je Empfänger mit Wasserzeichen) in den Projektordner und öffnet je Verteiler eine Mail im eigenen Mailprogramm mit Anhang, Empfängern und Begleittext, oder schickt sie direkt über einen Mailserver (Zugang in den Einstellungen, Passwort nur im Schlüsselspeicher, D-74); Klappe merkt sich, wer welche Fassung bekommen hat. „Gelesen“ und „bestätigt“ gibt es ohne Server nicht. | L | N-35, N-54, K-16 | YA-32 |
 | N-37 | Shotliste des Tages zur Dispo | Zur Dispo eine Seite mit den Shots aller Szenen des Tages in Drehfolge (Nummer, Kamera, Brennweite, Bild aus dem Kamerablick) für Kamera und Regieassistenz. Verbindet die Stärke von Klappe (Shots aus dem Plan) mit der Dispo. | S | N-29 | YA-35 |
 | N-42 | Feste Nummern für Elemente | Jedes Element hat eine kurze Nummer (zum Beispiel Requisite 2003), die in engen Spalten, im Stripboard und in der Dispo statt des langen Namens steht, wie die Cast-Nummer bei Rollen. | S | D-22 | YA-03 |
 | N-43 | Notiz je Kategorie und Figur in der Szene | Im Szenenblatt eine Zeile je Kategorie („Kostüm: alle nass vom Regen“, „Maske: Blut ab Szenenmitte“) und je Figur eine Notiz zu Kostüm und Maske in dieser Szene. Departments schreiben das heute in „Continuity“. | S | D-22, K-66 | YA-04 |
@@ -226,7 +226,7 @@ kein Code, kein Text, kein Dateiformat (`.fuz` bleibt geschlossen).
 
 ## Teil 2, später
 
-- N-62 Abspann aus Team und Besetzung (Entscheidung: später, als kleine Ausgabe „Liste nach Departments“)
+- N-62 Abspann aus Team und Besetzung (Entscheidung: später, als kleine Ausgabe „Liste nach Departments“ ohne eigene Fassungen)
 
 ## Teil 2, nicht übernommen
 
@@ -234,9 +234,9 @@ kein Code, kein Text, kein Dateiformat (`.fuz` bleibt geschlossen).
 - Reiseplanung: Wie oben; Fahrten am Drehtag deckt N-33.
 - CO2-Rechner (PEAR, KlimAktiv): Außerhalb des Zwecks; Rohdaten am Drehort liefert N-59.
 - Zugriffsrechte je Position, Rooms mit Rechten, Rechte je Spalte, private Arrangements: Nur über den optionalen Klappe-Server (F-13, Datenmodell Abschnitt 10); vorbereitet durch getrennte Dateien.
-- Echtzeit-Zusammenarbeit, Konto, Online-Projekte zur Miete, Lizenzaktivierung, Feed „Was passiert im Projekt“: Klappe ist offline und ohne Konto (NF-02, NF-10); Zusammenarbeit über Git und WebDAV (D-73), Verlauf steht in Git.
+- Echtzeit-Zusammenarbeit, Konto, Online-Projekte zur Miete, Lizenzaktivierung, Feed „Was passiert im Projekt“: Klappe ist offline und ohne Konto (NF-02, NF-10); Zusammenarbeit über Git und WebDAV (D-73, PR #546), Verlauf steht in Git.
 - Aktionsprotokoll mit Benutzer: Git und K-59 leisten das.
-- Versand mit „gelesen“ und „bestätigt“: Braucht einen Server; N-36 nutzt das eigene Mailprogramm.
+- Versand mit „gelesen“ und „bestätigt“: Braucht einen Server; N-36 nutzt das eigene Mailprogramm oder einen Mailserver.
 - Kommentare an jedem Objekt: K-51 deckt den Text, Aufgaben (N-61) den Rest.
 - KI-Elementvorschläge, KI-Einzeiler, KI-Versionsvergleich: Ein Assistent kann das über die MCP-Schnittstelle (D-65); keine Cloud-Bindung.
 - Karte im Programm, Geokodierung der Adresse, Wetter-Abruf: Braucht das Netz; N-58 liefert Datei und Link, Wetter ist ein Feld in N-31.
