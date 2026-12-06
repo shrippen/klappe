@@ -25,11 +25,6 @@ use std::path::{Path, PathBuf};
 
 const DIR: &str = "ascmhl";
 const CHAIN_FILE: &str = "ascmhl_chain.xml";
-
-/// The history folder in `target`.
-pub(crate) fn history_dir(target: &Path) -> PathBuf {
-    target.join(DIR)
-}
 const CHAIN_CLOSE: &str = "</ascmhldirectory>";
 const FALLBACK_ROOT: &str = "root";
 const DATE_TIME_FORMAT: &str = "%Y-%m-%dT%H:%M:%S+00:00";
@@ -42,6 +37,11 @@ const IGNORE: [&str; 4] = ["ascmhl", "ascmhl/", "abzug-*.yaml", "*.abzug-teil"];
 const ACTION_ORIGINAL: &str = "original";
 const ACTION_VERIFIED: &str = "verified";
 const ACTION_FAILED: &str = "failed";
+
+/// The history folder in `target`.
+pub(crate) fn history_dir(target: &Path) -> PathBuf {
+    target.join(DIR)
+}
 
 /// A file the run left right at a target.
 #[derive(Debug, Clone)]
@@ -343,7 +343,7 @@ pub(crate) fn write_generation(
     let (fit, unfit): (Vec<&Entry>, Vec<&Entry>) =
         entries.iter().partition(|e| is_xml_text(&e.path));
     let left_out = unfit.iter().map(|e| e.path.clone()).collect();
-    let dir = target.join(DIR);
+    let dir = history_dir(target);
     let chain_path = dir.join(CHAIN_FILE);
     let old = match fs::read_to_string(&chain_path) {
         Ok(text) => Some(text),
