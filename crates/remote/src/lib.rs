@@ -24,7 +24,7 @@ use ureq::http::{Method, Request, Response};
 use ureq::tls::{parse_pem, Certificate, PemItem, RootCerts, TlsConfig};
 use ureq::{Agent, Body};
 
-pub use listing::{Entry, EntryKind};
+pub use listing::{Entry, EntryKind, Listing};
 pub use login::Login;
 #[cfg(feature = "system-roots")]
 pub use roots::system_roots;
@@ -186,7 +186,13 @@ impl Client {
     }
 
     /// The entries of folder `path`, without the folder itself; `None` if it does not exist.
+    /// Names that are not plain are left out (`list_all` names them).
     pub fn list(&self, path: &str) -> Result<Option<Vec<Entry>>, RemoteError> {
+        Ok(self.list_all(path)?.map(|listing| listing.entries))
+    }
+
+    /// The listing of folder `path` with the names left out; `None` if it does not exist.
+    pub fn list_all(&self, path: &str) -> Result<Option<Listing>, RemoteError> {
         let url = self.url(path, Kind::Folder)?;
         let request = self
             .request(dav_method(PROPFIND)?, &url)

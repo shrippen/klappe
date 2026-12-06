@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::distance::{Distance, Reach, Unit};
 use crate::error::VfxError;
-use crate::model::{Lens, Optics, Sheet, Take, EXPORT_SCHEMA};
+use crate::model::{Lens, Optics, Sheet, Take};
 use crate::template::{Field, Kind, Level, Values};
 use crate::value::{FilterUse, Value as Val};
 
@@ -20,8 +20,10 @@ const NO_FILTERS: &str = "-";
 /// A distance at infinity in a CSV cell (LF-14); `take.yaml` writes `.inf`.
 const INFINITE_CELL: &str = "inf";
 /// `take.yaml` schema 3: `shot`, `splat` and focus as numbers with `fokus.einheit`
-/// (LF-14, LF-17, LF-73). `drehtag.yaml` and `splat.yaml` stay at `EXPORT_SCHEMA`.
+/// (LF-14, LF-17, LF-73).
 const TAKE_SCHEMA: u32 = 3;
+/// `drehtag.yaml` and `splat.yaml` did not change with the media of `EXPORT_SCHEMA` 3.
+const DAY_SCHEMA: u32 = 2;
 /// The key beside a group's distances that names their unit: `fokus.einheit`.
 const UNIT_KEY: &str = "einheit";
 /// Whole numbers up to here are written without a decimal point.
@@ -293,7 +295,7 @@ pub fn drehtag_yaml(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
     let day = sheet.day(day_id)?;
 
     let mut root = Mapping::new();
-    root.insert(text("schema"), number(f64::from(EXPORT_SCHEMA)));
+    root.insert(text("schema"), number(f64::from(DAY_SCHEMA)));
     root.insert(text("drehtag"), day_key(sheet, day_id)?);
     write_level(sheet, Level::Day, &day.values, &mut root);
 
@@ -305,7 +307,7 @@ pub fn splat_yaml(sheet: &Sheet, splat_id: Uuid) -> Result<String, VfxError> {
     let splat = sheet.splat(splat_id)?;
 
     let mut root = Mapping::new();
-    root.insert(text("schema"), number(f64::from(EXPORT_SCHEMA)));
+    root.insert(text("schema"), number(f64::from(DAY_SCHEMA)));
     root.insert(text("splat"), text(&splat.label()));
     root.insert(text("drehtag"), day_key(sheet, splat.day_id)?);
     root.insert(text("raum"), text(&splat.room.v));

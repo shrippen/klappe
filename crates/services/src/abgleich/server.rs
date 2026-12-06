@@ -23,34 +23,45 @@ fn remote_of(path: String, entry: &Entry) -> Remote {
     }
 }
 
+/// The server's side: every file below the linked folder, and the names left out there.
+#[derive(Debug, Default)]
+pub(super) struct Tree {
+    pub(super) files: Vec<Remote>,
+    /// Paths below the folder of names that are not plain (`a: b.txt`): such a file may be
+    /// one renamed on the server, so its old name must not count as deleted there.
+    pub(super) left_out: Vec<String>,
+}
+
 /// Every file below server folder `folder`, with paths below it; `None` if the folder is
 /// not there. What starts with `.` is never entered or listed: it is never synced.
-pub(super) fn list_tree(client: &Client, folder: &str) -> Result<Option<Vec<Remote>>, RemoteError> {
-    let Some(top) = client.list(folder)? else {
+pub(super) fn list_tree(client: &Client, folder: &str) -> Result<Option<Tree>, RemoteError> {
+    let Some(top) = client.list_all(folder)? else {
         return Ok(None);
     };
 
     // A work list, not recursion: no depth of folders can overflow the stack.
     let mut levels = vec![(String::new(), top)];
-    let mut files = Vec::new();
-    while let Some((prefix, entries)) = levels.pop() {
-        for entry in entries {
+    let mut tree = Tree::default();
+    while let Some((prefix, listing)) = levels.pop() {
+        let left_out = listing.left_out.iter().map(|name| join(&prefix, name));
+        tree.left_out.extend(left_out);
+        for entry in listing.entries {
             if entry.name.starts_with(HIDDEN_PREFIX) {
                 continue;
             }
 
             let below = join(&prefix, &entry.name);
             if entry.kind == EntryKind::File {
-                files.push(remote_of(below, &entry));
+                tree.files.push(remote_of(below, &entry));
                 continue;
             }
-            if let Some(inner) = client.list(&join(folder, &below))? {
+            if let Some(inner) = client.list_all(&join(folder, &below))? {
                 levels.push((below, inner));
             }
         }
     }
 
-    Ok(Some(files))
+    Ok(Some(tree))
 }
 
 /// The listing of the file at server path `path`, if it is there.

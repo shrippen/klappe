@@ -22,7 +22,7 @@ pub use distance::{Distance, Reach, Unit};
 pub use error::VfxError;
 pub use export::{
     backup_json, check_schema, day_folder, day_json, day_zip, day_zip_stem, device_file,
-    device_yaml, drehtag_yaml, read_device, restore, splat_yaml, take_yaml, takes_csv,
+    device_yaml, drehtag_yaml, read_device, restore, splat_yaml, take_yaml, takes_csv, DayZip,
     DEVICE_FOLDER,
 };
 pub use jiff::civil::{Date, Time};
@@ -31,9 +31,9 @@ pub use keys::all_keys;
 pub use mark::{DeviceId, Mark, Now, Reg};
 pub use merge::{merge, merge_projects};
 pub use model::{
-    Belongs, Day, Deleted, Entity, Filter, FilterSpec, Lens, LensSpec, Optics, Settings,
-    SetupAnswers, Sheet, ShotRef, Slate, Splat, Take, DAY_PRESETS, EXPORT_SCHEMA, MIN_SCHEMA,
-    SCHEMA,
+    Belongs, Day, Deleted, Entity, Filter, FilterSpec, Lens, LensSpec, Media, MediaKind, Optics,
+    Settings, SetupAnswers, Sheet, ShotRef, Slate, Splat, Take, DAY_PRESETS, EXPORT_SCHEMA,
+    MIN_SCHEMA, SCHEMA,
 };
 pub use projects::{clean_name, find_project, replace_projects, same_name, Added};
 pub use rules::{

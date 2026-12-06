@@ -706,8 +706,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ## Daten vom Set: `unterwegs/`
 
 Entscheidungen E-19 bis E-23 (`planung/KONZEPT.md`). Lesen und Schreiben der Datei des
-VFX-Datenblatts: `crates/datenblatt` (`device_yaml`, `read_device`); noch liest und schreibt sie
-kein Programm.
+VFX-Datenblatts: `crates/datenblatt` (`device_yaml`, `read_device`); Klappe Companion liest und
+schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
 
 - Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, später
   `begehung/`, `sucher/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
@@ -722,19 +722,31 @@ kein Programm.
   nicht gelesen und nicht überschrieben, bis der Konflikt gelöst ist.
 - Inhalt von `unterwegs/vfx/<gerät>.yaml`: `schema` (Schema des Datenblatts) und `projects`, die
   Datenblätter, die zu diesem Klappe-Projekt gehören (mehrere, wenn auf dem Gerät zusammengelegt),
-  mit Feldvorlage, Objektiven, Filtern, Drehtagen, Takes, Antworten je Einstellung und Splats,
-  jeweils mit Marken und Löschvermerken. Eine Einstellung (Bild und Einstellung eines Drehtags)
+  mit Feldvorlage, Objektiven, Filtern, Drehtagen, Takes, Antworten je Einstellung, Splats und
+  Medien, jeweils mit Marken und Löschvermerken. Eine Einstellung (Bild und Einstellung eines Drehtags)
   nennt ihren Shot, der für alle ihre Takes gilt (LF-73): mit dessen Id und Nummer oder, wenn es
   den Shot im Plan nicht gibt, nur als freien Text (E-23). Ein Take nennt den Splat, zu dem er
   gehört (LF-17), mit dessen Id; ein gelöschter Splat liest sich wie keiner. Fokus von und bis
   sind Entfernungen (Art `distance`, LF-14): `{reach: 2.4, unit: m}`, ∞ als `reach: "inf"`; die
   Einheit (`m` oder `ft`) gehört zum Wert, die des Projekts (`settings.focus_unit`) gilt für neue
   Eingaben. `settings.first_day` ist der Name des ersten Drehtags (Vorgabe `DT01`, endet auf eine
-  Ziffer; fehlt er, gilt `DT01`); weitere Tage zählen vom neuesten weiter. Das ist Schema 7;
-  Schema 4 bis 6 werden gelesen und als 7 weitergeschrieben (ohne
+  Ziffer; fehlt er, gilt `DT01`); weitere Tage zählen vom neuesten weiter. Das ist Schema 8;
+  Schema 4 bis 7 werden gelesen und als 8 weitergeschrieben (ohne Medien, ohne
   Shot und Splat, Fokustext wird zur Entfernung in m, wo er sich lesen lässt, LF-18; anderer
   Text bleibt im Fokusfeld, wird als Text gezeigt und exportiert, bis eine Entfernung ihn
   ersetzt).
+- `media` (Liste im Datenblatt, ab Schema 8): ein Referenzfoto an einem Take oder Splat, eine
+  Sprachnotiz an einem Take, nie an einem Splat. Je Eintrag `id` (UUID), `born` (Marke der Anlage;
+  ihr Gerät hält die Datei und lädt sie hoch), `owner` (Id des Takes oder Splats), `kind` (`photo`
+  oder `voice`) und `deleted` (Löschvermerk mit Marke wie bei den anderen Einträgen; die spätere
+  Marke gilt, auch beim Wiederherstellen). Die Endung der Datei folgt aus `kind` (`jpg`,
+  `m4a`) und steht nicht im Eintrag. Die Medien eines gelöschten Takes oder Splats lesen sich
+  als weg, sind aber selbst nicht gelöscht und kommen mit ihm zurück. Zusammengelegte Projekte
+  und Tage behalten ihre Medien, die Ids von Take und Splat ändern sich dabei nicht.
+- Die Dateien der Medien liegen unter `unterwegs/vfx/medien/<gerät>/<id>.<endung>`, `<gerät>` ist
+  das Gerät aus `born`. Nur dieses Gerät schreibt die Datei, einmal; sie wird auf dem Server weder
+  geändert noch gelöscht, auch nicht, wenn der Eintrag gelöscht ist. Andere Geräte laden sie nur.
+  Die Datei steht nie in der YAML-Datei des Geräts.
 - Eine Datei mit neuerem `schema`, als das Programm kennt, wird nicht gelesen und nicht
   überschrieben; das Programm meldet es.
 - `unterwegs/geraete/<gerät>.yaml` schreibt jede Installation der Companion (die Hülle, für alle

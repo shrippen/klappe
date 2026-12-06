@@ -13,8 +13,50 @@ fn listing_with(href: &str) -> (u16, Vec<u8>) {
     (207, xml.into_bytes())
 }
 
+/// A 207 answer with one plain file `ok.txt` beside `href` in the listed folder `/dav/a/`.
+fn listing_beside(href: &str) -> (u16, Vec<u8>) {
+    let xml = format!(
+        r#"<d:multistatus xmlns:d="DAV:">
+<d:response><d:href>/dav/a/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+<d:response><d:href>/dav/a/ok.txt</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>
+<d:response><d:href>{href}</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>
+</d:multistatus>"#
+    );
+    (207, xml.into_bytes())
+}
+
+/// One file someone named `Notizen: Dreh.txt` on the server must not stop every listing of
+/// its folder (account check, folder picker, sync): it is left out, the others are listed.
 #[test]
-fn list_refuses_names_that_leave_the_folder() {
+fn list_leaves_out_a_name_windows_reserves_and_keeps_the_rest() {
+    let hrefs: [Answer; 4] = [
+        |_| listing_beside("/dav/a/Notizen%3A%20Dreh.txt"),
+        |_| listing_beside("/dav/a/Was%3F.txt"),
+        |_| listing_beside("/dav/a/Entwurf."),
+        |_| listing_beside("/dav/a/CON.txt"),
+    ];
+
+    for answer in hrefs {
+        let server = serve(answer);
+
+        let names: Vec<String> = client(&server)
+            .list("a")
+            .unwrap()
+            .unwrap()
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+
+        assert_eq!(names, vec!["ok.txt".to_string()]);
+    }
+
+    let server = serve(|_| listing_beside("/dav/a/Notizen%3A%20Dreh.txt"));
+    let listing = client(&server).list_all("a").unwrap().unwrap();
+    assert_eq!(listing.left_out, vec!["Notizen: Dreh.txt".to_string()]);
+}
+
+#[test]
+fn list_leaves_out_names_that_leave_the_folder() {
     // Dot names, a separator hidden in one name, backslashes, a control character.
     let hrefs: [Answer; 6] = [
         |_| listing_with("/dav/a/%2E%2E"),
@@ -28,19 +70,19 @@ fn list_refuses_names_that_leave_the_folder() {
     for answer in hrefs {
         let server = serve(answer);
 
-        let result = client(&server).list("a");
+        let listed = client(&server).list("a").unwrap().unwrap();
 
-        assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+        assert!(listed.is_empty(), "{listed:?}");
     }
 }
 
 #[test]
-fn fetch_tree_refuses_names_that_leave_the_folder() {
+fn fetch_tree_leaves_out_names_that_leave_the_folder() {
     let server = serve(|_| listing_with("/dav/a/..%5Cevil.txt"));
 
-    let result = client(&server).fetch_tree("a", |_| false);
+    let fetched = client(&server).fetch_tree("a", |_| false).unwrap().unwrap();
 
-    assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+    assert!(fetched.is_empty(), "{fetched:?}");
     assert_eq!(seen(&server).len(), 1, "nothing fetched after the listing");
 }
 
@@ -204,7 +246,7 @@ fn address_user_info_is_in_no_error_and_no_debug() {
 }
 
 #[test]
-fn list_refuses_names_that_leave_the_folder_on_windows() {
+fn list_leaves_out_names_that_leave_the_folder_on_windows() {
     let hrefs: [Answer; 8] = [
         |_| listing_with("/dav/a/C%3Aevil"),
         |_| listing_with("/dav/a/x.txt%3Aads"),
@@ -219,14 +261,14 @@ fn list_refuses_names_that_leave_the_folder_on_windows() {
     for answer in hrefs {
         let server = serve(answer);
 
-        let result = client(&server).list("a");
+        let listed = client(&server).list("a").unwrap().unwrap();
 
-        assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+        assert!(listed.is_empty(), "{listed:?}");
     }
 }
 
 #[test]
-fn list_refuses_wildcards_but_not_lookalikes() {
+fn list_leaves_out_wildcards_but_not_lookalikes() {
     let bad: [Answer; 5] = [
         |_| listing_with("/dav/a/x%2Ay"),
         |_| listing_with("/dav/a/x%3Cy"),
@@ -237,9 +279,9 @@ fn list_refuses_wildcards_but_not_lookalikes() {
     for answer in bad {
         let server = serve(answer);
 
-        let result = client(&server).list("a");
+        let listed = client(&server).list("a").unwrap().unwrap();
 
-        assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+        assert!(listed.is_empty(), "{listed:?}");
     }
 
     let server = serve(|_| listing_with("/dav/a/console.yaml"));
@@ -337,7 +379,7 @@ fn device_names_are_refused_unsent_and_plain_ones_sent() {
 }
 
 #[test]
-fn listed_device_names_are_refused_and_plain_ones_listed() {
+fn listed_device_names_are_left_out_and_plain_ones_listed() {
     let hrefs: [Answer; 7] = [
         |_| listing_with("/dav/a/CON%20.txt"),
         |_| listing_with("/dav/a/nul%20.yaml"),
@@ -350,9 +392,9 @@ fn listed_device_names_are_refused_and_plain_ones_listed() {
     for answer in hrefs {
         let server = serve(answer);
 
-        let result = client(&server).list("a");
+        let listed = client(&server).list("a").unwrap().unwrap();
 
-        assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+        assert!(listed.is_empty(), "{listed:?}");
     }
 
     let server = serve(|_| listing_with("/dav/a/Szene%201.yaml"));

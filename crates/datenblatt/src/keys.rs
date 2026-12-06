@@ -32,7 +32,7 @@ pub fn all_keys() -> Vec<String> {
             .chain(kinds)
             .chain(optics)
             .chain(warns)
-            .chain([GapKind::DUPLICATE_SLATE])
+            .chain([GapKind::DUPLICATE_SLATE, GapKind::MEDIA_MISSING])
             .map(str::to_string),
     );
 

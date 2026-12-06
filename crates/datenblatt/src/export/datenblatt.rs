@@ -1,15 +1,16 @@
 //! `datenblatt.json` (6.3) and `takes.csv` of a day.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use jiff::civil::Date;
+use jiff::Timestamp;
 use serde::Serialize;
 use serde_json::to_string_pretty;
 use uuid::Uuid;
 
 use super::take_yaml::{cell, group_unit, unit_key};
 use crate::error::VfxError;
-use crate::model::{Entity, Optics, Settings, Sheet, Slate, EXPORT_SCHEMA};
+use crate::model::{Entity, MediaKind, Optics, Settings, Sheet, Slate, EXPORT_SCHEMA};
 use crate::stamp::Stamp;
 use crate::template::{Field, FieldId, Kind, Label, Level, Template, Values};
 use crate::value::Value;
@@ -97,6 +98,21 @@ struct PlainFilter<'a> {
     strengths: &'a [String],
 }
 
+/// A photo or voice note of a take or splat. `file` is its path in the ZIP, none when the
+/// export had no bytes for it.
+#[derive(Serialize)]
+struct PlainMedia<'a> {
+    id: Uuid,
+    owner: Uuid,
+    kind: MediaKind,
+    /// When it was made, UTC.
+    time: Option<String>,
+    file: Option<&'a str>,
+}
+
+/// The ZIP path of each medium that has a file in it, by the medium's id.
+pub(super) type MediaFiles = HashMap<Uuid, String>;
+
 /// What belongs to a day: itself, its takes, splats and answers, the lenses and filters they use, and
 /// project, settings and template. Not a `Sheet`: a backup reader does not load it (6.3).
 #[derive(Serialize)]
@@ -111,6 +127,7 @@ struct Datenblatt<'a> {
     takes: Vec<PlainTake<'a>>,
     splats: Vec<PlainSplat<'a>>,
     setups: Vec<PlainSetup<'a>>,
+    media: Vec<PlainMedia<'a>>,
 }
 
 fn plain_template(template: &Template) -> Vec<PlainField<'_>> {
@@ -182,7 +199,31 @@ impl Sheet {
             .collect()
     }
 
-    fn of_day(&self, day_id: Uuid) -> Result<Datenblatt<'_>, VfxError> {
+    /// The living media of the owners, in the order of the owners.
+    fn plain_media<'a>(
+        &'a self,
+        owners: impl Iterator<Item = Uuid>,
+        files: &'a MediaFiles,
+    ) -> Vec<PlainMedia<'a>> {
+        owners
+            .flat_map(|owner| self.media_of(owner))
+            .map(|m| PlainMedia {
+                id: m.id,
+                owner: m.owner,
+                kind: m.kind,
+                time: Timestamp::from_second(m.born.secs())
+                    .ok()
+                    .map(|t| t.to_string()),
+                file: files.get(&m.id).map(String::as_str),
+            })
+            .collect()
+    }
+
+    fn of_day<'a>(
+        &'a self,
+        day_id: Uuid,
+        files: &'a MediaFiles,
+    ) -> Result<Datenblatt<'a>, VfxError> {
         let day = self.day(day_id)?;
         let takes: Vec<_> = self.takes_of(day_id).collect();
         let splats: Vec<_> = self.splats_of(day_id).collect();
@@ -240,14 +281,32 @@ impl Sheet {
                     values: plain(self, Level::NewSetup, &s.values),
                 })
                 .collect(),
+            media: self.plain_media(
+                takes
+                    .iter()
+                    .map(|t| t.id)
+                    .chain(splats.iter().map(|s| s.id)),
+                files,
+            ),
         })
     }
 }
 
 /// All entities of a day with ids, timestamps and values, plus the template, without
-/// change marks and the list of the deleted (6.3).
+/// change marks and the list of the deleted (6.3). `media` lists the living media of its
+/// takes and splats; `files` has the ZIP path of each one whose file is in the ZIP, the
+/// others read `file: null`.
+pub(super) fn day_json_with(
+    sheet: &Sheet,
+    day_id: Uuid,
+    files: &MediaFiles,
+) -> Result<String, VfxError> {
+    Ok(to_string_pretty(&sheet.of_day(day_id, files)?)?)
+}
+
+/// `day_json_with` for a day whose media have no files.
 pub fn day_json(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
-    Ok(to_string_pretty(&sheet.of_day(day_id)?)?)
+    day_json_with(sheet, day_id, &MediaFiles::new())
 }
 
 /// One take per row after a header line: the slate, shot, time and splat, then one column

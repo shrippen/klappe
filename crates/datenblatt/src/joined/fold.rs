@@ -6,7 +6,7 @@
 //!     Maps                       field, lens and filter ids of the younger -> the older's
 //!     template, lenses           united by (level, key, kind) / (name, focal, optics);
 //!                                filters by name
-//!     days, takes, ...           all of them, values under the united ids
+//!     days, takes, ...           all of them, values under the united ids; media as they are
 //!   fold_days                    day: later change per field; takes, splats, answers
 //!                                of the younger day go to the older (answers by setup)
 //! ```
@@ -348,6 +348,7 @@ fn unite(members: &[&Sheet]) -> Sheet {
         takes: Vec::new(),
         splats: Vec::new(),
         setups: Vec::new(),
+        media: Vec::new(),
         ..root.clone()
     };
     for member in members {
@@ -389,6 +390,8 @@ fn unite(members: &[&Sheet]) -> Sheet {
         sheet.takes = join_list(&sheet.takes, &takes);
         sheet.splats = join_list(&sheet.splats, &splats);
         sheet.setups = join_list(&sheet.setups, &setups);
+        // Media point at takes and splats, whose ids no join changes: they need no mapping.
+        sheet.media = join_list(&sheet.media, &member.media);
     }
 
     sheet

@@ -43,6 +43,8 @@ struct Context {
     state: State,
     local: Vec<Local>,
     remote: Vec<Remote>,
+    /// Names the server listed but Klappe leaves out (`server::Tree::left_out`).
+    left_out: Vec<String>,
 }
 
 /// The connection of one project with its server folder.
@@ -148,7 +150,11 @@ impl Abgleich {
         let ctx = self.context()?;
         let planned = plan(&ctx.local, &ctx.remote, &ctx.state, &ctx.ziel, &[]);
         if let Some(refusal) = planned.refused {
-            return Ok(Lauf::held(refusal, planned.held, &ctx.local, &ctx.remote));
+            let held = Lauf::held(refusal, planned.held, &ctx.local, &ctx.remote);
+            return Ok(Lauf {
+                left_out: ctx.left_out,
+                ..held
+            });
         }
 
         Job::new(self, ctx).apply(&planned.steps)
@@ -203,11 +209,11 @@ impl Abgleich {
                 hash: f.hash,
             })
             .collect();
-        let remote = match list_tree(&self.client, &path)? {
-            Some(files) => files,
+        let tree = match list_tree(&self.client, &path)? {
+            Some(tree) => tree,
             None => {
                 self.client.make_folder(&path)?;
-                Vec::new()
+                Default::default()
             }
         };
 
@@ -216,7 +222,8 @@ impl Abgleich {
             path,
             state,
             local,
-            remote,
+            remote: tree.files,
+            left_out: tree.left_out,
         })
     }
 }

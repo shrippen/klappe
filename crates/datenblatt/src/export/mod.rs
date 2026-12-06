@@ -9,12 +9,13 @@ use std::collections::HashSet;
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::model::{Day, Sheet};
+use crate::model::{Day, Media, MediaKind, Sheet};
 
 pub use backup::{
     backup_json, check_schema, device_file, device_yaml, read_device, restore, DEVICE_FOLDER,
 };
 pub use datenblatt::{day_json, takes_csv};
+use datenblatt::{day_json_with, MediaFiles};
 pub use take_yaml::{drehtag_yaml, splat_yaml, take_yaml};
 
 /// Used when a name is empty.
@@ -59,59 +60,137 @@ pub fn day_zip_stem(project: &str, day: &Day) -> String {
     )
 }
 
+const PHOTO_STEM: &str = "foto";
+const VOICE_STEM: &str = "sprachnotiz";
+
+/// The ZIP of a day and what it could not hold.
+#[derive(Debug)]
+pub struct DayZip {
+    pub bytes: Vec<u8>,
+    /// The living media the source had no bytes for, in the order of the ZIP. Each is named
+    /// by `GapKind::MEDIA_MISSING` and reads `file: null` in `datenblatt.json`.
+    pub missing: Vec<Uuid>,
+}
+
+type MediaSource<'a> = &'a dyn Fn(&Media) -> Option<Vec<u8>>;
+
+/// The ZIP being built with the media put into it so far.
+struct Build<'a> {
+    sheet: &'a Sheet,
+    source: MediaSource<'a>,
+    zip: klappe_zip::Zip,
+    files: MediaFiles,
+    missing: Vec<Uuid>,
+}
+
+impl Build<'_> {
+    /// Puts the living media of `owner` into `folder`: `foto_<n>.jpg`,
+    /// `sprachnotiz_<n>.m4a`, `n` from 1 per kind in birth order. A medium without bytes is
+    /// left out and listed.
+    fn media(&mut self, owner: Uuid, folder: &str) -> Result<(), VfxError> {
+        let (mut photos, mut voices) = (0, 0);
+        for medium in self.sheet.media_of(owner) {
+            let (stem, count) = match medium.kind {
+                MediaKind::Photo => (PHOTO_STEM, &mut photos),
+                MediaKind::Voice => (VOICE_STEM, &mut voices),
+            };
+            *count += 1;
+
+            let Some(bytes) = (self.source)(medium) else {
+                self.missing.push(medium.id);
+                continue;
+            };
+            let path = format!("{folder}/{stem}_{count}.{}", medium.kind.ext());
+            self.zip.add(&path, &bytes)?;
+            self.files.insert(medium.id, path);
+        }
+
+        Ok(())
+    }
+
+    /// A `take.yaml` and the media of each take of the day, in `<root>/Takes/`.
+    fn takes(&mut self, day_id: Uuid, root: &str) -> Result<(), VfxError> {
+        let mut used = HashSet::new();
+        for take in self.sheet.takes_of(day_id) {
+            let slate = &take.slate.v;
+            let plain = format!(
+                "{}_{}_T{}",
+                safe_name(&slate.picture, FALLBACK_NAME),
+                safe_name(&slate.setup, FALLBACK_NAME),
+                slate.take
+            );
+            let dir = format!("{root}/Takes/{}", unique(&mut used, &plain));
+            let yaml = take_yaml(self.sheet, take.id)?;
+            self.zip.add(&format!("{dir}/take.yaml"), yaml.as_bytes())?;
+            self.media(take.id, &dir)?;
+        }
+
+        Ok(())
+    }
+
+    /// A `splat.yaml` and the media of each splat of the day, in `<root>/Splats/`.
+    fn splats(&mut self, day_id: Uuid, root: &str) -> Result<(), VfxError> {
+        let mut used = HashSet::new();
+        for splat in self.sheet.splats_of(day_id) {
+            let yaml = splat_yaml(self.sheet, splat.id)?;
+            let folder = unique(&mut used, &format!("S{}", splat.number));
+            let dir = format!("{root}/Splats/{folder}");
+            self.zip
+                .add(&format!("{dir}/splat.yaml"), yaml.as_bytes())?;
+            self.media(splat.id, &dir)?;
+        }
+
+        Ok(())
+    }
+}
+
 /// The ZIP of a day, the tree of LF-60:
 ///
 /// ```text
 /// <Drehtag>/Takes/<Bild>_<Einstellung>_T<Take>/take.yaml
+/// <Drehtag>/Takes/<Bild>_<Einstellung>_T<Take>/foto_<n>.jpg, sprachnotiz_<n>.m4a
 /// <Drehtag>/Splats/S<n>/splat.yaml
+/// <Drehtag>/Splats/S<n>/foto_<n>.jpg
 /// <Drehtag>/drehtag.yaml
 /// <Drehtag>/datenblatt.json
 /// <Drehtag>/takes.csv
 /// ```
 /// A take or splat folder name used before gets `_2`, `_3`, ... (LF-16, LF-30), so of
 /// two equal ones the later made has the number.
-pub fn day_zip(sheet: &Sheet, day_id: Uuid) -> Result<Vec<u8>, VfxError> {
+///
+/// `media` gives the bytes of a medium, or none when the device has not got the file (not
+/// yet fetched, lost): the export still runs, the medium is in `DayZip::missing` and has no
+/// file in the ZIP. The crate touches no file itself.
+pub fn day_zip(sheet: &Sheet, day_id: Uuid, media: MediaSource) -> Result<DayZip, VfxError> {
     let root = day_folder(sheet.day(day_id)?);
-    let mut zip = klappe_zip::Zip::default();
+    let mut build = Build {
+        sheet,
+        source: media,
+        zip: klappe_zip::Zip::default(),
+        files: MediaFiles::new(),
+        missing: Vec::new(),
+    };
+    build.takes(day_id, &root)?;
+    build.splats(day_id, &root)?;
 
-    let mut used = HashSet::new();
-    for take in sheet.takes_of(day_id) {
-        let slate = &take.slate.v;
-        let plain = format!(
-            "{}_{}_T{}",
-            safe_name(&slate.picture, FALLBACK_NAME),
-            safe_name(&slate.setup, FALLBACK_NAME),
-            slate.take
-        );
-        let folder = unique(&mut used, &plain);
-        let yaml = take_yaml(sheet, take.id)?;
-        zip.add(&format!("{root}/Takes/{folder}/take.yaml"), yaml.as_bytes())?;
-    }
-
-    let mut used = HashSet::new();
-    for splat in sheet.splats_of(day_id) {
-        let yaml = splat_yaml(sheet, splat.id)?;
-        let folder = unique(&mut used, &format!("S{}", splat.number));
-        zip.add(
-            &format!("{root}/Splats/{folder}/splat.yaml"),
-            yaml.as_bytes(),
-        )?;
-    }
-
+    let zip = &mut build.zip;
     zip.add(
         &format!("{root}/drehtag.yaml"),
         drehtag_yaml(sheet, day_id)?.as_bytes(),
     )?;
     zip.add(
         &format!("{root}/datenblatt.json"),
-        day_json(sheet, day_id)?.as_bytes(),
+        day_json_with(sheet, day_id, &build.files)?.as_bytes(),
     )?;
     zip.add(
         &format!("{root}/takes.csv"),
         takes_csv(sheet, day_id)?.as_bytes(),
     )?;
 
-    Ok(zip.finish()?)
+    Ok(DayZip {
+        bytes: build.zip.finish()?,
+        missing: build.missing,
+    })
 }
 
 /// `name`, or `name_2`, `name_3`, ...: the first one not in `used`.

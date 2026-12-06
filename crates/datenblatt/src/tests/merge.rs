@@ -117,7 +117,7 @@ fn review_3b_both_devices_scan_s1_both_keep_it_and_the_export_agrees() {
         assert!(folders.contains(&"DT05/Splats/S1/splat.yaml".to_string()));
         assert!(folders.contains(&"DT05/Splats/S1_2/splat.yaml".to_string()));
     }
-    assert_eq!(day_zip(&ab, day).unwrap(), day_zip(&ba, day).unwrap());
+    assert_eq!(zip_of(&ab, day), zip_of(&ba, day));
 }
 
 #[test]

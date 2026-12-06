@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use uuid::Uuid;
 
-use crate::model::{Day, Entity, Filter, Lens, SetupAnswers, Sheet, Splat, Take, SCHEMA};
+use crate::model::{Day, Entity, Filter, Lens, Media, SetupAnswers, Sheet, Splat, Take, SCHEMA};
 use crate::template::{Field, FieldId, Template};
 
 /// An entity that two copies of can be joined.
@@ -84,6 +84,15 @@ impl Join for Lens {
     fn join_with(&self, other: &Self) -> Self {
         Lens {
             spec: self.spec.join(&other.spec),
+            deleted: self.deleted.join(&other.deleted),
+            ..self.clone()
+        }
+    }
+}
+
+impl Join for Media {
+    fn join_with(&self, other: &Self) -> Self {
+        Media {
             deleted: self.deleted.join(&other.deleted),
             ..self.clone()
         }
@@ -172,6 +181,7 @@ pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
         takes: join_list(&a.takes, &b.takes),
         splats: join_list(&a.splats, &b.splats),
         setups: join_list(&a.setups, &b.setups),
+        media: join_list(&a.media, &b.media),
     }
 }
 
