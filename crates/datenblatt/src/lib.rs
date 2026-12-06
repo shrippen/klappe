@@ -22,7 +22,7 @@ pub use distance::{Distance, Reach, Unit};
 pub use error::VfxError;
 pub use export::{
     backup_json, check_schema, day_folder, day_json, day_zip, day_zip_stem, device_file,
-    device_yaml, drehtag_yaml, read_device, restore, splat_yaml, take_yaml, takes_csv,
+    device_yaml, drehtag_yaml, read_device, restore, splat_yaml, take_yaml, takes_csv, DayZip,
     DEVICE_FOLDER,
 };
 pub use jiff::civil::{Date, Time};

@@ -20,6 +20,8 @@ pub enum GapKind {
 impl GapKind {
     /// Text key of a gap without field.
     pub const DUPLICATE_SLATE: &'static str = "vfx.warn.duplicate_slate";
+    /// Text key of a medium the export had no file for (`DayZip::missing`).
+    pub const MEDIA_MISSING: &'static str = "vfx.warn.media_missing";
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

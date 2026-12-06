@@ -36,8 +36,8 @@ pub const SCHEMA: u32 = 8;
 /// The oldest version still read: 4 lacks the shot, 4 and 5 the splat of a take, which read
 /// as none, 4 to 7 the media, which read as an empty list. The data sheet is in use on set, so its data from before is kept.
 pub const MIN_SCHEMA: u32 = 4;
-/// Version written into `take.yaml`, `splat.yaml`, `drehtag.yaml` and `datenblatt.json`.
-pub const EXPORT_SCHEMA: u32 = 2;
+/// Version written into `datenblatt.json`. 3 adds the `media` list of `datenblatt.json`.
+pub const EXPORT_SCHEMA: u32 = 3;
 
 const DEFAULT_SCAN_GAP_H: f64 = 2.0;
 const DEFAULT_DAY_START_H: i8 = 6;

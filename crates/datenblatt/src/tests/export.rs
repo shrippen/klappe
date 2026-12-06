@@ -456,7 +456,7 @@ fn zip_has_the_tree_of_lf_60() {
     let fx = acceptance_day();
     assert_eq!(fx.sheet.takes.len(), 12);
 
-    let zip = day_zip(&fx.sheet, fx.day).unwrap();
+    let zip = zip_of(&fx.sheet, fx.day);
 
     let names: Vec<_> = unzip(&zip).into_iter().map(|(n, _)| n).collect();
     assert_eq!(names[0], "DT05/Takes/12_4_T3/take.yaml");
@@ -474,7 +474,7 @@ fn zip_has_the_tree_of_lf_60() {
 fn every_take_yaml_of_the_zip_has_the_fixed_keys() {
     let fx = acceptance_day();
 
-    for (name, bytes) in unzip(&day_zip(&fx.sheet, fx.day).unwrap()) {
+    for (name, bytes) in unzip(&zip_of(&fx.sheet, fx.day)) {
         if !name.ends_with("take.yaml") {
             continue;
         }
@@ -500,7 +500,7 @@ fn twin_slates_get_numbered_folders() {
         .add_take(fx.day, slate("12", "4/", 3), at(STAMP_A))
         .unwrap();
 
-    let zip = day_zip(&fx.sheet, fx.day).unwrap();
+    let zip = zip_of(&fx.sheet, fx.day);
 
     let names: Vec<_> = unzip(&zip).into_iter().map(|(n, _)| n).collect();
     for folder in ["12_4_T3", "12_4_T3_2", "12_4_T3_3", "12_4__T3"] {
@@ -517,7 +517,7 @@ fn folder_names_cannot_leave_the_tree() {
         .set_slate(take, slate("..", "a/b", 1), at(STAMP_A))
         .unwrap();
 
-    let zip = day_zip(&fx.sheet, fx.day).unwrap();
+    let zip = zip_of(&fx.sheet, fx.day);
 
     let names: Vec<_> = unzip(&zip).into_iter().map(|(n, _)| n).collect();
     assert_eq!(day_folder(&fx.sheet.days[0]), "_DT_05");
@@ -532,7 +532,7 @@ fn zip_of_an_unknown_day_is_an_error() {
     let fx = fixture();
 
     assert!(matches!(
-        day_zip(&fx.sheet, Uuid::new_v4()),
+        day_zip(&fx.sheet, Uuid::new_v4(), &no_media),
         Err(VfxError::NotFound { .. })
     ));
 }
@@ -561,7 +561,7 @@ fn write_exports_for_python() {
     std::fs::write(dir.join("hard.yaml"), take_yaml(&fx.sheet, take).unwrap()).unwrap();
 
     let day = acceptance_day();
-    std::fs::write(dir.join("day.zip"), day_zip(&day.sheet, day.day).unwrap()).unwrap();
+    std::fs::write(dir.join("day.zip"), zip_of(&day.sheet, day.day)).unwrap();
 }
 
 /// Free text that YAML 1.1 loaders read as a bool, date, sexagesimal or int.

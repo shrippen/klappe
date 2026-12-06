@@ -12,6 +12,7 @@ mod backup;
 mod devices;
 mod edit;
 mod export;
+mod export_media;
 mod export_three;
 mod fields;
 mod filters;
@@ -95,6 +96,16 @@ fn fixture() -> Fx {
         sirui,
         nikkor,
     }
+}
+
+/// A source with no files.
+fn no_media(_: &Media) -> Option<Vec<u8>> {
+    None
+}
+
+/// The ZIP of a day whose media have no files.
+fn zip_of(sheet: &Sheet, day: Uuid) -> Vec<u8> {
+    day_zip(sheet, day, &no_media).unwrap().bytes
 }
 
 fn slate(picture: &str, setup: &str, take: u32) -> Slate {
