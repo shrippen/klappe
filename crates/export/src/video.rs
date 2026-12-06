@@ -191,6 +191,12 @@ mod tests {
     /// script then fails with ETXTBSY ("Text file busy").
     static SCRIPT_START: Mutex<()> = Mutex::new(());
 
+    /// A folder of the test's own: the process id keeps two test runs at once (two worktrees,
+    /// CI beside a local run) out of each other's files.
+    fn test_dir(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("klappe-video-{name}-{}", std::process::id()))
+    }
+
     /// Writes `script` as an executable `name` in `dir` and starts a writer on it.
     fn start_script(
         dir: &Path,
@@ -211,7 +217,7 @@ mod tests {
     /// A program that dies by a signal says nothing; the message still names how it ended.
     #[test]
     fn a_signalled_program_is_named() {
-        let dir = std::env::temp_dir().join("klappe-video-signal");
+        let dir = test_dir("signal");
         std::fs::create_dir_all(&dir).unwrap();
         let spec = VideoSpec {
             width: 2,
@@ -237,7 +243,7 @@ mod tests {
     /// part file the program had begun, and the video's own name stays free.
     #[test]
     fn a_stopped_writer_removes_its_part_file() {
-        let dir = std::env::temp_dir().join("klappe-video-stop");
+        let dir = test_dir("stop");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // Stands in for ffmpeg: copies its input to the file named last (`file:<path>`).
@@ -270,7 +276,7 @@ mod tests {
     /// would make the file after the stop and leave it behind.
     #[test]
     fn a_writer_stopped_early_leaves_no_late_part_file() {
-        let dir = std::env::temp_dir().join("klappe-video-early");
+        let dir = test_dir("early");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // Stands in for a slow ffmpeg: makes the file named last only after a while.

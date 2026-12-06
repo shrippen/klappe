@@ -123,6 +123,12 @@ impl Kind {
         *self != Kind::Distance
     }
 
+    /// A field of this kind offers presets as chips: only a number or a text (LF-46 of the Companion). The
+    /// Companion's pages ask this instead of naming the kinds themselves (its audit, finding 3).
+    pub fn takes_suggestions(&self) -> bool {
+        matches!(self, Kind::Number { .. } | Kind::Text)
+    }
+
     pub fn key(&self) -> &'static str {
         match self {
             Kind::Check => "vfx.kind.check",

@@ -206,12 +206,16 @@ impl Field {
         list: &[String],
     ) -> Result<Vec<String>, VfxError> {
         let bad = || VfxError::BadValue(self.id.0.clone());
-        if list.is_empty() {
+        let entries: Vec<&String> = list.iter().filter(|e| !e.trim().is_empty()).collect();
+        if entries.is_empty() {
             return Ok(Vec::new());
+        }
+        if !kind.takes_suggestions() {
+            return Err(bad());
         }
 
         let mut out: Vec<String> = Vec::new();
-        for entry in list.iter().filter(|e| !e.trim().is_empty()) {
+        for entry in entries {
             let clean = match kind {
                 Kind::Number { .. } => decimal(entry).ok_or_else(bad)?.to_string(),
                 Kind::Text if self.id.as_str() == SHUTTER_ID => shutter_text(entry),
