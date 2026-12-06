@@ -7,16 +7,19 @@ import "ChoiceData.js" as ChoiceData
 import "ShotData.js" as ShotData
 import "TrackData.js" as TrackData
 
-// The shots of the plan, as storyboard tiles or as a table (D-05), and under them the selected
-// shot: the camera view (LH-36) and its fields, edited in place (LH-71). Every change is one
-// undo step; a field left unchanged edits nothing.
+// The shots of the plan, as storyboard tiles or as a table (D-05), over the whole height of the
+// panel (D-71). The fields of the selected shot (ShotFields) take the list's place when a shot is
+// picked from outside the table (tiles, timeline, script chip: `Controller.shotPicked`), when one
+// is made (new, copy, version) or on request ("Felder", Ctrl+Enter on a row). Working inside the
+// table (click, arrows, a cell's edit) never leaves it. "Zur Liste" or Esc in a field brings the
+// list back, the shot still selected.
 //
 //  [Neuer Shot] [Kopieren] [Löschen] […]   (rare commands in the menu; the row wraps)
 //  14 INT. LEUCHTTURM …                    the scene (D-49)
 //  [Kacheln|Tabelle] [Schnitt|Drehreihenfolge]
-//  ┌ tiles or table ─────────────────┐
-//  └─────────────────────────────────┘
-//  Shot 12.3: the fields first, then the picture, smaller
+//  ┌ tiles or table ─────────────────┐     with a shot open instead:
+//  │                                 │     [Zur Liste]
+//  └─────────────────────────────────┘     ┌ the fields ─┐
 Item {
     id: panel
 
@@ -40,7 +43,7 @@ Item {
     // The shots in the chosen order, each with its lens as shown.
     readonly property var listed: {
         const rows = order === "shooting" ? ShotData.ofShooting(controller.shotsShootingJson) : ShotData.of(controller.shotsJson)
-        return rows.map(s => Object.assign({}, s, { lens_label: lensLabel(s), image_url: imageUrl(s) }))
+        return rows.map(s => Object.assign({}, s, { lens_label: ShotData.lensLabel(texts, s), image_url: imageUrl(s) }))
     }
 
     // The storyboard picture of a row as a URL (LH-74); empty for none.
@@ -54,11 +57,60 @@ Item {
     // A new shot asks for its short name and description first (LH-110); the shot is made
     // with them on OK or Enter, and Esc makes none.
     function newShot() {
+        keysWereInList = inList(panel.Window.window ? panel.Window.window.activeFocusItem : null)
         newShotDialog.ask()
     }
 
-    // A command of the palette that needs a dialog of this area (ShotCommands): "new", "delete"
-    // or "image"; the last two only with a shot on view.
+    /// The fields stand in place of the list; never without a shot.
+    property bool fieldsOpen: false
+    onShotChanged: {
+        if (!shot) {
+            fieldsOpen = false
+        }
+    }
+
+    // The fields take the list's place. A keyboard that was in the list (rows or tiles) goes to the
+    // card itself, not to an input: a stray key edits nothing. Elsewhere it stays.
+    function openFields() {
+        fieldsOpen = true
+        if (shot && inList(panel.Window.window ? panel.Window.window.activeFocusItem : null)) {
+            fields.focusCard()
+        }
+    }
+
+    function inList(item) {
+        for (let p = item; p; p = p.parent) {
+            if (p === listArea) {
+                return true
+            }
+        }
+        return false
+    }
+
+    // The list takes the keyboard back, so a key does not reach the hidden fields.
+    function showList() {
+        fieldsOpen = false
+        if (view === "table") {
+            shotTable.focusRows()
+            return
+        }
+        panel.forceActiveFocus()
+    }
+
+    // A row, tile or selection from outside is picked; `quiet` keeps the table's own picks in it.
+    property bool quiet: false
+    Connections {
+        target: panel.controller
+        ignoreUnknownSignals: true
+        function onShotPicked(id) {
+            if (!panel.quiet && panel.shot) {
+                panel.openFields()
+            }
+        }
+    }
+
+    // A command of the palette that needs a dialog of this panel (ShotCommands): "new", "delete"
+    // or "image", the last two only with a shot on view.
     function ask(what) {
         if (what === "new") {
             newShot()
@@ -71,36 +123,32 @@ Item {
             confirmDelete.open()
             return
         }
-        if (what === "image") {
-            imageDialog.open()
-        }
+        openFields()
+        fields.ask(what)
     }
 
     // Cameras of the plan (the timeline's camera tracks), for the camera chooser.
     readonly property var cameras: TrackData.of(controller.tracksJson).filter(t => t.kind === "camera")
 
-    // Figures of the plan, for the follow chooser.
-    readonly property var figures: TrackData.of(controller.tracksJson).filter(t => t.kind === "figure")
-
-    // The characters the 180° axis runs between: {a, b, own}, or null (LH-40).
-    readonly property var axis: ChoiceData.of(controller.choicesJson).axis
-
     // Counts refused values; the fields' text bindings read it, so they snap back to the model.
     property int refused: 0
 
-    // The shot's own lens as text; empty if it follows its camera.
-    readonly property string ownLens: shot && shot.own_lens_mm !== null ? texts.num(shot.own_lens_mm, 1) : ""
+    // The keyboard was in the list when the new-shot dialog was asked for: when the dialog has
+    // closed and given it back, it goes to the new shot's card (the rows are hidden by then).
+    property bool keysWereInList: false
 
-    // The camera's marks state a lens: they give the shot's, a span for a zoom (LH-33).
-    readonly property bool lensMarked: !!shot && shot.lens_from_marks
-    readonly property string markedLens: shot ? lensLabel(shot) : ""
-
-    // The lens of a shot at its start, a span for a zoom.
-    function lensLabel(row) {
-        if (row.lens_to_mm === null) {
-            return texts.t("camera.lensValue", { lens: texts.num(row.lens_mm, 1) })
+    // A new, copied or versioned shot is selected by the controller, not picked: its fields open.
+    function madeOpens(made) {
+        if (made && shot) {
+            openFields()
         }
-        return texts.t("shot.lensSpan", { from: texts.num(row.lens_mm, 1), to: texts.num(row.lens_to_mm, 1) })
+    }
+
+    // A row was picked in the table: selected, the table stays.
+    function pickInTable(id) {
+        quiet = true
+        controller.selectShot(id)
+        quiet = false
     }
 
     // Sends one field of shot `id`; a refusal resets the fields.
@@ -130,10 +178,16 @@ Item {
             onClicked: panel.newShot()
         }
         KanteToolButton {
+            objectName: "openFields"
+            enabled: panel.shot !== null && !panel.fieldsOpen
+            text: panel.texts.t("shots.fields")
+            onClicked: panel.openFields()
+        }
+        KanteToolButton {
             objectName: "copyShotButton"
             enabled: panel.shot !== null
             text: panel.texts.t("shot.copy")
-            onClicked: panel.controller.copyShot(panel.shot.id)
+            onClicked: panel.madeOpens(panel.controller.copyShot(panel.shot.id))
         }
         KanteToolButton {
             objectName: "deleteShotButton"
@@ -165,7 +219,7 @@ Item {
             objectName: "versionShotButton"
             enabled: panel.shot !== null
             text: panel.texts.t("shot.version")
-            onTriggered: panel.controller.versionShot(panel.shot.id)
+            onTriggered: panel.madeOpens(panel.controller.versionShot(panel.shot.id))
         }
         KanteMenuItem {
             objectName: "renumberShotsButton"
@@ -182,22 +236,16 @@ Item {
 
     NewShotDialog {
         id: newShotDialog
+        onMade: panel.madeOpens(true)
+        onClosed: {
+            if (panel.keysWereInList && panel.fieldsOpen) {
+                Qt.callLater(fields.focusCard)
+            }
+            panel.keysWereInList = false
+        }
         texts: panel.texts
         controller: panel.controller
         onRefused: panel.refused++
-    }
-
-    AppFileDialog {
-        id: imageDialog
-        returnTo: panel.Window.window
-        objectName: "shotImageDialog"
-        title: panel.texts.t("shot.imagePickTitle")
-        nameFilters: [panel.texts.t("background.filter")]
-        onAccepted: {
-            if (panel.shot && !panel.controller.setShotImage(panel.shot.id, selectedFile.toString())) {
-                panel.refused++
-            }
-        }
     }
 
     KanteDialog {
@@ -230,8 +278,17 @@ Item {
         anchors.right: parent.right
         spacing: Kirigami.Units.smallSpacing
 
+        KanteToolButton {
+            objectName: "backToList"
+            visible: panel.fieldsOpen
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            text: panel.texts.t("shots.back")
+            onClicked: panel.showList()
+        }
+
         ShotSceneHead {
             objectName: "sceneHead"
+            visible: panel.scene !== null && !panel.fieldsOpen
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.smallSpacing
             Layout.rightMargin: Kirigami.Units.smallSpacing
@@ -241,6 +298,7 @@ Item {
 
         // Wraps instead of widening the panel: the two switches need more than a narrow column.
         Flow {
+            visible: !panel.fieldsOpen
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.smallSpacing
             Layout.rightMargin: Kirigami.Units.smallSpacing
@@ -260,12 +318,12 @@ Item {
             }
         }
 
-        // The list takes what the details leave: about three tenths with a shot selected, so
-        // the fields have room (D-49).
+        // The list takes the rest of the panel (D-71), unless the fields of a shot stand in its place.
         Item {
+            id: listArea
+            visible: !panel.fieldsOpen
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: panel.height * 0.3
 
             ShotTiles {
                 objectName: "shotTiles"
@@ -278,6 +336,7 @@ Item {
                 onPicked: id => panel.controller.selectShot(id)
             }
             ShotTable {
+                id: shotTable
                 objectName: "shotTable"
                 anchors.fill: parent
                 visible: panel.view === "table"
@@ -292,44 +351,22 @@ Item {
                 angles: panel.angles
                 movements: panel.movements
                 refused: panel.refused
-                onPicked: id => panel.controller.selectShot(id)
+                onPicked: id => panel.pickInTable(id)
+                onOpenRequested: panel.openFields()
                 onEdited: (id, field, value) => panel.send(id, field, value)
             }
         }
 
-        KanteEmptyState {
+        ShotFields {
+            id: fields
+            visible: panel.fieldsOpen
             Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
-            visible: panel.shot === null
-            title: panel.texts.t("toggle.shot")
-            text: panel.texts.t("shot.none")
-        }
-
-        ShotCard {
-            id: details
-            objectName: "shotDetails"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
             Layout.fillHeight: true
-            Layout.preferredHeight: panel.height * 0.7
-            Layout.margins: Kirigami.Units.smallSpacing
-            visible: panel.shot !== null
+            clip: true
             texts: panel.texts
             controller: panel.controller
             shot: panel.shot
-            refused: panel.refused
-            cameras: panel.cameras
-            figures: panel.figures
-            axis: panel.axis
-            sizes: panel.sizes
-            angles: panel.angles
-            movements: panel.movements
-            ownLens: panel.ownLens
-            lensMarked: panel.lensMarked
-            markedLens: panel.markedLens
-            onSent: (id, field, value) => panel.send(id, field, value)
-            onTurnedDown: panel.refused++
-            onImageRequested: imageDialog.open()
+            onBackRequested: panel.showList()
         }
     }
 }

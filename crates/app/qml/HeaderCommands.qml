@@ -21,6 +21,8 @@ Item {
     property bool showScript: true
     property bool showShot: true
     property bool showTimeline: true
+    /// The focus key's state (D-71): the columns and the timeline are hidden.
+    property bool focused: false
     /// The modules of the bar (`{ id, name, icon }`) and the id of the open one (D-11).
     property var modules: []
     property string module: "stellprobe"
@@ -58,7 +60,7 @@ Item {
 
     /// The actions of the menus and buttons, in the order of the palette.
     readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actScriptFdx].concat(freeCommands.actions,
-                                    [actHeights, actScript, actShot, actTimeline, actUndo, actRedo],
+                                    [actHeights, actScript, actShot, actTimeline, actFocus, actUndo, actRedo],
                                     moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
                                     playCommands.actions, navCommands.actions, armCommands.actions, jumpCommands.actions,
@@ -79,6 +81,7 @@ Item {
     property alias actScript: actScript
     property alias actShot: actShot
     property alias actTimeline: actTimeline
+    property alias actFocus: actFocus
     property alias actUndo: actUndo
     property alias actRedo: actRedo
     property alias actPalette: actPalette
@@ -326,6 +329,19 @@ Item {
         checked: root.showTimeline
         enabled: root.controller.loaded
         onToggled: root.viewToggled("timeline", checked)
+    }
+    // D-71: the plan alone; the columns and the timeline come back with the same key.
+    CommandAction {
+        id: actFocus
+        cmd: "view.focus"
+        group: "view"
+        text: root.texts.t("toggle.focus")
+        shortcut: "Ctrl+Shift+F"
+        keyName: root.keyName
+        checkable: true
+        checked: root.focused
+        enabled: root.controller.loaded && root.module === "stellprobe"
+        onToggled: root.viewToggled("focus", checked)
     }
 
     // D-12: Ctrl+1 to Ctrl+N and "Go to" in the palette; the window switches the module.

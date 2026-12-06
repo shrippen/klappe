@@ -60,6 +60,7 @@ impl qobject::Controller {
             return false;
         };
         let index = usize::try_from(index).unwrap_or(NO_INDEX);
+        let target_id = target.clone();
         let Ok(mark) = s.show_link(kind, &target.to_string(), index) else {
             return false;
         };
@@ -68,7 +69,10 @@ impl qobject::Controller {
         let shown = Selection::of(mark);
 
         self.as_mut().rust_mut().get_mut().selected = shown;
-        self.refresh();
+        self.as_mut().refresh();
+        if kind == LinkKind::Shot {
+            self.shot_picked(&target_id);
+        }
         true
     }
 
