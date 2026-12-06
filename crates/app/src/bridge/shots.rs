@@ -17,7 +17,8 @@ impl qobject::Controller {
         if s.select_shot(&id.to_string()).is_err() {
             return;
         }
-        self.refresh();
+        self.as_mut().refresh();
+        self.shot_picked(id);
     }
 
     pub(super) fn setup_choices(&self, id: &QString) -> QString {

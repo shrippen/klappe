@@ -48,6 +48,8 @@ QtObject {
     property real duration: 20
     property var calls: []
     signal switched()
+    // The controller says every pick of a shot (D-71); the shot panel then shows its fields.
+    signal shotPicked(string id)
     signal looped(real toS)
 
     function markInfo() { return "{}" }
