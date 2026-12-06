@@ -26,7 +26,7 @@ const CONTAINER_EXT: &[&str] = &["mp4", "mov"];
 const DNG_EXT: &str = "dng";
 
 /// GoPro names: `GX` + 2 digits of chapter + 4 digits of number.
-const CHAPTER_PREFIXES: &[u8] = b"xhp";
+const CHAPTER_PREFIXES: &[u8] = b"xhpl";
 const CHAPTER_NAME_LEN: usize = 8;
 const CHAPTER_DIGITS: std::ops::Range<usize> = 2..4;
 
@@ -85,6 +85,7 @@ pub fn group(files: &[FileInfo], rules: &GroupRules) -> Vec<Group> {
         groups.push(finish(vec![unit]));
     }
 
+    join_gopro_proxies(&mut chapters);
     for (_, units) in chapters {
         groups.push(join_chapters(units));
     }
@@ -95,6 +96,32 @@ pub fn group(files: &[FileInfo], rules: &GroupRules) -> Vec<Group> {
 
     groups.sort_by(|a, b| a[0].path.cmp(&b[0].path));
     groups
+}
+
+/// Key letter of a GoPro proxy (GL010042.LRV).
+const GOPRO_PROXY_KEY: &str = "gl";
+
+/// A GoPro proxy joins the clip of its number in the same folder, whatever the clip's codec
+/// letter: GL010042.LRV belongs to GX010042.MP4 or GH010042.MP4.
+fn join_gopro_proxies<'a>(chapters: &mut BTreeMap<UnitKey<'a>, Vec<(u32, Unit<'a>)>>) {
+    let proxies: Vec<UnitKey> = chapters
+        .keys()
+        .filter(|(_, key)| key.starts_with(GOPRO_PROXY_KEY))
+        .cloned()
+        .collect();
+    for proxy in proxies {
+        let clip = chapters
+            .keys()
+            .find(|(dir, key)| {
+                *dir == proxy.0 && !key.starts_with(GOPRO_PROXY_KEY) && key[2..] == proxy.1[2..]
+            })
+            .cloned();
+        let Some(clip) = clip else {
+            continue;
+        };
+        let units = chapters.remove(&proxy).unwrap_or_default();
+        chapters.entry(clip).or_default().extend(units);
+    }
 }
 
 fn build_units(files: &[FileInfo]) -> Vec<Unit<'_>> {

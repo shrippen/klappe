@@ -67,19 +67,22 @@ impl Slates {
         scene: Option<&str>,
         shot: Option<&str>,
     ) -> Result<(), ServiceError> {
-        if let Some(scene) = scene {
-            if !self.0.iter().any(|s| s.id == scene) {
-                return Err(ServiceError::NoScene(scene.to_string()));
-            }
-        }
+        let found = match scene {
+            Some(scene) => Some(
+                self.0
+                    .iter()
+                    .find(|s| s.id == scene)
+                    .ok_or_else(|| ServiceError::NoScene(scene.to_string()))?,
+            ),
+            None => None,
+        };
         let Some(shot) = shot else {
             return Ok(());
         };
-        let known = self
-            .0
-            .iter()
-            .any(|s| s.shots.iter().any(|(id, _)| id == shot));
-        if !known {
+
+        // A shot belongs to one scene: it is refused without that scene or with another.
+        let in_scene = found.is_some_and(|s| s.shots.iter().any(|(id, _)| id == shot));
+        if !in_scene {
             return Err(ServiceError::NoShot(shot.to_string()));
         }
 

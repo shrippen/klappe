@@ -2,7 +2,7 @@
 //! whole folder, `ffprobe` once per video or audio file. A program that is not installed is no
 //! error; the caller learns which one is missing and falls back to name, size and time.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -107,25 +107,21 @@ pub fn probe_folder(root: &Path, is_av: &dyn Fn(&str) -> bool) -> Probe {
         Err(_) => probe.missing.push(Tool::Exiftool),
     }
 
+    // ffprobe looks at every video or audio file: those the scan finds by name, also where
+    // exiftool knows no such type (DJI .LRF, .OSV), and those exiftool's MIME type names.
+    let mut av: BTreeSet<String> = super::scan_folder(root)
+        .map(|files| files.into_iter().map(|f| f.path).filter(|p| is_av(p)).collect())
+        .unwrap_or_default();
+    av.extend(probe.files.iter().filter(|(_, f)| mime_is_av(f)).map(|(p, _)| p.clone()));
+
     let mut ffprobe_found = true;
-    let paths: Vec<String> = probe.files.keys().cloned().collect();
-    for path in paths {
-        let mime_av = probe.files[&path]
-            .mime
-            .as_deref()
-            .is_some_and(|m| m.starts_with("video/") || m.starts_with("audio/"));
-        if !(is_av(&path) || mime_av) {
-            continue;
+    for path in av {
+        match ffprobe_file(&root.join(&path), &mut ffprobe_found) {
+            Some(found) => merge(&mut probe.files, &path, found),
+            None if !ffprobe_found => break,
+            None => {}
         }
-        let Some(av) = ffprobe_file(&root.join(&path), &mut ffprobe_found) else {
-            if !ffprobe_found {
-                break;
-            }
-            continue;
-        };
-        merge(&mut probe.files, &path, av);
     }
-    probe_unlisted(root, is_av, &mut probe, &mut ffprobe_found);
     if !ffprobe_found {
         probe.missing.push(Tool::Ffprobe);
     }
@@ -133,19 +129,10 @@ pub fn probe_folder(root: &Path, is_av: &dyn Fn(&str) -> bool) -> Probe {
     probe
 }
 
-/// A source that exiftool could not run on still gets ffprobe: its files are not listed yet.
-fn probe_unlisted(root: &Path, is_av: &dyn Fn(&str) -> bool, probe: &mut Probe, found: &mut bool) {
-    if !probe.missing.contains(&Tool::Exiftool) {
-        return;
-    }
-    let Ok(scanned) = super::scan_folder(root) else {
-        return;
-    };
-    for file in scanned.into_iter().filter(|f| is_av(&f.path)) {
-        if let Some(av) = ffprobe_file(&root.join(&file.path), found) {
-            merge(&mut probe.files, &file.path, av);
-        }
-    }
+fn mime_is_av(file: &FileProbe) -> bool {
+    file.mime
+        .as_deref()
+        .is_some_and(|m| m.starts_with("video/") || m.starts_with("audio/"))
 }
 
 fn exif_args() -> Vec<&'static str> {

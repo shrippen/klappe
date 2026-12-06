@@ -210,3 +210,11 @@ fn a_thumbnail_beside_a_clip_is_a_sidecar() {
     let jpg = groups[0].iter().find(|(p, _)| p.ends_with(".JPG")).unwrap();
     assert_eq!(jpg.1, Part::Sidecar);
 }
+
+/// A GoPro writes its proxy as GL010042.LRV beside GX010042.MP4: one recording.
+#[test]
+fn a_gopro_proxy_with_gl_joins_its_clip() {
+    let groups = run(&["g/GX010042.MP4", "g/GL010042.LRV"]);
+    assert_eq!(groups.len(), 1);
+    assert!(groups[0].contains(&("g/GL010042.LRV".to_string(), Part::Proxy)));
+}

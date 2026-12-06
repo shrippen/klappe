@@ -28,7 +28,7 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
-/// A project copy, an empty source folder and a machine file, all under the user's cache.
+/// A project copy, an empty source folder and a machine file, all in Cargo's test folder.
 struct Fixture {
     root: PathBuf,
     session: Session,
@@ -36,9 +36,9 @@ struct Fixture {
 
 impl Fixture {
     fn new(name: &str) -> Self {
-        let home = std::env::var("HOME").unwrap();
-        let root = Path::new(&home)
-            .join(".cache/claude/klappe-material-tests")
+        // Cargo's folder for test files: under the target folder, never /tmp, on every system.
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join("klappe-material-tests")
             .join(name);
         let _ = fs::remove_dir_all(&root);
         copy_dir(&example(), &root.join("project.klappe"));
@@ -338,4 +338,22 @@ fn every_role_task_and_reason_has_words_in_both_languages() {
         role_name(Language::German, &roles.roles[0]),
         "Hauptshot".to_string()
     );
+}
+
+/// A shot names its scene: a shot without the scene it belongs to is refused.
+#[test]
+fn a_shot_needs_its_scene() {
+    let f = Fixture::new("shot-scene");
+    f.put("DT1/Main/C0001.MP4");
+    let (materials, id) = f.scanned();
+    let recording = materials.recordings(&id).unwrap()[0].id.clone();
+
+    let lone = Assignment {
+        shot: Some("s12-2".into()),
+        ..Assignment::default()
+    };
+    assert!(matches!(
+        materials.set_assignment(&id, &recording, lone),
+        Err(ServiceError::NoShot(_))
+    ));
 }
