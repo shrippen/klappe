@@ -741,8 +741,9 @@ kein Programm.
   mit `--projekt` läuft: `schema` (1) und `runs`, je Lauf `id`, `started`, `finished` (UTC),
   `card` (Name der Karte), `targets` (Zielordner), `file_count`, `bytes`, `state` (`ok`,
   `conflict`, `failed`; der schlimmste Stand einer Datei) und `files` (Pfad unter dem Ziel und
-  XXH3-128 als 32 Hexziffern, nur Dateien, die an jedem Ziel stimmen). `<gerät>` steht in
-  `$XDG_CONFIG_HOME/klappe/geraet`. Das Programm liest seine Datei vor dem Schreiben neu und
+  XXH3-128 als 32 Hexziffern, nur Dateien, die an jedem Ziel stimmen). `<gerät>` steht in `klappe/geraet` im
+  Konfigurationsordner (`$XDG_CONFIG_HOME`, sonst `~/.config`, Windows `%APPDATA%`, macOS
+  `~/Library/Application Support`). Das Programm liest seine Datei vor dem Schreiben neu und
   hängt den Lauf an.
 - `unterwegs/` gehört nicht zu den Dateien, die `save` schreibt oder aufräumt; die
   Formatversion gilt dafür nicht.

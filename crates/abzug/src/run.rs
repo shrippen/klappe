@@ -317,6 +317,21 @@ fn project_run(
     }
 }
 
+/// Refuses a template that puts two card files on one path (`{karte}/{datei}` with
+/// DCIM/100CANON/IMG_0001.JPG and DCIM/101CANON/IMG_0001.JPG).
+fn refuse_shared_paths(rels: &[PathBuf]) -> Result<(), AbzugError> {
+    let mut seen = std::collections::HashSet::new();
+    for rel in rels {
+        if !seen.insert(rel) {
+            return Err(AbzugError::Template(format!(
+                "two card files go to {}; add {{pfad}}",
+                rel.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Offloads the card as `cfg` says. Conflicts and failed files do not stop the run;
 /// they are in the `Summary` and the manifests.
 pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary, AbzugError> {
@@ -328,6 +343,7 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
         .iter()
         .map(|f| cfg.template.render(&facts(f, &card)))
         .collect::<Result<Vec<_>, _>>()?;
+    refuse_shared_paths(&rels)?;
     let outcomes = copy_and_verify(cfg, &files, &rels, progress);
 
     let finished = Zoned::now();
@@ -343,8 +359,14 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
     let mut sum = summarize(cfg, &outcomes);
     for (index, target) in cfg.targets.iter().enumerate() {
         let manifest = manifest_for(index, &outcomes, &head);
-        sum.manifests
-            .push(write_manifest(target, &stamp, &manifest)?);
+        // A target that fails here keeps no one else from their manifest or the summary.
+        match write_manifest(target, &stamp, &manifest) {
+            Ok(path) => sum.manifests.push(path),
+            Err(err) => {
+                sum.problems.push(format!("manifest not written: {err}"));
+                sum.state = FileState::Failed;
+            }
+        }
     }
     if let Some(project) = &cfg.project {
         let id = format!("{stamp}-{:09}", started.subsec_nanosecond());

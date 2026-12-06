@@ -348,3 +348,37 @@ fn the_manifest_lies_at_the_target_root() {
         .collect();
     assert_eq!(at_root.len(), 1);
 }
+
+/// A template without `{pfad}` can put two card files on one path: refused before copying,
+/// else the second would read as a conflict with a file this run wrote itself.
+#[test]
+fn a_template_that_joins_two_files_is_refused() {
+    let sb = Sandbox::new("same-name");
+    fs::write(sb.card().join("B002/clip1.mov"), b"another clip1").expect("write");
+    let (a, b) = (sb.target("A"), sb.target("B"));
+    let out = sb.abzug_with(&["--vorlage", "{karte}/{datei}"], &[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!a.join("CARD01").exists());
+}
+
+/// A target that fails at the end (its manifest cannot be written) must not cost the other
+/// target its manifest, nor the summary.
+#[cfg(unix)]
+#[test]
+fn a_failed_manifest_keeps_the_other_target() {
+    use std::os::unix::fs::PermissionsExt;
+    let sb = Sandbox::new("manifest-fails");
+    let (a, b) = (sb.target("A"), sb.target("B"));
+    assert!(sb.abzug(&[&a, &b]).status.success());
+    // A second run skips every file; only the manifest is written, and A refuses it.
+    fs::set_permissions(&a, fs::Permissions::from_mode(0o555)).expect("chmod");
+    if fs::write(a.join("probe"), b"x").is_ok() {
+        // Root writes anyway: nothing to test here.
+        return;
+    }
+    let out = sb.abzug(&[&a, &b]);
+    fs::set_permissions(&a, fs::Permissions::from_mode(0o755)).expect("chmod back");
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(stdout(&out).contains("manifest"), "{}", stdout(&out));
+    assert_eq!(manifests(&b).len(), 2);
+}

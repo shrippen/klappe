@@ -88,3 +88,36 @@ pub(crate) fn verify_all(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A copy whose bytes differ from the card's hash is removed and failed, so the next run
+    /// writes it again instead of meeting it as a conflict.
+    #[test]
+    fn a_bad_copy_is_removed_and_failed() {
+        let target = std::env::var_os("HOME")
+            .map_or_else(std::env::temp_dir, |h| {
+                PathBuf::from(h).join(".cache/claude")
+            })
+            .join("klappe-abzug-tests")
+            .join(format!("verify-{}", std::process::id()));
+        fs::create_dir_all(&target).unwrap();
+        fs::write(target.join("clip.mov"), b"changed on the way").unwrap();
+        let mut outcomes = vec![FileOutcome {
+            name: "clip.mov".into(),
+            rel: PathBuf::from("clip.mov"),
+            size: 18,
+            hash: Some(0),
+            modified: jiff::Timestamp::UNIX_EPOCH,
+            targets: vec![TargetState::Written],
+        }];
+
+        verify_all(std::slice::from_ref(&target), &mut outcomes, &mut |_, _| {});
+
+        assert!(matches!(outcomes[0].targets[0], TargetState::Failed(_)));
+        assert!(!target.join("clip.mov").exists());
+        let _ = fs::remove_dir_all(&target);
+    }
+}
