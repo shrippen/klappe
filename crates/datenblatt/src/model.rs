@@ -157,13 +157,29 @@ pub struct Settings {
     /// The unit new focus distances are entered in (LF-14); none before schema 7 is m.
     #[serde(default)]
     pub focus_unit: Unit,
+    /// The name of the project's first shooting day; later days count on from the newest.
+    #[serde(default = "default_first_day")]
+    pub first_day: String,
+}
+
+/// Names offered for the first shooting day (DT = Drehtag, SD = shooting day). A project may
+/// use any name that ends in a digit; the default is the first.
+pub const DAY_PRESETS: &[&str] = &["DT01", "Tag 01", "Day 01", "SD01", "D01"];
+
+fn default_first_day() -> String {
+    DAY_PRESETS[0].to_string()
 }
 
 impl Settings {
-    /// The span is a number of hours of 0 or more.
+    /// The span is a number of hours of 0 or more; the first day's name ends in a digit.
     pub fn validate(&self) -> Result<(), VfxError> {
         if !self.scan_gap_h.is_finite() || self.scan_gap_h < 0.0 {
             return Err(VfxError::BadSpan);
+        }
+
+        let name = self.first_day.trim();
+        if name.is_empty() || !name.ends_with(|c: char| c.is_ascii_digit()) {
+            return Err(VfxError::BadDayName);
         }
 
         Ok(())
@@ -177,6 +193,7 @@ impl Default for Settings {
             day_start: time(DEFAULT_DAY_START_H, 0, 0, 0),
             day_end: time(DEFAULT_DAY_END_H, 0, 0, 0),
             focus_unit: Unit::M,
+            first_day: default_first_day(),
         }
     }
 }

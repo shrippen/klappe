@@ -265,7 +265,7 @@ fn an_empty_name_is_refused_for_days_and_projects() {
 #[test]
 fn a_new_day_is_offered_the_next_name() {
     let mut sheet = new_sheet("P");
-    assert_eq!(sheet.propose_day("DT01"), "DT01", "no day yet");
+    assert_eq!(sheet.propose_day(), "DT01", "no day yet");
 
     for (made, offered) in [
         ("DT05", "DT06"),
@@ -275,6 +275,16 @@ fn a_new_day_is_offered_the_next_name() {
         ("DT18446744073709551615", ""),
     ] {
         sheet.add_day(made, at(STAMP_A)).unwrap();
-        assert_eq!(sheet.propose_day("DT01"), offered, "after {made}");
+        assert_eq!(sheet.propose_day(), offered, "after {made}");
     }
+}
+
+#[test]
+fn a_project_counts_on_from_its_first_day_name() {
+    let mut sheet = new_sheet("P");
+    sheet.settings.v.first_day = "Tag 01".to_string();
+    assert_eq!(sheet.propose_day(), "Tag 01");
+
+    sheet.add_day("Tag 01", at(STAMP_A)).unwrap();
+    assert_eq!(sheet.propose_day(), "Tag 02");
 }

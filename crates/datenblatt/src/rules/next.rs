@@ -23,6 +23,15 @@ fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
     }
 }
 
+/// A check box not ticked reads as empty: ticked and taken back is no change (Q3-01 of the
+/// Companion's QA). A yes/no answer "no" stays a value.
+fn ticked<'a>(kind: &Kind, value: Option<&'a Value>) -> Option<&'a Value> {
+    match (kind, value) {
+        (Kind::Check, Some(Value::Bool(false))) => None,
+        _ => value,
+    }
+}
+
 impl Sheet {
     /// The previous take (LF-11, LF-12, LF-20): the take of the same day made right before
     /// this one (by `born`, then id), whatever its setup; `None` for the first.
@@ -287,6 +296,39 @@ impl Sheet {
         Ok(self.push_take(day_id, slate, values, now))
     }
 
+    /// The takes made after `id` on its day that still lack `field`: the run up to the first
+    /// with a value. When a gap is filled in later, they are the ones that copied it (the
+    /// Companion's QA, Q3-05). Empty for a field that is not carried over.
+    pub fn gap_followers(&self, id: Uuid, field: &FieldId) -> Result<Vec<Uuid>, VfxError> {
+        let day_id = self.take(id)?.day_id;
+        let Some(field) = self
+            .template
+            .field(field)
+            .filter(|f| f.carry && f.level == Level::Take)
+        else {
+            return Ok(Vec::new());
+        };
+
+        Ok(self
+            .takes_of(day_id)
+            .skip_while(|t| t.id != id)
+            .skip(1)
+            .take_while(|t| self.read(field, &t.values).is_none())
+            .map(|t| t.id)
+            .collect())
+    }
+
+    /// LF-12 for the splat (LF-17): the take belongs to another splat than the previous take,
+    /// e.g. a scan made between them (the Companion's QA, Q2-05). False for the first take.
+    pub fn splat_changed(&self, id: Uuid) -> Result<bool, VfxError> {
+        let take = self.take(id)?;
+        let Some(before) = self.previous_take(id)? else {
+            return Ok(false);
+        };
+
+        Ok(take.splat.v != before.splat.v)
+    }
+
     /// LF-12: active take fields whose value differs from the previous take's.
     pub fn changed_fields(&self, id: Uuid) -> Result<Vec<FieldId>, VfxError> {
         let take = self.take(id)?;
@@ -298,7 +340,11 @@ impl Sheet {
             .template
             .active(Level::Take)
             .into_iter()
-            .filter(|f| !same(self.read(f, &take.values), self.read(f, &before.values)))
+            .filter(|f| {
+                let now = ticked(&f.kind, self.read(f, &take.values));
+                let then = ticked(&f.kind, self.read(f, &before.values));
+                !same(now, then)
+            })
             .map(|f| f.id.clone())
             .collect())
     }

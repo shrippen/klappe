@@ -231,6 +231,7 @@ fn schema_6_settings_read_with_metres() {
     let settings: Settings = serde_json::from_str(json).unwrap();
 
     assert_eq!(settings.focus_unit, Unit::M);
+    assert_eq!(settings.first_day, "DT01");
 }
 
 #[test]
@@ -280,4 +281,38 @@ fn old_focus_text_is_not_carried_into_a_new_take() {
         "only a distance is carried"
     );
     assert_eq!(value(&rep.sheet, next, END), Some(metres(1.1)));
+}
+
+#[test]
+fn a_typed_reach_is_new_input_unless_held_in_the_project_unit() {
+    let fx = fixture();
+    let eight = |unit| Distance {
+        reach: Reach::Finite(8.0),
+        unit,
+    };
+
+    let typed = fx.sheet.typed_distance(Reach::Finite(8.0), None);
+    let carried = fx
+        .sheet
+        .typed_distance(Reach::Finite(8.0), Some(&eight(Unit::Ft)));
+    let same = fx
+        .sheet
+        .typed_distance(Reach::Finite(8.0), Some(&eight(Unit::M)));
+
+    assert_eq!(typed, Some(eight(Unit::M)));
+    assert_eq!(
+        carried,
+        Some(eight(Unit::M)),
+        "8 typed beside a carried 8 ft is 8 m"
+    );
+    assert_eq!(same, None, "the same distance again writes nothing");
+    let far = Distance {
+        reach: Reach::Infinite,
+        unit: Unit::Ft,
+    };
+    assert_eq!(
+        fx.sheet.typed_distance(Reach::Infinite, Some(&far)),
+        None,
+        "∞ is ∞ in any unit"
+    );
 }

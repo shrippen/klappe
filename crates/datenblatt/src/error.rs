@@ -13,6 +13,8 @@ pub enum VfxError {
     SchemaTooOld { found: u64, min: u32 },
     #[error("the span must be a number of hours of 0 or more")]
     BadSpan,
+    #[error("the first day's name must end in a digit")]
+    BadDayName,
     #[error("backup has no schema number")]
     NoSchema,
     #[error("Git conflict markers at line {line}")]

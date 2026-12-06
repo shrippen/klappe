@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
 import "ChoiceData.js" as ChoiceData
+import "PlanData.js" as PlanData
 
 // The floor plan: Stellprobe's display list drawn by KanteShapeCanvas (no geometry here,
 // agent.md), with a tooltip for what the pointer is over (round 2, design 4). The drawing
@@ -15,7 +16,10 @@ Item {
     required property var texts
     required property var controller
 
-    readonly property var plan: controller.planJson ? JSON.parse(controller.planJson) : null
+    // The shapes of the last plan: a new plan keeps the unchanged ones as the same objects, so
+    // the canvas draws only what changed (PlanData.js).
+    readonly property var _kept: PlanData.keeper()
+    readonly property var plan: PlanData.read(controller.planJson, _kept)
     /// The tool of PlanTools: select, wall, object, figure, camera, light, scale, measure, note, image, line,
     /// arrow, rect, ellipse or area.
     property string tool: "select"
