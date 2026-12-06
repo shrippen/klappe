@@ -173,12 +173,16 @@ impl<'a> Ctx<'a> {
     }
 
     fn role(&self, recording: &Recording, primary: &FileInfo) -> Option<Suggestion> {
+        // A role the user set is the answer; no folder name argues with it.
+        if recording.role.is_some() {
+            return None;
+        }
         let (role, reason) = match folder_role(&primary.path) {
             Some((role, folder)) => (role, Reason::FolderName(folder)),
             None if self.audio_only(recording) => (ROLE_SOUND, Reason::SameKind),
             None => return None,
         };
-        if recording.role.as_deref() == Some(role) || !self.roles.has_role(role) {
+        if !self.roles.has_role(role) {
             return None;
         }
 

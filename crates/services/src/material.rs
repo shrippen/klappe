@@ -88,9 +88,12 @@ impl Materials {
     pub fn sources(&self) -> Result<Vec<SourceRow>, ServiceError> {
         let paths = self.paths()?;
         let mut rows = Vec::new();
-        for (_, bytes) in klappe_store::read_catalogs(&self.dir)? {
-            let catalog = parse(&bytes)?;
-            rows.push(SourceRow::of(&catalog, paths.get(&catalog.source.id)));
+        // One catalogue that cannot be read hides only its own source.
+        for (id, bytes) in klappe_store::read_catalogs(&self.dir)? {
+            match parse(&bytes) {
+                Ok(catalog) => rows.push(SourceRow::of(&catalog, paths.get(&catalog.source.id))),
+                Err(_) => rows.push(SourceRow::unreadable(&id, paths.get(&id))),
+            }
         }
         rows.sort_by(|a, b| a.name.cmp(&b.name));
 
