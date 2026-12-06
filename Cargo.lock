@@ -1003,6 +1003,16 @@ name = "klappe-imagehead"
 version = "0.0.1"
 
 [[package]]
+name = "klappe-material"
+version = "0.0.1"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_norway",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "klappe-mcp"
 version = "0.0.1"
 dependencies = [
@@ -1034,6 +1044,7 @@ name = "klappe-services"
 version = "0.0.1"
 dependencies = [
  "klappe-export",
+ "klappe-material",
  "klappe-model",
  "klappe-script",
  "klappe-stellprobe",
@@ -1056,10 +1067,12 @@ dependencies = [
 name = "klappe-store"
 version = "0.0.1"
 dependencies = [
+ "jiff",
  "klappe-imagehead",
  "klappe-model",
  "serde",
  "serde_json",
+ "serde_norway",
  "thiserror 2.0.21",
  "toml",
  "trash",

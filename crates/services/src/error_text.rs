@@ -69,6 +69,7 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
             named(key, &detail)
         }
         ServiceError::Export(e) => named(export_key(e), &e.to_string()),
+        ServiceError::Material(problem) => problem.text(language),
         // The path and why the system refused, e.g. "/a/b.pdf: Datei fehlt".
         ServiceError::Write { path, source } => {
             let why = format!("{}: {}", path.display(), io_reason(language, source));

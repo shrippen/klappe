@@ -23,6 +23,7 @@ mod file;
 mod folder;
 mod free_view;
 mod layers;
+mod material;
 mod mode;
 mod numbering;
 mod objects;
