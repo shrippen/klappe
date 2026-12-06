@@ -304,9 +304,11 @@ fn template_escaping_the_target_is_rejected() {
 #[test]
 fn no_target_is_refused() {
     let sb = Sandbox::new("no-target");
-    let out = sb.abzug_with(&["--nur-ein-ziel", "ja", "--projekt", "x"], &[]);
+    let project = sb.project();
+    let project_arg = project.to_str().expect("utf-8 path");
+    let out = sb.abzug_with(&["--nur-ein-ziel", "ja", "--projekt", project_arg], &[]);
     assert!(!out.status.success(), "{}", stdout(&out));
-    assert!(!sb.root.join("x").exists());
+    assert!(!project.join("unterwegs").exists());
 }
 
 /// The same folder twice is one copy, not two.

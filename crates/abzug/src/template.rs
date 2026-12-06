@@ -91,14 +91,19 @@ impl Template {
     }
 }
 
-/// Splits on `/`, drops empty and `.` parts, refuses `..` and absolute paths.
+/// Splits on `/` and `\` (a folder separator on Windows), drops empty and `.` parts, refuses
+/// `..` and absolute paths (a leading separator or a drive such as `C:`). A colon elsewhere is
+/// part of a name.
 fn relative_path(text: &str) -> Result<PathBuf, AbzugError> {
     let bad = |why: &str| AbzugError::Template(format!("{why}: {text}"));
-    if text.starts_with(SEPARATOR) || text.starts_with('\\') || text.contains(':') {
+    let drive = text.as_bytes().get(1) == Some(&b':')
+        && text.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
+    if text.starts_with(SEPARATOR) || text.starts_with('\\') || drive {
         return Err(bad("absolute path"));
     }
     let mut out = PathBuf::new();
-    for part in text.split(SEPARATOR).filter(|p| !p.is_empty() && *p != ".") {
+    let parts = text.split([SEPARATOR, '\\']);
+    for part in parts.filter(|p| !p.is_empty() && *p != ".") {
         if part == ".." {
             return Err(bad("`..` in path"));
         }
@@ -169,6 +174,31 @@ mod tests {
         assert!(abs.render(&facts("A")).is_err());
         let up = Template::parse("../{karte}").unwrap();
         assert!(up.render(&facts("A")).is_err());
+    }
+
+    /// `..` behind a backslash climbs out of the target on Windows.
+    #[test]
+    fn rejects_dotdot_behind_a_backslash() {
+        let t = Template::parse("{karte}/{pfad}").unwrap();
+        let mut f = facts("A");
+        f.karte = "..\\..\\x".into();
+        assert!(t.render(&f).is_err());
+    }
+
+    /// A colon is a letter of a file name on Linux; only a drive at the start is absolute.
+    #[test]
+    fn a_colon_in_a_name_is_kept() {
+        let t = Template::parse("{karte}/{pfad}").unwrap();
+        let mut f = facts("A");
+        f.datei = "Take 3: alt.wav".into();
+        assert_eq!(
+            t.render(&f).unwrap(),
+            PathBuf::from("CARD/A/Take 3: alt.wav")
+        );
+        assert!(Template::parse("C:/{pfad}")
+            .unwrap()
+            .render(&facts("A"))
+            .is_err());
     }
 
     #[test]

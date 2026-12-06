@@ -1,7 +1,7 @@
 //! Offload manifests (one per target) and the project's device report.
 //!
 //! ```text
-//! <target>/<card root>/abzug-<YYYYMMDD-HHMMSS>.yaml        manifest, per target
+//! <target>/abzug-<YYYYMMDD-HHMMSS>.yaml                    manifest, per target
 //! <project>/unterwegs/abzug/<geraet>.yaml                   runs of this device
 //! ```
 
