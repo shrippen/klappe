@@ -410,13 +410,10 @@ TestCase {
             verify(barAt.x < clusterAt.x || barAt.y < clusterAt.y, "scale bar at the left of the cluster or above it")
             // D-71: the free area ends at the fields column, which stands left of the shot column.
             const plan = part(work, "plan")
-            const free = { left: plan.leftInset, right: work.width - plan.rightInset }
+            const free = { left: plan.leftInset, right: work.width - plan.controlsInset }
             verify(clusterAt.x + cluster.width <= free.right + tolerance && clusterAt.x + cluster.width > (free.left + free.right) / 2, "cluster at the right")
             // Q3-02: the columns reach down to the timeline, the controls stand between them.
-            // A fields column that floats over the plan (D-71: it pushes the edge only while the plan keeps
-            // `planMin`) may cover the controls; that is the narrow case's price.
-            const columns = ["scriptColumn", "shotColumn"].concat(work._fieldsTaken > 0 ? ["fieldsColumn"] : [])
-            for (const name of columns) {
+            for (const name of ["scriptColumn", "shotColumn", "fieldsColumn"]) {
                 const column = box(work, name)
                 verify(!overlaps(boxOfItem(work, bar, "scale bar"), column), name + " lies on the scale bar")
                 verify(!overlaps(boxOfItem(work, cluster, "cluster"), column), name + " lies on the zoom cluster")

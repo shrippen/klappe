@@ -61,12 +61,21 @@ Item {
     /// hint, the notices and the cards of the tools move clear of them.
     property real leftInset: 0
     property real rightInset: 0
+    /// What the controls (scale bar, zoom cluster, grid bar) stand clear of at the right edge, in
+    /// px: `rightInset` plus a column that floats over the plan (D-71); -1: `rightInset`.
+    property real controlsInset: -1
     /// The free area between the grips and open columns: everything the plan places over itself
     /// (hint, notices, cards, lock badges) stands in it and is never wider than it.
     Item {
         id: freeArea
         x: area.leftInset
         width: Math.max(0, area.width - area.leftInset - area.rightInset)
+        height: area.height
+    }
+    Item {
+        id: controlsArea
+        x: area.leftInset
+        width: Math.max(0, area.width - area.leftInset - (area.controlsInset < 0 ? area.rightInset : area.controlsInset))
         height: area.height
     }
     /// What they leave free at the top right (the layers button), in px.
@@ -275,7 +284,7 @@ Item {
     PlanControls {
         id: controls
         objectName: "planControls"
-        anchors.fill: freeArea
+        anchors.fill: controlsArea
         shown: canvas.visible
         texts: area.texts
         controller: area.controller

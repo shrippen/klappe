@@ -330,6 +330,8 @@ Item {
                 leftInset: work.focused ? 0 : scriptGrip.width + (work.scriptFolded ? 0 : work.scriptApplied)
                 rightInset: work.focused ? 0 : shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
                            + work._fieldsTaken
+                controlsInset: work.focused ? 0 : shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
+                               + (work.fieldsShown ? work._fieldsWidthTaken : 0)
                 gridShown: work.gridShown
                 onGridToggled: shown => work.gridShown = shown
                 lengthsShown: work.lengthsShown
