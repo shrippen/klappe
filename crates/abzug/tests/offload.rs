@@ -3,109 +3,11 @@
 
 #![allow(clippy::expect_used)]
 
+mod common;
+
+use common::*;
 use serde_norway::Value;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use std::time::{SystemTime, UNIX_EPOCH};
-use twox_hash::XxHash3_128;
-
-const CARD_FILES: &[(&str, &[u8])] = &[
-    ("A001/clip1.mov", b"first clip, some bytes"),
-    ("A001/clip2.mov", b"second clip, other bytes"),
-    ("notes.txt", b"root file"),
-    ("B002/deep/er/clip3.mov", b"third clip"),
-];
-
-/// A test's private folder, removed at the end.
-struct Sandbox {
-    root: PathBuf,
-}
-
-impl Sandbox {
-    fn new(name: &str) -> Self {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
-        // Cargo's folder for test files: under the target folder, never /tmp, on every system.
-        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-            .join("klappe-abzug-tests")
-            .join(format!("{name}-{}-{nanos}", std::process::id()));
-        let sandbox = Self { root };
-        for (rel, data) in CARD_FILES {
-            let path = sandbox.card().join(rel);
-            fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
-            fs::write(path, data).expect("write card file");
-        }
-        sandbox
-    }
-
-    fn card(&self) -> PathBuf {
-        self.root.join("CARD01")
-    }
-
-    fn target(&self, name: &str) -> PathBuf {
-        self.root.join(name)
-    }
-
-    /// A Klappe project folder: it holds `projekt.toml`.
-    fn project(&self) -> PathBuf {
-        let dir = self.root.join("projekt");
-        fs::create_dir_all(&dir).expect("mkdir project");
-        fs::write(dir.join("projekt.toml"), "format_version = 5\n").expect("projekt.toml");
-        dir
-    }
-
-    fn abzug(&self, targets: &[&PathBuf]) -> Output {
-        self.abzug_with(&[], targets)
-    }
-
-    fn abzug_with(&self, extra: &[&str], targets: &[&PathBuf]) -> Output {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_klappe-abzug"));
-        cmd.env("XDG_CONFIG_HOME", self.root.join("config"));
-        cmd.arg("--quelle").arg(self.card());
-        for target in targets {
-            cmd.arg("--ziel").arg(target);
-        }
-        cmd.args(extra);
-        cmd.output().expect("run klappe-abzug")
-    }
-}
-
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
-}
-
-fn stdout(out: &Output) -> String {
-    String::from_utf8_lossy(&out.stdout).into_owned()
-}
-
-fn hex_of(data: &[u8]) -> String {
-    format!("{:032x}", XxHash3_128::oneshot(data))
-}
-
-/// The manifests below `dir` (any depth), parsed.
-fn manifests(dir: &Path) -> Vec<Value> {
-    let mut found = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        for entry in fs::read_dir(&d).expect("read_dir").flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-                continue;
-            }
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with("abzug-") && name.ends_with(".yaml") {
-                let text = fs::read_to_string(&path).expect("read manifest");
-                found.push(serde_norway::from_str(&text).expect("manifest yaml"));
-            }
-        }
-    }
-    found
-}
 
 #[test]
 fn copies_to_two_targets_with_hashes() {
@@ -280,7 +182,7 @@ fn template_sorts_by_date_and_label() {
     let day = fs::read_dir(&a)
         .expect("read_dir")
         .flatten()
-        .find(|e| e.path().is_dir())
+        .find(|e| e.path().is_dir() && e.file_name() != "ascmhl")
         .expect("a date folder")
         .file_name()
         .to_string_lossy()

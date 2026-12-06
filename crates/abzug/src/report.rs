@@ -81,7 +81,7 @@ pub(crate) struct ProjectReport {
 }
 
 /// Writes `text` next to `path` first, then renames, so a reader never sees half a file.
-fn write_atomic(path: &Path, text: &str) -> Result<(), AbzugError> {
+pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), AbzugError> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(PART_SUFFIX);
     let temp = path.with_file_name(name);

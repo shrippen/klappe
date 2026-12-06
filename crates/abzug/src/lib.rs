@@ -1,13 +1,15 @@
 //! Abzug: offloads a memory card to two or more targets with checksums.
 //!
 //! ```text
-//! scan card -> template -> copy (one read, N writes, hash) -> verify -> manifests
+//! scan card -> template -> copy (one read, N writes, hash) -> verify -> manifests, ASC MHL
 //!                                                                    -> project report
 //! ```
 
+mod c4;
 mod copy;
 mod device;
 mod error;
+mod mhl;
 mod report;
 mod run;
 mod template;
