@@ -3,7 +3,7 @@
 Vier Prüfer: das Fenster in QML (`crates/app/qml` mit Tests, 281 Dateien), das Fenster in Rust mit
 dem Assistenten (`crates/app/src`, `crates/mcp`, 109 Dateien), die Sitzung (`crates/services`, 267
 Dateien) und der Rest (455 Dateien und 10 Skripte). Die Funde sind zusammengeführt und nach Nutzen
-je Aufwand geordnet. Alle sind klein im Aufwand und haben Tests.
+je Aufwand geordnet. Alle sind klein im Aufwand (Fund 1 klein bis mittel) und haben Tests.
 
 ## Urteil
 Das Repo ist wartbar und steht wie beim letzten Audit gut da. Neun der zehn Funde des 24. Audits
@@ -63,7 +63,7 @@ Beleg: `crates/abzug/src/device.rs:15`, `crates/abzug-fenster/src/settings.rs:45
 ### 3. Die Startwerte des Fensters stehen eine Zeile unter der Längengrenze, und jeder neue Wert verlängert sie
 Beim Start setzt eine Funktion jeden der 59 Werte, die Seiten lesen, einzeln. Sie hat 79 Zeilen
 (Grenze 80), seit dem letzten Audit sechs mehr; `ARCHITECTURE.md` verlangt dort eine Zeile je neuem
-Wert. cxx-qt verlangt die Werte einzeln, die Liste ist eine flache Tabelle wie `bridge.rs`.
+Wert. Die Werkzeugkette für Qt verlangt die Werte einzeln; die Liste ist eine flache Tabelle wie `bridge.rs`.
 Was es kostet: Der nächste PR, der dem Fenster einen Wert gibt, scheitert an der Strukturprüfung und
 teilt die Liste dann, wie es gerade passt. Dasselbe droht `view.rs` `show` (65 Zeilen).
 Vorschlag: die Funktion jetzt mit Begründung in die Bestandsliste aufnehmen (oder wie `bridge.rs`
@@ -159,22 +159,22 @@ Beleg: `crates/app/src/bridge/drehbuch/shown.rs:247`, `:257`, `:270`, `crates/ap
 `:36`, `:47`, `crates/app/src/bridge/drehbuch.rs:110`, `crates/mcp/src/script_edit.rs:48`, `:55`, `:90`,
 `crates/app/src/bridge/assistant.rs:71`, `ARCHITECTURE.md:154`.
 
-### Weitere Funde ohne Platz unter den zehn
-Alle klein, mit Tests:
-- Fenster: Seiten prüfen, ob es Brückenfunktionen gibt, nur für Testattrappen; fehlt eine, bleibt ein
-  Bild still leer (`CameraView.qml:21`, `FreeView.qml:28`, `ShotPanel.qml:51` und fünf weitere).
+### Beobachtungen ohne Platz unter den Funden
+Kleinere Stellen derselben Art, alle mit Tests; Kandidaten für ein späteres Audit:
+- Fenster: acht Seiten prüfen vor einem Aufruf, ob das Fenster die Funktion überhaupt hat, nur damit
+  die Test-Nachbauten sie weglassen dürfen; fehlt sie wirklich, bleibt ein Bild still leer (`CameraView.qml:21`, `FreeView.qml:28`, `ShotPanel.qml:51` und fünf weitere).
 - Fenster: die gezeigte Szene suchen vier Seiten selbst (`AppHeader.qml:82`, `Workspace.qml:49`,
   `PlanArea.qml:88`, `SceneSheet.qml:31`); beim Shot macht es `Main.qml:77` einmal.
 - Fenster: `focused` heißt drei Dinge (Fokustaste D-71, Tastatur im Plan, Textfeld im Drehbuch).
 - Fenster: Shot-Spalte und Shot-Felder holen dieselben Listen und dieselbe Sendefunktion je selbst
   (`ShotPanel.qml:131`–`:163`, `ShotFields.qml:40`–`:63`).
-- Brücke: leere Eingaben an sieben Stellen von Hand, obwohl es `typed.rs` gibt
+- Fenster (Rust): leere Eingaben an sieben Stellen von Hand, obwohl es dafür eine eigene Datei gibt
   (`bridge/material.rs:19`, `:33`, `bridge/team.rs:28`, `:43`, `bridge/breakdown.rs:64`, `:196`, `:306`).
-- Brücke: „Material holen, sonst Fehler melden“ fünfmal (`bridge/material.rs:48`, `:67`, `:97`, `:246`,
+- Fenster (Rust): „Material holen, sonst Fehler melden“ fünfmal (`bridge/material.rs:48`, `:67`, `:97`, `:246`,
   `bridge/offload.rs:135`, `:191`).
 - Sitzung: `session/views.rs` liefert Übersicht, Kamerabilder und neun Tooltips zugleich;
   `ARCHITECTURE.md:138` schickt zu `views/hint.rs`.
-- Sitzung: acht Durchreichungen in `lib.rs`, die keine Oberfläche nutzt (`lib.rs:66`, `:71`, `:105`,
+- Sitzung: acht Funktionen werden nach außen angeboten, die keine Oberfläche nutzt (`lib.rs:66`, `:71`, `:105`,
   `:148`–`:151`).
 - Sitzung: `plan_edit/marks.rs` wächst (634 → 691) und hat vier Aufgaben.
 - Drehbuch: CONT'D/WEITER/FORTS. dreimal (`script/src/pages.rs:67`, `pages/block.rs:482`, `assist.rs:47`).
@@ -183,11 +183,11 @@ Alle klein, mit Tests:
 - Ausgabe: `export/src/layout.rs` (732 Zeilen, 51 Änderungen) hat drei Aufgaben; die Legende trennt
   sich an einer Naht (`:526`–`:731`).
 
-### Beobachtungen
 - Den Winkel zwischen zwei Blickrichtungen rechnen drei Stellen selbst (`stellprobe/src/seen.rs:36`,
   `stellprobe/src/movement.rs:114`, `services/src/plan_edit/gaze.rs:85`).
 - Datenblatt: der Kommentar nennt `EXPORT_SCHEMA`, gilt aber `TAKE_SCHEMA` = 3, und die CI prüft die 3
-  von Hand (`datenblatt/src/model.rs:39`, `scripts/check-take-yaml.py:38`).
+  von Hand (`datenblatt/src/model.rs:38`, `datenblatt/src/export/take_yaml.rs:24`,
+  `scripts/check-take-yaml.py:38`).
 - `store/src/lib.rs` (551 Zeilen, 83 Änderungen) hält auch die Sicherung, die sich an einer Naht trennt
   (`:405`–`:480`).
 - Ausgabedialog: getippte Zahlen liest er als einzige Stelle selbst, ungültig wird still 0
