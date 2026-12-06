@@ -36,9 +36,9 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
-#[test]
-fn the_listing_has_sources_recordings_and_figures() {
-    let root = scratch("material");
+/// The example project with Elisabeth cast and one source of invented files, its one
+/// recording a main of shot 12.3, take 2: (project, card, source id, recording id).
+fn prepared(root: &Path) -> (PathBuf, PathBuf, String, String) {
     let project = root.join("beispiel.klappe");
     copy_dir(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe"),
@@ -85,9 +85,14 @@ fn the_listing_has_sources_recordings_and_figures() {
         )
         .unwrap();
 
+    (project, card, source, recording.clone())
+}
+
+/// `klappe-cli material` on `project`, its output read as YAML.
+fn listing(project: &Path) -> serde_norway::Value {
     let output = Command::new(env!("CARGO_BIN_EXE_klappe-cli"))
         .args(["material", "--language", "en", "--project"])
-        .arg(&project)
+        .arg(project)
         .output()
         .unwrap();
     assert!(
@@ -97,7 +102,15 @@ fn the_listing_has_sources_recordings_and_figures() {
     );
     let text = String::from_utf8(output.stdout).unwrap();
     println!("{text}");
-    let yaml: serde_norway::Value = serde_norway::from_str(&text).unwrap();
+    serde_norway::from_str(&text).unwrap()
+}
+
+#[test]
+fn the_listing_has_sources_recordings_and_figures() {
+    let root = scratch("material");
+    let (project, card, source, recording) = prepared(&root);
+
+    let yaml = listing(&project);
 
     assert_eq!(yaml["schema"], 1);
     assert!(yaml["generated"].as_str().unwrap().ends_with('Z'));

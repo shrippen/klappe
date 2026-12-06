@@ -11,6 +11,7 @@ use klappe_material::{Catalog, FileInfo, MaterialError, Part, Recording, RoleLis
 use klappe_model::Project;
 use serde::Serialize;
 
+use super::CatalogueFault;
 use crate::error::ServiceError;
 
 /// The schema of the listing.
@@ -74,6 +75,8 @@ fn numbered(id: &Option<String>, numbers: &HashMap<String, String>) -> Option<Nu
 pub(super) struct Loaded {
     pub(super) catalog: Catalog,
     pub(super) folder: Option<PathBuf>,
+    /// Why the catalogue could not be read; it is then empty and named by its id.
+    pub(super) fault: Option<CatalogueFault>,
 }
 
 /// The listing: what `klappe-cli material` prints.
@@ -92,6 +95,9 @@ struct Source {
     name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     path: Option<PathBuf>,
+    /// `newer` (a newer Klappe wrote it) or `broken`; its recordings are not listed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unreadable: Option<&'static str>,
 }
 
 /// A scene or shot as the project shows it.
@@ -187,6 +193,10 @@ pub(super) fn yaml(
             id: catalog.source.id.clone(),
             name: catalog.source.name.clone(),
             path: loaded.folder.clone(),
+            unreadable: loaded.fault.map(|fault| match fault {
+                CatalogueFault::Newer => "newer",
+                CatalogueFault::Broken => "broken",
+            }),
         });
         for recording in &catalog.recordings {
             listing
@@ -285,5 +295,67 @@ mod tests {
             Some("2026-05-01T10:00:00+02:00")
         );
         assert_eq!(recorded_at(None, Some(7200)), None);
+    }
+
+    /// A source of another machine: no folder, paths as the catalogue has them; a vanished
+    /// file says so, and a chapter its number.
+    #[test]
+    fn another_machine_keeps_relative_paths_missing_and_pieces() {
+        let mut catalog = Catalog::new(klappe_material::Source {
+            id: "src".into(),
+            name: "Karte".into(),
+        });
+        let files = ["g/GX010001.MP4", "g/GX020001.MP4"]
+            .map(|p| FileInfo::new(p, 1))
+            .to_vec();
+        let mut n = 0;
+        catalog = klappe_material::refresh(&catalog, files, &mut || {
+            n += 1;
+            format!("r{n}")
+        });
+        catalog.missing.push("g/GX020001.MP4".into());
+        let names = Names {
+            scenes: HashMap::new(),
+            shots: HashMap::new(),
+            figures: Vec::new(),
+        };
+        let loaded = vec![Loaded {
+            catalog,
+            folder: None,
+            fault: None,
+        }];
+
+        let text = yaml(loaded, &RoleList::standard(), &names, Timestamp::UNIX_EPOCH).unwrap();
+        let value: serde_norway::Value = serde_norway::from_str(&text).unwrap();
+
+        assert!(value["sources"][0].get("path").is_none());
+        let files = &value["recordings"][0]["files"];
+        assert_eq!(files[0]["path"], "g/GX010001.MP4");
+        assert_eq!(files[1]["part"], "piece");
+        assert_eq!(files[1]["piece"], 2);
+        assert_eq!(files[1]["missing"], true);
+        assert!(files[0].get("missing").is_none());
+    }
+
+    /// An unreadable catalogue is a source with its fault and no recordings.
+    #[test]
+    fn an_unreadable_catalogue_is_listed_with_its_fault() {
+        let names = Names {
+            scenes: HashMap::new(),
+            shots: HashMap::new(),
+            figures: Vec::new(),
+        };
+        let loaded = vec![Loaded {
+            catalog: super::super::empty_catalog("kaputt"),
+            folder: None,
+            fault: Some(CatalogueFault::Broken),
+        }];
+
+        let text = yaml(loaded, &RoleList::standard(), &names, Timestamp::UNIX_EPOCH).unwrap();
+        let value: serde_norway::Value = serde_norway::from_str(&text).unwrap();
+
+        assert_eq!(value["sources"][0]["id"], "kaputt");
+        assert_eq!(value["sources"][0]["unreadable"], "broken");
+        assert_eq!(value["recordings"].as_sequence().unwrap().len(), 0);
     }
 }

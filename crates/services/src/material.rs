@@ -19,7 +19,7 @@ mod view;
 
 use std::path::{Path, PathBuf};
 
-use klappe_material::{Catalog, Source};
+use klappe_material::{Catalog, MaterialError, Source};
 use klappe_model::{random_id, Project};
 use klappe_store::SourcePaths;
 
@@ -27,7 +27,7 @@ pub use klappe_material::{Assignment, MediaKind, Part, Proposal, Reason, RoleLis
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
 pub use klappe_store::Tool as ProbeTool;
 pub use problem::MaterialProblem;
-pub use rows::{FileRow, RecordingRow, SourceRow, SuggestionRow};
+pub use rows::{CatalogueFault, FileRow, RecordingRow, SourceRow, SuggestionRow};
 pub use text::{missing_tool_text, part_text, reason_text, role_name, task_name};
 pub use view::MaterialView;
 
@@ -93,9 +93,13 @@ impl Materials {
     pub fn sources(&self) -> Result<Vec<SourceRow>, ServiceError> {
         let paths = self.paths()?;
         let mut rows = Vec::new();
-        for (_, bytes) in klappe_store::read_catalogs(&self.dir)? {
-            let catalog = parse(&bytes)?;
-            rows.push(SourceRow::of(&catalog, paths.get(&catalog.source.id)));
+        // One catalogue that cannot be read hides only its own source.
+        for (id, bytes) in klappe_store::read_catalogs(&self.dir)? {
+            let path = paths.get(&id);
+            match Catalog::from_yaml(&String::from_utf8_lossy(&bytes)) {
+                Ok(catalog) => rows.push(SourceRow::of(&catalog, paths.get(&catalog.source.id))),
+                Err(err) => rows.push(SourceRow::unreadable(&id, path, fault_of(&err))),
+            }
         }
         rows.sort_by(|a, b| a.name.cmp(&b.name));
 
@@ -127,10 +131,18 @@ impl Materials {
     pub fn listing_yaml(&self) -> Result<String, ServiceError> {
         let paths = self.paths()?;
         let mut sources = Vec::new();
-        for (_, bytes) in klappe_store::read_catalogs(&self.dir)? {
-            let catalog = parse(&bytes)?;
-            let folder = paths.get(&catalog.source.id).cloned();
-            sources.push(Loaded { catalog, folder });
+        // One catalogue that cannot be read is listed empty with its fault; the others stay.
+        for (id, bytes) in klappe_store::read_catalogs(&self.dir)? {
+            let folder = paths.get(&id).cloned();
+            let (catalog, fault) = match Catalog::from_yaml(&String::from_utf8_lossy(&bytes)) {
+                Ok(catalog) => (catalog, None),
+                Err(err) => (empty_catalog(&id), Some(fault_of(&err))),
+            };
+            sources.push(Loaded {
+                catalog,
+                folder,
+                fault,
+            });
         }
         sources.sort_by(|a, b| a.catalog.source.name.cmp(&b.catalog.source.name));
 
@@ -277,6 +289,22 @@ impl Materials {
 /// The roles in use: the built-in list (a project's own list follows with D-68 M2).
 fn roles() -> RoleList {
     RoleList::standard()
+}
+
+/// Why a catalogue could not be read: a newer Klappe wrote it, or it is broken.
+fn fault_of(err: &MaterialError) -> CatalogueFault {
+    match err {
+        MaterialError::NewerSchema { .. } => CatalogueFault::Newer,
+        _ => CatalogueFault::Broken,
+    }
+}
+
+/// The empty catalogue that stands for one that could not be read, named by its id.
+fn empty_catalog(id: &str) -> Catalog {
+    Catalog::new(Source {
+        id: id.to_string(),
+        name: id.to_string(),
+    })
 }
 
 fn parse(bytes: &[u8]) -> Result<Catalog, ServiceError> {

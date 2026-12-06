@@ -19,6 +19,16 @@ pub struct SourceRow {
     /// Files the last scan did not find.
     pub missing: usize,
     pub suggestions: usize,
+    /// Why the catalogue could not be read; the source is then listed by its file name only.
+    pub unreadable: Option<CatalogueFault>,
+}
+
+/// Why a source's catalogue could not be read: a newer Klappe wrote it (an update helps), or
+/// the file is broken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CatalogueFault {
+    Newer,
+    Broken,
 }
 
 /// One file of a recording.
@@ -59,6 +69,20 @@ impl SourceRow {
             recordings: catalog.recordings.len(),
             missing: catalog.missing.len(),
             suggestions: suggest(catalog, &RoleList::standard(), &ClockOffsets::new()).len(),
+            unreadable: None,
+        }
+    }
+
+    /// A source whose catalogue `id.yaml` could not be read.
+    pub(super) fn unreadable(id: &str, path: Option<&PathBuf>, fault: CatalogueFault) -> Self {
+        SourceRow {
+            id: id.to_string(),
+            name: id.to_string(),
+            path: path.cloned(),
+            recordings: 0,
+            missing: 0,
+            suggestions: 0,
+            unreadable: Some(fault),
         }
     }
 }

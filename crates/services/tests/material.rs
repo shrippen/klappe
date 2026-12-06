@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use klappe_services::{
-    missing_tool_text, reason_text, role_name, task_name, Assignment, Language, MaterialProblem,
-    MaterialView, Materials, ProbeTool, Proposal, RecordingRow, ServiceError, Session,
+    missing_tool_text, reason_text, role_name, task_name, Assignment, CatalogueFault, Language,
+    MaterialProblem, MaterialView, Materials, ProbeTool, Proposal, RecordingRow, ServiceError,
+    Session,
 };
 
 fn example() -> PathBuf {
@@ -476,4 +477,30 @@ fn an_unknown_source_shows_the_first() {
     let view = materials.view(Language::English, "nonesuch").unwrap();
 
     assert_eq!(view.current, id);
+}
+
+/// A catalogue that cannot be read (broken, or from a newer Klappe through Git) is listed as
+/// such; the other sources stay usable.
+#[test]
+fn an_unreadable_catalogue_does_not_hide_the_others() {
+    let f = Fixture::new("unreadable");
+    let materials = f.materials(1);
+    let id = materials.add_source("Karte A", &f.card()).unwrap();
+    fs::write(
+        f.session.dir().join("material/zukunft.yaml"),
+        "schema: 99\nsource: {id: zukunft, name: Neu}\n",
+    )
+    .unwrap();
+
+    let rows = materials.sources().unwrap();
+    assert_eq!(rows.len(), 2);
+    let good = rows.iter().find(|r| r.id == id).unwrap();
+    assert_eq!(good.unreadable, None);
+    let bad = rows.iter().find(|r| r.id == "zukunft").unwrap();
+    assert_eq!(bad.unreadable, Some(CatalogueFault::Newer));
+
+    fs::write(f.session.dir().join("material/kaputt.yaml"), "schema: [").unwrap();
+    let rows = materials.sources().unwrap();
+    let broken = rows.iter().find(|r| r.id == "kaputt").unwrap();
+    assert_eq!(broken.unreadable, Some(CatalogueFault::Broken));
 }
