@@ -14,6 +14,7 @@ mod drawing;
 mod fileurl;
 mod folders;
 mod image;
+mod keystore;
 mod light;
 mod mark;
 mod notice;
@@ -24,6 +25,7 @@ mod recent;
 mod selection;
 #[cfg(test)]
 mod shortcuts;
+mod sync;
 mod tools;
 mod typed;
 mod way;
