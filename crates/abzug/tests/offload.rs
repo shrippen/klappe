@@ -366,3 +366,119 @@ fn a_target_through_a_missing_folder_and_a_link_is_refused() {
     assert!(!out.status.success(), "{}", stdout(&out));
     assert!(!sb.card().join("kopie").exists());
 }
+
+/// On exFAT, NTFS or APFS `Dreh` and `dreh` are one folder: two targets that differ only in
+/// case would write into each other.
+#[test]
+fn targets_that_differ_only_in_case_are_refused() {
+    let sb = Sandbox::new("case-targets");
+    let a = sb.target("t/Dreh");
+    let b = sb.target("t/dreh");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!a.exists() && !b.exists());
+}
+
+/// Two card files whose paths differ only in case land on one file on such a target.
+#[test]
+fn card_files_that_differ_only_in_case_are_refused() {
+    let sb = Sandbox::new("case-files");
+    fs::write(sb.card().join("A001/CLIP1.MOV"), b"upper case twin").expect("write twin");
+    // A card folder that ignores case itself (NTFS, APFS) kept one file: the twin overwrote it.
+    let first = fs::read(sb.card().join("A001/clip1.mov")).expect("read clip1");
+    if first != CARD_FILES[0].1 {
+        return;
+    }
+    let a = sb.target("A");
+    let b = sb.target("B");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!a.exists() && !b.exists());
+}
+
+/// The card's folder typed in other case is the card itself on exFAT: refused.
+#[test]
+fn a_target_on_the_card_in_other_case_is_refused() {
+    let sb = Sandbox::new("case-card");
+    let a = sb.target("A");
+    let sneaky = sb.root.join("card01").join("kopie");
+    let out = sb.abzug(&[&a, &sneaky]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sneaky.exists());
+}
+
+/// Greek capital sigma folds to `σ` letter by letter, as exFAT and NTFS compare.
+#[test]
+fn targets_with_a_final_sigma_are_compared_letter_by_letter() {
+    let sb = Sandbox::new("case-sigma");
+    let a = sb.target("t/ΟΔΟΣ");
+    let b = sb.target("t/οδοσ");
+    let out = sb.abzug(&[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+}
+
+/// A link inside a target, named as a folder the template makes, can lead onto the card:
+/// `v1/CARD01 -> <card>/A001` with `{karte}/{pfad}` would write `A001/A001/…` on the card.
+#[cfg(unix)]
+#[test]
+fn a_link_inside_a_target_onto_the_card_is_refused() {
+    let sb = Sandbox::new("inner-link");
+    let a = sb.target("v1");
+    let b = sb.target("v2");
+    fs::create_dir_all(&a).expect("mkdir");
+    std::os::unix::fs::symlink(sb.card().join("A001"), a.join("CARD01")).expect("symlink");
+    let out = sb.abzug_with(&["--vorlage", "{karte}/{pfad}"], &[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.card().join("A001/A001").exists());
+    assert!(!b.exists());
+}
+
+/// A link with the name of the part file: creating the part must not follow it and empty
+/// the card file.
+#[cfg(unix)]
+#[test]
+fn a_part_file_link_onto_the_card_is_not_followed() {
+    let sb = Sandbox::new("part-link");
+    let a = sb.target("v1");
+    let b = sb.target("v2");
+    fs::create_dir_all(a.join("CARD01/A001")).expect("mkdir");
+    let card_file = sb.card().join("A001/clip1.mov");
+    std::os::unix::fs::symlink(&card_file, a.join("CARD01/A001/clip1.mov.abzug-teil"))
+        .expect("symlink");
+    let _ = sb.abzug_with(&["--vorlage", "{karte}/{pfad}"], &[&a, &b]);
+    assert_eq!(fs::read(&card_file).expect("card file"), CARD_FILES[0].1);
+}
+
+/// The project's `unterwegs` as a link onto the card: no report is written there.
+#[cfg(unix)]
+#[test]
+fn a_project_report_through_a_link_onto_the_card_is_refused() {
+    let sb = Sandbox::new("report-link");
+    let project = sb.project();
+    std::os::unix::fs::symlink(sb.card(), project.join("unterwegs")).expect("symlink");
+    let a = sb.target("A");
+    let b = sb.target("B");
+    let out = sb.abzug_with(&["--projekt", project.to_str().expect("utf8")], &[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.card().join("abzug").exists());
+}
+
+/// A link with the name of the report's temporary file: writing it must not follow the link.
+#[cfg(unix)]
+#[test]
+fn a_report_temp_link_onto_the_card_is_not_followed() {
+    let sb = Sandbox::new("report-temp-link");
+    let project = sb.project();
+    let reports = project.join("unterwegs/abzug");
+    fs::create_dir_all(&reports).expect("mkdir");
+    let card_file = sb.card().join("notes.txt");
+    let config = sb.root.join("config/klappe");
+    fs::create_dir_all(&config).expect("mkdir config");
+    fs::write(config.join("geraet"), "abcd1234\n").expect("device");
+    std::os::unix::fs::symlink(&card_file, reports.join("abcd1234.yaml.abzug-teil"))
+        .expect("symlink");
+    let a = sb.target("A");
+    let b = sb.target("B");
+    let _ = sb.abzug_with(&["--projekt", project.to_str().expect("utf8")], &[&a, &b]);
+    assert_eq!(fs::read(&card_file).expect("card file"), b"root file");
+}
