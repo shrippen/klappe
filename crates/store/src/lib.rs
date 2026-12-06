@@ -10,9 +10,8 @@
 //!                            builtin_templates, vorlagen.toml (the project's own templates)
 //! load_template_file, save_template_file ◄──► vorlagen.toml, or any template file to pass on
 //! read_tree, encode_tree, load_tree, write_changes   a folder as bytes, what a save writes, reading such bytes as a project, writing only what changed (disk.rs)
-//! sync_files, read_sync_file, write_sync_file, remove_sync_file, state_file, read_state, write_state, konto_file, read_konto   the WebDAV sync's files (abgleich.rs): the project's files with hashes, a file by its plain relative path, the state and the account outside the project
 //! read_catalogs, write_catalog, read_source_paths, scan_folder, probe_folder   the material sources (material.rs): the catalogues of `material/` as bytes, this machine's folders for them, the scan and the metadata of a source folder; read_offload_runs, read_taken_runs, write_taken_runs, offload_stamp: the report of klappe-abzug and the runs taken from it
-//! sync_files, read_sync_file, write_sync_file, remove_sync_file, state_file, read_state, write_state, konto_file, read_konto   the WebDAV sync's files (abgleich.rs): the project's files with hashes, one file by its plain relative path, the sync state and the account outside the project
+//! sync_files, read_sync_file, write_sync_file, remove_sync_file, state_file, read_state, write_state, remove_state, konto_file, read_konto, write_konto, SyncFile   the WebDAV sync's files (abgleich.rs): the project's files with hashes, one file by its plain relative path, the sync state and the account outside the project
 //! write_atomic, write_tree, project_mtime, ..  whole-folder file operations (tree.rs)
 //! read_files, folder_size, free_sibling, free_numbered, set_aside, move_folder, move_to_trash   a folder as bytes, its size, a free name beside it, renamed to one, moved (copied and trashed across disks), the system trash (folder.rs)
 //! ```
