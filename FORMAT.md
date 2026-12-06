@@ -820,11 +820,18 @@ keinem Projekt und keinem Git.
 Angaben fehlen statt `null` zu sein. `generated` ist die Zeit des Aufrufs in UTC, `schema` die
 Version dieser Ausgabe. `path` einer Quelle und die absoluten Dateipfade gibt es nur, wenn die
 Quelle auf diesem Rechner liegt (`quellen.yaml`), sonst steht der Pfad unter der Quelle und
-`path` fehlt. `scene` und `shot` tragen die Id und die Nummer, wie Klappe sie zeigt; `tasks` sind
+`path` fehlt. Je Aufnahme: `id`, `source`, `role`, `witness_of` (Id der Hauptaufnahme), `day`, `splat`,
+`location` (Ids der Zuordnung), `take`, `tasks`, `files`. `scene` und `shot` tragen die Id und die
+Nummer, wie Klappe sie zeigt (`number` fehlt, wenn das Projekt die Szene oder den Shot nicht mehr
+hat); `tasks` sind
 die Aufgaben der Rolle aus der Rollenliste; `recorded_at` ist `created` mit `created_offset_s`;
 `part` ist `original`, `proxy`, `sidecar`, `frame` (Bild einer Serie) oder `piece` (Teil einer
 geteilten Aufnahme, z. B. GoPro-Kapitel), dann ordnet `piece: <n>` die Teile;
-`missing: true` steht nur bei einer Datei, die der Scan nicht mehr fand. `figures` sind die
+`missing: true` steht nur bei einer Datei, die der Scan nicht mehr fand. Je Datei weiter
+`recorded_at`, `duration_s`, `frame_rate`, `frames`, `start_timecode`, `camera` und
+`colour_profile`, soweit bekannt. Eine Quelle, deren Katalog nicht lesbar ist, steht mit
+`unreadable: newer` (von einem neueren Klappe geschrieben) oder `unreadable: broken` und ohne
+Aufnahmen in der Liste; die übrigen Quellen kommen trotzdem. `figures` sind die
 Figuren des Projekts mit dem Namen der Person, die sie spielt (festgelegte Besetzung).
 
 ```yaml
@@ -847,6 +854,7 @@ recordings:
     part: original
     recorded_at: 2026-12-03T10:15:30+01:00
     duration_s: 12.5
+    frame_rate: 25.0
     camera: {make: Acme, model: Z9, serial: '1234567'}
     colour_profile: N-Log
   - path: /media/karten/A/DT1/Main/C0001.MP4
