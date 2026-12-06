@@ -97,6 +97,22 @@ pub enum RemoteError {
     Network(#[from] ureq::Error),
 }
 
+impl RemoteError {
+    /// Whether the server could not be reached at all (no network, name unknown, refused,
+    /// timed out): a later run may simply work. A refused certificate or login is not.
+    pub fn is_offline(&self) -> bool {
+        matches!(
+            self,
+            RemoteError::Network(
+                ureq::Error::Io(_)
+                    | ureq::Error::Timeout(_)
+                    | ureq::Error::HostNotFound
+                    | ureq::Error::ConnectionFailed
+            )
+        )
+    }
+}
+
 /// Which server certificates a client accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Trust {

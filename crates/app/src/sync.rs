@@ -17,7 +17,6 @@ pub const STATE_ERROR: &str = "error";
 
 /// What the debug text of the network error of the server's client begins with. The window
 /// cannot name that error type (it calls `services/` only), and `services/` offers no test.
-const NETWORK_ERROR: &str = "Network(";
 
 /// What a request to start a run meets.
 #[derive(Debug, PartialEq, Eq)]
@@ -73,19 +72,10 @@ pub fn run_result(language: Language, result: Result<Lauf, ServiceError>) -> Run
     match result {
         Ok(lauf) => RunResult::Done(lauf),
         Err(e) => RunResult::Failed {
-            offline: is_offline(&e),
+            offline: e.is_offline(),
             text: error_text(language, &e),
         },
     }
-}
-
-/// No network, or the server did not answer in time: nothing to tell loudly.
-pub fn is_offline(error: &ServiceError) -> bool {
-    let ServiceError::Sync(SyncProblem::Server(inner)) = error else {
-        return false;
-    };
-
-    format!("{inner:?}").starts_with(NETWORK_ERROR)
 }
 
 /// The state the button shows after a run: held plans first, then conflicts.
@@ -267,7 +257,7 @@ mod tests {
         let refused = abgleich.check().unwrap_err();
         let unlinked = abgleich.run().unwrap_err();
 
-        assert!(is_offline(&refused));
-        assert!(!is_offline(&unlinked));
+        assert!(refused.is_offline());
+        assert!(!unlinked.is_offline());
     }
 }
