@@ -90,6 +90,11 @@ impl Mark {
         self.secs
     }
 
+    /// The device that made the change.
+    pub fn device(&self) -> DeviceId {
+        self.device
+    }
+
     /// The mark of the next edit on `device`: later than `high`, the highest mark the
     /// sheet holds, and than the clock `now_secs` if that is ahead.
     pub fn after(high: Mark, now_secs: i64, device: DeviceId) -> Self {

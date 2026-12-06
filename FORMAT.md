@@ -24,6 +24,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── drehbuch/fassungen.toml  gesperrte Fassungen des Drehbuchs, je ein [[fassung]] (optional, DB-40)
 ├── drehbuch/fassungen/<id>.fountain  der Buchtext der Fassung <id>, wie er beim Sperren stand
 ├── unterwegs/<modul>/<gerät>.yaml  Daten vom Set aus Klappe Companion, eine Datei je Gerät (geplant, siehe unten)
+├── unterwegs/geraete/<gerät>.yaml  Name des Geräts, eine Datei je Gerät, für alle Module (geplant, siehe unten)
 ├── .sicherung/          Sicherung ungespeicherter Änderungen (optional, siehe unten)
 └── .abgleich/           kurzlebige Kopie beim Übernehmen einer Änderung von außen (siehe unten)
 ```
@@ -736,6 +737,11 @@ kein Programm.
   ersetzt).
 - Eine Datei mit neuerem `schema`, als das Programm kennt, wird nicht gelesen und nicht
   überschrieben; das Programm meldet es.
+- `unterwegs/geraete/<gerät>.yaml` schreibt jede Installation der Companion (die Hülle, für alle
+  Module), Klappe darf seine eigene ebenso schreiben: `schema` (1) und `name`, der Name, den die
+  Person dem Gerät gegeben hat (darf leer sein). `<gerät>` ist die Id wie bei den Modulen. Jedes
+  Gerät schreibt nur seine Datei, immer ganz; jedes liest alle Dateien, um die anderen Geräte zu
+  benennen (zum Beispiel „VFX-Assistenz“ bei einer Änderung). Keine Daten eines Moduls.
 - Shots, Szenen und die VFX-Checkliste bleiben Klappes Dateien; die Companion liest sie nur. Was
   vom Set kommt (z. B. „erledigt“ an einem Punkt der Checkliste), übernimmt Klappe als eigene
   Änderung (E-20).

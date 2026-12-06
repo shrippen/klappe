@@ -9,6 +9,14 @@ use super::replicas::*;
 use super::*;
 
 #[test]
+fn mark_names_its_device() {
+    let device = DeviceId::new(0xa1b2_c3d4);
+
+    assert_eq!(Mark::new(100, 5, device).device(), device);
+    assert_eq!(Mark::ZERO.device(), DeviceId::ZERO);
+}
+
+#[test]
 fn marks_only_go_up_and_read_back() {
     let device = DeviceId::new(0xa1b2_c3d4);
     let high = Mark::new(100, 5, DeviceId::new(7));
