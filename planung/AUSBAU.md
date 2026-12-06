@@ -88,7 +88,7 @@ Abhängigkeiten. Jeder Punkt ist ein eigener PR (große Punkte mehrere); `STAND.
 | K-33 | Tab und Enter einstellbar | Umsteiger von Final Draft, Celtx oder STARC stellen die gewohnten Sprünge ein. | M | – | ST-20 |
 | K-35 | Nachschlagen im Netz | Das gewählte Wort in Duden, OpenThesaurus oder einer eigenen Adresse öffnen. | S | – | FI-23 |
 | K-36 | Bilder an einer Stelle des Buchs | Ein Storyboard-Bild oder eine Grafik neben eine Zeile setzen und auf Wunsch mitdrucken. | M | – | FI-19 |
-| K-37 | Zweispaltiges Skript (Bild | Ton) | Für Interviews, Statements, Werbung und Doku ein Skript in zwei Spalten statt Drehbuchform. | L | – | FI-24 |
+| K-37 | Zweispaltiges Skript (Bild \| Ton) | Für Interviews, Statements, Werbung und Doku ein Skript in zwei Spalten statt Drehbuchform. | L | – | FI-24 |
 | K-41 | Zeilenlänge feinabgleichen | Ein einzelnes Wort fällt nicht allein in eine neue Zeile; das spart Zeilen und Seiten. | M | – | FI-20 |
 | K-42 | Serie mit mehreren Folgen und Nummern je Folge | Ein Projekt mit mehreren Folgen: jede Folge beginnt bei Szene 1, Akte beginnen auf neuem Blatt, Statistik und Prüfung je Folge und gesamt. | L | K-39, K-43 | ST-53, FI-29 |
 | K-48 | Gehe zu Minute | „Gehe zu“ nimmt auch eine Zeit („42 min“) und springt zur Szene, die dort läuft. | S | D-43 | ST-27 |
@@ -113,11 +113,11 @@ Abhängigkeiten. Jeder Punkt ist ein eigener PR (große Punkte mehrere); `STAND.
 ## Nicht gebaut
 
 - K-34 Vorschläge zeigen die Rolle der Figur (Eigentümer: nein)
-- K-73 Breakdown-Markierungen im Drehbuch-Modul zeigen (D-23 bleibt (Entscheidung zu K-73))
+- K-73 Breakdown-Markierungen im Drehbuch-Modul zeigen (Entscheidung: D-23 bleibt)
 - Open-Scheduling-Export für fremde Planungsprogramme: Klappe baut einen eigenen Drehplan; Austausch erst bei echtem Bedarf.
-- Lesefassung als E-Book (EPUB): Ein PDF mit Lesezeichen (K-K-14) leistet fast dasselbe.
+- Lesefassung als E-Book (EPUB): Ein PDF mit Lesezeichen (K-14) leistet fast dasselbe.
 - PDF mit Passwort: Ohne fremde Bibliothek aufwendig, Schutz wirkt schwach; Wasserzeichen je Empfänger ist der bessere Weg.
-- Projektdatei als Datenbank, Rückgängig als gespeicherte Patch-Kette: Widerspricht Text und Git; frühere Stände über K-K-55.
+- Projektdatei als Datenbank, Rückgängig als gespeicherte Patch-Kette: Widerspricht Text und Git; frühere Stände über K-55.
 - Echtzeit-Zusammenarbeit, Konto, Cloud (Fade In Access): Klappe ist offline, Zusammenarbeit über Git (DN-03).
 - KI-Funktionen im Programm (umformulieren, übersetzen, Synopse erzeugen): Ein Assistent kann das über die MCP-Schnittstelle (D-65); keine Cloud-Bindung.
 - Roman, Bühnenstück, Hörspiel, Comic, freie Texte, Präsentation als Vorlagen: Außerhalb des Zwecks: Klappe ist Vorproduktion für Film (Lastenheft, Abgrenzung).
@@ -127,10 +127,10 @@ Abhängigkeiten. Jeder Punkt ist ein eigener PR (große Punkte mehrere); `STAND.
 - Schrift, Größe, Farbe und Ausrichtung je Absatz, Lineal, frei formbare Elementstile: Bricht Fountain und das Industrieformat; Klappe hat feste Elemente und eine Schriftwahl (D-40).
 - Frei gestaltete Titelseite mit eigener Vorlage: Fountain-Titelseite mit festen Feldern genügt (D-30).
 - Regionale Vorlagen (RU, AR, HE, Tamil, Telugu), Schreibrichtung rechts nach links: Kein Bedarf in Sicht; A4, Letter und D-40 reichen.
-- Papierkorb für Dokumente: Gestrichene Szenen bleiben als „nicht im Buch“ mit Plänen, der Rest steht in Git und in K-K-55.
+- Papierkorb für Dokumente: Gestrichene Szenen bleiben als „nicht im Buch“ mit Plänen, der Rest steht in Git und in K-55.
 - Schreibmaschinengeräusch: Kein Nutzen.
-- Rückgängig über das Schließen hinaus: Teuer in Klappes Schichtung; frühere Stände (K-K-55) decken den Bedarf.
-- Revisionsmodus beim Tippen: Klappe vergleicht mit der gesperrten Fassung (F-03); K-K-50 deckt den Rest.
+- Rückgängig über das Schließen hinaus: Teuer in Klappes Schichtung; frühere Stände (K-55) decken den Bedarf.
+- Revisionsmodus beim Tippen: Klappe vergleicht mit der gesperrten Fassung (F-03); K-50 deckt den Rest.
 - Seiten einzeln sperren und entsperren: Führt laut Nutzern zu unerwarteten Nummern; Klappe sperrt je Fassung (DB-40).
 - Ordner im Navigator durch Hineinziehen: Abschnitte `#` leisten dasselbe und bleiben im Text.
 - Kopierschutz im PDF: Wirkt nicht zuverlässig und stört Bildschirmleser; Wasserzeichen ist der bessere Weg.
