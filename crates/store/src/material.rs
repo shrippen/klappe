@@ -97,12 +97,18 @@ pub fn write_catalog(dir: &Path, id: &str, bytes: &[u8]) -> Result<(), StoreErro
 
 /// `quellen.yaml` in `klappe/` of this machine's config folder.
 pub fn sources_file() -> Result<PathBuf, StoreError> {
+    Ok(config_dir()?.join(SOURCES_FILE))
+}
+
+/// `klappe/` in this machine's config folder, where the program keeps what belongs to this
+/// machine and not to a project.
+pub fn config_dir() -> Result<PathBuf, StoreError> {
     // The system's config folder unless XDG_CONFIG_HOME names one: `%APPDATA%` on Windows,
     // `~/Library/Application Support` on macOS, `~/.config` elsewhere.
     let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
     let missing = |name: &str| {
         let source = io::Error::new(io::ErrorKind::NotFound, format!("{name} is not set"));
-        io_err(Path::new(SOURCES_FILE), source)
+        io_err(Path::new(APP_DIR), source)
     };
     let config = if let Some(config) = var(ENV_CONFIG) {
         PathBuf::from(config)
@@ -117,7 +123,7 @@ pub fn sources_file() -> Result<PathBuf, StoreError> {
         }
     };
 
-    Ok(config.join(APP_DIR).join(SOURCES_FILE))
+    Ok(config.join(APP_DIR))
 }
 
 /// The folders of the sources on this machine; a missing file is an empty map.
