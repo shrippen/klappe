@@ -33,6 +33,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 | `datenblatt/` | The data sheet from the set, kept by Klappe Companion (`unterwegs/` in `FORMAT.md`, E-19): shooting days, takes by slate, splats, the project's field template, lenses and filters, their rules, the merge of all devices' files by a mark per value, and the export formats as bytes. No files, no window, no clock; depends only on `zip/` in the workspace. Klappe Companion uses it as a Git dependency. |
 | `material/` | The files of a shoot (D-68): sources, files as scanned, recordings (one take in several files: original, proxy, sidecar, chapters, an image series), roles and tasks, where a recording belongs, and the suggestions for role, slate and witness with their reasons; the catalogue of a source as YAML text. No files, no window, no clock, no processes; depends on nothing in the workspace. |
 | `abzug/` | Its own program `klappe-abzug`: copies a memory card to two or more folders in one read, with an XXH3-128 checksum per file, checks every copy, sorts by a folder template only, writes a manifest and an ASC MHL history (`ascmhl/`, `mhl.rs`, with its own C4 id in `c4.rs`) into each target and, given a project, its run into `unterwegs/abzug/<gerät>.yaml`. Works without a project; depends on nothing in the workspace. |
+| `abzug-fenster/` | The window of `abzug/` (D-70): its own program `klappe-abzug-fenster`, Qt Quick with Kante through cxx-qt, for offloading a memory card and nothing else. One page: card (volumes found, any folder), targets with free space, folder template with an example path, project (optional), "Abziehen", then progress and the end. Layers inside: QML (`qml/`) → `bridge.rs` → `session.rs` (what the page shows) with `settings.rs` (targets, template and project per machine, `klappe/abzug-fenster.yaml` in the config folder), `cards.rs` (volumes), `disk.rs` (free space, card size), `plan.rs` (what can start) and `offload.rs` (the run, on a thread of its own, steps queued to the Qt thread) → `abzug/`. Own catalogue (`i18n/`, German and English, compiled in). Runs on a machine without Klappe; depends on `abzug/` only. Takes Kante from the app's `qml/Kante` (one copy in the repository). |
 | `demo/` (crate) | Tool, never shipped: writes the example projects into the root folder `demo/`. |
 | `demo/` (root) | The demo world and the generated example projects; only those two projects ship, embedded by `services/`. |
 
@@ -63,6 +64,8 @@ Each block is one crate under `crates/`, unless the path says otherwise.
                                         Klappe Companion also reads projects through store/
                                         raster/     used by stellprobe/
  abzug/  a program of its own beside the surfaces; uses no block
+   ▲
+ abzug-fenster/  its window, a program of its own; uses abzug/ only
 ```
 
 - A block depends only on the layer directly below it; the dependencies are the ones in
@@ -100,10 +103,12 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 - `app/src/bridge.rs` holds only the declarations of the one QML object (properties, calls,
   signals); cxx-qt needs them in one module, so the file grows with the window and has no
   length limit (`structure.baseline` excludes it). Logic goes into `bridge/<area>.rs`.
-- `abzug/` is a program of its own, like Klappe Companion: no block depends on it and it
-  depends on none. In a project it writes only its device's file in `unterwegs/abzug/`.
-  Its command line speaks English in code, as it reaches no catalogue; a window for it takes
-  its texts from `services/i18n` like every surface.
+- `abzug/` is a program of its own, like Klappe Companion: it depends on no block. Only
+  `abzug-fenster/` depends on it, its window, which calls nothing else of the workspace
+  (and so runs without Klappe); nothing depends on `abzug-fenster/`. In a project `abzug/`
+  writes only its device's file in `unterwegs/abzug/`. Its command line speaks English in
+  code, as it reaches no catalogue; its window has a catalogue of its own (`abzug-fenster/i18n`),
+  not `services/i18n`.
 - Only `store/` touches a project's files (except `abzug/`, above). `export/` returns bytes; `services/` has
   `store/` write them. One exception: the MP4 is written by ffmpeg, an external program;
   `export/` (`video.rs`) only drives it.
@@ -118,7 +123,8 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 - Colours are roles in `model/` and `stellprobe/`, never values; `app/` maps them to
   Kante, `export/` to the Kante palette.
 - Texts shown to the user come from the catalogue in `services/i18n`, German and English,
-  never from code or QML.
+  never from code or QML. The Abzug window is the one exception: its texts come from its own
+  catalogue (`abzug-fenster/i18n`), so it needs no other block.
 
 ## Where new things go
 
@@ -158,7 +164,8 @@ A change that needs more places than listed is a finding for the audit.
 | Change to the team (a person, a contact, who plays a character, a cast number, the person answering for an element; Besetzung/Team) | `model/` `team.rs` (data; a new department is a variant of `Department` with its category in `of_category`) and `FORMAT.md`; `store/` `team.rs` (`personen.toml`, `kontakte.toml`: the checks on load; contacts stay in their own file); `services/` the edit (`TeamEdit`, `project_edit/team.rs`; `BreakdownEdit::EditElement` for the responsible person), the cast number rule (`cast_number.rs`, no session: stored numbers stay, the others by scenes in the book) and what needs the book (`session/team.rs`: the numbers, the check of a taken number, storing them when locked, the lists in `Overview`, `persons_for`); the contact list in `session/report.rs`; texts `step.*`, `department.*`, `report.*`. |
 | Change to the VFX checklist (a shot's effect, needed and done points, the project's list of points; D-55) | `model/` `vfx.rs` (`Vfx` of a `Shot`, `VfxPoint`; `Project.vfx` is `None` while the standard list is used) and `FORMAT.md`; `store/` `vfx.rs` (the built-in list `vfx/standard.toml`, the check of a project's own, in `projekt.toml`); `services/` `vfx.rs` (`points`: the list in use; `vfx_name`: the name in the language), the list's edits in `project_edit/vfx.rs` and the shot's in `session/vfx.rs` (`set_vfx_need`, `set_vfx_done`; the effect is `ShotField::VfxEffect`), each one undo step; an id the list lacks has no effect (`ShotRow` filters it); `app/` the calls in `bridge/vfx.rs` (declaration in `bridge.rs`; the effect goes through `editShot` with `vfx_effect`), the list in `projectJson.vfx` (`overview.rs` `vfx_rows`: id and name in the language; parsed by `ProjectData.js`), the section of the shot card in `ShotVfx.qml` (in `ShotCard.qml`, the card of the selected shot in `ShotPanel.qml`, which keeps the list, the dialogs and the count of refused values) and the project's list in `VfxPoints.qml` (in `ProjectDialog.qml`); the printed sheet in `export/` `vfx_sheet.rs` (the checklist and its words come in `ShotTexts.vfx`, which `Session::export_pdf` fills with the project's names) and the VFX columns of the shot list as a table (CSV, ODS, XLSX: `shots.rs` `table`, `needed_points` shared with the sheet) and the badge on the plan as `Role::VfxTag` in `stellprobe/` `display/cameras.rs` (only an effect or a need on a point of the list makes a shot a VFX shot: `shots.rs` `asks` for the sheet and the tables, `cameras.rs` `asks_vfx` for the tag, which `render_in` gets the list's ids for; more point columns than a sheet holds spread over further sheets); texts `vfx.<id>`, `vfx.sheet`, `vfx.*`, `field.vfx`, `step.*`, `error.*`. |
 | Change to the material management (a source, a recording, a role, a suggestion; D-68) | `material/` the data and rules (no file, no process; the catalogue as YAML) and its tests; `FORMAT.md` for `material/<source>.yaml` and `quellen.yaml`; `store/` `material.rs` (the catalogues as bytes, the machine's `quellen.yaml`, the scan) and `material/probe.rs` (ffprobe, exiftool: the programs and their JSON, as `store/`'s own plain structs); `services/` `material.rs` and `material/` (`Materials`: sources, rescan, accept and reject, the slate resolved to ids in `resolve.rs`, the words in `text.rs`; what the window shows, worded and formatted for the language, is `MaterialView` from `view.rs`: the sources, the filters with the ids of their recordings, the recordings with files and suggestions; the read-only listing for other programs is `listing.rs`, `Materials::listing_yaml`), `session/material.rs` (the handle for the open project); `app/` the calls in `bridge/material.rs` (declaration in `bridge.rs`; `materialJson` is made again by `materialShow` and after each change; reading a source runs on a thread of its own like the video, `materialBusy` names the source and refuses other changes meanwhile, `materialNotice` the missing program), the module `MaterialView.qml` (`MaterialSources.qml` left, `MaterialTable.qml` in the middle, `MaterialRecording.qml` right; the folder dialog is `AppFolderDialog.qml`), read through `MaterialData.js` `of(controller.materialJson)`; texts `module.material`, `material.*` and the errors in `error.rs`, `error_text.rs`; `cli/` `material.rs` for `klappe-cli material`, its keys in `FORMAT.md`. |
-| New text in a surface | The same key in `services/i18n/de.json` and `en.json`; used through `texts.t("key")` in QML or `Language::text` in Rust. |
+| Change to the Abzug window (a field on its page, the card list, the progress, what is kept per machine; D-70) | `abzug-fenster/`: the page in `qml/` (`AbzugPage.qml`, one section file per part), the call in `src/bridge.rs` with its body in `session.rs` or `offload.rs`, what is kept in `settings.rs`, texts in `abzug-fenster/i18n/`; the QML test in `abzug-fenster/tests/qml/`. What the offload itself does belongs in `abzug/`, never in the window. |
+| New text in a surface | The same key in `services/i18n/de.json` and `en.json`; used through `texts.t("key")` in QML or `Language::text` in Rust. In the Abzug window: `abzug-fenster/i18n/` (own catalogue). |
 | New file or changed layout of the project folder | `model/` (data, `FORMAT_VERSION`); `store/`; `FORMAT.md`; `testdata/`; regenerate the examples (`cargo run -p klappe-demo`). |
 | New library object, camera preset or lamp | Data only: `store/library/standard.toml` (and its 3D form in `forms.toml`, its name `objectKind.<kind>` and group `objectGroup.<group>` in the catalogue), `store/camera/standard.toml`, `store/light/standard.toml` (and its name `lightPreset.<id>` in the catalogue). |
 | New template (set-up of figures and cameras) | Data only: `store/template/standard.toml` and its name `template.<id>` in the catalogue. |
