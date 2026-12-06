@@ -64,27 +64,57 @@ impl Job<'_> {
         kind: Kind,
         keep: Keep,
     ) -> Result<Option<Outcome>, ServiceError> {
-        match (kind, keep) {
-            (Kind::BothChanged | Kind::BothAdded, Keep::Mine) => {
+        match kind {
+            Kind::BothChanged | Kind::BothAdded => self.settle_both(step, keep),
+            Kind::ChangedHereDeletedThere => self.settle_gone_there(step, keep),
+            _ => self.settle_gone_here(step, keep),
+        }
+    }
+
+    /// Both sides hold the file: the one not kept goes aside as a copy.
+    fn settle_both(&mut self, step: &Step, keep: Keep) -> Result<Option<Outcome>, ServiceError> {
+        match keep {
+            Keep::Mine => {
                 let theirs = self.theirs(step)?;
                 self.aside(step, &theirs)?;
                 let condition = self.upload_condition(step);
                 self.send(step, condition)
             }
-            (Kind::BothChanged | Kind::BothAdded, Keep::Theirs) => {
+            Keep::Theirs => {
                 let mine = self.mine(step)?;
                 self.aside(step, &mine)?;
                 self.take(step).map(Some)
             }
-            (Kind::ChangedHereDeletedThere, Keep::Mine) => self.send(step, Condition::IfNew),
-            (Kind::ChangedHereDeletedThere, Keep::Theirs) => {
+        }
+    }
+
+    /// Changed here, deleted on the server: mine goes up again, or goes aside and away.
+    fn settle_gone_there(
+        &mut self,
+        step: &Step,
+        keep: Keep,
+    ) -> Result<Option<Outcome>, ServiceError> {
+        match keep {
+            Keep::Mine => self.send(step, Condition::IfNew),
+            Keep::Theirs => {
                 let mine = self.mine(step)?;
                 self.aside(step, &mine)?;
                 remove_sync_file(&self.ab.dir, step.local_path())?;
 
                 Ok(Some(Outcome::Gone))
             }
-            (_, Keep::Mine) => {
+        }
+    }
+
+    /// Deleted here, changed on the server: the server's file comes down, or goes aside and is
+    /// deleted there.
+    fn settle_gone_here(
+        &mut self,
+        step: &Step,
+        keep: Keep,
+    ) -> Result<Option<Outcome>, ServiceError> {
+        match keep {
+            Keep::Mine => {
                 let theirs = self.theirs(step)?;
                 self.aside(step, &theirs)?;
                 let remote = self.remote_of(step)?;
@@ -95,7 +125,7 @@ impl Job<'_> {
 
                 Ok(Some(Outcome::Gone))
             }
-            (_, Keep::Theirs) => self.take(step).map(Some),
+            Keep::Theirs => self.take(step).map(Some),
         }
     }
 
