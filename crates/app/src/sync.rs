@@ -3,7 +3,7 @@
 
 use klappe_services::{
     error_text, ConflictKind, Held, HeldReason, Konflikt, Language, Lauf, ServiceError, SyncAction,
-    SyncProblem, SyncSide,
+    SyncSide,
 };
 use serde::Serialize;
 
