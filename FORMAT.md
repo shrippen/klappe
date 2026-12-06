@@ -747,6 +747,22 @@ kein Programm.
   Konfigurationsordner (`$XDG_CONFIG_HOME`, sonst `~/.config`, Windows `%APPDATA%`, macOS
   `~/Library/Application Support`). Das Programm liest seine Datei vor dem Schreiben neu und
   hängt den Lauf an.
+- Jedes Ziel eines Laufs (mit oder ohne `--projekt`) bekommt an seiner Wurzel neben der eigenen
+  Liste `abzug-<Zeit>.yaml` einen Ordner `ascmhl/` nach dem offenen Standard ASC MHL 2.0
+  (Entscheidung D-70; Spezifikation und Schema: github.com/ascmitc/mhl-specification, github.com/ascmitc/mhl).
+  Je Lauf eine Generation `ascmhl/NNNN_<Ordnername des Ziels>_<JJJJ-MM-TT>_<HHMMSS>Z.mhl` (UTC,
+  `processinfo/process` = `transfer`, `creatorinfo` mit Rechnername und Programm) und der Eintrag
+  in `ascmhl/ascmhl_chain.xml` (Nummer, Dateiname, C4-Id der Generation). Eine Generation führt je
+  Datei, die an diesem Ziel stimmt (nicht Konflikte oder Fehler), ein `hash` mit Pfad unter dem
+  Ziel (immer `/`), Größe, Änderungszeit der Datei im Ziel und `xxh128` (gleicher Wert wie in der
+  Liste, 32 Hexziffern). `action` ist `original`, wenn keine frühere Generation den Pfad kennt,
+  `verified` bei gleichem Hash, `failed` bei anderem. Ein späterer Lauf liest die Kette, hängt die
+  nächste Generation an und ändert keine frühere. Ordner-Hashes (`directoryhash`, `roothash`)
+  schreibt das Programm nicht. Ein `failed` meldet der Lauf je Datei und Ziel als Problem (Stand
+  `failed`, Ausgang nicht null). Lässt sich die Kette oder eine Generation nicht lesen, fehlt sie
+  oder weicht ihre C4-Id von der der Kette ab, wird für dieses Ziel nichts geschrieben und der Lauf
+  meldet es als Problem; die anderen Ziele und die Listen bleiben. Eine Datei, deren Name sich in
+  XML 1.0 nicht schreiben lässt (Steuerzeichen), fehlt in der Generation und wird als Problem genannt.
 - Klappe liest diesen Bericht, aber nur den dieses Geräts (die Zielordner gelten für diesen
   Rechner), beim Öffnen des Projekts und, solange es offen ist, alle paar Sekunden, wenn sich die
   Änderungszeit der Datei ändert (D-70 A3, F4). Aus jedem Lauf mit `state` `ok` oder `conflict`,

@@ -3,109 +3,11 @@
 
 #![allow(clippy::expect_used)]
 
+mod common;
+
+use common::*;
 use serde_norway::Value;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use std::time::{SystemTime, UNIX_EPOCH};
-use twox_hash::XxHash3_128;
-
-const CARD_FILES: &[(&str, &[u8])] = &[
-    ("A001/clip1.mov", b"first clip, some bytes"),
-    ("A001/clip2.mov", b"second clip, other bytes"),
-    ("notes.txt", b"root file"),
-    ("B002/deep/er/clip3.mov", b"third clip"),
-];
-
-/// A test's private folder, removed at the end.
-struct Sandbox {
-    root: PathBuf,
-}
-
-impl Sandbox {
-    fn new(name: &str) -> Self {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
-        // Cargo's folder for test files: under the target folder, never /tmp, on every system.
-        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-            .join("klappe-abzug-tests")
-            .join(format!("{name}-{}-{nanos}", std::process::id()));
-        let sandbox = Self { root };
-        for (rel, data) in CARD_FILES {
-            let path = sandbox.card().join(rel);
-            fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
-            fs::write(path, data).expect("write card file");
-        }
-        sandbox
-    }
-
-    fn card(&self) -> PathBuf {
-        self.root.join("CARD01")
-    }
-
-    fn target(&self, name: &str) -> PathBuf {
-        self.root.join(name)
-    }
-
-    /// A Klappe project folder: it holds `projekt.toml`.
-    fn project(&self) -> PathBuf {
-        let dir = self.root.join("projekt");
-        fs::create_dir_all(&dir).expect("mkdir project");
-        fs::write(dir.join("projekt.toml"), "format_version = 5\n").expect("projekt.toml");
-        dir
-    }
-
-    fn abzug(&self, targets: &[&PathBuf]) -> Output {
-        self.abzug_with(&[], targets)
-    }
-
-    fn abzug_with(&self, extra: &[&str], targets: &[&PathBuf]) -> Output {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_klappe-abzug"));
-        cmd.env("XDG_CONFIG_HOME", self.root.join("config"));
-        cmd.arg("--quelle").arg(self.card());
-        for target in targets {
-            cmd.arg("--ziel").arg(target);
-        }
-        cmd.args(extra);
-        cmd.output().expect("run klappe-abzug")
-    }
-}
-
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
-    }
-}
-
-fn stdout(out: &Output) -> String {
-    String::from_utf8_lossy(&out.stdout).into_owned()
-}
-
-fn hex_of(data: &[u8]) -> String {
-    format!("{:032x}", XxHash3_128::oneshot(data))
-}
-
-/// The manifests below `dir` (any depth), parsed.
-fn manifests(dir: &Path) -> Vec<Value> {
-    let mut found = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        for entry in fs::read_dir(&d).expect("read_dir").flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-                continue;
-            }
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with("abzug-") && name.ends_with(".yaml") {
-                let text = fs::read_to_string(&path).expect("read manifest");
-                found.push(serde_norway::from_str(&text).expect("manifest yaml"));
-            }
-        }
-    }
-    found
-}
 
 #[test]
 fn copies_to_two_targets_with_hashes() {
@@ -280,7 +182,7 @@ fn template_sorts_by_date_and_label() {
     let day = fs::read_dir(&a)
         .expect("read_dir")
         .flatten()
-        .find(|e| e.path().is_dir())
+        .find(|e| e.path().is_dir() && e.file_name() != "ascmhl")
         .expect("a date folder")
         .file_name()
         .to_string_lossy()
@@ -482,9 +384,9 @@ fn targets_that_differ_only_in_case_are_refused() {
 fn card_files_that_differ_only_in_case_are_refused() {
     let sb = Sandbox::new("case-files");
     fs::write(sb.card().join("A001/CLIP1.MOV"), b"upper case twin").expect("write twin");
-    // A card folder that ignores case itself (NTFS, APFS) cannot hold both files.
-    let names = fs::read_dir(sb.card().join("A001")).expect("list").count();
-    if names < 3 {
+    // A card folder that ignores case itself (NTFS, APFS) kept one file: the twin overwrote it.
+    let first = fs::read(sb.card().join("A001/clip1.mov")).expect("read clip1");
+    if first != CARD_FILES[0].1 {
         return;
     }
     let a = sb.target("A");
@@ -513,4 +415,70 @@ fn targets_with_a_final_sigma_are_compared_letter_by_letter() {
     let b = sb.target("t/οδοσ");
     let out = sb.abzug(&[&a, &b]);
     assert!(!out.status.success(), "{}", stdout(&out));
+}
+
+/// A link inside a target, named as a folder the template makes, can lead onto the card:
+/// `v1/CARD01 -> <card>/A001` with `{karte}/{pfad}` would write `A001/A001/…` on the card.
+#[cfg(unix)]
+#[test]
+fn a_link_inside_a_target_onto_the_card_is_refused() {
+    let sb = Sandbox::new("inner-link");
+    let a = sb.target("v1");
+    let b = sb.target("v2");
+    fs::create_dir_all(&a).expect("mkdir");
+    std::os::unix::fs::symlink(sb.card().join("A001"), a.join("CARD01")).expect("symlink");
+    let out = sb.abzug_with(&["--vorlage", "{karte}/{pfad}"], &[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.card().join("A001/A001").exists());
+    assert!(!b.exists());
+}
+
+/// A link with the name of the part file: creating the part must not follow it and empty
+/// the card file.
+#[cfg(unix)]
+#[test]
+fn a_part_file_link_onto_the_card_is_not_followed() {
+    let sb = Sandbox::new("part-link");
+    let a = sb.target("v1");
+    let b = sb.target("v2");
+    fs::create_dir_all(a.join("CARD01/A001")).expect("mkdir");
+    let card_file = sb.card().join("A001/clip1.mov");
+    std::os::unix::fs::symlink(&card_file, a.join("CARD01/A001/clip1.mov.abzug-teil"))
+        .expect("symlink");
+    let _ = sb.abzug_with(&["--vorlage", "{karte}/{pfad}"], &[&a, &b]);
+    assert_eq!(fs::read(&card_file).expect("card file"), CARD_FILES[0].1);
+}
+
+/// The project's `unterwegs` as a link onto the card: no report is written there.
+#[cfg(unix)]
+#[test]
+fn a_project_report_through_a_link_onto_the_card_is_refused() {
+    let sb = Sandbox::new("report-link");
+    let project = sb.project();
+    std::os::unix::fs::symlink(sb.card(), project.join("unterwegs")).expect("symlink");
+    let a = sb.target("A");
+    let b = sb.target("B");
+    let out = sb.abzug_with(&["--projekt", project.to_str().expect("utf8")], &[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.card().join("abzug").exists());
+}
+
+/// A link with the name of the report's temporary file: writing it must not follow the link.
+#[cfg(unix)]
+#[test]
+fn a_report_temp_link_onto_the_card_is_not_followed() {
+    let sb = Sandbox::new("report-temp-link");
+    let project = sb.project();
+    let reports = project.join("unterwegs/abzug");
+    fs::create_dir_all(&reports).expect("mkdir");
+    let card_file = sb.card().join("notes.txt");
+    let config = sb.root.join("config/klappe");
+    fs::create_dir_all(&config).expect("mkdir config");
+    fs::write(config.join("geraet"), "abcd1234\n").expect("device");
+    std::os::unix::fs::symlink(&card_file, reports.join("abcd1234.yaml.abzug-teil"))
+        .expect("symlink");
+    let a = sb.target("A");
+    let b = sb.target("B");
+    let _ = sb.abzug_with(&["--projekt", project.to_str().expect("utf8")], &[&a, &b]);
+    assert_eq!(fs::read(&card_file).expect("card file"), b"root file");
 }

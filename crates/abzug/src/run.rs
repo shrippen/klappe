@@ -3,9 +3,10 @@
 use crate::copy::{copy_file, scan, FileOutcome, SourceFile, TargetState};
 use crate::device::device_id;
 use crate::error::{io_at, AbzugError};
+use crate::mhl::{write_generation, Entry};
 use crate::report::{
-    merge_project, write_manifest, FileState, Manifest, ManifestFile, ProjectFile, ProjectRun,
-    SCHEMA,
+    merge_project, report_dir, write_manifest, FileState, Manifest, ManifestFile, ProjectFile,
+    ProjectRun, SCHEMA,
 };
 use crate::template::{FileFacts, Template};
 use crate::verify::{hex, verify_all, ALGORITHM};
@@ -149,7 +150,11 @@ fn check_project(project: Option<&Path>, card: &Path) -> Result<(), AbzugError> 
     let Some(project) = project else {
         return Ok(());
     };
-    let on_card = climbs(project) || folded(&resolved(project)?).starts_with(card);
+    // The report folder too: `unterwegs` as a link onto the card would put the report there.
+    let reports = report_dir(project);
+    let on_card = climbs(project)
+        || folded(&resolved(project)?).starts_with(card)
+        || folded(&resolved(&reports)?).starts_with(card);
     if on_card || !project.join(PROJECT_FILE).is_file() {
         return Err(AbzugError::BadProject(project.to_path_buf()));
     }
@@ -287,6 +292,56 @@ fn manifest_for(target: usize, outcomes: &[FileOutcome], head: &Manifest) -> Man
     }
 }
 
+/// Adds this run's files that are right at `target` to its ASC MHL history. A problem is
+/// the run's, like a manifest that fails: the copies are made.
+fn write_mhl(
+    target: &Path,
+    index: usize,
+    outcomes: &[FileOutcome],
+    at: Timestamp,
+    sum: &mut Summary,
+) {
+    let entries: Vec<Entry> = outcomes
+        .iter()
+        .filter(|o| file_state(&o.targets[index]) == FileState::Ok)
+        .filter_map(|o| {
+            Some(Entry {
+                path: o.rel.to_string_lossy().replace('\\', "/"),
+                hash: o.hash?,
+            })
+        })
+        .collect();
+    if entries.is_empty() {
+        return;
+    }
+    let at_target = |path: &str| target.join(path).display().to_string();
+    match write_generation(target, &entries, at) {
+        Ok(written) => {
+            for path in &written.failed {
+                let line = format!(
+                    "ASC MHL: hash differs from an earlier generation: {}",
+                    at_target(path)
+                );
+                sum.problems.push(line);
+            }
+            for path in &written.left_out {
+                let line = format!(
+                    "ASC MHL: left out, name not fit for XML: {}",
+                    at_target(path)
+                );
+                sum.problems.push(line);
+            }
+            if !written.failed.is_empty() || !written.left_out.is_empty() {
+                sum.state = FileState::Failed;
+            }
+        }
+        Err(err) => {
+            sum.problems.push(format!("ASC MHL not written: {err}"));
+            sum.state = FileState::Failed;
+        }
+    }
+}
+
 fn summarize(cfg: &Config, outcomes: &[FileOutcome]) -> Summary {
     let mut sum = Summary {
         files: outcomes.len(),
@@ -355,6 +410,29 @@ fn project_run(
     }
 }
 
+/// Refuses a run whose folders in a target lead onto the card: a link already in a target,
+/// named as a folder the template makes (`v1/A001 -> <card>/A001`) or as `ascmhl`, would be
+/// followed.
+fn refuse_folders_on_card(cfg: &Config, rels: &[PathBuf]) -> Result<(), AbzugError> {
+    let card = folded(&resolved(&cfg.source)?);
+    let folders: std::collections::BTreeSet<&Path> =
+        rels.iter().filter_map(|rel| rel.parent()).collect();
+
+    for target in &cfg.targets {
+        // The ASC MHL history folder too: `ascmhl` as a link would put it on the card.
+        let places = folders
+            .iter()
+            .map(|folder| target.join(folder))
+            .chain(std::iter::once(crate::mhl::history_dir(target)));
+        for place in places {
+            if folded(&resolved(&place)?).starts_with(&card) {
+                return Err(AbzugError::LinkOntoCard(place));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Refuses a template that puts two card files on one path (`{karte}/{datei}` with
 /// DCIM/100CANON/IMG_0001.JPG and DCIM/101CANON/IMG_0001.JPG).
 fn refuse_shared_paths(rels: &[PathBuf]) -> Result<(), AbzugError> {
@@ -383,6 +461,7 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
         .map(|f| cfg.template.render(&facts(f, &card)))
         .collect::<Result<Vec<_>, _>>()?;
     refuse_shared_paths(&rels)?;
+    refuse_folders_on_card(cfg, &rels)?;
     let outcomes = copy_and_verify(cfg, &files, &rels, progress);
 
     let finished = Zoned::now();
@@ -406,6 +485,7 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
                 sum.state = FileState::Failed;
             }
         }
+        write_mhl(target, index, &outcomes, finished.timestamp(), &mut sum);
     }
     if let Some(project) = &cfg.project {
         let id = format!("{stamp}-{:09}", started.subsec_nanosecond());
