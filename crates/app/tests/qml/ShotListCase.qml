@@ -49,10 +49,16 @@ TestCase {
         function canAddShot() { return true }
         function addShotNamed(shortName, description) { return true }
         function copyShot() { return true }
+        function versionShot() { return true }
         function deleteShot() { return true }
         function setupChoices() { return "[]" }
         function setFollow() { return true }
-        function selectShot(id) { selects.push(id) }
+        // Every pick says so, also of the shot that is selected already (Controller `shotPicked`).
+        signal shotPicked(string id)
+        function selectShot(id) {
+            selects.push(id)
+            shotPicked(id)
+        }
         function editShot(id, field, value) {
             calls.push([id, field, value])
             return accept

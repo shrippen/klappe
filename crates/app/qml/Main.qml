@@ -96,7 +96,8 @@ Kirigami.ApplicationWindow {
                 locked: backupNotice.blocking
                 showScript: workspace.scriptShown
                 showShot: workspace.shotShown
-                showTimeline: root.showTimeline
+                showTimeline: workspace.timelineOn
+                focused: workspace.focused
                 modules: root.modules
                 module: root.module
                 showCameraViews: root.showCameraViews
@@ -122,8 +123,9 @@ Kirigami.ApplicationWindow {
                 onViewToggled: (area, shown) => {
                     switch (area) {
                     case "script":
-                    case "shot": workspace.setArea(area, shown); break
-                    case "timeline": root.showTimeline = shown; break
+                    case "shot":
+                    case "timeline": workspace.setArea(area, shown); break
+                    case "focus": workspace.focused = shown; break
                     case "cameraViews": root.showCameraViews = shown; break
                     case "shotDescription": root.showShotDescription = shown; break
                     case "scriptSource": screenplay.showSource(shown); break
@@ -268,6 +270,7 @@ Kirigami.ApplicationWindow {
                         voice: speechVoice
                         speak: playback.speak
                         onSpeakToggled: on => playback.speak = on
+                        onTimelineToggled: shown => root.showTimeline = shown
                         onProjectEntryRequested: (kind, id) => projectDialog.openAt(kind, id)
                         onNewLocationRequested: (name, place) => projectDialog.openNewLocation(name, place)
                         onScriptImportRequested: scriptImport.start()

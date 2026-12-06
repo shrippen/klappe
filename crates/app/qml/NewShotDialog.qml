@@ -16,6 +16,8 @@ KanteDialog {
     required property var controller
     /// A refusal after OK: the caller counts it (the fields of the shot snap back).
     signal refused()
+    /// The shot was made; the controller has selected it.
+    signal made()
 
     property bool keepText: false
 
@@ -43,6 +45,7 @@ KanteDialog {
     onAccepted: {
         // One call: the shot and its names are one undo step.
         if (controller.addShotNamed(newShortName.text, newDescription.text)) {
+            made()
             return
         }
         refused()

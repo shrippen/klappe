@@ -296,6 +296,24 @@ TestCase {
         compare(Array.from(viewSpy.signalArguments[1]), ["timeline", false])
     }
 
+    // D-71: the focus key hides the columns and the timeline; it is in the View menu, the palette
+    // and the list of keys.
+    function test_the_focus_command_has_its_key_and_asks_the_window() {
+        const header = make()
+        header.texts = en
+        const command = header.commandPalette.commands.find(c => c.id === "view.focus")
+
+        verify(command, "the palette lists it")
+        compare(command.keys, "Ctrl+Shift+F")
+        verify(!entry(header, "viewMenu", "focus").checked)
+
+        pick(header, "viewMenu", "focus")
+        header.focused = true
+
+        compare(Array.from(viewSpy.signalArguments[0]), ["focus", true])
+        verify(entry(header, "viewMenu", "focus").checked)
+    }
+
     function test_the_view_menu_ticks_the_areas_shown() {
         const header = make()
         header.showShot = false

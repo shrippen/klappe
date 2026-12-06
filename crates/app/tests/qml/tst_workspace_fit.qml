@@ -6,8 +6,8 @@ import QtCore
 import "../../qml"
 
 // Q3-01, Q3-02 (planung/qa/RUNDE-3.md): the plan keeps its zoom and its centre when the work area
-// changes size (a track of the timeline appears), and the columns reach down to the timeline with
-// the scale bar and the zoom cluster between them.
+// changes size (the timeline's divider moves; a new track no longer does it, D-71), and the columns
+// reach down to the timeline with the scale bar and the zoom cluster between them.
 TestCase {
     id: tc
     name: "WorkspaceFit"
@@ -58,6 +58,11 @@ TestCase {
         work.shotView = "tiles"
         work.shotOrder = "cut"
         work.allTracks = false
+        if (shot) {
+            fake.shotPicked(tc.shotRow.id)
+        }
+        work.timelineHeight = work.timelineDefault
+        work.timelineFolded = false
         waitForRendering(work)
         // The plan's layout settles after it opens (PlanFit.settleMs).
         wait(250)
@@ -85,7 +90,8 @@ TestCase {
         return canvas.mapToModel(canvas.width / 2, canvas.height / 2)
     }
 
-    // Q3-01: a lamp is selected, its track joins the timeline, the plan area gets shorter.
+    // Q3-01: the divider makes the timeline taller, the plan area gets shorter; a new track
+    // (a lamp is selected) changes nothing, the timeline's height is the window's (D-71).
     function test_a_new_timeline_track_keeps_zoom_and_centre() {
         withPlan()
         const work = make(1280, 800, false)
@@ -96,7 +102,13 @@ TestCase {
         const zoom = canvas.zoom
         const at = centre(canvas)
 
+        const before = work.timelineApplied
         fake.tracksJson = JSON.stringify(JSON.parse(fake.tracksJson).concat([lampTrack]))
+        wait(100)
+        compare(canvas.height, height)
+        compare(work.timelineApplied, before)
+
+        work.timelineHeight = before + 2 * work.gripWidth
         tryVerify(() => canvas.height < height, 2000, "the plan area did not get shorter")
         wait(50)
 
@@ -104,7 +116,7 @@ TestCase {
         fuzzyCompare(centre(canvas).x, at.x, 1e-3)
         fuzzyCompare(centre(canvas).y, at.y, 1e-3)
 
-        fake.tracksJson = JSON.stringify(JSON.parse(fake.tracksJson).filter(t => t.kind !== "light"))
+        work.timelineHeight = before
         tryVerify(() => canvas.height === height)
         fuzzyCompare(canvas.zoom, zoom, 1e-6)
         fuzzyCompare(centre(canvas).x, at.x, 1e-3)
@@ -124,7 +136,7 @@ TestCase {
         work.zoomPlan("in")
         const zoomed = canvas.zoom
         verify(zoomed > fitted)
-        fake.tracksJson = JSON.stringify(JSON.parse(fake.tracksJson).concat([lampTrack]))
+        work.timelineHeight = work.timelineApplied + 2 * work.gripWidth
         wait(100)
         fuzzyCompare(canvas.zoom, zoomed, 1e-6)
 
@@ -238,12 +250,11 @@ TestCase {
         const zoomed = canvas.zoom
         const height = canvas.height
 
-        fake.tracksJson = JSON.stringify(JSON.parse(fake.tracksJson).concat([lampTrack]))
+        work.timelineHeight = work.timelineApplied + 2 * work.gripWidth
         tryVerify(() => canvas.height < height, 2000, "the plan area did not get shorter")
         wait(50)
 
         fuzzyCompare(canvas.zoom, zoomed, 1e-6)
-        fake.tracksJson = JSON.stringify(JSON.parse(fake.tracksJson).filter(t => t.kind !== "light"))
         fake.sceneId = ""
         fake.planJson = ""
     }

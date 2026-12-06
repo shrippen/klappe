@@ -181,8 +181,12 @@ Item {
         markers: tr.markers.map((m, i) => ({ at: m.at_s, text: m.text, selected: line.isPicked(tr, i) }))
     }))
 
-    // The rows decide the height (D-45): folded, the plan gets the rest.
-    implicitHeight: column.implicitHeight + 2 * Kirigami.Units.smallSpacing
+    // The height is the window's (D-71, Workspace): the track list scrolls inside, the transport bar
+    // stays. Folded, only the bar shows.
+    property bool folded: false
+    /// The bar alone, and the bar with the ruler and one row: the least a lowered divider may leave.
+    readonly property real headHeight: head.implicitHeight + 2 * Kirigami.Units.smallSpacing
+    readonly property real rowsMin: headHeight + lanes.rulerHeight + lanes.trackHeight
 
     ColumnLayout {
         id: column
@@ -191,6 +195,7 @@ Item {
         spacing: Kirigami.Units.smallSpacing
 
         RowLayout {
+            id: head
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
 
@@ -251,45 +256,53 @@ Item {
             }
         }
 
-        KanteTrackTimeline {
-            id: lanes
-            objectName: "tracks"
+        KanteScrollArea {
+            id: scroll
+            objectName: "tracksScroll"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            duration: Math.max(1, line.controller.duration)
-            position: line.controller.time
-            tracks: line.tracks
-            hideText: line.texts.t("timeline.hide")
-            showText: line.texts.t("timeline.show")
-            accessibleName: line.texts.t("toggle.timeline")
-            draggable: true
-            formatTime: seconds => line.clock(seconds)
+            visible: !line.folded
 
-            onSeek: seconds => line.controller.seek(seconds)
-            onToggleShown: index => {
-                const tr = line.source[index]
-                line.controller.setTrack(tr.id, tr.shown ? "hidden" : "shown")
-            }
-            onSegmentClicked: (index, segment) => {
-                const tr = line.source[index]
-                if (tr.kind === "cut") {
-                    line.controller.selectShot(tr.segments[segment].key)
+            KanteTrackTimeline {
+                id: lanes
+                objectName: "tracks"
+                width: parent.width
+                height: implicitHeight
+                duration: Math.max(1, line.controller.duration)
+                position: line.controller.time
+                tracks: line.tracks
+                hideText: line.texts.t("timeline.hide")
+                showText: line.texts.t("timeline.show")
+                accessibleName: line.texts.t("toggle.timeline")
+                draggable: true
+                formatTime: seconds => line.clock(seconds)
+
+                onSeek: seconds => line.controller.seek(seconds)
+                onToggleShown: index => {
+                    const tr = line.source[index]
+                    line.controller.setTrack(tr.id, tr.shown ? "hidden" : "shown")
                 }
-            }
+                onSegmentClicked: (index, segment) => {
+                    const tr = line.source[index]
+                    if (tr.kind === "cut") {
+                        line.controller.selectShot(tr.segments[segment].key)
+                    }
+                }
 
-            onMarkDragged: (index, marker, seconds, done, shift) => {
-                const tr = line.source[index]
-                line.drag(tr.kind + ":" + marker + ":" + tr.id, seconds, done, shift)
-            }
-            onEdgeDragged: (index, segment, edge, seconds, done, shift) => {
-                const tr = line.source[index]
-                line.drag("shot-" + edge + ":0:" + tr.segments[segment].key, seconds, done, shift)
-            }
-            onMarkerPicked: (index, marker) => line.pick(index, marker)
-            onMarkerStepped: (index, marker, direction, shift) => {
-                const tr = line.source[index]
-                line.controller.nudgeTime(tr.kind + ":" + marker + ":" + tr.id,
-                                          direction * (shift ? line.bigStepS : line.stepS))
+                onMarkDragged: (index, marker, seconds, done, shift) => {
+                    const tr = line.source[index]
+                    line.drag(tr.kind + ":" + marker + ":" + tr.id, seconds, done, shift)
+                }
+                onEdgeDragged: (index, segment, edge, seconds, done, shift) => {
+                    const tr = line.source[index]
+                    line.drag("shot-" + edge + ":0:" + tr.segments[segment].key, seconds, done, shift)
+                }
+                onMarkerPicked: (index, marker) => line.pick(index, marker)
+                onMarkerStepped: (index, marker, direction, shift) => {
+                    const tr = line.source[index]
+                    line.controller.nudgeTime(tr.kind + ":" + marker + ":" + tr.id,
+                                              direction * (shift ? line.bigStepS : line.stepS))
+                }
             }
         }
     }

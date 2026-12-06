@@ -16,9 +16,13 @@ import "ProjectData.js" as ProjectData
 //  │c│ │ Text   │                       │h│ │ Shots  │
 //  │.│ │        │ Maßstab    [- 87 % +] │ │ │        │
 //  │ │ └────────┘                       │ │ └────────┘
-//  ├─┴──────────────────────────────────┴─┤
+//  ├─┴────────────────≡─────────────────┴─┤
 //  │              Zeitleiste              │
 //  └──────────────────────────────────────┘
+// The divider over the timeline (D-71) sets its height (a double click folds it to its bar, the
+// settings keep both); its tracks scroll inside. The focus key (`focused`) hides the columns and
+// the timeline: the plan takes the whole window. A selected shot shows its fields in the shot
+// column, in place of the list (ShotPanel).
 // Wide (>= 1400): the columns start as the settings left them. Medium (1000-1400) and Narrow
 // (< 1000, D-09): they start folded as grips, so the plan has the room; a grip or the View menu
 // opens one. The step is kept for that and for the widths: drag the handle on a column's inner
@@ -38,6 +42,8 @@ Item {
     property var voice: null
     property bool speak: false
     signal speakToggled(bool on)
+    /// The View menu shows or hides the timeline (`showTimeline`, the window's).
+    signal timelineToggled(bool shown)
 
     // The scene on view as the script's head shows it: { id, number, heading, inBook } or null.
     readonly property var sceneOnView: {
@@ -65,6 +71,8 @@ Item {
     /// The shot on view in the shot panel.
     property var shot: null
     property bool showTimeline: true
+    /// The focus key (D-71): the columns and the timeline are hidden, the plan has the window.
+    property bool focused: false
     /// The camera pictures in the plan (LH-113) and the long description in the shot table (LH-112).
     property bool cameraViews: true
     property bool shotDescription: false
@@ -87,8 +95,9 @@ Item {
     readonly property var _leftTabs: ["scenes", "text"]
 
     /// What the View menu shows as on: the column is open.
-    readonly property bool scriptShown: !scriptFolded
-    readonly property bool shotShown: !shotFolded
+    /// (While focused (D-71) no column shows.)
+    readonly property bool scriptShown: !focused && !scriptFolded
+    readonly property bool shotShown: !focused && !shotFolded
     /// Widths in px, as the handles set them; a folded column shows only its grip. Wide keeps its
     /// folds, the other steps start folded and keep theirs apart (`_foldKey`).
     property alias scriptWidth: store.scriptWidth
@@ -105,6 +114,9 @@ Item {
     property alias shotOrder: store.shotOrder
     /// The timeline shows all tracks, not only the cut order and the selection's (D-45), remembered.
     property alias allTracks: store.allTracks
+    /// The timeline's height and whether it is folded to its bar (D-71), remembered.
+    property alias timelineHeight: store.timelineHeight
+    property alias timelineFolded: store.timelineFolded
     /// The plan's grid is drawn (D-48), remembered.
     property alias gridShown: store.gridShown
     /// The wall lengths outside the build mode (D-48), remembered; the controller draws them.
@@ -150,8 +162,18 @@ Item {
         }
     }
 
-    /// The View menu's toggle for `name` ("script" or "shot"): the column opens or folds.
+    /// The View menu's toggle for `name` ("script", "shot" or "timeline"): the area shows or hides.
     function setArea(name, shown) {
+        // Focus (D-71) shows no area: a request to show one ends it, a fold has nothing to do.
+        const wasFocused = focused
+        focused = false
+        if (wasFocused && !shown) {
+            return
+        }
+        if (name === "timeline") {
+            timelineToggled(shown)
+            return
+        }
         fold(name, !shown)
     }
 
@@ -204,6 +226,15 @@ Item {
     readonly property real shotApplied: Math.min(shotWidth, _limit(_scriptTaken))
     readonly property real _scriptTaken: scriptFolded ? 0 : scriptApplied
     readonly property real _shotTaken: shotFolded ? 0 : shotApplied
+
+    // The timeline's height (D-71): at least its bar with the ruler and one row, at most what leaves
+    // the plan `planHeightMin`; folded, its bar alone.
+    readonly property real timelineDefault: Kirigami.Units.gridUnit * 11
+    readonly property real planHeightMin: Kirigami.Units.gridUnit * 12
+    readonly property real timelineMax: Math.max(timeline.rowsMin, height - planHeightMin - timelineHandle.height)
+    readonly property real timelineApplied: timelineFolded ? timeline.headHeight
+        : Math.max(timeline.rowsMin, Math.min(timelineHeight, timelineMax))
+    readonly property bool timelineOn: showTimeline && !focused
 
     // The left column (D-14): tabs "Szenen" (the project's scene list, D-13) and "Text" (the
     // scene's script). Both stay alive, so the script can be shown from a jump (`revealScript`).
@@ -284,8 +315,8 @@ Item {
                 tool: work.tool
                 cameraViews: work.cameraViews
                 toolHint: work.toolHint
-                leftInset: scriptGrip.width + (work.scriptFolded ? 0 : work.scriptApplied)
-                rightInset: shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
+                leftInset: work.focused ? 0 : scriptGrip.width + (work.scriptFolded ? 0 : work.scriptApplied)
+                rightInset: work.focused ? 0 : shotGrip.width + (work.shotFolded ? 0 : work.shotApplied)
                 gridShown: work.gridShown
                 onGridToggled: shown => work.gridShown = shown
                 lengthsShown: work.lengthsShown
@@ -305,6 +336,7 @@ Item {
             KanteEdgeGrip {
                 id: scriptGrip
                 objectName: "scriptGrip"
+                visible: !work.focused
                 x: 0
                 y: body.colTop
                 edge: Qt.LeftEdge
@@ -318,7 +350,7 @@ Item {
             KanteFloatingCard {
                 id: scriptColumn
                 objectName: "scriptColumn"
-                visible: !work.scriptFolded
+                visible: !work.focused && !work.scriptFolded
                 x: scriptGrip.width
                 y: body.colTop
                 padding: 0
@@ -359,6 +391,7 @@ Item {
             KanteEdgeGrip {
                 id: shotGrip
                 objectName: "shotGrip"
+                visible: !work.focused
                 x: body.width - width
                 y: shotColumn.y
                 edge: Qt.RightEdge
@@ -372,7 +405,7 @@ Item {
             KanteFloatingCard {
                 id: shotColumn
                 objectName: "shotColumn"
-                visible: !work.shotFolded
+                visible: !work.focused && !work.shotFolded
                 x: shotGrip.x - width
                 y: plan.topBand
                 padding: 0
@@ -411,16 +444,38 @@ Item {
             }
         }
 
-        Kirigami.Separator { Layout.fillWidth: true; visible: work.showTimeline }
+        // The divider sets the timeline's height; a double click folds it to its bar (D-71).
+        KanteSplitHandle {
+            id: timelineHandle
+            objectName: "timelineHandle"
+            Layout.fillWidth: true
+            visible: work.timelineOn
+            orientation: Qt.Vertical
+            inverted: true
+            accessibleName: work.texts.t("layout.splitTimeline")
+            from: timeline.rowsMin
+            to: work.timelineMax
+            value: work.timelineApplied
+            defaultValue: work.timelineDefault
+            collapsible: true
+            collapsed: work.timelineFolded
+            onMoved: v => {
+                work.timelineFolded = false
+                work.timelineHeight = v
+            }
+            onCollapseToggled: folded => work.timelineFolded = folded
+        }
         Timeline {
             id: timeline
             objectName: "timeline"
             enabled: !work.locked
             opacity: enabled ? 1 : KanteStyle.dimOpacity
             Layout.fillWidth: true
-            Layout.preferredHeight: implicitHeight
-            Layout.maximumHeight: work.height / 2
-            visible: work.showTimeline
+            Layout.preferredHeight: work.timelineApplied
+            Layout.minimumHeight: work.timelineApplied
+            Layout.maximumHeight: work.timelineApplied
+            visible: work.timelineOn
+            folded: work.timelineFolded
             texts: work.texts
             controller: work.controller
             voice: work.voice
@@ -454,5 +509,8 @@ Item {
         property string shotView: "tiles"
         property string shotOrder: "cut"
         property bool allTracks: false
+        // The timeline's height and fold (D-71).
+        property real timelineHeight: work.timelineDefault
+        property bool timelineFolded: false
     }
 }

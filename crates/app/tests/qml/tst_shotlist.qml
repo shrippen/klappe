@@ -234,24 +234,267 @@ ShotListCase {
         compare(fake.selects, ["s2", "s1"])
     }
 
-    // D-05: the details of the selected shot sit on a card.
-    function test_the_details_sit_on_a_card() {
-        const panel = make("table", "cut", "s2")
-        const card = part(panel, "shotDetailsCard")
+    // D-71 (owner, 06.12.): a shot picked from outside (plan, timeline, script chip, tiles) shows
+    // its fields instead of the list, in the same panel; the buttons of the head stay.
+    function test_a_pick_from_outside_shows_the_fields_in_place_of_the_list() {
+        for (const view of ["table", "tiles"]) {
+            const panel = make(view, "cut", "s2")
+            const list = part(panel, view === "table" ? "shotTable" : "shotTiles")
+            verify(list.visible, "the list shows first")
 
-        verify(card.visible)
-        verify(card.width > 0 && card.height > 0)
-        compare(card.color, KanteStyle.cardColor)
-        verify(!part(make("table"), "shotDetailsCard").visible)
+            fake.selectShot("s2")
+
+            verify(part(panel, "shotDetails").visible, "the fields show")
+            verify(!list.visible, view + " is hidden")
+            verify(part(panel, "backToList").visible)
+            verify(part(panel, "newShotButton").visible && part(panel, "copyShotButton").visible)
+            compare(part(panel, "numberField").text, "12.2")
+            tryVerify(() => part(panel, "shotDetails").height > panel.height / 2, 2000, "the fields fill the panel")
+        }
     }
 
-    // The details of the selected shot stay under the list.
-    function test_the_details_stay_under_the_list() {
-        const panel = make("table", "cut", "s2")
+    // Nothing selected: the list fills the panel under its head and there is no way back.
+    function test_without_a_shot_the_list_fills_the_panel() {
+        for (const view of ["table", "tiles"]) {
+            const panel = make(view, "cut", "")
+            const list = part(panel, view === "table" ? "shotTable" : "shotTiles")
+            const bottom = list.mapToItem(panel, 0, list.height).y
 
-        verify(part(panel, "numberField").visible)
-        compare(part(panel, "numberField").text, "12.2")
-        verify(part(panel, "numberField").mapToItem(panel, 0, 0).y > part(panel, "shotTable").mapToItem(panel, 0, 0).y)
+            verify(list.visible)
+            verify(list.height > panel.height / 2)
+            fuzzyCompare(bottom, panel.height, 1, view + " ends at " + bottom + " of " + panel.height)
+            verify(!part(panel, "backToList").visible)
+        }
+    }
+
+    // Inside the table nothing opens the fields: click, arrows and a cell's edit select as before.
+    function test_working_in_the_table_keeps_the_table() {
+        const panel = make("table", "cut", "s1")
+        const table = part(panel, "shotTable")
+        const rows = part(panel, "shotRows")
+        waitForRendering(rows)
+
+        mouseClick(rows.itemAtIndex(1), 10, rows.itemAtIndex(1).height / 2)
+        rows.forceActiveFocus()
+        keyClick(Qt.Key_Down)
+        table.edit("s3", col(table, "description"))
+
+        compare(fake.selects, ["s2", "s2", "s3"])
+        verify(table.visible)
+        verify(!part(panel, "shotDetails").visible)
+    }
+
+    // The fields open from the table on request: the "Felder" button (with a shot selected) and
+    // Ctrl+Enter on a row.
+    function test_the_fields_open_from_the_table_on_request() {
+        const none = make("table", "cut", "")
+        verify(!part(none, "openFields").enabled, "no shot, no button")
+
+        const panel = make("table", "cut", "s2")
+        verify(part(panel, "openFields").enabled)
+        part(panel, "openFields").clicked()
+        verify(part(panel, "shotDetails").visible)
+
+        part(panel, "backToList").clicked()
+        verify(part(panel, "shotTable").visible)
+        part(panel, "shotRows").forceActiveFocus()
+        keyClick(Qt.Key_Return, Qt.ControlModifier)
+        verify(part(panel, "shotDetails").visible, "Ctrl+Enter opens the selected shot")
+    }
+
+    // "Zur Liste" and Esc in a field bring the list back at full height, the shot still selected, the
+    // keyboard in the list; the same shot from outside opens the fields again.
+    function test_back_shows_the_list_again_with_the_shot_selected() {
+        const panel = make("table", "cut", "s2")
+        const table = part(panel, "shotTable")
+        fake.selectShot("s2")
+
+        part(panel, "backToList").clicked()
+
+        verify(table.visible)
+        verify(!part(panel, "shotDetails").visible)
+        compare(table.selectedId, "s2")
+        compare(panel.shot.id, "s2")
+        tryVerify(() => Math.abs(table.mapToItem(panel, 0, table.height).y - panel.height) < 1.5, 2000, "the list has the full height")
+        verify(part(panel, "shotRows").activeFocus, "the rows have the keyboard")
+
+        fake.selectShot("s2")
+        verify(part(panel, "shotDetails").visible, "the same shot again opens its fields")
+
+        part(panel, "numberField").forceActiveFocus()
+        keyClick(Qt.Key_Escape)
+        verify(table.visible, "Esc in a field shows the list")
+        verify(!part(panel, "shotDetails").visible)
+    }
+
+    // After going back the hidden fields keep no keyboard: a key changes nothing.
+    function test_after_back_a_key_changes_no_shot() {
+        const panel = make("table", "cut", "s2")
+        fake.selectShot("s2")
+        part(panel, "numberField").forceActiveFocus()
+        fake.calls = []
+
+        keyClick(Qt.Key_Escape)
+        keyClick("x")
+        keyClick(Qt.Key_Backspace)
+
+        compare(fake.calls, [])
+        verify(part(panel, "shotRows").activeFocus, "the rows have the keyboard")
+        part(panel, "openFields").clicked()
+        part(panel, "backToList").forceActiveFocus()
+        part(panel, "backToList").clicked()
+        verify(part(panel, "shotRows").activeFocus, "the rows have the keyboard")
+    }
+
+    // Tiles: a click is a pick from outside the table and opens the fields; back focuses the tiles.
+    function test_a_tile_opens_the_fields_and_back_focuses_the_tiles() {
+        const panel = make("tiles", "cut", "s1")
+
+        fake.selectShot("s2")
+        verify(part(panel, "shotDetails").visible)
+        part(panel, "backToList").clicked()
+
+        verify(part(panel, "shotTiles").visible)
+        verify(!part(panel, "numberField").activeFocus, "the hidden fields keep no keyboard")
+    }
+
+    // None selected shows the list; an edit of the selected shot does not change what shows.
+    function test_none_shows_the_list_and_an_edit_keeps_the_state() {
+        const panel = make("table", "cut", "s2")
+        fake.selectShot("s2")
+
+        panel.shot = Object.assign({}, panel.shot, { description: "neu" })
+        verify(part(panel, "shotDetails").visible)
+
+        panel.shot = null
+        verify(part(panel, "shotTable").visible)
+        verify(!part(panel, "shotDetails").visible)
+
+        panel.shot = tc.rows.find(r => r.id === "s3")
+        verify(part(panel, "shotTable").visible, "a shot selected without a pick shows the list")
+    }
+
+    // Whether `item` is `root` or below it.
+    function inside(item, root) {
+        for (let p = item; p; p = p.parent) {
+            if (p === root) {
+                return true
+            }
+        }
+        return false
+    }
+
+    // The fields took the keyboard from the list: stray keys edit nothing.
+    function checkKeysEditNothing(panel) {
+        const fields = part(panel, "shotDetails")
+        verify(inside(panel.Window.window.activeFocusItem, fields), "the keyboard is in the fields")
+        fake.calls = []
+        fake.selects = []
+
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Return)
+        keyClick("7")
+        keyClick(Qt.Key_Return)
+
+        compare(fake.calls, [])
+        compare(fake.selects, [])
+    }
+
+    function test_ctrl_enter_moves_the_keyboard_into_the_fields() {
+        const panel = make("table", "cut", "s2")
+        part(panel, "shotRows").forceActiveFocus()
+
+        keyClick(Qt.Key_Return, Qt.ControlModifier)
+
+        verify(part(panel, "shotDetails").visible)
+        checkKeysEditNothing(panel)
+    }
+
+    function test_a_pick_from_outside_moves_the_keyboard_from_the_list() {
+        const panel = make("table", "cut", "s2")
+        part(panel, "shotRows").forceActiveFocus()
+
+        fake.selectShot("s2")
+
+        checkKeysEditNothing(panel)
+    }
+
+    // Focus elsewhere (the plan, the timeline, a button) stays where it is.
+    function test_a_pick_leaves_the_keyboard_elsewhere() {
+        const panel = make("table", "cut", "s2")
+        const button = part(panel, "newShotButton")
+        button.forceActiveFocus()
+
+        fake.selectShot("s2")
+
+        verify(part(panel, "shotDetails").visible)
+        verify(button.activeFocus, "the keyboard stays")
+    }
+
+    // A new, copied or versioned shot is selected by the controller without a pick: its fields open.
+    function test_a_new_copied_or_versioned_shot_opens_its_fields() {
+        let panel = make("table", "cut", "s2")
+        part(panel, "copyShotButton").clicked()
+        verify(part(panel, "shotDetails").visible, "copy")
+
+        panel = make("table", "cut", "s2")
+        part(panel, "versionShotButton").triggered()
+        verify(part(panel, "shotDetails").visible, "version")
+
+        panel = make("table", "cut", "s2")
+        part(panel, "newShotButton").clicked()
+        part(panel, "newShotDialog").accept()
+        verify(part(panel, "shotDetails").visible, "new")
+
+        panel = make("table", "cut", "")
+        part(panel, "newShotButton").clicked()
+        part(panel, "newShotDialog").accept()
+        verify(!part(panel, "shotDetails").visible, "no shot appears in the fake: nothing to show")
+    }
+
+    // The window's own shortcuts of the plan (PlanKeys): they must not reach the plan from the card.
+    property int deletes: 0
+    property int escapes: 0
+    property bool planKeysOn: false
+    Shortcut { sequence: "Delete"; enabled: tc.planKeysOn; onActivated: tc.deletes++ }
+    Shortcut { sequence: "Escape"; enabled: tc.planKeysOn; onActivated: tc.escapes++ }
+
+    // S (or the palette) with the keyboard in the rows: the dialog takes it, and when it closes the
+    // keyboard goes to the new shot's card, not back to the hidden rows.
+    function test_a_new_shot_from_the_rows_moves_the_keyboard_to_the_card() {
+        const panel = make("table", "cut", "s2")
+        part(panel, "shotRows").forceActiveFocus()
+
+        keyClick(Qt.Key_S)
+        const dialog = part(panel, "newShotDialog")
+        verify(dialog.opened)
+        dialog.accept()
+
+        verify(part(panel, "shotDetails").visible)
+        tryVerify(() => !dialog.visible)
+        tryVerify(() => inside(panel.Window.window.activeFocusItem, part(panel, "shotDetails")), 2000, "the keyboard is in the card")
+        checkKeysEditNothing(panel)
+    }
+
+    // On the card the plan's keys stay with the card; Esc always goes back to the list.
+    function test_the_plans_keys_do_not_reach_the_plan_from_the_card() {
+        const panel = make("table", "cut", "s2")
+        fake.selectShot("s2")
+        tc.deletes = 0
+        tc.escapes = 0
+        tc.planKeysOn = true
+        part(panel, "shotDetails").forceActiveFocus()
+
+        keyClick(Qt.Key_Delete)
+        keyClick(Qt.Key_R)
+        keyClick(Qt.Key_G)
+        compare(tc.deletes, 0, "Delete reached the plan")
+        verify(part(panel, "shotDetails").visible)
+
+        keyClick(Qt.Key_Escape)
+        verify(part(panel, "shotTable").visible, "Esc returns the list")
+        compare(tc.escapes, 0, "Esc reached the plan")
+        tc.planKeysOn = false
     }
 
     // D-49: the scene head, the rare commands in a menu and nothing wider than the panel.

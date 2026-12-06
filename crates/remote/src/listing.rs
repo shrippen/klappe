@@ -13,9 +13,6 @@ use quick_xml::NsReader;
 
 use crate::{is_plain_name, RemoteError};
 
-/// Characters no Windows file name holds; refused in names the server lists.
-const WILDCARDS: [char; 6] = ['<', '>', '"', '|', '?', '*'];
-
 const DAV: Namespace<'static> = Namespace("DAV:");
 
 /// One file or folder inside a listed folder.
@@ -185,7 +182,7 @@ fn entry(response: &Response, own: &str) -> Result<Option<Entry>, RemoteError> {
     if name.is_empty() {
         return Err(RemoteError::Answer(format!("href without name: {href:?}")));
     }
-    if !is_plain_name(&name) || name.contains(WILDCARDS) {
+    if !is_plain_name(&name) {
         return Err(RemoteError::Answer(format!("unsafe name: {name:?}")));
     }
 
