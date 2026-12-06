@@ -10,6 +10,7 @@
 //!  ├─ takes     Take (day_id)           slate, time, values (Level::Take)
 //!  ├─ setups    SetupAnswers (day_id)   picture + setup, values (Level::NewSetup)
 //!  ├─ splats    Splat (day_id)          S<n>, room, light, values (Level::Splat)
+//!  ├─ media     Media (owner)           photo of a take or splat, voice note of a take
 //!  (every entity and field: deleted, a register; deleted entries are hidden, not removed)
 //! ```
 //! Every value that two devices can change is a `Reg`: the value and the mark of its last
@@ -29,10 +30,11 @@ use crate::stamp::Stamp;
 use crate::template::{Template, Values};
 
 /// Version of the stored data and the backup (NF-09, LF-61). 5 adds the shot of a setup
-/// (LF-73), 6 the splat of a take (LF-17), 7 focus as a distance (LF-14, LF-18).
-pub const SCHEMA: u32 = 7;
+/// (LF-73), 6 the splat of a take (LF-17), 7 focus as a distance (LF-14, LF-18), 8 the
+/// media of takes and splats.
+pub const SCHEMA: u32 = 8;
 /// The oldest version still read: 4 lacks the shot, 4 and 5 the splat of a take, which read
-/// as none. The data sheet is in use on set, so its data from before is kept.
+/// as none, 4 to 7 the media, which read as an empty list. The data sheet is in use on set, so its data from before is kept.
 pub const MIN_SCHEMA: u32 = 4;
 /// Version written into `take.yaml`, `splat.yaml`, `drehtag.yaml` and `datenblatt.json`.
 pub const EXPORT_SCHEMA: u32 = 2;
@@ -122,6 +124,9 @@ pub struct Sheet {
     pub takes: Vec<Take>,
     pub splats: Vec<Splat>,
     pub setups: Vec<SetupAnswers>,
+    /// Absent before schema 8.
+    #[serde(default)]
+    pub media: Vec<Media>,
 }
 
 impl Sheet {
@@ -142,6 +147,7 @@ impl Sheet {
             takes: Vec::new(),
             splats: Vec::new(),
             setups: Vec::new(),
+            media: Vec::new(),
         }
     }
 }
@@ -324,6 +330,42 @@ impl Splat {
     }
 }
 
+/// What a medium is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaKind {
+    /// A reference photo of a take or a splat.
+    Photo,
+    /// A voice note on a take.
+    Voice,
+}
+
+const PHOTO_EXT: &str = "jpg";
+const VOICE_EXT: &str = "m4a";
+
+impl MediaKind {
+    /// The extension of the file, which is not stored: it follows from the kind.
+    pub fn ext(&self) -> &'static str {
+        match self {
+            MediaKind::Photo => PHOTO_EXT,
+            MediaKind::Voice => VOICE_EXT,
+        }
+    }
+}
+
+/// A photo or voice note of a take or splat. Only the entry is data here; the file is
+/// `<id>.<ext>` on the device named by `born` (FORMAT.md, "Daten vom Set").
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Media {
+    pub id: Uuid,
+    /// Its `device()` holds the file and uploads it.
+    pub born: Mark,
+    /// The id of the take or splat it belongs to.
+    pub owner: Uuid,
+    pub kind: MediaKind,
+    pub deleted: Deleted,
+}
+
 /// Lens optics (LF-44).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -420,4 +462,4 @@ macro_rules! entity {
     };
 }
 
-entity!(Sheet => yes, Day => yes, Take => yes, Splat => yes, Lens => yes, Filter => yes, SetupAnswers => no);
+entity!(Sheet => yes, Day => yes, Take => yes, Splat => yes, Lens => yes, Filter => yes, Media => yes, SetupAnswers => no);

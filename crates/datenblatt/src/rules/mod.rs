@@ -3,6 +3,7 @@
 mod dates;
 mod focus;
 mod gaps;
+mod media;
 mod next;
 mod records;
 mod template_edit;

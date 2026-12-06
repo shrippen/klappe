@@ -213,6 +213,7 @@ impl Sheet {
                     .into_iter()
                     .chain(s.values.marks())
             }))
+            .chain(self.media.iter().flat_map(|m| [m.born, m.deleted.at]))
             .chain(
                 self.setups
                     .iter()
