@@ -482,6 +482,11 @@ fn targets_that_differ_only_in_case_are_refused() {
 fn card_files_that_differ_only_in_case_are_refused() {
     let sb = Sandbox::new("case-files");
     fs::write(sb.card().join("A001/CLIP1.MOV"), b"upper case twin").expect("write twin");
+    // A card folder that ignores case itself (NTFS, APFS) cannot hold both files.
+    let names = fs::read_dir(sb.card().join("A001")).expect("list").count();
+    if names < 3 {
+        return;
+    }
     let a = sb.target("A");
     let b = sb.target("B");
     let out = sb.abzug(&[&a, &b]);
