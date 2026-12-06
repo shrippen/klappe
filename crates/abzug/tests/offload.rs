@@ -48,8 +48,12 @@ impl Sandbox {
         self.root.join(name)
     }
 
+    /// A Klappe project folder: it holds `projekt.toml`.
     fn project(&self) -> PathBuf {
-        self.root.join("projekt")
+        let dir = self.root.join("projekt");
+        fs::create_dir_all(&dir).expect("mkdir project");
+        fs::write(dir.join("projekt.toml"), "format_version = 5\n").expect("projekt.toml");
+        dir
     }
 
     fn abzug(&self, targets: &[&PathBuf]) -> Output {
@@ -391,7 +395,6 @@ fn a_failed_project_report_keeps_the_summary() {
     use std::os::unix::fs::PermissionsExt;
     let sb = Sandbox::new("report-fails");
     let project = sb.project();
-    fs::create_dir_all(&project).expect("mkdir");
     fs::set_permissions(&project, fs::Permissions::from_mode(0o555)).expect("chmod");
     if fs::write(project.join("probe"), b"x").is_ok() {
         // Root writes anyway: nothing to test here.
@@ -404,4 +407,28 @@ fn a_failed_project_report_keeps_the_summary() {
     assert!(!out.status.success(), "{}", stdout(&out));
     assert!(stdout(&out).contains("4 files"), "{}", stdout(&out));
     assert!(stdout(&out).contains("project report"), "{}", stdout(&out));
+}
+
+/// `..` behind a folder that does not exist yet must not lead a target onto the card.
+#[test]
+fn a_target_through_a_missing_folder_onto_the_card_is_refused() {
+    let sb = Sandbox::new("dotdot-target");
+    let a = sb.target("A");
+    let sneaky = sb.root.join("neu/../CARD01/kopie");
+    let out = sb.abzug(&[&a, &sneaky]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!sb.card().join("kopie").exists());
+}
+
+/// A folder without `projekt.toml` is no project: a typo must not make a report elsewhere.
+#[test]
+fn a_folder_without_a_project_is_refused() {
+    let sb = Sandbox::new("no-project");
+    let (a, b) = (sb.target("A"), sb.target("B"));
+    let typo = sb.root.join("projket");
+    let typo_arg = typo.to_str().expect("utf-8 path");
+    let out = sb.abzug_with(&["--projekt", typo_arg], &[&a, &b]);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(!typo.exists());
+    assert!(!a.exists());
 }

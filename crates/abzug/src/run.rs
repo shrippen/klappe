@@ -11,7 +11,7 @@ use crate::template::{FileFacts, Template};
 use crate::verify::{hex, verify_all, ALGORITHM};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const FALLBACK_CARD: &str = "karte";
@@ -136,13 +136,40 @@ fn check(cfg: &Config) -> Result<(), AbzugError> {
         }
         seen.push(place);
     }
+
+    let Some(project) = &cfg.project else {
+        return Ok(());
+    };
+    let on_card = resolved(project)?.starts_with(&card);
+    if on_card || !project.join(PROJECT_FILE).is_file() {
+        return Err(AbzugError::BadProject(project.clone()));
+    }
     Ok(())
+}
+
+/// The file every Klappe project folder holds.
+const PROJECT_FILE: &str = "projekt.toml";
+
+/// `path` with `.` dropped and each `..` taking back the part before it, by the text alone:
+/// `/media/x/neu/../CARD01` is `/media/x/CARD01` even while `neu` does not exist.
+fn lexical(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 /// Where `path` really is, links and `.` resolved, also for a folder not made yet: its
 /// nearest existing parent resolved, the rest appended.
 fn resolved(path: &Path) -> Result<PathBuf, AbzugError> {
-    let absolute = std::path::absolute(path).map_err(io_at(path))?;
+    let absolute = lexical(&std::path::absolute(path).map_err(io_at(path))?);
     let mut rest = Vec::new();
     let mut head = absolute.as_path();
     loop {

@@ -16,6 +16,8 @@ pub enum AbzugError {
     TooFewTargets(usize),
     #[error("target is the card, inside it, or another target's folder: {0}")]
     BadTarget(PathBuf),
+    #[error("no Klappe project (projekt.toml), or it lies on the card: {0}")]
+    BadProject(PathBuf),
     #[error("source is not a folder: {0}")]
     BadSource(PathBuf),
     #[error("{path}: cannot use the report: {reason}")]
