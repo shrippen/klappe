@@ -208,7 +208,7 @@ impl Client {
 
     /// The bytes of file `path`; `None` if it does not exist.
     pub fn get(&self, path: &str) -> Result<Option<Vec<u8>>, RemoteError> {
-        let url = self.url(path, Kind::File)?;
+        let url = self.file_url(path)?;
         let request = self
             .request(Method::GET, &url)
             .body(())
@@ -230,7 +230,7 @@ impl Client {
         bytes: &[u8],
         condition: Condition,
     ) -> Result<Option<String>, RemoteError> {
-        let url = self.url(path, Kind::File)?;
+        let url = self.file_url(path)?;
         let mut builder = self.request(Method::PUT, &url);
         match &condition {
             Condition::Any => {}
@@ -255,10 +255,10 @@ impl Client {
         }
     }
 
-    /// Deletes file `path`, if it still has ETag `if_match` (any, for `None`). A file that
+    /// Deletes file `path` (never a folder), if it still has ETag `if_match` (any, for `None`). A file that
     /// is gone already is fine; `Changed` if the ETag differs.
     pub fn delete(&self, path: &str, if_match: Option<&str>) -> Result<(), RemoteError> {
-        let url = self.url(path, Kind::File)?;
+        let url = self.file_url(path)?;
         let mut builder = self.request(Method::DELETE, &url);
         if let Some(etag) = if_match {
             builder = builder.header("If-Match", etag);
@@ -331,6 +331,14 @@ impl Client {
         Ok(url)
     }
 
+    /// `url` for a file, which needs a name.
+    fn file_url(&self, path: &str) -> Result<String, RemoteError> {
+        if !names_file(path) {
+            return Err(RemoteError::Path(path.to_string()));
+        }
+        self.url(path, Kind::File)
+    }
+
     fn failed(&self, method: &'static str, path: &str, status: u16) -> RemoteError {
         if status == UNAUTHORIZED {
             return RemoteError::Login;
@@ -349,13 +357,33 @@ enum Kind {
     Folder,
 }
 
+/// The device names Windows opens instead of a file (`CON.txt` is `CON`).
+const WINDOWS_RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+
 /// Whether `name` is one plain path segment: not `.` or `..`, no separator, no control
-/// character. Checked on every path sent and on every name the server lists.
+/// character, and nothing a Windows machine reads as a drive (`C:evil`), a stream
+/// (`x.txt:ads`), a device (`CON`) or another name (`x.`, `x `). Checked on every path sent
+/// and on every name the server lists, so a later join on any system stays below its base.
 pub(crate) fn is_plain_name(name: &str) -> bool {
-    name != "."
-        && name != ".."
-        && !name.contains(['/', '\\'])
-        && !name.chars().any(char::is_control)
+    if name == "." || name == ".." || name.ends_with(['.', ' ']) {
+        return false;
+    }
+    if name.contains(['/', '\\', ':']) || name.chars().any(char::is_control) {
+        return false;
+    }
+
+    let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let numbered = |prefix: &str| {
+        stem.strip_prefix(prefix)
+            .is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
+    };
+    !(WINDOWS_RESERVED.contains(&stem.as_str()) || numbered("COM") || numbered("LPT"))
+}
+
+/// Whether `path` names a file: at least one segment, no trailing `/`. The account's root
+/// and its folders are not files (a `DELETE` of one would remove everything below).
+fn names_file(path: &str) -> bool {
+    !path.trim_matches('/').is_empty() && !path.ends_with('/')
 }
 
 /// `https://anna:geheim@h/dav/` → `https://h/dav/`.

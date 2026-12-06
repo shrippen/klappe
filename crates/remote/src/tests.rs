@@ -651,3 +651,106 @@ fn address_user_info_is_in_no_error_and_no_debug() {
     assert!(!printed.contains("geheim"), "{printed}");
     assert!(printed.contains("h.example"));
 }
+
+#[test]
+fn list_refuses_names_that_leave_the_folder_on_windows() {
+    let hrefs: [Answer; 8] = [
+        |_| listing_with("/dav/a/C%3Aevil"),
+        |_| listing_with("/dav/a/x.txt%3Aads"),
+        |_| listing_with("/dav/a/CON"),
+        |_| listing_with("/dav/a/nul.txt"),
+        |_| listing_with("/dav/a/LPT9.yaml"),
+        |_| listing_with("/dav/a/x."),
+        |_| listing_with("/dav/a/x%20"),
+        |_| listing_with("/dav/a/x%3Ay%2A"),
+    ];
+
+    for answer in hrefs {
+        let server = serve(answer);
+
+        let result = client(&server).list("a");
+
+        assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+    }
+}
+
+#[test]
+fn list_refuses_wildcards_but_not_lookalikes() {
+    let bad: [Answer; 5] = [
+        |_| listing_with("/dav/a/x%2Ay"),
+        |_| listing_with("/dav/a/x%3Cy"),
+        |_| listing_with("/dav/a/x%22y"),
+        |_| listing_with("/dav/a/x%7Cy"),
+        |_| listing_with("/dav/a/x%3Fy"),
+    ];
+    for answer in bad {
+        let server = serve(answer);
+
+        let result = client(&server).list("a");
+
+        assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+    }
+
+    let server = serve(|_| listing_with("/dav/a/console.yaml"));
+
+    assert!(client(&server).list("a").is_ok());
+}
+
+#[test]
+fn windows_paths_are_refused_unsent() {
+    let server = serve(|_| (200, b"x".to_vec()));
+    let client = client(&server);
+
+    for path in [
+        "C:evil",
+        "a/x.txt:ads",
+        "CON",
+        "a/aux.yaml",
+        "a/COM1",
+        "a/x.",
+        "a/x ",
+    ] {
+        assert!(
+            matches!(client.get(path), Err(RemoteError::Path(_))),
+            "{path:?}"
+        );
+    }
+
+    assert!(seen(&server).is_empty());
+}
+
+#[test]
+fn files_need_a_name_and_no_trailing_slash() {
+    let server = serve(|_| (200, b"x".to_vec()));
+    let client = client(&server);
+
+    for path in ["", "/", "a/", "//"] {
+        assert!(
+            matches!(client.get(path), Err(RemoteError::Path(_))),
+            "{path:?}"
+        );
+        assert!(
+            matches!(
+                client.put(path, b"x", Condition::Any),
+                Err(RemoteError::Path(_))
+            ),
+            "{path:?}"
+        );
+        assert!(
+            matches!(client.delete(path, None), Err(RemoteError::Path(_))),
+            "{path:?}"
+        );
+    }
+
+    assert!(seen(&server).is_empty());
+}
+
+#[test]
+fn list_refuses_bytes_that_are_not_utf8() {
+    // An overlong `..` that a lossy decoding would turn into replacement characters.
+    let server = serve(|_| listing_with("/dav/a/%C0%AE%C0%AE"));
+
+    let result = client(&server).list("a");
+
+    assert!(matches!(result, Err(RemoteError::Answer(_))), "{result:?}");
+}

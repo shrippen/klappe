@@ -13,6 +13,9 @@ use quick_xml::NsReader;
 
 use crate::{is_plain_name, RemoteError};
 
+/// Characters no Windows file name holds; refused in names the server lists.
+const WILDCARDS: [char; 6] = ['<', '>', '"', '|', '?', '*'];
+
 const DAV: Namespace<'static> = Namespace("DAV:");
 
 /// One file or folder inside a listed folder.
@@ -176,12 +179,13 @@ fn entry(response: &Response, own: &str) -> Result<Option<Entry>, RemoteError> {
     // The last segment before decoding, so `%2F` stays inside one name.
     let raw = raw_path(href).trim_end_matches('/');
     let name = percent_decode_str(raw.rsplit('/').next().unwrap_or(""))
-        .decode_utf8_lossy()
+        .decode_utf8()
+        .map_err(|e| RemoteError::Answer(format!("name not UTF-8 in {href:?}: {e}")))?
         .to_string();
     if name.is_empty() {
         return Err(RemoteError::Answer(format!("href without name: {href:?}")));
     }
-    if !is_plain_name(&name) {
+    if !is_plain_name(&name) || name.contains(WILDCARDS) {
         return Err(RemoteError::Answer(format!("unsafe name: {name:?}")));
     }
 
