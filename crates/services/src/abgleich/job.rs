@@ -34,6 +34,9 @@ pub(super) struct Job<'a> {
     pub(super) remote: BTreeMap<String, Remote>,
     /// Server folders known to be there, so a run asks for each once.
     made: BTreeSet<String>,
+    /// Names the server listed but Klappe left out: while there are any, a file missing on
+    /// the server may be one renamed there, so nothing is deleted here.
+    left_out: Vec<String>,
 }
 
 impl<'a> Job<'a> {
@@ -50,6 +53,7 @@ impl<'a> Job<'a> {
                 .map(|f| (f.path.clone(), f))
                 .collect(),
             made: BTreeSet::new(),
+            left_out: ctx.left_out,
         }
     }
 
@@ -57,7 +61,10 @@ impl<'a> Job<'a> {
     /// run; one that would fail every step (no network, login refused) ends the run, after the
     /// state of what was done is recorded.
     pub(super) fn apply(mut self, steps: &[Step]) -> Result<Lauf, ServiceError> {
-        let mut lauf = Lauf::default();
+        let mut lauf = Lauf {
+            left_out: self.left_out.clone(),
+            ..Lauf::default()
+        };
         let mut applied: Vec<(String, Outcome)> = Vec::new();
         let mut unsure: Vec<(String, String, Seen)> = Vec::new();
         let mut fatal = None;
@@ -119,7 +126,7 @@ impl<'a> Job<'a> {
             return Vec::new();
         }
         let listed = list_tree(&self.ab.client, &self.path).ok().flatten();
-        let listed = listed.unwrap_or_default();
+        let listed = listed.map(|tree| tree.files).unwrap_or_default();
         let find = |path: &str| listed.iter().find(|r| r.path == path);
 
         let mut out = Vec::new();
@@ -222,6 +229,9 @@ impl<'a> Job<'a> {
         let Some(here) = step.here.as_deref() else {
             return Ok(Done::Skipped);
         };
+        if !self.left_out.is_empty() {
+            return Ok(Done::Skipped);
+        }
         let Some(bytes) = read_sync_file(&self.ab.dir, here)? else {
             return Ok(Done::Gone(Moved::Nothing));
         };

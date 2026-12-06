@@ -337,6 +337,8 @@ fn an_upload_without_an_etag_in_the_answer_is_recorded_from_a_listing() {
     assert_eq!(f.dav.puts().len(), before);
 }
 
+/// A name that could leave the project, or one Windows reserves, is left out of the server's
+/// listing: never written, and the other files still sync.
 #[test]
 fn a_name_that_leaves_the_project_is_not_written() {
     for raw in ["..", "..%5Cx", "a%5Cb.txt", "C%3Ax.txt"] {
@@ -344,13 +346,50 @@ fn a_name_that_leaves_the_project_is_not_written() {
         f.dav.put(&remote("gut.txt"), b"gut");
         f.dav.inject(FOLDER, raw);
 
-        let run = f.ab.run();
+        let run = f.ab.run().unwrap();
 
-        assert!(run.is_err(), "{raw}");
+        assert_eq!(run.down, 1, "{raw}");
+        assert_eq!(read(&f.dir, "gut.txt"), "gut");
         let outside = f.dir.parent().unwrap();
         assert!(!outside.join("x").exists() && !outside.join("a\\b.txt").exists());
         assert!(!f.dir.join("a\\b.txt").exists());
     }
+}
+
+/// A file renamed on the server to a name Klappe leaves out (`a: neu.txt`) looks deleted
+/// there: the run must not delete it here, and tells which name it left out.
+#[test]
+fn a_file_renamed_to_a_left_out_name_is_not_deleted_here() {
+    let f = synced("umbenannt");
+    f.ab.run().unwrap();
+    f.dav.remove(&remote("a.txt"));
+    f.dav.inject(FOLDER, "a%3A%20neu.txt");
+
+    let run = f.ab.run().unwrap();
+
+    assert_eq!(
+        read(&f.dir, "a.txt"),
+        "eins",
+        "deleted although only left out"
+    );
+    assert_eq!(run.deleted, 0);
+    assert_eq!(run.left_out, vec!["a: neu.txt".to_string()]);
+}
+
+/// A held run names what it left out too: the plan it shows may hold deletes that are not
+/// carried out while names are left out.
+#[test]
+fn a_held_run_names_the_left_out_names() {
+    let f = synced("gehalten");
+    f.ab.run().unwrap();
+    f.dav.remove(&remote("szenen/b.txt"));
+    f.dav.remove(&remote("szenen/c.txt"));
+    f.dav.inject(FOLDER, "sz%3Aenen");
+
+    let run = f.ab.run().unwrap();
+
+    assert!(run.held.is_some());
+    assert_eq!(run.left_out, vec!["sz:enen".to_string()]);
 }
 
 #[test]

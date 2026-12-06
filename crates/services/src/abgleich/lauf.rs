@@ -75,6 +75,9 @@ pub struct Lauf {
     pub held: Option<Held>,
     /// Files left for the next run: changed during the run, or a step failed.
     pub skipped: Vec<String>,
+    /// Names on the server this run left out (one Windows reserves, `a: b.txt`), below the
+    /// linked folder; while there are any, nothing is deleted here.
+    pub left_out: Vec<String>,
 }
 
 /// A step carried out, for the numbers.
