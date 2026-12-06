@@ -77,7 +77,7 @@ jobs:
         run: pipx run tools/structure-check.py
       # The Qt app builds in the job `app` (Arch: current Qt 6 and Kirigami).
       - run: cargo clippy --workspace --exclude klappe-app --exclude klappe-abzug-fenster --all-targets -- -D warnings
-      - run: cargo test --workspace --exclude klappe-app
+      - run: cargo test --workspace --exclude klappe-app --exclude klappe-abzug-fenster
       # Klappe Companion's take.yaml as the VFX pipeline reads it: PyYAML (YAML 1.1), every free
       # text a string (crates/datenblatt, E-22).
       - name: take.yaml loads with PyYAML
