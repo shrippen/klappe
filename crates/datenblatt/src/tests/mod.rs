@@ -20,6 +20,7 @@ mod join_days;
 mod join_filters;
 mod join_projects;
 mod keys;
+mod media;
 mod merge;
 mod order;
 mod projects;

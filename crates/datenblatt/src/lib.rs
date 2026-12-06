@@ -31,9 +31,9 @@ pub use keys::all_keys;
 pub use mark::{DeviceId, Mark, Now, Reg};
 pub use merge::{merge, merge_projects};
 pub use model::{
-    Belongs, Day, Deleted, Entity, Filter, FilterSpec, Lens, LensSpec, Optics, Settings,
-    SetupAnswers, Sheet, ShotRef, Slate, Splat, Take, DAY_PRESETS, EXPORT_SCHEMA, MIN_SCHEMA,
-    SCHEMA,
+    Belongs, Day, Deleted, Entity, Filter, FilterSpec, Lens, LensSpec, Media, MediaKind, Optics,
+    Settings, SetupAnswers, Sheet, ShotRef, Slate, Splat, Take, DAY_PRESETS, EXPORT_SCHEMA,
+    MIN_SCHEMA, SCHEMA,
 };
 pub use projects::{clean_name, find_project, replace_projects, same_name, Added};
 pub use rules::{

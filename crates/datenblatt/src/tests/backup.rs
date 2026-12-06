@@ -58,10 +58,10 @@ fn backup_round_trip_and_schema_check() {
     let back = restore(&backup_json(std::slice::from_ref(&fx.sheet)).unwrap()).unwrap();
 
     assert_eq!(back, [fx.sheet]);
-    let newer = r#"{"schema": 8}"#;
+    let newer = r#"{"schema": 9}"#;
     assert!(matches!(
         restore(newer),
-        Err(VfxError::SchemaTooNew { found: 8, max: 7 })
+        Err(VfxError::SchemaTooNew { found: 9, max: 8 })
     ));
     let older = r#"{"schema": 1}"#;
     assert!(matches!(
@@ -103,8 +103,9 @@ fn a_backup_with_a_bad_span_is_refused_and_one_check_serves_both_readers() {
     assert!(matches!(restore(&json), Err(VfxError::BadSpan)));
     assert!(check_schema(Some(4)).is_ok());
     assert!(check_schema(Some(5)).is_ok());
+    assert!(check_schema(Some(8)).is_ok());
     assert!(matches!(
-        check_schema(Some(8)),
+        check_schema(Some(9)),
         Err(VfxError::SchemaTooNew { .. })
     ));
     assert!(matches!(
@@ -120,7 +121,7 @@ fn device_file_round_trip() {
 
     let yaml = device_yaml(std::slice::from_ref(&fx.sheet)).unwrap();
 
-    assert!(yaml.starts_with("schema: 7\nprojects:\n"), "{yaml}");
+    assert!(yaml.starts_with("schema: 8\nprojects:\n"), "{yaml}");
     assert_eq!(read_device(&yaml).unwrap(), [fx.sheet]);
     assert_eq!(read_device("schema: 4\nprojects: []\n").unwrap(), []);
 }
@@ -134,8 +135,8 @@ fn device_file_is_named_by_the_device() {
 #[test]
 fn device_file_of_newer_schema_or_with_conflict_is_refused() {
     assert!(matches!(
-        read_device("schema: 8\nprojects: []\n"),
-        Err(VfxError::SchemaTooNew { found: 8, max: 7 })
+        read_device("schema: 9\nprojects: []\n"),
+        Err(VfxError::SchemaTooNew { found: 9, max: 8 })
     ));
     assert!(matches!(
         read_device("projects: []\n"),
@@ -150,13 +151,14 @@ fn device_file_of_newer_schema_or_with_conflict_is_refused() {
 }
 
 /// The data sheet of an older schema as phones on set hold it: 5 has no splat on the takes,
-/// 4 no shot on the setups either.
+/// 4 no shot on the setups either, none before 8 has media.
 fn older(sheet: &Sheet, schema: u32) -> String {
     let mut backup: Json =
         serde_json::from_str(&backup_json(std::slice::from_ref(sheet)).unwrap()).unwrap();
     backup["schema"] = json!(schema);
     let project = &mut backup["projects"][0];
     project["schema"] = json!(schema);
+    project.as_object_mut().unwrap().remove("media");
     for take in project["takes"].as_array_mut().unwrap() {
         take.as_object_mut().unwrap().remove("splat");
     }
@@ -181,7 +183,7 @@ fn older_schemas_read_without_shot_or_splat_and_are_written_as_current() {
         take.splat = Reg::zero(None);
     }
 
-    for schema in [4, 5] {
+    for schema in [4, 5, 7] {
         let back = restore(&older(&fx.sheet, schema)).unwrap();
 
         assert_eq!(back, std::slice::from_ref(&want), "schema {schema}");
