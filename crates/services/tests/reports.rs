@@ -317,7 +317,8 @@ fn the_overview_offers_the_reports() {
             "kontakte",
             "statistik",
             "dialog",
-            "notizen"
+            "notizen",
+            "revisionen"
         ]
     );
     assert_eq!(overview.report_formats, ["pdf", "csv", "ods", "xlsx"]);

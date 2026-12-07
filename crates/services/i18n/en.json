@@ -1591,6 +1591,8 @@
  "report.text": "Text",
  "report.note": "Note",
  "report.synopsis": "Synopsis",
+ "report.revisionen": "Revisions",
+ "report.change": "Change",
  "department.direction": "Direction",
  "department.production": "Production",
  "department.unit-management": "Unit management",
