@@ -45,7 +45,7 @@ pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSp
 pub use compare::{compare, Comparison, Edit, LineChange, SceneDiff, ScenePlace, SceneStatus};
 pub use conflict::conflict_line;
 pub use emphasis::{emphasis_at, toggle_mark, EmphasisAt, Mark};
-pub use fadein_read::{read_fadein, FadeInLoss};
+pub use fadein_read::{read_fadein, read_osf, FadeInLoss};
 pub use fadein_write::{write_fadein, FadeInWriteLoss};
 pub use fdx::FdxLoss;
 pub use fdx_read::read_fdx;

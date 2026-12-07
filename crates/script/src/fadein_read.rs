@@ -16,6 +16,9 @@ use crate::xml::{parse_xml, FdxError, Node};
 use crate::{Element, Script};
 
 const ROOT: &str = "document";
+const TYPE: &str = "type";
+/// What the root element of an Open Screenplay file says it is.
+const OSF_TYPE: &str = "Open Screenplay Format document";
 const PARAGRAPHS: &str = "paragraphs";
 const TITLE_PAGE: &str = "titlepage";
 const PARA: &str = "para";
@@ -128,7 +131,24 @@ struct Out {
 /// Reads the XML of a Fade In file. Unknown paragraph styles become action. The loss says what
 /// Fountain could not keep.
 pub fn read_fadein(xml: &str) -> Result<(Script, FadeInLoss), FdxError> {
+    read_root(&parse_xml(xml)?)
+}
+
+/// `read_fadein` for a file that is only the XML (K-09, `.xml`): the root must say
+/// `type="Open Screenplay Format document"`, since any other XML may be called `.xml`.
+pub fn read_osf(xml: &str) -> Result<(Script, FadeInLoss), FdxError> {
     let root = parse_xml(xml)?;
+    if root.name == ROOT && root.attr(TYPE) == Some(OSF_TYPE) {
+        return read_root(&root);
+    }
+
+    Err(FdxError::new(&format!(
+        "the root is <{}>, not <{ROOT} {TYPE}=\"{OSF_TYPE}\">",
+        root.name
+    )))
+}
+
+fn read_root(root: &Node) -> Result<(Script, FadeInLoss), FdxError> {
     if root.name != ROOT {
         return Err(FdxError::new(&format!(
             "the root element is <{}>, not <{ROOT}>",

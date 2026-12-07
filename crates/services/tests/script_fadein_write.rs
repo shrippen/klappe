@@ -207,14 +207,14 @@ fn an_xml_file_without_the_osf_root_is_refused_and_changes_nothing() {
 
     let error = s.import_script(&path).unwrap_err();
 
-    assert!(matches!(error, ServiceError::NotOsf), "{error:?}");
+    assert!(matches!(error, ServiceError::NotOsf(_)), "{error:?}");
     assert_eq!(
         error_text(Language::German, &error),
-        "Keine Open-Screenplay-Datei: das Wurzelelement ist kein „Open Screenplay Format document“."
+        "Keine Open-Screenplay-Datei: the root is <document>, not <document type=\"Open Screenplay Format document\">"
     );
     assert_eq!(
         error_text(Language::English, &error),
-        "Not an Open Screenplay file: the root element is no \"Open Screenplay Format document\"."
+        "Not an Open Screenplay file: the root is <document>, not <document type=\"Open Screenplay Format document\">"
     );
     assert_eq!(s.script_text(), "INT. HOF - TAG\n");
 }
@@ -234,4 +234,16 @@ fn what_an_osf_file_lacks_is_worded() {
         osf_loss_text(Language::German, &loss),
         "Nicht in der OSF-Datei: Abschnitte 1, Notizen 1"
     );
+}
+
+#[test]
+fn a_broken_osf_file_is_named_open_screenplay() {
+    let path = out("osfout-broken.osf");
+    std::fs::write(&path, "<foo/>").unwrap();
+    let mut s = session("osfout-broken", "");
+
+    let error = s.import_script(&path).unwrap_err();
+
+    assert!(matches!(error, ServiceError::NotOsf(_)), "{error:?}");
+    assert!(error_text(Language::English, &error).starts_with("Not an Open Screenplay file"));
 }

@@ -302,6 +302,32 @@ fn another_root_is_an_error() {
     assert!(error.contains("<FinalDraft>"), "{error}");
 }
 
+/// K-09: the root of an unpacked `.xml` must say it is Open Screenplay.
+#[test]
+fn an_osf_root_may_use_single_quotes_and_spaces() {
+    for root in [
+        "<document type='Open Screenplay Format document' version='41'>",
+        "<document type = \"Open Screenplay Format document\">",
+    ] {
+        let xml = format!("{root}<paragraphs/></document>");
+
+        assert!(read_osf(&xml).is_ok(), "{root}");
+    }
+}
+
+#[test]
+fn a_foreign_root_is_no_osf_even_after_a_comment_naming_it() {
+    for xml in [
+        "<!-- <document type=\"Open Screenplay Format document\"> --><foo/>",
+        "<document type=\"Other\"><paragraphs/></document>",
+        "<document><paragraphs/></document>",
+    ] {
+        let error = read_osf(xml).unwrap_err().to_string();
+
+        assert!(error.contains("Open Screenplay"), "{xml}: {error}");
+    }
+}
+
 #[test]
 fn a_document_without_paragraphs_is_an_empty_book() {
     let (script, lost) = read_fadein("<document/>").unwrap();

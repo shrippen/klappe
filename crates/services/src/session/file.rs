@@ -20,8 +20,6 @@ const FADEIN_EXTENSION: &str = "fadein";
 /// The extensions of the unpacked Open Screenplay XML (K-09).
 const OSF_EXTENSION: &str = "osf";
 const XML_EXTENSION: &str = "xml";
-/// What the root element of an Open Screenplay file says it is.
-const OSF_TYPE: &str = "type=\"Open Screenplay Format document\"";
 
 impl Session {
     /// Opens a project folder; the first scene with a plan is current.
@@ -296,16 +294,20 @@ impl Session {
         // The book is kept as Fountain, whatever it was read from.
         let osf = is(OSF_EXTENSION) || is(XML_EXTENSION);
         if is(FADEIN_EXTENSION) || osf {
-            let xml = if osf {
-                klappe_store::load_script_file(path)?
+            let (script, loss) = if is(FADEIN_EXTENSION) {
+                let xml = klappe_store::load_fadein_file(path)?;
+                klappe_script::read_fadein(&xml)
+                    .map_err(|e| ServiceError::BadFadeIn(e.to_string()))?
             } else {
-                klappe_store::load_fadein_file(path)?
+                let xml = klappe_store::load_script_file(path)?;
+                // A `.osf` names its format; an `.xml` may be any XML, so its root must say so.
+                let read = if is(XML_EXTENSION) {
+                    klappe_script::read_osf(&xml)
+                } else {
+                    klappe_script::read_fadein(&xml)
+                };
+                read.map_err(|e| ServiceError::NotOsf(e.to_string()))?
             };
-            if is(XML_EXTENSION) && !is_osf_root(&xml) {
-                return Err(ServiceError::NotOsf);
-            }
-            let (script, loss) = klappe_script::read_fadein(&xml)
-                .map_err(|e| ServiceError::BadFadeIn(e.to_string()))?;
             let mut report = self.import_book(&klappe_script::write(&script))?;
             report.styles_lost = loss.styles;
             report.marks_lost = loss.marks;
@@ -328,16 +330,6 @@ impl Session {
 
         Ok(report)
     }
-}
-
-/// Whether the first `<document …>` tag of `xml` names the Open Screenplay Format.
-fn is_osf_root(xml: &str) -> bool {
-    let Some(start) = xml.find("<document") else {
-        return false;
-    };
-    let tag = xml[start..].split('>').next().unwrap_or_default();
-
-    tag.contains(OSF_TYPE)
 }
 
 /// Looks at the backup next to the project. One equal to the project is removed (nothing
