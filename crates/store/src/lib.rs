@@ -63,7 +63,7 @@ pub use disk::{
     encode_tree, file_name, kind_of, load_tree, read_tree, write_changes, FileKind, Tree,
 };
 pub use error::StoreError;
-pub use files::load_script_file;
+pub use files::{load_fadein_file, load_script_file};
 use files::{Dir, Kind};
 pub use folder::{
     folder_size, free_numbered, free_sibling, move_folder, move_to_trash, read_files, set_aside,

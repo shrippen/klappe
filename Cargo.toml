@@ -32,6 +32,8 @@ klappe-raster = { path = "crates/raster" }
 serde_norway = "0.9"
 # Time without a tz database: fixed offsets only (the stored offset is the local time).
 jiff = { version = "0.2", default-features = false, features = ["std", "serde"] }
+# Inflate for reading ZIP entries (pure Rust, MIT/Zlib/Apache-2.0).
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 uuid = { version = "1", features = ["v4", "v5", "serde"] }
 
 [workspace.lints.rust]

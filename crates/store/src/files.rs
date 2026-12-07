@@ -179,10 +179,35 @@ pub(crate) fn read_optional(path: &Path) -> Result<Option<String>, StoreError> {
 pub fn load_script_file(path: &Path) -> Result<String, StoreError> {
     let text = fs::read_to_string(path).map_err(|e| io_err(path, e))?;
 
-    // Line ends are LF in the book: the editor and the parser both count lines by it.
+    Ok(book_text(&text))
+}
+
+/// The name of the entry that holds a Fade In file's screenplay.
+const FADEIN_DOCUMENT: &str = "document.xml";
+
+/// Reads the screenplay XML of a Fade In file (`.fadein`, a ZIP archive) from anywhere:
+/// the text of `document.xml`, UTF-8, line ends as in `load_script_file`. A file that is no
+/// ZIP archive, has no such entry or whose entry is no UTF-8 is refused with the path in the
+/// error.
+pub fn load_fadein_file(path: &Path) -> Result<String, StoreError> {
+    let bytes = fs::read(path).map_err(|e| io_err(path, e))?;
+    let parse_err = |message: String| StoreError::Parse {
+        path: path.to_path_buf(),
+        message,
+    };
+
+    let xml = klappe_zip::entry(&bytes, FADEIN_DOCUMENT).map_err(|e| parse_err(e.to_string()))?;
+    let text = String::from_utf8(xml).map_err(|_| parse_err("not UTF-8".to_owned()))?;
+
+    Ok(book_text(&text))
+}
+
+/// `text` as the book holds it: no byte order mark, and LF line ends, since the editor and
+/// the parser both count lines by them.
+fn book_text(text: &str) -> String {
     let text = text.trim_start_matches('\u{feff}');
 
-    Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 /// Reads a TOML file. TOML can write `nan` and `inf`, which no value of a project may be: it
@@ -407,5 +432,50 @@ mod tests {
         let error = read_toml_merged::<Doc>(&path).expect_err("endless");
 
         assert!(matches!(error, StoreError::Parse { .. }));
+    }
+
+    fn fadein_file(scratch: &Scratch, entries: &[(&str, &[u8])]) -> PathBuf {
+        let mut zip = klappe_zip::Zip::default();
+        for (name, data) in entries {
+            zip.add(name, data).expect("add");
+        }
+        let path = scratch.0.join("buch.fadein");
+        fs::write(&path, zip.finish().expect("finish")).expect("write");
+
+        path
+    }
+
+    #[test]
+    fn a_fadein_file_gives_its_xml_with_lf_line_ends() {
+        let scratch = Scratch::new("fadein");
+        let xml = "\u{feff}<document>\r\n<t>Müller</t>\r<x/></document>";
+        let path = fadein_file(
+            &scratch,
+            &[("other", b"x"), ("document.xml", xml.as_bytes())],
+        );
+
+        let text = load_fadein_file(&path).expect("read");
+
+        assert_eq!(text, "<document>\n<t>Müller</t>\n<x/></document>");
+    }
+
+    #[test]
+    fn a_fadein_file_without_its_document_is_refused_with_the_path() {
+        let scratch = Scratch::new("fadein-none");
+        let path = fadein_file(&scratch, &[("other", b"x")]);
+
+        let error = load_fadein_file(&path).expect_err("refused").to_string();
+
+        assert!(error.starts_with(&path.display().to_string()), "{error}");
+    }
+
+    #[test]
+    fn a_fadein_file_that_is_no_archive_or_no_utf8_is_refused() {
+        let scratch = Scratch::new("fadein-bad");
+        let plain = scratch.write("plain.fadein", "<document/>");
+        let latin = fadein_file(&scratch, &[("document.xml", &[0xFC, 0xFC])]);
+
+        assert!(load_fadein_file(&plain).is_err());
+        assert!(load_fadein_file(&latin).is_err());
     }
 }
