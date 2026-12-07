@@ -11,7 +11,7 @@
 //! ```
 
 use klappe_export::ReportTable;
-use klappe_script::{inline_notes, parse_located, scene_spans, Element, Located};
+use klappe_script::{inline_notes, parse_located, plain_text, scene_spans, Element, Located};
 
 use super::Session;
 use crate::script_pages::ScriptPages;
@@ -50,7 +50,7 @@ impl Session {
 
                 Some(Where {
                     number: number.clone().unwrap_or_else(|| place.to_string()),
-                    heading: text.clone(),
+                    heading: plain_text(text),
                     page: pages.map(|p| page_of(p, head)).unwrap_or_default(),
                 })
             })
@@ -70,7 +70,9 @@ impl Session {
                 .unwrap_or_default();
             let mut between = own.is_none();
 
-            for element in &located[span.body.clone()] {
+            // `scene_spans` keeps the heading out of the body: its notes come first.
+            let head = span.head.map(|h| &located[h]);
+            for element in head.into_iter().chain(&located[span.body.clone()]) {
                 if matches!(element.element, Element::Section { .. }) {
                     between = true;
                 }
@@ -130,7 +132,12 @@ fn page_of(pages: &ScriptPages, head: &Located) -> String {
 fn found_in(element: &Element) -> Vec<(Found, String)> {
     let text = match element {
         Element::Note(text) => return vec![(Found::Note, text.clone())],
-        Element::Synopsis(text) => return vec![(Found::Synopsis, text.clone())],
+        Element::Synopsis(text) => {
+            let mut found = vec![(Found::Synopsis, plain_text(text))];
+            found.extend(notes_of(text));
+
+            return found;
+        }
         Element::SceneHeading { text, .. }
         | Element::Action(text)
         | Element::Parenthetical(text)
@@ -143,6 +150,11 @@ fn found_in(element: &Element) -> Vec<(Found, String)> {
         Element::PageBreak => return Vec::new(),
     };
 
+    notes_of(text)
+}
+
+/// The `[[notes]]` in the lines of `text`, as rows.
+fn notes_of(text: &str) -> Vec<(Found, String)> {
     text.lines()
         .flat_map(inline_notes)
         .map(|note| (Found::Note, note))

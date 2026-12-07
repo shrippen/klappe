@@ -120,3 +120,45 @@ fn a_book_without_scenes_has_no_notes_report() {
 
     assert!(matches!(result, Err(ServiceError::NoBookScenes)));
 }
+
+#[test]
+fn a_note_in_the_heading_is_a_row_and_not_in_the_head_column() {
+    let mut s = open(
+        "notes-head",
+        "INT. SAAL [[Licht prüfen]] – TAG #1#\n\nHallo.\n",
+    );
+
+    let rows = rows(&mut s, "notes-head-file");
+
+    let page = s.script_pages().unwrap().scenes[0].page.to_string();
+    assert_eq!(
+        rows[1..],
+        [row([
+            "1",
+            "INT. SAAL – TAG",
+            &page,
+            "Notiz",
+            "Licht prüfen"
+        ])]
+    );
+}
+
+#[test]
+fn a_note_in_a_synopsis_is_a_row_after_it() {
+    let mut s = open(
+        "notes-syn",
+        "INT. SAAL – TAG #1#\n\n= Syn [[x]]\n\nHallo.\n",
+    );
+
+    let rows = rows(&mut s, "notes-syn-file");
+
+    let head = "INT. SAAL – TAG";
+    let page = s.script_pages().unwrap().scenes[0].page.to_string();
+    assert_eq!(
+        rows[1..],
+        [
+            row(["1", head, &page, "Synopse", "Syn"]),
+            row(["1", head, &page, "Notiz", "x"]),
+        ]
+    );
+}
