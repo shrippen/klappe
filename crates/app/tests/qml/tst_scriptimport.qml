@@ -135,7 +135,7 @@ TestCase {
         tryVerify(() => imp.report.opened)
         const lost = findChild(imp.report.contentItem, "reportLost")
         verify(lost.visible)
-        compare(lost.text, "Nicht übernommen: Lesezeichen 3, Formatierung 2, unbekannte Absätze 1, Titelzeilen ohne Feld 1")
+        compare(lost.text, "Nicht übernommen: Lesezeichen 3, Formatierung 2, Absätze nur als Handlung 1, Titelzeilen ohne Feld 1")
     }
 
     function test_only_the_lost_parts_are_listed() {

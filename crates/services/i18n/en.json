@@ -332,7 +332,7 @@
  "script.reportLost": "Not kept: {list}",
  "script.lostMarks": "bookmarks {count}",
  "script.lostLayout": "formatting {count}",
- "script.lostUnknown": "unknown paragraphs {count}",
+ "script.lostUnknown": "paragraphs kept only as action {count}",
  "script.lostTitle": "title lines without a field {count}",
  "script.fdxBreaks": "page breaks {count}",
  "script.imported": "Screenplay loaded.",

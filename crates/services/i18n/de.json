@@ -332,7 +332,7 @@
  "script.reportLost": "Nicht übernommen: {list}",
  "script.lostMarks": "Lesezeichen {count}",
  "script.lostLayout": "Formatierung {count}",
- "script.lostUnknown": "unbekannte Absätze {count}",
+ "script.lostUnknown": "Absätze nur als Handlung {count}",
  "script.lostTitle": "Titelzeilen ohne Feld {count}",
  "script.fdxBreaks": "Seitenumbrüche {count}",
  "script.imported": "Drehbuch geladen.",

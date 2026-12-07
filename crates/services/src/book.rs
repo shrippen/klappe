@@ -45,7 +45,7 @@ pub struct ImportReport {
     /// neighbour's.
     pub styles_lost: usize,
     /// Fade In only, as `FadeInLoss` counts them: bookmarks and synopsis colours, layout
-    /// (styles, fonts, columns), paragraphs of an unknown style or without a speaker, and title
+    /// (styles, fonts, columns), paragraphs of an unknown style or a speechless dialogue (both kept as action), and title
     /// lines no field could be told for.
     pub marks_lost: usize,
     pub layout_lost: usize,
