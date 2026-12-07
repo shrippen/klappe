@@ -5,7 +5,7 @@ use crate::fdx::{
     LEFT, NEW_PAGE, NUMBER, PARAGRAPH, PARENTHETICAL, RIGHT, ROOT, STYLE, TEXT, TITLE_PAGE,
     TRANSITION, TYPE, YES,
 };
-use crate::inline::{visible_runs, Marks};
+use crate::inline::{inline_runs, visible_runs, Marks};
 use crate::title::TITLE_KEYS;
 use crate::xml::{Kid, Node};
 use crate::{Element, Script};
@@ -229,22 +229,68 @@ pub(crate) fn note_runs(text: &str, notes: &mut Vec<String>) -> Vec<(Style, Stri
         if n > 0 {
             push_piece(&mut pieces, Style::default(), "\n");
         }
-        let mut parts = visible_runs(line);
-        for k in 0..parts.len() {
-            close_gap(&mut parts, k);
-        }
-        for (marks, part) in parts {
-            if marks.note {
-                // Neighbouring notes are one run: `[[a]][[b]]`.
-                let inner = part.trim_start_matches("[[").trim_end_matches("]]");
-                notes.extend(inner.split("]][[").map(str::to_owned));
-                continue;
-            }
+        for (marks, part) in without_notes(visible_runs(line), notes) {
             push_piece(&mut pieces, style_of(marks), &part);
         }
     }
 
     pieces
+}
+
+/// The parts of a line without its notes, which go to `notes` in text order, without their
+/// brackets. A note taken out leaves no double space (`a [[x]] b` gives `a b`) and none at
+/// the start or end of the line; notes with only spaces between them count as one.
+fn without_notes(parts: Vec<(Marks, String)>, notes: &mut Vec<String>) -> Vec<(Marks, String)> {
+    let mut joined: Vec<(Marks, String)> = Vec::new();
+    for (n, (marks, part)) in parts.iter().enumerate() {
+        let between = n > 0
+            && !marks.note
+            && part.trim().is_empty()
+            && parts[n - 1].0.note
+            && parts.get(n + 1).is_some_and(|next| next.0.note);
+        if between {
+            continue;
+        }
+
+        match joined.last_mut() {
+            Some((last, text)) if last.note && marks.note => text.push_str(part),
+            _ => joined.push((*marks, part.clone())),
+        }
+    }
+
+    for at in 0..joined.len() {
+        close_gap(&mut joined, at);
+    }
+
+    let mut kept = Vec::new();
+    for (marks, part) in joined {
+        if !marks.note {
+            kept.push((marks, part));
+            continue;
+        }
+
+        // Neighbouring notes are one run: `[[a]][[b]]`.
+        let inner = part.trim_start_matches("[[").trim_end_matches("]]");
+        notes.extend(inner.split("]][[").map(str::to_owned));
+    }
+
+    kept
+}
+
+/// The text of a line that is no inline Fountain (heading, name, transition) without its
+/// notes, which go to `notes`; its marks of emphasis stay.
+pub(crate) fn text_without_notes(text: &str, notes: &mut Vec<String>) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let (runs, _) = inline_runs(text, false);
+    let parts = runs
+        .iter()
+        .map(|run| (run.marks, chars[run.start..run.end].iter().collect()))
+        .collect();
+
+    without_notes(parts, notes)
+        .into_iter()
+        .map(|(_, part)| part)
+        .collect()
 }
 
 /// A note taken out between two spaces, or at the start or end of the line next to one, would

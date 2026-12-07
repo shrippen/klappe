@@ -378,3 +378,41 @@ Dritte [[a]][[b]] Zeile.\n";
         "{xml}"
     );
 }
+
+#[test]
+fn notes_with_a_space_between_leave_one_gap() {
+    let text = "INT. HOF - TAG\n\nEr [[a]] [[b]] geht.\n[[c]] [[d]] Dann.\nEr geht [[e]] [[f]]\n";
+
+    let (xml, _) = write_book(text);
+
+    assert!(
+        xml.contains("<text>Er geht.\nDann.\nEr geht</text>"),
+        "{xml}"
+    );
+    assert!(xml.contains("note=\"a b c d e f\""), "{xml}");
+}
+
+#[test]
+fn fdx_drops_the_same_gaps() {
+    let mut notes = 0;
+
+    let runs = crate::fdx_write::style_runs("Er [[a]] [[b]] geht.", &mut notes);
+
+    assert_eq!(notes, 2);
+    assert_eq!(runs[0].1, "Er geht.");
+}
+
+#[test]
+fn notes_in_a_heading_cue_or_transition_are_the_paragraphs_note() {
+    let text = "INT. HOF - TAG [[im Kopf]]\n\nANNA [[Stimme]]\nHallo.\n\nCUT TO: [[hart]]\n";
+
+    let (xml, loss) = write_book(text);
+
+    assert!(loss.is_empty(), "{loss:?}");
+    assert!(!xml.contains("[["), "{xml}");
+    for note in ["im Kopf", "Stimme", "hart"] {
+        assert!(xml.contains(&format!("note=\"{note}\"")), "{note}\n{xml}");
+    }
+    assert!(xml.contains("<text>INT. HOF - TAG</text>"), "{xml}");
+    assert!(xml.contains("<text>CUT TO:</text>"), "{xml}");
+}

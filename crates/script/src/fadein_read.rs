@@ -203,7 +203,7 @@ fn read_para(par: &Node, out: &mut Out) {
     let text = text.trim();
     if text.is_empty() {
         // An empty paragraph adds nothing but may still carry the scene's synopsis.
-        add_synopsis(par, out);
+        add_synopsis_and_note(par, out);
         return;
     }
 
@@ -245,7 +245,7 @@ fn read_para(par: &Node, out: &mut Out) {
     }
     place_lines(out, element);
 
-    add_synopsis(par, out);
+    add_synopsis_and_note(par, out);
 }
 
 /// `place` for an element; a centered one of several lines is one element per line.
@@ -264,7 +264,7 @@ fn centered(kind: Kind, style: Option<&Node>) -> Kind {
 }
 
 /// The paragraph's synopsis and note as elements behind it.
-fn add_synopsis(par: &Node, out: &mut Out) {
+fn add_synopsis_and_note(par: &Node, out: &mut Out) {
     for (attr, make) in [
         (SYNOPSIS, Element::Synopsis as fn(String) -> Element),
         (NOTE, Element::Note),

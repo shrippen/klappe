@@ -11,7 +11,7 @@
 
 use crate::fadein_read::{MARK_AUTHOR, MARK_CONTACT, MARK_COPYRIGHT, MARK_DRAFT, MARK_TITLE};
 use crate::fdx::Style;
-use crate::fdx_write::note_runs;
+use crate::fdx_write::{note_runs, text_without_notes};
 use crate::inline::plain_text;
 use crate::title::rank;
 use crate::xml::{Kid, Node};
@@ -269,7 +269,7 @@ pub fn write_fadein(
         .with_attr("version", VERSION)
         .with_node(info)
         .with_node(settings(paper))
-        .with_node(styles(numbered(&script.elements)))
+        .with_node(styles(numbering(&script.elements)))
         .with_node(paragraphs);
     if !script.title_page.is_empty() {
         root = root.with_node(title_page(&script.title_page, &mut loss));
@@ -297,9 +297,16 @@ fn settings(paper: PageSize) -> Node {
     node
 }
 
-/// Whether a scene heading has a number.
-fn numbered(elements: &[Element]) -> bool {
-    elements.iter().any(|el| {
+/// Whether the numbers of the scenes show.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Numbering {
+    Off,
+    On,
+}
+
+/// `On` if a scene heading has a number.
+fn numbering(elements: &[Element]) -> Numbering {
+    let any = elements.iter().any(|el| {
         matches!(
             el,
             Element::SceneHeading {
@@ -307,10 +314,15 @@ fn numbered(elements: &[Element]) -> bool {
                 ..
             }
         )
-    })
+    });
+
+    match any {
+        true => Numbering::On,
+        false => Numbering::Off,
+    }
 }
 
-fn styles(numbered: bool) -> Node {
+fn styles(numbering: Numbering) -> Node {
     let mut node = Node::new("styles");
 
     for def in &DEFS {
@@ -326,7 +338,7 @@ fn styles(numbered: bool) -> Node {
         for (key, value) in FONT.iter().chain(def.extra) {
             style = style.with_attr(key, value);
         }
-        if numbered && def.name == SCENE_HEADING {
+        if numbering == Numbering::On && def.name == SCENE_HEADING {
             for (key, value) in NUMBERING {
                 style = style.with_attr(key, value);
             }
@@ -533,11 +545,17 @@ fn add_note(par: &mut Node, text: &str) {
     }
 }
 
-/// A paragraph whose text is no inline Fountain (heading, name, transition): one run, as is.
+/// A paragraph whose text is no inline Fountain (heading, name, transition): one run, as is,
+/// except the notes in it, which are the paragraph's `note`.
 fn raw_para(style: &str, text: &str) -> Node {
-    Node::new(PARA)
+    let mut notes = Vec::new();
+    let text = text_without_notes(text, &mut notes);
+    let mut par = Node::new(PARA)
         .with_node(Node::new(STYLE_NODE).with_attr(BASE_STYLE, style))
-        .with_node(Node::new(RUN).with_text(text))
+        .with_node(Node::new(RUN).with_text(&text));
+    notes.iter().for_each(|note| add_note(&mut par, note));
+
+    par
 }
 
 /// A text run; its emphasis stands as attributes.
