@@ -31,7 +31,13 @@ const ALL_CAPS: &str = "allcaps";
 /// The styles `<styles>` defines, and the built-in ones Fade In shows in capitals.
 const STYLES: &str = "styles";
 const NAME: &str = "name";
-const CAPS_BY_DEFAULT: [&str; 3] = ["Scene Heading", "Character", "Transition"];
+const CAPS_BY_DEFAULT: [&str; 5] = [
+    "Scene Heading",
+    "Character",
+    "Character - Left",
+    "Character - Right",
+    "Transition",
+];
 /// Attributes of a paragraph that Fountain has no place for.
 /// (`edited_by` is authorship tracking, on nearly every paragraph: no loss.)
 const PARA_MARKS: [&str; 2] = ["bookmark", "synopsis_color"];
@@ -56,7 +62,8 @@ pub struct FadeInLoss {
     /// Paragraphs with a style beyond its name (alignment, colours, indent) and runs with a
     /// font.
     pub layout: usize,
-    /// Paragraphs of a style this reader does not know; they became action.
+    /// Paragraphs of a style this reader does not know, and dialogue or parentheticals with no
+    /// speaker in their scene; they became action.
     pub unknown: usize,
     /// Title page lines that no key could be told for; they stand under `Notes`.
     pub title_lines: usize,
@@ -103,6 +110,8 @@ struct Out {
     loss: FadeInLoss,
     /// The left voice of a dual dialogue has been read: the next cue is the right one.
     left_open: bool,
+    /// The name of the last cue of the scene: who speaks on after an action.
+    speaker: Option<String>,
     /// The `<styles>` element, for the capitals a definition asks for.
     styles: Option<Node>,
 }
@@ -122,6 +131,7 @@ pub fn read_fadein(xml: &str) -> Result<(Script, FadeInLoss), FdxError> {
         elements: Vec::new(),
         loss: FadeInLoss::default(),
         left_open: false,
+        speaker: None,
         styles: root.child(STYLES).cloned(),
     };
     if let Some(body) = root.child(PARAGRAPHS) {
@@ -192,13 +202,61 @@ fn read_para(par: &Node, out: &mut Out) {
         Kind::Parenthetical | Kind::Dialogue | Kind::Side => {}
         _ => out.left_open = false,
     }
-    push(&mut out.elements, element);
+    place(out, element);
 
     let synopsis = par.attr(SYNOPSIS).unwrap_or_default();
     let synopsis = synopsis.split_whitespace().collect::<Vec<_>>().join(" ");
     if !synopsis.is_empty() {
         out.elements.push(Element::Synopsis(synopsis));
     }
+}
+
+/// Adds the element. A dialogue or parenthetical that no cue, parenthetical or dialogue
+/// precedes is the last speaker going on after an action: the cue stands before it again
+/// (Klappe prints the CONT'D itself). With no speaker in the scene it is action, and counted.
+fn place(out: &mut Out, element: Element) {
+    match &element {
+        Element::SceneHeading { .. } => out.speaker = None,
+        Element::Character { name, .. } => out.speaker = Some(name.clone()),
+        Element::Dialogue(_) | Element::Parenthetical(_) => return orphan(out, element),
+        _ => {}
+    }
+
+    push(&mut out.elements, element);
+}
+
+/// `place` for a dialogue or parenthetical.
+fn orphan(out: &mut Out, element: Element) {
+    let before = out
+        .elements
+        .iter()
+        .rev()
+        .find(|e| !matches!(e, Element::Synopsis(_)));
+    let spoken = matches!(
+        before,
+        Some(Element::Character { .. } | Element::Parenthetical(_) | Element::Dialogue(_))
+    );
+    if spoken {
+        return push(&mut out.elements, element);
+    }
+
+    let Some(name) = out.speaker.clone() else {
+        out.loss.unknown += 1;
+        let text = match element {
+            Element::Parenthetical(text) => format!("({text})"),
+            Element::Dialogue(text) => text,
+            _ => return,
+        };
+
+        return push(&mut out.elements, Element::Action(text));
+    };
+
+    out.elements.push(Element::Character {
+        name,
+        extension: None,
+        dual: false,
+    });
+    push(&mut out.elements, element);
 }
 
 /// Adds the element. Dialogue paragraphs in a row are one block: Fountain has no other way to

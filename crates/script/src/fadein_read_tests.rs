@@ -152,11 +152,12 @@ fn runs_that_cannot_keep_their_emphasis_are_counted() {
 
 #[test]
 fn several_runs_make_one_paragraph() {
-    let body = "<para><style basestyle=\"Dialogue\"/><text>Eins, </text><text>zwei, </text><text>drei.</text></para>";
+    let body = "<para><style basestyle=\"Character\"/><text>Anna</text></para>\
+        <para><style basestyle=\"Dialogue\"/><text>Eins, </text><text>zwei, </text><text>drei.</text></para>";
 
     assert_eq!(
-        read(body),
-        vec![Element::Dialogue("Eins, zwei, drei.".to_owned())]
+        read(body)[1],
+        Element::Dialogue("Eins, zwei, drei.".to_owned())
     );
 }
 
@@ -376,6 +377,11 @@ fn whole_book() -> String {
         para("Parenthetical", "(leise)"),
         para("Dialogue", "Drei."),
         para("Dialogue", "Vier."),
+        para("Action", "Sie wartet."),
+        para("Dialogue", "Fünf."),
+        para("Action", "Sie blickt auf."),
+        para("Parenthetical", "(leise)"),
+        para("Dialogue", "Sechs."),
         para("Character - Left", "Bert"),
         para("Dialogue - Left", "Links."),
         para("Dialogue - Left", "Noch links."),
@@ -402,4 +408,73 @@ fn the_book_survives_write_and_parse() {
             .count()
     };
     assert_eq!(dialogues(&back.elements), dialogues(&script.elements));
+}
+
+fn cue_of(name: &str) -> Element {
+    cue(name, None, false)
+}
+
+#[test]
+fn a_dialogue_after_action_gets_the_last_speaker_again() {
+    let body = [
+        para("Scene Heading", "Int. Garten"),
+        para("Character", "Anna (V.O.)"),
+        para("Dialogue", "Eins."),
+        para("Action", "Regen."),
+        para("Dialogue", "Zwei."),
+        para("Action", "Wind."),
+        para("Parenthetical", "(leise)"),
+        para("Dialogue", "Drei."),
+    ]
+    .concat();
+
+    let elements = read(&body);
+
+    assert_eq!(
+        &elements[3..],
+        &[
+            Element::Action("Regen.".to_owned()),
+            cue_of("ANNA"),
+            Element::Dialogue("Zwei.".to_owned()),
+            Element::Action("Wind.".to_owned()),
+            cue_of("ANNA"),
+            Element::Parenthetical("leise".to_owned()),
+            Element::Dialogue("Drei.".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn the_second_voice_is_repeated_without_the_dual_mark() {
+    let body = [
+        para("Scene Heading", "Int. Garten"),
+        para("Character - Left", "Anna"),
+        para("Dialogue - Left", "Links."),
+        para("Character", "Bert"),
+        para("Dialogue", "Rechts."),
+        para("Action", "Stille."),
+        para("Dialogue", "Noch."),
+    ]
+    .concat();
+
+    assert_eq!(read(&body)[6], cue_of("BERT"));
+}
+
+#[test]
+fn a_dialogue_without_a_speaker_in_the_scene_is_action_and_counted() {
+    let body = [
+        para("Scene Heading", "Int. Garten"),
+        para("Character", "Anna"),
+        para("Dialogue", "Eins."),
+        para("Scene Heading", "Ext. Hof"),
+        para("Dialogue", "Allein."),
+        para("Parenthetical", "(leise)"),
+    ]
+    .concat();
+
+    let (script, lost) = read_fadein(&doc("", &body)).unwrap();
+
+    assert_eq!(script.elements[4], Element::Action("Allein.".to_owned()));
+    assert_eq!(script.elements[5], Element::Action("(leise)".to_owned()));
+    assert_eq!(lost.unknown, 2);
 }
