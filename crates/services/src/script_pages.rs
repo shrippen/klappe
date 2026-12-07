@@ -20,6 +20,7 @@ pub use klappe_export::SceneNumbers;
 
 use crate::catalog::Language;
 use crate::session::{Revision, Revisions};
+use crate::versions::text_language;
 
 /// The first line of a page after the first (DB-30).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -305,11 +306,7 @@ impl Layout {
             scene_numbers: print.scene_numbers,
             header,
             revision: revision.map(|r| r.header.clone()),
-            title_page_mark: match layout_language(setup, print.language) {
-                ScriptLanguage::De => Language::German,
-                ScriptLanguage::En => Language::English,
-            }
-            .text(TITLE_PAGE_KEY),
+            title_page_mark: text_language(setup, print.language).text(TITLE_PAGE_KEY),
         }
     }
 
