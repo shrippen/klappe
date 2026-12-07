@@ -223,9 +223,13 @@ fn list_key(person: &Person) -> (usize, String) {
         .department
         .and_then(|d| Department::ALL.iter().position(|a| *a == d))
         .unwrap_or(Department::ALL.len());
-    let name = person
-        .name
-        .to_lowercase()
+
+    (place, fold_name(&person.name))
+}
+
+/// `name` folded for a German reader: lower case, `ä ö ü` as `a o u`, `ß` as `ss`.
+pub(super) fn fold_name(name: &str) -> String {
+    name.to_lowercase()
         .chars()
         .map(|c| match c {
             'ä' => "a".to_owned(),
@@ -234,9 +238,7 @@ fn list_key(person: &Person) -> (usize, String) {
             'ß' => "ss".to_owned(),
             other => other.to_string(),
         })
-        .collect();
-
-    (place, name)
+        .collect()
 }
 
 fn person_row(person: &Person, contact: klappe_model::Contact) -> PersonRow {

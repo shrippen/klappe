@@ -120,11 +120,7 @@ fn page_of(pages: &ScriptPages, head: &Located) -> String {
         return String::new();
     };
 
-    pages
-        .breaks
-        .iter()
-        .find(|b| b.page == span.page)
-        .map_or_else(|| span.page.to_string(), |b| b.label.clone())
+    pages.label_of(span.page)
 }
 
 /// The notes and the synopsis `element` is or holds: a note on a line of its own, a synopsis,

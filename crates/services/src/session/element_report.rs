@@ -10,6 +10,7 @@
 use klappe_export::ReportTable;
 use klappe_model::ElementCategory;
 
+use super::team::fold_name;
 use super::Session;
 use crate::Language;
 
@@ -34,13 +35,10 @@ impl Session {
         let mut needs: Vec<Need> = Vec::new();
 
         for (i, scene) in self.book_scenes() {
-            // Page 1 has no break; the others are called as on paper (`3`, `3A`).
-            let page = spans.get(&scene.id).map(|span| {
-                let own = pages.and_then(|p| p.breaks.iter().find(|b| b.page == span.page));
-
-                own.map_or_else(|| span.page.to_string(), |b| b.label.clone())
-            });
-            let page = page.unwrap_or_default();
+            let page = pages.zip(spans.get(&scene.id));
+            let page = page
+                .map(|(p, span)| p.label_of(span.page))
+                .unwrap_or_default();
 
             for (category, elements) in self.extract_categories(i, scene) {
                 let place = ElementCategory::ALL.iter().position(|c| *c == category);
@@ -64,7 +62,7 @@ impl Session {
                 }
             }
         }
-        needs.sort_by_cached_key(|n| (n.category, n.element.name.to_lowercase()));
+        needs.sort_by_cached_key(|n| (n.category, fold_name(&n.element.name)));
 
         let rows = needs
             .iter()

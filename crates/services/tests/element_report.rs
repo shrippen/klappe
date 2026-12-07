@@ -66,7 +66,7 @@ EXT. HAFEN – NACHT #3#\n\nWeiter.\n\n"
 
 /// Two categories. `Brief` (prop) is on the sheets of 1, 2 and 3; `Mantel` (costume) is on the
 /// sheet of 1 and in the look `Regen`, which ANNA wears in 1 and 3; `Hut` (costume) is only in
-/// the look `Sonne`, worn in 2; `Zange` (prop) is only in the struck scene 9.
+/// the look `Sonne`, worn in 2; `Öllampe` (prop) is on the sheet of 1; `Zange` (prop) is on the sheet of 3; `Kette` (prop) is only in the struck scene 9.
 fn open(name: &str) -> Session {
     let dir = dir_of(name);
     let mut project = Project::new("Test");
@@ -83,12 +83,16 @@ fn open(name: &str) -> Session {
     let brief = s.add_element(ElementCategory::Prop, "Brief").unwrap();
     let mantel = s.add_element(ElementCategory::Costume, "Mantel").unwrap();
     let zange = s.add_element(ElementCategory::Prop, "Zange").unwrap();
+    let kette = s.add_element(ElementCategory::Prop, "Kette").unwrap();
+    let lampe = s.add_element(ElementCategory::Prop, "Öllampe").unwrap();
     for (scene, element) in [
         ("aaaa", &brief),
         ("bbbb", &brief),
         ("cccc", &brief),
         ("aaaa", &mantel),
-        ("dddd", &zange),
+        ("dddd", &kette),
+        ("cccc", &zange),
+        ("aaaa", &lampe),
     ] {
         in_scene(&mut s, scene, element);
     }
@@ -178,16 +182,19 @@ fn a_row_per_element_by_category_then_name() {
         .iter()
         .map(|r| (&*r[0], &*r[1], &*r[3], &*r[5]))
         .collect();
-    // Costume before prop (the sheet's order); names alike; Zange only in a struck scene.
+    // Costume before prop (the sheet's order); names folded, so Öllampe stands at O (after
+    // Brief, before Zange); Kette is only in a struck scene.
     assert_eq!(
         cells,
         [
             ("Kostüm", "Hut", "2", "1"),
             ("Kostüm", "Mantel", "1, 3", "2"),
             ("Requisite", "Brief", "1, 2, 3", "3"),
+            ("Requisite", "Öllampe", "1", "1"),
+            ("Requisite", "Zange", "3", "1"),
         ]
     );
-    assert!(rows.iter().all(|r| r[1] != "Zange"));
+    assert!(rows.iter().all(|r| r[1] != "Kette"));
     assert_eq!(rows[1][2], "offen");
 }
 
