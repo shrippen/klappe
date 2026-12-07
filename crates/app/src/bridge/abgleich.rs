@@ -400,14 +400,16 @@ impl qobject::Controller {
         }
     }
 
-    /// Links the project to server folder `path` and syncs.
+    /// Links the project to server folder `path` and syncs. Runs wait meanwhile, or one would
+    /// write the old folder back over the new.
     pub(super) fn sync_choose(mut self: Pin<&mut Self>, path: &QString) {
-        if self.as_mut().sync_busy() {
-            return;
-        }
         let Some(ctx) = self.as_mut().sync_ctx() else {
             return;
         };
+        if !self.as_mut().rust_mut().get_mut().sync.runs.claim() {
+            self.sync_busy_say();
+            return;
+        }
 
         let path = path.to_string();
         let epoch = ctx.epoch;
@@ -424,7 +426,11 @@ impl qobject::Controller {
                 linked.map_err(|e| error_text(language, &e))
             },
             move |mut this, linked| {
+                let again = this.as_mut().rust_mut().get_mut().sync.runs.finish();
                 if this.rust().sync.epoch != epoch {
+                    if again {
+                        this.sync_now();
+                    }
                     return;
                 }
                 match linked {
@@ -433,7 +439,12 @@ impl qobject::Controller {
                             .set_sync_folder(q(&folder.unwrap_or_default()));
                         this.sync_now();
                     }
-                    Err(text) => this.set_sync_message(q(&text)),
+                    Err(text) => {
+                        this.as_mut().set_sync_message(q(&text));
+                        if again {
+                            this.sync_now();
+                        }
+                    }
                 }
             },
         );

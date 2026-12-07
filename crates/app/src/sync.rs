@@ -85,6 +85,16 @@ impl Runs {
         self.gate.finish()
     }
 
+    /// Holds the runs off while the folder changes; `false` while one goes. A run asked for
+    /// meanwhile waits, then reads the new folder.
+    pub fn claim(&mut self) -> bool {
+        if !self.may_change() {
+            return false;
+        }
+
+        self.gate.begin() == Begin::Go
+    }
+
     /// May the folder, the account or a choice change now?
     pub fn may_change(&self) -> bool {
         !self.gate.is_running()
@@ -289,6 +299,19 @@ mod tests {
         assert!(runs.may_change());
         assert!(matches!(runs.take_kept(), Taken::Plan(_)));
         assert!(!runs.has_kept());
+    }
+
+    #[test]
+    fn a_run_asked_for_while_the_folder_changes_waits_for_it() {
+        let mut runs = Runs::default();
+        assert!(runs.claim());
+
+        assert!(!runs.may_change());
+        assert_eq!(runs.begin(), Begin::Queued);
+        assert!(!runs.claim());
+
+        assert!(runs.finish());
+        assert_eq!(runs.begin(), Begin::Go);
     }
 
     #[test]
