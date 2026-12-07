@@ -47,7 +47,7 @@ mod tests {
     #[test]
     fn a_lower_case_cue_is_worded_in_german() {
         assert_eq!(
-            de("INT. SAAL - TAG\n\nanna\nHallo.\n"),
+            de("INT. SAAL - TAG\n\nanna\nHallo.\n\nANNA\nJa.\n"),
             ["Zeile 3: Figur in Kleinschrift („anna“)"]
         );
     }
@@ -87,7 +87,10 @@ mod tests {
     #[test]
     fn english_has_its_own_words() {
         assert_eq!(
-            lint_lines(Language::English, "INT. SAAL - TAG\n\nanna\nHallo.\n"),
+            lint_lines(
+                Language::English,
+                "INT. SAAL - TAG\n\nanna\nHallo.\n\nANNA\nJa.\n"
+            ),
             ["Line 3: Character in lower case (“anna”)"]
         );
     }
@@ -95,7 +98,7 @@ mod tests {
     #[test]
     fn umlauts_in_the_quoted_text_stay_whole() {
         assert_eq!(
-            de("INT. SAAL - TAG\n\n  ärger (v.o.)\nSchluss.\n"),
+            de("INT. SAAL - TAG\n\n  ärger (v.o.)\nSchluss.\n\nÄRGER\nJa.\n"),
             ["Zeile 3: Figur in Kleinschrift („ärger (v.o.)“)"]
         );
     }

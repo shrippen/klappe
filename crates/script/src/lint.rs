@@ -2,6 +2,7 @@
 //! meant, or that only disturb. It reads the lines as `parse_located` does and finds what the
 //! parser's rules give away; no second reading of Fountain.
 
+use std::collections::HashSet;
 use std::ops::Range;
 
 use crate::assist::heading_time;
@@ -19,6 +20,8 @@ const CUE_MAX_WORDS: usize = 3;
 const OPEN_PAREN: char = '(';
 const CLOSE_PAREN: char = ')';
 const BLANKS: [char; 2] = [' ', '\t'];
+/// The typographic apostrophe, as in `O’BRIEN`.
+const APOSTROPHE: char = '\u{2019}';
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {
@@ -53,13 +56,24 @@ struct Doc<'a> {
     boneyard: Vec<bool>,
     /// Lines that start inside a `[[note]]` of an earlier line.
     in_note: Vec<bool>,
+    /// The names the text uses as cues somewhere: only these count as a cue in lower case,
+    /// else a short action line (`Stille`) would.
+    cues: HashSet<String>,
 }
 
 /// The problems of `text`, in text order. Notes, boneyards and the title page are never
 /// reported.
 pub fn check(text: &str) -> Vec<Finding> {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let kinds = located_kinds(&text, &parse_located(&text));
+    let read = parse_located(&text);
+    let kinds = located_kinds(&text, &read);
+    let cues = read
+        .iter()
+        .filter_map(|l| match &l.element {
+            crate::Element::Character { name, .. } => Some(name.clone()),
+            _ => None,
+        })
+        .collect();
     let mut lines: Vec<&str> = text.split('\n').collect();
     // The break after the last line starts no line.
     if lines.last().is_some_and(|l| l.is_empty()) {
@@ -71,6 +85,7 @@ pub fn check(text: &str) -> Vec<Finding> {
         in_note: note_flags(&lines),
         lines,
         kinds,
+        cues,
     };
     let mut found = Vec::new();
 
@@ -225,15 +240,15 @@ fn lowercase_cue(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
         return;
     }
     let read = parse_located(&format!("{capitals}\nx"));
-    let cue = read
-        .first()
-        .is_some_and(|l| matches!(l.element, crate::Element::Character { .. }));
+    let cue = read.first().is_some_and(
+        |l| matches!(&l.element, crate::Element::Character { name, .. } if doc.cues.contains(name)),
+    );
     if cue {
         found.push(doc.found(line, doc.trimmed(line), Problem::LowercaseCharacter));
     }
 }
 
-/// One to three words of letters, hyphens and apostrophes (a full stop after a word that is no
+/// One to three words of letters, hyphens and apostrophes (also `’`) (a full stop after a word that is no
 /// last one: `Dr.`), and at most one extension `(…)` at the end: `anna (off)`.
 fn is_name(text: &str) -> bool {
     let name = match text
@@ -254,7 +269,7 @@ fn is_name(text: &str) -> bool {
         };
         !w.is_empty()
             && w.chars()
-                .all(|c| c.is_alphabetic() || c == '-' || c == '\'')
+                .all(|c| c.is_alphabetic() || c == '-' || c == '\'' || c == APOSTROPHE)
     };
 
     (1..=CUE_MAX_WORDS).contains(&words.len()) && words.iter().enumerate().all(word)

@@ -12,7 +12,7 @@ const NONE: Vec<(usize, Problem)> = Vec::new();
 
 #[test]
 fn a_cue_in_lower_case_is_found() {
-    let text = "INT. SAAL - TAG\n\nanna\nHallo.\n";
+    let text = "INT. SAAL - TAG\n\nanna\nHallo.\n\nANNA\nJa.\n";
 
     assert_eq!(
         check(text),
@@ -47,6 +47,9 @@ fn what_is_no_cue_in_capitals_is_left_alone() {
         "Anna will gehen –\naber die Tür klemmt.",
         "Auf dem Schild: Burghof\nAnna wartet.",
         "Anna (30) tritt ein\nund setzt sich.",
+        "Stille\nDann ein Schuss.",
+        "Anna sieht auf\nund lächelt.",
+        "Plötzlich\nein Knall.",
     ];
 
     for body in kept {
@@ -60,7 +63,7 @@ fn what_is_no_cue_in_capitals_is_left_alone() {
 
 #[test]
 fn a_cue_with_umlauts_has_byte_columns() {
-    let text = "INT. SAAL - TAG\n\n  ärger (v.o.)\nSchluss\n";
+    let text = "INT. SAAL - TAG\n\n  ärger (v.o.)\nSchluss\n\nÄRGER\nJa.\n";
     let found = check(text);
 
     assert_eq!(found.len(), 1);
@@ -177,7 +180,7 @@ fn the_title_page_is_never_found() {
 
 #[test]
 fn crlf_lines_count_as_one_break() {
-    let text = "INT. SAAL - TAG\r\n\r\nanna\r\nHallo.\r\n";
+    let text = "INT. SAAL - TAG\r\n\r\nanna\r\nHallo.\r\n\r\nANNA\r\nJa.\r\n";
 
     assert_eq!(problems(text), [(2, LowercaseCharacter)]);
 }
@@ -212,8 +215,15 @@ fn every_prefix_of_a_text_is_read() {
 
 #[test]
 fn a_name_with_an_extension_or_an_abbreviation_is_a_cue() {
-    for cue in ["anna (off)", "dr. müller", "jean-luc", "o'brien (v.o.)"] {
-        let text = format!("INT. SAAL - TAG\n\n{cue}\nHallo.\n");
+    let known = "\nANNA\nJa.\n\nDR. MÜLLER\nJa.\n\nJEAN-LUC\nJa.\n\nO'BRIEN\nJa.\n\nO’BRIEN\nJa.\n";
+    for cue in [
+        "anna (off)",
+        "dr. müller",
+        "jean-luc",
+        "o'brien (v.o.)",
+        "o’brien",
+    ] {
+        let text = format!("INT. SAAL - TAG\n\n{cue}\nHallo.\n{known}");
         assert_eq!(problems(&text), [(2, LowercaseCharacter)], "{cue}");
     }
 }

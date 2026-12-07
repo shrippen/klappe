@@ -51,7 +51,7 @@ fn each_problem_is_a_line_and_the_exit_code_is_2() {
     let dir = project("cli-check-found");
     let script = dir.join("drehbuch.fountain");
     let text = std::fs::read_to_string(&script).unwrap();
-    std::fs::write(&script, format!("{text}\nanna\nHallo.\n")).unwrap();
+    std::fs::write(&script, format!("{text}\nanna\nHallo.\n\nANNA\nJa.\n")).unwrap();
 
     let output = check(&dir, "de");
 
