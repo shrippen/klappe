@@ -16,13 +16,25 @@ pub struct Konto {
     /// The WebDAV address, e.g. `https://cloud.example/remote.php/dav/files/anna/`.
     pub url: String,
     pub user: String,
+    /// Names this project's account in the keystore: random, made with the account, so two
+    /// projects on one server and user keep a password each (D-73) and it stays when the
+    /// project's folder moves (the account file moves with it).
+    id: String,
 }
 
 impl Konto {
-    /// The account's name in the system's keystore: user and address, so it stays the same
-    /// when the project's folder moves, and two projects on one account share the password.
+    /// A new account of its own, with a key nobody else has.
+    pub fn new(url: &str, user: &str) -> Self {
+        Self {
+            url: url.to_string(),
+            user: user.to_string(),
+            id: uuid::Uuid::new_v4().to_string(),
+        }
+    }
+
+    /// The account's name in the system's keystore.
     pub fn key(&self) -> String {
-        format!("{} {}", self.user, self.url)
+        self.id.clone()
     }
 }
 
@@ -84,10 +96,7 @@ impl NextcloudLogin {
         let Some(account) = self.0.poll()? else {
             return Ok(None);
         };
-        let konto = Konto {
-            url: account.url,
-            user: account.user,
-        };
+        let konto = Konto::new(&account.url, &account.user);
 
         Ok(Some((konto, account.password)))
     }

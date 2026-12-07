@@ -116,10 +116,7 @@ impl qobject::Controller {
 
         self.as_mut().set_sync_login(q(LOGIN_SERVER));
         self.as_mut().set_sync_message(q(""));
-        let konto = Konto {
-            url: address.to_string().trim().to_string(),
-            user: user.to_string().trim().to_string(),
-        };
+        let konto = Konto::new(address.to_string().trim(), user.to_string().trim());
         let password = password.to_string();
         self.sync_spawn(
             move || {
