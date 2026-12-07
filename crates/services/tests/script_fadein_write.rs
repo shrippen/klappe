@@ -9,6 +9,10 @@ use klappe_services::{
 
 const BOOK: &str = "Title: Nachtwache\nAuthor: Ada Müller\n\nINT. SÄNGERSAAL - TAG #1#\n\n= Elisabeth kommt an.\n\nLicht fällt *durch* die Fenster. [[Regie]]\n\n# Akt\n\nELISABETH\nDer Weg war vereist.\n";
 
+/// `BOOK` with a note no paragraph stands before, which Fade In has no place for.
+const BOOK_LOST_NOTE: &str =
+    "Title: Nachtwache\nAuthor: Ada Müller\n\n[[Vorweg]]\n\nINT. SÄNGERSAAL - TAG #1#\n\n# Akt\n";
+
 fn session(name: &str, text: &str) -> Session {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);
@@ -28,7 +32,7 @@ fn the_file_is_read_by_the_reader_of_fade_in_files() {
     let loss = session("fadeout-out", BOOK)
         .export_script_fadein(&path)
         .unwrap();
-    assert_eq!((loss.sections, loss.notes), (1, 1));
+    assert_eq!((loss.sections, loss.notes), (1, 0));
 
     let xml = klappe_store::load_fadein_file(&path).unwrap();
     let (script, read_loss) = klappe_script::read_fadein(&xml).unwrap();
@@ -37,7 +41,8 @@ fn the_file_is_read_by_the_reader_of_fade_in_files() {
         script.title_page[0],
         ("Title".to_owned(), "Nachtwache".to_owned())
     );
-    assert_eq!(script.elements.len(), 5);
+    // Heading, synopsis, action, its note, cue and dialogue.
+    assert_eq!(script.elements.len(), 6);
     assert_eq!(read_loss, klappe_script::FadeInLoss::default());
 }
 
@@ -58,7 +63,7 @@ fn the_book_goes_out_and_comes_back() {
     assert!(text.contains("= Elisabeth kommt an."), "{text}");
     assert!(text.contains("Licht fällt *durch* die Fenster."), "{text}");
     assert!(text.contains("ELISABETH\nDer Weg war vereist."), "{text}");
-    assert!(!text.contains("Regie"), "{text}");
+    assert!(text.contains("[[Regie]]"), "{text}");
 }
 
 #[test]
@@ -78,7 +83,7 @@ fn the_archive_holds_the_one_document() {
 #[test]
 fn what_is_left_out_is_worded() {
     let path = out("fadeout-loss.fadein");
-    let loss = session("fadeout-loss", BOOK)
+    let loss = session("fadeout-loss", BOOK_LOST_NOTE)
         .export_script_fadein(&path)
         .unwrap();
 
@@ -168,7 +173,7 @@ fn an_osf_file_is_plain_xml_and_comes_back() {
     let loss = session("osfout-out", BOOK)
         .export_script_osf(&path)
         .unwrap();
-    assert_eq!((loss.sections, loss.notes), (1, 1));
+    assert_eq!((loss.sections, loss.notes), (1, 0));
 
     let bytes = std::fs::read(&path).unwrap();
     assert!(bytes.starts_with(b"<?xml"));
@@ -222,7 +227,7 @@ fn an_xml_file_without_the_osf_root_is_refused_and_changes_nothing() {
 #[test]
 fn what_an_osf_file_lacks_is_worded() {
     let path = out("osfout-loss.osf");
-    let loss = session("osfout-loss", BOOK)
+    let loss = session("osfout-loss", BOOK_LOST_NOTE)
         .export_script_osf(&path)
         .unwrap();
 

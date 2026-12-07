@@ -213,6 +213,16 @@ impl Writer {
 /// The text as runs of one style each: the marks of Fountain's emphasis become the style,
 /// notes inside the text are left out and counted in `notes`.
 pub(crate) fn style_runs(text: &str, notes: &mut usize) -> Vec<(Style, String)> {
+    let mut texts = Vec::new();
+    let pieces = note_runs(text, &mut texts);
+    *notes += texts.len();
+
+    pieces
+}
+
+/// Like `style_runs`, but the notes inside the text are handed over, without their brackets,
+/// in text order.
+pub(crate) fn note_runs(text: &str, notes: &mut Vec<String>) -> Vec<(Style, String)> {
     let mut pieces: Vec<(Style, String)> = Vec::new();
 
     for (n, line) in text.split('\n').enumerate() {
@@ -221,7 +231,9 @@ pub(crate) fn style_runs(text: &str, notes: &mut usize) -> Vec<(Style, String)> 
         }
         for (marks, part) in visible_runs(line) {
             if marks.note {
-                *notes += 1;
+                // Neighbouring notes are one run: `[[a]][[b]]`.
+                let inner = part.trim_start_matches("[[").trim_end_matches("]]");
+                notes.extend(inner.split("]][[").map(str::to_owned));
                 continue;
             }
             push_piece(&mut pieces, style_of(marks), &part);

@@ -27,6 +27,7 @@ const RUN: &str = "text";
 
 const BASE_STYLE: &str = "basestyle";
 const SYNOPSIS: &str = "synopsis";
+const NOTE: &str = "note";
 const BOOKMARK: &str = "bookmark";
 const NUMBER: &str = "number";
 const ALIGN: &str = "align";
@@ -262,22 +263,27 @@ fn centered(kind: Kind, style: Option<&Node>) -> Kind {
     }
 }
 
-/// The paragraph's synopsis as an element behind it.
+/// The paragraph's synopsis and note as elements behind it.
 fn add_synopsis(par: &Node, out: &mut Out) {
-    let synopsis = par.attr(SYNOPSIS).unwrap_or_default();
-    let synopsis = synopsis.split_whitespace().collect::<Vec<_>>().join(" ");
-    if synopsis.is_empty() {
-        return;
-    }
-
-    // Inside a speech block a synopsis would cut the cue from its lines (Fountain ends the
-    // block there): it waits for the block's end.
-    let note = Element::Synopsis(synopsis);
-    match out.elements.last() {
-        Some(Element::Character { .. } | Element::Parenthetical(_) | Element::Dialogue(_)) => {
-            out.held.push(note);
+    for (attr, make) in [
+        (SYNOPSIS, Element::Synopsis as fn(String) -> Element),
+        (NOTE, Element::Note),
+    ] {
+        let text = par.attr(attr).unwrap_or_default();
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if text.is_empty() {
+            continue;
         }
-        _ => out.elements.push(note),
+
+        // Inside a speech block a synopsis or note would cut the cue from its lines (Fountain
+        // ends the block there): it waits for the block's end.
+        let element = make(text);
+        match out.elements.last() {
+            Some(Element::Character { .. } | Element::Parenthetical(_) | Element::Dialogue(_)) => {
+                out.held.push(element);
+            }
+            _ => out.elements.push(element),
+        }
     }
 }
 

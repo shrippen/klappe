@@ -86,8 +86,8 @@ fn the_title_page_is_laid_out_as_a_sheet() {
 
 #[test]
 fn what_fade_in_has_no_place_for_is_counted() {
-    let text = "Title: Nachtwache\nFormat: Kino\n\nINT. HOF - TAG\n\n# Akt\n\n[[Regie]]\n\n\
-Er geht [[leise]] fort.\n\n===\n\n~Lalala\n\nANNA\nHallo.\n";
+    let text = "Title: Nachtwache\nFormat: Kino\n\n[[Vorweg]]\n\nINT. HOF - TAG\n\n# Akt\n\n\
+===\n\n~Lalala\n\nANNA\nHallo.\n";
 
     let (xml, loss) = write_book(text);
 
@@ -95,14 +95,14 @@ Er geht [[leise]] fort.\n\n===\n\n~Lalala\n\nANNA\nHallo.\n";
         loss,
         FadeInWriteLoss {
             sections: 1,
-            notes: 2,
+            notes: 1,
             lyrics: 1,
             page_breaks: 1,
             title_fields: 1,
             ..Default::default()
         }
     );
-    assert!(!xml.contains("Regie") && !xml.contains("leise"), "{xml}");
+    assert!(!xml.contains("Vorweg"), "{xml}");
     assert!(xml.contains("Lalala"), "{xml}");
 }
 
@@ -288,4 +288,80 @@ fn the_paper_of_the_project_is_the_paper_of_the_file() {
         letter.contains("page_width=\"2159\" page_height=\"2794\""),
         "{letter}"
     );
+}
+
+#[test]
+fn notes_stand_at_their_paragraph() {
+    let text = "INT. HOF - TAG\n\n[[Regie]]\n\nEr geht [[leise]] fort.[[Und?]][[Nochmal]]\n\n\
+ANNA\nHallo [[laut]].\n";
+
+    let (xml, loss) = write_book(text);
+
+    assert!(loss.is_empty(), "{loss:?}");
+    assert!(xml.contains("note=\"Regie\""), "{xml}");
+    assert!(xml.contains("note=\"leise Und? Nochmal\""), "{xml}");
+    assert!(xml.contains("note=\"laut\""), "{xml}");
+    assert!(xml.contains("<text>Er geht  fort.</text>"), "{xml}");
+    assert!(!xml.contains("[["), "{xml}");
+}
+
+#[test]
+fn notes_come_back_behind_their_paragraph() {
+    let text = "INT. HOF - TAG\n\n= Ankunft.\n\n[[Regie]]\n\nEr geht [[leise]] fort.\n\n\
+ANNA\nHallo [[laut]].\n\nCUT TO:\n";
+    let (xml, loss) = write_book(text);
+
+    let (back, read_loss) = read_fadein(&xml).unwrap();
+
+    assert!(loss.is_empty(), "{loss:?}");
+    assert_eq!(read_loss, FadeInLoss::default());
+    // A note inside a line comes back as a note on a line of its own behind the paragraph;
+    // one inside a speech block waits for the block's end.
+    let note = |text: &str| Element::Note(text.to_owned());
+    assert_eq!(
+        back.elements[1..],
+        [
+            Element::Synopsis("Ankunft.".to_owned()),
+            note("Regie"),
+            Element::Action("Er geht  fort.".to_owned()),
+            note("leise"),
+            Element::Character {
+                name: "ANNA".to_owned(),
+                extension: None,
+                dual: false
+            },
+            Element::Dialogue("Hallo .".to_owned()),
+            note("laut"),
+            Element::Transition("CUT TO:".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn numbered_scenes_switch_the_numbering_on() {
+    let (xml, _) = write_book("INT. HOF - TAG #12#\n\nEr geht.\n");
+
+    let heading = xml
+        .lines()
+        .find(|l| l.contains("<style name=\"Scene Heading\""))
+        .unwrap();
+    for attr in [
+        "numbering=\"true\"",
+        "number_locked=\"false\"",
+        "use_base_numbering=\"false\"",
+        "autoomit=\"false\"",
+        "number_skip_io=\"false\"",
+        "number_mode=\"1AB\"",
+        "omitted_text=\"OMITTED\"",
+        "number_start=\"1\"",
+        "number_format=\"#\"",
+        "number_reset_after=\"0\"",
+        "number_position=\"3\"",
+    ] {
+        assert!(heading.contains(attr), "{attr}\n{heading}");
+    }
+    assert_eq!(xml.matches(" numbering=").count(), 1, "{xml}");
+
+    let (xml, _) = write_book("INT. HOF - TAG\n\nEr geht.\n");
+    assert!(!xml.contains("numbering"), "{xml}");
 }
