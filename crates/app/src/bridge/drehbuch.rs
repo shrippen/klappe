@@ -6,7 +6,7 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    can_suggest, enter_step, error_text, line_slot, move_entry, outline, outline_info,
+    can_suggest, cue_above, enter_step, error_text, line_slot, move_entry, outline, outline_info,
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
     typed_caps, visible_entries, Align, Context, EnterStep, Gap, HeaderLine, ImportReport, Laid,
     MoveWay, OutlineEntry, OutlineKind, PrintUnderline, Revisions, SceneNumbering, SceneNumbers,
@@ -63,13 +63,28 @@ fn slot_letter(slot: Slot) -> String {
 }
 
 /// What Enter does, as `enterStep` describes it.
-pub(super) fn enter_json(line: &str, col: usize, kind: &str, below: Option<&str>) -> String {
+pub(super) fn enter_json(
+    line: &str,
+    col: usize,
+    kind: &str,
+    below: Option<&str>,
+    above: (&str, &str),
+) -> String {
     let below_blank = below.is_none_or(|b| b.trim().is_empty());
+    let (text, kinds) = above;
+    let lines: Vec<_> = text.split('\n').zip(kinds.chars()).collect();
+    let cue = cue_above(
+        lines
+            .into_iter()
+            .rev()
+            .map(|(l, k)| (slot_of(&k.to_string()), l)),
+    );
 
-    match enter_step(line, col, slot_of(kind), below_blank) {
+    match enter_step(line, col, slot_of(kind), below_blank, cue) {
         EnterStep::Break => json!({ "step": "break" }),
         EnterStep::Retag => json!({ "step": "retag" }),
         EnterStep::GoBelow => json!({ "step": "below" }),
+        EnterStep::Split { text, col } => json!({ "step": "split", "text": text, "col": col }),
         EnterStep::Next(slot, gap) => json!({
             "step": "next",
             "kind": slot_letter(slot),
@@ -479,6 +494,8 @@ impl qobject::Controller {
         col: i32,
         kind: &QString,
         below: &QString,
+        above: &QString,
+        above_kinds: &QString,
     ) -> QString {
         let below = below.to_string();
         let col = usize::try_from(col).unwrap_or_default();
@@ -488,6 +505,7 @@ impl qobject::Controller {
             col,
             &kind.to_string(),
             Some(&below),
+            (&above.to_string(), &above_kinds.to_string()),
         ))
     }
 

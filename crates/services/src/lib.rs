@@ -152,11 +152,11 @@ pub use klappe_script::{Comparison, Edit, LineChange, SceneDiff, ScenePlace, Sce
 // The writing aids of `script/` (completion, Enter and Tab flow, search, title page, inline
 // marks), for the screenplay editors of the surfaces.
 pub use klappe_script::{
-    boneyard_lines, can_suggest, enter_step, find_all, force_line, heading_like, inline_runs,
-    line_slot, replace_hits, set_title_fields, split_number, suggest, tab_step, title_fields,
-    title_page_lines, typed_caps, upper, Case, Context, EnterStep, Forced, Gap, Hit, Marks, Query,
-    Run, Slot, Splice, Stage, Suggestions, TabStep, Vocabulary, FORCE_CHARACTER, NUMBER_MARK,
-    TITLE_KEYS,
+    boneyard_lines, can_suggest, cue_above, enter_step, find_all, force_line, heading_like,
+    inline_runs, line_slot, replace_hits, set_title_fields, split_number, suggest, tab_step,
+    title_fields, title_page_lines, typed_caps, upper, Case, Context, EnterStep, Forced, Gap, Hit,
+    Marks, Query, Run, Slot, Splice, Stage, Suggestions, TabStep, Vocabulary, FORCE_CHARACTER,
+    NUMBER_MARK, TITLE_KEYS,
 };
 
 // The screenplay as the editor shows it (D-36) and a change of it as a change of the source.

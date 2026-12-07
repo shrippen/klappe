@@ -2,8 +2,8 @@
 //! on Tab on an empty line. `assist.rs` offers the suggestions for the same line.
 
 use crate::parse::{
-    boneyard_lines, parse_located, split_number, title_page_lines, FORCE_ACTION, FORCE_CHARACTER,
-    FORCE_HEADING, FORCE_TRANSITION,
+    boneyard_lines, parse_located, split_number, title_page_lines, DUAL_MARK, FORCE_ACTION,
+    FORCE_CHARACTER, FORCE_HEADING, FORCE_TRANSITION,
 };
 use crate::text::SHARP_S;
 use crate::Element;
@@ -71,7 +71,7 @@ const EMPTY_PARENTHETICAL: &str = "()";
 const PAREN_CLOSE: char = ')';
 
 /// What Enter does on a line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EnterStep {
     /// A plain line break.
     Break,
@@ -81,6 +81,9 @@ pub enum EnterStep {
     GoBelow,
     /// The element ends here: the next one, after the gap.
     Next(Slot, Gap),
+    /// Enter inside a speech: the line becomes `text` (the speech, a blank line, the cue and
+    /// the rest as a speech of its own); the cursor goes to char `col` of it.
+    Split { text: String, col: usize },
 }
 
 /// The line Tab leaves: its element, text and cursor column.
@@ -106,15 +109,67 @@ fn at_element_end(text: &str, col: usize, slot: Slot) -> bool {
     col == len || before_close && col + 1 == len
 }
 
+/// The cue of the speech that is split: as it stands, without the `^` of a dual dialogue,
+/// for the second speech stands alone.
+fn split_cue(cue: &str) -> &str {
+    let cue = cue.trim_end();
+
+    cue.strip_suffix(DUAL_MARK).unwrap_or(cue).trim_end()
+}
+
+/// Enter inside a speech: its text split at `col` with the cue between; none at the start or
+/// end of the speech or without a cue above.
+fn split_speech(text: &str, col: usize, cue: Option<&str>) -> Option<EnterStep> {
+    let split = text
+        .char_indices()
+        .nth(col)
+        .map_or(text.len(), |(at, _)| at);
+    let (left, right) = (text[..split].trim_end(), text[split..].trim_start());
+    if left.is_empty() || right.is_empty() {
+        return None;
+    }
+
+    let head = format!("{left}\n\n{}\n", split_cue(cue?));
+
+    Some(EnterStep::Split {
+        col: head.chars().count(),
+        text: head + right,
+    })
+}
+
+/// The cue of the speech a line belongs to: the nearest cue above, past the speech's own lines
+/// and parentheticals. `above` is the lines before it, nearest first, with their elements.
+pub fn cue_above<'a>(above: impl Iterator<Item = (Option<Slot>, &'a str)>) -> Option<&'a str> {
+    for (slot, text) in above {
+        match slot {
+            Some(Slot::Character) => return Some(text),
+            Some(Slot::Parenthetical | Slot::Dialogue) => {}
+            _ => return None,
+        }
+    }
+
+    None
+}
+
 /// Enter at column `col` of a line of element `slot` (none: not part of the flow);
-/// `next_blank` tells whether the line below is blank or missing.
-pub fn enter_step(text: &str, col: usize, slot: Option<Slot>, next_blank: bool) -> EnterStep {
+/// `next_blank` tells whether the line below is blank or missing; `cue` the cue line above
+/// a speech.
+pub fn enter_step(
+    text: &str,
+    col: usize,
+    slot: Option<Slot>,
+    next_blank: bool,
+    cue: Option<&str>,
+) -> EnterStep {
     let Some(slot) = slot.filter(|_| !text.trim().is_empty()) else {
         return EnterStep::Break;
     };
 
     if is_empty_slot(text, slot) {
         return EnterStep::Retag;
+    }
+    if let Some(split) = split_speech(text, col, cue).filter(|_| slot == Slot::Dialogue) {
+        return split;
     }
     if !at_element_end(text, col, slot) {
         return EnterStep::Break;
@@ -358,8 +413,103 @@ mod tests {
                 EnterStep::Next(Heading, Gap::Blank),
             ),
         ] {
-            assert_eq!(enter_step(text, col, slot, blank), want, "{text:?} {col}");
+            assert_eq!(
+                enter_step(text, col, slot, blank, None),
+                want,
+                "{text:?} {col}"
+            );
         }
+    }
+
+    #[test]
+    fn enter_splits_a_speech() {
+        use Slot::*;
+
+        let split = |text: &str, col, cue| enter_step(text, col, Some(Dialogue), false, Some(cue));
+        let want = |text: &str, col| EnterStep::Split {
+            text: text.to_owned(),
+            col,
+        };
+
+        // The text left of the cursor stays, the right one gets the cue; no blanks at the seams.
+        assert_eq!(
+            split("Ich komme. Morgen.", 10, "ANNA"),
+            want("Ich komme.\n\nANNA\nMorgen.", 17)
+        );
+        assert_eq!(
+            split("Ich komme. Morgen.", 11, "ANNA"),
+            want("Ich komme.\n\nANNA\nMorgen.", 17)
+        );
+        // The cue keeps its extension, loses the mark of a dual dialogue.
+        assert_eq!(
+            split("Eins zwei", 4, "ANNA (V.O.)"),
+            want("Eins\n\nANNA (V.O.)\nzwei", 18)
+        );
+        assert_eq!(
+            split("Eins zwei", 4, "ANNA ^"),
+            want("Eins\n\nANNA\nzwei", 11)
+        );
+        assert_eq!(
+            split("Eins zwei", 4, "ANNA^"),
+            want("Eins\n\nANNA\nzwei", 11)
+        );
+        // Umlauts count as one column each.
+        assert_eq!(split("Äh öh", 2, "ÖMER"), want("Äh\n\nÖMER\nöh", 9));
+    }
+
+    #[test]
+    fn the_cue_lies_above_the_speech() {
+        use Slot::*;
+
+        let find = |lines: &[(Option<Slot>, &'static str)]| cue_above(lines.iter().rev().copied());
+
+        assert_eq!(find(&[(Some(Character), "ANNA")]), Some("ANNA"));
+        // Past a parenthetical and the earlier lines of the speech.
+        assert_eq!(
+            find(&[
+                (Some(Character), "ANNA (V.O.)"),
+                (Some(Parenthetical), "(leise)"),
+                (Some(Dialogue), "Eins."),
+            ]),
+            Some("ANNA (V.O.)")
+        );
+        assert_eq!(find(&[(Some(Action), "Sie geht.")]), None);
+        assert_eq!(find(&[(None, ""), (Some(Dialogue), "Eins.")]), None);
+        assert_eq!(find(&[]), None);
+    }
+
+    #[test]
+    fn enter_does_not_split_at_the_edges_of_a_speech() {
+        use Slot::*;
+
+        let cue = Some("ANNA");
+
+        // Start: a line break; end: the next element.
+        assert_eq!(
+            enter_step("Hallo du.", 0, Some(Dialogue), false, cue),
+            EnterStep::Break
+        );
+        assert_eq!(
+            enter_step(" Hallo du.", 1, Some(Dialogue), false, cue),
+            EnterStep::Break
+        );
+        assert_eq!(
+            enter_step("Hallo du.", 9, Some(Dialogue), true, cue),
+            EnterStep::Next(Action, Gap::Blank)
+        );
+        assert_eq!(
+            enter_step("Hallo du. ", 9, Some(Dialogue), false, cue),
+            EnterStep::Break
+        );
+        // Without a cue above, and in another element.
+        assert_eq!(
+            enter_step("Hallo du.", 5, Some(Dialogue), false, None),
+            EnterStep::Break
+        );
+        assert_eq!(
+            enter_step("Hallo du.", 5, Some(Action), false, cue),
+            EnterStep::Break
+        );
     }
 
     #[test]

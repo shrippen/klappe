@@ -5,7 +5,7 @@
 //! cursor leaves it.
 
 use klappe_services::{
-    enter_step, force_line, line_slot, suggest, tab_step, Context, EnterStep, Gap, Slot,
+    cue_above, enter_step, force_line, line_slot, suggest, tab_step, Context, EnterStep, Gap, Slot,
     Suggestions,
 };
 
@@ -106,14 +106,43 @@ impl App {
 
         let Pos { line, col } = self.editor.cursor();
         let text = self.editor.lines()[line].clone();
-        let step = enter_step(&text, col, self.slot_of(line), self.next_is_blank(line));
+        let step = enter_step(
+            &text,
+            col,
+            self.slot_of(line),
+            self.next_is_blank(line),
+            self.cue_above(line).as_deref(),
+        );
 
         match step {
+            EnterStep::Split { text, .. } => self.split_speech(line, text),
             EnterStep::Break => self.editor.newline(),
             EnterStep::Retag => self.tab(),
             EnterStep::GoBelow => self.go_below(line),
             EnterStep::Next(next, gap) => self.open_line(line, text, next, gap),
         }
+    }
+
+    /// The cue line of the speech `line` belongs to.
+    fn cue_above(&self, line: usize) -> Option<String> {
+        let lines = self.editor.lines();
+        let above = (0..line)
+            .rev()
+            .map(|at| (self.slot_of(at), lines[at].as_str()));
+
+        cue_above(above).map(str::to_owned)
+    }
+
+    /// Enter inside a speech: the line becomes `text`, with the cursor at the start of its
+    /// last line, the second speech.
+    fn split_speech(&mut self, line: usize, text: String) {
+        let lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+        let at = Pos {
+            line: line + lines.len() - 1,
+            col: 0,
+        };
+
+        self.editor.set_lines(line, line + 1, lines, at);
     }
 
     /// Enter at the end of a cue or parenthetical with text below: to the end of the next
