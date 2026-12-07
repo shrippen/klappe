@@ -97,7 +97,7 @@ pub use script_pages::{HeaderLine, PageBreak, SceneNumbers, SceneSpan, ScriptPag
 pub use script_refs::{ChangeKind, ScriptChange};
 pub use session::track_of;
 pub use session::video_frame_count;
-pub use session::{fadein_loss_text, fdx_loss_text};
+pub use session::{fadein_loss_text, fdx_loss_text, osf_loss_text};
 pub use session::{
     Aim, Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
     ExportOptions, Fade, FigureAnswer, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,

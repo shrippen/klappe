@@ -71,7 +71,7 @@ pub use places::PlaceAnswer;
 pub use questions::Answered;
 pub use questions::{AnswerLine, BookQuestion, QuestionKey};
 pub use retime::{Grab, TimeSnap};
-pub use script_fadein::fadein_loss_text;
+pub use script_fadein::{fadein_loss_text, osf_loss_text};
 pub use script_fdx::fdx_loss_text;
 pub use script_pages::Laid;
 pub use speech::{Speech, SpokenLine};

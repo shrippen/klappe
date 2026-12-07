@@ -6,7 +6,9 @@ use crate::fileurl;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use klappe_services::{error_text, fadein_loss_text, fdx_loss_text, FadeInWriteLoss, FdxLoss};
+use klappe_services::{
+    error_text, fadein_loss_text, fdx_loss_text, osf_loss_text, FadeInWriteLoss, FdxLoss,
+};
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
     SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Texts, VideoOptions, VideoRange,
@@ -25,6 +27,7 @@ const PERCENT: usize = 100;
 const SCRIPT_EXTENSION: &str = "pdf";
 const FDX_EXTENSION: &str = "fdx";
 const FADEIN_EXTENSION: &str = "fadein";
+const OSF_EXTENSION: &str = "osf";
 /// Between the saved message and what the file lacks on the status line.
 const STATUS_SEPARATOR: &str = " · ";
 /// How long closing the window waits for ffmpeg to be stopped and its file removed.
@@ -419,6 +422,14 @@ impl qobject::Controller {
         })
     }
 
+    pub(super) fn export_script_osf(self: Pin<&mut Self>, path: &QString) -> bool {
+        self.export_script_file(path, OSF_EXTENSION, |s, path, language| {
+            let loss = s.export_script_osf(path)?;
+
+            Ok(osf_saved_text(language, path, &loss))
+        })
+    }
+
     /// Writes the screenplay to `path` (named with `extension`) as `write` does, which answers
     /// the message for the status line; the error is worded from the catalogue.
     fn export_script_file(
@@ -526,6 +537,13 @@ fn fadein_saved_text(language: Language, path: &Path, loss: &FadeInWriteLoss) ->
     with_lost(saved, fadein_loss_text(language, loss))
 }
 
+/// `fdx_saved_text` for a plain Open Screenplay file.
+fn osf_saved_text(language: Language, path: &Path, loss: &FadeInWriteLoss) -> String {
+    let saved = saved_text(language, "script.osfSaved", path);
+
+    with_lost(saved, osf_loss_text(language, loss))
+}
+
 fn with_lost(saved: String, lost: String) -> String {
     if lost.is_empty() {
         return saved;
@@ -599,6 +617,25 @@ mod tests {
         assert_eq!(
             fadein_saved_text(Language::English, path, &FadeInWriteLoss::default()),
             "Fade In file saved: buch.fadein in /work"
+        );
+    }
+
+    /// K-09: the same for a plain Open Screenplay file.
+    #[test]
+    fn the_osf_message_names_what_is_left_out() {
+        let path = Path::new("/work/buch.osf");
+        let loss = FadeInWriteLoss {
+            notes: 2,
+            ..FadeInWriteLoss::default()
+        };
+
+        assert_eq!(
+            osf_saved_text(Language::German, path, &loss),
+            "Open-Screenplay-Datei gespeichert: buch.osf in /work · Nicht in der OSF-Datei: Notizen 2"
+        );
+        assert_eq!(
+            osf_saved_text(Language::English, path, &FadeInWriteLoss::default()),
+            "Open Screenplay file saved: buch.osf in /work"
         );
     }
 }
