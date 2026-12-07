@@ -216,21 +216,17 @@ fn the_pages_are_those_of_the_scenes_headings() {
     };
     assert_eq!(page_of(0), "1");
     assert_eq!(page_of(1), "1");
-    assert_ne!(page_of(2), "1");
+    // By hand: A4 has 59 lines. Page 1 holds scene 1 and the start of scene 2 (lines 0-9),
+    // then 24 of the 70 "Wasser." (two lines each); page 2 holds 30 (no blank line on top);
+    // the last 16 and the heading of scene 3 are on page 3.
+    assert_eq!(page_of(2), "3");
     assert_eq!(
         rows[3],
-        row([
-            "Requisite",
-            "Brief",
-            "offen",
-            "1, 2, 3",
-            &format!("1, {}", page_of(2)),
-            "3"
-        ])
+        row(["Requisite", "Brief", "offen", "1, 2, 3", "1, 3", "3"])
     );
     // Hut is only on page 1; Mantel is in scenes 1 and 3.
     assert_eq!(rows[1][4], "1");
-    assert_eq!(rows[2][4], format!("1, {}", page_of(2)));
+    assert_eq!(rows[2][4], "1, 3");
 }
 
 #[test]
