@@ -1,6 +1,6 @@
-//! Inflate (RFC 1951) in a zlib wrapper (RFC 1950), for PNG images with an alpha channel: the
-//! PDF cannot take those as they are. Small and plain instead of a dependency; the table walk
-//! follows zlib's `puff.c`.
+//! Inflate (RFC 1951), raw for the entries of a ZIP archive and in a zlib wrapper (RFC 1950)
+//! for PNG images with an alpha channel (the PDF cannot take those as they are). Small and plain
+//! instead of a dependency; the table walk follows zlib's `puff.c`.
 
 const MAX_BITS: usize = 15;
 const END_OF_BLOCK: u16 = 256;
@@ -122,17 +122,30 @@ impl Huffman {
     }
 }
 
+/// The error of a stream that inflates to more than the limit.
+pub(crate) const OVER_LIMIT: &str = "inflates to more than expected";
+
 /// The data of a zlib stream. Fails on bad data and when more than `limit` bytes come out
 /// (a stream that claims to be small can inflate to gigabytes).
-pub(crate) fn zlib(data: &[u8], limit: usize) -> Result<Vec<u8>> {
+pub fn zlib(data: &[u8], limit: usize) -> Result<Vec<u8>> {
     let method = data.first().ok_or("empty zlib stream")? & ZLIB_METHOD_MASK;
     if method != ZLIB_DEFLATE {
         return Err("not a deflate stream".to_owned());
     }
 
+    run(data, ZLIB_HEADER_LEN, limit)
+}
+
+/// The data of a raw deflate stream, as a ZIP entry holds it; limited like `zlib`.
+pub fn raw(data: &[u8], limit: usize) -> Result<Vec<u8>> {
+    run(data, 0, limit)
+}
+
+/// Inflates the blocks that start at byte `at`.
+fn run(data: &[u8], at: usize, limit: usize) -> Result<Vec<u8>> {
     let mut bits = Bits {
         data,
-        at: ZLIB_HEADER_LEN,
+        at,
         buffer: 0,
         count: 0,
     };
@@ -141,7 +154,7 @@ pub(crate) fn zlib(data: &[u8], limit: usize) -> Result<Vec<u8>> {
     loop {
         let last = bits.take(1)?;
         match bits.take(2)? {
-            BLOCK_STORED => stored(&mut bits, &mut out)?,
+            BLOCK_STORED => stored(&mut bits, &mut out, limit)?,
             BLOCK_FIXED => {
                 let (literals, distances) = fixed()?;
                 codes(&mut bits, &mut out, &literals, &distances, limit)?;
@@ -154,7 +167,7 @@ pub(crate) fn zlib(data: &[u8], limit: usize) -> Result<Vec<u8>> {
         }
 
         if out.len() > limit {
-            return Err("inflates to more than expected".to_owned());
+            return Err(OVER_LIMIT.to_owned());
         }
         if last == 1 {
             return Ok(out);
@@ -162,7 +175,7 @@ pub(crate) fn zlib(data: &[u8], limit: usize) -> Result<Vec<u8>> {
     }
 }
 
-fn stored(bits: &mut Bits, out: &mut Vec<u8>) -> Result<()> {
+fn stored(bits: &mut Bits, out: &mut Vec<u8>, limit: usize) -> Result<()> {
     // The rest of the current byte is padding.
     bits.buffer = 0;
     bits.count = 0;
@@ -179,6 +192,9 @@ fn stored(bits: &mut Bits, out: &mut Vec<u8>) -> Result<()> {
 
     let start = bits.at + 4;
     let block = bits.data.get(start..start + len).ok_or("data ends early")?;
+    if out.len() + len > limit {
+        return Err(OVER_LIMIT.to_owned());
+    }
     out.extend_from_slice(block);
     bits.at = start + len;
 
@@ -250,6 +266,9 @@ fn codes(
     loop {
         let sym = literals.decode(bits)?;
         if sym < END_OF_BLOCK {
+            if out.len() >= limit {
+                return Err(OVER_LIMIT.to_owned());
+            }
             out.push(sym as u8);
             continue;
         }
@@ -268,7 +287,7 @@ fn codes(
             return Err("copy from before the start".to_owned());
         }
         if out.len() + length > limit {
-            return Err("inflates to more than expected".to_owned());
+            return Err(OVER_LIMIT.to_owned());
         }
 
         // Byte by byte: a copy may overlap what it writes (distance 1 repeats one byte).
@@ -327,6 +346,25 @@ mod tests {
         let data = hex(FIXED);
 
         assert!(zlib(&data, 10).is_err());
+    }
+
+    #[test]
+    fn a_raw_stream_inflates_without_the_zlib_header() {
+        let packed = hex(FIXED);
+        let out = raw(&packed[ZLIB_HEADER_LEN..], 1000).unwrap();
+
+        assert_eq!(String::from_utf8_lossy(&out), TEXT);
+    }
+
+    #[test]
+    fn the_limit_is_exact_and_names_itself() {
+        let packed = hex(FIXED);
+
+        assert_eq!(zlib(&packed, TEXT.len()).unwrap().len(), TEXT.len());
+        assert_eq!(zlib(&packed, TEXT.len() - 1), Err(OVER_LIMIT.to_owned()));
+        // A stored block over the limit is refused before it is copied.
+        let stored = [0x78, 0x01, 0x01, 0x03, 0x00, 0xFC, 0xFF, b'a', b'b', b'c'];
+        assert_eq!(zlib(&stored, 2), Err(OVER_LIMIT.to_owned()));
     }
 
     #[test]

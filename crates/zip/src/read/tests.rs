@@ -5,11 +5,6 @@ use crate::Zip;
 /// with Python: `zipfile.ZipFile(..., ZIP_DEFLATED)`.
 const DEFLATED: &[u8] = include_bytes!("../../../../testdata/deflate.zip");
 const LINE: &str = "Zeile eins mit Umlauten: äöü ß.\n";
-const CENTRAL_FLAGS: usize = 8;
-const CENTRAL_METHOD: usize = 10;
-const CENTRAL_CRC: usize = 16;
-const CENTRAL_SIZE: usize = 24;
-const CENTRAL_OFFSET: usize = 42;
 
 fn stored() -> Vec<u8> {
     let mut zip = Zip::default();

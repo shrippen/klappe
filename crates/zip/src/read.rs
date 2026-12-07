@@ -12,6 +12,8 @@
 
 use std::fmt;
 
+use crate::inflate::OVER_LIMIT;
+
 use super::{
     crc32, CENTRAL_SIGNATURE, END_RECORD, END_SIGNATURE, LOCAL_HEADER, LOCAL_SIGNATURE,
     METHOD_STORED,
@@ -27,6 +29,23 @@ const CENTRAL_HEADER: usize = 46;
 const MAX_COMMENT: usize = u16::MAX as usize;
 /// Flag bit 0: the entry is encrypted. Bit 6: strong encryption.
 const FLAG_ENCRYPTED: u16 = 1 | (1 << 6);
+
+// Where the fields stand: in the end record, a central directory entry and a local header.
+const END_ENTRIES: usize = 10;
+const END_DIRECTORY_AT: usize = 16;
+const END_COMMENT_LEN: usize = 20;
+const CENTRAL_FLAGS: usize = 8;
+const CENTRAL_METHOD: usize = 10;
+const CENTRAL_CRC: usize = 16;
+const CENTRAL_PACKED: usize = 20;
+const CENTRAL_SIZE: usize = 24;
+const CENTRAL_NAME_LEN: usize = 28;
+const CENTRAL_EXTRA_LEN: usize = 30;
+const CENTRAL_COMMENT_LEN: usize = 32;
+const CENTRAL_OFFSET: usize = 42;
+const LOCAL_NAME_LEN: usize = 26;
+const LOCAL_EXTRA_LEN: usize = 28;
+
 /// A field too small for the real value says it is in the ZIP64 extra field.
 const ZIP64_U16: u16 = u16::MAX;
 const ZIP64_U32: u32 = u32::MAX;
@@ -117,13 +136,10 @@ pub fn entry(bytes: &[u8], name: &str) -> Result<Vec<u8>, ZipError> {
 
 /// Inflates to exactly `size` bytes; a stream that unpacks to more is a bomb, to less is broken.
 fn inflate(packed: &[u8], size: usize) -> Result<Vec<u8>, ZipError> {
-    let data =
-        miniz_oxide::inflate::decompress_to_vec_with_limit(packed, size).map_err(|e| {
-            match e.status {
-                miniz_oxide::inflate::TINFLStatus::HasMoreOutput => ZipError::TooBig,
-                _ => ZipError::Inflate,
-            }
-        })?;
+    let data = crate::inflate::raw(packed, size).map_err(|why| match why == OVER_LIMIT {
+        true => ZipError::TooBig,
+        false => ZipError::Inflate,
+    })?;
     if data.len() != size {
         return Err(ZipError::Inflate);
     }
@@ -142,8 +158,8 @@ fn data_of<'a>(bytes: &'a [u8], listed: &Listed) -> Result<&'a [u8], ZipError> {
     }
 
     // The local header's name and extra field may differ from the directory's.
-    let name_len = usize::from(u16_at(head, 26).ok_or(ZipError::Broken)?);
-    let extra_len = usize::from(u16_at(head, 28).ok_or(ZipError::Broken)?);
+    let name_len = usize::from(u16_at(head, LOCAL_NAME_LEN).ok_or(ZipError::Broken)?);
+    let extra_len = usize::from(u16_at(head, LOCAL_EXTRA_LEN).ok_or(ZipError::Broken)?);
     let start = at + LOCAL_HEADER + name_len + extra_len;
     let end = start
         .checked_add(listed.packed as usize)
@@ -155,8 +171,8 @@ fn data_of<'a>(bytes: &'a [u8], listed: &Listed) -> Result<&'a [u8], ZipError> {
 /// The directory entry named `name`; the first one if the name stands twice.
 fn find(bytes: &[u8], name: &[u8]) -> Result<Listed, ZipError> {
     let end = end_record(bytes)?;
-    let count = u16_at(bytes, end + 10).ok_or(ZipError::Broken)?;
-    let at = u32_at(bytes, end + 16).ok_or(ZipError::Broken)?;
+    let count = u16_at(bytes, end + END_ENTRIES).ok_or(ZipError::Broken)?;
+    let at = u32_at(bytes, end + END_DIRECTORY_AT).ok_or(ZipError::Broken)?;
     if count == ZIP64_U16 || at == ZIP64_U32 {
         return Err(ZipError::Zip64);
     }
@@ -186,7 +202,7 @@ fn end_record(bytes: &[u8]) -> Result<usize, ZipError> {
         if u32_at(bytes, at) != Some(END_SIGNATURE) {
             continue;
         }
-        let comment = usize::from(u16_at(bytes, at + 20).ok_or(ZipError::Broken)?);
+        let comment = usize::from(u16_at(bytes, at + END_COMMENT_LEN).ok_or(ZipError::Broken)?);
         if at + END_RECORD + comment > bytes.len() {
             continue;
         }
@@ -213,9 +229,9 @@ fn read_listed(bytes: &[u8], pos: usize) -> Result<(Listed, usize), ZipError> {
 
     let field16 = |at| u16_at(head, at).ok_or(ZipError::Broken);
     let field32 = |at| u32_at(head, at).ok_or(ZipError::Broken);
-    let name_len = usize::from(field16(28)?);
-    let extra_len = usize::from(field16(30)?);
-    let comment_len = usize::from(field16(32)?);
+    let name_len = usize::from(field16(CENTRAL_NAME_LEN)?);
+    let extra_len = usize::from(field16(CENTRAL_EXTRA_LEN)?);
+    let comment_len = usize::from(field16(CENTRAL_COMMENT_LEN)?);
     let name_at = pos + CENTRAL_HEADER;
     let name = bytes
         .get(name_at..name_at.saturating_add(name_len))
@@ -223,12 +239,12 @@ fn read_listed(bytes: &[u8], pos: usize) -> Result<(Listed, usize), ZipError> {
 
     let listed = Listed {
         name: name.to_vec(),
-        flags: field16(8)?,
-        method: field16(10)?,
-        crc: field32(16)?,
-        packed: field32(20)?,
-        size: field32(24)?,
-        offset: field32(42)?,
+        flags: field16(CENTRAL_FLAGS)?,
+        method: field16(CENTRAL_METHOD)?,
+        crc: field32(CENTRAL_CRC)?,
+        packed: field32(CENTRAL_PACKED)?,
+        size: field32(CENTRAL_SIZE)?,
+        offset: field32(CENTRAL_OFFSET)?,
     };
 
     Ok((
