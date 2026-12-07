@@ -357,9 +357,13 @@ impl Session {
                 }
 
                 ExtractPage {
-                    title: format!("{}{NUMBER_SEPARATOR}{}", scene.number, scene.heading)
-                        .trim()
-                        .to_owned(),
+                    title: format!(
+                        "{}{NUMBER_SEPARATOR}{}",
+                        scene.number,
+                        plain_text(&scene.heading)
+                    )
+                    .trim()
+                    .to_owned(),
                     facts: facts
                         .iter()
                         .filter(|(_, value)| !value.is_empty())

@@ -324,7 +324,8 @@ impl Session {
             .iter()
             .filter(|r| r.character.id == character.id)
             .flat_map(|r| {
-                let scene = format!("{}{NUMBER_SEPARATOR}{}", r.scene.number, r.scene.heading);
+                let heading = plain_text(&r.scene.heading);
+                let scene = format!("{}{NUMBER_SEPARATOR}{heading}", r.scene.number);
 
                 r.parts
                     .iter()
