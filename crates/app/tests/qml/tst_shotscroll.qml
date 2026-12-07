@@ -48,9 +48,8 @@ ShotListCase {
             mouseWheel(table, 200, 200, 0, -120)
             wait(10)
         }
-        wait(300)
-
-        verify(list.atYEnd, "the rows reached their end")
+        // The last steps still flick; a loaded machine (CI) takes longer than a fixed wait.
+        tryVerify(() => list.atYEnd, 5000, "the rows reached their end")
         const flickables = []
         for (let p = list.parent; p && p !== tc; p = p.parent) {
             if (p.contentX !== undefined) {
