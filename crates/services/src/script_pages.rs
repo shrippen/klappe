@@ -58,6 +58,10 @@ pub struct ScriptPages {
     pub length: String,
 }
 
+/// The bookmark of the title page.
+const TITLE_PAGE_DE: &str = "Titelseite";
+const TITLE_PAGE_EN: &str = "Title page";
+
 /// The line above a screenplay's pages in the PDF.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeaderLine {
@@ -302,6 +306,11 @@ impl Layout {
             scene_numbers: print.scene_numbers,
             header,
             revision: revision.map(|r| r.header.clone()),
+            title_page_mark: match layout_language(setup, print.language) {
+                ScriptLanguage::De => TITLE_PAGE_DE,
+                ScriptLanguage::En => TITLE_PAGE_EN,
+            }
+            .to_owned(),
         }
     }
 

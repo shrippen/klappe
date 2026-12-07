@@ -40,6 +40,7 @@ fn sheet() -> ScriptSheet {
         scene_numbers: SceneNumbers::Hidden,
         header: None,
         revision: None,
+        title_page_mark: String::new(),
     }
 }
 
@@ -301,4 +302,130 @@ fn runs_are_set_in_their_faces() {
         "{pdf}"
     );
     assert!(!pdf.contains('*') && !pdf.contains('_'), "{pdf}");
+}
+
+fn scenes_sheet() -> ScriptSheet {
+    let heading = |row, number: &str, name: &str| {
+        let mut l = line(row, 0, name);
+        l.scene_number = Some(number.into());
+        l
+    };
+    let mut s = sheet();
+    s.pages = vec![
+        ScriptPage {
+            label: None,
+            lines: vec![
+                heading(0, "1", "INT. LEUCHTTURM – NACHT"),
+                heading(10, "2", "EXT. STRAND - TAG"),
+            ],
+        },
+        ScriptPage {
+            label: Some("2.".into()),
+            lines: vec![heading(5, "3", "INT. KÜCHE (ALT) - ABEND")],
+        },
+    ];
+
+    s
+}
+
+/// A text as the PDF writes it beyond ASCII: UTF-16BE with a byte order mark, as hex.
+fn utf16(text: &str) -> String {
+    let units: String = text.encode_utf16().map(|u| format!("{u:04X}")).collect();
+
+    format!("<FEFF{units}>")
+}
+
+#[test]
+fn every_scene_is_a_bookmark_on_its_page() {
+    let mut s = scenes_sheet();
+    s.title_page.title = "Nachtwache".into();
+    s.title_page_mark = "Title page".into();
+    let pdf = text(&script_pdf(&s));
+
+    assert!(pdf.contains("/Outlines "), "{pdf}");
+    assert!(pdf.contains("/Count 4"), "{pdf}");
+    // Pages are objects 7, 9, 11 (title page, text), the outline root 13, its items from 14.
+    let entry = |title: &str, dest: &str| format!("/Title {title} /Parent 13 0 R /Dest [{dest}");
+    // A4 is 841.89 pt high: row 0 starts 72 pt down, each row is 12 pt.
+    assert!(
+        pdf.contains(&entry("(Title page)", "7 0 R /XYZ 0 841.89 null]")),
+        "{pdf}"
+    );
+    assert!(
+        pdf.contains(&entry(
+            &utf16("1 INT. LEUCHTTURM – NACHT"),
+            "9 0 R /XYZ 0 769.89 null]"
+        )),
+        "{pdf}"
+    );
+    assert!(
+        pdf.contains(&entry("(2 EXT. STRAND - TAG)", "9 0 R /XYZ 0 649.89 null]")),
+        "{pdf}"
+    );
+    assert!(
+        pdf.contains(&entry(
+            &utf16("3 INT. KÜCHE (ALT) - ABEND"),
+            "11 0 R /XYZ 0 709.89 null]"
+        )),
+        "{pdf}"
+    );
+}
+
+#[test]
+fn no_title_page_no_such_bookmark() {
+    let mut s = scenes_sheet();
+    s.title_page_mark = "Title page".into();
+    let pdf = text(&script_pdf(&s));
+
+    assert!(!pdf.contains("Title page"));
+    assert!(pdf.contains("/Count 3"));
+    // The first scene is on the first page, object 7.
+    assert!(pdf.contains("/Dest [7 0 R /XYZ"));
+}
+
+#[test]
+fn no_scene_no_outline() {
+    let mut s = sheet();
+    s.pages[0].lines[0].scene_number = None;
+    let pdf = text(&script_pdf(&s));
+
+    assert!(!pdf.contains("/Outlines"));
+}
+
+#[test]
+fn the_info_names_title_author_and_version() {
+    let mut s = scenes_sheet();
+    s.title_page.title = "Nacht (Teil 1)".into();
+    s.title_page.author = "Ärger \\ Maß".into();
+    s.title_page.draft_date = "12.03.2026".into();
+    s.revision = Some("Revision Blau".into());
+    let pdf = text(&script_pdf(&s));
+
+    assert!(pdf.contains("/Info "), "{pdf}");
+    // Parentheses and the backslash are escaped in a literal; umlauts and ß are hex.
+    assert!(pdf.contains("/Title (Nacht \\(Teil 1\\))"), "{pdf}");
+    assert!(
+        pdf.contains(&format!("/Author {}", utf16("Ärger \\ Maß"))),
+        "{pdf}"
+    );
+    assert!(pdf.contains("/Subject (12.03.2026, Revision Blau)"));
+    assert!(pdf.contains("/Creator (Klappe)"));
+}
+
+#[test]
+fn a_backslash_in_a_literal_is_escaped() {
+    let mut s = scenes_sheet();
+    s.title_page.title = "A\\B".into();
+
+    assert!(text(&script_pdf(&s)).contains("/Title (A\\\\B)"));
+}
+
+#[test]
+fn a_field_that_is_missing_has_no_entry() {
+    let pdf = text(&script_pdf(&scenes_sheet()));
+
+    assert!(!pdf.contains("<< /Title"));
+    assert!(!pdf.contains("/Author"));
+    assert!(!pdf.contains("/Subject"));
+    assert!(pdf.contains("/Creator (Klappe)"));
 }

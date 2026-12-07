@@ -146,6 +146,12 @@ fn the_pdf_has_the_pages_of_the_text_and_the_title_page() {
     assert!(pdf.contains("(2.) Tj"));
     // Export laid the text out again, whatever was shown before.
     assert_eq!(s.script_pages().map(|p| p.pages), Some(2));
+    // Bookmarks: the title page and the scene; the information names title and author.
+    assert!(pdf.contains("/Outlines "), "{pdf}");
+    assert!(pdf.contains("/Title (Title page)"));
+    assert!(pdf.contains("/Title (12 INT. ROOM 12 - DAY)"));
+    assert!(pdf.contains("/Title (Nachtwache) /Author (Studio Weber) /Subject (2026-11-16)"));
+    assert!(pdf.contains("/Creator (Klappe)"));
 }
 
 #[test]
