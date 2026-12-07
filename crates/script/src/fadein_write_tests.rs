@@ -301,7 +301,7 @@ ANNA\nHallo [[laut]].\n";
     assert!(xml.contains("note=\"Regie\""), "{xml}");
     assert!(xml.contains("note=\"leise Und? Nochmal\""), "{xml}");
     assert!(xml.contains("note=\"laut\""), "{xml}");
-    assert!(xml.contains("<text>Er geht  fort.</text>"), "{xml}");
+    assert!(xml.contains("<text>Er geht fort.</text>"), "{xml}");
     assert!(!xml.contains("[["), "{xml}");
 }
 
@@ -323,7 +323,7 @@ ANNA\nHallo [[laut]].\n\nCUT TO:\n";
         [
             Element::Synopsis("Ankunft.".to_owned()),
             note("Regie"),
-            Element::Action("Er geht  fort.".to_owned()),
+            Element::Action("Er geht fort.".to_owned()),
             note("leise"),
             Element::Character {
                 name: "ANNA".to_owned(),
@@ -364,4 +364,17 @@ fn numbered_scenes_switch_the_numbering_on() {
 
     let (xml, _) = write_book("INT. HOF - TAG\n\nEr geht.\n");
     assert!(!xml.contains("numbering"), "{xml}");
+}
+
+#[test]
+fn a_note_leaves_one_space_where_it_stood_between_two() {
+    let text = "INT. HOF - TAG\n\nJonas [[zittert]] nickt ein.\n[[Anfang]] Zweite. [[Ende]]\n\
+Dritte [[a]][[b]] Zeile.\n";
+
+    let (xml, _) = write_book(text);
+
+    assert!(
+        xml.contains("<text>Jonas nickt ein.\nZweite.\nDritte Zeile.</text>"),
+        "{xml}"
+    );
 }

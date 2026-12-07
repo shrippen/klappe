@@ -229,7 +229,11 @@ pub(crate) fn note_runs(text: &str, notes: &mut Vec<String>) -> Vec<(Style, Stri
         if n > 0 {
             push_piece(&mut pieces, Style::default(), "\n");
         }
-        for (marks, part) in visible_runs(line) {
+        let mut parts = visible_runs(line);
+        for k in 0..parts.len() {
+            close_gap(&mut parts, k);
+        }
+        for (marks, part) in parts {
             if marks.note {
                 // Neighbouring notes are one run: `[[a]][[b]]`.
                 let inner = part.trim_start_matches("[[").trim_end_matches("]]");
@@ -241,6 +245,31 @@ pub(crate) fn note_runs(text: &str, notes: &mut Vec<String>) -> Vec<(Style, Stri
     }
 
     pieces
+}
+
+/// A note taken out between two spaces, or at the start or end of the line next to one, would
+/// leave a double or a stray space: the one after it (or before it, at the end) goes.
+fn close_gap(parts: &mut [(Marks, String)], at: usize) {
+    if !parts[at].0.note {
+        return;
+    }
+
+    let spaced = at == 0 || parts[at - 1].1.ends_with(' ');
+    if !spaced {
+        return;
+    }
+
+    match parts.get_mut(at + 1) {
+        Some((_, next)) => {
+            if next.starts_with(' ') {
+                next.remove(0);
+            }
+        }
+        None if at > 0 => {
+            parts[at - 1].1.pop();
+        }
+        None => {}
+    }
 }
 
 fn first_node(kid: &mut Kid) -> Option<&mut Node> {
