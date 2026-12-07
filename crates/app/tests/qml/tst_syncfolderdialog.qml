@@ -124,4 +124,18 @@ TestCase {
         verify(error.visible)
         picker.dialog.close()
     }
+
+    function test_choosing_is_grey_while_syncing() {
+        const picker = make()
+        fake.listing("", ["Filme"])
+        picker.openRow(0)
+        fake.listing("Filme", [])
+        verify(picker.dialog.acceptEnabled)
+
+        fake.syncState = "busy"
+
+        verify(!picker.dialog.acceptEnabled)
+        fake.syncState = ""
+        picker.dialog.close()
+    }
 }

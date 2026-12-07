@@ -107,4 +107,15 @@ TestCase {
 
         compare(fake.calls, [])
     }
+
+    function test_apply_is_grey_while_syncing() {
+        const ask = make()
+        verify(ask.dialog.acceptEnabled !== false)
+
+        fake.syncState = "busy"
+
+        compare(ask.dialog.acceptEnabled, false)
+        fake.syncState = ""
+        ask.dialog.close()
+    }
 }

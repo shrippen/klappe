@@ -1867,5 +1867,9 @@
  "sync.action.forget": "forget",
  "sync.heldDelete": "Delete",
  "sync.leftOut": "Left out on the server, as the name does not work on every system: {names}. While there are such files, the sync deletes nothing here.",
- "sync.heldNothing": "Do nothing"
+ "sync.heldNothing": "Do nothing",
+ "sync.busyRetry": "The sync is still running. Please try again in a moment.",
+ "sync.copy": "Copy",
+ "sync.link": "If no browser opens, open this address yourself:",
+ "sync.button.heldSkipped": "Deletes held"
 }

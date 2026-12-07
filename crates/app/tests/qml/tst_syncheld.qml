@@ -66,4 +66,15 @@ TestCase {
 
         compare(fake.calls, [["syncDiscard"]])
     }
+
+    function test_delete_is_grey_while_syncing() {
+        const ask = make()
+        verify(ask.dialog.acceptEnabled !== false)
+
+        fake.syncState = "busy"
+
+        compare(ask.dialog.acceptEnabled, false)
+        fake.syncState = ""
+        ask.dialog.close()
+    }
 }

@@ -81,7 +81,7 @@ Item {
         title: picker.texts.t("sync.folderTitle")
         standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
         acceptText: picker.texts.t("sync.pick")
-        acceptEnabled: picker.path !== "" && !picker.loading
+        acceptEnabled: picker.path !== "" && !picker.loading && picker.controller.syncState !== "busy"
         footerStart: [
             KanteButton {
                 objectName: "newFolder"

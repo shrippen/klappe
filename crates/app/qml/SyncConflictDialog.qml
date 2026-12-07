@@ -49,6 +49,8 @@ Item {
         standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
         acceptText: ask.texts.t("sync.apply")
         rejectText: ask.texts.t("sync.later")
+        // A run changes what the choices rest on; they wait for it.
+        acceptEnabled: ask.controller.syncState !== "busy"
         onAccepted: {
             const choices = ask.choices()
             if (choices.length > 0) {

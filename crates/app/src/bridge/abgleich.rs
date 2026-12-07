@@ -16,8 +16,8 @@ use super::q;
 use super::qobject;
 use crate::keystore;
 use crate::sync::{
-    account_text, conflicts_json, held_json, run_result, state_of, Begin, Gate, RunResult,
-    STATE_BUSY, STATE_ERROR, STATE_OFFLINE, STATE_OK,
+    account_text, conflicts_json, held_json, needs_outside_check, run_result, state_of, Begin,
+    RunResult, Runs, Taken, STATE_BUSY, STATE_ERROR, STATE_HELD, STATE_HELD_SKIPPED, STATE_OFFLINE,
 };
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
@@ -34,12 +34,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// What the sync holds apart from the properties QML reads.
 #[derive(Default)]
 pub struct SyncHold {
-    gate: Gate,
+    runs: Runs,
     /// Counts the projects and logins that came and went: what a thread brings back for an
     /// older one is dropped.
     epoch: u64,
-    /// The run whose plan waits for `syncConfirm`.
-    kept: Option<Lauf>,
     /// Set to end the wait of a Nextcloud login.
     cancel: Option<Arc<AtomicBool>>,
 }
@@ -166,7 +164,7 @@ impl qobject::Controller {
         {
             let hold = &mut self.as_mut().rust_mut().get_mut().sync;
             hold.epoch += 1;
-            hold.kept = None;
+            hold.runs.keep(None);
             if let Some(cancel) = hold.cancel.take() {
                 cancel.store(true, Ordering::Relaxed);
             }
@@ -232,26 +230,35 @@ impl qobject::Controller {
         };
 
         // A kept plan or a choice cannot wait for the run that is going: it would be lost.
-        let hold = &mut self.as_mut().rust_mut().get_mut().sync;
-        if !matches!(work, Work::Run) && hold.gate.is_running() {
+        if !matches!(work, Work::Run) && self.as_mut().sync_busy() {
             return;
         }
-        if hold.gate.begin() == Begin::Queued {
+        let hold = &mut self.as_mut().rust_mut().get_mut().sync;
+        if hold.runs.begin() == Begin::Queued {
             return;
         }
 
         self.as_mut().set_sync_state(q(STATE_BUSY));
         let epoch = ctx.epoch;
+        let choices = match &work {
+            Work::Resolve(choices) => choices.clone(),
+            _ => Vec::new(),
+        };
         self.sync_spawn(
             move || run_work(&ctx, work),
-            move |this, result| this.sync_done(epoch, result),
+            move |this, result| this.sync_done(epoch, &choices, result),
         );
     }
 
     /// A run ended: shows its result, takes over what it downloaded, and runs again if one
     /// was asked for meanwhile.
-    fn sync_done(mut self: Pin<&mut Self>, epoch: u64, result: RunResult) {
-        let again = self.as_mut().rust_mut().get_mut().sync.gate.finish();
+    fn sync_done(
+        mut self: Pin<&mut Self>,
+        epoch: u64,
+        choices: &[(String, Keep)],
+        result: RunResult,
+    ) {
+        let again = self.as_mut().rust_mut().get_mut().sync.runs.finish();
         if self.rust().sync.epoch != epoch {
             if again {
                 self.sync_now();
@@ -260,7 +267,7 @@ impl qobject::Controller {
         }
 
         match result {
-            RunResult::Done(lauf) => self.as_mut().sync_show(lauf),
+            RunResult::Done(lauf) => self.as_mut().sync_show(lauf, choices),
             RunResult::NoPassword => {
                 let language = self.rust().language;
                 self.as_mut().set_sync_state(q(STATE_ERROR));
@@ -279,7 +286,7 @@ impl qobject::Controller {
         }
     }
 
-    fn sync_show(mut self: Pin<&mut Self>, lauf: Lauf) {
+    fn sync_show(mut self: Pin<&mut Self>, lauf: Lauf, choices: &[(String, Keep)]) {
         let held = lauf.held.as_ref().map(held_json).unwrap_or_default();
         self.as_mut()
             .set_sync_conflicts(q(&conflicts_json(&lauf.conflicts)));
@@ -295,13 +302,13 @@ impl qobject::Controller {
             self.as_mut().say(text);
         }
 
-        let downloaded = lauf.down > 0;
-        let hold = &mut self.as_mut().rust_mut().get_mut().sync;
-        hold.kept = lauf.held.is_some().then_some(lauf);
+        let changed_here = needs_outside_check(&lauf, choices);
+        let kept = lauf.held.is_some().then_some(lauf);
+        self.as_mut().rust_mut().get_mut().sync.runs.keep(kept);
 
-        // The open project takes over what came down, asking as it does for any change from
-        // outside.
-        if downloaded {
+        // The open project takes over what came down or went here, asking as it does for any
+        // change from outside.
+        if changed_here {
             self.check_outside();
         }
     }
@@ -326,23 +333,49 @@ impl qobject::Controller {
     }
 
     pub(super) fn sync_confirm(mut self: Pin<&mut Self>) {
-        let Some(kept) = self.as_mut().rust_mut().get_mut().sync.kept.take() else {
-            return;
-        };
-
-        self.as_mut().set_sync_held(q(""));
-        self.sync_go(Work::Confirm(kept));
-    }
-
-    pub(super) fn sync_discard(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().get_mut().sync.kept = None;
-        self.as_mut().set_sync_held(q(""));
-        if self.sync_state().to_string() == crate::sync::STATE_HELD {
-            self.set_sync_state(q(STATE_OK));
+        let taken = self.as_mut().rust_mut().get_mut().sync.runs.take_kept();
+        match taken {
+            Taken::Busy => self.sync_busy_say(),
+            Taken::Nothing => {}
+            Taken::Plan(kept) => {
+                self.as_mut().set_sync_held(q(""));
+                self.sync_go(Work::Confirm(kept));
+            }
         }
     }
 
+    pub(super) fn sync_discard(mut self: Pin<&mut Self>) {
+        if !self.as_mut().rust_mut().get_mut().sync.runs.drop_kept() {
+            self.sync_busy_say();
+            return;
+        }
+
+        self.as_mut().set_sync_held(q(""));
+        if self.sync_state().to_string() == STATE_HELD {
+            self.set_sync_state(q(STATE_HELD_SKIPPED));
+        }
+    }
+
+    /// `true` (and the status line says why) while a run goes: what it works on must not
+    /// change under it.
+    fn sync_busy(mut self: Pin<&mut Self>) -> bool {
+        if self.as_mut().rust_mut().get_mut().sync.runs.may_change() {
+            return false;
+        }
+
+        self.sync_busy_say();
+        true
+    }
+
+    fn sync_busy_say(self: Pin<&mut Self>) {
+        let language = self.rust().language;
+        self.say(language.text("sync.busyRetry"));
+    }
+
     pub(super) fn sync_logout(mut self: Pin<&mut Self>) {
+        if self.as_mut().sync_busy() {
+            return;
+        }
         let language = self.rust().language;
         let Some(ctx) = self.as_mut().sync_ctx() else {
             return;
@@ -369,6 +402,9 @@ impl qobject::Controller {
 
     /// Links the project to server folder `path` and syncs.
     pub(super) fn sync_choose(mut self: Pin<&mut Self>, path: &QString) {
+        if self.as_mut().sync_busy() {
+            return;
+        }
         let Some(ctx) = self.as_mut().sync_ctx() else {
             return;
         };

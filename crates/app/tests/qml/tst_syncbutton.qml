@@ -56,7 +56,7 @@ TestCase {
 
     function test_the_text_follows_the_state() {
         const button = make()
-        const words = { ok: "Abgeglichen", busy: "Gleicht ab …", offline: "Offline", error: "Fehler", held: "Bestätigen" }
+        const words = { ok: "Abgeglichen", busy: "Gleicht ab …", offline: "Offline", error: "Fehler", held: "Bestätigen", heldSkipped: "Löschen angehalten" }
 
         for (const state in words) {
             fake.syncState = state
@@ -112,5 +112,15 @@ TestCase {
 
         compare(heldSpy.count, 1)
         compare(fake.calls, [])
+    }
+
+    function test_after_do_nothing_a_click_syncs_again() {
+        const button = make()
+        fake.syncState = "heldSkipped"
+
+        button.clicked()
+
+        compare(fake.calls, [["syncNow"]])
+        compare(heldSpy.count, 0)
     }
 }

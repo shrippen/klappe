@@ -2,8 +2,8 @@
 //! how a run's result becomes the button's state, and the data the dialogs read as JSON.
 
 use klappe_services::{
-    error_text, ConflictKind, Held, HeldReason, Konflikt, Language, Lauf, ServiceError, SyncAction,
-    SyncSide,
+    error_text, ConflictKind, Held, HeldReason, Keep, Konflikt, Language, Lauf, ServiceError,
+    SyncAction, SyncSide,
 };
 use serde::Serialize;
 
@@ -12,6 +12,8 @@ pub const STATE_OK: &str = "ok";
 pub const STATE_BUSY: &str = "busy";
 pub const STATE_CONFLICTS: &str = "conflicts";
 pub const STATE_HELD: &str = "held";
+/// The plan a run kept back was dropped ("do nothing"); the next run keeps it back again.
+pub const STATE_HELD_SKIPPED: &str = "heldSkipped";
 pub const STATE_OFFLINE: &str = "offline";
 pub const STATE_ERROR: &str = "error";
 
@@ -52,6 +54,79 @@ impl Gate {
 
         std::mem::take(&mut self.again)
     }
+}
+
+/// What the window may do with the runs and the plan one of them kept back: a change of what
+/// a run works on (the folder, the account, the kept plan, a choice) waits until none goes,
+/// or the run would write its state over the change.
+#[derive(Debug, Default)]
+pub struct Runs {
+    gate: Gate,
+    kept: Option<Lauf>,
+}
+
+/// What asking for the kept plan found.
+#[derive(Debug)]
+pub enum Taken {
+    /// A run goes: the plan stays.
+    Busy,
+    /// There is no plan.
+    Nothing,
+    Plan(Lauf),
+}
+
+impl Runs {
+    pub fn begin(&mut self) -> Begin {
+        self.gate.begin()
+    }
+
+    /// The run ended; `true` if one was asked for meanwhile.
+    pub fn finish(&mut self) -> bool {
+        self.gate.finish()
+    }
+
+    /// May the folder, the account or a choice change now?
+    pub fn may_change(&self) -> bool {
+        !self.gate.is_running()
+    }
+
+    /// Keeps the run that held its plan back; `None` forgets the old one.
+    pub fn keep(&mut self, held: Option<Lauf>) {
+        self.kept = held;
+    }
+
+    /// Hands out the kept plan to carry out.
+    pub fn take_kept(&mut self) -> Taken {
+        if !self.may_change() {
+            return Taken::Busy;
+        }
+
+        match self.kept.take() {
+            Some(lauf) => Taken::Plan(lauf),
+            None => Taken::Nothing,
+        }
+    }
+
+    /// Drops the kept plan; `false` while a run goes.
+    pub fn drop_kept(&mut self) -> bool {
+        if !self.may_change() {
+            return false;
+        }
+        self.kept = None;
+
+        true
+    }
+
+    #[cfg(test)]
+    pub fn has_kept(&self) -> bool {
+        self.kept.is_some()
+    }
+}
+
+/// Does the open project have to look at its folder? A run that downloaded or deleted files
+/// here changed it, and so did a choice for the server's version.
+pub fn needs_outside_check(lauf: &Lauf, choices: &[(String, Keep)]) -> bool {
+    lauf.down > 0 || lauf.deleted > 0 || choices.iter().any(|(_, keep)| *keep == Keep::Theirs)
 }
 
 /// How a run ended, made on the thread of the run: the error type stays there.
@@ -200,6 +275,58 @@ mod tests {
     }
 
     #[test]
+    fn a_change_during_a_run_is_refused_and_the_plan_stays() {
+        let mut runs = Runs::default();
+        runs.keep(Some(Lauf::default()));
+        runs.begin();
+
+        assert!(!runs.may_change());
+        assert!(matches!(runs.take_kept(), Taken::Busy));
+        assert!(!runs.drop_kept());
+        assert!(runs.has_kept());
+
+        runs.finish();
+        assert!(runs.may_change());
+        assert!(matches!(runs.take_kept(), Taken::Plan(_)));
+        assert!(!runs.has_kept());
+    }
+
+    #[test]
+    fn without_a_run_the_plan_is_dropped_or_there_is_none() {
+        let mut runs = Runs::default();
+        assert!(matches!(runs.take_kept(), Taken::Nothing));
+
+        runs.keep(Some(Lauf::default()));
+        assert!(runs.drop_kept());
+        assert!(!runs.has_kept());
+    }
+
+    #[test]
+    fn a_run_that_changed_the_folder_needs_a_look() {
+        let mut lauf = Lauf::default();
+        assert!(!needs_outside_check(&lauf, &[]));
+
+        lauf.down = 1;
+        assert!(needs_outside_check(&lauf, &[]));
+        lauf.down = 0;
+        lauf.deleted = 1;
+        assert!(needs_outside_check(&lauf, &[]));
+    }
+
+    #[test]
+    fn a_choice_for_the_server_needs_a_look() {
+        let lauf = Lauf::default();
+        let mine = [("a".to_string(), Keep::Mine)];
+        let theirs = [
+            ("a".to_string(), Keep::Mine),
+            ("b".to_string(), Keep::Theirs),
+        ];
+
+        assert!(!needs_outside_check(&lauf, &mine));
+        assert!(needs_outside_check(&lauf, &theirs));
+    }
+
+    #[test]
     fn the_account_names_user_and_host() {
         let url = "https://cloud.example:8443/remote.php/dav/files/anna/";
 
@@ -245,10 +372,7 @@ mod tests {
         let dir = std::env::temp_dir().join("klappe-sync-offline");
         std::fs::create_dir_all(&dir).unwrap();
         // Nothing listens on port 1 of this machine.
-        let konto = Konto {
-            url: "https://127.0.0.1:1/remote.php/dav/files/anna/".into(),
-            user: "anna".into(),
-        };
+        let konto = Konto::new("https://127.0.0.1:1/remote.php/dav/files/anna/", "anna");
         let abgleich = Abgleich::new(&dir, &konto, "x").unwrap();
 
         let refused = abgleich.check().unwrap_err();

@@ -42,6 +42,7 @@ Item {
         standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
         acceptText: ask.texts.t("sync.heldDelete")
         rejectText: ask.texts.t("sync.heldNothing")
+        acceptEnabled: ask.controller.syncState !== "busy"
         onAccepted: ask.controller.syncConfirm()
         onRejected: ask.controller.syncDiscard()
 

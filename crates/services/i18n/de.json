@@ -1867,5 +1867,9 @@
  "sync.action.forget": "vergessen",
  "sync.heldDelete": "Löschen",
  "sync.leftOut": "Auf dem Server ausgelassen, weil der Name nicht auf jedem System geht: {names}. Solange es solche Dateien gibt, löscht der Abgleich hier nichts.",
- "sync.heldNothing": "Nichts tun"
+ "sync.heldNothing": "Nichts tun",
+ "sync.busyRetry": "Der Abgleich läuft noch. Bitte gleich noch einmal.",
+ "sync.copy": "Kopieren",
+ "sync.link": "Öffnet sich kein Browser, öffne diese Adresse selbst:",
+ "sync.button.heldSkipped": "Löschen angehalten"
 }
