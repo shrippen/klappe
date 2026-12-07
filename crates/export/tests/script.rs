@@ -420,12 +420,25 @@ fn a_backslash_in_a_literal_is_escaped() {
     assert!(text(&script_pdf(&s)).contains("/Title (A\\\\B)"));
 }
 
+/// The object the trailer's `/Info` points at.
+fn info_dict(pdf: &str) -> String {
+    let trailer = pdf.split("trailer").nth(1).unwrap();
+    let number = trailer
+        .split("/Info ")
+        .nth(1)
+        .unwrap()
+        .split(' ')
+        .next()
+        .unwrap();
+    let object = pdf.split(&format!("\n{number} 0 obj\n")).nth(1).unwrap();
+
+    object.split("\nendobj").next().unwrap().to_owned()
+}
+
 #[test]
 fn a_field_that_is_missing_has_no_entry() {
     let pdf = text(&script_pdf(&scenes_sheet()));
+    let info = info_dict(&pdf);
 
-    assert!(!pdf.contains("<< /Title"));
-    assert!(!pdf.contains("/Author"));
-    assert!(!pdf.contains("/Subject"));
-    assert!(pdf.contains("/Creator (Klappe)"));
+    assert_eq!(info, "<< /Creator (Klappe) >>", "{pdf}");
 }

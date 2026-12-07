@@ -225,7 +225,7 @@ pub(crate) fn pdf(sheet: &ScriptSheet) -> Vec<u8> {
     write_text(&pages, &bookmarks(sheet), &doc_info(sheet))
 }
 
-/// The author of the PDF, in its document information.
+/// The program that made the PDF, in its document information.
 const CREATOR: &str = "Klappe";
 
 /// The document information: the title page's title and author, the draft date and the

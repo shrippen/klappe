@@ -311,6 +311,7 @@
  "layer.lockTip": "Lock {layer}: nothing on it can be picked or changed",
  "script.title": "Script",
  "script.page": "follows playback",
+ "script.pdfTitlePage": "Title page",
  "script.empty": "This scene has no script text.",
  "script.toPlan": "To the plan",
  "script.show": "Show in script",

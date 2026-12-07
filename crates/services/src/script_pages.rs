@@ -58,9 +58,8 @@ pub struct ScriptPages {
     pub length: String,
 }
 
-/// The bookmark of the title page.
-const TITLE_PAGE_DE: &str = "Titelseite";
-const TITLE_PAGE_EN: &str = "Title page";
+/// The catalogue key of the title page's bookmark.
+const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
 
 /// The line above a screenplay's pages in the PDF.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -307,10 +306,10 @@ impl Layout {
             header,
             revision: revision.map(|r| r.header.clone()),
             title_page_mark: match layout_language(setup, print.language) {
-                ScriptLanguage::De => TITLE_PAGE_DE,
-                ScriptLanguage::En => TITLE_PAGE_EN,
+                ScriptLanguage::De => Language::German,
+                ScriptLanguage::En => Language::English,
             }
-            .to_owned(),
+            .text(TITLE_PAGE_KEY),
         }
     }
 
