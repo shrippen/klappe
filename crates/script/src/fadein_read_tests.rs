@@ -641,3 +641,21 @@ fn a_centered_action_is_a_centered_line_and_no_layout() {
     // Only the colour of the second is layout.
     assert_eq!(loss(body).layout, 1);
 }
+
+#[test]
+fn a_centered_action_of_two_lines_is_two_centered_lines() {
+    let body =
+        "<para><style basestyle=\"Action\" align=\"center\"/><text>ENDE\nTEIL EINS</text></para>";
+
+    let (script, _) = read_fadein(&doc("", body)).unwrap();
+
+    assert_eq!(
+        script.elements,
+        vec![
+            Element::Centered("ENDE".to_owned()),
+            Element::Centered("TEIL EINS".to_owned())
+        ]
+    );
+    // Fountain says it the same way: the book survives write and parse.
+    assert_eq!(crate::parse(&write(&script)).elements, script.elements);
+}

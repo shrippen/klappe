@@ -9,7 +9,7 @@
 //!
 //! Written from the public description of the format and from own files.
 
-use crate::fdx::{Style, STYLE, TEXT};
+use crate::fdx::{centered_lines, Style, STYLE, TEXT};
 use crate::fdx_marks::{marked_text, Reading};
 use crate::flow::upper;
 use crate::xml::{parse_xml, FdxError, Node};
@@ -213,7 +213,10 @@ fn read_para(par: &Node, out: &mut Out) {
         Kind::Parenthetical | Kind::Dialogue | Kind::Side => {}
         _ => out.left_open = false,
     }
-    place(out, element);
+    match element {
+        Element::Centered(text) => centered_lines(&text).for_each(|line| place(out, line)),
+        _ => place(out, element),
+    }
 
     add_synopsis(par, out);
 }
