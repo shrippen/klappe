@@ -4,8 +4,8 @@ import io.github.shrippen.klappe
 import "lib"
 
 // Choosing the server folder (D-73) counts as busy until it is done: the window greys out
-// "Abmelden" and "Jetzt abgleichen" meanwhile; then the state before comes back, and the run
-// begins from there. The account's server answers nobody.
+// "Abmelden" and "Jetzt abgleichen" meanwhile. The account's server answers nobody, so the
+// link fails: the state before comes back with the error.
 Item {
     id: root
 
@@ -36,7 +36,7 @@ Item {
             if (ctl.syncState === "busy") {
                 return
             }
-            // `busy` from the choice, back to `""`, then the run that follows.
+            // `busy` from the choice, then back to `""`.
             if (root.seen[0] !== "") {
                 return root.fail("the state before did not come back: " + JSON.stringify(root.seen))
             }
