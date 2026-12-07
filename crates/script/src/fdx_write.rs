@@ -5,7 +5,7 @@ use crate::fdx::{
     LEFT, NEW_PAGE, NUMBER, PARAGRAPH, PARENTHETICAL, RIGHT, ROOT, STYLE, TEXT, TITLE_PAGE,
     TRANSITION, TYPE, YES,
 };
-use crate::inline::{visible_runs, Marks};
+use crate::inline::{inline_runs, visible_runs, Marks};
 use crate::title::TITLE_KEYS;
 use crate::xml::{Kid, Node};
 use crate::{Element, Script};
@@ -213,22 +213,109 @@ impl Writer {
 /// The text as runs of one style each: the marks of Fountain's emphasis become the style,
 /// notes inside the text are left out and counted in `notes`.
 pub(crate) fn style_runs(text: &str, notes: &mut usize) -> Vec<(Style, String)> {
+    let mut texts = Vec::new();
+    let pieces = note_runs(text, &mut texts);
+    *notes += texts.len();
+
+    pieces
+}
+
+/// Like `style_runs`, but the notes inside the text are handed over, without their brackets,
+/// in text order.
+pub(crate) fn note_runs(text: &str, notes: &mut Vec<String>) -> Vec<(Style, String)> {
     let mut pieces: Vec<(Style, String)> = Vec::new();
 
     for (n, line) in text.split('\n').enumerate() {
         if n > 0 {
             push_piece(&mut pieces, Style::default(), "\n");
         }
-        for (marks, part) in visible_runs(line) {
-            if marks.note {
-                *notes += 1;
-                continue;
-            }
+        for (marks, part) in without_notes(visible_runs(line), notes) {
             push_piece(&mut pieces, style_of(marks), &part);
         }
     }
 
     pieces
+}
+
+/// The parts of a line without its notes, which go to `notes` in text order, without their
+/// brackets. A note taken out leaves no double space (`a [[x]] b` gives `a b`) and none at
+/// the start or end of the line; notes with only spaces between them count as one.
+fn without_notes(parts: Vec<(Marks, String)>, notes: &mut Vec<String>) -> Vec<(Marks, String)> {
+    let mut joined: Vec<(Marks, String)> = Vec::new();
+    for (n, (marks, part)) in parts.iter().enumerate() {
+        let between = n > 0
+            && !marks.note
+            && part.trim().is_empty()
+            && parts[n - 1].0.note
+            && parts.get(n + 1).is_some_and(|next| next.0.note);
+        if between {
+            continue;
+        }
+
+        match joined.last_mut() {
+            Some((last, text)) if last.note && marks.note => text.push_str(part),
+            _ => joined.push((*marks, part.clone())),
+        }
+    }
+
+    for at in 0..joined.len() {
+        close_gap(&mut joined, at);
+    }
+
+    let mut kept = Vec::new();
+    for (marks, part) in joined {
+        if !marks.note {
+            kept.push((marks, part));
+            continue;
+        }
+
+        // Neighbouring notes are one run: `[[a]][[b]]`.
+        let inner = part.trim_start_matches("[[").trim_end_matches("]]");
+        notes.extend(inner.split("]][[").map(str::to_owned));
+    }
+
+    kept
+}
+
+/// The text of a line that is no inline Fountain (heading, name, transition) without its
+/// notes, which go to `notes`; its marks of emphasis stay.
+pub(crate) fn text_without_notes(text: &str, notes: &mut Vec<String>) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let (runs, _) = inline_runs(text, false);
+    let parts = runs
+        .iter()
+        .map(|run| (run.marks, chars[run.start..run.end].iter().collect()))
+        .collect();
+
+    without_notes(parts, notes)
+        .into_iter()
+        .map(|(_, part)| part)
+        .collect()
+}
+
+/// A note taken out between two spaces, or at the start or end of the line next to one, would
+/// leave a double or a stray space: the one after it (or before it, at the end) goes.
+fn close_gap(parts: &mut [(Marks, String)], at: usize) {
+    if !parts[at].0.note {
+        return;
+    }
+
+    let spaced = at == 0 || parts[at - 1].1.ends_with(' ');
+    if !spaced {
+        return;
+    }
+
+    match parts.get_mut(at + 1) {
+        Some((_, next)) => {
+            if next.starts_with(' ') {
+                next.remove(0);
+            }
+        }
+        None if at > 0 => {
+            parts[at - 1].1.pop();
+        }
+        None => {}
+    }
 }
 
 fn first_node(kid: &mut Kid) -> Option<&mut Node> {

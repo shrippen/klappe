@@ -120,7 +120,7 @@ fn what_fdx_lacks_is_reported() {
     assert_eq!(
         back.elements,
         vec![
-            Element::Action("Text  bleibt.".to_owned()),
+            Element::Action("Text bleibt.".to_owned()),
             Element::Action("la la".to_owned()),
         ]
     );

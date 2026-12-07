@@ -11,7 +11,7 @@
 
 use crate::fadein_read::{MARK_AUTHOR, MARK_CONTACT, MARK_COPYRIGHT, MARK_DRAFT, MARK_TITLE};
 use crate::fdx::Style;
-use crate::fdx_write::style_runs;
+use crate::fdx_write::{note_runs, text_without_notes};
 use crate::inline::plain_text;
 use crate::title::rank;
 use crate::xml::{Kid, Node};
@@ -26,6 +26,7 @@ const RUN: &str = "text";
 const STYLE_NODE: &str = "style";
 const BASE_STYLE: &str = "basestyle";
 const SYNOPSIS: &str = "synopsis";
+const NOTE: &str = "note";
 const NUMBER: &str = "number";
 const ALIGN: &str = "align";
 const CENTER: &str = "center";
@@ -69,6 +70,22 @@ const SETTINGS: [(&str, &str); 7] = [
     ("normal_linesperinch", "6.0"),
     ("element_spacing", "1.00"),
     ("scene_time_separator", " - "),
+];
+
+/// What the definition of "Scene Heading" says so that Fade In shows the numbers of the scenes,
+/// as Fade In stores it.
+const NUMBERING: [(&str, &str); 11] = [
+    ("numbering", "true"),
+    ("number_locked", "false"),
+    ("use_base_numbering", "false"),
+    ("autoomit", "false"),
+    ("number_skip_io", "false"),
+    ("number_mode", "1AB"),
+    ("omitted_text", "OMITTED"),
+    ("number_start", "1"),
+    ("number_format", "#"),
+    ("number_reset_after", "0"),
+    ("number_position", "3"),
 ];
 
 const FONT: [(&str, &str); 2] = [("font", "Courier Screenplay"), ("size", "12")];
@@ -205,7 +222,7 @@ const DEFS: [Def; 13] = [
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FadeInWriteLoss {
     pub sections: usize,
-    /// Notes on a line of their own and `[[notes]]` inside a line.
+    /// A note on a line of its own with no paragraph before it to stand at.
     pub notes: usize,
     /// Lyrics, written as action.
     pub lyrics: usize,
@@ -252,7 +269,7 @@ pub fn write_fadein(
         .with_attr("version", VERSION)
         .with_node(info)
         .with_node(settings(paper))
-        .with_node(styles())
+        .with_node(styles(numbering(&script.elements)))
         .with_node(paragraphs);
     if !script.title_page.is_empty() {
         root = root.with_node(title_page(&script.title_page, &mut loss));
@@ -280,7 +297,32 @@ fn settings(paper: PageSize) -> Node {
     node
 }
 
-fn styles() -> Node {
+/// Whether the numbers of the scenes show.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Numbering {
+    Off,
+    On,
+}
+
+/// `On` if a scene heading has a number.
+fn numbering(elements: &[Element]) -> Numbering {
+    let any = elements.iter().any(|el| {
+        matches!(
+            el,
+            Element::SceneHeading {
+                number: Some(_),
+                ..
+            }
+        )
+    });
+
+    match any {
+        true => Numbering::On,
+        false => Numbering::Off,
+    }
+}
+
+fn styles(numbering: Numbering) -> Node {
     let mut node = Node::new("styles");
 
     for def in &DEFS {
@@ -295,6 +337,11 @@ fn styles() -> Node {
         }
         for (key, value) in FONT.iter().chain(def.extra) {
             style = style.with_attr(key, value);
+        }
+        if numbering == Numbering::On && def.name == SCENE_HEADING {
+            for (key, value) in NUMBERING {
+                style = style.with_attr(key, value);
+            }
         }
         node = node.with_node(style);
     }
@@ -431,7 +478,7 @@ impl Writer<'_> {
                 self.styled(ACTION, text);
             }
             Element::Synopsis(text) => self.synopsis(text),
-            Element::Note(_) => self.loss.notes += 1,
+            Element::Note(text) => self.note(text),
             Element::Section { .. } => self.loss.sections += 1,
             Element::PageBreak => self.loss.page_breaks += 1,
         }
@@ -462,22 +509,53 @@ impl Writer<'_> {
         par.attrs.push((SYNOPSIS.to_owned(), joined));
     }
 
-    /// A paragraph of the style `style` whose text is Fountain with emphasis.
+    /// The note stands at the paragraph before it, after the notes it has; one with no
+    /// paragraph before it is lost.
+    fn note(&mut self, text: &str) {
+        let Some(par) = self.out.last_mut() else {
+            self.loss.notes += 1;
+            return;
+        };
+
+        add_note(par, text);
+    }
+
+    /// A paragraph of the style `style` whose text is Fountain with emphasis; the notes in the
+    /// text are the paragraph's `note`.
     fn para(&mut self, style: &str, text: &str) -> Node {
         let mut par = Node::new(PARA).with_node(Node::new(STYLE_NODE).with_attr(BASE_STYLE, style));
-        for (style, piece) in style_runs(text, &mut self.loss.notes) {
+        let mut notes = Vec::new();
+        for (style, piece) in note_runs(text, &mut notes) {
             par = par.with_node(run(style, &piece));
         }
+        notes.iter().for_each(|text| add_note(&mut par, text));
 
         par
     }
 }
 
-/// A paragraph whose text is no inline Fountain (heading, name, transition): one run, as is.
+/// Adds `text` to the `note` of the paragraph, a space after the notes it has.
+fn add_note(par: &mut Node, text: &str) {
+    match par.attrs.iter_mut().find(|(k, _)| k == NOTE) {
+        Some((_, old)) => {
+            old.push(' ');
+            old.push_str(text);
+        }
+        None => par.attrs.push((NOTE.to_owned(), text.to_owned())),
+    }
+}
+
+/// A paragraph whose text is no inline Fountain (heading, name, transition): one run, as is,
+/// except the notes in it, which are the paragraph's `note`.
 fn raw_para(style: &str, text: &str) -> Node {
-    Node::new(PARA)
+    let mut notes = Vec::new();
+    let text = text_without_notes(text, &mut notes);
+    let mut par = Node::new(PARA)
         .with_node(Node::new(STYLE_NODE).with_attr(BASE_STYLE, style))
-        .with_node(Node::new(RUN).with_text(text))
+        .with_node(Node::new(RUN).with_text(&text));
+    notes.iter().for_each(|note| add_note(&mut par, note));
+
+    par
 }
 
 /// A text run; its emphasis stands as attributes.
