@@ -287,7 +287,7 @@ impl Session {
         for (entry, scene) in self.book_scenes() {
             let length = eighths.get(&scene.id).copied().unwrap_or_default();
             let place = places.get(entry).copied().flatten();
-            let time = time_of(&plain_text(&scene.heading));
+            let time = time_of(&scene.heading);
 
             by_place.add(
                 place.map(|p| p.id.as_str()).unwrap_or_default(),
