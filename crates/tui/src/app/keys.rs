@@ -6,7 +6,9 @@ use ratatui::crossterm::event::{
 };
 use std::time::Instant;
 
-use super::{App, Flow, Focus, Mode, KEY_HEADING, KEY_TRANSITION, PAREN_CLOSE, WHEEL_ROWS};
+use super::{
+    App, Flow, Focus, Mode, KEY_HEADING, KEY_TRANSITION, PAREN_CLOSE, PAREN_OPEN, WHEEL_ROWS,
+};
 use crate::buffer::Pos;
 use crate::fountain::typed_caps;
 
@@ -106,6 +108,10 @@ impl App {
     /// Types the character; scene headings and cues turn to capitals as they go. A `)` typed
     /// before the `)` of a parenthetical steps over it.
     fn type_char(&mut self, c: char) {
+        if c == PAREN_OPEN && self.open_paren() {
+            return;
+        }
+
         let Pos { line, col } = self.editor.cursor();
         let next = self.editor.lines()[line].chars().nth(col);
         if c == PAREN_CLOSE && next == Some(PAREN_CLOSE) && self.is_parenthetical(line) {

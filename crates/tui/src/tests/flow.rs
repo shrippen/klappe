@@ -124,6 +124,33 @@ fn tab_on_a_parenthetical_without_text_goes_to_the_dialogue() {
     assert_eq!(app.pending.map(|p| p.1), Some(Slot::Dialogue));
 }
 
+/// `(` at the start of a speech is Tab's way to the parenthetical, as one undo step; elsewhere it
+/// is a character.
+#[test]
+fn a_bracket_at_the_start_of_a_speech_opens_a_parenthetical() {
+    let (_s, mut app) = after_cue();
+    typed(&mut app, "(");
+    assert_eq!(app.text(), "x\n\nBOB\n()");
+    assert_eq!(app.cursor().col, 1);
+    assert_eq!(app.pending.map(|p| p.1), Some(Slot::Parenthetical));
+
+    ctrl(&mut app, 'z');
+    assert_eq!(app.text(), "x\n\nBOB\n");
+
+    // In the middle of a speech, in the brackets, and on an action line: a character.
+    typed(&mut app, "Ja (");
+    assert_eq!(app.text(), "x\n\nBOB\nJa (");
+
+    let (_s, mut app) = after_cue();
+    press(&mut app, KeyCode::Tab);
+    typed(&mut app, "(");
+    assert_eq!(app.text(), "x\n\nBOB\n(()");
+
+    let (_s, mut app) = app_with("x\n\nAnna geht.\n\n");
+    typed(&mut app, "(");
+    assert_eq!(app.text(), "x\n\nAnna geht.\n\n(");
+}
+
 #[test]
 fn heading_and_transition_ignore_tab() {
     let (_s, mut app) = app_with("x\n\n");

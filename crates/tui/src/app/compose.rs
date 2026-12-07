@@ -152,6 +152,21 @@ impl App {
         self.set_pending(line, step.slot);
     }
 
+    /// `(` at the start of a speech (an empty dialogue line) is Tab's way to the parenthetical;
+    /// false for any other line, which takes it as a character.
+    pub(super) fn open_paren(&mut self) -> bool {
+        let Pos { line, .. } = self.editor.cursor();
+        let text = self.editor.lines()[line].clone();
+        let opens = tab_step(&text, self.slot_of(line))
+            .is_some_and(|step| step.slot == Slot::Parenthetical);
+        if self.suggest.is_some() || !opens {
+            return false;
+        }
+
+        self.tab();
+        true
+    }
+
     /// Turns the cursor line into a scene heading or a transition (`Alt+H`, `Alt+T`), as one
     /// undo step; an empty line shows as that element until the cursor leaves it.
     pub(super) fn make_element(&mut self, slot: Slot) {

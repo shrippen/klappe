@@ -44,6 +44,10 @@ Item {
             event.accepted = part.flow.enter()
             return
         }
+        if (event.text === "(" && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            event.accepted = part.flow.openParen()
+            return
+        }
         event.accepted = true
         if (plain && event.key === Qt.Key_Tab) {
             part.flow.tab()
