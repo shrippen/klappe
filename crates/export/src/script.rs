@@ -19,7 +19,7 @@ use klappe_model::Paper;
 
 use crate::canvas::num;
 use crate::layout::{paper_mm, PT_PER_MM};
-use crate::pdf::{pdf_string, write_text, TextPage};
+use crate::pdf::{pdf_string, write_text, Bookmark, DocInfo, TextPage};
 
 const COLUMN_PT: f64 = 7.2;
 const ROW_PT: f64 = 12.0;
@@ -155,6 +155,8 @@ pub struct ScriptSheet {
     pub header: Option<String>,
     /// A line above the page number of every page but the title page, e.g. `Revision Blau`.
     pub revision: Option<String>,
+    /// The bookmark of the title page, in the reader's language; none, no bookmark.
+    pub title_page_mark: String,
 }
 
 /// A text on a page: `x_pt` from the left edge, its baseline `baseline_pt` below the top.
@@ -220,7 +222,62 @@ pub(crate) fn pdf(sheet: &ScriptSheet) -> Vec<u8> {
         })
         .collect();
 
-    write_text(&pages)
+    write_text(&pages, &bookmarks(sheet), &doc_info(sheet))
+}
+
+/// The program that made the PDF, in its document information.
+const CREATOR: &str = "Klappe";
+
+/// The document information: the title page's title and author, the draft date and the
+/// revision as subject.
+fn doc_info(sheet: &ScriptSheet) -> DocInfo {
+    let set = |text: &str| Some(text.trim().to_owned()).filter(|t| !t.is_empty());
+    let subject: Vec<&str> = [sheet.title_page.draft_date.as_str()]
+        .into_iter()
+        .chain(sheet.revision.as_deref())
+        .filter(|t| !t.trim().is_empty())
+        .collect();
+
+    DocInfo {
+        title: set(&sheet.title_page.title),
+        author: set(&sheet.title_page.author),
+        subject: set(&subject.join(", ")),
+        creator: Some(CREATOR.to_owned()),
+    }
+}
+
+/// One bookmark for the title page, then one per scene heading, at the heading's row.
+fn bookmarks(sheet: &ScriptSheet) -> Vec<Bookmark> {
+    let (_, height_pt) = size_pt(sheet.paper);
+    let mut marks = Vec::new();
+    let mut first = 0;
+
+    if !sheet.title_page.is_empty() {
+        first = 1;
+        if !sheet.title_page_mark.is_empty() {
+            marks.push(Bookmark {
+                title: sheet.title_page_mark.clone(),
+                page: 0,
+                y_pt: height_pt,
+            });
+        }
+    }
+
+    for (i, page) in sheet.pages.iter().enumerate() {
+        for line in page.lines.iter().filter(|l| l.scene_number.is_some()) {
+            let title = match &line.scene_number {
+                Some(number) => format!("{number} {}", line.text.trim()),
+                None => line.text.trim().to_owned(),
+            };
+            marks.push(Bookmark {
+                title,
+                page: first + i,
+                y_pt: height_pt - (TOP_PT + line.row as f64 * ROW_PT),
+            });
+        }
+    }
+
+    marks
 }
 
 /// The texts of a page as PDF operators.
