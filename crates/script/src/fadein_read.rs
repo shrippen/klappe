@@ -169,6 +169,8 @@ fn read_para(par: &Node, out: &mut Out) {
     let text = marked_text(&fdx_like(par, &mut out.loss), reading, &mut out.loss.styles);
     let text = text.trim();
     if text.is_empty() {
+        // An empty paragraph adds nothing but may still carry the scene's synopsis.
+        add_synopsis(par, out);
         return;
     }
 

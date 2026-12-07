@@ -613,3 +613,15 @@ fn a_synopsis_at_the_end_of_the_book_is_not_lost() {
 
     assert_eq!(round(&body).0.last(), Some(&note("Letzte.")));
 }
+
+#[test]
+fn a_synopsis_on_an_empty_paragraph_is_kept() {
+    let body = [
+        para("Scene Heading", "Int. Garten"),
+        syn("Action", "", "Wende"),
+        para("Action", "Regen."),
+    ]
+    .concat();
+
+    assert!(round(&body).0.contains(&note("Wende")));
+}
