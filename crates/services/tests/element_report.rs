@@ -216,21 +216,16 @@ fn the_pages_are_those_of_the_scenes_headings() {
     };
     assert_eq!(page_of(0), "1");
     assert_eq!(page_of(1), "1");
-    assert_ne!(page_of(2), "1");
+    // By hand: scene 2 (70 paragraphs, 140 lines) runs over pages 1 to 3, so scene 3
+    // starts on page 3.
+    assert_eq!(page_of(2), "3");
     assert_eq!(
         rows[3],
-        row([
-            "Requisite",
-            "Brief",
-            "offen",
-            "1, 2, 3",
-            &format!("1, {}", page_of(2)),
-            "3"
-        ])
+        row(["Requisite", "Brief", "offen", "1, 2, 3", "1, 3", "3"])
     );
     // Hut is only on page 1; Mantel is in scenes 1 and 3.
     assert_eq!(rows[1][4], "1");
-    assert_eq!(rows[2][4], format!("1, {}", page_of(2)));
+    assert_eq!(rows[2][4], "1, 3");
 }
 
 #[test]
