@@ -94,6 +94,8 @@ struct Chunk {
     lines: std::ops::Range<usize>,
     /// The place in the book of a heading that has no number in the text.
     unnumbered: Option<usize>,
+    /// The text lines of sections: left out of the text, `above` outlines them.
+    sections: Vec<usize>,
     /// The sections open above the heading, outermost first: `(depth, text)`.
     above: Vec<(usize, String)>,
 }
@@ -107,25 +109,18 @@ fn scene_chunks(located: &[Located], line_count: usize) -> Vec<Chunk> {
 
     for (i, span) in spans.iter().enumerate() {
         let start = first_line(&located[span.head.unwrap_or_default()]);
-        let mut end = spans
+        let end = spans
             .get(i + 1)
             .and_then(|next| next.head)
             .map_or(line_count, |h| first_line(&located[h]));
         let above = open.clone();
 
-        // Sections close to the next heading belong to the next scene, not to this one.
-        let trailing = located[span.body.clone()]
-            .iter()
-            .rev()
-            .take_while(|l| matches!(l.element, Element::Section { .. }))
-            .last();
-        if let Some(first) = trailing {
-            end = first_line(first);
-        }
+        let mut sections = Vec::new();
         for l in &located[span.body.clone()] {
             let Element::Section { depth, text } = &l.element else {
                 continue;
             };
+            sections.push(first_line(l));
             open.retain(|(d, _)| d < depth);
             open.push((*depth, text.clone()));
         }
@@ -147,6 +142,7 @@ fn scene_chunks(located: &[Located], line_count: usize) -> Vec<Chunk> {
             elements: span.body.clone(),
             lines: start..end,
             unnumbered,
+            sections,
             above,
         });
     }
@@ -158,12 +154,14 @@ fn first_line(located: &Located) -> usize {
     located.lines.first().copied().unwrap_or_default()
 }
 
-/// The lines of a unit; a heading without a number gets its place in the book, as the full
+/// The lines of a unit without its sections; a heading without a number gets its place in the book, as the full
 /// PDF prints it, so the sides say which scene is meant.
 fn chunk_lines(lines: &[&str], chunk: &Chunk) -> Vec<String> {
-    let mut out: Vec<String> = lines[chunk.lines.clone()]
-        .iter()
-        .map(|l| (*l).to_owned())
+    let mut out: Vec<String> = chunk
+        .lines
+        .clone()
+        .filter(|n| !chunk.sections.contains(n))
+        .map(|n| lines[n].to_owned())
         .collect();
     if let (Some(place), Some(head)) = (chunk.unnumbered, out.first_mut()) {
         *head = numbered_head(head, &place.to_string());

@@ -237,3 +237,18 @@ fn sections_do_not_change_what_the_sides_print() {
     assert!(!drawn(&a).is_empty());
     assert_eq!(drawn(&a), drawn(&b));
 }
+
+/// Each title is a bookmark once, wherever the section stands in its scene.
+#[test]
+fn a_section_inside_a_scene_is_outlined_once() {
+    let synopsis = "INT. EINS - TAG\n\nANNA\nHallo.\n\n# Akt zwei\n= Worum es geht\n\n\
+INT. ZWEI - TAG\n\nANNA\nJa.\n\n";
+    let mid = "INT. EINS - TAG\n\nANNA\nHallo.\n\n# Akt zwei\n\nHandlung.\n\n\
+INT. ZWEI - TAG\n\nANNA\nJa.\n\n";
+
+    for (name, book) in [("sides-syn", synopsis), ("sides-mid", mid)] {
+        let pdf = sides(&mut open(name, book), name, "ANNA").unwrap();
+
+        assert_eq!(pdf.matches("/Title (Akt zwei)").count(), 1, "{name}: {pdf}");
+    }
+}
