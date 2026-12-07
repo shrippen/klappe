@@ -26,6 +26,8 @@ const HERVOR_PROJECT: &str = "hervor-projekt";
 /// Line 2 is typed in; line 3 is not written the way the editor writes it, line 4 holds a
 /// backslash and a note, line 5 trailing blanks.
 const HERVOR_SCRIPT: &str = "Ein Anfang.\n\nDas ist **fett** und *kursiv*.\n\nNicht ***kanonisch** und *so*  \n\nEin \\*Stern\\* [[Notiz]] und _Strich_.\n";
+/// The project `sync_choose_busy.qml` opens: an account on a server nobody answers.
+const SYNC_PROJECT: &str = "abgleich-projekt";
 /// The copy of the example `place_answer.qml` opens.
 const PLACE_PROJECT: &str = "orte-projekt";
 /// The copy of the example `outside.qml` changes from two controllers.
@@ -285,6 +287,17 @@ fn write_hervor_project(base: &Path) {
     std::fs::write(dir.join("drehbuch.fountain"), HERVOR_SCRIPT).unwrap();
 }
 
+fn write_sync_project(base: &Path) {
+    let dir = base.join(SYNC_PROJECT);
+    let session =
+        klappe_services::Session::create(&dir, "Abgleich", klappe_services::Language::German);
+    let konto =
+        klappe_services::Konto::new("https://127.0.0.1:1/remote.php/dav/files/anna/", "anna");
+
+    assert!(session.is_ok());
+    assert!(klappe_services::write_konto(&dir, &konto).is_ok());
+}
+
 /// The windows of the scenarios served the assistant from the test folder, never from the
 /// user's runtime folder, where it would block the user's own window (D-65).
 fn check_runtime_socket(base: &Path) {
@@ -450,6 +463,8 @@ fn controller_scenarios_hold() {
     ] {
         std::env::set_var(var, base.join(dir));
     }
+    // The account file lives in the configuration folder: only after it is the test's own.
+    write_sync_project(&base);
     // Its socket for the assistant too; the folder is the user's alone, as the real one.
     let runtime = base.join(RUNTIME_DIR);
     std::fs::create_dir_all(&runtime).unwrap();
