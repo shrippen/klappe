@@ -1093,6 +1093,7 @@
  "elementStatus.ready": "bereit",
  "error.badFdx": "Keine Final-Draft-Datei: {detail}",
  "error.badFadeIn": "Keine Fade-In-Datei: {detail}",
+ "error.notOsf": "Keine Open-Screenplay-Datei: das Wurzelelement ist kein „Open Screenplay Format document“.",
  "error.noScript": "Das Projekt hat kein Drehbuch.",
  "error.noBookScenes": "Keine Szenen im Buch",
  "error.noReplies": "Keine Repliken im Buch",

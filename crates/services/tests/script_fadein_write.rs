@@ -3,7 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_services::{fadein_loss_text, osf_loss_text, Language, ServiceError, Session};
+use klappe_services::{
+    error_text, fadein_loss_text, osf_loss_text, Language, ServiceError, Session,
+};
 
 const BOOK: &str = "Title: Nachtwache\nAuthor: Ada Müller\n\nINT. SÄNGERSAAL - TAG #1#\n\n= Elisabeth kommt an.\n\nLicht fällt *durch* die Fenster. [[Regie]]\n\n# Akt\n\nELISABETH\nDer Weg war vereist.\n";
 
@@ -205,7 +207,15 @@ fn an_xml_file_without_the_osf_root_is_refused_and_changes_nothing() {
 
     let error = s.import_script(&path).unwrap_err();
 
-    assert!(matches!(error, ServiceError::BadFadeIn(_)), "{error:?}");
+    assert!(matches!(error, ServiceError::NotOsf), "{error:?}");
+    assert_eq!(
+        error_text(Language::German, &error),
+        "Keine Open-Screenplay-Datei: das Wurzelelement ist kein „Open Screenplay Format document“."
+    );
+    assert_eq!(
+        error_text(Language::English, &error),
+        "Not an Open Screenplay file: the root element is no \"Open Screenplay Format document\"."
+    );
     assert_eq!(s.script_text(), "INT. HOF - TAG\n");
 }
 

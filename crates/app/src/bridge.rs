@@ -1474,7 +1474,7 @@ pub mod qobject {
             path: &QString,
         ) -> bool;
 
-        /// The file URL the screenplay is offered under as `extension` says (`pdf`, `fdx`, `fadein`):
+        /// The file URL the screenplay is offered under as `extension` says (`pdf`, `fdx`, `fadein`, `osf`):
         /// next to the project folder, named by the project's title; empty without a project.
         #[qinvokable]
         #[cxx_name = "scriptFile"]

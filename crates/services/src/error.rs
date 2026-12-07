@@ -139,6 +139,9 @@ pub enum ServiceError {
     /// A file to import is no Fade In file; holds what is wrong with it (K-02).
     #[error("not a Fade In file: {0}")]
     BadFadeIn(String),
+    /// An `.xml` file to import is no Open Screenplay file (K-09).
+    #[error("not an Open Screenplay file")]
+    NotOsf,
     #[error("no version {0}")]
     NoVersion(String),
     /// No version is locked yet, so there is nothing to compare the book with (DB-41).

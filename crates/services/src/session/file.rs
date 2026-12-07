@@ -20,8 +20,6 @@ const FADEIN_EXTENSION: &str = "fadein";
 /// The extensions of the unpacked Open Screenplay XML (K-09).
 const OSF_EXTENSION: &str = "osf";
 const XML_EXTENSION: &str = "xml";
-/// Why an `.xml` file is refused.
-const NOT_OSF: &str = "the root element is no Open Screenplay Format document";
 /// What the root element of an Open Screenplay file says it is.
 const OSF_TYPE: &str = "type=\"Open Screenplay Format document\"";
 
@@ -304,7 +302,7 @@ impl Session {
                 klappe_store::load_fadein_file(path)?
             };
             if is(XML_EXTENSION) && !is_osf_root(&xml) {
-                return Err(ServiceError::BadFadeIn(NOT_OSF.to_owned()));
+                return Err(ServiceError::NotOsf);
             }
             let (script, loss) = klappe_script::read_fadein(&xml)
                 .map_err(|e| ServiceError::BadFadeIn(e.to_string()))?;
