@@ -306,3 +306,22 @@ fn a_character_is_found_by_id_name_or_alias() {
     }
     assert_eq!(s.figure_named("nobody"), None);
 }
+
+#[test]
+fn a_time_of_day_counts_as_printed() {
+    let dir = dir_of("stat-time-marked");
+    let marked = "INT. SAAL – *TAG* [[Notiz]]";
+    let mut project = Project::new("Test");
+    project.scenes = vec![
+        scene("aaaa", "1", marked, BookState::InBook),
+        scene("bbbb", "2", "EXT. HOF – TAG", BookState::InBook),
+    ];
+    let book = format!("{marked} #1#\n\nEins.\n\nEXT. HOF – TAG #2#\n\nZwei.\n");
+    klappe_store::save(&dir, &project, Some(&book)).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+
+    let csv = lines(&mut s, Report::Statistics, "stat-time-marked-file");
+
+    let times = csv.iter().position(|l| l == "Tageszeiten").unwrap();
+    assert!(csv[times + 2].starts_with("TAG,2,"), "{:?}", &csv[times..]);
+}
