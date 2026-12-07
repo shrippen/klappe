@@ -41,6 +41,12 @@ fn what_is_no_cue_in_capitals_is_left_alone() {
         "!anna\nHallo.",
         "ein sehr langer Satz, der über dreißig Zeichen geht\nHallo.",
         "(leise)\nHallo.",
+        "Anna zögert…\nDann geht sie.",
+        "Anna sieht sich um,\ndann geht sie.",
+        "Anna ruft „Hallo“\nNiemand antwortet.",
+        "Anna will gehen –\naber die Tür klemmt.",
+        "Auf dem Schild: Burghof\nAnna wartet.",
+        "Anna (30) tritt ein\nund setzt sich.",
     ];
 
     for body in kept {
@@ -201,5 +207,13 @@ fn every_prefix_of_a_text_is_read() {
 
     for (at, _) in text.char_indices() {
         let _ = check(&text[..at]);
+    }
+}
+
+#[test]
+fn a_name_with_an_extension_or_an_abbreviation_is_a_cue() {
+    for cue in ["anna (off)", "dr. müller", "jean-luc", "o'brien (v.o.)"] {
+        let text = format!("INT. SAAL - TAG\n\n{cue}\nHallo.\n");
+        assert_eq!(problems(&text), [(2, LowercaseCharacter)], "{cue}");
     }
 }

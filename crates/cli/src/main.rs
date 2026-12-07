@@ -12,7 +12,7 @@
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //!                       [--scene-numbers] [--header] [--revisions] [--changed-pages]
-//! klappe-cli script-check --project <folder> [--language de|en]      (exit 1 if it finds any)
+//! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
 //! klappe-cli sides --project <folder> --figure <name> --out <file> [--language de|en]
 //! klappe-cli rename-figure --project <folder> --from <name> --to <name> [--language de|en]
@@ -190,7 +190,8 @@ enum Command {
         language: Option<LanguageArg>,
     },
     /// The format check of the screenplay (K-23): what Fountain reads other than meant or what
-    /// only disturbs, one line per place; exit code 1 if there is any.
+    /// only disturbs, one line per place. Exit code 0 if there is
+    /// none, 2 if there are any, 1 on an error such as a missing project.
     ScriptCheck {
         /// The project folder.
         #[arg(long)]

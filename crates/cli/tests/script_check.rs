@@ -47,7 +47,7 @@ fn a_clean_screenplay_exits_with_0() {
 }
 
 #[test]
-fn each_problem_is_a_line_and_the_exit_code_is_1() {
+fn each_problem_is_a_line_and_the_exit_code_is_2() {
     let dir = project("cli-check-found");
     let script = dir.join("drehbuch.fountain");
     let text = std::fs::read_to_string(&script).unwrap();
@@ -55,7 +55,7 @@ fn each_problem_is_a_line_and_the_exit_code_is_1() {
 
     let output = check(&dir, "de");
 
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(2));
     let out = String::from_utf8_lossy(&output.stdout);
     let line = text.matches('\n').count() + 2;
     assert_eq!(
@@ -72,9 +72,21 @@ fn the_english_line_words_the_problem_in_english() {
 
     let output = check(&dir, "en");
 
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim(),
         "Line 1: Scene heading without a time of day (“INT. SAAL”)"
     );
+}
+
+#[test]
+fn a_missing_project_exits_with_1() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-check-missing");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let output = check(&dir, "en");
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(!output.stderr.is_empty());
 }

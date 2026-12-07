@@ -35,3 +35,68 @@ fn problem_key(problem: Problem) -> &'static str {
         Problem::HeadingWithoutTime => "lint.headingWithoutTime",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn de(text: &str) -> Vec<String> {
+        lint_lines(Language::German, text)
+    }
+
+    #[test]
+    fn a_lower_case_cue_is_worded_in_german() {
+        assert_eq!(
+            de("INT. SAAL - TAG\n\nanna\nHallo.\n"),
+            ["Zeile 3: Figur in Kleinschrift („anna“)"]
+        );
+    }
+
+    #[test]
+    fn a_parenthetical_without_a_cue_is_worded_in_german() {
+        assert_eq!(
+            de("INT. SAAL - TAG\n\n(leise)\nHallo.\n"),
+            ["Zeile 3: Klammer ohne Figur („(leise)“)"]
+        );
+    }
+
+    #[test]
+    fn a_double_blank_is_worded_in_german() {
+        assert_eq!(
+            de("INT. SAAL - TAG\n\nText.\n\n\nEnde.\n"),
+            ["Zeile 5: Mehrere Leerzeilen hintereinander"]
+        );
+    }
+
+    #[test]
+    fn an_edge_space_is_worded_in_german() {
+        assert_eq!(
+            de("INT. SAAL - TAG\n\nText. \n"),
+            ["Zeile 3: Leerzeichen am Rand der Zeile"]
+        );
+    }
+
+    #[test]
+    fn a_heading_without_time_is_worded_in_german() {
+        assert_eq!(
+            de("INT. SAAL\n\nText.\n"),
+            ["Zeile 1: Szenenkopf ohne Tageszeit („INT. SAAL“)"]
+        );
+    }
+
+    #[test]
+    fn english_has_its_own_words() {
+        assert_eq!(
+            lint_lines(Language::English, "INT. SAAL - TAG\n\nanna\nHallo.\n"),
+            ["Line 3: Character in lower case (“anna”)"]
+        );
+    }
+
+    #[test]
+    fn umlauts_in_the_quoted_text_stay_whole() {
+        assert_eq!(
+            de("INT. SAAL - TAG\n\n  ärger (v.o.)\nSchluss.\n"),
+            ["Zeile 3: Figur in Kleinschrift („ärger (v.o.)“)"]
+        );
+    }
+}

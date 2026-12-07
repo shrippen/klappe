@@ -14,6 +14,8 @@ use crate::{located_kinds, parse_located, split_number, TextKind};
 const CUE_MAX_CHARS: usize = 30;
 /// A line that ends like this is a sentence, no cue.
 const SENTENCE_END: [char; 4] = ['.', '!', '?', ':'];
+/// A cue is at most this many words.
+const CUE_MAX_WORDS: usize = 3;
 const OPEN_PAREN: char = '(';
 const CLOSE_PAREN: char = ')';
 const BLANKS: [char; 2] = [' ', '\t'];
@@ -213,7 +215,7 @@ fn lowercase_cue(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
     if text.chars().count() > CUE_MAX_CHARS || text.ends_with(SENTENCE_END) {
         return;
     }
-    if text.starts_with(FORCE_ACTION) || heading_prefix(text).is_some() {
+    if text.starts_with(FORCE_ACTION) || heading_prefix(text).is_some() || !is_name(text) {
         return;
     }
 
@@ -229,6 +231,33 @@ fn lowercase_cue(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
     if cue {
         found.push(doc.found(line, doc.trimmed(line), Problem::LowercaseCharacter));
     }
+}
+
+/// One to three words of letters, hyphens and apostrophes (a full stop after a word that is no
+/// last one: `Dr.`), and at most one extension `(…)` at the end: `anna (off)`.
+fn is_name(text: &str) -> bool {
+    let name = match text
+        .strip_suffix(CLOSE_PAREN)
+        .and_then(|t| t.rsplit_once(OPEN_PAREN))
+    {
+        Some((name, extension)) if !extension.contains(OPEN_PAREN) => name,
+        Some(_) => return false,
+        None => text,
+    };
+    let words: Vec<&str> = name.split_whitespace().collect();
+    let last = words.len().saturating_sub(1);
+    let word = |(at, w): (usize, &&str)| {
+        let w = if at < last {
+            w.strip_suffix('.').unwrap_or(w)
+        } else {
+            w
+        };
+        !w.is_empty()
+            && w.chars()
+                .all(|c| c.is_alphabetic() || c == '-' || c == '\'')
+    };
+
+    (1..=CUE_MAX_WORDS).contains(&words.len()) && words.iter().enumerate().all(word)
 }
 
 /// A `(…)` line after a blank line: no cue or dialogue stands before it.

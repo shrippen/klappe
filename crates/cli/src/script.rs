@@ -118,7 +118,11 @@ fn write_script_fdx(project: &Path, out: &Path, language: Language) -> Result<()
     Ok(())
 }
 
-/// Prints the format problems of the screenplay, one per line; fails when there are any.
+/// Exit code of `script-check` when it found problems; 1 stays for errors.
+const FOUND: u8 = 2;
+
+/// Prints the format problems of the screenplay, one per line; exits with `FOUND` when there
+/// are any.
 pub(crate) fn script_check(project: &Path, language: Language) -> ExitCode {
     let lines = match open_project(project, language) {
         Ok(session) => lint_lines(language, session.script_text()),
@@ -134,7 +138,7 @@ pub(crate) fn script_check(project: &Path, language: Language) -> ExitCode {
         println!("{line}");
     }
 
-    ExitCode::FAILURE
+    ExitCode::from(FOUND)
 }
 
 #[cfg(test)]
