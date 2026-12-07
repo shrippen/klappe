@@ -1800,7 +1800,7 @@
  "material.reject": "Reject",
  "sync.title": "Sync",
  "sync.address": "Address of your Nextcloud",
- "sync.addressPlaceholder": "cloud.example",
+ "sync.addressPlaceholder": "e.g. cloud.example",
  "sync.loginNextcloud": "Sign in with Nextcloud",
  "sync.waiting": "Confirm the access in your browser. Klappe is waiting for it.",
  "sync.cancel": "Cancel",

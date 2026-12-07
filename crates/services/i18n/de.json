@@ -1800,7 +1800,7 @@
  "material.reject": "Ablehnen",
  "sync.title": "Abgleich",
  "sync.address": "Adresse deiner Nextcloud",
- "sync.addressPlaceholder": "cloud.example",
+ "sync.addressPlaceholder": "z. B. cloud.example",
  "sync.loginNextcloud": "Mit Nextcloud anmelden",
  "sync.waiting": "Bestätige den Zugriff im Browser. Klappe wartet darauf.",
  "sync.cancel": "Abbrechen",
