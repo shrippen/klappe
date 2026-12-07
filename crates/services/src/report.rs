@@ -22,11 +22,13 @@ pub enum Report {
     Notes,
     /// The scenes changed since the last locked version, with their pages (K-53).
     Revisions,
+    /// Every element of the book with the scenes and pages that need it (K-70).
+    Elements,
 }
 
 impl Report {
     /// Every report, in the order the menu offers them.
-    pub const ALL: [Report; 9] = [
+    pub const ALL: [Report; 10] = [
         Report::Scenes,
         Report::Places,
         Report::Cast,
@@ -36,6 +38,7 @@ impl Report {
         Report::Dialogue,
         Report::Notes,
         Report::Revisions,
+        Report::Elements,
     ];
 
     /// How surfaces, the command line and the catalogue (`report.<name>`) call the report.
@@ -50,6 +53,7 @@ impl Report {
             Report::Dialogue => "dialog",
             Report::Notes => "notizen",
             Report::Revisions => "revisionen",
+            Report::Elements => "elemente",
         }
     }
 

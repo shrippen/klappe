@@ -59,6 +59,17 @@ pub struct ScriptPages {
     pub length: String,
 }
 
+impl ScriptPages {
+    /// What `page` is called on paper: `3`, or `3A` once the pages are locked (page 1 has no
+    /// break, so its number).
+    pub(crate) fn label_of(&self, page: usize) -> String {
+        self.breaks
+            .iter()
+            .find(|b| b.page == page)
+            .map_or_else(|| page.to_string(), |b| b.label.clone())
+    }
+}
+
 /// The catalogue key of the title page's bookmark.
 const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
 

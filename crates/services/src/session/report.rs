@@ -105,6 +105,7 @@ impl Session {
             Report::Dialogue => vec![self.dialogue_table(figure, language)?],
             Report::Notes => vec![self.note_table(language)],
             Report::Revisions => vec![self.revision_table(language)?],
+            Report::Elements => vec![self.element_table(language)],
             _ => vec![self.report_table(report, language)],
         };
 
@@ -149,10 +150,13 @@ impl Session {
                 ],
                 self.element_rows_of_scenes(language),
             ),
-            // These have tables of their own (`statistics.rs`, `notes.rs`, `revision_report.rs`).
-            Report::Statistics | Report::Dialogue | Report::Notes | Report::Revisions => {
-                (Vec::new(), Vec::new())
-            }
+            // These have tables of their own (`statistics.rs`, `notes.rs`, `revision_report.rs`,
+            // `element_report.rs`).
+            Report::Statistics
+            | Report::Dialogue
+            | Report::Notes
+            | Report::Revisions
+            | Report::Elements => (Vec::new(), Vec::new()),
         };
 
         ReportTable { title, head, rows }
@@ -313,7 +317,7 @@ impl Session {
 
     /// The elements of the scene's sheet and those of the looks its characters wear, by
     /// category; an element in both is there once.
-    fn extract_categories(
+    pub(super) fn extract_categories(
         &self,
         entry: usize,
         scene: &Scene,

@@ -256,7 +256,7 @@ TestCase {
         const reports = { reportScenes: "szenen", reportPlaces: "spielorte",
                           reportCast: "figuren", reportExtract: "auszug",
                           reportContacts: "kontakte", reportStatistics: "statistik",
-                          reportNotes: "notizen" }
+                          reportNotes: "notizen", reportElements: "elemente" }
 
         for (const name in reports) {
             verify(entry(header, "exportMenu", name).enabled, name)
