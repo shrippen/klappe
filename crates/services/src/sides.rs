@@ -30,6 +30,7 @@ pub(crate) fn sides(text: &str, project: &Project, figure: &str) -> Result<Sides
     let lines: Vec<&str> = text.split('\n').collect();
     let chunks = scene_chunks(&located, lines.len());
     let mut out = Vec::new();
+    let mut shown: &[(usize, String)] = &[];
     for chunk in &chunks {
         let spoken = located[chunk.elements.clone()]
             .iter()
@@ -37,6 +38,19 @@ pub(crate) fn sides(text: &str, project: &Project, figure: &str) -> Result<Sides
         if !spoken {
             continue;
         }
+
+        // Sections are not printed, but outline the pages: those above the scene that the
+        // last scene shown did not have.
+        let same = shown
+            .iter()
+            .zip(&chunk.above)
+            .take_while(|(a, b)| a == b)
+            .count();
+        for (depth, title) in &chunk.above[same..] {
+            out.push(format!("{} {title}", "#".repeat(*depth)));
+            out.push(String::new());
+        }
+        shown = &chunk.above;
 
         out.extend(chunk_lines(&lines, chunk));
     }
@@ -80,6 +94,8 @@ struct Chunk {
     lines: std::ops::Range<usize>,
     /// The place in the book of a heading that has no number in the text.
     unnumbered: Option<usize>,
+    /// The sections open above the heading, outermost first: `(depth, text)`.
+    above: Vec<(usize, String)>,
 }
 
 /// The units in book order.
@@ -87,13 +103,32 @@ fn scene_chunks(located: &[Located], line_count: usize) -> Vec<Chunk> {
     let spans = scene_spans(located);
     let mut place = 0;
     let mut chunks = Vec::new();
+    let mut open: Vec<(usize, String)> = Vec::new();
 
     for (i, span) in spans.iter().enumerate() {
         let start = first_line(&located[span.head.unwrap_or_default()]);
-        let end = spans
+        let mut end = spans
             .get(i + 1)
             .and_then(|next| next.head)
             .map_or(line_count, |h| first_line(&located[h]));
+        let above = open.clone();
+
+        // Sections close to the next heading belong to the next scene, not to this one.
+        let trailing = located[span.body.clone()]
+            .iter()
+            .rev()
+            .take_while(|l| matches!(l.element, Element::Section { .. }))
+            .last();
+        if let Some(first) = trailing {
+            end = first_line(first);
+        }
+        for l in &located[span.body.clone()] {
+            let Element::Section { depth, text } = &l.element else {
+                continue;
+            };
+            open.retain(|(d, _)| d < depth);
+            open.push((*depth, text.clone()));
+        }
         let mut unnumbered = None;
 
         if let Some(head) = span.head {
@@ -112,6 +147,7 @@ fn scene_chunks(located: &[Located], line_count: usize) -> Vec<Chunk> {
             elements: span.body.clone(),
             lines: start..end,
             unnumbered,
+            above,
         });
     }
 

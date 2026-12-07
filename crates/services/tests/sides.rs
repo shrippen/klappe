@@ -183,3 +183,57 @@ fn dialogue_before_the_first_heading_counts() {
 
     assert!(pdf.contains("(Hallo.) Tj"), "{pdf}");
 }
+
+/// The sections above a scene stand above it in the sides' outline, and only those of the
+/// scenes the figure is in.
+#[test]
+fn the_outline_of_sides_has_the_sections_above_the_scenes() {
+    let book = "# Akt eins\n\nINT. EINS - TAG\n\nANNA\nHallo.\n\n\
+# Akt zwei\n\nINT. ZWEI - TAG\n\nBERT\nJa.\n\n\
+# Akt drei\n\nINT. DREI - TAG\n\nBERT\nJa.\n\n\
+INT. VIER - TAG\n\nANNA\nNoch einmal.\n\n";
+    let mut s = open("sides-sections", book);
+    let pdf = sides(&mut s, "sides-sections", "ANNA").unwrap();
+
+    let at = |title: &str| pdf.find(&format!("/Title ({title}")).unwrap();
+    assert!(!pdf.contains("/Title (Akt zwei)"), "{pdf}");
+    assert!(at("Akt eins") < at("1 INT. EINS"), "{pdf}");
+    assert!(at("1 INT. EINS") < at("Akt drei"), "{pdf}");
+    assert!(at("Akt drei") < at("4 INT. VIER"), "{pdf}");
+    // Each act holds one scene.
+    for act in ["Akt eins", "Akt drei"] {
+        let from = at(act);
+        let item = &pdf[from..from + pdf[from..].find(">>").unwrap()];
+        assert!(item.contains("/Count 1"), "{act}: {item}");
+    }
+}
+
+/// What prints of the sides is the same with or without the sections.
+#[test]
+fn sections_do_not_change_what_the_sides_print() {
+    let with = "# Akt eins\n\n## Teil\n\nINT. EINS - TAG\n\nANNA\nHallo.\n\n\
+# Akt zwei\n\nINT. ZWEI - TAG\n\nBERT\nJa.\n\n\
+# Akt drei\n\nINT. DREI - TAG\n\nANNA\nNoch einmal.\n\n# Ende\n";
+    let without: String = with
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let drawn = |pdf: &str| -> Vec<String> {
+        pdf.lines()
+            .filter(|l| l.ends_with(" Tj ET"))
+            .map(str::to_owned)
+            .collect()
+    };
+
+    let a = sides(&mut open("sides-with", with), "sides-with", "ANNA").unwrap();
+    let b = sides(
+        &mut open("sides-without", &without),
+        "sides-without",
+        "ANNA",
+    )
+    .unwrap();
+
+    assert!(!drawn(&a).is_empty());
+    assert_eq!(drawn(&a), drawn(&b));
+}

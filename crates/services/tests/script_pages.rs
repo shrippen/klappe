@@ -189,7 +189,7 @@ fn sections_are_bookmarks_above_their_scenes() {
     assert_ne!(dest(&pdf, "Akt eins"), dest(&pdf, "Akt zwei"));
     assert!(dest(&pdf, "Ende").starts_with(dest(&pdf, "2 INT.").split(" /XYZ").next().unwrap()));
 
-    // Akt eins holds Teil, which holds scene 1: three below the first.
+    // Akt eins holds Teil, which holds scene 1: two below it.
     let akt = pdf.find("/Title (Akt eins)").unwrap();
     assert!(pdf[akt..].contains("/Count 2"), "{pdf}");
 }
