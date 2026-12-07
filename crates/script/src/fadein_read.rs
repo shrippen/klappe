@@ -59,7 +59,7 @@ const NOTES: &str = "Notes";
 pub struct FadeInLoss {
     /// Text runs whose emphasis Fountain cannot say next to a neighbour's, so the run is plain.
     pub styles: usize,
-    /// Paragraphs with a bookmark, an editor or a synopsis colour: one each.
+    /// Bookmarks and synopsis colours, one each (`edited_by` is authorship tracking, not counted).
     pub marks: usize,
     /// Paragraphs with a style beyond its name (alignment, colours, indent) and runs with a
     /// font.
@@ -219,7 +219,7 @@ fn read_para(par: &Node, out: &mut Out) {
 }
 
 /// Adds the element. A dialogue or parenthetical that no cue, parenthetical or dialogue
-/// precedes is the last speaker going on after an action: the cue stands before it again
+/// directly precedes is the last speaker going on after an action: the cue stands before it again
 /// (Klappe prints the CONT'D itself). With no speaker in the scene it is action, and counted.
 fn place(out: &mut Out, element: Element) {
     match &element {
@@ -234,11 +234,8 @@ fn place(out: &mut Out, element: Element) {
 
 /// `place` for a dialogue or parenthetical.
 fn orphan(out: &mut Out, element: Element) {
-    let before = out
-        .elements
-        .iter()
-        .rev()
-        .find(|e| !matches!(e, Element::Synopsis(_)));
+    // A synopsis between ends the block in Fountain: the speaker stands again after it.
+    let before = out.elements.last();
     let spoken = matches!(
         before,
         Some(Element::Character { .. } | Element::Parenthetical(_) | Element::Dialogue(_))

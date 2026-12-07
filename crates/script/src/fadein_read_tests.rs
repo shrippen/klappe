@@ -527,3 +527,25 @@ fn a_dialogue_without_a_speaker_in_the_scene_is_action_and_counted() {
     assert_eq!(script.elements[5], Element::Action("(leise)".to_owned()));
     assert_eq!(lost.unknown, 2);
 }
+
+#[test]
+fn a_synopsis_inside_a_dialogue_repeats_the_speaker() {
+    let body = format!(
+        "{}{}<para synopsis=\"Sie zögert.\"><style basestyle=\"Dialogue\"/><text>Eins.</text></para>{}",
+        para("Scene Heading", "Int. Garten"),
+        para("Character", "Anna"),
+        para("Dialogue", "Zwei.")
+    );
+    let (script, _) = read_fadein(&doc("", &body)).unwrap();
+
+    assert_eq!(
+        &script.elements[2..],
+        &[
+            Element::Dialogue("Eins.".to_owned()),
+            Element::Synopsis("Sie zögert.".to_owned()),
+            cue_of("ANNA"),
+            Element::Dialogue("Zwei.".to_owned()),
+        ]
+    );
+    assert_eq!(crate::parse(&write(&script)).elements, script.elements);
+}
