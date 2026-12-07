@@ -20,6 +20,7 @@ pub use klappe_export::SceneNumbers;
 
 use crate::catalog::Language;
 use crate::session::{Revision, Revisions};
+use crate::versions::text_language;
 
 /// The first line of a page after the first (DB-30).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +58,9 @@ pub struct ScriptPages {
     /// The length of the whole script as a list shows it.
     pub length: String,
 }
+
+/// The catalogue key of the title page's bookmark.
+const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
 
 /// The line above a screenplay's pages in the PDF.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -302,6 +306,7 @@ impl Layout {
             scene_numbers: print.scene_numbers,
             header,
             revision: revision.map(|r| r.header.clone()),
+            title_page_mark: text_language(setup, print.language).text(TITLE_PAGE_KEY),
         }
     }
 

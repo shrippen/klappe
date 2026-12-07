@@ -1,0 +1,141 @@
+import QtQuick
+import QtTest
+import "../../qml"
+
+// SyncFolderDialog: browses the server's folders, goes back up, makes a new folder (the
+// project's title is the suggestion) and links the project to the one on view.
+TestCase {
+    id: tc
+    name: "SyncFolderDialog"
+    width: 900
+    height: 700
+    when: windowShown
+    visible: true
+
+    FakeSyncController { id: fake }
+    TestTexts { id: de; language: "de" }
+
+    Component {
+        id: pickerComponent
+        SyncFolderDialog {
+            texts: de
+            controller: fake
+            suggestion: "Wartburg"
+        }
+    }
+
+    function init() {
+        fake.calls = []
+        fake.syncFolders = ""
+        fake.syncMessage = ""
+    }
+
+    function make() {
+        const picker = createTemporaryObject(pickerComponent, tc)
+        verify(picker)
+        picker.open()
+        tryVerify(() => picker.dialog.opened)
+        return picker
+    }
+
+    function test_it_opens_on_the_top_and_waits_for_the_listing() {
+        const picker = make()
+
+        compare(fake.calls, [["syncBrowse", ""]])
+        verify(picker.loading)
+        verify(!picker.dialog.acceptEnabled)
+
+        fake.listing("", ["Filme", "Privat"])
+
+        verify(!picker.loading)
+        compare(picker.names, ["Filme", "Privat"])
+        compare(findChild(picker.dialog.contentItem, "folderPath").text, "Oberster Ordner")
+        verify(!picker.dialog.acceptEnabled, "the top cannot be chosen")
+        picker.dialog.close()
+    }
+
+    function test_opening_a_folder_browses_into_it_and_back_up() {
+        const picker = make()
+        fake.listing("", ["Filme", "Privat"])
+
+        picker.openRow(0)
+        compare(picker.path, "Filme")
+        compare(fake.calls[1], ["syncBrowse", "Filme"])
+        fake.listing("Filme", ["Wartburg"])
+        compare(picker.names, ["Wartburg"])
+        verify(picker.dialog.acceptEnabled)
+
+        // Row 0 is ".." now; row 1 the folder.
+        picker.openRow(1)
+        compare(picker.path, "Filme/Wartburg")
+        fake.listing("Filme/Wartburg", [])
+        picker.openRow(0)
+        compare(picker.path, "Filme")
+        compare(fake.calls[fake.calls.length - 1], ["syncBrowse", "Filme"])
+        picker.dialog.close()
+    }
+
+    function test_choosing_links_the_folder_on_view() {
+        const picker = make()
+        fake.listing("", ["Filme"])
+        picker.openRow(0)
+        fake.listing("Filme", [])
+
+        picker.dialog.accept()
+
+        compare(fake.calls[fake.calls.length - 1], ["syncChoose", "Filme"])
+    }
+
+    function test_a_new_folder_starts_with_the_title() {
+        const picker = make()
+        fake.listing("", ["Filme"])
+        picker.openRow(0)
+        fake.listing("Filme", [])
+
+        const button = findChild(picker.dialog.footer, "newFolder") || findChild(picker.dialog, "newFolder")
+        verify(button)
+        button.clicked()
+        const field = findChild(picker.dialog.contentItem, "newName")
+        compare(field.text, "Wartburg")
+
+        findChild(picker.dialog.contentItem, "createFolder").clicked()
+
+        compare(fake.calls[fake.calls.length - 1], ["syncMakeFolder", "Filme/Wartburg"])
+        compare(picker.path, "Filme/Wartburg")
+        picker.dialog.close()
+    }
+
+    function test_cancelling_links_nothing() {
+        const picker = make()
+        fake.listing("", ["Filme"])
+
+        picker.dialog.reject()
+
+        compare(fake.calls, [["syncBrowse", ""]])
+    }
+
+    function test_a_failure_shows_in_the_dialog() {
+        const picker = make()
+        const error = findChild(picker.dialog.contentItem, "folderError")
+        verify(!error.visible)
+
+        fake.syncMessage = "Der Server ist nicht erreichbar."
+
+        verify(error.visible)
+        picker.dialog.close()
+    }
+
+    function test_choosing_is_grey_while_syncing() {
+        const picker = make()
+        fake.listing("", ["Filme"])
+        picker.openRow(0)
+        fake.listing("Filme", [])
+        verify(picker.dialog.acceptEnabled)
+
+        fake.syncState = "busy"
+
+        verify(!picker.dialog.acceptEnabled)
+        fake.syncState = ""
+        picker.dialog.close()
+    }
+}

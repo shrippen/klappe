@@ -106,12 +106,13 @@ pub(crate) fn write(doc: &Doc) -> Result<Vec<u8>, ExportError> {
     }
     debug_assert_eq!(objects.len(), first_page - 1 + 2 * pages.len());
 
-    Ok(assemble(&objects))
+    Ok(assemble(&objects, None))
 }
 
 /// The file: header, the objects in order (object `n` is `objects[n - 1]`), the table of
-/// their offsets and the trailer naming the catalog (object 1).
-fn assemble(objects: &[Vec<u8>]) -> Vec<u8> {
+/// their offsets and the trailer naming the catalog (object 1) and, if any, the info
+/// dictionary (object `info`).
+fn assemble(objects: &[Vec<u8>], info: Option<usize>) -> Vec<u8> {
     let mut out = HEADER.to_vec();
     let mut offsets = Vec::with_capacity(objects.len());
     for (i, body) in objects.iter().enumerate() {
@@ -126,9 +127,10 @@ fn assemble(objects: &[Vec<u8>]) -> Vec<u8> {
     for offset in &offsets {
         let _ = writeln!(table, "{offset:010} 00000 n ");
     }
+    let info = info.map_or(String::new(), |n| format!(" /Info {n} 0 R"));
     let _ = write!(
         table,
-        "trailer\n<< /Size {} /Root {OBJ_CATALOG} 0 R >>\nstartxref\n{xref_at}\n%%EOF\n",
+        "trailer\n<< /Size {} /Root {OBJ_CATALOG} 0 R{info} >>\nstartxref\n{xref_at}\n%%EOF\n",
         objects.len() + 1
     );
     out.extend_from_slice(table.as_bytes());
@@ -143,9 +145,30 @@ pub(crate) struct TextPage {
     pub content: Vec<u8>,
 }
 
+/// A bookmark: where it jumps to, `y_pt` up from the foot of page `page` (from 0).
+pub(crate) struct Bookmark {
+    pub title: String,
+    pub page: usize,
+    pub y_pt: f64,
+}
+
+/// The document information; a field left out has no entry.
+#[derive(Default)]
+pub(crate) struct DocInfo {
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub subject: Option<String>,
+    pub creator: Option<String>,
+}
+
 /// Pages of Courier text (`/F1` regular, `/F2` bold, `/F3` oblique, `/F4` bold oblique;
-/// standard fonts, nothing embedded): the same objects as `write`, without a plan.
-pub(crate) fn write_text(pages: &[TextPage]) -> Vec<u8> {
+/// standard fonts, nothing embedded): the same objects as `write`, without a plan. The
+/// bookmarks are a flat outline; `info` goes in the information dictionary.
+///
+/// ```text
+/// …, pages, outline root, one item per bookmark, info
+/// ```
+pub(crate) fn write_text(pages: &[TextPage], marks: &[Bookmark], info: &DocInfo) -> Vec<u8> {
     // No transparency states and no pictures: the pages follow the fonts.
     let first_page = OBJ_FIRST_TEXT_PAGE;
     let kids: Vec<String> = (0..pages.len())
@@ -155,8 +178,16 @@ pub(crate) fn write_text(pages: &[TextPage]) -> Vec<u8> {
         "<< /Font << /F1 {OBJ_FONT_REGULAR} 0 R /F2 {OBJ_FONT_BOLD} 0 R /F3 {OBJ_FONT_ITALIC} 0 R /F4 {OBJ_FONT_BOLD_ITALIC} 0 R >> >>"
     );
 
+    let root = first_page + 2 * pages.len();
+    let catalog = match marks.is_empty() {
+        true => format!("<< /Type /Catalog /Pages {OBJ_PAGES} 0 R >>"),
+        false => format!(
+            "<< /Type /Catalog /Pages {OBJ_PAGES} 0 R /Outlines {root} 0 R /PageMode /UseOutlines >>"
+        ),
+    };
+
     let mut objects: Vec<Vec<u8>> = vec![
-        format!("<< /Type /Catalog /Pages {OBJ_PAGES} 0 R >>").into_bytes(),
+        catalog.into_bytes(),
         format!(
             "<< /Type /Pages /Kids [{}] /Count {} >>",
             kids.join(" "),
@@ -181,7 +212,96 @@ pub(crate) fn write_text(pages: &[TextPage]) -> Vec<u8> {
         objects.push(stream(&page.content));
     }
 
-    assemble(&objects)
+    if !marks.is_empty() {
+        objects.extend(outline(marks, root, first_page));
+    }
+    let info_at = info_dict(info).map(|dict| {
+        objects.push(dict.into_bytes());
+        objects.len()
+    });
+
+    assemble(&objects, info_at)
+}
+
+/// The outline root (object `root`) and one item per bookmark after it; page `i` is object
+/// `first_page + 2 * i`.
+fn outline(marks: &[Bookmark], root: usize, first_page: usize) -> Vec<Vec<u8>> {
+    let first = root + 1;
+    let last = root + marks.len();
+    let mut objects = vec![format!(
+        "<< /Type /Outlines /First {first} 0 R /Last {last} 0 R /Count {} >>",
+        marks.len()
+    )
+    .into_bytes()];
+
+    for (i, mark) in marks.iter().enumerate() {
+        let at = first + i;
+        let mut item = format!(
+            "<< /Title {} /Parent {root} 0 R /Dest [{} 0 R /XYZ 0 {} null]",
+            text_string(&mark.title),
+            first_page + 2 * mark.page,
+            num(mark.y_pt)
+        );
+        if at > first {
+            let _ = write!(item, " /Prev {} 0 R", at - 1);
+        }
+        if at < last {
+            let _ = write!(item, " /Next {} 0 R", at + 1);
+        }
+        item.push_str(" >>");
+        objects.push(item.into_bytes());
+    }
+
+    objects
+}
+
+/// `<< /Title … >>` of the fields that are set; none if none is.
+fn info_dict(info: &DocInfo) -> Option<String> {
+    let fields = [
+        ("Title", &info.title),
+        ("Author", &info.author),
+        ("Subject", &info.subject),
+        ("Creator", &info.creator),
+    ];
+    let entries: Vec<String> = fields
+        .iter()
+        .filter_map(|(key, value)| Some(format!("/{key} {}", text_string(value.as_ref()?))))
+        .collect();
+
+    match entries.is_empty() {
+        true => None,
+        false => Some(format!("<< {} >>", entries.join(" "))),
+    }
+}
+
+/// A PDF text string: a literal in ASCII with `(`, `)` and `\` escaped, else UTF-16BE with
+/// a byte order mark as hex (`<FEFF…>`), so umlauts and `ß` read right anywhere. Line breaks
+/// become spaces.
+fn text_string(text: &str) -> String {
+    let text: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    if text.is_ascii() {
+        let mut out = String::from("(");
+        for c in text.chars() {
+            if matches!(c, '(' | ')' | '\\') {
+                out.push('\\');
+            }
+            out.push(c);
+        }
+        out.push(')');
+
+        return out;
+    }
+
+    let mut out = String::from("<FEFF");
+    for unit in text.encode_utf16() {
+        let _ = write!(out, "{unit:04X}");
+    }
+    out.push('>');
+
+    out
 }
 
 fn font(name: &str) -> String {

@@ -23,7 +23,7 @@ use klappe_abgleich::{plan, Local, Remote, State};
 use klappe_remote::{Account, Client, Trust};
 use klappe_store::{read_state, remove_state, state_file, sync_files, write_state};
 
-pub use konto::{read_konto, write_konto, Konto, NextcloudLogin};
+pub use konto::{read_konto, remove_konto, write_konto, Konto, NextcloudLogin};
 pub use lauf::{ConflictKind, Held, HeldReason, HeldStep, Konflikt, Lauf, SyncAction, SyncSide};
 pub use problem::SyncProblem;
 pub use resolve::Keep;

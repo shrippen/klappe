@@ -9,8 +9,8 @@ use std::sync::Once;
 
 use dav_server::{Dav, APP_PASSWORD, LOGIN_TOKEN};
 use klappe_services::{
-    read_konto, write_konto, Abgleich, ConflictKind, HeldReason, Keep, Konflikt, Konto, Language,
-    NextcloudLogin, ServiceError, SyncSide,
+    move_project, read_konto, remove_konto, write_konto, Abgleich, ConflictKind, HeldReason, Keep,
+    Konflikt, Konto, Language, NextcloudLogin, ServiceError, SyncSide,
 };
 
 const PASSWORD: &str = "geheim";
@@ -38,10 +38,7 @@ fn fix(name: &str) -> Fix {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let dav = Dav::start();
-    let konto = Konto {
-        url: dav.url.clone(),
-        user: "anna".into(),
-    };
+    let konto = Konto::new(&dav.url, "anna");
     let ab = Abgleich::with_roots(&dir, &konto, PASSWORD, &dav.ca).unwrap();
     ab.set_link(FOLDER).unwrap();
 
@@ -495,10 +492,7 @@ fn a_refused_login_has_its_own_text() {
 #[test]
 fn an_error_text_holds_no_password() {
     let f = fix("network");
-    let konto = Konto {
-        url: "https://localhost:1/dav/".into(),
-        user: "anna".into(),
-    };
+    let konto = Konto::new("https://localhost:1/dav/", "anna");
     let nowhere = Abgleich::with_roots(&f.dir, &konto, PASSWORD, &f.dav.ca).unwrap();
 
     let error = nowhere.check().unwrap_err();
@@ -532,17 +526,83 @@ fn no_debug_output_shows_the_password_or_the_login_token() {
     );
 }
 
+/// D-73, owner 06.12.: an account per project, not per machine; kept outside the project.
 #[test]
-fn the_account_is_kept_without_a_password() {
-    config();
-    let konto = Konto {
-        url: "https://cloud.example/remote.php/dav/files/anna/".into(),
-        user: "anna".into(),
-    };
+fn each_project_keeps_its_own_account_without_a_password() {
+    let f = fix("konto-a");
+    let g = fix("konto-b");
+    let anna = Konto::new("https://cloud.example/remote.php/dav/files/anna/", "anna");
 
-    write_konto(&konto).unwrap();
+    write_konto(&f.dir, &anna).unwrap();
 
-    assert_eq!(read_konto().unwrap(), Some(konto));
-    let file = fs::read_to_string(tmp("config").join("klappe/konto.yaml")).unwrap();
-    assert!(file.contains("anna") && !file.to_lowercase().contains("password"));
+    assert_eq!(read_konto(&f.dir).unwrap(), Some(anna));
+    assert_eq!(read_konto(&g.dir).unwrap(), None);
+    let kept: Vec<String> = fs::read_dir(tmp("config").join("klappe/abgleich"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.to_string_lossy().ends_with(".konto.yaml"))
+        .map(|p| fs::read_to_string(p).unwrap())
+        .filter(|t| t.contains("anna"))
+        .collect();
+    assert!(!kept.is_empty());
+    assert!(kept.iter().all(|t| !t.to_lowercase().contains("password")));
+    assert!(!fs::read_dir(&f.dir).unwrap().any(|e| e
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .contains("konto")));
+}
+
+/// The account and the link follow the project when its folder moves or is renamed (D-67).
+#[test]
+fn account_and_link_follow_a_moved_folder() {
+    let f = fix("folgt");
+    let konto = Konto::new(&f.dav.url, "anna");
+    write_konto(&f.dir, &konto).unwrap();
+    let parent = tmp("folgt-ziel");
+    let _ = fs::remove_dir_all(&parent);
+    fs::create_dir_all(&parent).unwrap();
+
+    let moved = move_project(&f.dir, &parent).unwrap();
+
+    assert_eq!(read_konto(&moved).unwrap(), Some(konto.clone()));
+    let ab = Abgleich::with_roots(&moved, &konto, PASSWORD, &f.dav.ca).unwrap();
+    assert_eq!(ab.link().unwrap().as_deref(), Some(FOLDER));
+}
+
+#[test]
+fn removing_the_account_unlinks_the_project() {
+    let f = fix("konto-weg");
+    let konto = Konto::new(&f.dav.url, "anna");
+    write_konto(&f.dir, &konto).unwrap();
+
+    remove_konto(&f.dir).unwrap();
+
+    assert_eq!(read_konto(&f.dir).unwrap(), None);
+    assert_eq!(f.ab.link().unwrap(), None);
+}
+
+/// D-73 (3): the keystore entry is the project's own, so signing out of one project cannot
+/// take the password of another on the same account.
+#[test]
+fn two_projects_on_one_account_have_their_own_key() {
+    let url = "https://cloud.example/remote.php/dav/files/anna/".to_string();
+    let a = Konto::new(&url, "anna");
+    let b = Konto::new(&url, "anna");
+
+    assert_ne!(a.key(), b.key());
+}
+
+#[test]
+fn the_key_stays_when_the_project_moves() {
+    let f = fix("schluessel");
+    let konto = Konto::new(&f.dav.url, "anna");
+    write_konto(&f.dir, &konto).unwrap();
+    let parent = tmp("schluessel-ziel");
+    let _ = fs::remove_dir_all(&parent);
+    fs::create_dir_all(&parent).unwrap();
+
+    let moved = move_project(&f.dir, &parent).unwrap();
+
+    assert_eq!(read_konto(&moved).unwrap().unwrap().key(), konto.key());
 }

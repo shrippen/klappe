@@ -64,9 +64,23 @@ pub fn move_project(dir: &Path, parent: &Path) -> Result<PathBuf, ServiceError> 
         }
         false => same,
     };
-    klappe_store::move_folder(dir, &target)?;
+    move_tracked(dir, &target)?;
 
     Ok(target)
+}
+
+/// Moves the folder `dir` to `target` with this machine's sync files of it (D-73: they are
+/// named by the folder's path). The folder has moved once this returns `Ok`; a sync file that
+/// cannot follow leaves the project unlinked, as the window then shows, and is no error of the
+/// move.
+fn move_tracked(dir: &Path, target: &Path) -> Result<(), ServiceError> {
+    let key = klappe_store::sync_key(dir).ok();
+    klappe_store::move_folder(dir, target)?;
+
+    if let Some(key) = key {
+        let _ = klappe_store::move_sync_files(&key, target);
+    }
+    Ok(())
 }
 
 /// Whether both paths lead to one folder, by links too; the paths as written when one cannot
@@ -107,7 +121,7 @@ pub(crate) fn name_folder(dir: &Path, title: &str) -> Result<PathBuf, ServiceErr
     }
 
     let target = klappe_store::free_sibling(&dir.with_file_name(&stem), PROJECT_EXT)?;
-    klappe_store::move_folder(dir, &target)?;
+    move_tracked(dir, &target)?;
 
     Ok(target)
 }

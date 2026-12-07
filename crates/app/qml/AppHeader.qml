@@ -77,6 +77,9 @@ RowLayout {
     signal versionRequested(string what)
     /// A command of the shot area that needs its dialog: `"new"`, `"delete"` or `"image"`.
     signal shotRequested(string what)
+    /// The sync button asks to settle conflicts, or to see the plan a run kept back (D-73).
+    signal syncConflictsRequested()
+    signal syncHeldRequested()
 
     readonly property var project: ProjectData.of(controller.projectJson)
     readonly property var scene: project.scenes.find(s => s.id === controller.sceneId) || null
@@ -137,6 +140,13 @@ RowLayout {
     HeaderStatus {
         controller: header.controller
         texts: header.texts
+    }
+
+    SyncButton {
+        texts: header.texts
+        controller: header.controller
+        onConflictsRequested: header.syncConflictsRequested()
+        onHeldRequested: header.syncHeldRequested()
     }
 
     // Objects without a height (LH-93): the count, and a click goes on to the next.
