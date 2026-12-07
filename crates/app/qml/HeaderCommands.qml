@@ -220,11 +220,15 @@ Item {
         enabled: root.controller.loaded
         onTriggered: scriptFdxDialog.request()
     }
-    ScriptFdxDialog {
+    ScriptFileDialog {
         id: scriptFdxDialog
         objectName: "scriptFdxDialog"
         texts: root.texts
         controller: root.controller
+        suffix: "fdx"
+        pickKey: "script.fdxPick"
+        filterKey: "script.fdxFilter"
+        exportCall: "exportScriptFdx"
         parentWindow: root.Window.window
     }
 
@@ -237,11 +241,15 @@ Item {
         enabled: root.controller.loaded
         onTriggered: scriptFadeInDialog.request()
     }
-    ScriptFadeInDialog {
+    ScriptFileDialog {
         id: scriptFadeInDialog
         objectName: "scriptFadeInDialog"
         texts: root.texts
         controller: root.controller
+        suffix: "fadein"
+        pickKey: "script.fadeInPick"
+        filterKey: "script.fadeInFilter"
+        exportCall: "exportScriptFadein"
         parentWindow: root.Window.window
     }
 

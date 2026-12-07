@@ -6,13 +6,13 @@ use crate::fileurl;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use klappe_services::Language;
 use klappe_services::{error_text, fadein_loss_text, fdx_loss_text, FadeInWriteLoss, FdxLoss};
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
     SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Texts, VideoOptions, VideoRange,
     VideoSize, FFMPEG,
 };
+use klappe_services::{Language, ServiceError};
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -403,42 +403,43 @@ impl qobject::Controller {
         ok
     }
 
-    pub(super) fn export_script_fdx(mut self: Pin<&mut Self>, path: &QString) -> bool {
-        let language = self.rust().language;
-        let path = fileurl::to_path(&path.to_string());
-        let Some(path) = self.as_mut().named_file(path, FDX_EXTENSION) else {
-            return false;
-        };
-        let Some(s) = self.as_mut().session() else {
-            return false;
-        };
+    pub(super) fn export_script_fdx(self: Pin<&mut Self>, path: &QString) -> bool {
+        self.export_script_file(path, FDX_EXTENSION, |s, path, language| {
+            let loss = s.export_script_fdx(path)?;
 
-        let result = s.export_script_fdx(&path);
-        let ok = result.is_ok();
-        let message = match result {
-            Ok(loss) => fdx_saved_text(language, &path, &loss),
-            Err(e) => error_text(language, &e),
-        };
-        self.as_mut()
-            .say_saved(message, ok.then_some(path.as_path()));
-
-        ok
+            Ok(fdx_saved_text(language, path, &loss))
+        })
     }
 
-    pub(super) fn export_script_fadein(mut self: Pin<&mut Self>, path: &QString) -> bool {
+    pub(super) fn export_script_fadein(self: Pin<&mut Self>, path: &QString) -> bool {
+        self.export_script_file(path, FADEIN_EXTENSION, |s, path, language| {
+            let loss = s.export_script_fadein(path)?;
+
+            Ok(fadein_saved_text(language, path, &loss))
+        })
+    }
+
+    /// Writes the screenplay to `path` (named with `extension`) as `write` does, which answers
+    /// the message for the status line; the error is worded from the catalogue.
+    fn export_script_file(
+        mut self: Pin<&mut Self>,
+        path: &QString,
+        extension: &str,
+        write: impl FnOnce(&Session, &Path, Language) -> Result<String, ServiceError>,
+    ) -> bool {
         let language = self.rust().language;
         let path = fileurl::to_path(&path.to_string());
-        let Some(path) = self.as_mut().named_file(path, FADEIN_EXTENSION) else {
+        let Some(path) = self.as_mut().named_file(path, extension) else {
             return false;
         };
         let Some(s) = self.as_mut().session() else {
             return false;
         };
 
-        let result = s.export_script_fadein(&path);
+        let result = write(s, &path, language);
         let ok = result.is_ok();
         let message = match result {
-            Ok(loss) => fadein_saved_text(language, &path, &loss),
+            Ok(message) => message,
             Err(e) => error_text(language, &e),
         };
         self.as_mut()
