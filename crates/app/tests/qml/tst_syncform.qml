@@ -160,4 +160,56 @@ TestCase {
         compare(fake.calls, [["syncBrowse", ""]])
         picker.dialog.close()
     }
+
+    function test_the_login_page_opens_in_the_browser() {
+        const form = make()
+        const opened = []
+        form.openUrl = url => opened.push(url)
+
+        fake.syncBrowserUrl("https://cloud.example/login/v2/flow/abc")
+
+        compare(opened, ["https://cloud.example/login/v2/flow/abc"])
+    }
+
+    function test_only_https_pages_open() {
+        const form = make()
+        const opened = []
+        form.openUrl = url => opened.push(url)
+
+        fake.syncBrowserUrl("http://cloud.example/login")
+        fake.syncBrowserUrl("file:///etc/passwd")
+        fake.syncBrowserUrl("javascript:alert(1)")
+
+        compare(opened, [])
+        compare(form.loginUrl, "")
+    }
+
+    function test_while_waiting_the_link_can_be_copied() {
+        const form = make()
+        form.openUrl = url => {}
+        findChild(form, "syncAddress").text = "cloud.example"
+        fake.syncBrowserUrl("https://cloud.example/login/v2/flow/abc")
+        fake.syncLogin = "nextcloud"
+
+        const link = findChild(form, "syncLink")
+        verify(link.visible)
+        compare(link.text, "https://cloud.example/login/v2/flow/abc")
+        verify(findChild(form, "syncCopy").visible)
+
+        fake.syncLogin = ""
+        verify(!link.visible)
+    }
+
+    function test_the_folder_and_logout_are_grey_while_syncing() {
+        fake.syncAccount = "anna@cloud.example"
+        fake.syncFolder = "Wartburg"
+        const form = make()
+
+        verify(findChild(form, "syncChange").enabled)
+        verify(findChild(form, "syncLogout").enabled)
+        fake.syncState = "busy"
+
+        verify(!findChild(form, "syncChange").enabled)
+        verify(!findChild(form, "syncLogout").enabled)
+    }
 }

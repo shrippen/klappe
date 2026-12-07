@@ -16,6 +16,9 @@ QtObject {
     property string syncMessage: ""
     property var calls: []
 
+    /// Nextcloud's login page, as the bridge hands it over.
+    signal syncBrowserUrl(string url)
+
     function record(name, args) { calls.push([name].concat(args)); return true }
     function syncNow() { record("syncNow", []) }
     function syncLoginNextcloud(address) { record("syncLoginNextcloud", [address]) }

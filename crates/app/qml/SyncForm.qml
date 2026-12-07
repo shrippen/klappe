@@ -37,6 +37,39 @@ ColumnLayout {
     // The other server's fields open on their own.
     property bool otherOpen: false
 
+    /// Opens a page in the browser; a test puts its own here.
+    property var openUrl: Qt.openUrlExternally
+    /// Nextcloud's login page while the form waits, for the person to copy if no browser opens.
+    property string loginUrl: ""
+
+    // Only a page over https is opened: the address came from a server.
+    function openLogin(url) {
+        if (!/^https:\/\//.test(url)) {
+            return
+        }
+        loginUrl = url
+        openUrl(url)
+    }
+
+    function copyLink() {
+        clipboard.text = loginUrl
+        clipboard.selectAll()
+        clipboard.copy()
+    }
+
+    onWaitingChanged: {
+        if (!waiting) {
+            loginUrl = ""
+        }
+    }
+
+    Connections {
+        target: form.controller
+        function onSyncBrowserUrl(url) {
+            form.openLogin(url)
+        }
+    }
+
     function startNextcloud() {
         if (addressField.text.trim() === "" || waiting) {
             return
@@ -110,6 +143,39 @@ ColumnLayout {
                 objectName: "syncCancel"
                 text: form.texts.t("sync.cancel")
                 onClicked: form.controller.syncLoginCancel()
+            }
+        }
+
+        RowLayout {
+            objectName: "syncLinkRow"
+            Layout.fillWidth: true
+            visible: form.waiting && form.loginUrl !== ""
+            spacing: Kirigami.Units.smallSpacing
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: KanteStyle.mutedTextColor
+                    text: form.texts.t("sync.link")
+                }
+                // Readable and selectable, for a person without a browser at hand.
+                KanteTextField {
+                    objectName: "syncLink"
+                    Layout.fillWidth: true
+                    readOnly: true
+                    text: form.loginUrl
+                    visible: form.waiting && form.loginUrl !== ""
+                    Accessible.name: form.texts.t("sync.link")
+                }
+            }
+            KanteButton {
+                objectName: "syncCopy"
+                text: form.texts.t("sync.copy")
+                onClicked: form.copyLink()
             }
         }
 
@@ -189,6 +255,7 @@ ColumnLayout {
             }
             KanteButton {
                 objectName: "syncChange"
+                enabled: form.controller.syncState !== "busy"
                 text: form.controller.syncFolder !== "" ? form.texts.t("sync.change") : form.texts.t("sync.chooseFolder")
                 onClicked: picker.open()
             }
@@ -211,6 +278,7 @@ ColumnLayout {
         }
         KanteButton {
             objectName: "syncLogout"
+            enabled: form.controller.syncState !== "busy"
             text: form.texts.t("sync.logout")
             onClicked: form.controller.syncLogout()
         }
@@ -229,6 +297,12 @@ ColumnLayout {
         visible: form.controller.syncMessage !== "" && !picker.dialog.visible
         kind: KanteCallout.Kind.Danger
         text: form.controller.syncMessage
+    }
+
+    // The clipboard has no QML object; a hidden field copies.
+    TextInput {
+        id: clipboard
+        visible: false
     }
 
     SyncFolderDialog {
