@@ -464,7 +464,9 @@ fn controller_scenarios_hold() {
         std::env::set_var(var, base.join(dir));
     }
     // The account file lives in the configuration folder: only after it is the test's own.
+    // Its password is asked for in a store in memory, never the system's.
     write_sync_project(&base);
+    crate::keystore::use_mock();
     // Its socket for the assistant too; the folder is the user's alone, as the real one.
     let runtime = base.join(RUNTIME_DIR);
     std::fs::create_dir_all(&runtime).unwrap();

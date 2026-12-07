@@ -4,12 +4,23 @@ import io.github.shrippen.klappe
 import "lib"
 
 // Choosing the server folder (D-73) counts as busy until it is done: the window greys out
-// "Abmelden" and "Jetzt abgleichen" meanwhile. The account's server answers nobody.
+// "Abmelden" and "Jetzt abgleichen" meanwhile; then the state before comes back, and the run
+// begins from there. The account's server answers nobody.
 Item {
     id: root
 
     Watchdog {}
     Controller { id: ctl }
+
+    /// Every state the sync showed after the choice, in order.
+    property var seen: []
+
+    Connections {
+        target: ctl
+        function onSyncStateChanged() {
+            root.seen.push(ctl.syncState)
+        }
+    }
 
     function fail(message) {
         console.error(message)
@@ -22,9 +33,14 @@ Item {
         interval: 50
         repeat: true
         onTriggered: {
-            if (ctl.syncState !== "busy") {
-                Qt.exit(0)
+            if (ctl.syncState === "busy") {
+                return
             }
+            // `busy` from the choice, back to `""`, then the run that follows.
+            if (root.seen[0] !== "") {
+                return root.fail("the state before did not come back: " + JSON.stringify(root.seen))
+            }
+            Qt.exit(0)
         }
     }
 
@@ -45,6 +61,7 @@ Item {
             if (ctl.syncState !== "busy") {
                 return root.fail("choosing a folder is not busy: '" + ctl.syncState + "'")
             }
+            root.seen = []
             over.start()
         }
     }
