@@ -24,6 +24,27 @@ fn enter_splits_a_speech() {
     assert_eq!(none["step"], "break");
 }
 
+/// The column comes in UTF-16 units and `col` goes out in them: an emoji is two.
+#[test]
+fn enter_in_a_speech_counts_utf16() {
+    let above = ("ANNA", "c");
+    let step: serde_json::Value =
+        serde_json::from_str(&enter_json("🎬 Jaja", 5, "d", None, above)).unwrap();
+
+    assert_eq!(step["text"], "🎬 Ja\n\nANNA\nja");
+    // After "🎬 Ja\n\nANNA\n": 5 + 2 + 4 + 1 units.
+    assert_eq!(step["col"], 12);
+}
+
+/// Enter after an emoji that ends the speech is the end of the speech.
+#[test]
+fn enter_after_an_emoji_ends_the_speech() {
+    let step: serde_json::Value =
+        serde_json::from_str(&enter_json("Jaja 🎬", 7, "d", None, NO_ABOVE)).unwrap();
+
+    assert_eq!(step["step"], "next");
+}
+
 /// Enter at the end of a heading opens an action after a blank line; at the end of a cue
 /// the dialogue right below; in the middle of a line it is a plain break.
 #[test]

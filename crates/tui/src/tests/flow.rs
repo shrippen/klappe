@@ -246,6 +246,17 @@ fn enter_at_the_edges_of_a_speech_does_not_split_it() {
 }
 
 #[test]
+fn alt_enter_is_a_plain_line_break_in_a_speech() {
+    let (_s, mut app) = app_with("x\n\nANNA\nIch komme. Morgen.");
+    for _ in 0..8 {
+        press(&mut app, KeyCode::Left);
+    }
+    app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT));
+
+    assert_eq!(app.text(), "x\n\nANNA\nIch komme.\n Morgen.");
+}
+
+#[test]
 fn enter_on_an_empty_line_is_a_plain_line_break() {
     let (_s, mut app) = app_with("x\n\n");
     press(&mut app, KeyCode::Enter);

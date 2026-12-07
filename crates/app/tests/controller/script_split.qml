@@ -85,6 +85,18 @@ Item {
             if (area.text !== start) {
                 return root.fail("one step back joins the speech: " + JSON.stringify(area.text))
             }
+
+            // An emoji counts two in the text area's columns: the cursor still lands in the speech.
+            const emoji = "INT. SAAL - TAG\n\nANNA\n\uD83C\uDFAC Jaja"
+            ctl.editScript(emoji)
+            area.cursorPosition = emoji.length - 2
+            if (!root.enter()) {
+                return root.fail("Enter after an emoji is not taken")
+            }
+            if (area.text !== "INT. SAAL - TAG\n\nANNA\n\uD83C\uDFAC Ja\n\nANNA\nja"
+                    || area.text.slice(area.cursorPosition) !== "ja") {
+                return root.fail("the speech with an emoji is split: " + JSON.stringify(area.text))
+            }
             Qt.exit(0)
         }
     }

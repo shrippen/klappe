@@ -62,7 +62,27 @@ fn slot_letter(slot: Slot) -> String {
     letter(TextKind::of_slot(slot)).to_string()
 }
 
-/// What Enter does, as `enterStep` describes it.
+/// The char index of UTF-16 column `col` of `line`.
+fn char_col(line: &str, col: usize) -> usize {
+    let mut units = 0;
+
+    line.chars()
+        .take_while(|c| {
+            let before = units;
+            units += c.len_utf16();
+
+            before < col
+        })
+        .count()
+}
+
+/// The UTF-16 length of the first `chars` chars of `line`.
+fn utf16_col(line: &str, chars: usize) -> usize {
+    line.chars().take(chars).map(char::len_utf16).sum()
+}
+
+/// What Enter does, as `enterStep` describes it; `col` counts UTF-16 units, as `col` of a
+/// split does.
 pub(super) fn enter_json(
     line: &str,
     col: usize,
@@ -80,11 +100,13 @@ pub(super) fn enter_json(
             .map(|(l, k)| (slot_of(&k.to_string()), l)),
     );
 
-    match enter_step(line, col, slot_of(kind), below_blank, cue) {
+    match enter_step(line, char_col(line, col), slot_of(kind), below_blank, cue) {
         EnterStep::Break => json!({ "step": "break" }),
         EnterStep::Retag => json!({ "step": "retag" }),
         EnterStep::GoBelow => json!({ "step": "below" }),
-        EnterStep::Split { text, col } => json!({ "step": "split", "text": text, "col": col }),
+        EnterStep::Split { text, col } => {
+            json!({ "step": "split", "col": utf16_col(&text, col), "text": text })
+        }
         EnterStep::Next(slot, gap) => json!({
             "step": "next",
             "kind": slot_letter(slot),
@@ -122,7 +144,7 @@ pub(super) fn suggest_json(text: &str, line: usize, kind: &str, pending: &str) -
     };
 
     let (next, gap) = found.stage.next_element();
-    let head_utf16: usize = row.chars().take(found.from).map(char::len_utf16).sum();
+    let head_utf16 = utf16_col(row, found.from);
     let options: Vec<_> = found.options.iter().take(MAX_SUGGESTIONS).collect();
 
     json!({

@@ -4,11 +4,12 @@
 pub use klappe_services::Language;
 
 /// Keys of the help lines, in the order they are shown.
-const HELP_KEYS: [&str; 31] = [
+const HELP_KEYS: [&str; 32] = [
     "tui.help.save",
     "tui.help.quit",
     "tui.help.undo",
     "tui.help.element",
+    "tui.help.split",
     "tui.help.heading",
     "tui.help.transition",
     "tui.help.tab",
