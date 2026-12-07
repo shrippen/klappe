@@ -95,7 +95,7 @@ fn kind_of(base: &str) -> Kind {
         "Action - Left" | "Action - Right" => Kind::Side,
         "Character" | "Character - Right" => Kind::Cue,
         "Character - Left" => Kind::CueLeft,
-        "Parenthetical" => Kind::Parenthetical,
+        "Parenthetical" | "Parenthetical - Left" | "Parenthetical - Right" => Kind::Parenthetical,
         "Dialogue" | "Dialogue - Left" | "Dialogue - Right" => Kind::Dialogue,
         "Transition" => Kind::Transition,
         _ => Kind::Unknown,

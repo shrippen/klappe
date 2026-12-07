@@ -63,7 +63,7 @@ fn the_document_is_made_like_fade_ins() {
     let (xml, _) = write_book(BOOK);
 
     assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"));
-    assert!(xml.contains("<document type=\"Open Screenplay Format document\" version=\"41\">"));
+    assert!(xml.contains("<document type=\"Open Screenplay Format document\" version=\"50\">"));
     assert!(xml.contains(&format!("<info uuid=\"{UUID}\" draft_uuid=\"{DRAFT}\"")));
     assert!(xml.contains("<style name=\"Character - Left\" basestyle=\"Character\""));
     assert!(xml.contains("<character>ELISABETH</character>"), "{xml}");
@@ -133,4 +133,43 @@ fn a_book_without_a_title_page_has_none() {
     let (xml, _) = write_book("INT. HOF - TAG\n\nText.\n");
 
     assert!(!xml.contains("<titlepage"), "{xml}");
+}
+
+#[test]
+fn both_voices_of_a_dual_dialogue_are_columns() {
+    let text = "INT. HOF - TAG\n\nANNA\n(leise)\nLinks.\n\nBERT ^\n(laut)\nRechts.\n";
+    let script = crate::parse(text);
+
+    let (xml, _) = write_fadein(&script, UUID, DRAFT);
+    let (back, loss) = read_fadein(&xml).unwrap();
+
+    for style in [
+        "Character - Left",
+        "Dialogue - Left",
+        "Parenthetical - Left",
+        "Character - Right",
+        "Dialogue - Right",
+        "Parenthetical - Right",
+    ] {
+        assert!(
+            xml.contains(&format!("<style basestyle=\"{style}\"/>")),
+            "{style}\n{xml}"
+        );
+    }
+    assert_eq!(back.elements, script.elements);
+    assert_eq!(loss, FadeInLoss::default());
+    for (side, column) in [("Left", "1"), ("Right", "2")] {
+        for kind in ["Character", "Dialogue", "Parenthetical"] {
+            let def = format!("<style name=\"{kind} - {side}\"");
+            let line = xml.lines().find(|l| l.contains(&def)).unwrap();
+            assert!(line.contains(&format!("column=\"{column}\"")), "{line}");
+        }
+    }
+}
+
+#[test]
+fn the_document_is_version_50() {
+    let (xml, _) = write_book(BOOK);
+
+    assert!(xml.contains("version=\"50\""), "{xml}");
 }

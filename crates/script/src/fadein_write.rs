@@ -1,7 +1,7 @@
-//! A [`Script`] to Fade In (`document.xml` of a `.fadein` file, Open Screenplay Format).
+//! A [`Script`] to Fade In (`document.xml` of a `.fadein` file, Open Screenplay Format, version 50 as Fade In 5 writes it).
 //!
 //! ```text
-//! <document type="Open Screenplay Format document" version="41">
+//! <document type="Open Screenplay Format document" version="50">
 //!   <info/> <settings/> <styles>…</styles>
 //!   <paragraphs><para synopsis=… number=…><style basestyle=…/><text bold="1">…</text></para>…
 //!   <titlepage>…</titlepage>  <lists><characters/></lists>
@@ -18,7 +18,7 @@ use crate::{Element, Script};
 
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const FORMAT: &str = "Open Screenplay Format document";
-const VERSION: &str = "41";
+const VERSION: &str = "50";
 
 const PARA: &str = "para";
 const RUN: &str = "text";
@@ -41,6 +41,10 @@ const TRANSITION: &str = "Transition";
 const NORMAL: &str = "Normal Text";
 const CHARACTER_LEFT: &str = "Character - Left";
 const DIALOGUE_LEFT: &str = "Dialogue - Left";
+const PARENTHETICAL_LEFT: &str = "Parenthetical - Left";
+const CHARACTER_RIGHT: &str = "Character - Right";
+const DIALOGUE_RIGHT: &str = "Dialogue - Right";
+const PARENTHETICAL_RIGHT: &str = "Parenthetical - Right";
 
 /// The key of the draft date in `TITLE_KEYS`: it sits at the right of the sheet.
 const DRAFT_DATE_RANK: usize = 4;
@@ -65,7 +69,7 @@ const SETTINGS: [(&str, &str); 9] = [
 
 const FONT: [(&str, &str); 2] = [("font", "Courier Screenplay"), ("size", "12")];
 
-/// A style Fade In shows: its name, its place among the built-in ones (none for the two voices
+/// A style Fade In shows: its name, its place among the built-in ones (none for the columns
 /// of a dual dialogue), the style it rests on and what differs from it.
 struct Def {
     name: &'static str,
@@ -74,7 +78,7 @@ struct Def {
     extra: &'static [(&'static str, &'static str)],
 }
 
-const DEFS: [Def; 9] = [
+const DEFS: [Def; 13] = [
     Def {
         name: NORMAL,
         builtin: Some("0"),
@@ -150,13 +154,45 @@ const DEFS: [Def; 9] = [
         name: CHARACTER_LEFT,
         builtin: None,
         base: Some(CHARACTER),
-        extra: &[("leftindent", "254"), ("rightindent", "736")],
+        extra: &[("column", "1"), ("leftindent", "280"), ("allcaps", "1")],
+    },
+    Def {
+        name: PARENTHETICAL_LEFT,
+        builtin: None,
+        base: Some(PARENTHETICAL),
+        extra: &[
+            ("column", "1"),
+            ("leftindent", "190"),
+            ("rightindent", "750"),
+        ],
     },
     Def {
         name: DIALOGUE_LEFT,
         builtin: None,
         base: Some(DIALOGUE),
-        extra: &[("leftindent", "0"), ("rightindent", "736")],
+        extra: &[
+            ("column", "1"),
+            ("leftindent", "100"),
+            ("rightindent", "750"),
+        ],
+    },
+    Def {
+        name: CHARACTER_RIGHT,
+        builtin: None,
+        base: Some(CHARACTER),
+        extra: &[("column", "2"), ("leftindent", "1030"), ("allcaps", "1")],
+    },
+    Def {
+        name: PARENTHETICAL_RIGHT,
+        builtin: None,
+        base: Some(PARENTHETICAL),
+        extra: &[("column", "2"), ("leftindent", "940"), ("rightindent", "0")],
+    },
+    Def {
+        name: DIALOGUE_RIGHT,
+        builtin: None,
+        base: Some(DIALOGUE),
+        extra: &[("column", "2"), ("leftindent", "850"), ("rightindent", "0")],
     },
 ];
 
@@ -268,6 +304,22 @@ fn lists(elements: &[Element]) -> Node {
     Node::new("lists").with_node(characters)
 }
 
+/// The column a speech block stands in.
+#[derive(Clone, Copy)]
+enum Voice {
+    Single,
+    /// The first voice of a dual dialogue.
+    Left,
+    Right,
+}
+
+impl Voice {
+    /// The one of `[single, left, right]` for this voice.
+    fn style(self, styles: [&'static str; 3]) -> &'static str {
+        styles[self as usize]
+    }
+}
+
 struct Writer<'a> {
     loss: &'a mut FadeInWriteLoss,
     out: Vec<Node>,
@@ -280,17 +332,31 @@ impl Writer<'_> {
         while i < elements.len() {
             // The voice before a second one is the left column of a dual dialogue.
             let Element::Character { dual: false, .. } = &elements[i] else {
-                self.element(&elements[i], false);
+                self.element(&elements[i], Voice::Single);
                 i += 1;
                 continue;
             };
             let end = block_end(elements, i);
-            let left = matches!(
+            let dual = matches!(
                 elements.get(end),
                 Some(Element::Character { dual: true, .. })
             );
+            let (first, second) = match dual {
+                true => (Voice::Left, Voice::Right),
+                false => (Voice::Single, Voice::Single),
+            };
             for el in &elements[i..end] {
-                self.element(el, left);
+                self.element(el, first);
+            }
+            i = end;
+            if !dual {
+                continue;
+            }
+
+            // The right column: the cue that follows and its lines.
+            let end = block_end(elements, i);
+            for el in &elements[i..end] {
+                self.element(el, second);
             }
             i = end;
         }
@@ -302,7 +368,7 @@ impl Writer<'_> {
         }
     }
 
-    fn element(&mut self, el: &Element, left: bool) {
+    fn element(&mut self, el: &Element, voice: Voice) {
         match el {
             Element::SceneHeading { text, number } => {
                 let mut par = raw_para(SCENE_HEADING, text);
@@ -319,12 +385,15 @@ impl Writer<'_> {
                     Some(ext) => format!("{name} ({ext})"),
                     None => name.clone(),
                 };
-                let style = if left { CHARACTER_LEFT } else { CHARACTER };
+                let style = voice.style([CHARACTER, CHARACTER_LEFT, CHARACTER_RIGHT]);
                 self.out.push(raw_para(style, &text));
             }
-            Element::Parenthetical(text) => self.styled(PARENTHETICAL, &format!("({text})")),
+            Element::Parenthetical(text) => {
+                let style = voice.style([PARENTHETICAL, PARENTHETICAL_LEFT, PARENTHETICAL_RIGHT]);
+                self.styled(style, &format!("({text})"));
+            }
             Element::Dialogue(text) => {
-                let style = if left { DIALOGUE_LEFT } else { DIALOGUE };
+                let style = voice.style([DIALOGUE, DIALOGUE_LEFT, DIALOGUE_RIGHT]);
                 // A paragraph for each line, as Fade In has them.
                 text.split('\n').for_each(|line| self.styled(style, line));
             }
