@@ -90,7 +90,8 @@ QtObject {
         const start = doc.lineStart(line)
         const text = all[line]
         const below = line + 1 < all.length ? all[line + 1] : ""
-        const step = JSON.parse(controller.enterStep(text, doc.cursor - start, shown[line] || letters.action, below))
+        const above = all.slice(0, line).join("\n")
+        const step = JSON.parse(controller.enterStep(text, doc.cursor - start, shown[line] || letters.action, below, above, shown.slice(0, line)))
 
         switch (step.step) {
         case "retag":
@@ -101,6 +102,10 @@ QtObject {
             return true
         case "next":
             openAfter(line, start + text.length, step)
+            return true
+        case "split":
+            doc.replace(start, start + text.length, step.text)
+            doc.setCursor(start + step.col)
             return true
         }
         return false

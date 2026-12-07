@@ -188,6 +188,74 @@ fn enter_inside_a_line_splits_it() {
     assert_eq!(app.pending, None);
 }
 
+/// Puts the cursor `back` columns before the end of the last line and presses Enter.
+fn enter_inside(script: &str, back: usize) -> App {
+    let (_s, mut app) = app_with(script);
+    for _ in 0..back {
+        press(&mut app, KeyCode::Left);
+    }
+    press(&mut app, KeyCode::Enter);
+
+    app
+}
+
+#[test]
+fn enter_inside_a_speech_splits_it_under_the_cue() {
+    for (script, back, want, cursor) in [
+        (
+            "x\n\nANNA\nIch komme. Morgen.",
+            8,
+            "x\n\nANNA\nIch komme.\n\nANNA\nMorgen.",
+            Pos { line: 6, col: 0 },
+        ),
+        // Extension kept, the mark of a dual dialogue dropped, a parenthetical in between.
+        (
+            "x\n\nANNA (V.O.) ^\n(leise)\nEins zwei",
+            4,
+            "x\n\nANNA (V.O.) ^\n(leise)\nEins\n\nANNA (V.O.)\nzwei",
+            Pos { line: 7, col: 0 },
+        ),
+        // A speech of two lines: the cue above both.
+        (
+            "x\n\nANNA\nEins.\nZwei drei",
+            5,
+            "x\n\nANNA\nEins.\nZwei\n\nANNA\ndrei",
+            Pos { line: 7, col: 0 },
+        ),
+    ] {
+        let mut app = enter_inside(script, back);
+
+        assert_eq!(app.text(), want, "{script:?}");
+        assert_eq!(app.cursor(), cursor, "{script:?}");
+
+        // One undo step puts it back.
+        ctrl(&mut app, 'z');
+        assert_eq!(app.text(), script, "{script:?}");
+    }
+}
+
+#[test]
+fn enter_at_the_edges_of_a_speech_does_not_split_it() {
+    // The start: a line break.
+    let app = enter_inside("x\n\nANNA\nHallo du.", 9);
+    assert_eq!(app.text(), "x\n\nANNA\n\nHallo du.");
+
+    // The end: the next element.
+    let app = enter_inside("x\n\nANNA\nHallo du.", 0);
+    assert_eq!(app.text(), "x\n\nANNA\nHallo du.\n\n");
+}
+
+#[test]
+fn alt_enter_is_a_plain_line_break_in_a_speech() {
+    let (_s, mut app) = app_with("x\n\nANNA\nIch komme. Morgen.");
+    for _ in 0..8 {
+        press(&mut app, KeyCode::Left);
+    }
+    app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT));
+
+    assert_eq!(app.text(), "x\n\nANNA\nIch komme.\n Morgen.");
+}
+
 #[test]
 fn enter_on_an_empty_line_is_a_plain_line_break() {
     let (_s, mut app) = app_with("x\n\n");

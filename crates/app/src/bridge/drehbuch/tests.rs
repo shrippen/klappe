@@ -6,12 +6,58 @@ use super::{
     report_json, suggest_json, tab_json, title_json, title_set, ImportReport,
 };
 
+const NO_ABOVE: (&str, &str) = ("", "");
+
+/// Enter inside a speech splits it with the cue found above, past a parenthetical.
+#[test]
+fn enter_splits_a_speech() {
+    let above = ("INT. SAAL\n\nANNA (V.O.)\n(leise)", "h_cp");
+    let step: serde_json::Value =
+        serde_json::from_str(&enter_json("Eins zwei", 4, "d", None, above)).unwrap();
+
+    assert_eq!(step["step"], "split");
+    assert_eq!(step["text"], "Eins\n\nANNA (V.O.)\nzwei");
+    assert_eq!(step["col"], 18);
+
+    let none: serde_json::Value =
+        serde_json::from_str(&enter_json("Eins zwei", 4, "d", None, NO_ABOVE)).unwrap();
+    assert_eq!(none["step"], "break");
+}
+
+/// The column comes in UTF-16 units and `col` goes out in them: an emoji is two.
+#[test]
+fn enter_in_a_speech_counts_utf16() {
+    let above = ("ANNA", "c");
+    let step: serde_json::Value =
+        serde_json::from_str(&enter_json("🎬 Jaja", 5, "d", None, above)).unwrap();
+
+    assert_eq!(step["text"], "🎬 Ja\n\nANNA\nja");
+    // After "🎬 Ja\n\nANNA\n": 5 + 2 + 4 + 1 units.
+    assert_eq!(step["col"], 12);
+}
+
+/// Enter after an emoji that ends the speech is the end of the speech.
+#[test]
+fn enter_after_an_emoji_ends_the_speech() {
+    let step: serde_json::Value =
+        serde_json::from_str(&enter_json("Jaja 🎬", 7, "d", None, NO_ABOVE)).unwrap();
+
+    assert_eq!(step["step"], "next");
+}
+
 /// Enter at the end of a heading opens an action after a blank line; at the end of a cue
 /// the dialogue right below; in the middle of a line it is a plain break.
 #[test]
 fn enter_follows_the_element_flow() {
     let next = |line: &str, kind: &str| -> serde_json::Value {
-        serde_json::from_str(&enter_json(line, line.chars().count(), kind, None)).unwrap()
+        serde_json::from_str(&enter_json(
+            line,
+            line.chars().count(),
+            kind,
+            None,
+            NO_ABOVE,
+        ))
+        .unwrap()
     };
 
     assert_eq!(next("INT. SAAL", "h")["kind"], "a");
@@ -19,7 +65,7 @@ fn enter_follows_the_element_flow() {
     assert_eq!(next("ANNA", "c")["kind"], "d");
     assert_eq!(next("ANNA", "c")["gap"], "none");
     let middle: serde_json::Value =
-        serde_json::from_str(&enter_json("ANNA", 2, "c", None)).unwrap();
+        serde_json::from_str(&enter_json("ANNA", 2, "c", None, NO_ABOVE)).unwrap();
     assert_eq!(middle["step"], "break");
 }
 
@@ -28,7 +74,8 @@ fn enter_follows_the_element_flow() {
 #[test]
 fn the_flow_knows_six_letters() {
     let json = |s: String| -> serde_json::Value { serde_json::from_str(&s).unwrap() };
-    let end = |line: &str, kind: &str| json(enter_json(line, line.chars().count(), kind, None));
+    let end =
+        |line: &str, kind: &str| json(enter_json(line, line.chars().count(), kind, None, NO_ABOVE));
 
     for letter in ["m", "t", " ", "s", "y", "n", "b", "l", "x", ""] {
         assert_eq!(end("Text", letter)["step"], "break", "Enter on {letter:?}");

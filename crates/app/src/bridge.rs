@@ -626,9 +626,11 @@ pub mod qobject {
         fn script_looks(self: &Self) -> QString;
 
         /// Enter at column `col` of `line`, a line of kind `kind` (a letter of `scriptKinds`, or
-        /// of a slot Enter or Tab made it), `below` the line under it: `{ step: "break" |
-        /// "retag" | "below" | "next", kind, gap: "blank" | "none" }`; `kind` and `gap` only
-        /// for `next`, the element that follows.
+        /// of a slot Enter or Tab made it), `below` the line under it, `above` the lines before
+        /// it (joined by newlines) and `aboveKinds` their letters: `{ step: "break" | "retag" |
+        /// "below" | "next" | "split", kind, gap: "blank" | "none", text, col }`; `kind` and
+        /// `gap` only for `next`, the element that follows; `text` and `col` only for `split`,
+        /// the text the line becomes and where the cursor goes in it.
         #[qinvokable]
         #[cxx_name = "enterStep"]
         fn enter_step(
@@ -637,6 +639,8 @@ pub mod qobject {
             col: i32,
             kind: &QString,
             below: &QString,
+            above: &QString,
+            above_kinds: &QString,
         ) -> QString;
 
         /// Tab on `line` of kind `kind`: `{ kind, text, col }`, the element and text the line
