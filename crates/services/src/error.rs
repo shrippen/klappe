@@ -147,9 +147,6 @@ pub enum ServiceError {
     /// No version is locked yet, so there is nothing to compare the book with (DB-41).
     #[error("no version is locked")]
     NoVersions,
-    /// No version is locked yet, so there is no revision to report (K-53).
-    #[error("no revision without a locked version")]
-    NoRevision,
     /// No page carries a revision mark, so a print of the changed pages would be empty (DB-43).
     #[error("no page has changed")]
     NoChangedPages,

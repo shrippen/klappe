@@ -192,13 +192,13 @@ fn without_a_locked_version_there_is_no_revision() {
     );
 
     assert!(
-        matches!(result, Err(ServiceError::NoRevision)),
+        matches!(result, Err(ServiceError::NoVersions)),
         "{result:?}"
     );
     assert!(!path.exists());
     assert_eq!(
-        error_text(Language::German, &ServiceError::NoRevision),
-        "Noch keine Fassung gesperrt."
+        error_text(Language::German, &ServiceError::NoVersions),
+        "Es gibt noch keine gesperrte Fassung."
     );
 }
 
@@ -242,4 +242,21 @@ fn the_report_is_a_pdf_a_sheet_and_a_workbook() {
             }
         }
     }
+}
+
+#[test]
+fn a_scene_that_only_lost_lines_has_no_marked_page() {
+    let mut s = session("revrep-deleted", 2);
+    lock(&mut s);
+    let text = s.script_text().replace("Scene 2 line 5.\n\n", "");
+    s.set_script_text(&text);
+
+    let rows = rows(&mut s, "revrep-deleted-file");
+
+    // The PDF marks added lines only, so the scene has no page to list.
+    assert_eq!(
+        rows[1..],
+        [row(["2", "INT. ROOM 2 - DAY", "geändert", "", "Blau"])]
+    );
+    assert!(marked_labels(&mut s).is_empty());
 }

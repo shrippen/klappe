@@ -28,8 +28,7 @@ impl Session {
     /// Scene, heading, change, pages and colour of every scene that differs from the last
     /// locked version, in book order. A struck scene has the page it stood on in that version.
     pub(super) fn revision_table(&self, language: Language) -> Result<ReportTable, ServiceError> {
-        let color = self.revision_color().ok_or(ServiceError::NoRevision)?;
-        let last = self.versions.last().ok_or(ServiceError::NoRevision)?;
+        // Without a locked version `revision` refuses (`NoVersions`).
         let comparison = self.revision()?;
 
         // The marks the PDF prints: the rows of the layout the revision marks.
@@ -47,7 +46,10 @@ impl Session {
             .as_ref()
             .map(|layout| layout.marked_rows(&revision))
             .unwrap_or_default();
-        let color = color_text(language, color);
+        let color = self
+            .revision_color()
+            .map(|c| color_text(language, c))
+            .unwrap_or_default();
 
         let rows = comparison
             .scenes
@@ -55,7 +57,7 @@ impl Session {
             .filter(|s| s.status != SceneStatus::Same || s.place == ScenePlace::Moved)
             .map(|scene| {
                 let pages = match scene.status {
-                    SceneStatus::Removed => old_page(scene, last),
+                    SceneStatus::Removed => old_page(scene, self.versions.last()),
                     _ => pages_text(&marked_pages(scene, &printed)),
                 };
 
@@ -103,8 +105,9 @@ fn marked_pages(scene: &SceneDiff, printed: &[MarkedRow]) -> BTreeMap<usize, Str
 }
 
 /// The page of `last` the struck scene began on; empty if the version kept no pages.
-fn old_page(scene: &SceneDiff, last: &Version) -> String {
-    let Some(first) = scene.lines.iter().map(|l| l.line).min() else {
+fn old_page(scene: &SceneDiff, last: Option<&Version>) -> String {
+    let first = scene.lines.iter().map(|l| l.line).min();
+    let (Some(first), Some(last)) = (first, last) else {
         return String::new();
     };
 

@@ -1663,7 +1663,6 @@
  "export.filter.report.xlsx": "XLSX (*.xlsx)",
  "error.noVersion": "Version not found: {detail}",
  "error.noVersions": "There is no locked version yet.",
- "error.noRevision": "No version locked yet.",
  "error.noChangedPages": "No page has changed since the locked version.",
  "error.noLockedPages": "The version has no locked pages; print the whole book.",
  "error.noDialogue": "Character without dialogue: {detail}",

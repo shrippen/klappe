@@ -107,7 +107,6 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::FewPoints => plain("error.fewPoints"),
         ServiceError::NotCopyable => plain("error.notCopyable"),
         ServiceError::NoVersions => plain("error.noVersions"),
-        ServiceError::NoRevision => plain("error.noRevision"),
         ServiceError::EmptyVersionName => plain("error.versionNameEmpty"),
         ServiceError::VersionCamera(_) => plain("error.versionCamera"),
     }
@@ -661,7 +660,6 @@ mod tests {
             ServiceError::NoPerson("p".to_owned()),
             ServiceError::NoVersion("v".to_owned()),
             ServiceError::NoVersions,
-            ServiceError::NoRevision,
             ServiceError::EmptyVersionName,
             ServiceError::VersionNameTaken("v".to_owned()),
             ServiceError::CastNumberTaken(3),

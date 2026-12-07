@@ -218,7 +218,7 @@ fn the_revisions_report_needs_a_locked_version() {
 
     let early = report("revisionen");
     assert!(!early.status.success());
-    assert!(String::from_utf8_lossy(&early.stderr).contains("No version locked yet."));
+    assert!(String::from_utf8_lossy(&early.stderr).contains("no locked version"));
     assert!(!out.exists());
 
     stdout(&cli(&["lock-version", "--name", "Drehfassung"], &dir));
