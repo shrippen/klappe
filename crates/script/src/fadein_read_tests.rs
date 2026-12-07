@@ -625,3 +625,19 @@ fn a_synopsis_on_an_empty_paragraph_is_kept() {
 
     assert!(round(&body).0.contains(&note("Wende")));
 }
+
+#[test]
+fn a_centered_action_is_a_centered_line_and_no_layout() {
+    let body = "<para><style basestyle=\"Action\" align=\"center\"/><text>ENDE</text></para>\
+        <para><style basestyle=\"Action\" align=\"center\" color=\"1\"/><text>ENDE</text></para>";
+
+    assert_eq!(
+        read(body),
+        vec![
+            Element::Centered("ENDE".to_owned()),
+            Element::Centered("ENDE".to_owned())
+        ]
+    );
+    // Only the colour of the second is layout.
+    assert_eq!(loss(body).layout, 1);
+}

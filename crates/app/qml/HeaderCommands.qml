@@ -59,7 +59,7 @@ Item {
     signal paletteRequested()
 
     /// The actions of the menus and buttons, in the order of the palette.
-    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actScriptFdx].concat(freeCommands.actions,
+    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actScriptFdx, actScriptFadeIn].concat(freeCommands.actions,
                                     [actHeights, actScript, actShot, actTimeline, actFocus, actUndo, actRedo],
                                     moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
@@ -77,6 +77,7 @@ Item {
     property alias actTitlePage: actTitlePage
     property alias actScriptPdf: actScriptPdf
     property alias actScriptFdx: actScriptFdx
+    property alias actScriptFadeIn: actScriptFadeIn
     property alias actHeights: actHeights
     property alias actScript: actScript
     property alias actShot: actShot
@@ -222,6 +223,23 @@ Item {
     ScriptFdxDialog {
         id: scriptFdxDialog
         objectName: "scriptFdxDialog"
+        texts: root.texts
+        controller: root.controller
+        parentWindow: root.Window.window
+    }
+
+    // K-07: the screenplay as a Fade In file; asks only where.
+    CommandAction {
+        id: actScriptFadeIn
+        cmd: "export.scriptfadein"
+        group: "export"
+        text: root.texts.t("script.fadeIn")
+        enabled: root.controller.loaded
+        onTriggered: scriptFadeInDialog.request()
+    }
+    ScriptFadeInDialog {
+        id: scriptFadeInDialog
+        objectName: "scriptFadeInDialog"
         texts: root.texts
         controller: root.controller
         parentWindow: root.Window.window

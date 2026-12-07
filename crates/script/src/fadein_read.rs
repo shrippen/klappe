@@ -76,6 +76,8 @@ pub struct FadeInLoss {
 enum Kind {
     Heading,
     Action,
+    /// An action with `align="center"`: the centered line of Fountain.
+    Centered,
     /// Next to another column of the dual dialogue (`- Left`, `- Right`).
     Side,
     Cue,
@@ -161,6 +163,7 @@ fn read_para(par: &Node, out: &mut Out) {
         .map(|n| kind_of(n))
         .find(|k| *k != Kind::Unknown)
         .unwrap_or(Kind::Unknown);
+    let kind = centered(kind, style);
 
     let reading = match kind {
         Kind::Heading | Kind::Cue | Kind::CueLeft | Kind::Transition => Reading::Literal,
@@ -198,6 +201,7 @@ fn read_para(par: &Node, out: &mut Out) {
         Kind::Parenthetical => Element::Parenthetical(unwrap_parens(text)),
         Kind::Dialogue => Element::Dialogue(no_blank_lines(text)),
         Kind::Transition => Element::Transition(text.to_owned()),
+        Kind::Centered => Element::Centered(text.to_owned()),
         Kind::Action | Kind::Side | Kind::Unknown => Element::Action(text.to_owned()),
     };
 
@@ -212,6 +216,13 @@ fn read_para(par: &Node, out: &mut Out) {
     place(out, element);
 
     add_synopsis(par, out);
+}
+
+fn centered(kind: Kind, style: Option<&Node>) -> Kind {
+    match style.and_then(|s| s.attr(ALIGN)) {
+        Some(CENTER) if kind == Kind::Action => Kind::Centered,
+        _ => kind,
+    }
 }
 
 /// The paragraph's synopsis as an element behind it.
@@ -351,9 +362,9 @@ fn count_marks(par: &Node, style: Option<&Node>, kind: Kind, out: &mut Out) {
     out.loss.marks += PARA_MARKS.iter().filter(|a| par.attr(a).is_some()).count();
 
     let extra = style.is_some_and(|s| {
-        s.attrs
-            .iter()
-            .any(|(key, _)| key != BASE_STYLE && key != NUMBER)
+        s.attrs.iter().any(|(key, _)| {
+            key != BASE_STYLE && key != NUMBER && !(kind == Kind::Centered && key == ALIGN)
+        })
     });
     // `Side` lines are action with a column: the column is the layout.
     if extra || kind == Kind::Side {

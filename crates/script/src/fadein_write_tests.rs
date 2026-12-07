@@ -1,0 +1,136 @@
+use super::*;
+
+const UUID: &str = "11111111-2222-3333-4444-555555555555";
+const DRAFT: &str = "66666666-7777-8888-9999-000000000000";
+
+const BOOK: &str = "Title: Nachtwache\nCredit: von\nAuthor: Ada Müller\nSource: nach Zeiten\n\
+Draft date: 7.12.2026\nContact: Ada Müller\n  ada@example.org\n\n\
+INT. GARTEN - TAG #12#\n\n= Elisabeth kommt an.\n\n\
+Licht fällt *durch* **die** _Fenster_.\nZweite Zeile.\n\n\
+ELISABETH (V.O.)\n(leise)\nDer Weg war vereist.\nUnd lang.\n\n\
+ANNA\nLinks.\n\nBERT ^\nRechts.\n\nCARL\nAllein.\n\nCUT TO:\n\n> ENDE <\n";
+
+fn write_book(text: &str) -> (String, FadeInWriteLoss) {
+    write_fadein(&crate::parse(text), UUID, DRAFT)
+}
+
+#[test]
+fn the_book_reads_back_as_it_was_written() {
+    let script = crate::parse(BOOK);
+    let (xml, loss) = write_fadein(&script, UUID, DRAFT);
+
+    let (back, read_loss) = read_fadein(&xml).unwrap();
+
+    assert!(loss.is_empty(), "{loss:?}");
+    assert_eq!(read_loss, FadeInLoss::default());
+    assert_eq!(back.elements, script.elements);
+    assert_eq!(back.title_page, script.title_page);
+}
+
+#[test]
+fn every_element_has_its_style() {
+    let (xml, _) = write_book(BOOK);
+
+    for style in [
+        "Scene Heading",
+        "Action",
+        "Character",
+        "Character - Left",
+        "Parenthetical",
+        "Dialogue",
+        "Dialogue - Left",
+        "Transition",
+    ] {
+        assert!(
+            xml.contains(&format!("<style basestyle=\"{style}\"/>")),
+            "{style}\n{xml}"
+        );
+    }
+    assert!(xml.contains("number=\"12\""), "{xml}");
+    assert!(xml.contains("synopsis=\"Elisabeth kommt an.\""), "{xml}");
+    assert!(xml.contains("<text italic=\"1\">durch</text>"), "{xml}");
+    assert!(xml.contains("<text bold=\"1\">die</text>"), "{xml}");
+    assert!(
+        xml.contains("<text underline=\"1\">Fenster</text>"),
+        "{xml}"
+    );
+    assert!(xml.contains("<text>Der Weg war vereist.</text>"), "{xml}");
+    assert!(xml.contains("<text>Und lang.</text>"), "{xml}");
+}
+
+#[test]
+fn the_document_is_made_like_fade_ins() {
+    let (xml, _) = write_book(BOOK);
+
+    assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"));
+    assert!(xml.contains("<document type=\"Open Screenplay Format document\" version=\"41\">"));
+    assert!(xml.contains(&format!("<info uuid=\"{UUID}\" draft_uuid=\"{DRAFT}\"")));
+    assert!(xml.contains("<style name=\"Character - Left\" basestyle=\"Character\""));
+    assert!(xml.contains("<character>ELISABETH</character>"), "{xml}");
+}
+
+#[test]
+fn the_title_page_is_laid_out_as_a_sheet() {
+    let (xml, _) = write_book(BOOK);
+
+    assert!(
+        xml.contains("<text underline=\"1\">Nachtwache</text>"),
+        "{xml}"
+    );
+    assert!(xml.contains("<text>7.12.2026</text>"), "{xml}");
+    assert_eq!(xml.matches("align=\"right\"").count(), 1 + 1, "{xml}");
+    assert_eq!(xml.matches("align=\"center\"").count(), 4 + 1, "{xml}");
+}
+
+#[test]
+fn what_fade_in_has_no_place_for_is_counted() {
+    let text = "Title: Nachtwache\nFormat: Kino\n\nINT. HOF - TAG\n\n# Akt\n\n[[Regie]]\n\n\
+Er geht [[leise]] fort.\n\n===\n\n~Lalala\n\nANNA\nHallo.\n";
+
+    let (xml, loss) = write_book(text);
+
+    assert_eq!(
+        loss,
+        FadeInWriteLoss {
+            sections: 1,
+            notes: 2,
+            lyrics: 1,
+            page_breaks: 1,
+            title_fields: 1,
+            ..Default::default()
+        }
+    );
+    assert!(!xml.contains("Regie") && !xml.contains("leise"), "{xml}");
+    assert!(xml.contains("Lalala"), "{xml}");
+}
+
+#[test]
+fn a_synopsis_with_no_paragraph_is_counted_and_two_join() {
+    let (_, loss) = write_book("= Vorweg\n\nINT. HOF - TAG\n\n= Eins\n\n= Zwei\n");
+    assert_eq!(loss.synopses, 1);
+
+    let (xml, _) = write_book("INT. HOF - TAG\n\n= Eins\n\n= Zwei\n");
+    assert!(xml.contains("synopsis=\"Eins Zwei\""), "{xml}");
+}
+
+#[test]
+fn umlauts_and_reserved_characters_are_masked() {
+    let text =
+        "Title: Müller & \"Söhne\" <1>\n\nINT. BÄR & CO. - TAG\n\nEr sagt: \"a < b\" & geht.\n";
+
+    let (xml, _) = write_book(text);
+    let (back, _) = read_fadein(&xml).unwrap();
+
+    assert!(xml.contains("BÄR &amp; CO."), "{xml}");
+    assert!(xml.contains("a &lt; b"), "{xml}");
+    assert!(!xml.contains("& "), "{xml}");
+    assert_eq!(back.elements, crate::parse(text).elements);
+    assert_eq!(back.title_page[0].1, "Müller & \"Söhne\" <1>");
+}
+
+#[test]
+fn a_book_without_a_title_page_has_none() {
+    let (xml, _) = write_book("INT. HOF - TAG\n\nText.\n");
+
+    assert!(!xml.contains("<titlepage"), "{xml}");
+}

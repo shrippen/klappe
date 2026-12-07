@@ -14,6 +14,7 @@
 //!                       [--scene-numbers] [--header] [--revisions] [--changed-pages]
 //! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
+//! klappe-cli script-fadein --project <folder> --out <file> [--language de|en]
 //! klappe-cli sides --project <folder> --figure <name> --out <file> [--language de|en]
 //! klappe-cli rename-figure --project <folder> --from <name> --to <name> [--language de|en]
 //! klappe-cli lock-version --project <folder> --name <name> [--language de|en]
@@ -41,7 +42,9 @@ use klappe_services::{
     Sensor, ShotOrder, Size, Unit,
 };
 use open::open_project;
-use script::{print_of, script_check, script_fdx, script_pdf, sides_pdf, PrintFlags};
+use script::{
+    print_of, script_check, script_fadein, script_fdx, script_pdf, sides_pdf, PrintFlags,
+};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -200,6 +203,18 @@ enum Command {
         #[arg(long, value_enum)]
         language: Option<LanguageArg>,
     },
+    /// The screenplay as a Fade In file (K-07); says on stderr what Fade In has no place for.
+    ScriptFadein {
+        /// The project folder.
+        #[arg(long)]
+        project: PathBuf,
+        /// The Fade In file to write.
+        #[arg(long)]
+        out: PathBuf,
+        /// Language of the note on what was left out; the system's if left out.
+        #[arg(long, value_enum)]
+        language: Option<LanguageArg>,
+    },
     /// The screenplay as a Final Draft file (DB-72); says on stderr what FDX has no place for.
     ScriptFdx {
         /// The project folder.
@@ -287,6 +302,11 @@ fn main() -> ExitCode {
             out,
             language,
         } => script_fdx(&project, &out, language_of(language)),
+        Command::ScriptFadein {
+            project,
+            out,
+            language,
+        } => script_fadein(&project, &out, language_of(language)),
         Command::RenameFigure {
             project,
             from,
