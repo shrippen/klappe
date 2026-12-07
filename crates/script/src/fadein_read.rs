@@ -31,6 +31,8 @@ const ALL_CAPS: &str = "allcaps";
 /// The styles `<styles>` defines, and the built-in ones Fade In shows in capitals.
 const STYLES: &str = "styles";
 const NAME: &str = "name";
+/// Longest chain of own styles on one another that is followed.
+const MAX_CHAIN: usize = 8;
 const CAPS_BY_DEFAULT: [&str; 5] = [
     "Scene Heading",
     "Character",
@@ -155,7 +157,12 @@ pub fn read_fadein(xml: &str) -> Result<(Script, FadeInLoss), FdxError> {
 fn read_para(par: &Node, out: &mut Out) {
     let style = par.child(STYLE_NODE);
     let base = style.and_then(|s| s.attr(BASE_STYLE)).unwrap_or_default();
-    let kind = kind_of(base);
+    let names = chain(base, out.styles.as_ref());
+    let kind = names
+        .iter()
+        .map(|n| kind_of(n))
+        .find(|k| *k != Kind::Unknown)
+        .unwrap_or(Kind::Unknown);
 
     let reading = match kind {
         Kind::Heading | Kind::Cue | Kind::CueLeft | Kind::Transition => Reading::Literal,
@@ -167,7 +174,7 @@ fn read_para(par: &Node, out: &mut Out) {
         return;
     }
 
-    let text = match all_caps(base, style, out.styles.as_ref()) {
+    let text = match all_caps(&names, style, out.styles.as_ref()) {
         true => upper(text),
         false => text.to_owned(),
     };
@@ -273,19 +280,44 @@ fn push(elements: &mut Vec<Element>, element: Element) {
     elements.push(element);
 }
 
-/// Whether Fade In shows the paragraph in capitals: its own style says, else the style's
-/// definition (by name or base style), else the built-in styles do.
-fn all_caps(base: &str, own: Option<&Node>, defs: Option<&Node>) -> bool {
-    let on = |node: &Node| node.attr(ALL_CAPS).map(|v| ON.contains(&v));
-    let defined = defs.and_then(|d| {
-        d.nodes()
-            .filter(|n| n.attr(NAME) == Some(base) || n.attr(BASE_STYLE) == Some(base))
-            .find_map(on)
-    });
+/// The style a paragraph names and the styles it is based on, nearest first: an own style
+/// (`<style name="Lied" basestyle="Dialogue"/>`) is what its base style is. Ends at a style
+/// without a definition or base, at a repeat (a cycle) and after `MAX_CHAIN` names.
+fn chain(base: &str, defs: Option<&Node>) -> Vec<String> {
+    let mut names = vec![base.to_owned()];
 
-    own.and_then(on)
-        .or(defined)
-        .unwrap_or_else(|| CAPS_BY_DEFAULT.contains(&base))
+    while names.len() < MAX_CHAIN {
+        let next = defs
+            .and_then(|d| definition(d, &names[names.len() - 1]))
+            .and_then(|def| def.attr(BASE_STYLE))
+            .filter(|next| !names.iter().any(|n| n == next));
+        let Some(next) = next else {
+            break;
+        };
+        names.push(next.to_owned());
+    }
+
+    names
+}
+
+/// The definition in `<styles>` that is named `name`.
+fn definition<'a>(defs: &'a Node, name: &str) -> Option<&'a Node> {
+    defs.nodes().find(|n| n.attr(NAME) == Some(name))
+}
+
+/// Whether Fade In shows the paragraph in capitals: its own style says, else the nearest
+/// definition in its chain that says, else the built-in style it comes down to.
+fn all_caps(names: &[String], own: Option<&Node>, defs: Option<&Node>) -> bool {
+    let on = |node: &Node| node.attr(ALL_CAPS).map(|v| ON.contains(&v));
+    let defined = names
+        .iter()
+        .find_map(|n| defs.and_then(|d| definition(d, n)).and_then(on));
+    let built_in = names
+        .iter()
+        .find(|n| kind_of(n) != Kind::Unknown)
+        .is_some_and(|n| CAPS_BY_DEFAULT.contains(&n.as_str()));
+
+    own.and_then(on).or(defined).unwrap_or(built_in)
 }
 
 /// Counts what the paragraph has that Fountain has no place for.

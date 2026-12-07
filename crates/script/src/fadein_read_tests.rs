@@ -340,14 +340,63 @@ fn the_built_in_styles_show_in_capitals_without_any_statement() {
 }
 
 #[test]
-fn the_definition_decides_by_name_or_base_style() {
+fn the_definition_named_like_the_style_decides() {
     let by_name = "<style name=\"Action\" builtin=\"1\" allcaps=\"1\"/>";
-    let by_base = "<style name=\"Szene\" basestyle=\"Scene Heading\" allcaps=\"0\"/>";
+    let own = "<style name=\"Szene\" basestyle=\"Scene Heading\" allcaps=\"0\"/>";
 
     let xml = doc_styled(by_name, &para("Action", "Er geht."));
     assert_eq!(first_text(&xml), "ER GEHT.");
-    let xml = doc_styled(by_base, &para("Scene Heading", "Int. Garten"));
+    let xml = doc_styled(own, &para("Szene", "Int. Garten"));
     assert_eq!(first_text(&xml), "Int. Garten");
+}
+
+#[test]
+fn a_definition_does_not_reach_the_style_it_is_based_on() {
+    let song = "<style name=\"Lied\" basestyle=\"Dialogue\" allcaps=\"1\"/>";
+    let body = [para("Character", "Anna"), para("Dialogue", "Hallo da.")].concat();
+
+    let elements = read_fadein(&doc_styled(song, &body)).unwrap().0.elements;
+
+    assert_eq!(elements[1], Element::Dialogue("Hallo da.".to_owned()));
+}
+
+#[test]
+fn an_own_style_is_its_base_style_and_asks_it_for_capitals() {
+    let defs = "<style name=\"Szene 2\" basestyle=\"Szene\"/>\
+        <style name=\"Szene\" basestyle=\"Scene Heading\"/>\
+        <style name=\"Scene Heading\" builtin=\"1\" allcaps=\"0\"/>\
+        <style name=\"Sprecher\" basestyle=\"Character\"/>\
+        <style name=\"Lied\" basestyle=\"Dialogue\" allcaps=\"1\"/>";
+    let body = [
+        para("Szene 2", "Int. Garten"),
+        para("Sprecher", "Anna"),
+        para("Lied", "Lalala."),
+    ]
+    .concat();
+
+    let elements = read_fadein(&doc_styled(defs, &body)).unwrap().0.elements;
+
+    assert_eq!(
+        elements,
+        vec![
+            Element::SceneHeading {
+                text: "Int. Garten".to_owned(),
+                number: None
+            },
+            cue_of("ANNA"),
+            Element::Dialogue("LALALA.".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn a_cycle_of_styles_ends() {
+    let defs = "<style name=\"A\" basestyle=\"B\"/><style name=\"B\" basestyle=\"A\"/>";
+
+    let (script, lost) = read_fadein(&doc_styled(defs, &para("A", "Text."))).unwrap();
+
+    assert_eq!(script.elements, vec![Element::Action("Text.".to_owned())]);
+    assert_eq!(lost.unknown, 1);
 }
 
 #[test]
