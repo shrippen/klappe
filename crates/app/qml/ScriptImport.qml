@@ -14,8 +14,20 @@ Item {
     readonly property alias dialog: ask
     readonly property alias picker: picker
     readonly property alias report: report
-    /// The counts of the last import, `{ scenes, created, pending, notInBook, stylesLost }`.
-    property var counts: ({ scenes: 0, created: 0, pending: 0, notInBook: 0, stylesLost: 0 })
+    /// The counts of the last import, `{ scenes, created, pending, notInBook, stylesLost,
+    /// marksLost, layoutLost, unknownLost, titleLost }`.
+    property var counts: ({ scenes: 0, created: 0, pending: 0, notInBook: 0, stylesLost: 0,
+                            marksLost: 0, layoutLost: 0, unknownLost: 0, titleLost: 0 })
+
+    // "Nicht übernommen: Lesezeichen 3, Formatierung 2": the parts of a Fade In file that
+    // have no place in the book, only those that were lost; empty when none.
+    function lostText() {
+        const parts = [["script.lostMarks", counts.marksLost], ["script.lostLayout", counts.layoutLost],
+                       ["script.lostUnknown", counts.unknownLost], ["script.lostTitle", counts.titleLost]]
+            .filter(p => p[1] > 0)
+            .map(p => texts.t(p[0], { count: p[1] }))
+        return parts.length === 0 ? "" : texts.t("script.reportLost", { list: parts.join(", ") })
+    }
 
     // "14 Szenen erkannt · 3 neu · 2 Fragen", with the singular for one scene or question.
     function countsText() {
@@ -111,6 +123,14 @@ Item {
                 color: KanteStyle.textColor
                 text: imp.counts.stylesLost === 1 ? imp.texts.t("script.reportStyles1")
                     : imp.texts.t("script.reportStyles", { count: imp.counts.stylesLost })
+            }
+            QQC2.Label {
+                objectName: "reportLost"
+                Layout.fillWidth: true
+                visible: text !== ""
+                wrapMode: Text.WordWrap
+                color: KanteStyle.textColor
+                text: imp.lostText()
             }
         }
     }

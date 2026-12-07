@@ -1670,6 +1670,7 @@ dependencies = [
  "jiff",
  "klappe-imagehead",
  "klappe-model",
+ "klappe-zip",
  "serde",
  "serde_json",
  "serde_norway",

@@ -41,9 +41,16 @@ pub struct ImportReport {
     pub pending: usize,
     /// Entries whose scene is not in the book.
     pub not_in_book: usize,
-    /// FDX only: text runs that lost their emphasis because Fountain cannot say it next to a
+    /// FDX and Fade In only: text runs that lost their emphasis because Fountain cannot say it next to a
     /// neighbour's.
     pub styles_lost: usize,
+    /// Fade In only, as `FadeInLoss` counts them: bookmarks and synopsis colours, layout
+    /// (styles, fonts, columns), paragraphs of an unknown style or a speechless dialogue (both kept as action), and title
+    /// lines no field could be told for.
+    pub marks_lost: usize,
+    pub layout_lost: usize,
+    pub unknown_lost: usize,
+    pub title_lost: usize,
 }
 
 /// What the status line says about the register and the book.

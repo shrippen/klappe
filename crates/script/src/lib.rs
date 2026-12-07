@@ -12,6 +12,7 @@ mod change;
 mod compare;
 mod conflict;
 mod emphasis;
+mod fadein_read;
 mod fdx;
 mod fdx_marks;
 mod fdx_read;
@@ -43,6 +44,7 @@ pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSp
 pub use compare::{compare, Comparison, Edit, LineChange, SceneDiff, ScenePlace, SceneStatus};
 pub use conflict::conflict_line;
 pub use emphasis::{emphasis_at, toggle_mark, EmphasisAt, Mark};
+pub use fadein_read::{read_fadein, FadeInLoss};
 pub use fdx::FdxLoss;
 pub use fdx_read::read_fdx;
 pub use fdx_write::write_fdx;
@@ -220,6 +222,9 @@ fn view(elements: &[Element], span: SceneSpan) -> SceneView<'_> {
         elements: &elements[span.body],
     }
 }
+
+#[cfg(test)]
+mod fadein_read_tests;
 
 #[cfg(test)]
 mod fdx_tests;

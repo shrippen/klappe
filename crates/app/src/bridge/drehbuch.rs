@@ -321,6 +321,10 @@ fn report_json(report: &ImportReport) -> String {
         "pending": report.pending,
         "notInBook": report.not_in_book,
         "stylesLost": report.styles_lost,
+        "marksLost": report.marks_lost,
+        "layoutLost": report.layout_lost,
+        "unknownLost": report.unknown_lost,
+        "titleLost": report.title_lost,
     })
     .to_string()
 }

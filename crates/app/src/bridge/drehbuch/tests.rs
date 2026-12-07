@@ -136,6 +136,10 @@ fn the_import_report_names_the_lost_styles() {
     let report = ImportReport {
         scenes: 2,
         styles_lost: 3,
+        marks_lost: 4,
+        layout_lost: 5,
+        unknown_lost: 6,
+        title_lost: 7,
         ..ImportReport::default()
     };
 
@@ -143,6 +147,15 @@ fn the_import_report_names_the_lost_styles() {
 
     assert_eq!(v["scenes"], 2);
     assert_eq!(v["stylesLost"], 3);
+    assert_eq!(
+        (
+            v["marksLost"].clone(),
+            v["layoutLost"].clone(),
+            v["unknownLost"].clone(),
+            v["titleLost"].clone()
+        ),
+        (4.into(), 5.into(), 6.into(), 7.into())
+    );
 }
 
 /// A cue and its line get their own letter, and the looks place the cue as the page does.

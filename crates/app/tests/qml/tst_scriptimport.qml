@@ -78,7 +78,7 @@ TestCase {
         const imp = createTemporaryObject(importComponent, tc)
 
         compare(imp.picker.title, "Drehbuch laden")
-        compare(imp.picker.nameFilters[0], "Drehbuch (*.fountain *.txt *.fdx)")
+        compare(imp.picker.nameFilters[0], "Drehbuch (*.fountain *.txt *.fdx *.fadein)")
     }
 
     function report(pending, notInBook) {
@@ -124,6 +124,34 @@ TestCase {
 
         tryVerify(() => imp.report.opened)
         compare(findChild(imp.report.contentItem, "reportStyles").text, "1 Hervorhebung nicht übernommen")
+    }
+
+    function test_the_report_names_what_a_fade_in_import_could_not_keep() {
+        fake.importReport = JSON.stringify({ scenes: 1, created: 0, pending: 0, notInBook: 0,
+            marksLost: 3, layoutLost: 2, unknownLost: 1, titleLost: 1 })
+        const imp = createTemporaryObject(importComponent, tc)
+        imp.load("file:///buch.fadein")
+
+        tryVerify(() => imp.report.opened)
+        const lost = findChild(imp.report.contentItem, "reportLost")
+        verify(lost.visible)
+        compare(lost.text, "Nicht übernommen: Lesezeichen 3, Formatierung 2, Absätze nur als Handlung 1, Titelzeilen ohne Feld 1")
+    }
+
+    function test_only_the_lost_parts_are_listed() {
+        fake.importReport = JSON.stringify({ scenes: 1, created: 0, pending: 0, notInBook: 0, layoutLost: 2 })
+        const imp = createTemporaryObject(importComponent, tc)
+        imp.load("file:///buch.fadein")
+
+        tryVerify(() => imp.report.opened)
+        compare(findChild(imp.report.contentItem, "reportLost").text, "Nicht übernommen: Formatierung 2")
+    }
+
+    function test_the_report_hides_the_loss_line_without_loss() {
+        const imp = report(0, 0)
+
+        tryVerify(() => imp.report.opened)
+        verify(!findChild(imp.report.contentItem, "reportLost").visible)
     }
 
     function test_the_report_hides_the_emphasis_line_without_loss() {

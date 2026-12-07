@@ -518,7 +518,6 @@ fn block(out: &mut BitWriter, tokens: &[Token], last: Final) {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::inflate;
 
     /// Cheap deterministic noise.
     fn noise(len: usize, seed: u32) -> Vec<u8> {
@@ -534,7 +533,7 @@ mod tests {
 
     fn round_trip(data: &[u8]) -> usize {
         let packed = zlib(data);
-        let back = inflate::zlib(&packed, data.len()).unwrap();
+        let back = klappe_zip::inflate_zlib(&packed, data.len()).unwrap();
         assert!(back == data, "{} bytes did not come back", data.len());
 
         packed.len()

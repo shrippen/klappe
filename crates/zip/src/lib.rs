@@ -1,11 +1,18 @@
-//! A ZIP archive with stored (uncompressed) entries: the container of ODS and XLSX and of the
-//! data sheet's export.
+//! A ZIP archive: written with stored (uncompressed) entries, the container of ODS and XLSX and
+//! of the data sheet's export; read one entry at a time, stored or deflated (`entry`); the inflate
+//! that reads it also serves PNG's zlib data.
 //!
 //! ```text
 //! [local header + name + data] ... [central directory] [end record]
 //! ```
 
+mod inflate;
+mod read;
+
 use std::fmt;
+
+pub use inflate::{raw as inflate_raw, zlib as inflate_zlib};
+pub use read::{entry, ZipError};
 
 const LOCAL_SIGNATURE: u32 = 0x0403_4B50;
 const CENTRAL_SIGNATURE: u32 = 0x0201_4B50;

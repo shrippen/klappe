@@ -1,6 +1,6 @@
 [package]
 name = "klappe-zip"
-description = "Writes a ZIP archive of stored entries, and the CRC-32 it and PNG need."
+description = "Writes a ZIP archive of stored entries, reads one entry of a ZIP archive, inflates, and the CRC-32 they and PNG need."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

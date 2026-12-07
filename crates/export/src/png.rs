@@ -12,7 +12,6 @@ use std::fmt::Write;
 
 use klappe_imagehead::{png_head, PngColor as Color};
 
-use crate::inflate;
 use crate::palette::Rgb;
 
 pub(crate) use klappe_imagehead::PNG_SIGNATURE as SIGNATURE;
@@ -207,7 +206,7 @@ impl Png {
             .filter(|n| *n <= MAX_DECODED_BYTES)
             .ok_or("PNG too large to print: its decoded RGB data would exceed the limit")?;
 
-        let raw = inflate::zlib(&self.idat, expected)?;
+        let raw = klappe_zip::inflate_zlib(&self.idat, expected)?;
         if raw.len() != expected {
             return Err("PNG data is shorter than its size says".to_owned());
         }

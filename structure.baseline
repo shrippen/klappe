@@ -7,7 +7,7 @@ crates/app/src/bridge/start.rs	fresh	length=89
 crates/app/src/plan/key.rs	key	ccn=20
 crates/export/src/deflate.rs	block	length=86
 crates/export/src/font.rs	composite_glyph	ccn=23
-crates/export/src/inflate.rs	dynamic	ccn=21
+crates/zip/src/inflate.rs	dynamic	ccn=21
 crates/export/src/jpeg.rs	decode_jpeg	ccn=21
 crates/export/src/jpeg.rs	decode_planes	nesting=5
 crates/export/src/jpeg.rs	frame	ccn=19
@@ -17,7 +17,7 @@ crates/export/src/stroke.rs	visible	ccn=17
 crates/imagehead/src/lib.rs	jpeg_frame	ccn=22
 crates/model/src/team.rs	name	ccn=17
 crates/script/src/write.rs	render	ccn=16
-crates/services/src/error_text.rs	error_text	ccn=61 length=100
+crates/services/src/error_text.rs	error_text	ccn=62 length=101
 crates/services/src/field.rs	name	ccn=57
 crates/services/src/plan_edit/check.rs	check	ccn=19
 crates/services/src/plan_edit/group.rs	copy	ccn=19

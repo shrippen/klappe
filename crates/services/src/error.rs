@@ -136,6 +136,9 @@ pub enum ServiceError {
     /// A file to import is no Final Draft file; holds what is wrong with it (DB-72).
     #[error("not a Final Draft file: {0}")]
     BadFdx(String),
+    /// A file to import is no Fade In file; holds what is wrong with it (K-02).
+    #[error("not a Fade In file: {0}")]
+    BadFadeIn(String),
     #[error("no version {0}")]
     NoVersion(String),
     /// No version is locked yet, so there is nothing to compare the book with (DB-41).

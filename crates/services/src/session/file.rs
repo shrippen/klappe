@@ -15,6 +15,8 @@ use crate::shot_edit;
 
 /// The extension of a Final Draft file, whatever its case.
 const FDX_EXTENSION: &str = "fdx";
+/// The extension of a Fade In file, whatever its case.
+const FADEIN_EXTENSION: &str = "fadein";
 
 impl Session {
     /// Opens a project folder; the first scene with a plan is current.
@@ -279,19 +281,33 @@ impl Session {
         self.refresh_pending();
     }
 
-    /// Replaces the screenplay with the Fountain or FDX (`.fdx`, DB-72) file `path` (UTF-8) and aligns the register
-    /// with it at once (D-16); unsaved until `save`, one undo step. A file that cannot be
-    /// read changes nothing.
+    /// Replaces the screenplay with the Fountain, FDX (`.fdx`, DB-72) or Fade In (`.fadein`,
+    /// K-02) file `path` (UTF-8) and aligns the register with it at once (D-16); unsaved until
+    /// `save`, one undo step. A file that cannot be read changes nothing.
     pub fn import_script(&mut self, path: &Path) -> Result<ImportReport, ServiceError> {
+        let extension = path.extension();
+        let is = |wanted: &str| extension.is_some_and(|e| e.eq_ignore_ascii_case(wanted));
+
+        // The book is kept as Fountain, whatever it was read from.
+        if is(FADEIN_EXTENSION) {
+            let xml = klappe_store::load_fadein_file(path)?;
+            let (script, loss) = klappe_script::read_fadein(&xml)
+                .map_err(|e| ServiceError::BadFadeIn(e.to_string()))?;
+            let mut report = self.import_book(&klappe_script::write(&script))?;
+            report.styles_lost = loss.styles;
+            report.marks_lost = loss.marks;
+            report.layout_lost = loss.layout;
+            report.unknown_lost = loss.unknown;
+            report.title_lost = loss.title_lines;
+
+            return Ok(report);
+        }
+
         let text = klappe_store::load_script_file(path)?;
-        let is_fdx = path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case(FDX_EXTENSION));
-        if !is_fdx {
+        if !is(FDX_EXTENSION) {
             return self.import_book(&text);
         }
 
-        // The book is kept as Fountain, whatever it was read from.
         let (script, loss) =
             klappe_script::read_fdx(&text).map_err(|e| ServiceError::BadFdx(e.to_string()))?;
         let mut report = self.import_book(&klappe_script::write(&script))?;

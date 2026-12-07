@@ -15,7 +15,6 @@ mod deflate;
 mod error;
 mod font;
 mod image;
-mod inflate;
 mod jpeg;
 mod lamps;
 mod layout;
