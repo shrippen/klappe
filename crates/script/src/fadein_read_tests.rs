@@ -528,24 +528,88 @@ fn a_dialogue_without_a_speaker_in_the_scene_is_action_and_counted() {
     assert_eq!(lost.unknown, 2);
 }
 
+fn syn(base: &str, text: &str, synopsis: &str) -> String {
+    format!("<para synopsis=\"{synopsis}\"><style basestyle=\"{base}\"/><text>{text}</text></para>")
+}
+
+/// The elements and what `parse(write(..))` makes of them.
+fn round(body: &str) -> (Vec<Element>, Vec<Element>) {
+    let (script, _) = read_fadein(&doc("", body)).unwrap();
+    let back = crate::parse(&write(&script)).elements;
+
+    (script.elements, back)
+}
+
+fn note(text: &str) -> Element {
+    Element::Synopsis(text.to_owned())
+}
+
 #[test]
-fn a_synopsis_inside_a_dialogue_repeats_the_speaker() {
-    let body = format!(
-        "{}{}<para synopsis=\"Sie zögert.\"><style basestyle=\"Dialogue\"/><text>Eins.</text></para>{}",
+fn a_synopsis_inside_a_speech_block_stands_behind_the_block() {
+    let body = [
         para("Scene Heading", "Int. Garten"),
-        para("Character", "Anna"),
-        para("Dialogue", "Zwei.")
-    );
-    let (script, _) = read_fadein(&doc("", &body)).unwrap();
+        syn("Character", "Anna (V.O.)", "Sie zögert."),
+        syn("Parenthetical", "(leise)", "Ein Zweifel."),
+        syn("Dialogue", "Eins.", "Sie lügt."),
+        para("Dialogue", "Zwei."),
+        para("Action", "Regen."),
+    ]
+    .concat();
+
+    let (elements, back) = round(&body);
 
     assert_eq!(
-        &script.elements[2..],
+        &elements[1..],
         &[
-            Element::Dialogue("Eins.".to_owned()),
-            Element::Synopsis("Sie zögert.".to_owned()),
-            cue_of("ANNA"),
-            Element::Dialogue("Zwei.".to_owned()),
+            cue("ANNA", Some("V.O."), false),
+            Element::Parenthetical("leise".to_owned()),
+            Element::Dialogue("Eins.\nZwei.".to_owned()),
+            note("Sie zögert."),
+            note("Ein Zweifel."),
+            note("Sie lügt."),
+            Element::Action("Regen.".to_owned()),
         ]
     );
-    assert_eq!(crate::parse(&write(&script)).elements, script.elements);
+    assert_eq!(back, elements);
+}
+
+#[test]
+fn a_synopsis_on_the_left_voice_keeps_the_dual_dialogue() {
+    let body = [
+        para("Scene Heading", "Int. Garten"),
+        syn("Character - Left", "Anna", "Links."),
+        para("Dialogue - Left", "Eins."),
+        syn("Character", "Bert", "Rechts."),
+        para("Dialogue", "Zwei."),
+        para("Action", "Stille."),
+    ]
+    .concat();
+
+    let (elements, back) = round(&body);
+
+    assert_eq!(
+        &elements[1..],
+        &[
+            cue("ANNA", None, false),
+            Element::Dialogue("Eins.".to_owned()),
+            cue("BERT", None, true),
+            Element::Dialogue("Zwei.".to_owned()),
+            note("Links."),
+            note("Rechts."),
+            Element::Action("Stille.".to_owned()),
+        ]
+    );
+    assert_eq!(back, elements);
+}
+
+#[test]
+fn a_synopsis_at_the_end_of_the_book_is_not_lost() {
+    let body = [
+        para("Scene Heading", "Int. Garten"),
+        para("Character", "Anna"),
+        syn("Dialogue", "Eins.", "Letzte."),
+    ]
+    .concat();
+
+    assert_eq!(round(&body).0.last(), Some(&note("Letzte.")));
 }

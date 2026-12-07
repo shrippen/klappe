@@ -108,6 +108,8 @@ struct Out {
     left_open: bool,
     /// The name of the last cue of the scene: who speaks on after an action.
     speaker: Option<String>,
+    /// Synopses of the paragraphs of the speech block being read; they stand behind it.
+    held: Vec<Element>,
     /// The `<styles>` element, for the capitals a definition asks for.
     styles: Option<Node>,
 }
@@ -128,6 +130,7 @@ pub fn read_fadein(xml: &str) -> Result<(Script, FadeInLoss), FdxError> {
         loss: FadeInLoss::default(),
         left_open: false,
         speaker: None,
+        held: Vec::new(),
         styles: root.child(STYLES).cloned(),
     };
     if let Some(body) = root.child(PARAGRAPHS) {
@@ -136,6 +139,7 @@ pub fn read_fadein(xml: &str) -> Result<(Script, FadeInLoss), FdxError> {
             .for_each(|par| read_para(par, &mut out));
     }
 
+    flush(&mut out);
     let title_page = match root.child(TITLE_PAGE) {
         Some(page) => read_title(page, &mut out.loss),
         None => Vec::new(),
@@ -205,17 +209,46 @@ fn read_para(par: &Node, out: &mut Out) {
     }
     place(out, element);
 
+    add_synopsis(par, out);
+}
+
+/// The paragraph's synopsis as an element behind it.
+fn add_synopsis(par: &Node, out: &mut Out) {
     let synopsis = par.attr(SYNOPSIS).unwrap_or_default();
     let synopsis = synopsis.split_whitespace().collect::<Vec<_>>().join(" ");
-    if !synopsis.is_empty() {
-        out.elements.push(Element::Synopsis(synopsis));
+    if synopsis.is_empty() {
+        return;
     }
+
+    // Inside a speech block a synopsis would cut the cue from its lines (Fountain ends the
+    // block there): it waits for the block's end.
+    let note = Element::Synopsis(synopsis);
+    match out.elements.last() {
+        Some(Element::Character { .. } | Element::Parenthetical(_) | Element::Dialogue(_)) => {
+            out.held.push(note);
+        }
+        _ => out.elements.push(note),
+    }
+}
+
+/// Puts the held synopses, in order, behind the speech block that ends.
+fn flush(out: &mut Out) {
+    out.elements.append(&mut out.held);
 }
 
 /// Adds the element. A dialogue or parenthetical that no cue, parenthetical or dialogue
 /// directly precedes is the last speaker going on after an action: the cue stands before it again
 /// (Klappe prints the CONT'D itself). With no speaker in the scene it is action, and counted.
 fn place(out: &mut Out, element: Element) {
+    // The right voice of a dual dialogue belongs to the block of the left one.
+    let goes_on = matches!(
+        element,
+        Element::Dialogue(_) | Element::Parenthetical(_) | Element::Character { dual: true, .. }
+    );
+    if !goes_on {
+        flush(out);
+    }
+
     match &element {
         Element::SceneHeading { .. } => out.speaker = None,
         Element::Character { name, .. } => out.speaker = Some(name.clone()),
@@ -228,7 +261,6 @@ fn place(out: &mut Out, element: Element) {
 
 /// `place` for a dialogue or parenthetical.
 fn orphan(out: &mut Out, element: Element) {
-    // A synopsis between ends the block in Fountain: the speaker stands again after it.
     let before = out.elements.last();
     let spoken = matches!(
         before,
@@ -238,6 +270,7 @@ fn orphan(out: &mut Out, element: Element) {
         return push(&mut out.elements, element);
     }
 
+    flush(out);
     let Some(name) = out.speaker.clone() else {
         out.loss.unknown += 1;
         let text = match element {
