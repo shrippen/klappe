@@ -227,3 +227,23 @@ fn a_name_with_an_extension_or_an_abbreviation_is_a_cue() {
         assert_eq!(problems(&text), [(2, LowercaseCharacter)], "{cue}");
     }
 }
+
+#[test]
+fn a_cue_matches_its_name_however_the_capitals_are_written() {
+    let cases = [
+        ("großmutter", "GROßMUTTER"),
+        ("großmutter", "GROSSMUTTER"),
+        ("mcgregor", "@McGREGOR"),
+        ("o’brien", "O'BRIEN"),
+        ("o'brien", "O’BRIEN"),
+    ];
+
+    for (typed, cue) in cases {
+        let text = format!("INT. SAAL - TAG\n\n{typed}\nHallo.\n\n{cue}\nJa.\n");
+        assert_eq!(
+            problems(&text),
+            [(2, LowercaseCharacter)],
+            "{typed} / {cue}"
+        );
+    }
+}

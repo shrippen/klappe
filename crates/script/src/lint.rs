@@ -2,8 +2,9 @@
 //! meant, or that only disturb. It reads the lines as `parse_located` does and finds what the
 //! parser's rules give away; no second reading of Fountain.
 
-use std::collections::HashSet;
 use std::ops::Range;
+
+use klappe_model::same_character_name;
 
 use crate::assist::heading_time;
 use crate::parse::{
@@ -58,7 +59,7 @@ struct Doc<'a> {
     in_note: Vec<bool>,
     /// The names the text uses as cues somewhere: only these count as a cue in lower case,
     /// else a short action line (`Stille`) would.
-    cues: HashSet<String>,
+    cues: Vec<String>,
 }
 
 /// The problems of `text`, in text order. Notes, boneyards and the title page are never
@@ -147,6 +148,16 @@ fn note_flags(lines: &[&str]) -> Vec<bool> {
 }
 
 impl Doc<'_> {
+    /// The text uses `name` as a cue somewhere, compared as cues are (`ß` with `SS`, any
+    /// case) and with either apostrophe: `GROßMUTTER` knows `GROSSMUTTER`.
+    fn knows(&self, name: &str) -> bool {
+        let plain = |s: &str| s.replace(APOSTROPHE, "'");
+
+        self.cues
+            .iter()
+            .any(|cue| same_character_name(&plain(cue), &plain(name)))
+    }
+
     fn is_blank(&self, line: usize) -> bool {
         self.kinds[line] == TextKind::Blank
     }
@@ -241,7 +252,7 @@ fn lowercase_cue(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
     }
     let read = parse_located(&format!("{capitals}\nx"));
     let cue = read.first().is_some_and(
-        |l| matches!(&l.element, crate::Element::Character { name, .. } if doc.cues.contains(name)),
+        |l| matches!(&l.element, crate::Element::Character { name, .. } if doc.knows(name)),
     );
     if cue {
         found.push(doc.found(line, doc.trimmed(line), Problem::LowercaseCharacter));
