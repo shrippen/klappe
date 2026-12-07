@@ -698,3 +698,73 @@ fn a_page_without_empty_paragraphs_keeps_a_field_to_a_line() {
 
     assert_eq!(script.title_page.len(), 3);
 }
+
+/// A title page as Fade In builds it: empty paragraphs above, a marked title, a line of credit
+/// without a mark, a marked author, the left block with copyright, draft and contact.
+fn marked(mark: Option<&str>, align: Option<&str>, text: &str) -> String {
+    let mark = mark
+        .map(|m| format!(" bookmark=\"{m}\""))
+        .unwrap_or_default();
+    let align = align.map(|a| format!(" align=\"{a}\"")).unwrap_or_default();
+
+    format!("<para{mark}><style basestyle=\"Normal Text\"{align}/><text>{text}</text></para>")
+}
+
+#[test]
+fn a_title_page_with_marks_is_read_by_its_marks() {
+    let title = [
+        marked(None, None, ""),
+        marked(None, None, ""),
+        marked(Some("Title"), Some("center"), "DIE LAMPE"),
+        marked(None, Some("center"), "Zweite Zeile"),
+        marked(None, Some("center"), ""),
+        marked(None, Some("center"), "eine Geschichte von"),
+        marked(None, Some("center"), ""),
+        marked(Some("Author"), Some("center"), "Erika Muster"),
+        marked(None, Some("center"), ""),
+        marked(None, Some("center"), "nach Walter"),
+        marked(None, None, ""),
+        marked(Some("Copyright"), Some("left"), "2026 Muster"),
+        marked(None, None, ""),
+        marked(Some("Draft"), Some("left"), "Fassung 3"),
+        marked(None, None, ""),
+        marked(Some("Contact"), Some("left"), "Erika Muster"),
+        marked(None, Some("left"), "Weg 4"),
+        marked(None, Some("left"), "Ort"),
+    ]
+    .concat();
+
+    let (script, lost) = read_fadein(&doc(&title, "")).unwrap();
+
+    let pair = |k: &str, v: &str| (k.to_owned(), v.to_owned());
+    assert_eq!(
+        script.title_page,
+        vec![
+            pair("Title", "DIE LAMPE\nZweite Zeile"),
+            pair("Credit", "eine Geschichte von"),
+            pair("Author", "Erika Muster"),
+            pair("Source", "nach Walter"),
+            pair("Copyright", "2026 Muster"),
+            pair("Draft date", "Fassung 3"),
+            pair("Contact", "Erika Muster\nWeg 4\nOrt"),
+        ]
+    );
+    assert_eq!((lost.title_lines, lost.marks), (0, 0));
+}
+
+#[test]
+fn a_subtitle_is_the_next_line_of_the_title() {
+    let title = [
+        marked(Some("Title"), Some("center"), "HAUPT"),
+        marked(None, Some("center"), ""),
+        marked(Some("Subtitle"), Some("center"), "Neben"),
+    ]
+    .concat();
+
+    let (script, _) = read_fadein(&doc(&title, "")).unwrap();
+
+    assert_eq!(
+        script.title_page,
+        vec![("Title".to_owned(), "HAUPT\nNeben".to_owned())]
+    );
+}

@@ -43,7 +43,6 @@ pub fn fadein_loss_text(language: Language, loss: &FadeInWriteLoss) -> String {
         ("script.fdxBoneyards", loss.boneyards),
         ("script.fdxBreaks", loss.page_breaks),
         ("script.fadeInTitle", loss.title_fields),
-        ("script.fadeInOrder", loss.title_order),
         ("script.fadeInDual", loss.dual_voices),
     ];
 

@@ -48,10 +48,6 @@ const PARENTHETICAL_RIGHT: &str = "Parenthetical - Right";
 
 /// The key of the draft date in `TITLE_KEYS`: it sits at the right of the sheet.
 const DRAFT_DATE_RANK: usize = 4;
-/// Keys up to this rank (title, credit, author, source) are centered.
-const CENTERED_RANKS: usize = 4;
-/// The title is underlined, as Fade In sets it.
-const TITLE_RANK: usize = 0;
 
 /// Width and height of the paper, in tenths of a millimetre as Fade In has them.
 const A4_SIZE: (&str, &str) = ("2100", "2970");
@@ -216,9 +212,6 @@ pub struct FadeInWriteLoss {
     pub synopses: usize,
     /// Title page fields beyond the six of the form; they stand as lines of the contact.
     pub title_fields: usize,
-    /// Centered title fields with one before them missing: Fade In knows them by their order
-    /// only, so the later field reads as the missing one.
-    pub title_order: usize,
     /// A second voice of a dual dialogue with no first voice before it.
     pub dual_voices: usize,
 }
@@ -507,64 +500,109 @@ fn block_end(elements: &[Element], start: usize) -> usize {
     start + 1 + lines
 }
 
-/// One paragraph per line, laid out as a sheet: title to source centered, the date at the
-/// right, the rest at the left. An empty paragraph stands between two fields, so a field of
-/// several lines can be told from two fields; `read_fadein` tells the fields from the
-/// alignment and the empty paragraphs. The fields come in the order of the sheet: Fade In knows
-/// the centered ones by it.
+/// A field of the title page as Fade In sets it.
+struct Field<'a> {
+    value: &'a str,
+    align: &'static str,
+    /// The `bookmark` of the field's first paragraph; credit and source have none.
+    mark: Option<&'static str>,
+    underline: bool,
+}
+
+/// Empty paragraphs above the title, after it, between two fields and before the block at the
+/// left, as in a title page Fade In makes.
+const TOP_GAP: usize = 16;
+const TITLE_GAP: usize = 3;
+const FIELD_GAP: usize = 1;
+const FOOT_GAP: usize = 20;
+
+/// The key Fade In knows a left field by, besides the draft date and the contact.
+const COPYRIGHT: &str = "Copyright";
+
+/// A title page laid out as Fade In lays it out: title, credit, author and source centered, the
+/// copyright, draft and contact at the left, a line to a paragraph, the first of a field marked
+/// with a `bookmark` (title, author, copyright, draft, contact; credit and source have none). The
+/// reader tells the fields from the marks and what lies between them.
 fn title_page(pairs: &[(String, String)], loss: &mut FadeInWriteLoss) -> Node {
-    let mut fields: Vec<(Option<usize>, &str)> =
-        pairs.iter().map(|(k, v)| (rank(k), v.as_str())).collect();
-    fields.sort_by_key(|(rank, _)| rank.unwrap_or(usize::MAX));
-    loss.title_order += missing_before_last(&fields);
+    let mut centered: Vec<(usize, Field)> = Vec::new();
+    let mut left: Vec<(usize, Field)> = Vec::new();
+
+    for (key, value) in pairs {
+        let field = |align, mark, underline| Field {
+            value,
+            align,
+            mark,
+            underline,
+        };
+        match (rank(key), key.trim().eq_ignore_ascii_case(COPYRIGHT)) {
+            (Some(0), _) => centered.push((0, field(CENTER, Some("Title"), true))),
+            (Some(1), _) => centered.push((1, field(CENTER, None, false))),
+            (Some(2), _) => centered.push((2, field(CENTER, Some("Author"), false))),
+            (Some(3), _) => centered.push((3, field(CENTER, None, false))),
+            (_, true) => left.push((0, field(LEFT, Some(COPYRIGHT), false))),
+            (Some(DRAFT_DATE_RANK), _) => left.push((1, field(LEFT, Some("Draft"), false))),
+            (Some(_), _) => left.push((2, field(LEFT, Some("Contact"), false))),
+            (None, _) => {
+                loss.title_fields += 1;
+                left.push((3, field(LEFT, None, false)));
+            }
+        }
+    }
+    centered.sort_by_key(|(rank, _)| *rank);
+    left.sort_by_key(|(rank, _)| *rank);
 
     let mut page = Node::new("titlepage");
-    for (n, (rank, value)) in fields.iter().enumerate() {
-        if n > 0 {
-            page = page.with_node(title_para(CENTER, None));
-        }
-        let alignment = match rank {
-            Some(r) if *r < CENTERED_RANKS => CENTER,
-            Some(DRAFT_DATE_RANK) => RIGHT,
-            _ => LEFT,
+    page = empty_paras(page, TOP_GAP);
+    for (n, (_, field)) in centered.iter().enumerate() {
+        let gap = match n {
+            0 => 0,
+            _ if centered[n - 1].0 == 0 => TITLE_GAP,
+            _ => FIELD_GAP,
         };
-        if rank.is_none() {
-            loss.title_fields += 1;
-        }
-
-        for line in value.lines().filter(|l| !l.trim().is_empty()) {
-            let underline = *rank == Some(TITLE_RANK);
-            page = page.with_node(title_para(alignment, Some((line, underline))));
-        }
+        page = field_paras(empty_paras(page, gap), field);
+    }
+    page = empty_paras(page, FOOT_GAP);
+    for (n, (_, field)) in left.iter().enumerate() {
+        let gap = if n > 0 { FIELD_GAP } else { 0 };
+        page = field_paras(empty_paras(page, gap), field);
     }
 
     page
 }
 
-/// How many centered fields (title to source) are absent although a later one is there.
-fn missing_before_last(fields: &[(Option<usize>, &str)]) -> usize {
-    let centered = |r: &Option<usize>| r.filter(|r| *r < CENTERED_RANKS);
-    let Some(last) = fields.iter().filter_map(|(r, _)| centered(r)).max() else {
-        return 0;
-    };
-
-    (0..last)
-        .filter(|rank| !fields.iter().any(|(r, _)| centered(r) == Some(*rank)))
-        .count()
-}
-
-/// A paragraph of the title page; without `line` an empty one.
-fn title_para(alignment: &str, line: Option<(&str, bool)>) -> Node {
-    let style = Node::new(STYLE_NODE)
-        .with_attr(BASE_STYLE, NORMAL)
-        .with_attr(ALIGN, alignment);
-    let mut text = Node::new(RUN);
-    if let Some((line, underline)) = line {
-        if underline {
-            text = text.with_attr("underline", ON);
-        }
-        text = text.with_text(&plain_text(line));
+fn empty_paras(mut page: Node, count: usize) -> Node {
+    for _ in 0..count {
+        let style = Node::new(STYLE_NODE).with_attr(BASE_STYLE, NORMAL);
+        page = page.with_node(Node::new(PARA).with_node(style).with_node(Node::new(RUN)));
     }
 
-    Node::new(PARA).with_node(style).with_node(text)
+    page
+}
+
+/// The lines of the field, the first with the field's mark.
+fn field_paras(mut page: Node, field: &Field) -> Node {
+    for (n, line) in field
+        .value
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .enumerate()
+    {
+        let mut text = Node::new(RUN);
+        if field.underline {
+            text = text.with_attr("underline", ON);
+        }
+        let style = Node::new(STYLE_NODE)
+            .with_attr(BASE_STYLE, NORMAL)
+            .with_attr(ALIGN, field.align);
+        let mut par = Node::new(PARA);
+        if let (0, Some(mark)) = (n, field.mark) {
+            par = par.with_attr("bookmark", mark);
+        }
+        par = par
+            .with_node(style)
+            .with_node(text.with_text(&plain_text(line)));
+        page = page.with_node(par);
+    }
+
+    page
 }

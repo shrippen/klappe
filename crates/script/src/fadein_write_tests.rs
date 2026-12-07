@@ -79,9 +79,9 @@ fn the_title_page_is_laid_out_as_a_sheet() {
         "{xml}"
     );
     assert!(xml.contains("<text>7.12.2026</text>"), "{xml}");
-    assert_eq!(xml.matches("align=\"right\"").count(), 1 + 1, "{xml}");
-    // Four centered fields, five empty paragraphs between the six fields, one centered line.
-    assert_eq!(xml.matches("align=\"center\"").count(), 4 + 5 + 1, "{xml}");
+    assert_eq!(xml.matches("align=\"right\"").count(), 1, "{xml}");
+    // Four centered fields and one centered line.
+    assert_eq!(xml.matches("align=\"center\"").count(), 4 + 1, "{xml}");
 }
 
 #[test]
@@ -184,11 +184,10 @@ fn a_title_page_with_many_lines_and_gaps_reads_back() {
 Draft date: 7.12.2026\nContact: Ada\n  ada@example.org\n\nINT. HOF - TAG\n";
     let script = crate::parse(text);
 
-    let (xml, loss) = write_fadein(&script, UUID, DRAFT, PageSize::A4);
+    let (xml, _) = write_fadein(&script, UUID, DRAFT, PageSize::A4);
     let (back, _) = read_fadein(&xml).unwrap();
 
     assert_eq!(back.title_page, script.title_page);
-    assert_eq!(loss.title_order, 0);
 }
 
 #[test]
@@ -211,13 +210,43 @@ fn title_fields_are_written_in_the_order_of_the_sheet() {
 }
 
 #[test]
-fn a_missing_centered_field_is_counted() {
-    let (_, loss) = write_book("Title: T\nAuthor: Ada\nSource: Buch\n\nINT. HOF - TAG\n");
+fn title_pages_with_gaps_read_back() {
+    for text in [
+        "Title: T\nAuthor: Ada\n\nINT. HOF - TAG\n",
+        "Title: T\nAuthor: Ada\nSource: Buch\n\nINT. HOF - TAG\n",
+        "Title: T\nCredit: von\nSource: Buch\n\nINT. HOF - TAG\n",
+        "Credit: von\nAuthor: Ada\n\nINT. HOF - TAG\n",
+        "Title:\n    Erste Zeile\n    Zweite Zeile\nAuthor: Ada\nContact: Ada\n  Gasse 1\n  Berlin\n\nINT. HOF - TAG\n",
+        "Title: T\nCopyright: 2026 Ada\nDraft date: 7.12.2026\n\nINT. HOF - TAG\n",
+    ] {
+        let script = crate::parse(text);
 
-    // Credit is missing before two fields that are there.
-    assert_eq!(loss.title_order, 1);
-    let (_, whole) = write_book("Title: T\nCredit: von\nAuthor: Ada\n\nINT. HOF - TAG\n");
-    assert_eq!(whole.title_order, 0);
+        let (xml, loss) = write_fadein(&script, UUID, DRAFT, PageSize::A4);
+        let (back, _) = read_fadein(&xml).unwrap();
+
+        assert_eq!(back.title_page, script.title_page, "{text}\n{xml}");
+        assert!(loss.is_empty(), "{loss:?}");
+    }
+}
+
+#[test]
+fn the_title_page_has_the_marks_of_fade_in() {
+    let (xml, _) = write_book(BOOK);
+
+    for mark in ["Title", "Author", "Draft", "Contact"] {
+        assert!(
+            xml.contains(&format!("<para bookmark=\"{mark}\">")),
+            "{mark}\n{xml}"
+        );
+    }
+    // Credit and source are centered lines without a mark; the date stands at the left.
+    assert!(!xml.contains("bookmark=\"Credit\"") && !xml.contains("bookmark=\"Source\""));
+    assert!(
+        xml.contains(
+            "<para bookmark=\"Draft\">\n\t\t\t<style basestyle=\"Normal Text\" align=\"left\"/>"
+        ),
+        "{xml}"
+    );
 }
 
 #[test]
@@ -225,10 +254,7 @@ fn a_key_is_known_as_the_form_knows_it() {
     let (xml, loss) = write_book("Title: T\nDraftDate: 1.1.2026\n\nINT. HOF - TAG\n");
 
     assert_eq!(loss.title_fields, 0);
-    assert!(
-        xml.contains("align=\"right\"/>\n\t\t\t<text>1.1.2026"),
-        "{xml}"
-    );
+    assert!(xml.contains("<para bookmark=\"Draft\">"), "{xml}");
 }
 
 #[test]

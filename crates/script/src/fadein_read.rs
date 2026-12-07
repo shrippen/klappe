@@ -24,6 +24,7 @@ const RUN: &str = "text";
 
 const BASE_STYLE: &str = "basestyle";
 const SYNOPSIS: &str = "synopsis";
+const BOOKMARK: &str = "bookmark";
 const NUMBER: &str = "number";
 const ALIGN: &str = "align";
 const FONT: &str = "font";
@@ -439,26 +440,113 @@ fn unwrap_parens(text: &str) -> String {
     inner.strip_suffix(')').unwrap_or(inner).trim().to_owned()
 }
 
-/// The title page: with alignments, the centered fields are title, credit, author and source
-/// in order, a right-aligned one is the draft date and the rest the contact. Without any
-/// alignment no line can be told, so all stand as notes. Where an empty paragraph separates
-/// centered ones, the paragraphs up to the next empty one are one field (several lines); a page
-/// with none has a field to a line, as Fade In sets it up.
+/// A paragraph of the title page.
+struct TitleLine<'a> {
+    align: Option<&'a str>,
+    /// The `bookmark` Fade In sets on the paragraph that holds a field (`Title`, `Author` …).
+    mark: Option<&'a str>,
+    text: String,
+}
+
+/// The title page. Fade In marks the paragraph of a field with a `bookmark`; where there are
+/// marks they say the field (see `marked_title`), else the alignment does (`plain_title`).
 fn read_title(page: &Node, loss: &mut FadeInLoss) -> Vec<(String, String)> {
-    let lines: Vec<(Option<&str>, String)> = page
+    let lines: Vec<TitleLine> = page
         .nodes()
         .filter(|n| n.name == PARA)
         .map(|par| {
-            let align = par.child(STYLE_NODE).and_then(|s| s.attr(ALIGN));
             let text: String = par
                 .nodes()
                 .filter(|n| n.name == RUN)
                 .map(Node::text)
                 .collect();
 
-            (align, text.trim().to_owned())
+            TitleLine {
+                align: par.child(STYLE_NODE).and_then(|s| s.attr(ALIGN)),
+                mark: par.attr(BOOKMARK),
+                text: text.trim().to_owned(),
+            }
         })
         .collect();
+
+    let marked = lines
+        .iter()
+        .any(|l| !l.text.is_empty() && l.mark.and_then(field_of).is_some());
+    match marked {
+        true => marked_title(&lines),
+        false => plain_title(&lines, loss),
+    }
+}
+
+/// The Fountain key of a bookmark; a subtitle is a line of the title.
+fn field_of(mark: &str) -> Option<&'static str> {
+    match mark {
+        "Title" | "Subtitle" => Some("Title"),
+        "Author" => Some("Author"),
+        "Copyright" => Some("Copyright"),
+        "Draft" => Some(DRAFT_DATE),
+        "Contact" => Some(CONTACT),
+        _ => None,
+    }
+}
+
+/// A title page with marks: a marked paragraph is its field, and the paragraphs that follow it
+/// directly (no empty one between) with the same alignment and no mark of their own are more
+/// lines of it. A centered paragraph without a mark that starts a field is the credit, after
+/// the author's the source.
+fn marked_title(lines: &[TitleLine]) -> Vec<(String, String)> {
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut open: Option<(&str, Option<&str>)> = None;
+
+    for line in lines {
+        if line.text.is_empty() {
+            open = None;
+            continue;
+        }
+
+        let key = match (line.mark.and_then(field_of), open) {
+            (Some(key), _) => key,
+            (None, Some((key, align))) if align == line.align => key,
+            (None, _) => unmarked_key(line.align, &pairs),
+        };
+        open = Some((key, line.align));
+        add_line(&mut pairs, key, &line.text);
+    }
+
+    pairs
+}
+
+/// The field a paragraph without a mark starts.
+fn unmarked_key(align: Option<&str>, pairs: &[(String, String)]) -> &'static str {
+    let has = |key: &str| pairs.iter().any(|(k, _)| k == key);
+
+    match align {
+        Some(CENTER) if has("Author") || has("Credit") => "Source",
+        Some(CENTER) => "Credit",
+        Some(RIGHT) => DRAFT_DATE,
+        _ => CONTACT,
+    }
+}
+
+/// Adds the line to the value of `key`, in a line of its own.
+fn add_line(pairs: &mut Vec<(String, String)>, key: &str, text: &str) {
+    match pairs.iter_mut().find(|(k, _)| k == key) {
+        Some((_, value)) => {
+            value.push('\n');
+            value.push_str(text);
+        }
+        None => pairs.push((key.to_owned(), text.to_owned())),
+    }
+}
+
+/// A title page without marks: with alignments, the centered fields are title, credit, author
+/// and source in order, a right-aligned one is the draft date and the rest the contact. Without
+/// any alignment no line can be told, so all stand as notes. Where an empty paragraph separates
+/// centered ones, the paragraphs up to the next empty one are one field (several lines); a page
+/// with none has a field to a line, as Fade In sets it up.
+fn plain_title(page: &[TitleLine], loss: &mut FadeInLoss) -> Vec<(String, String)> {
+    let lines: Vec<(Option<&str>, String)> =
+        page.iter().map(|l| (l.align, l.text.clone())).collect();
     let aligned = lines
         .iter()
         .any(|(align, text)| align.is_some() && !text.is_empty());
@@ -491,13 +579,7 @@ fn read_title(page: &Node, loss: &mut FadeInLoss) -> Vec<(String, String)> {
             loss.title_lines += 1;
         }
 
-        match pairs.iter_mut().find(|(k, _)| k == key) {
-            Some((_, value)) => {
-                value.push('\n');
-                value.push_str(&text);
-            }
-            None => pairs.push((key.to_owned(), text)),
-        }
+        add_line(&mut pairs, key, &text);
     }
 
     pairs
