@@ -42,23 +42,31 @@ ShotListCase {
         const table = createTemporaryObject(longTable, tc)
         waitForRendering(table)
         const list = findChild(table, "shotRows")
+        const outer = []
+        for (let p = list.parent; p && p !== tc; p = p.parent) {
+            if (p.contentX !== undefined) {
+                outer.push(p)
+            }
+        }
+        const before = outer.map(f => [f.contentX, f.contentY])
 
-        // A wheel step at a time, as a hand turns it, well past the last row.
-        for (let i = 0; i < 80; ++i) {
+        // A wheel step at a time, as a hand turns it, until the rows reach their end; how many
+        // steps that takes depends on the machine's speed (the last ones flick).
+        for (let i = 0; i < 80 && !list.atYEnd; ++i) {
+            mouseWheel(table, 200, 200, 0, -120)
+            wait(10)
+        }
+        tryVerify(() => list.atYEnd, 5000, "the rows reached their end")
+
+        // Then more steps past the end: they move nothing else, either way.
+        for (let i = 0; i < 20; ++i) {
             mouseWheel(table, 200, 200, 0, -120)
             wait(10)
         }
         wait(300)
-
-        verify(list.atYEnd, "the rows reached their end")
-        const flickables = []
-        for (let p = list.parent; p && p !== tc; p = p.parent) {
-            if (p.contentX !== undefined) {
-                flickables.push(p)
-            }
-        }
-        for (const f of flickables) {
-            compare(f.contentX, 0, "a wheel moved " + f + " sideways")
-        }
+        outer.forEach((f, i) => {
+            compare(f.contentX, before[i][0], "a wheel moved " + f + " sideways")
+            compare(f.contentY, before[i][1], "a wheel moved " + f + " up or down")
+        })
     }
 }
