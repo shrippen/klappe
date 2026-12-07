@@ -10,6 +10,7 @@ use std::path::Path;
 
 use klappe_export::{ExtractBox, ExtractPage, ReportTable, Theme};
 use klappe_model::{BookState, Character, Element, ElementCategory, Kind, Scene};
+use klappe_script::plain_text;
 
 use super::export::write_file;
 use super::Session;
@@ -179,7 +180,8 @@ impl Session {
 
                 vec![
                     scene.number.clone(),
-                    scene.heading.clone(),
+                    // As printed: without notes and emphasis marks.
+                    plain_text(&scene.heading),
                     self.scene_length(&scene.id),
                     names.join(LIST_SEPARATOR),
                 ]

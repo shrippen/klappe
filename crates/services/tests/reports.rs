@@ -368,3 +368,17 @@ fn a_book_without_scenes_has_no_report() {
         );
     }
 }
+
+#[test]
+fn the_scene_report_shows_the_heading_without_notes_or_marks() {
+    let dir = dir_of("report-scenes-plain");
+    let heading = "INT. SAAL [[Kopfnotiz]] – *TAG*";
+    let mut project = Project::new("Test");
+    project.scenes = vec![scene("aaaa", "1", heading)];
+    klappe_store::save(&dir, &project, Some(&format!("{heading} #1#\n\nHallo.\n"))).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+
+    let rows = rows(&mut s, Report::Scenes, "report-scenes-plain-csv");
+
+    assert_eq!(rows[1][..2], ["1", "INT. SAAL – TAG"]);
+}

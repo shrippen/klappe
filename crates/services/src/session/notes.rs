@@ -133,7 +133,12 @@ fn found_in(element: &Element) -> Vec<(Found, String)> {
     let text = match element {
         Element::Note(text) => return vec![(Found::Note, text.clone())],
         Element::Synopsis(text) => {
-            let mut found = vec![(Found::Synopsis, plain_text(text))];
+            // A synopsis that is only a note is that note, without an empty synopsis row.
+            let plain = plain_text(text);
+            let mut found: Vec<_> = (!plain.trim().is_empty())
+                .then_some((Found::Synopsis, plain))
+                .into_iter()
+                .collect();
             found.extend(notes_of(text));
 
             return found;
