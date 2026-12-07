@@ -53,7 +53,7 @@ pub use fdx_write::write_fdx;
 pub use flow::{
     cue_above, enter_step, force_line, tab_step, upper, EnterStep, Forced, Gap, Slot, TabStep,
 };
-pub use inline::{inline_runs, plain_text, Marks, Run};
+pub use inline::{inline_notes, inline_runs, plain_text, Marks, Run};
 pub use kinds::{located_kinds, text_kinds, TextKind};
 pub use lint::{check, Finding, Problem};
 pub use numbering::{
