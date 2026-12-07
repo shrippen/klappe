@@ -52,6 +52,14 @@ const RIGHT: &str = "right";
 const CENTERED_KEYS: [&str; 4] = ["Title", "Credit", "Author", "Source"];
 const DRAFT_DATE: &str = "Draft date";
 const CONTACT: &str = "Contact";
+
+/// The bookmarks Fade In puts on the fields of its title page; the writer sets the same.
+pub(crate) const MARK_TITLE: &str = "Title";
+pub(crate) const MARK_SUBTITLE: &str = "Subtitle";
+pub(crate) const MARK_AUTHOR: &str = "Author";
+pub(crate) const MARK_COPYRIGHT: &str = "Copyright";
+pub(crate) const MARK_DRAFT: &str = "Draft";
+pub(crate) const MARK_CONTACT: &str = "Contact";
 /// Where lines go that no key can be told for.
 const NOTES: &str = "Notes";
 
@@ -481,11 +489,11 @@ fn read_title(page: &Node, loss: &mut FadeInLoss) -> Vec<(String, String)> {
 /// The Fountain key of a bookmark; a subtitle is a line of the title.
 fn field_of(mark: &str) -> Option<&'static str> {
     match mark {
-        "Title" | "Subtitle" => Some("Title"),
-        "Author" => Some("Author"),
-        "Copyright" => Some("Copyright"),
-        "Draft" => Some(DRAFT_DATE),
-        "Contact" => Some(CONTACT),
+        MARK_TITLE | MARK_SUBTITLE => Some("Title"),
+        MARK_AUTHOR => Some("Author"),
+        MARK_COPYRIGHT => Some("Copyright"),
+        MARK_DRAFT => Some(DRAFT_DATE),
+        MARK_CONTACT => Some(CONTACT),
         _ => None,
     }
 }

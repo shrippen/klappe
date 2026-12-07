@@ -22,7 +22,7 @@ fn without_blank_lines(value: &str) -> String {
 }
 
 /// A key as compared: no case, no spaces.
-pub(crate) fn same_key(a: &str, b: &str) -> bool {
+fn same_key(a: &str, b: &str) -> bool {
     let plain = |s: &str| {
         s.chars()
             .filter(|c| !c.is_whitespace())

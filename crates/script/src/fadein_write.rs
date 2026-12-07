@@ -9,6 +9,7 @@
 //!
 //! Written so that `read_fadein` gives the book back (`fadein_read.rs` is the other half).
 
+use crate::fadein_read::{MARK_AUTHOR, MARK_CONTACT, MARK_COPYRIGHT, MARK_DRAFT, MARK_TITLE};
 use crate::fdx::Style;
 use crate::fdx_write::style_runs;
 use crate::inline::plain_text;
@@ -46,7 +47,12 @@ const CHARACTER_RIGHT: &str = "Character - Right";
 const DIALOGUE_RIGHT: &str = "Dialogue - Right";
 const PARENTHETICAL_RIGHT: &str = "Parenthetical - Right";
 
-/// The key of the draft date in `TITLE_KEYS`: it sits at the right of the sheet.
+/// The keys of `TITLE_KEYS` the title page places on its own: the four centered ones, and the
+/// draft date, which Fade In sets at the left below the copyright.
+const TITLE_RANK: usize = 0;
+const CREDIT_RANK: usize = 1;
+const AUTHOR_RANK: usize = 2;
+const SOURCE_RANK: usize = 3;
 const DRAFT_DATE_RANK: usize = 4;
 
 /// Width and height of the paper, in tenths of a millimetre as Fade In has them.
@@ -535,13 +541,13 @@ fn title_page(pairs: &[(String, String)], loss: &mut FadeInWriteLoss) -> Node {
             underline,
         };
         match (rank(key), key.trim().eq_ignore_ascii_case(COPYRIGHT)) {
-            (Some(0), _) => centered.push((0, field(CENTER, Some("Title"), true))),
-            (Some(1), _) => centered.push((1, field(CENTER, None, false))),
-            (Some(2), _) => centered.push((2, field(CENTER, Some("Author"), false))),
-            (Some(3), _) => centered.push((3, field(CENTER, None, false))),
-            (_, true) => left.push((0, field(LEFT, Some(COPYRIGHT), false))),
-            (Some(DRAFT_DATE_RANK), _) => left.push((1, field(LEFT, Some("Draft"), false))),
-            (Some(_), _) => left.push((2, field(LEFT, Some("Contact"), false))),
+            (Some(TITLE_RANK), _) => centered.push((0, field(CENTER, Some(MARK_TITLE), true))),
+            (Some(CREDIT_RANK), _) => centered.push((1, field(CENTER, None, false))),
+            (Some(AUTHOR_RANK), _) => centered.push((2, field(CENTER, Some(MARK_AUTHOR), false))),
+            (Some(SOURCE_RANK), _) => centered.push((3, field(CENTER, None, false))),
+            (_, true) => left.push((0, field(LEFT, Some(MARK_COPYRIGHT), false))),
+            (Some(DRAFT_DATE_RANK), _) => left.push((1, field(LEFT, Some(MARK_DRAFT), false))),
+            (Some(_), _) => left.push((2, field(LEFT, Some(MARK_CONTACT), false))),
             (None, _) => {
                 loss.title_fields += 1;
                 left.push((3, field(LEFT, None, false)));

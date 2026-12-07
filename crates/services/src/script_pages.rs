@@ -148,7 +148,7 @@ fn words(setup: &ScriptSetup, fallback: Language) -> Words {
     }
 }
 
-fn size(setup: &ScriptSetup) -> PageSize {
+pub(crate) fn size(setup: &ScriptSetup) -> PageSize {
     match setup.paper {
         ScriptPaper::A4 => PageSize::A4,
         ScriptPaper::Letter => PageSize::Letter,

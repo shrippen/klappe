@@ -5,8 +5,8 @@ use super::script_fdx::loss_line;
 use super::Session;
 use crate::catalog::Language;
 use crate::error::ServiceError;
-use klappe_model::ScriptPaper;
-use klappe_script::{FadeInWriteLoss, PageSize};
+use crate::script_pages::size;
+use klappe_script::FadeInWriteLoss;
 
 /// The entry of a Fade In file that holds the screenplay.
 const DOCUMENT: &str = "document.xml";
@@ -16,10 +16,7 @@ impl Session {
     /// In has no place for.
     pub fn export_script_fadein(&self, path: &Path) -> Result<FadeInWriteLoss, ServiceError> {
         let script = self.script_to_export()?;
-        let paper = match self.project.script.paper {
-            ScriptPaper::A4 => PageSize::A4,
-            ScriptPaper::Letter => PageSize::Letter,
-        };
+        let paper = size(&self.project.script);
         let (uuid, draft) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
         let (xml, mut loss) =
             klappe_script::write_fadein(&script, &uuid.to_string(), &draft.to_string(), paper);
