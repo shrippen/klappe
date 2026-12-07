@@ -44,7 +44,7 @@ impl Session {
     }
 
     /// The scenes as the last layout has them, by scene id.
-    fn scene_spans(&self) -> HashMap<String, &SceneSpan> {
+    pub(super) fn scene_spans(&self) -> HashMap<String, &SceneSpan> {
         let Some(pages) = self.script_pages() else {
             return HashMap::new();
         };

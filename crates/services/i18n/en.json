@@ -1593,6 +1593,8 @@
  "report.synopsis": "Synopsis",
  "report.revisionen": "Revisions",
  "report.change": "Change",
+ "report.elemente": "Elements",
+ "report.count": "Count",
  "department.direction": "Direction",
  "department.production": "Production",
  "department.unit-management": "Unit management",

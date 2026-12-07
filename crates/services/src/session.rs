@@ -16,6 +16,7 @@ mod blank;
 mod book;
 mod book_links;
 mod breakdown;
+mod element_report;
 mod export;
 mod fade;
 mod figures;

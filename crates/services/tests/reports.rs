@@ -318,7 +318,8 @@ fn the_overview_offers_the_reports() {
             "statistik",
             "dialog",
             "notizen",
-            "revisionen"
+            "revisionen",
+            "elemente"
         ]
     );
     assert_eq!(overview.report_formats, ["pdf", "csv", "ods", "xlsx"]);

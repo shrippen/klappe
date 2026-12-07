@@ -20,8 +20,9 @@ Item {
     readonly property alias dialogue: actDialogue
     readonly property alias notes: actNotes
     readonly property alias revisions: actRevisions
+    readonly property alias elements: actElements
     /// In the order of the palette.
-    readonly property var actions: [actScenes, actPlaces, actCast, actExtract, actContacts, actStatistics, actDialogue, actNotes, actRevisions]
+    readonly property var actions: [actScenes, actPlaces, actCast, actExtract, actContacts, actStatistics, actDialogue, actNotes, actRevisions, actElements]
 
     visible: false
     width: 0
@@ -101,5 +102,14 @@ Item {
         text: reports.texts.t("report.revisionen")
         enabled: reports.controller.loaded && reports.versions > 0
         onTriggered: reports.dialog.requestReport("revisionen")
+    }
+    // K-70: every element with the scenes and pages that need it.
+    CommandAction {
+        id: actElements
+        cmd: "report.elemente"
+        group: "export"
+        text: reports.texts.t("report.elemente")
+        enabled: reports.controller.loaded
+        onTriggered: reports.dialog.requestReport("elemente")
     }
 }
