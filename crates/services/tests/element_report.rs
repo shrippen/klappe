@@ -216,8 +216,9 @@ fn the_pages_are_those_of_the_scenes_headings() {
     };
     assert_eq!(page_of(0), "1");
     assert_eq!(page_of(1), "1");
-    // By hand: scene 2 (70 paragraphs, 140 lines) runs over pages 1 to 3, so scene 3
-    // starts on page 3.
+    // By hand: A4 has 59 lines. Page 1 holds scene 1 and the start of scene 2 (lines 0-9),
+    // then 25 of the 70 "Wasser."; page 2 holds 30 (no blank line on top); the last 15 and
+    // the heading of scene 3 are on page 3.
     assert_eq!(page_of(2), "3");
     assert_eq!(
         rows[3],
