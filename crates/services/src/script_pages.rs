@@ -6,8 +6,11 @@
 //!                                                      └─► export::ScriptSheet (the PDF)
 //! ```
 
+use std::collections::{HashMap, HashSet};
+
 use klappe_export::{
-    Face, Paper, Revised, ScriptLine, ScriptPage, ScriptRun, ScriptSheet, TitlePage, Underline,
+    Face, Paper, Revised, ScriptLine, ScriptPage, ScriptRun, ScriptSection, ScriptSheet, TitlePage,
+    Underline,
 };
 use klappe_model::{PageStart, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
 use klappe_script::{
@@ -272,7 +275,8 @@ impl Layout {
         revision: Option<&Revision>,
     ) -> ScriptSheet {
         let only_changed = print.revisions == Revisions::ChangedPages && revision.is_some();
-        let pages = self.script_pages(revision, only_changed);
+        let (mut above, closing) = self.sections();
+        let pages = self.script_pages(revision, only_changed, &mut above);
 
         // The fields in the order of `TITLE_KEYS`, so a new spelling there reaches the PDF.
         let [title, credit, author, source, draft_date, contact] =
@@ -307,11 +311,40 @@ impl Layout {
             header,
             revision: revision.map(|r| r.header.clone()),
             title_page_mark: text_language(setup, print.language).text(TITLE_PAGE_KEY),
+            // Loose sheets of a revision are not the script's outline.
+            closing_sections: if only_changed { Vec::new() } else { closing },
         }
     }
 
+    /// The sections of the script: for each scene (by its element) those above it since the
+    /// scene before, and those after the last scene.
+    fn sections(&self) -> (HashMap<usize, Vec<ScriptSection>>, Vec<ScriptSection>) {
+        let mut above: HashMap<usize, Vec<ScriptSection>> = HashMap::new();
+        let mut pending = Vec::new();
+        let scenes: HashSet<usize> = self.pagination.scenes.iter().map(|s| s.element).collect();
+
+        for (i, one) in self.located.iter().enumerate() {
+            if let Element::Section { depth, text } = &one.element {
+                pending.push(ScriptSection {
+                    depth: *depth,
+                    title: text.clone(),
+                });
+            }
+            if scenes.contains(&i) {
+                above.insert(i, std::mem::take(&mut pending));
+            }
+        }
+
+        (above, pending)
+    }
+
     /// The pages as export prints them; with `only_changed` those with a marked row.
-    fn script_pages(&self, revision: Option<&Revision>, only_changed: bool) -> Vec<ScriptPage> {
+    fn script_pages(
+        &self,
+        revision: Option<&Revision>,
+        only_changed: bool,
+        above: &mut HashMap<usize, Vec<ScriptSection>>,
+    ) -> Vec<ScriptPage> {
         let ordinal = |element: usize| {
             self.pagination
                 .scenes
@@ -348,6 +381,12 @@ impl Layout {
                             })
                             .collect(),
                         revised: self.revised(line, revision),
+                        sections: match (line.kind, line.offset) {
+                            (PageKind::Heading, 0) => {
+                                above.remove(&line.element).unwrap_or_default()
+                            }
+                            _ => Vec::new(),
+                        },
                         // A heading without a number gets its place in the script.
                         scene_number: match (line.kind, line.offset) {
                             (PageKind::Heading, 0) => {

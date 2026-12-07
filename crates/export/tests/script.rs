@@ -3,7 +3,7 @@
 
 use klappe_export::{
     script_pdf, script_sheet_pages, Face, Paper, Revised, SceneNumbers, ScriptLine, ScriptPage,
-    ScriptRun, ScriptSheet, TitlePage, Underline,
+    ScriptRun, ScriptSection, ScriptSheet, TitlePage, Underline,
 };
 
 fn line(row: usize, col: usize, text: &str) -> ScriptLine {
@@ -14,6 +14,7 @@ fn line(row: usize, col: usize, text: &str) -> ScriptLine {
         face: Face::Regular,
         runs: Vec::new(),
         scene_number: None,
+        sections: Vec::new(),
         revised: Revised::No,
     }
 }
@@ -41,6 +42,7 @@ fn sheet() -> ScriptSheet {
         header: None,
         revision: None,
         title_page_mark: String::new(),
+        closing_sections: Vec::new(),
     }
 }
 
@@ -441,4 +443,149 @@ fn a_field_that_is_missing_has_no_entry() {
     let info = info_dict(&pdf);
 
     assert_eq!(info, "<< /Creator (Klappe) >>", "{pdf}");
+}
+
+fn section(depth: usize, title: &str) -> ScriptSection {
+    ScriptSection {
+        depth,
+        title: title.into(),
+    }
+}
+
+/// Items: Akt eins(12) > Ankunft(13) > scene 1(14); Nacht(15) > scene 2(16); Akt zwei(17) >
+/// scene 3(18); Epilog(19). Pages are objects 7, 9; the root is 11.
+fn nested() -> String {
+    let mut s = scenes_sheet();
+    s.pages[0].lines[0].sections = vec![section(1, "Akt eins"), section(2, "Ankunft")];
+    s.pages[0].lines[1].sections = vec![section(2, "Nacht")];
+    s.pages[1].lines[0].sections = vec![section(1, "Akt zwei")];
+    s.closing_sections = vec![section(1, "Epilog")];
+
+    text(&script_pdf(&s))
+}
+
+/// The text of object `n`.
+fn object(pdf: &str, n: usize) -> String {
+    let at = pdf.find(&format!("\n{n} 0 obj")).unwrap();
+    let end = pdf[at..].find("endobj").unwrap();
+
+    pdf[at..at + end].to_owned()
+}
+
+#[test]
+fn sections_nest_above_their_scenes() {
+    let pdf = nested();
+    let item = |n| object(&pdf, n);
+
+    assert!(
+        pdf.contains("/Type /Outlines /First 12 0 R /Last 19 0 R /Count 8"),
+        "{pdf}"
+    );
+    let akt1 = item(12);
+    assert!(
+        akt1.contains("/Title (Akt eins) /Parent 11 0 R /Dest [7 0 R /XYZ 0 769.89 null]"),
+        "{akt1}"
+    );
+    assert!(
+        akt1.contains("/Next 17 0 R") && !akt1.contains("/Prev"),
+        "{akt1}"
+    );
+    assert!(
+        akt1.contains("/First 13 0 R /Last 15 0 R /Count 4"),
+        "{akt1}"
+    );
+
+    let ankunft = item(13);
+    assert!(
+        ankunft.contains("/Parent 12 0 R") && ankunft.contains("/Next 15 0 R"),
+        "{ankunft}"
+    );
+    assert!(
+        ankunft.contains("/First 14 0 R /Last 14 0 R /Count 1"),
+        "{ankunft}"
+    );
+
+    let scene1 = item(14);
+    assert!(
+        scene1.contains("/Parent 13 0 R")
+            && !scene1.contains("/Next")
+            && !scene1.contains("/Count"),
+        "{scene1}"
+    );
+
+    let nacht = item(15);
+    assert!(
+        nacht.contains("/Parent 12 0 R /Dest [7 0 R /XYZ 0 649.89 null] /Prev 13 0 R"),
+        "{nacht}"
+    );
+    assert!(
+        nacht.contains("/First 16 0 R /Last 16 0 R /Count 1"),
+        "{nacht}"
+    );
+}
+
+#[test]
+fn a_section_after_a_section_is_a_sibling_and_the_last_has_no_scene() {
+    let pdf = nested();
+    let item = |n| object(&pdf, n);
+
+    let akt2 = item(17);
+    assert!(
+        akt2.contains("/Parent 11 0 R /Dest [9 0 R /XYZ 0 709.89 null] /Prev 12 0 R /Next 19 0 R"),
+        "{akt2}"
+    );
+    assert!(
+        akt2.contains("/First 18 0 R /Last 18 0 R /Count 1"),
+        "{akt2}"
+    );
+
+    // No scene follows the epilogue: the end of the last page, below its last row (5).
+    let epilog = item(19);
+    assert!(
+        epilog.contains("/Parent 11 0 R /Dest [9 0 R /XYZ 0 697.89 null] /Prev 17 0 R"),
+        "{epilog}"
+    );
+}
+
+#[test]
+fn a_scene_before_the_first_section_stays_on_top() {
+    let mut s = scenes_sheet();
+    s.pages[0].lines[1].sections = vec![section(1, "Akt")];
+    let pdf = text(&script_pdf(&s));
+
+    // Scene 1 (item 12) and the section (13) are siblings; scene 2 is its child.
+    assert!(
+        pdf.contains(&format!(
+            "/Title {} /Parent 11 0 R",
+            utf16("1 INT. LEUCHTTURM – NACHT")
+        )),
+        "{pdf}"
+    );
+    assert!(pdf.contains("/Title (Akt) /Parent 11 0 R"), "{pdf}");
+    assert!(pdf.contains("/First 14 0 R /Last 15 0 R /Count 2"), "{pdf}");
+}
+
+#[test]
+fn a_section_title_with_umlauts_is_hex() {
+    let mut s = scenes_sheet();
+    s.pages[0].lines[0].sections = vec![section(1, "Größe (Ärger)")];
+    let pdf = text(&script_pdf(&s));
+
+    assert!(
+        pdf.contains(&format!("/Title {} /Parent 11 0 R", utf16("Größe (Ärger)"))),
+        "{pdf}"
+    );
+}
+
+#[test]
+fn sections_without_a_scene_are_bookmarks_too() {
+    let mut s = sheet();
+    s.pages[0].lines[0].scene_number = None;
+    s.closing_sections = vec![section(1, "Nur Abschnitt")];
+    let pdf = text(&script_pdf(&s));
+
+    assert!(
+        pdf.contains("/Title (Nur Abschnitt) /Parent 11 0 R"),
+        "{pdf}"
+    );
 }
