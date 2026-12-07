@@ -4,8 +4,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use klappe_services::{
-    error_text, fdx_loss_text, HeaderLine, Language, Revisions, SceneNumbers, ScriptPaper,
-    ScriptPrint,
+    error_text, fdx_loss_text, lint_lines, HeaderLine, Language, Revisions, SceneNumbers,
+    ScriptPaper, ScriptPrint,
 };
 
 use crate::open::open_project;
@@ -116,6 +116,29 @@ fn write_script_fdx(project: &Path, out: &Path, language: Language) -> Result<()
     }
 
     Ok(())
+}
+
+/// Exit code of `script-check` when it found problems; 1 stays for errors.
+const FOUND: u8 = 2;
+
+/// Prints the format problems of the screenplay, one per line; exits with `FOUND` when there
+/// are any.
+pub(crate) fn script_check(project: &Path, language: Language) -> ExitCode {
+    let lines = match open_project(project, language) {
+        Ok(session) => lint_lines(language, session.script_text()),
+        Err(message) => return refuse(message),
+    };
+
+    if lines.is_empty() {
+        println!("{}", language.text("lint.clean"));
+        return ExitCode::SUCCESS;
+    }
+
+    for line in lines {
+        println!("{line}");
+    }
+
+    ExitCode::from(FOUND)
 }
 
 #[cfg(test)]
