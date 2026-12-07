@@ -149,7 +149,7 @@ impl Writer {
     fn paragraph(&mut self, el: &Element) -> Node {
         match el {
             Element::SceneHeading { text, number } => {
-                let mut par = Self::raw_par(HEADING, text);
+                let mut par = self.raw_par(HEADING, text);
                 if let Some(n) = number {
                     par.attrs.push((NUMBER.to_owned(), n.clone()));
                 }
@@ -162,11 +162,11 @@ impl Writer {
                     Some(ext) => format!("{name} ({ext})"),
                     None => name.clone(),
                 };
-                Self::raw_par(CHARACTER, &text)
+                self.raw_par(CHARACTER, &text)
             }
             Element::Parenthetical(text) => self.par(PARENTHETICAL, &format!("({text})")),
             Element::Dialogue(text) => self.par(DIALOGUE, text),
-            Element::Transition(text) => Self::raw_par(TRANSITION, text),
+            Element::Transition(text) => self.raw_par(TRANSITION, text),
             Element::Centered(text) => {
                 let par = self.par(ACTION, text);
                 par.with_attr(ALIGNMENT, CENTER)
@@ -184,10 +184,15 @@ impl Writer {
         }
     }
 
-    /// A paragraph whose text is no inline Fountain (heading, name, transition): one run, as is.
-    fn raw_par(kind: &str, text: &str) -> Node {
+    /// A paragraph whose text is no inline Fountain (heading, name, transition): one run, as
+    /// is, without its notes, which FDX has no place for and which are counted.
+    fn raw_par(&mut self, kind: &str, text: &str) -> Node {
+        let mut notes = Vec::new();
+        let text = text_without_notes(text, &mut notes);
+        self.loss.notes += notes.len();
+
         let mut par = Node::new(PARAGRAPH).with_attr(TYPE, kind);
-        par.kids.push(Kid::Node(Node::new(TEXT).with_text(text)));
+        par.kids.push(Kid::Node(Node::new(TEXT).with_text(&text)));
 
         par
     }

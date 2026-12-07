@@ -84,6 +84,32 @@ fn fdx_has_the_structure_final_draft_expects() {
     assert!(xml.contains("<TitlePage>"));
 }
 
+/// A note in a heading, a name or a transition is left out and counted, as in any other line:
+/// before, `INT. HOF - TAG [[im Kopf]]` stood in the file as text.
+#[test]
+fn a_note_in_a_heading_name_or_transition_is_counted() {
+    let script = Script {
+        title_page: Vec::new(),
+        elements: vec![
+            Element::SceneHeading {
+                text: "INT. HOF - TAG [[im Kopf]]".to_owned(),
+                number: None,
+            },
+            cue("ANNA [[laut]]", None, false),
+            Element::Dialogue("Ja.".to_owned()),
+            Element::Transition("SCHNITT AUF: [[weich]]".to_owned()),
+        ],
+    };
+
+    let (xml, loss) = write_fdx(&script);
+
+    assert!(!xml.contains("[["), "{xml}");
+    assert!(xml.contains("<Text>INT. HOF - TAG</Text>"), "{xml}");
+    assert!(xml.contains("<Text>ANNA</Text>"), "{xml}");
+    assert!(xml.contains("<Text>SCHNITT AUF:</Text>"), "{xml}");
+    assert_eq!(loss.notes, 3);
+}
+
 #[test]
 fn what_fdx_lacks_is_reported() {
     let script = Script {
