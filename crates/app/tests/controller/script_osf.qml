@@ -38,7 +38,8 @@ Item {
                 return root.fail("a project without screenplay wrote a Open Screenplay file")
             }
 
-            ctl.editScript("INT. SAAL - TAG\n\nAnna tritt ein. [[Licht prüfen]]\n")
+            // A section has no place in the file; the note goes along as a note.
+            ctl.editScript("# Akt eins\n\nINT. SAAL - TAG\n\nAnna tritt ein. [[Licht prüfen]]\n")
             if (!ctl.exportScriptOsf(base + "/Buch Ärger")) {
                 return root.fail("export failed: " + ctl.status)
             }
