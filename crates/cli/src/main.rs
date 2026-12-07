@@ -12,6 +12,7 @@
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //!                       [--scene-numbers] [--header] [--revisions] [--changed-pages]
+//! klappe-cli script-check --project <folder> [--language de|en]      (exit 1 if it finds any)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
 //! klappe-cli sides --project <folder> --figure <name> --out <file> [--language de|en]
 //! klappe-cli rename-figure --project <folder> --from <name> --to <name> [--language de|en]
@@ -40,7 +41,7 @@ use klappe_services::{
     Sensor, ShotOrder, Size, Unit,
 };
 use open::open_project;
-use script::{print_of, script_fdx, script_pdf, sides_pdf, PrintFlags};
+use script::{print_of, script_check, script_fdx, script_pdf, sides_pdf, PrintFlags};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -188,6 +189,16 @@ enum Command {
         #[arg(long, value_enum)]
         language: Option<LanguageArg>,
     },
+    /// The format check of the screenplay (K-23): what Fountain reads other than meant or what
+    /// only disturbs, one line per place; exit code 1 if there is any.
+    ScriptCheck {
+        /// The project folder.
+        #[arg(long)]
+        project: PathBuf,
+        /// Language of the output; the system's if left out.
+        #[arg(long, value_enum)]
+        language: Option<LanguageArg>,
+    },
     /// The screenplay as a Final Draft file (DB-72); says on stderr what FDX has no place for.
     ScriptFdx {
         /// The project folder.
@@ -269,6 +280,7 @@ fn main() -> ExitCode {
 
             script_pdf(&project, &out, paper, &print)
         }
+        Command::ScriptCheck { project, language } => script_check(&project, language_of(language)),
         Command::ScriptFdx {
             project,
             out,

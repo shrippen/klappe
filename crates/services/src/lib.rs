@@ -26,6 +26,7 @@ mod figures;
 mod folder;
 mod library;
 mod light_edit;
+mod lint_text;
 mod load;
 mod material;
 mod measure;
@@ -72,6 +73,7 @@ pub use folder::{
 };
 pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
+pub use lint_text::lint_lines;
 pub use material::{
     missing_tool_text, offload_text, part_text, reason_text, role_name, task_name, waiting_text,
     Assignment, CatalogueFault, FileRow, MaterialProblem, MaterialRole, MaterialTask, MaterialView,

@@ -20,6 +20,7 @@ mod flow;
 mod inline;
 mod kinds;
 mod lcs;
+mod lint;
 mod numbering;
 mod outline;
 mod pages;
@@ -48,6 +49,7 @@ pub use fdx_write::write_fdx;
 pub use flow::{enter_step, force_line, tab_step, upper, EnterStep, Forced, Gap, Slot, TabStep};
 pub use inline::{inline_runs, plain_text, Marks, Run};
 pub use kinds::{located_kinds, text_kinds, TextKind};
+pub use lint::{check, Finding, Problem};
 pub use numbering::{
     is_omitted, number_key, number_scenes, same_number, NumberMode, NumberRules, OMITTED_DE,
     OMITTED_EN,
@@ -236,3 +238,6 @@ mod change_tests;
 
 #[cfg(test)]
 mod emphasis_tests;
+
+#[cfg(test)]
+mod lint_tests;
