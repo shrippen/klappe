@@ -25,6 +25,7 @@ mod free_view;
 mod layers;
 mod material;
 mod mode;
+mod notes;
 mod numbering;
 mod objects;
 mod outside;

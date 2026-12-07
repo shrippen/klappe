@@ -83,6 +83,7 @@ impl Session {
         let tables = match report {
             Report::Statistics => self.statistic_tables(language),
             Report::Dialogue => vec![self.dialogue_table(figure, language)?],
+            Report::Notes => vec![self.note_table(language)],
             _ => vec![self.report_table(report, language)],
         };
         let bytes = match (format, tables.as_slice()) {
@@ -134,8 +135,8 @@ impl Session {
                 ],
                 self.element_rows_of_scenes(language),
             ),
-            // These have tables of their own (`statistics.rs`).
-            Report::Statistics | Report::Dialogue => (Vec::new(), Vec::new()),
+            // These have tables of their own (`statistics.rs`, `notes.rs`).
+            Report::Statistics | Report::Dialogue | Report::Notes => (Vec::new(), Vec::new()),
         };
 
         ReportTable { title, head, rows }

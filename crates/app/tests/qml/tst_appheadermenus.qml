@@ -234,7 +234,8 @@ TestCase {
         const files = findChild(dialog, "files")
         const reports = { reportScenes: "szenen", reportPlaces: "spielorte",
                           reportCast: "figuren", reportExtract: "auszug",
-                          reportContacts: "kontakte", reportStatistics: "statistik" }
+                          reportContacts: "kontakte", reportStatistics: "statistik",
+                          reportNotes: "notizen" }
 
         for (const name in reports) {
             verify(entry(header, "exportMenu", name).enabled, name)
