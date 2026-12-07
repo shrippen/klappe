@@ -173,6 +173,38 @@ TestCase {
         compare(entry(header, "exportMenu", "scriptFdx").text, "Screenplay as Final Draft …")
     }
 
+    // K-07: under the Final Draft file, the Fade In file; it asks for the file only.
+    function test_the_export_menu_outputs_the_screenplay_as_fade_in() {
+        const header = make()
+
+        compare(entry(header, "exportMenu", "scriptFadeIn").text, "Drehbuch als Fade In …")
+        pick(header, "exportMenu", "scriptFadeIn")
+
+        const files = findChild(header, "scriptFadeInDialog")
+        tryCompare(files, "visible", true)
+        compare(files.currentFile.toString(), "file:///work/Wartburg.fadein")
+        files.close()
+        tryCompare(files, "visible", false)
+        tc.Window.window.requestActivate()
+        tryCompare(tc.Window.window, "active", true)
+        compare(fake.calls, [])
+    }
+
+    function test_the_screenplay_fade_in_is_in_the_palette() {
+        const header = make()
+
+        const found = header.commands.find(c => c.id === "export.scriptfadein")
+        verify(found)
+        compare(found.text, "Drehbuch als Fade In …")
+        verify(found.enabled)
+    }
+
+    function test_the_screenplay_fade_in_is_english_too() {
+        const header = createTemporaryObject(headerComponent, tc, { texts: en })
+
+        compare(entry(header, "exportMenu", "scriptFadeIn").text, "Screenplay as Fade In …")
+    }
+
     // D-36: "Fountain-Quelltext" in the View menu and the palette, for the flowing text of the
     // screenplay only; the editor keeps the state.
     function test_the_view_menu_switches_to_the_source() {

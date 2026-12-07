@@ -33,7 +33,7 @@ fn same_key(a: &str, b: &str) -> bool {
     plain(a) == plain(b)
 }
 
-fn rank(key: &str) -> Option<usize> {
+pub(crate) fn rank(key: &str) -> Option<usize> {
     TITLE_KEYS.iter().position(|k| same_key(k, key))
 }
 

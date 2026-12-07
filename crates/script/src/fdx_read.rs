@@ -108,7 +108,10 @@ fn read_paragraph(par: &Node, dual: bool, out: &mut Out) {
         fdx::PARENTHETICAL => Element::Parenthetical(unwrap_parens(text)),
         fdx::DIALOGUE => Element::Dialogue(no_blank_lines(text)),
         fdx::TRANSITION => Element::Transition(text.to_owned()),
-        _ if par.attr(ALIGNMENT) == Some(CENTER) => Element::Centered(text.to_owned()),
+        _ if par.attr(ALIGNMENT) == Some(CENTER) => {
+            out.elements.extend(fdx::centered_lines(text));
+            return;
+        }
         _ => Element::Action(text.to_owned()),
     };
     out.elements.push(element);

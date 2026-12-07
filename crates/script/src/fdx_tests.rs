@@ -497,3 +497,20 @@ fn a_style_on_a_heading_or_a_name_is_counted() {
         assert_eq!(loss.styles, 1, "{kind}");
     }
 }
+
+#[test]
+fn a_centered_paragraph_of_two_lines_is_two_centered_lines() {
+    let xml = "<FinalDraft><Content><Paragraph Type=\"Action\" Alignment=\"Center\">\
+        <Text>ENDE\nTEIL EINS</Text></Paragraph></Content></FinalDraft>";
+
+    let script = read(xml).unwrap();
+
+    assert_eq!(
+        script.elements,
+        vec![
+            Element::Centered("ENDE".to_owned()),
+            Element::Centered("TEIL EINS".to_owned())
+        ]
+    );
+    assert_eq!(parse(&write(&script)).elements, script.elements);
+}

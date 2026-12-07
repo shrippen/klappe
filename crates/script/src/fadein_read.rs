@@ -9,7 +9,7 @@
 //!
 //! Written from the public description of the format and from own files.
 
-use crate::fdx::{Style, STYLE, TEXT};
+use crate::fdx::{centered_lines, Style, STYLE, TEXT};
 use crate::fdx_marks::{marked_text, Reading};
 use crate::flow::upper;
 use crate::xml::{parse_xml, FdxError, Node};
@@ -24,6 +24,7 @@ const RUN: &str = "text";
 
 const BASE_STYLE: &str = "basestyle";
 const SYNOPSIS: &str = "synopsis";
+const BOOKMARK: &str = "bookmark";
 const NUMBER: &str = "number";
 const ALIGN: &str = "align";
 const FONT: &str = "font";
@@ -51,6 +52,14 @@ const RIGHT: &str = "right";
 const CENTERED_KEYS: [&str; 4] = ["Title", "Credit", "Author", "Source"];
 const DRAFT_DATE: &str = "Draft date";
 const CONTACT: &str = "Contact";
+
+/// The bookmarks Fade In puts on the fields of its title page; the writer sets the same.
+pub(crate) const MARK_TITLE: &str = "Title";
+pub(crate) const MARK_SUBTITLE: &str = "Subtitle";
+pub(crate) const MARK_AUTHOR: &str = "Author";
+pub(crate) const MARK_COPYRIGHT: &str = "Copyright";
+pub(crate) const MARK_DRAFT: &str = "Draft";
+pub(crate) const MARK_CONTACT: &str = "Contact";
 /// Where lines go that no key can be told for.
 const NOTES: &str = "Notes";
 
@@ -76,6 +85,8 @@ pub struct FadeInLoss {
 enum Kind {
     Heading,
     Action,
+    /// An action with `align="center"`: the centered line of Fountain.
+    Centered,
     /// Next to another column of the dual dialogue (`- Left`, `- Right`).
     Side,
     Cue,
@@ -93,7 +104,7 @@ fn kind_of(base: &str) -> Kind {
         "Action - Left" | "Action - Right" => Kind::Side,
         "Character" | "Character - Right" => Kind::Cue,
         "Character - Left" => Kind::CueLeft,
-        "Parenthetical" => Kind::Parenthetical,
+        "Parenthetical" | "Parenthetical - Left" | "Parenthetical - Right" => Kind::Parenthetical,
         "Dialogue" | "Dialogue - Left" | "Dialogue - Right" => Kind::Dialogue,
         "Transition" => Kind::Transition,
         _ => Kind::Unknown,
@@ -161,6 +172,7 @@ fn read_para(par: &Node, out: &mut Out) {
         .map(|n| kind_of(n))
         .find(|k| *k != Kind::Unknown)
         .unwrap_or(Kind::Unknown);
+    let kind = centered(kind, style);
 
     let reading = match kind {
         Kind::Heading | Kind::Cue | Kind::CueLeft | Kind::Transition => Reading::Literal,
@@ -198,6 +210,7 @@ fn read_para(par: &Node, out: &mut Out) {
         Kind::Parenthetical => Element::Parenthetical(unwrap_parens(text)),
         Kind::Dialogue => Element::Dialogue(no_blank_lines(text)),
         Kind::Transition => Element::Transition(text.to_owned()),
+        Kind::Centered => Element::Centered(text.to_owned()),
         Kind::Action | Kind::Side | Kind::Unknown => Element::Action(text.to_owned()),
     };
 
@@ -209,9 +222,24 @@ fn read_para(par: &Node, out: &mut Out) {
         Kind::Parenthetical | Kind::Dialogue | Kind::Side => {}
         _ => out.left_open = false,
     }
-    place(out, element);
+    place_lines(out, element);
 
     add_synopsis(par, out);
+}
+
+/// `place` for an element; a centered one of several lines is one element per line.
+fn place_lines(out: &mut Out, element: Element) {
+    match element {
+        Element::Centered(text) => centered_lines(&text).for_each(|line| place(out, line)),
+        _ => place(out, element),
+    }
+}
+
+fn centered(kind: Kind, style: Option<&Node>) -> Kind {
+    match style.and_then(|s| s.attr(ALIGN)) {
+        Some(CENTER) if kind == Kind::Action => Kind::Centered,
+        _ => kind,
+    }
 }
 
 /// The paragraph's synopsis as an element behind it.
@@ -351,9 +379,9 @@ fn count_marks(par: &Node, style: Option<&Node>, kind: Kind, out: &mut Out) {
     out.loss.marks += PARA_MARKS.iter().filter(|a| par.attr(a).is_some()).count();
 
     let extra = style.is_some_and(|s| {
-        s.attrs
-            .iter()
-            .any(|(key, _)| key != BASE_STYLE && key != NUMBER)
+        s.attrs.iter().any(|(key, _)| {
+            key != BASE_STYLE && key != NUMBER && !(kind == Kind::Centered && key == ALIGN)
+        })
     });
     // `Side` lines are action with a column: the column is the layout.
     if extra || kind == Kind::Side {
@@ -420,32 +448,132 @@ fn unwrap_parens(text: &str) -> String {
     inner.strip_suffix(')').unwrap_or(inner).trim().to_owned()
 }
 
-/// The title page: with alignments, the centered lines are title, credit, author and source
-/// in order, a right-aligned one is the draft date and the rest the contact. Without any
-/// alignment no line can be told, so all stand as notes.
+/// A paragraph of the title page.
+struct TitleLine<'a> {
+    align: Option<&'a str>,
+    /// The `bookmark` Fade In sets on the paragraph that holds a field (`Title`, `Author` …).
+    mark: Option<&'a str>,
+    text: String,
+}
+
+/// The title page. Fade In marks the paragraph of a field with a `bookmark`; where there are
+/// marks they say the field (see `marked_title`), else the alignment does (`plain_title`).
 fn read_title(page: &Node, loss: &mut FadeInLoss) -> Vec<(String, String)> {
-    let lines: Vec<(Option<&str>, String)> = page
+    let lines: Vec<TitleLine> = page
         .nodes()
         .filter(|n| n.name == PARA)
         .map(|par| {
-            let align = par.child(STYLE_NODE).and_then(|s| s.attr(ALIGN));
             let text: String = par
                 .nodes()
                 .filter(|n| n.name == RUN)
                 .map(Node::text)
                 .collect();
 
-            (align, text.trim().to_owned())
+            TitleLine {
+                align: par.child(STYLE_NODE).and_then(|s| s.attr(ALIGN)),
+                mark: par.attr(BOOKMARK),
+                text: text.trim().to_owned(),
+            }
         })
-        .filter(|(_, text)| !text.is_empty())
         .collect();
-    let aligned = lines.iter().any(|(align, _)| align.is_some());
+
+    let marked = lines
+        .iter()
+        .any(|l| !l.text.is_empty() && l.mark.and_then(field_of).is_some());
+    match marked {
+        true => marked_title(&lines),
+        false => plain_title(&lines, loss),
+    }
+}
+
+/// The Fountain key of a bookmark; a subtitle is a line of the title.
+fn field_of(mark: &str) -> Option<&'static str> {
+    match mark {
+        MARK_TITLE | MARK_SUBTITLE => Some("Title"),
+        MARK_AUTHOR => Some("Author"),
+        MARK_COPYRIGHT => Some("Copyright"),
+        MARK_DRAFT => Some(DRAFT_DATE),
+        MARK_CONTACT => Some(CONTACT),
+        _ => None,
+    }
+}
+
+/// A title page with marks: a marked paragraph is its field, and the paragraphs that follow it
+/// directly (no empty one between) with the same alignment and no mark of their own are more
+/// lines of it. A centered paragraph without a mark that starts a field is the credit, after
+/// the author's the source.
+fn marked_title(lines: &[TitleLine]) -> Vec<(String, String)> {
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut open: Option<(&str, Option<&str>)> = None;
+
+    for line in lines {
+        if line.text.is_empty() {
+            open = None;
+            continue;
+        }
+
+        let key = match (line.mark.and_then(field_of), open) {
+            (Some(key), _) => key,
+            (None, Some((key, align))) if align == line.align => key,
+            (None, _) => unmarked_key(line.align, &pairs),
+        };
+        open = Some((key, line.align));
+        add_line(&mut pairs, key, &line.text);
+    }
+
+    pairs
+}
+
+/// The field a paragraph without a mark starts.
+fn unmarked_key(align: Option<&str>, pairs: &[(String, String)]) -> &'static str {
+    let has = |key: &str| pairs.iter().any(|(k, _)| k == key);
+
+    match align {
+        Some(CENTER) if has("Author") || has("Credit") => "Source",
+        Some(CENTER) => "Credit",
+        Some(RIGHT) => DRAFT_DATE,
+        _ => CONTACT,
+    }
+}
+
+/// Adds the line to the value of `key`, in a line of its own.
+fn add_line(pairs: &mut Vec<(String, String)>, key: &str, text: &str) {
+    match pairs.iter_mut().find(|(k, _)| k == key) {
+        Some((_, value)) => {
+            value.push('\n');
+            value.push_str(text);
+        }
+        None => pairs.push((key.to_owned(), text.to_owned())),
+    }
+}
+
+/// A title page without marks: with alignments, the centered fields are title, credit, author
+/// and source in order, a right-aligned one is the draft date and the rest the contact. Without
+/// any alignment no line can be told, so all stand as notes. Where an empty paragraph separates
+/// centered ones, the paragraphs up to the next empty one are one field (several lines); a page
+/// with none has a field to a line, as Fade In sets it up.
+fn plain_title(page: &[TitleLine], loss: &mut FadeInLoss) -> Vec<(String, String)> {
+    let lines: Vec<(Option<&str>, String)> =
+        page.iter().map(|l| (l.align, l.text.clone())).collect();
+    let aligned = lines
+        .iter()
+        .any(|(align, text)| align.is_some() && !text.is_empty());
+    let grouped = has_gap(&lines);
 
     let mut pairs: Vec<(String, String)> = Vec::new();
     let mut centered = 0;
+    // The key of the centered line before, while the next may still join it.
+    let mut open: Option<&str> = None;
     for (align, text) in lines {
+        if text.is_empty() {
+            open = None;
+            continue;
+        }
+
+        let joined = open.filter(|_| grouped && align == Some(CENTER));
         let key = match (aligned, align) {
             (false, _) => NOTES,
+            (true, Some(CENTER)) if joined.is_some() => joined.unwrap_or(NOTES),
             (true, Some(CENTER)) if centered < CENTERED_KEYS.len() => {
                 centered += 1;
                 CENTERED_KEYS[centered - 1]
@@ -454,18 +582,32 @@ fn read_title(page: &Node, loss: &mut FadeInLoss) -> Vec<(String, String)> {
             (true, Some(RIGHT)) => DRAFT_DATE,
             (true, _) => CONTACT,
         };
+        open = (aligned && align == Some(CENTER)).then_some(key);
         if key == NOTES {
             loss.title_lines += 1;
         }
 
-        match pairs.iter_mut().find(|(k, _)| k == key) {
-            Some((_, value)) => {
-                value.push('\n');
-                value.push_str(&text);
-            }
-            None => pairs.push((key.to_owned(), text)),
-        }
+        add_line(&mut pairs, key, &text);
     }
 
     pairs
+}
+
+/// Whether an empty paragraph stands between two centered ones.
+fn has_gap(lines: &[(Option<&str>, String)]) -> bool {
+    let mut seen = false;
+    let mut gap = false;
+
+    for (align, text) in lines {
+        let centered = align == &Some(CENTER);
+        if text.is_empty() && seen {
+            gap = true;
+        }
+        if !text.is_empty() && centered && gap {
+            return true;
+        }
+        seen |= !text.is_empty() && centered;
+    }
+
+    false
 }

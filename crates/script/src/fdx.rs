@@ -4,6 +4,7 @@
 //! style, `DualDialogue`, `TitlePage`, the scene number as attribute) and from own files.
 
 use crate::xml::Node;
+use crate::Element;
 
 pub(crate) const ROOT: &str = "FinalDraft";
 pub(crate) const CONTENT: &str = "Content";
@@ -106,4 +107,13 @@ impl Style {
 /// The paragraphs below a `Content` element.
 pub(crate) fn paragraphs(content: &Node) -> impl Iterator<Item = &Node> {
     content.nodes().filter(|n| n.name == PARAGRAPH)
+}
+
+/// A centered paragraph as Fountain says it: `> text <` holds one line, so each line of the
+/// paragraph is one element.
+pub(crate) fn centered_lines(text: &str) -> impl Iterator<Item = Element> + '_ {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| Element::Centered(line.to_owned()))
 }

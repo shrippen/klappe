@@ -1474,7 +1474,7 @@ pub mod qobject {
             path: &QString,
         ) -> bool;
 
-        /// The file URL the screenplay is offered under as `extension` says (`pdf`, `fdx`):
+        /// The file URL the screenplay is offered under as `extension` says (`pdf`, `fdx`, `fadein`):
         /// next to the project folder, named by the project's title; empty without a project.
         #[qinvokable]
         #[cxx_name = "scriptFile"]
@@ -1486,6 +1486,13 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "exportScriptFdx"]
         fn export_script_fdx(self: Pin<&mut Self>, path: &QString) -> bool;
+
+        /// Writes the screenplay as a Fade In file to `path` (K-07); the status says where it
+        /// went and what Fade In has no place for. A name typed without `.fadein` gets it and
+        /// never replaces a file.
+        #[qinvokable]
+        #[cxx_name = "exportScriptFadein"]
+        fn export_script_fadein(self: Pin<&mut Self>, path: &QString) -> bool;
 
         /// Sets how the screenplay is paged and numbered (`[script]` of the project; `Overview.script`
         /// shows it): `language` (`de`, `en`, empty for not chosen), `words` (`local`,

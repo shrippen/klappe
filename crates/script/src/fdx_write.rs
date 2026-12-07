@@ -205,26 +205,30 @@ impl Writer {
         par
     }
 
-    /// The text as runs of one style each: the marks of Fountain's emphasis become the style,
-    /// notes inside the text are left out and counted.
     fn runs(&mut self, text: &str) -> Vec<(Style, String)> {
-        let mut pieces: Vec<(Style, String)> = Vec::new();
-
-        for (n, line) in text.split('\n').enumerate() {
-            if n > 0 {
-                push_piece(&mut pieces, Style::default(), "\n");
-            }
-            for (marks, part) in visible_runs(line) {
-                if marks.note {
-                    self.loss.notes += 1;
-                    continue;
-                }
-                push_piece(&mut pieces, style_of(marks), &part);
-            }
-        }
-
-        pieces
+        style_runs(text, &mut self.loss.notes)
     }
+}
+
+/// The text as runs of one style each: the marks of Fountain's emphasis become the style,
+/// notes inside the text are left out and counted in `notes`.
+pub(crate) fn style_runs(text: &str, notes: &mut usize) -> Vec<(Style, String)> {
+    let mut pieces: Vec<(Style, String)> = Vec::new();
+
+    for (n, line) in text.split('\n').enumerate() {
+        if n > 0 {
+            push_piece(&mut pieces, Style::default(), "\n");
+        }
+        for (marks, part) in visible_runs(line) {
+            if marks.note {
+                *notes += 1;
+                continue;
+            }
+            push_piece(&mut pieces, style_of(marks), &part);
+        }
+    }
+
+    pieces
 }
 
 fn first_node(kid: &mut Kid) -> Option<&mut Node> {
