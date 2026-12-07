@@ -28,6 +28,14 @@ pub enum SyncProblem {
     Konto(String),
 }
 
+impl ServiceError {
+    /// Whether this is a sync that could not reach its server (no network, timed out): the
+    /// window shows "offline" and tries again later instead of reporting an error.
+    pub fn is_offline(&self) -> bool {
+        matches!(self, ServiceError::Sync(SyncProblem::Server(e)) if e.is_offline())
+    }
+}
+
 impl From<RemoteError> for ServiceError {
     fn from(error: RemoteError) -> Self {
         ServiceError::Sync(SyncProblem::Server(error))

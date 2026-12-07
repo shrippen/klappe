@@ -22,6 +22,7 @@ serde_norway.workspace = true
 jiff = { workspace = true, features = ["tz-system"] }
 serde_json.workspace = true
 thiserror.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 # The sync tests run against a WebDAV server of their own with a test CA (as in klappe-remote).
