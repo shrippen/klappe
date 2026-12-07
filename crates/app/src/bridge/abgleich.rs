@@ -414,7 +414,10 @@ impl qobject::Controller {
         let path = path.to_string();
         let epoch = ctx.epoch;
         let language = ctx.language;
+        // Busy while linking: the window greys out what must wait (logout, a run).
+        let before = self.sync_state().clone();
         self.as_mut().set_sync_message(q(""));
+        self.as_mut().set_sync_state(q(STATE_BUSY));
         self.sync_spawn(
             move || {
                 let linked = connect(&ctx).and_then(|a| {
@@ -433,6 +436,7 @@ impl qobject::Controller {
                     }
                     return;
                 }
+                this.as_mut().set_sync_state(before);
                 match linked {
                     Ok(folder) => {
                         this.as_mut()

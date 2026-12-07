@@ -31,7 +31,7 @@ pub fn forget(key: &str) -> Result<(), keyring::Error> {
 
 /// Makes every entry of this process a store in memory: tests never touch the real one.
 #[cfg(test)]
-fn use_mock() {
+pub(crate) fn use_mock() {
     mock::install();
 }
 
