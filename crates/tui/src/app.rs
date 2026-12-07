@@ -37,7 +37,8 @@ pub(crate) use outline::{list_top, INDENT};
 pub(crate) use pdf::{PdfForm, PdfRow, PDF_ROWS};
 pub(crate) use title::TitleForm;
 
-/// Closes a parenthetical.
+/// Open and close a parenthetical.
+const PAREN_OPEN: char = '(';
 const PAREN_CLOSE: char = ')';
 /// `Alt+` key: the cursor line becomes a scene heading / a transition. Alt letters reach every
 /// terminal as Esc + letter, which `Ctrl+digit` does not, and no other editor key uses them.

@@ -114,6 +114,13 @@ QtObject {
         setPending(line + breaks.length, step.kind)
     }
 
+    /// What Tab makes of the cursor line (`tabStep`: `{ kind, text, col }`); null for nothing.
+    function tabFound(line, text) {
+        const kind = line === pendingLine ? pendingKind : (shown[line] || letters.action)
+        const found = controller.tabStep(text, kind)
+        return found === "" ? null : JSON.parse(found)
+    }
+
     /// Tab on an empty line changes its element; the line takes the text Tab gives it (`()`).
     function tab() {
         if (suggestions) {
@@ -122,17 +129,36 @@ QtObject {
         }
         const line = cursorLine()
         const text = rows()[line]
-        const kind = line === pendingLine ? pendingKind : (shown[line] || letters.action)
-        const found = controller.tabStep(text, kind)
-        if (found === "") {
+        const step = tabFound(line, text)
+        if (!step) {
             return
         }
 
-        const step = JSON.parse(found)
+        applyTab(line, text, step)
+    }
+
+    function applyTab(line, text, step) {
         const start = doc.lineStart(line)
         doc.replace(start, start + text.length, step.text)
         doc.setCursor(start + step.col)
         setPending(line, step.kind)
+    }
+
+    /// `(` at the start of a speech (an empty dialogue line) is Tab's way to the parenthetical;
+    /// false leaves the character to the text area, also over a selection, which it replaces.
+    function openParen() {
+        if (suggestions || doc.selectedText !== "") {
+            return false
+        }
+        const line = cursorLine()
+        const text = rows()[line]
+        const step = tabFound(line, text)
+        if (!step || step.kind !== letters.parenthetical) {
+            return false
+        }
+
+        applyTab(line, text, step)
+        return true
     }
 
     /// The choices for the end of the cursor line; null while the cursor is elsewhere, a selection
