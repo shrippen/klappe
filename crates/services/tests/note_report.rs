@@ -162,3 +162,19 @@ fn a_note_in_a_synopsis_is_a_row_after_it() {
         ]
     );
 }
+
+#[test]
+fn a_synopsis_of_a_note_only_has_no_empty_row() {
+    let mut s = open(
+        "notes-syn-only",
+        "INT. SAAL – TAG #1#\n\n= [[nur Notiz]]\n\nHallo.\n",
+    );
+
+    let rows = rows(&mut s, "notes-syn-only-file");
+
+    let page = s.script_pages().unwrap().scenes[0].page.to_string();
+    assert_eq!(
+        rows[1..],
+        [row(["1", "INT. SAAL – TAG", &page, "Notiz", "nur Notiz"])]
+    );
+}

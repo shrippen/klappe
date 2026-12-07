@@ -368,3 +368,39 @@ fn a_book_without_scenes_has_no_report() {
         );
     }
 }
+
+/// Scene 1's heading holds a note and an emphasis mark; ANNA speaks in it.
+fn open_marked(name: &str) -> Session {
+    let dir = dir_of(name);
+    let heading = "INT. SAAL - TAG [[Kopfnotiz]] *HELL*";
+    let mut project = Project::new("Test");
+    project.characters = vec![character("anna")];
+    project.scenes = vec![scene("aaaa", "1", heading)];
+    let book = format!("{heading} #1#\n\nANNA\nHallo.\n");
+    klappe_store::save(&dir, &project, Some(&book)).unwrap();
+
+    Session::open(&dir).unwrap()
+}
+
+#[test]
+fn reports_show_a_heading_as_printed() {
+    let mut s = open_marked("report-plain");
+    let printed = "INT. SAAL - TAG HELL";
+
+    let scenes = rows(&mut s, Report::Scenes, "report-plain-scenes");
+    let path = dir_of("report-plain-dialog").with_extension("csv");
+    s.export_dialogue("anna", ReportFormat::Csv, &path, Language::German)
+        .unwrap();
+    let dialogue = std::fs::read_to_string(&path).unwrap();
+    let extract = write(
+        &mut s,
+        Report::Extract,
+        ReportFormat::Pdf,
+        "report-plain-extract",
+    );
+    let extract = String::from_utf8_lossy(&extract);
+
+    assert_eq!(scenes[1][1], printed);
+    assert!(dialogue.contains(&format!("1  {printed}")), "{dialogue}");
+    assert!(extract.contains(printed) && !extract.contains("Kopfnotiz"));
+}
