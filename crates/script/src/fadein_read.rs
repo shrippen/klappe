@@ -213,12 +213,17 @@ fn read_para(par: &Node, out: &mut Out) {
         Kind::Parenthetical | Kind::Dialogue | Kind::Side => {}
         _ => out.left_open = false,
     }
+    place_lines(out, element);
+
+    add_synopsis(par, out);
+}
+
+/// `place` for an element; a centered one of several lines is one element per line.
+fn place_lines(out: &mut Out, element: Element) {
     match element {
         Element::Centered(text) => centered_lines(&text).for_each(|line| place(out, line)),
         _ => place(out, element),
     }
-
-    add_synopsis(par, out);
 }
 
 fn centered(kind: Kind, style: Option<&Node>) -> Kind {

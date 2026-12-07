@@ -128,7 +128,7 @@ fn the_paper_of_the_project_is_the_paper_of_the_file() {
     let mut s = session("fadeout-paper", BOOK);
     let setup = klappe_services::ScriptSetup {
         paper: klappe_services::ScriptPaper::Letter,
-        ..s.project().script.clone()
+        ..s.project().script
     };
     s.set_script_setup(setup);
     let path = out("fadeout-paper.fadein");
