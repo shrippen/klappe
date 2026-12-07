@@ -17,6 +17,13 @@ use crate::shot_edit;
 const FDX_EXTENSION: &str = "fdx";
 /// The extension of a Fade In file, whatever its case.
 const FADEIN_EXTENSION: &str = "fadein";
+/// The extensions of the unpacked Open Screenplay XML (K-09).
+const OSF_EXTENSION: &str = "osf";
+const XML_EXTENSION: &str = "xml";
+/// Why an `.xml` file is refused.
+const NOT_OSF: &str = "the root element is no Open Screenplay Format document";
+/// What the root element of an Open Screenplay file says it is.
+const OSF_TYPE: &str = "type=\"Open Screenplay Format document\"";
 
 impl Session {
     /// Opens a project folder; the first scene with a plan is current.
@@ -282,15 +289,23 @@ impl Session {
     }
 
     /// Replaces the screenplay with the Fountain, FDX (`.fdx`, DB-72) or Fade In (`.fadein`,
-    /// K-02) file `path` (UTF-8) and aligns the register with it at once (D-16); unsaved until
+    /// K-02) file, or the unpacked Open Screenplay XML (`.osf`, `.xml` with that root, K-09) `path` (UTF-8) and aligns the register with it at once (D-16); unsaved until
     /// `save`, one undo step. A file that cannot be read changes nothing.
     pub fn import_script(&mut self, path: &Path) -> Result<ImportReport, ServiceError> {
         let extension = path.extension();
         let is = |wanted: &str| extension.is_some_and(|e| e.eq_ignore_ascii_case(wanted));
 
         // The book is kept as Fountain, whatever it was read from.
-        if is(FADEIN_EXTENSION) {
-            let xml = klappe_store::load_fadein_file(path)?;
+        let osf = is(OSF_EXTENSION) || is(XML_EXTENSION);
+        if is(FADEIN_EXTENSION) || osf {
+            let xml = if osf {
+                klappe_store::load_script_file(path)?
+            } else {
+                klappe_store::load_fadein_file(path)?
+            };
+            if is(XML_EXTENSION) && !is_osf_root(&xml) {
+                return Err(ServiceError::BadFadeIn(NOT_OSF.to_owned()));
+            }
             let (script, loss) = klappe_script::read_fadein(&xml)
                 .map_err(|e| ServiceError::BadFadeIn(e.to_string()))?;
             let mut report = self.import_book(&klappe_script::write(&script))?;
@@ -315,6 +330,16 @@ impl Session {
 
         Ok(report)
     }
+}
+
+/// Whether the first `<document …>` tag of `xml` names the Open Screenplay Format.
+fn is_osf_root(xml: &str) -> bool {
+    let Some(start) = xml.find("<document") else {
+        return false;
+    };
+    let tag = xml[start..].split('>').next().unwrap_or_default();
+
+    tag.contains(OSF_TYPE)
 }
 
 /// Looks at the backup next to the project. One equal to the project is removed (nothing

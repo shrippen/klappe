@@ -15,6 +15,7 @@
 //! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
 //! klappe-cli script-fadein --project <folder> --out <file> [--language de|en]
+//! klappe-cli script-osf --project <folder> --out <file> [--language de|en]
 //! klappe-cli sides --project <folder> --figure <name> --out <file> [--language de|en]
 //! klappe-cli rename-figure --project <folder> --from <name> --to <name> [--language de|en]
 //! klappe-cli lock-version --project <folder> --name <name> [--language de|en]
@@ -43,7 +44,8 @@ use klappe_services::{
 };
 use open::open_project;
 use script::{
-    print_of, script_check, script_fadein, script_fdx, script_pdf, sides_pdf, PrintFlags,
+    print_of, script_check, script_fadein, script_fdx, script_osf, script_pdf, sides_pdf,
+    PrintFlags,
 };
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -215,6 +217,19 @@ enum Command {
         #[arg(long, value_enum)]
         language: Option<LanguageArg>,
     },
+    /// The screenplay as an Open Screenplay file, the Fade In XML unpacked (K-09); says on
+    /// stderr what the format has no place for.
+    ScriptOsf {
+        /// The project folder.
+        #[arg(long)]
+        project: PathBuf,
+        /// The Open Screenplay file to write.
+        #[arg(long)]
+        out: PathBuf,
+        /// Language of the note on what was left out; the system's if left out.
+        #[arg(long, value_enum)]
+        language: Option<LanguageArg>,
+    },
     /// The screenplay as a Final Draft file (DB-72); says on stderr what FDX has no place for.
     ScriptFdx {
         /// The project folder.
@@ -307,6 +322,11 @@ fn main() -> ExitCode {
             out,
             language,
         } => script_fadein(&project, &out, language_of(language)),
+        Command::ScriptOsf {
+            project,
+            out,
+            language,
+        } => script_osf(&project, &out, language_of(language)),
         Command::RenameFigure {
             project,
             from,

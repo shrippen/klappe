@@ -213,6 +213,7 @@ RowLayout {
         KanteMenuItem { objectName: "scriptPdf"; action: cmds.actScriptPdf; iconRoom: true }
         KanteMenuItem { objectName: "scriptFdx"; action: cmds.actScriptFdx; iconRoom: true }
         KanteMenuItem { objectName: "scriptFadeIn"; action: cmds.actScriptFadeIn; iconRoom: true }
+        KanteMenuItem { objectName: "scriptOsf"; action: cmds.actScriptOsf; iconRoom: true }
     }
     HeaderMenu {
         id: viewMenu

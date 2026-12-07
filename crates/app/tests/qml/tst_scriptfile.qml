@@ -21,6 +21,10 @@ TestCase {
             calls.push(["exportScriptFdx", path])
             return true
         }
+        function exportScriptOsf(path) {
+            calls.push(["exportScriptOsf", path])
+            return true
+        }
         function exportScriptFadein(path) {
             calls.push(["exportScriptFadein", path])
             return true
@@ -41,7 +45,9 @@ TestCase {
         { suffix: "fdx", pick: "script.fdxPick", filter: "script.fdxFilter", call: "exportScriptFdx",
           title: "Drehbuch als Final Draft speichern", name: "Final Draft (*.fdx)" },
         { suffix: "fadein", pick: "script.fadeInPick", filter: "script.fadeInFilter", call: "exportScriptFadein",
-          title: "Drehbuch als Fade In speichern", name: "Fade In (*.fadein)" }
+          title: "Drehbuch als Fade In speichern", name: "Fade In (*.fadein)" },
+        { suffix: "osf", pick: "script.osfPick", filter: "script.osfFilter", call: "exportScriptOsf",
+          title: "Drehbuch als Open Screenplay speichern", name: "Open Screenplay (*.osf)" }
     ]
 
     function init() {

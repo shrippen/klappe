@@ -59,7 +59,7 @@ Item {
     signal paletteRequested()
 
     /// The actions of the menus and buttons, in the order of the palette.
-    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actScriptFdx, actScriptFadeIn].concat(freeCommands.actions,
+    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actScriptFdx, actScriptFadeIn, actScriptOsf].concat(freeCommands.actions,
                                     [actHeights, actScript, actShot, actTimeline, actFocus, actUndo, actRedo],
                                     moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
@@ -78,6 +78,7 @@ Item {
     property alias actScriptPdf: actScriptPdf
     property alias actScriptFdx: actScriptFdx
     property alias actScriptFadeIn: actScriptFadeIn
+    property alias actScriptOsf: actScriptOsf
     property alias actHeights: actHeights
     property alias actScript: actScript
     property alias actShot: actShot
@@ -250,6 +251,27 @@ Item {
         pickKey: "script.fadeInPick"
         filterKey: "script.fadeInFilter"
         exportCall: "exportScriptFadein"
+        parentWindow: root.Window.window
+    }
+
+    // K-09: the screenplay as an Open Screenplay file (the Fade In XML unpacked).
+    CommandAction {
+        id: actScriptOsf
+        cmd: "export.scriptosf"
+        group: "export"
+        text: root.texts.t("script.osf")
+        enabled: root.controller.loaded
+        onTriggered: scriptOsfDialog.request()
+    }
+    ScriptFileDialog {
+        id: scriptOsfDialog
+        objectName: "scriptOsfDialog"
+        texts: root.texts
+        controller: root.controller
+        suffix: "osf"
+        pickKey: "script.osfPick"
+        filterKey: "script.osfFilter"
+        exportCall: "exportScriptOsf"
         parentWindow: root.Window.window
     }
 

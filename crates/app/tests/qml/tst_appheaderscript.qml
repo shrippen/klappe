@@ -205,6 +205,32 @@ TestCase {
         compare(entry(header, "exportMenu", "scriptFadeIn").text, "Screenplay as Fade In …")
     }
 
+    // K-09: under the Fade In file, the unpacked Open Screenplay file.
+    function test_the_export_menu_outputs_the_screenplay_as_osf() {
+        const header = make()
+
+        compare(entry(header, "exportMenu", "scriptOsf").text, "Drehbuch als Open Screenplay …")
+        pick(header, "exportMenu", "scriptOsf")
+
+        const files = findChild(header, "scriptOsfDialog")
+        tryCompare(files, "visible", true)
+        compare(files.currentFile.toString(), "file:///work/Wartburg.osf")
+        files.close()
+        tryCompare(files, "visible", false)
+        tc.Window.window.requestActivate()
+        tryCompare(tc.Window.window, "active", true)
+        compare(fake.calls, [])
+    }
+
+    function test_the_screenplay_osf_is_in_the_palette_and_english_too() {
+        const header = createTemporaryObject(headerComponent, tc, { texts: en })
+
+        const found = header.commands.find(c => c.id === "export.scriptosf")
+        verify(found)
+        compare(found.text, "Screenplay as Open Screenplay …")
+        compare(entry(header, "exportMenu", "scriptOsf").text, "Screenplay as Open Screenplay …")
+    }
+
     // D-36: "Fountain-Quelltext" in the View menu and the palette, for the flowing text of the
     // screenplay only; the editor keeps the state.
     function test_the_view_menu_switches_to_the_source() {

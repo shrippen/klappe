@@ -1494,6 +1494,13 @@ pub mod qobject {
         #[cxx_name = "exportScriptFadein"]
         fn export_script_fadein(self: Pin<&mut Self>, path: &QString) -> bool;
 
+        /// Writes the screenplay as an Open Screenplay file (`.osf`, the Fade In XML unpacked) to
+        /// `path` (K-09); the status says where it went and what the format has no place for. A
+        /// name typed without `.osf` gets it and never replaces a file.
+        #[qinvokable]
+        #[cxx_name = "exportScriptOsf"]
+        fn export_script_osf(self: Pin<&mut Self>, path: &QString) -> bool;
+
         /// Sets how the screenplay is paged and numbered (`[script]` of the project; `Overview.script`
         /// shows it): `language` (`de`, `en`, empty for not chosen), `words` (`local`,
         /// `international`), `paper`, `contd` ("(CONT'D) after action"; `on`, `off`), `numbering` (`automatic`,

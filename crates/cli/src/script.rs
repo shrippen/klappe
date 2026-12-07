@@ -4,8 +4,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use klappe_services::{
-    error_text, fadein_loss_text, fdx_loss_text, lint_lines, HeaderLine, Language, Revisions,
-    SceneNumbers, ScriptPaper, ScriptPrint,
+    error_text, fadein_loss_text, fdx_loss_text, lint_lines, osf_loss_text, HeaderLine, Language,
+    Revisions, SceneNumbers, ScriptPaper, ScriptPrint,
 };
 
 use crate::open::open_project;
@@ -140,6 +140,28 @@ fn write_script_fadein(project: &Path, out: &Path, language: Language) -> Result
     Ok(())
 }
 
+pub(crate) fn script_osf(project: &Path, out: &Path, language: Language) -> ExitCode {
+    match write_script_osf(project, out, language) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => refuse(message),
+    }
+}
+
+/// Writes the screenplay as an Open Screenplay file and notes on stderr what it lacks.
+fn write_script_osf(project: &Path, out: &Path, language: Language) -> Result<(), String> {
+    let session = open_project(project, language)?;
+
+    let loss = session
+        .export_script_osf(out)
+        .map_err(|e| error_text(language, &e))?;
+    let note = osf_loss_text(language, &loss);
+    if !note.is_empty() {
+        eprintln!("{note}");
+    }
+
+    Ok(())
+}
+
 /// Exit code of `script-check` when it found problems; 1 stays for errors.
 const FOUND: u8 = 2;
 
@@ -218,6 +240,23 @@ mod tests {
         let text = String::from_utf8_lossy(&bytes);
         assert!(bytes.starts_with(b"PK"));
         assert!(text.contains("document.xml"));
+        assert!(text.contains("<document type=\"Open Screenplay Format document\""));
+        assert!(text.contains("<style basestyle=\"Scene Heading\"/>"));
+    }
+
+    #[test]
+    fn the_screenplay_goes_to_an_open_screenplay_file() {
+        let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe");
+        let out =
+            std::env::temp_dir().join(format!("klappe-cli-script-{}.osf", std::process::id()));
+
+        let written = write_script_osf(&project, &out, Language::English);
+
+        assert_eq!(written, Ok(()));
+        let text = std::fs::read_to_string(&out).unwrap_or_default();
+        let _ = std::fs::remove_file(&out);
+        // No archive: the file is the XML itself.
+        assert!(text.starts_with("<?xml"));
         assert!(text.contains("<document type=\"Open Screenplay Format document\""));
         assert!(text.contains("<style basestyle=\"Scene Heading\"/>"));
     }
