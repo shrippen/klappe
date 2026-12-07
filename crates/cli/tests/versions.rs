@@ -204,3 +204,40 @@ fn changed_pages_need_a_version_and_a_change() {
         "{pdf}"
     );
 }
+
+#[test]
+fn the_revisions_report_needs_a_locked_version() {
+    let dir = project("cli-revision-report");
+    let out = dir.join("revisionen.csv");
+    let report = |kind: &str| {
+        cli(
+            &["report", "--report", kind, "--out", out.to_str().unwrap()],
+            &dir,
+        )
+    };
+
+    let early = report("revisionen");
+    assert!(!early.status.success());
+    assert!(String::from_utf8_lossy(&early.stderr).contains("No version locked yet."));
+    assert!(!out.exists());
+
+    stdout(&cli(&["lock-version", "--name", "Drehfassung"], &dir));
+    stdout(&report("revisionen"));
+    assert_eq!(
+        std::fs::read_to_string(&out).unwrap(),
+        "Scene,Heading,Change,Pages,Colour\r\n"
+    );
+
+    let pdf = dir.join("revisionen.pdf");
+    stdout(&cli(
+        &[
+            "report",
+            "--report",
+            "revisionen",
+            "--out",
+            pdf.to_str().unwrap(),
+        ],
+        &dir,
+    ));
+    assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+}

@@ -8,6 +8,8 @@ Item {
     required property var texts
     required property var controller
     required property var dialog
+    /// How many versions are locked; the revisions report needs one.
+    property int versions: 0
 
     readonly property alias scenes: actScenes
     readonly property alias places: actPlaces
@@ -17,8 +19,9 @@ Item {
     readonly property alias statistics: actStatistics
     readonly property alias dialogue: actDialogue
     readonly property alias notes: actNotes
+    readonly property alias revisions: actRevisions
     /// In the order of the palette.
-    readonly property var actions: [actScenes, actPlaces, actCast, actExtract, actContacts, actStatistics, actDialogue, actNotes]
+    readonly property var actions: [actScenes, actPlaces, actCast, actExtract, actContacts, actStatistics, actDialogue, actNotes, actRevisions]
 
     visible: false
     width: 0
@@ -89,5 +92,14 @@ Item {
         text: reports.texts.t("report.notizen")
         enabled: reports.controller.loaded
         onTriggered: reports.dialog.requestReport("notizen")
+    }
+    // K-53: the scenes changed since the last locked version; none without one.
+    CommandAction {
+        id: actRevisions
+        cmd: "report.revisionen"
+        group: "export"
+        text: reports.texts.t("report.revisionen")
+        enabled: reports.controller.loaded && reports.versions > 0
+        onTriggered: reports.dialog.requestReport("revisionen")
     }
 }

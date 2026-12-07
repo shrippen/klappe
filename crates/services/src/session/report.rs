@@ -81,12 +81,7 @@ impl Session {
             return Ok(klappe_export::extract_pdf(&pages, Theme::Light)?);
         }
 
-        let tables = match report {
-            Report::Statistics => self.statistic_tables(language),
-            Report::Dialogue => vec![self.dialogue_table(figure, language)?],
-            Report::Notes => vec![self.note_table(language)],
-            _ => vec![self.report_table(report, language)],
-        };
+        let tables = self.tables_of(report, figure, language)?;
         let bytes = match (format, tables.as_slice()) {
             (ReportFormat::Pdf, _) => klappe_export::tables_pdf(&tables, Theme::Light)?,
             (ReportFormat::Csv, [one]) => klappe_export::report_csv(one).into_bytes(),
@@ -96,6 +91,24 @@ impl Session {
         };
 
         Ok(bytes)
+    }
+
+    /// The tables a report is made of; most are one, the statistics several.
+    fn tables_of(
+        &self,
+        report: Report,
+        figure: &str,
+        language: Language,
+    ) -> Result<Vec<ReportTable>, ServiceError> {
+        let tables = match report {
+            Report::Statistics => self.statistic_tables(language),
+            Report::Dialogue => vec![self.dialogue_table(figure, language)?],
+            Report::Notes => vec![self.note_table(language)],
+            Report::Revisions => vec![self.revision_table(language)?],
+            _ => vec![self.report_table(report, language)],
+        };
+
+        Ok(tables)
     }
 
     fn report_table(&self, report: Report, language: Language) -> ReportTable {
@@ -136,8 +149,10 @@ impl Session {
                 ],
                 self.element_rows_of_scenes(language),
             ),
-            // These have tables of their own (`statistics.rs`, `notes.rs`).
-            Report::Statistics | Report::Dialogue | Report::Notes => (Vec::new(), Vec::new()),
+            // These have tables of their own (`statistics.rs`, `notes.rs`, `revision_report.rs`).
+            Report::Statistics | Report::Dialogue | Report::Notes | Report::Revisions => {
+                (Vec::new(), Vec::new())
+            }
         };
 
         ReportTable { title, head, rows }

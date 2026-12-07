@@ -37,6 +37,7 @@ mod playback;
 mod questions;
 mod report;
 mod retime;
+mod revision_report;
 mod saved;
 mod scene;
 mod scene_book;
