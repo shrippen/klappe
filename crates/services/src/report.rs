@@ -18,11 +18,13 @@ pub enum Report {
     Statistics,
     /// The replies of one character in book order (DB-52); the character is chosen first.
     Dialogue,
+    /// Every note and synopsis of the book with scene and page (K-80).
+    Notes,
 }
 
 impl Report {
     /// Every report, in the order the menu offers them.
-    pub const ALL: [Report; 7] = [
+    pub const ALL: [Report; 8] = [
         Report::Scenes,
         Report::Places,
         Report::Cast,
@@ -30,6 +32,7 @@ impl Report {
         Report::Contacts,
         Report::Statistics,
         Report::Dialogue,
+        Report::Notes,
     ];
 
     /// How surfaces, the command line and the catalogue (`report.<name>`) call the report.
@@ -42,6 +45,7 @@ impl Report {
             Report::Contacts => "kontakte",
             Report::Statistics => "statistik",
             Report::Dialogue => "dialog",
+            Report::Notes => "notizen",
         }
     }
 

@@ -249,6 +249,7 @@ fn every_table_is_a_pdf_on_landscape_sheets() {
         Report::Places,
         Report::Cast,
         Report::Extract,
+        Report::Notes,
     ] {
         let pdf = write(&mut s, report, ReportFormat::Pdf, "report-pdf-file");
 
@@ -288,6 +289,9 @@ fn ods_and_xlsx_hold_the_cells() {
 
     for format in [ReportFormat::Ods, ReportFormat::Xlsx] {
         let bytes = write(&mut s, Report::Cast, format, "report-sheets-file");
+        let notes = write(&mut s, Report::Notes, format, "report-sheets-notes");
+        assert!(notes.starts_with(b"PK\x03\x04"), "{}", format.name());
+        assert!(String::from_utf8_lossy(&notes).contains("Notizen und Synopsen"));
 
         // A zip, its entries stored: the cells are in the bytes.
         assert!(bytes.starts_with(b"PK\x03\x04"));
@@ -312,7 +316,8 @@ fn the_overview_offers_the_reports() {
             "auszug",
             "kontakte",
             "statistik",
-            "dialog"
+            "dialog",
+            "notizen"
         ]
     );
     assert_eq!(overview.report_formats, ["pdf", "csv", "ods", "xlsx"]);

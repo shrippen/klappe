@@ -62,6 +62,7 @@ fn every_report_is_a_pdf() {
         "auszug",
         "kontakte",
         "statistik",
+        "notizen",
     ] {
         let out = out_file(&format!("cli-report-{kind}.pdf"));
 
