@@ -165,16 +165,31 @@ TestCase {
         const form = make()
         const opened = []
         form.openUrl = url => opened.push(url)
+        fake.syncLogin = "nextcloud"
 
         fake.syncBrowserUrl("https://cloud.example/login/v2/flow/abc")
 
         compare(opened, ["https://cloud.example/login/v2/flow/abc"])
+        fake.syncLogin = ""
+    }
+
+    function test_a_page_after_a_cancel_stays_closed() {
+        const form = make()
+        const opened = []
+        form.openUrl = url => opened.push(url)
+        fake.syncLogin = ""
+
+        fake.syncBrowserUrl("https://cloud.example/login/v2/flow/abc")
+
+        compare(opened, [])
+        compare(form.loginUrl, "")
     }
 
     function test_only_https_pages_open() {
         const form = make()
         const opened = []
         form.openUrl = url => opened.push(url)
+        fake.syncLogin = "nextcloud"
 
         fake.syncBrowserUrl("http://cloud.example/login")
         fake.syncBrowserUrl("file:///etc/passwd")
@@ -182,14 +197,15 @@ TestCase {
 
         compare(opened, [])
         compare(form.loginUrl, "")
+        fake.syncLogin = ""
     }
 
     function test_while_waiting_the_link_can_be_copied() {
         const form = make()
         form.openUrl = url => {}
         findChild(form, "syncAddress").text = "cloud.example"
-        fake.syncBrowserUrl("https://cloud.example/login/v2/flow/abc")
         fake.syncLogin = "nextcloud"
+        fake.syncBrowserUrl("https://cloud.example/login/v2/flow/abc")
 
         const link = findChild(form, "syncLink")
         verify(link.visible)

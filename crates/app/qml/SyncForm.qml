@@ -42,9 +42,10 @@ ColumnLayout {
     /// Nextcloud's login page while the form waits, for the person to copy if no browser opens.
     property string loginUrl: ""
 
-    // Only a page over https is opened: the address came from a server.
+    // Only a page over https is opened, the address came from a server; and only while the
+    // login waits: one cancelled meanwhile opens nothing.
     function openLogin(url) {
-        if (!/^https:\/\//.test(url)) {
+        if (!waiting || !/^https:\/\//.test(url)) {
             return
         }
         loginUrl = url

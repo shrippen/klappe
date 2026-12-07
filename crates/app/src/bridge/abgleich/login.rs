@@ -79,7 +79,9 @@ impl qobject::Controller {
                     NextcloudLogin::start(address.trim()).map_err(|e| error_text(language, &e))?;
 
                 let url = login.browser_url().to_string();
-                let _ = qt.queue(move |this| this.sync_browser_url(&q(&url)));
+                if !cancel.load(Ordering::Relaxed) {
+                    let _ = qt.queue(move |this| this.sync_browser_url(&q(&url)));
+                }
 
                 let start = Instant::now();
                 while start.elapsed() < LOGIN_WAIT {
