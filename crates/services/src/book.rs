@@ -41,7 +41,7 @@ pub struct ImportReport {
     pub pending: usize,
     /// Entries whose scene is not in the book.
     pub not_in_book: usize,
-    /// FDX only: text runs that lost their emphasis because Fountain cannot say it next to a
+    /// FDX and Fade In only: text runs that lost their emphasis because Fountain cannot say it next to a
     /// neighbour's.
     pub styles_lost: usize,
 }
