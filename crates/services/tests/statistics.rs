@@ -325,3 +325,142 @@ fn a_time_of_day_counts_as_printed() {
     let times = csv.iter().position(|l| l == "Tageszeiten").unwrap();
     assert!(csv[times + 2].starts_with("TAG,2,"), "{:?}", &csv[times..]);
 }
+
+/// Title page, section, synopsis, notes and a boneyard do not count. Scene 2 is long and
+/// without speech; ANNI is ANNA.
+fn counted_book(paragraphs: usize) -> String {
+    let long = "Es regnet stark.\n\n".repeat(paragraphs);
+
+    format!(
+        "Title: Testbuch\n\n# Akt eins\n\nINT. SAAL – TAG #1#\n\n= Sie reden.\n\n\
+Ein Raum. [[Notiz]]\n\nANNA\n(leise)\nHallo da.\n\nANNI\nNochmal.\n\nBOB\nJa. [[Nur Notiz]]\n\n\
+EXT. HOF – NACHT #2#\n\n{long}/*\nBOB\nWeg weg weg.\n*/\n\n\
+INT. KÜCHE – TAG #3#\n\nBOB\nHallo.\n\nANNA\nJa, gern.\n"
+    )
+}
+
+/// Paragraphs of scene 2 that make the mean of the two scenes' lengths a half eighth.
+const PARAGRAPHS_HALF: usize = 7;
+
+fn open_counted(name: &str, scenes: usize, paragraphs: usize) -> Session {
+    let dir = dir_of(name);
+    let mut project = Project::new("Test");
+    project.characters = vec![character("anna", &["Anni"]), character("bob", &[])];
+    let heads = ["INT. SAAL – TAG", "EXT. HOF – NACHT", "INT. KÜCHE – TAG"];
+    project.scenes = (0..scenes)
+        .map(|i| {
+            let id = format!("s{i}");
+
+            scene(&id, &(i + 1).to_string(), heads[i], BookState::InBook)
+        })
+        .collect();
+    let mut book = counted_book(paragraphs);
+    if scenes == 2 {
+        book.truncate(book.find("INT. KÜCHE").unwrap());
+    }
+    klappe_store::save(&dir, &project, Some(&book)).unwrap();
+
+    Session::open(&dir).unwrap()
+}
+
+/// The rows of the table `title`, up to its blank line.
+fn table(csv: &[String], title: &str) -> Vec<String> {
+    let at = csv.iter().position(|l| l == title).unwrap();
+
+    csv[at + 1..]
+        .iter()
+        .take_while(|l| !l.is_empty())
+        .cloned()
+        .collect()
+}
+
+fn eighths_of(s: &Session) -> Vec<usize> {
+    s.script_pages()
+        .unwrap()
+        .scenes
+        .iter()
+        .map(|span| span.eighths)
+        .collect()
+}
+
+#[test]
+fn the_appearances_follow_the_first_reply() {
+    let mut s = open_counted("stat-appear", 3, 12);
+
+    let csv = lines(&mut s, Report::Statistics, "stat-appear-file");
+
+    assert_eq!(
+        table(&csv, "Auftritte"),
+        [
+            "Figur,Erster Auftritt,Szenen mit Dialog,Repliken,Wörter der Rede",
+            "ANNA,1,2,3,5",
+            "BOB,1,2,2,2",
+        ]
+    );
+}
+
+#[test]
+fn a_scene_has_its_replies_and_share_of_speech() {
+    let mut s = open_counted("stat-scene", 3, 12);
+
+    let csv = lines(&mut s, Report::Statistics, "stat-scene-file");
+    let eighths = eighths_of(&s);
+
+    assert_eq!(
+        table(&csv, "Szenen"),
+        [
+            "Nummer,Kopf,Länge (Seiten),Repliken,Anteil Rede (%)".to_owned(),
+            format!("1,INT. SAAL – TAG,{},3,71", length_text(eighths[0])),
+            format!("2,EXT. HOF – NACHT,{},0,0", length_text(eighths[1])),
+            format!("3,INT. KÜCHE – TAG,{},2,100", length_text(eighths[2])),
+        ]
+    );
+}
+
+#[test]
+fn the_book_in_figures_with_an_odd_number_of_scenes() {
+    let mut s = open_counted("stat-book", 3, 12);
+
+    let csv = lines(&mut s, Report::Statistics, "stat-book-file");
+    let eighths = eighths_of(&s);
+    assert!(eighths[1] > eighths[0], "scene 2 must be the longest");
+    let mut sorted = eighths.clone();
+    sorted.sort_unstable();
+    let shortest = eighths.iter().position(|e| *e == sorted[0]).unwrap();
+
+    assert_eq!(
+        table(&csv, "Buch"),
+        [
+            "Kennzahl,Wert".to_owned(),
+            "Szenen,3".to_owned(),
+            "Szenen ohne Rede,1".to_owned(),
+            format!("Längste Szene (Seiten),{} (2)", length_text(eighths[1])),
+            format!(
+                "Kürzeste Szene (Seiten),{} ({})",
+                length_text(sorted[0]),
+                shortest + 1
+            ),
+            format!("Mittlere Szene (Seiten),{}", length_text(sorted[1])),
+            "Wörter gesamt,63".to_owned(),
+            "Wörter in Handlung,38".to_owned(),
+            "Wörter in Rede,8".to_owned(),
+            "Anteil Rede (%),17".to_owned(),
+            "Zeichen gesamt (mit Leerzeichen),306".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn the_median_of_an_even_number_of_scenes_rounds_up() {
+    let mut s = open_counted("stat-even", 2, PARAGRAPHS_HALF);
+
+    let csv = lines(&mut s, Report::Statistics, "stat-even-file");
+    let eighths = eighths_of(&s);
+    assert_ne!(eighths[0] % 2, eighths[1] % 2, "the mean must be a half");
+
+    let median = (eighths[0] + eighths[1]).div_ceil(2);
+    assert!(
+        table(&csv, "Buch").contains(&format!("Mittlere Szene (Seiten),{}", length_text(median))),
+        "{csv:?}"
+    );
+}
