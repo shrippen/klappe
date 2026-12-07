@@ -11,6 +11,7 @@
 
 use crate::fdx::{Style, STYLE, TEXT};
 use crate::fdx_marks::{marked_text, Reading};
+use crate::flow::upper;
 use crate::xml::{parse_xml, FdxError, Node};
 use crate::{Element, Script};
 
@@ -26,8 +27,14 @@ const SYNOPSIS: &str = "synopsis";
 const NUMBER: &str = "number";
 const ALIGN: &str = "align";
 const FONT: &str = "font";
+const ALL_CAPS: &str = "allcaps";
+/// The styles `<styles>` defines, and the built-in ones Fade In shows in capitals.
+const STYLES: &str = "styles";
+const NAME: &str = "name";
+const CAPS_BY_DEFAULT: [&str; 3] = ["Scene Heading", "Character", "Transition"];
 /// Attributes of a paragraph that Fountain has no place for.
-const PARA_MARKS: [&str; 3] = ["bookmark", "edited_by", "synopsis_color"];
+/// (`edited_by` is authorship tracking, on nearly every paragraph: no loss.)
+const PARA_MARKS: [&str; 2] = ["bookmark", "synopsis_color"];
 const ON: [&str; 2] = ["1", "true"];
 
 const CENTER: &str = "center";
@@ -96,6 +103,8 @@ struct Out {
     loss: FadeInLoss,
     /// The left voice of a dual dialogue has been read: the next cue is the right one.
     left_open: bool,
+    /// The `<styles>` element, for the capitals a definition asks for.
+    styles: Option<Node>,
 }
 
 /// Reads the XML of a Fade In file. Unknown paragraph styles become action. The loss says what
@@ -113,6 +122,7 @@ pub fn read_fadein(xml: &str) -> Result<(Script, FadeInLoss), FdxError> {
         elements: Vec::new(),
         loss: FadeInLoss::default(),
         left_open: false,
+        styles: root.child(STYLES).cloned(),
     };
     if let Some(body) = root.child(PARAGRAPHS) {
         body.nodes()
@@ -147,6 +157,12 @@ fn read_para(par: &Node, out: &mut Out) {
         return;
     }
 
+    let text = match all_caps(base, style, out.styles.as_ref()) {
+        true => upper(text),
+        false => text.to_owned(),
+    };
+    let text = text.as_str();
+
     count_marks(par, style, kind, out);
     if kind == Kind::Unknown {
         out.loss.unknown += 1;
@@ -176,13 +192,42 @@ fn read_para(par: &Node, out: &mut Out) {
         Kind::Parenthetical | Kind::Dialogue | Kind::Side => {}
         _ => out.left_open = false,
     }
-    out.elements.push(element);
+    push(&mut out.elements, element);
 
     let synopsis = par.attr(SYNOPSIS).unwrap_or_default();
     let synopsis = synopsis.split_whitespace().collect::<Vec<_>>().join(" ");
     if !synopsis.is_empty() {
         out.elements.push(Element::Synopsis(synopsis));
     }
+}
+
+/// Adds the element. Dialogue paragraphs in a row are one block: Fountain has no other way to
+/// say it, a second one would read back as action.
+fn push(elements: &mut Vec<Element>, element: Element) {
+    if let (Some(Element::Dialogue(last)), Element::Dialogue(next)) =
+        (elements.last_mut(), &element)
+    {
+        last.push('\n');
+        last.push_str(next);
+        return;
+    }
+
+    elements.push(element);
+}
+
+/// Whether Fade In shows the paragraph in capitals: its own style says, else the style's
+/// definition (by name or base style), else the built-in styles do.
+fn all_caps(base: &str, own: Option<&Node>, defs: Option<&Node>) -> bool {
+    let on = |node: &Node| node.attr(ALL_CAPS).map(|v| ON.contains(&v));
+    let defined = defs.and_then(|d| {
+        d.nodes()
+            .filter(|n| n.attr(NAME) == Some(base) || n.attr(BASE_STYLE) == Some(base))
+            .find_map(on)
+    });
+
+    own.and_then(on)
+        .or(defined)
+        .unwrap_or_else(|| CAPS_BY_DEFAULT.contains(&base))
 }
 
 /// Counts what the paragraph has that Fountain has no place for.

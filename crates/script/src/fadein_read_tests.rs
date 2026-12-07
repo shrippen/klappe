@@ -179,7 +179,8 @@ fn what_fountain_has_no_place_for_is_counted() {
         <text font=\"Courier\">Text.</text></para>";
     let counted = loss(body);
 
-    assert_eq!((counted.marks, counted.layout), (3, 2));
+    // `edited_by` is authorship tracking, no loss.
+    assert_eq!((counted.marks, counted.layout), (2, 2));
     assert_eq!(read(body), vec![Element::Action("Text.".to_owned())]);
 }
 
@@ -306,4 +307,99 @@ fn a_document_without_paragraphs_is_an_empty_book() {
 
     assert_eq!(script, Script::default());
     assert!(lost.is_empty());
+}
+
+/// A document whose `<styles>` are `styles`.
+fn doc_styled(styles: &str, body: &str) -> String {
+    doc("", body).replace("<styles/>", &format!("<styles>{styles}</styles>"))
+}
+
+fn first_text(xml: &str) -> String {
+    match read_fadein(xml).unwrap().0.elements.remove(0) {
+        Element::SceneHeading { text, .. } => text,
+        Element::Character { name, .. } => name,
+        Element::Action(text) => text,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_built_in_styles_show_in_capitals_without_any_statement() {
+    assert_eq!(
+        first_text(&doc("", &para("Scene Heading", "Int. Garten"))),
+        "INT. GARTEN"
+    );
+    assert_eq!(first_text(&doc("", &para("Character", "Änne"))), "ÄNNE");
+    let transition = read(&para("Transition", "Schnitt:"));
+    assert_eq!(transition, vec![Element::Transition("SCHNITT:".to_owned())]);
+    assert_eq!(
+        first_text(&doc("", &para("Action", "Int. Garten"))),
+        "Int. Garten"
+    );
+}
+
+#[test]
+fn the_definition_decides_by_name_or_base_style() {
+    let by_name = "<style name=\"Action\" builtin=\"1\" allcaps=\"1\"/>";
+    let by_base = "<style name=\"Szene\" basestyle=\"Scene Heading\" allcaps=\"0\"/>";
+
+    let xml = doc_styled(by_name, &para("Action", "Er geht."));
+    assert_eq!(first_text(&xml), "ER GEHT.");
+    let xml = doc_styled(by_base, &para("Scene Heading", "Int. Garten"));
+    assert_eq!(first_text(&xml), "Int. Garten");
+}
+
+#[test]
+fn the_paragraph_overrides_the_definition() {
+    let defs = "<style name=\"Character\" builtin=\"1\" allcaps=\"1\"/>";
+    let body = "<para><style basestyle=\"Character\" allcaps=\"0\"/><text>Anna</text></para>";
+
+    assert_eq!(first_text(&doc_styled(defs, body)), "Anna");
+}
+
+#[test]
+fn umlauts_go_up_and_the_sharp_s_stays() {
+    assert_eq!(
+        first_text(&doc("", &para("Character", "Jörg Weiß"))),
+        "JÖRG WEIß"
+    );
+}
+
+/// Every element kind, dialogues in a row, a parenthetical between them.
+fn whole_book() -> String {
+    [
+        para("Scene Heading", "Int. Garten"),
+        para("Action", "Regen."),
+        para("Character", "Anna"),
+        para("Dialogue", "Eins."),
+        para("Dialogue", "Zwei."),
+        para("Parenthetical", "(leise)"),
+        para("Dialogue", "Drei."),
+        para("Dialogue", "Vier."),
+        para("Character - Left", "Bert"),
+        para("Dialogue - Left", "Links."),
+        para("Dialogue - Left", "Noch links."),
+        para("Character", "Carl"),
+        para("Dialogue", "Rechts."),
+        para("Transition", "Schnitt:"),
+        para("Shot", "Close on: Hände"),
+        para("Normal Text", "Ein Satz."),
+    ]
+    .concat()
+}
+
+#[test]
+fn the_book_survives_write_and_parse() {
+    let (script, _) = read_fadein(&doc("", &whole_book())).unwrap();
+
+    let back = crate::parse(&write(&script));
+
+    assert_eq!(back.elements, script.elements);
+    let dialogues = |elements: &[Element]| {
+        elements
+            .iter()
+            .filter(|e| matches!(e, Element::Dialogue(_)))
+            .count()
+    };
+    assert_eq!(dialogues(&back.elements), dialogues(&script.elements));
 }
