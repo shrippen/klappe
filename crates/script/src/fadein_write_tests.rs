@@ -1,4 +1,5 @@
 use super::*;
+use crate::PageSize;
 
 const UUID: &str = "11111111-2222-3333-4444-555555555555";
 const DRAFT: &str = "66666666-7777-8888-9999-000000000000";
@@ -11,13 +12,13 @@ ELISABETH (V.O.)\n(leise)\nDer Weg war vereist.\nUnd lang.\n\n\
 ANNA\nLinks.\n\nBERT ^\nRechts.\n\nCARL\nAllein.\n\nCUT TO:\n\n> ENDE <\n";
 
 fn write_book(text: &str) -> (String, FadeInWriteLoss) {
-    write_fadein(&crate::parse(text), UUID, DRAFT)
+    write_fadein(&crate::parse(text), UUID, DRAFT, PageSize::A4)
 }
 
 #[test]
 fn the_book_reads_back_as_it_was_written() {
     let script = crate::parse(BOOK);
-    let (xml, loss) = write_fadein(&script, UUID, DRAFT);
+    let (xml, loss) = write_fadein(&script, UUID, DRAFT, PageSize::A4);
 
     let (back, read_loss) = read_fadein(&xml).unwrap();
 
@@ -79,7 +80,8 @@ fn the_title_page_is_laid_out_as_a_sheet() {
     );
     assert!(xml.contains("<text>7.12.2026</text>"), "{xml}");
     assert_eq!(xml.matches("align=\"right\"").count(), 1 + 1, "{xml}");
-    assert_eq!(xml.matches("align=\"center\"").count(), 4 + 1, "{xml}");
+    // Four centered fields, five empty paragraphs between the six fields, one centered line.
+    assert_eq!(xml.matches("align=\"center\"").count(), 4 + 5 + 1, "{xml}");
 }
 
 #[test]
@@ -107,7 +109,8 @@ Er geht [[leise]] fort.\n\n===\n\n~Lalala\n\nANNA\nHallo.\n";
 #[test]
 fn a_synopsis_with_no_paragraph_is_counted_and_two_join() {
     let (_, loss) = write_book("= Vorweg\n\nINT. HOF - TAG\n\n= Eins\n\n= Zwei\n");
-    assert_eq!(loss.synopses, 1);
+    // One has no paragraph before it, one joins the one before it.
+    assert_eq!(loss.synopses, 2);
 
     let (xml, _) = write_book("INT. HOF - TAG\n\n= Eins\n\n= Zwei\n");
     assert!(xml.contains("synopsis=\"Eins Zwei\""), "{xml}");
@@ -140,7 +143,7 @@ fn both_voices_of_a_dual_dialogue_are_columns() {
     let text = "INT. HOF - TAG\n\nANNA\n(leise)\nLinks.\n\nBERT ^\n(laut)\nRechts.\n";
     let script = crate::parse(text);
 
-    let (xml, _) = write_fadein(&script, UUID, DRAFT);
+    let (xml, _) = write_fadein(&script, UUID, DRAFT, PageSize::A4);
     let (back, loss) = read_fadein(&xml).unwrap();
 
     for style in [
@@ -172,4 +175,91 @@ fn the_document_is_version_50() {
     let (xml, _) = write_book(BOOK);
 
     assert!(xml.contains("version=\"50\""), "{xml}");
+}
+
+#[test]
+fn a_title_page_with_many_lines_and_gaps_reads_back() {
+    let text =
+        "Title:\n    Erste Zeile\n    Zweite Zeile\nCredit: von\nAuthor: Ada\nSource: Buch\n\
+Draft date: 7.12.2026\nContact: Ada\n  ada@example.org\n\nINT. HOF - TAG\n";
+    let script = crate::parse(text);
+
+    let (xml, loss) = write_fadein(&script, UUID, DRAFT, PageSize::A4);
+    let (back, _) = read_fadein(&xml).unwrap();
+
+    assert_eq!(back.title_page, script.title_page);
+    assert_eq!(loss.title_order, 0);
+}
+
+#[test]
+fn title_fields_are_written_in_the_order_of_the_sheet() {
+    let text = "Author: Ada\nCredit: von\nTitle: Nachtwache\n\nINT. HOF - TAG\n";
+    let script = crate::parse(text);
+
+    let (xml, _) = write_fadein(&script, UUID, DRAFT, PageSize::A4);
+    let (back, _) = read_fadein(&xml).unwrap();
+
+    let pair = |k: &str, v: &str| (k.to_owned(), v.to_owned());
+    assert_eq!(
+        back.title_page,
+        [
+            pair("Title", "Nachtwache"),
+            pair("Credit", "von"),
+            pair("Author", "Ada")
+        ]
+    );
+}
+
+#[test]
+fn a_missing_centered_field_is_counted() {
+    let (_, loss) = write_book("Title: T\nAuthor: Ada\nSource: Buch\n\nINT. HOF - TAG\n");
+
+    // Credit is missing before two fields that are there.
+    assert_eq!(loss.title_order, 1);
+    let (_, whole) = write_book("Title: T\nCredit: von\nAuthor: Ada\n\nINT. HOF - TAG\n");
+    assert_eq!(whole.title_order, 0);
+}
+
+#[test]
+fn a_key_is_known_as_the_form_knows_it() {
+    let (xml, loss) = write_book("Title: T\nDraftDate: 1.1.2026\n\nINT. HOF - TAG\n");
+
+    assert_eq!(loss.title_fields, 0);
+    assert!(
+        xml.contains("align=\"right\"/>\n\t\t\t<text>1.1.2026"),
+        "{xml}"
+    );
+}
+
+#[test]
+fn a_second_voice_without_a_first_is_counted() {
+    let (_, loss) = write_book("INT. HOF - TAG\n\nBERT ^\nRechts.\n");
+
+    assert_eq!(loss.dual_voices, 1);
+    let (_, whole) = write_book("INT. HOF - TAG\n\nANNA\nLinks.\n\nBERT ^\nRechts.\n");
+    assert_eq!(whole.dual_voices, 0);
+}
+
+#[test]
+fn joined_synopses_are_counted() {
+    let (_, loss) = write_book("INT. HOF - TAG\n\n= Eins\n\n= Zwei\n");
+
+    assert_eq!(loss.synopses, 1);
+}
+
+#[test]
+fn the_paper_of_the_project_is_the_paper_of_the_file() {
+    let script = crate::parse("INT. HOF - TAG\n");
+
+    let (a4, _) = write_fadein(&script, UUID, DRAFT, PageSize::A4);
+    let (letter, _) = write_fadein(&script, UUID, DRAFT, PageSize::Letter);
+
+    assert!(
+        a4.contains("page_width=\"2100\" page_height=\"2970\""),
+        "{a4}"
+    );
+    assert!(
+        letter.contains("page_width=\"2159\" page_height=\"2794\""),
+        "{letter}"
+    );
 }

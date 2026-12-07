@@ -364,6 +364,8 @@
  "script.fadeInSaved": "Fade-In-Datei gespeichert: {path}",
  "script.fadeInLost": "Nicht in der Fade-In-Datei: {list}",
  "script.fadeInTitle": "Titelfelder (als Kontakt) {count}",
+ "script.fadeInOrder": "Titelseite: Reihenfolge der Felder {count}",
+ "script.fadeInDual": "Doppeldialog ohne erste Stimme {count}",
  "script.paper": "Papier",
  "script.sceneNumbers": "Szenennummern",
  "script.header": "Kopfzeile mit Titel",

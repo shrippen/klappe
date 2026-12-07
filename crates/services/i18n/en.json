@@ -364,6 +364,8 @@
  "script.fadeInSaved": "Fade In file saved: {path}",
  "script.fadeInLost": "Not in the Fade In file: {list}",
  "script.fadeInTitle": "title fields (as contact) {count}",
+ "script.fadeInOrder": "title page: order of fields {count}",
+ "script.fadeInDual": "dual dialogue without a first voice {count}",
  "script.paper": "Paper",
  "script.sceneNumbers": "Scene numbers",
  "script.header": "Header with title",

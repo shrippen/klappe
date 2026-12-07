@@ -82,11 +82,11 @@ fn what_is_left_out_is_worded() {
 
     assert_eq!(
         fadein_loss_text(Language::English, &loss),
-        "Not in the Fade In file: sections 1, notes 1"
+        "Not in the Fade In file: sections 1, notes 1, title page: order of fields 1"
     );
     assert_eq!(
         fadein_loss_text(Language::German, &loss),
-        "Nicht in der Fade-In-Datei: Abschnitte 1, Notizen 1"
+        "Nicht in der Fade-In-Datei: Abschnitte 1, Notizen 1, Titelseite: Reihenfolge der Felder 1"
     );
     assert_eq!(fadein_loss_text(Language::German, &Default::default()), "");
 }
@@ -121,4 +121,41 @@ fn the_offered_name_has_the_extension() {
     let path = s.offered_file("Nachtwache", "fadein");
 
     assert_eq!(path.file_name().unwrap(), "Nachtwache.fadein");
+}
+
+#[test]
+fn the_paper_of_the_project_is_the_paper_of_the_file() {
+    let mut s = session("fadeout-paper", BOOK);
+    let setup = klappe_services::ScriptSetup {
+        paper: klappe_services::ScriptPaper::Letter,
+        ..s.project().script.clone()
+    };
+    s.set_script_setup(setup);
+    let path = out("fadeout-paper.fadein");
+
+    s.export_script_fadein(&path).unwrap();
+
+    let xml = klappe_store::load_fadein_file(&path).unwrap();
+    assert!(
+        xml.contains("page_width=\"2159\" page_height=\"2794\""),
+        "{xml}"
+    );
+}
+
+#[test]
+fn the_new_counts_are_worded() {
+    let loss = klappe_services::FadeInWriteLoss {
+        title_order: 1,
+        dual_voices: 2,
+        ..Default::default()
+    };
+
+    assert_eq!(
+        fadein_loss_text(Language::German, &loss),
+        "Nicht in der Fade-In-Datei: Titelseite: Reihenfolge der Felder 1, Doppeldialog ohne erste Stimme 2"
+    );
+    assert_eq!(
+        fadein_loss_text(Language::English, &loss),
+        "Not in the Fade In file: title page: order of fields 1, dual dialogue without a first voice 2"
+    );
 }

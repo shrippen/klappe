@@ -12,9 +12,9 @@
 use crate::fdx::Style;
 use crate::fdx_write::style_runs;
 use crate::inline::plain_text;
-use crate::title::TITLE_KEYS;
+use crate::title::rank;
 use crate::xml::{Kid, Node};
-use crate::{Element, Script};
+use crate::{Element, PageSize, Script};
 
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const FORMAT: &str = "Open Screenplay Format document";
@@ -53,11 +53,13 @@ const CENTERED_RANKS: usize = 4;
 /// The title is underlined, as Fade In sets it.
 const TITLE_RANK: usize = 0;
 
-/// The paper and the font Fade In starts a screenplay with (A4, 6 lines to the inch, in
-/// tenths of a millimetre).
-const SETTINGS: [(&str, &str); 9] = [
-    ("page_width", "2100"),
-    ("page_height", "2970"),
+/// Width and height of the paper, in tenths of a millimetre as Fade In has them.
+const A4_SIZE: (&str, &str) = ("2100", "2970");
+const LETTER_SIZE: (&str, &str) = ("2159", "2794");
+
+/// What else Fade In starts a screenplay with (6 lines to the inch, in tenths of a
+/// millimetre).
+const SETTINGS: [(&str, &str); 7] = [
     ("margin_top", "266"),
     ("margin_bottom", "228"),
     ("margin_left", "317"),
@@ -209,10 +211,16 @@ pub struct FadeInWriteLoss {
     /// (`boneyard_count`) and sets this.
     pub boneyards: usize,
     pub page_breaks: usize,
-    /// A synopsis with no paragraph before it to stand at.
+    /// A synopsis with no paragraph before it to stand at, and one more at a paragraph that
+    /// has one (the two become one).
     pub synopses: usize,
     /// Title page fields beyond the six of the form; they stand as lines of the contact.
     pub title_fields: usize,
+    /// Centered title fields with one before them missing: Fade In knows them by their order
+    /// only, so the later field reads as the missing one.
+    pub title_order: usize,
+    /// A second voice of a dual dialogue with no first voice before it.
+    pub dual_voices: usize,
 }
 
 impl FadeInWriteLoss {
@@ -223,7 +231,12 @@ impl FadeInWriteLoss {
 
 /// Writes the script as the XML of a Fade In file and says what it could not take. `uuid` and
 /// `draft_uuid` name the document and its draft.
-pub fn write_fadein(script: &Script, uuid: &str, draft_uuid: &str) -> (String, FadeInWriteLoss) {
+pub fn write_fadein(
+    script: &Script,
+    uuid: &str,
+    draft_uuid: &str,
+    paper: PageSize,
+) -> (String, FadeInWriteLoss) {
     let mut loss = FadeInWriteLoss::default();
     let paragraphs = Writer {
         loss: &mut loss,
@@ -239,7 +252,7 @@ pub fn write_fadein(script: &Script, uuid: &str, draft_uuid: &str) -> (String, F
         .with_attr("type", FORMAT)
         .with_attr("version", VERSION)
         .with_node(info)
-        .with_node(settings())
+        .with_node(settings(paper))
         .with_node(styles())
         .with_node(paragraphs);
     if !script.title_page.is_empty() {
@@ -253,8 +266,14 @@ pub fn write_fadein(script: &Script, uuid: &str, draft_uuid: &str) -> (String, F
     (out, loss)
 }
 
-fn settings() -> Node {
-    let mut node = Node::new("settings");
+fn settings(paper: PageSize) -> Node {
+    let (width, height) = match paper {
+        PageSize::A4 => A4_SIZE,
+        PageSize::Letter => LETTER_SIZE,
+    };
+    let mut node = Node::new("settings")
+        .with_attr("page_width", width)
+        .with_attr("page_height", height);
     for (key, value) in SETTINGS {
         node = node.with_attr(key, value);
     }
@@ -332,6 +351,9 @@ impl Writer<'_> {
         while i < elements.len() {
             // The voice before a second one is the left column of a dual dialogue.
             let Element::Character { dual: false, .. } = &elements[i] else {
+                if matches!(elements[i], Element::Character { dual: true, .. }) {
+                    self.loss.dual_voices += 1;
+                }
                 self.element(&elements[i], Voice::Single);
                 i += 1;
                 continue;
@@ -433,6 +455,7 @@ impl Writer<'_> {
             Some((_, old)) => {
                 old.push(' ');
                 old.push_str(text);
+                self.loss.synopses += 1;
                 return;
             }
             None => text.to_owned(),
@@ -485,16 +508,23 @@ fn block_end(elements: &[Element], start: usize) -> usize {
 }
 
 /// One paragraph per line, laid out as a sheet: title to source centered, the date at the
-/// right, the rest at the left; `read_fadein` tells the fields from the alignment.
+/// right, the rest at the left. An empty paragraph stands between two fields, so a field of
+/// several lines can be told from two fields; `read_fadein` tells the fields from the
+/// alignment and the empty paragraphs. The fields come in the order of the sheet: Fade In knows
+/// the centered ones by it.
 fn title_page(pairs: &[(String, String)], loss: &mut FadeInWriteLoss) -> Node {
-    let mut page = Node::new("titlepage");
+    let mut fields: Vec<(Option<usize>, &str)> =
+        pairs.iter().map(|(k, v)| (rank(k), v.as_str())).collect();
+    fields.sort_by_key(|(rank, _)| rank.unwrap_or(usize::MAX));
+    loss.title_order += missing_before_last(&fields);
 
-    for (key, value) in pairs {
-        let rank = TITLE_KEYS
-            .iter()
-            .position(|k| k.eq_ignore_ascii_case(key.trim()));
+    let mut page = Node::new("titlepage");
+    for (n, (rank, value)) in fields.iter().enumerate() {
+        if n > 0 {
+            page = page.with_node(title_para(CENTER, None));
+        }
         let alignment = match rank {
-            Some(r) if r < CENTERED_RANKS => CENTER,
+            Some(r) if *r < CENTERED_RANKS => CENTER,
             Some(DRAFT_DATE_RANK) => RIGHT,
             _ => LEFT,
         };
@@ -503,20 +533,38 @@ fn title_page(pairs: &[(String, String)], loss: &mut FadeInWriteLoss) -> Node {
         }
 
         for line in value.lines().filter(|l| !l.trim().is_empty()) {
-            let mut text = Node::new(RUN);
-            if rank == Some(TITLE_RANK) {
-                text = text.with_attr("underline", ON);
-            }
-            let par = Node::new(PARA)
-                .with_node(
-                    Node::new(STYLE_NODE)
-                        .with_attr(BASE_STYLE, NORMAL)
-                        .with_attr(ALIGN, alignment),
-                )
-                .with_node(text.with_text(&plain_text(line)));
-            page = page.with_node(par);
+            let underline = *rank == Some(TITLE_RANK);
+            page = page.with_node(title_para(alignment, Some((line, underline))));
         }
     }
 
     page
+}
+
+/// How many centered fields (title to source) are absent although a later one is there.
+fn missing_before_last(fields: &[(Option<usize>, &str)]) -> usize {
+    let centered = |r: &Option<usize>| r.filter(|r| *r < CENTERED_RANKS);
+    let Some(last) = fields.iter().filter_map(|(r, _)| centered(r)).max() else {
+        return 0;
+    };
+
+    (0..last)
+        .filter(|rank| !fields.iter().any(|(r, _)| centered(r) == Some(*rank)))
+        .count()
+}
+
+/// A paragraph of the title page; without `line` an empty one.
+fn title_para(alignment: &str, line: Option<(&str, bool)>) -> Node {
+    let style = Node::new(STYLE_NODE)
+        .with_attr(BASE_STYLE, NORMAL)
+        .with_attr(ALIGN, alignment);
+    let mut text = Node::new(RUN);
+    if let Some((line, underline)) = line {
+        if underline {
+            text = text.with_attr("underline", ON);
+        }
+        text = text.with_text(&plain_text(line));
+    }
+
+    Node::new(PARA).with_node(style).with_node(text)
 }

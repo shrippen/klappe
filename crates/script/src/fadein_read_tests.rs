@@ -659,3 +659,42 @@ fn a_centered_action_of_two_lines_is_two_centered_lines() {
     // Fountain says it the same way: the book survives write and parse.
     assert_eq!(crate::parse(&write(&script)).elements, script.elements);
 }
+
+#[test]
+fn centered_paragraphs_up_to_an_empty_one_are_one_field() {
+    let title = [
+        title_para(Some("center"), "Erste Zeile"),
+        title_para(Some("center"), "Zweite Zeile"),
+        title_para(Some("center"), ""),
+        title_para(Some("center"), "von"),
+        title_para(Some("center"), ""),
+        title_para(Some("center"), "Ada"),
+    ]
+    .concat();
+
+    let (script, lost) = read_fadein(&doc(&title, "")).unwrap();
+
+    assert_eq!(
+        script.title_page,
+        vec![
+            ("Title".to_owned(), "Erste Zeile\nZweite Zeile".to_owned()),
+            ("Credit".to_owned(), "von".to_owned()),
+            ("Author".to_owned(), "Ada".to_owned()),
+        ]
+    );
+    assert_eq!(lost.title_lines, 0);
+}
+
+#[test]
+fn a_page_without_empty_paragraphs_keeps_a_field_to_a_line() {
+    let title = [
+        title_para(Some("center"), "Nachtwache"),
+        title_para(Some("center"), "von"),
+        title_para(Some("center"), "Ada"),
+    ]
+    .concat();
+
+    let (script, _) = read_fadein(&doc(&title, "")).unwrap();
+
+    assert_eq!(script.title_page.len(), 3);
+}

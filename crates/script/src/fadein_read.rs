@@ -434,9 +434,11 @@ fn unwrap_parens(text: &str) -> String {
     inner.strip_suffix(')').unwrap_or(inner).trim().to_owned()
 }
 
-/// The title page: with alignments, the centered lines are title, credit, author and source
+/// The title page: with alignments, the centered fields are title, credit, author and source
 /// in order, a right-aligned one is the draft date and the rest the contact. Without any
-/// alignment no line can be told, so all stand as notes.
+/// alignment no line can be told, so all stand as notes. Where an empty paragraph separates
+/// centered ones, the paragraphs up to the next empty one are one field (several lines); a page
+/// with none has a field to a line, as Fade In sets it up.
 fn read_title(page: &Node, loss: &mut FadeInLoss) -> Vec<(String, String)> {
     let lines: Vec<(Option<&str>, String)> = page
         .nodes()
@@ -451,15 +453,26 @@ fn read_title(page: &Node, loss: &mut FadeInLoss) -> Vec<(String, String)> {
 
             (align, text.trim().to_owned())
         })
-        .filter(|(_, text)| !text.is_empty())
         .collect();
-    let aligned = lines.iter().any(|(align, _)| align.is_some());
+    let aligned = lines
+        .iter()
+        .any(|(align, text)| align.is_some() && !text.is_empty());
+    let grouped = has_gap(&lines);
 
     let mut pairs: Vec<(String, String)> = Vec::new();
     let mut centered = 0;
+    // The key of the centered line before, while the next may still join it.
+    let mut open: Option<&str> = None;
     for (align, text) in lines {
+        if text.is_empty() {
+            open = None;
+            continue;
+        }
+
+        let joined = open.filter(|_| grouped && align == Some(CENTER));
         let key = match (aligned, align) {
             (false, _) => NOTES,
+            (true, Some(CENTER)) if joined.is_some() => joined.unwrap_or(NOTES),
             (true, Some(CENTER)) if centered < CENTERED_KEYS.len() => {
                 centered += 1;
                 CENTERED_KEYS[centered - 1]
@@ -468,6 +481,7 @@ fn read_title(page: &Node, loss: &mut FadeInLoss) -> Vec<(String, String)> {
             (true, Some(RIGHT)) => DRAFT_DATE,
             (true, _) => CONTACT,
         };
+        open = (aligned && align == Some(CENTER)).then_some(key);
         if key == NOTES {
             loss.title_lines += 1;
         }
@@ -482,4 +496,23 @@ fn read_title(page: &Node, loss: &mut FadeInLoss) -> Vec<(String, String)> {
     }
 
     pairs
+}
+
+/// Whether an empty paragraph stands between two centered ones.
+fn has_gap(lines: &[(Option<&str>, String)]) -> bool {
+    let mut seen = false;
+    let mut gap = false;
+
+    for (align, text) in lines {
+        let centered = align == &Some(CENTER);
+        if text.is_empty() && seen {
+            gap = true;
+        }
+        if !text.is_empty() && centered && gap {
+            return true;
+        }
+        seen |= !text.is_empty() && centered;
+    }
+
+    false
 }
