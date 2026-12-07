@@ -71,12 +71,6 @@ pub struct FadeInLoss {
     pub title_lines: usize,
 }
 
-impl FadeInLoss {
-    pub fn is_empty(&self) -> bool {
-        *self == FadeInLoss::default()
-    }
-}
-
 /// The element kinds of a paragraph's base style.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {

@@ -60,7 +60,7 @@ fn every_base_style_becomes_its_element() {
             Element::Action("Ein Satz.".to_owned()),
         ]
     );
-    assert!(loss(&body).is_empty());
+    assert_eq!(loss(&body), FadeInLoss::default());
 }
 
 #[test]
@@ -307,7 +307,7 @@ fn a_document_without_paragraphs_is_an_empty_book() {
     let (script, lost) = read_fadein("<document/>").unwrap();
 
     assert_eq!(script, Script::default());
-    assert!(lost.is_empty());
+    assert_eq!(lost, FadeInLoss::default());
 }
 
 /// A document whose `<styles>` are `styles`.

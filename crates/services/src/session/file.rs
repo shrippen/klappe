@@ -295,6 +295,10 @@ impl Session {
                 .map_err(|e| ServiceError::BadFadeIn(e.to_string()))?;
             let mut report = self.import_book(&klappe_script::write(&script))?;
             report.styles_lost = loss.styles;
+            report.marks_lost = loss.marks;
+            report.layout_lost = loss.layout;
+            report.unknown_lost = loss.unknown;
+            report.title_lost = loss.title_lines;
 
             return Ok(report);
         }

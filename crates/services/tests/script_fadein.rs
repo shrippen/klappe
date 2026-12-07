@@ -27,6 +27,16 @@ fn a_fadein_file_becomes_the_book_and_the_register() {
         (report.scenes, report.created, report.styles_lost),
         (2, 2, 0)
     );
+    // The one bookmark of the file is not kept, and the report says so.
+    assert_eq!(
+        (
+            report.marks_lost,
+            report.layout_lost,
+            report.unknown_lost,
+            report.title_lost
+        ),
+        (1, 0, 0, 0)
+    );
     // `>` forces the transition: `SCHNITT:` alone would read as action.
     assert_eq!(
         s.script_text(),
