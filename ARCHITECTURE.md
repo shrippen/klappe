@@ -187,7 +187,6 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
-- Klappe Companion still has its own copy of `remote/` until its switch PR (D-73).
 - `store/` and `services/` do not read or write `unterwegs/` yet (E-19 to E-23, 04.12.2026);
   only Klappe Companion uses `datenblatt/` so far.
 - The window's screenplay editor (`ScreenplayView.qml`) has what the terminal editor has, but its
