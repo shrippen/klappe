@@ -483,6 +483,7 @@ Item {
         locked: root.locked
         module: root.module
         flow: root.scriptFlow
+        keyName: root.keyName
         source: root.showScriptSource
         onToggled: (area, shown) => root.viewToggled(area, shown)
     }

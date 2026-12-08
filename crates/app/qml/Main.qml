@@ -132,6 +132,7 @@ Kirigami.ApplicationWindow {
                     case "shotDescription": root.showShotDescription = shown; break
                     case "scriptSource": screenplay.showSource(shown); break
                     case "scriptLint": screenplay.lint.open(); break
+                    case "scriptGoto": screenplay.gotoBar.open(); break
                     }
                 }
                 onShotOrderPicked: order => workspace.shotOrder = order
