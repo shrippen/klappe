@@ -105,7 +105,7 @@ fn no_media(_: &Media) -> Option<Vec<u8>> {
 
 /// The ZIP of a day whose media have no files.
 fn zip_of(sheet: &Sheet, day: Uuid) -> Vec<u8> {
-    day_zip(sheet, day, &no_media).unwrap().bytes
+    day_zip(sheet, day, &no_media, None).unwrap().bytes
 }
 
 fn slate(picture: &str, setup: &str, take: u32) -> Slate {
