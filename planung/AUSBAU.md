@@ -72,7 +72,7 @@ Abhängigkeiten. Jeder Punkt ist ein eigener PR (große Punkte mehrere); `STAND.
 | K-71 | Shot-Zeilen im Buch als Shot-Vorschläge | Schreibt das Buch „GROSS AUF ANNA“ oder „TOTALE – DER HOF“, bietet die Stellprobe dafür einen Shot an, mit Verknüpfung zur Zeile, statt ihn abzutippen. | M | – | ST-43, FI-46 |
 | K-75 | Dauer nach Wahl schätzen | Neben „eine Seite, eine Minute“ wahlweise nach Zeichen, Wörtern oder eigenen Regeln je Element; dialoglastige Bücher und Kurzfilme werden genauer. | M | – | ST-44 |
 | K-76 | Diagramm: Figuren über die Laufzeit | Ein Bild zeigt je Figur, in welchen Szenen sie vorkommt (mit und ohne Rede); lange Pausen und Drehtage, die eine Figur bindet, werden sichtbar. | M | – | ST-46 |
-| K-77 | Statistik und Besetzungsbericht ergänzen | Erster Auftritt je Figur, Szenen ohne Dialog und Repliken je Szene, Anteil Handlung zu Dialog, längste, kürzeste und mittlere Szene, Wörter und Zeichen, häufigste Wörter, Flüche zählen (Hilfe für die Altersfreigabe). | M | – | ST-48, FI-37, FI-38 |
+| K-77 | Statistik und Besetzungsbericht ergänzen | Erster Auftritt je Figur, Szenen ohne Dialog und Repliken je Szene, Anteil Handlung zu Dialog, längste, kürzeste und mittlere Szene, Wörter und Zeichen, häufigste Wörter. Flüche zählen entfällt (D-77). | M | – | ST-48, FI-37, FI-38 |
 | K-82 | Logline, Synopse und Exposé | Projektfelder für Logline (mit Wortzählung), Tagline und Synopse und ein Exposé-PDF aus Titelseite, Logline, Synopse und Figurenliste für Förderanträge. | M | K-60 | ST-51 |
 | K-83 | Recherche-Mappe | Bilder und kurze Notizen je Szene, Figur oder Drehort (Moodboard, Referenzen für Look, Licht, Kostüm) im Projekt. | M | – | ST-52 |
 
