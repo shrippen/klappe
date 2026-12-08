@@ -2,6 +2,7 @@
 //! without touching the rest of the text.
 
 use crate::parse::{boneyard_spans, parse, title_page_span};
+use crate::text::unify_newlines;
 use crate::{write, Script};
 
 /// The keys of the form, in the order Fountain lists them.
@@ -109,7 +110,7 @@ pub fn set_title_fields(text: &str, fields: &[(String, String)]) -> String {
 
     // What stands before the title page (a boneyard) stays; the page ends where the reader
     // says. Comments inside the old page move above it.
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = unify_newlines(text);
     let lines: Vec<&str> = text.split('\n').collect();
     let (start, end) = title_page_span(&text).unwrap_or((0, 0));
     let mut head = lines[..start.min(lines.len())].join("\n");

@@ -7,7 +7,7 @@
 //! ```
 
 use klappe_model::{same_character_name, Project};
-use klappe_script::{numbered_head, parse_located, scene_spans, Element, Located};
+use klappe_script::{numbered_head, parse_located, scene_spans, unify_newlines, Element, Located};
 
 use crate::error::ServiceError;
 use crate::scene_number::printed_numbers;
@@ -23,7 +23,7 @@ pub(crate) struct Sides {
 /// The sides of `figure`, a character's name or alias, else a cue of the book that no
 /// character answers to.
 pub(crate) fn sides(text: &str, project: &Project, figure: &str) -> Result<Sides, ServiceError> {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = unify_newlines(text);
     let located = parse_located(&text);
     let (name, cues) = figure_cues(&located, project, figure)
         .ok_or_else(|| ServiceError::NoCharacter(figure.to_owned()))?;
