@@ -5,7 +5,7 @@ import "../../qml"
 
 // The format check in the window (K-23) with the real controller and text tools: the bar opens,
 // the arrows go to each problem and mark it, "Beheben" and "Alle gleichen beheben" are one
-// step of the text's undo history each, a clean book says "Keine Formfehler" and the bar stays
+// step of the text's undo history each, a clean book says "Keine Formfehler" (in the language of the run) and the bar stays
 // open, typing checks again, and a check switched off leaves the bar.
 Item {
     id: root
@@ -51,7 +51,8 @@ Item {
                 return root.fail("typing checks again: " + JSON.stringify(lint.findings))
             }
             const label = root.named(lint, "lintCount").text
-            if (label !== "Formfehler 1 von 1") {
+            // In the language of the run: CI runs English.
+            if (label !== texts.t("lint.count", { current: 1, total: 1 })) {
                 return root.fail("count after typing: " + label)
             }
             // A check switched off in the project dialog is gone from the open bar.
@@ -160,7 +161,7 @@ Item {
             if (!lint.visible || lint.findings.length !== 0 || lint.shown !== null) {
                 return root.fail("clean book keeps the bar open")
             }
-            if (root.named(lint, "lintCount").text !== "Keine Formfehler") {
+            if (root.named(lint, "lintCount").text !== texts.t("lint.none")) {
                 return root.fail("clean text: " + root.named(lint, "lintCount").text)
             }
 
