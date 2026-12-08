@@ -83,7 +83,7 @@ TestCase {
         const sheet = make(view, config)
 
         compare(findChild(sheet, "setDayName").text, "DT01")
-        compare(findChild(sheet, "setDayLine").text, "2026-12-03 · 4 Takes · 2 Splats · 1 offene Punkte")
+        compare(findChild(sheet, "setDayLine").text, "2026-12-03 · 4 Takes · 2 Splats · offen: 1")
         compare(findChild(sheet, "setFault").text, "Die Datei des Geräts 0000000b ist nicht lesbar.")
         verify(!findChild(sheet, "setNone").visible)
     }

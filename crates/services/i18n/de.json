@@ -1801,7 +1801,7 @@
  "set.days": "Drehtage vom Set",
  "set.none": "Noch keine Daten vom Set.",
  "set.noDays": "Das Datenblatt hat noch keinen Drehtag.",
- "set.dayLine": "{date} · {takes} Takes · {splats} Splats · {open} offene Punkte",
+ "set.dayLine": "{date} · {takes} Takes · {splats} Splats · offen: {open}",
  "set.template": "Felder der Vorlage",
  "set.required": "Pflicht",
  "set.carry": "Übernehmen",

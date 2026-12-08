@@ -1801,7 +1801,7 @@
  "set.days": "Shooting days from the set",
  "set.none": "No data from the set yet.",
  "set.noDays": "The data sheet has no shooting day yet.",
- "set.dayLine": "{date} · {takes} takes · {splats} splats · {open} open points",
+ "set.dayLine": "{date} · {takes} takes · {splats} splats · open: {open}",
  "set.template": "Template fields",
  "set.required": "Required",
  "set.carry": "Carry over",
