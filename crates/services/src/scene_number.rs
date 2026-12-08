@@ -11,8 +11,6 @@ pub(crate) struct Printed {
     /// The text line the heading starts on.
     pub line: usize,
     pub number: String,
-    /// The heading as typed, without the number.
-    pub text: String,
     /// Whether the number is in the text.
     pub written: bool,
     /// Whether it is a struck scene's heading.
@@ -33,7 +31,6 @@ pub(crate) fn printed_numbers(located: &[Located]) -> Vec<Printed> {
             element,
             line: one.lines.first().copied().unwrap_or_default(),
             number: number.clone().unwrap_or_else(|| place.to_string()),
-            text: text.clone(),
             written: number.is_some(),
             struck: is_omitted(text),
         });

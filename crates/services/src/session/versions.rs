@@ -148,7 +148,7 @@ impl Session {
         self.compare_drafts(&Draft::Version(last.id.clone()), &Draft::Current)
     }
 
-    fn draft_text(&self, draft: &Draft) -> Result<String, ServiceError> {
+    pub(super) fn draft_text(&self, draft: &Draft) -> Result<String, ServiceError> {
         let Draft::Version(id) = draft else {
             return Ok(self.script_text().to_owned());
         };
