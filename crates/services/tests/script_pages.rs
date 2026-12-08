@@ -154,6 +154,46 @@ fn the_pdf_has_the_pages_of_the_text_and_the_title_page() {
     assert!(pdf.contains("/Creator (Klappe)"));
 }
 
+/// The `/Dest [...]` of the bookmark whose title starts with `title`.
+fn dest(pdf: &str, title: &str) -> String {
+    let at = pdf.find(&format!("/Title ({title}")).unwrap();
+    let from = at + pdf[at..].find("/Dest [").unwrap();
+
+    pdf[from..from + pdf[from..].find(']').unwrap()].to_owned()
+}
+
+#[test]
+fn sections_are_bookmarks_above_their_scenes() {
+    let text = format!(
+        "# Akt eins\n\n## Teil\n\n{}# Akt zwei\n\n{}# Ende\n",
+        scene(1, 70),
+        scene(2, 2)
+    );
+    let mut s = session("pages-sections", &text);
+    let path = out("pages-sections.pdf");
+    s.export_script_pdf(&path, &PRINT).unwrap();
+    let pdf = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
+
+    // Items in order: Akt eins, Teil, scene 1, Akt zwei, scene 2, Ende.
+    assert!(pdf.contains("/Count 6"), "{pdf}");
+    let order: Vec<usize> = ["Akt eins", "Teil", "1 INT.", "Akt zwei", "2 INT.", "Ende"]
+        .iter()
+        .map(|t| pdf.find(&format!("/Title ({t}")).unwrap())
+        .collect();
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "{pdf}");
+
+    // A section jumps to its first scene; the last one to the end of the last page.
+    assert_eq!(dest(&pdf, "Akt eins"), dest(&pdf, "1 INT."));
+    assert_eq!(dest(&pdf, "Teil"), dest(&pdf, "1 INT."));
+    assert_eq!(dest(&pdf, "Akt zwei"), dest(&pdf, "2 INT."));
+    assert_ne!(dest(&pdf, "Akt eins"), dest(&pdf, "Akt zwei"));
+    assert!(dest(&pdf, "Ende").starts_with(dest(&pdf, "2 INT.").split(" /XYZ").next().unwrap()));
+
+    // Akt eins holds Teil, which holds scene 1: two below it.
+    let akt = pdf.find("/Title (Akt eins)").unwrap();
+    assert!(pdf[akt..].contains("/Count 2"), "{pdf}");
+}
+
 #[test]
 fn the_pdf_reads_title_keys_like_the_form() {
     let text = format!("DraftDate: 1. Mai\nTitle: Nachtwache\n\n{}", scene(1, 3));
