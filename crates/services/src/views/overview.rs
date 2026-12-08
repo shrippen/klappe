@@ -175,6 +175,8 @@ pub struct PlaceRow {
     pub group: String,
     /// The numbers of the scenes whose heading names it, in project order.
     pub scenes: Vec<String>,
+    /// How many headings of the book name it, by its name or a spelling.
+    pub headings: usize,
 }
 
 /// The plan on view lies on another set than the scene is shot at (DB-51): it stays there.

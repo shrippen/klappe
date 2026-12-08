@@ -183,6 +183,7 @@ fn export_key(error: &klappe_export::ExportError) -> &'static str {
         klappe_export::ExportError::ZipTooBig => "error.zipTooBig",
         klappe_export::ExportError::NoVideoProgram(_) => "error.noFfmpeg",
         klappe_export::ExportError::Video(_) => "error.video",
+        klappe_export::ExportError::EmptyTreatment => "error.noSynopses",
         _ => "error.export",
     }
 }
@@ -648,6 +649,7 @@ mod tests {
             ServiceError::Export(klappe_export::ExportError::NoVideoProgram("ffmpeg".into())),
             ServiceError::Export(klappe_export::ExportError::Video("x".into())),
             ServiceError::Export(klappe_export::ExportError::ZipTooBig),
+            ServiceError::Export(klappe_export::ExportError::EmptyTreatment),
             ServiceError::Export(klappe_export::ExportError::EmptyPlan),
         ]
     }

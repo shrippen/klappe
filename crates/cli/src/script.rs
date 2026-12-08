@@ -4,8 +4,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use klappe_services::{
-    error_text, fadein_loss_text, fdx_loss_text, lint_lines, osf_loss_text, HeaderLine, Language,
-    Revisions, SceneNumbers, ScriptPaper, ScriptPrint,
+    error_text, fadein_loss_text, fdx_loss_text, lint_lines, osf_loss_text, treatment_missing_text,
+    HeaderLine, Language, Revisions, SceneNumbers, ScriptPaper, ScriptPrint,
 };
 
 use crate::open::open_project;
@@ -74,6 +74,40 @@ fn write_script_pdf(
     session
         .export_script_pdf(out, print)
         .map_err(|e| error_text(print.language, &e))
+}
+
+/// Writes the treatment; `paper` replaces the project's for this one PDF. The scenes left out for
+/// want of a synopsis are named on stderr.
+pub(crate) fn treatment_pdf(
+    project: &Path,
+    out: &Path,
+    paper: Option<ScriptPaper>,
+    language: Language,
+) -> ExitCode {
+    match write_treatment_pdf(project, out, paper, language) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => refuse(message),
+    }
+}
+
+fn write_treatment_pdf(
+    project: &Path,
+    out: &Path,
+    paper: Option<ScriptPaper>,
+    language: Language,
+) -> Result<(), String> {
+    let session = open_project(project, language)?;
+    let paper = paper.unwrap_or(session.project().script.paper);
+
+    let missing = session
+        .export_treatment_pdf(out, paper)
+        .map_err(|e| error_text(language, &e))?;
+    let note = treatment_missing_text(language, &missing);
+    if !note.is_empty() {
+        eprintln!("{note}");
+    }
+
+    Ok(())
 }
 
 /// Writes the sides of `figure`; the scene numbers are always printed.

@@ -33,6 +33,27 @@ impl qobject::Controller {
         self.report(Some(result))
     }
 
+    /// `edit_place` that renames the place in the book's headings too, in one step (K-30).
+    pub(super) fn edit_place_in_book(
+        mut self: Pin<&mut Self>,
+        id: &QString,
+        name: &QString,
+        location: &QString,
+        group: &QString,
+    ) -> bool {
+        let edit = PlaceEdit {
+            name: name.to_string(),
+            variants: Vec::new(),
+            location: own_location(location),
+            group: Some(group.to_string()),
+        };
+        let result = self.as_mut().session().map_or(Ok(()), |s| {
+            s.edit_place_in_book(&id.to_string(), &edit).map(|_| ())
+        });
+
+        self.report(Some(result))
+    }
+
     pub(super) fn place_edit_ok(&self, id: &QString, name: &QString, variants: &QString) -> bool {
         let Ok(variants) = aliases_of(variants) else {
             return false;

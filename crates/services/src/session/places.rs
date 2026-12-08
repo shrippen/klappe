@@ -15,10 +15,12 @@ use super::questions::Answered;
 use super::undo::AnswerDelta;
 use super::Session;
 use crate::answer_way::Way;
+use crate::book;
 use crate::error::ServiceError;
 use crate::field::Field;
 use crate::place_file::PlaceDelta;
 use crate::places::{self, PendingPlace, PlaceChoice, PlaceEdit};
+use crate::script_refs;
 
 /// Undo step of `resolve_place`.
 pub(super) const RESOLVE_STEP: &str = "ResolvePlace";
@@ -186,6 +188,70 @@ impl Session {
         }
 
         self.write_place(PlaceDelta::Edited { before, after }, EDIT_STEP)
+    }
+
+    /// `edit_place` that also renames the place in the book (K-30): every heading `id` is called
+    /// by (its name or a spelling) names `edit.name` afterwards, and the list of spellings is
+    /// empty; `edit.variants` is not looked at. Only the place of a heading changes. The list
+    /// and the book change in one undo step. Returns how many headings name the place.
+    pub fn edit_place_in_book(
+        &mut self,
+        id: &str,
+        edit: &PlaceEdit,
+    ) -> Result<usize, ServiceError> {
+        if let Some(location) = &edit.location {
+            if self.project.location(location).is_none() {
+                return Err(ServiceError::NoLocation(location.clone()));
+            }
+        }
+
+        // The file as it is now, not the session's copy: it may be older.
+        let disk = klappe_store::load_places(&self.dir)?;
+        let Some(before) = disk.iter().find(|p| p.id == id).cloned() else {
+            self.reload_places()?;
+            return Err(ServiceError::Gone);
+        };
+        let headings = places::headings_of(&before, &self.script);
+        let name = edit.name.split_whitespace().collect::<Vec<_>>().join(" ");
+        let text = script_refs::place_text(self.script_text(), &before, &name)
+            .unwrap_or_else(|| self.script_text().to_owned());
+
+        // The spellings are checked against the renamed book: none of them is named any more.
+        let renamed = klappe_script::parse(&text);
+        let own = PlaceEdit {
+            name,
+            variants: Vec::new(),
+            location: edit.location.clone(),
+            group: edit.group.clone(),
+        };
+        let after =
+            places::edited(&disk, &renamed, id, &own).map_err(|value| ServiceError::BadValue {
+                field: Field::Name,
+                value,
+            })?;
+        if after == before && text == self.script_text() {
+            return Ok(headings);
+        }
+
+        let delta = PlaceDelta::Edited { before, after };
+        self.save_place_delta(&delta, Way::Apply)?;
+
+        // The register follows the headings, as it does after typing them.
+        let mut next = self.project.clone();
+        book::plan(&next, &renamed).apply(&mut next);
+        let (scene, shown) = self.ids_on_view();
+        self.commit_script_answer(next, &text, EDIT_STEP, AnswerDelta::Place(delta));
+        self.follow_scene(scene, shown);
+
+        Ok(headings)
+    }
+
+    /// How many headings of the book name place `id`, by its name or a spelling.
+    pub fn place_headings(&self, id: &str) -> usize {
+        self.places
+            .iter()
+            .find(|p| p.id == id)
+            .map_or(0, |p| places::headings_of(p, &self.script))
     }
 
     /// Whether `edit_place` would take `edit` for place `id`: the name and the spellings are

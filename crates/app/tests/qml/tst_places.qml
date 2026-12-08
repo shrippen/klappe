@@ -29,8 +29,8 @@ TestCase {
                 { id: "s15", number: "15", heading: "INT. RAUM – TAG", location: "", locationName: "", ownLocation: false, place: "" }
             ],
             places: [
-                { id: "saal-ort", name: "Sängersaal", group: "", derived_group: "Sängersaal", variants: ["SAAL"], location: "saal", location_name: "Sängersaal", scenes: ["12"] },
-                { id: "burg-ort", name: "Burg", group: "", derived_group: "Burg", variants: [], location: "", location_name: "", scenes: ["13", "14"] }
+                { id: "saal-ort", name: "Sängersaal", group: "", derived_group: "Sängersaal", variants: ["SAAL"], location: "saal", location_name: "Sängersaal", scenes: ["12"], headings: 2 },
+                { id: "burg-ort", name: "Burg", group: "", derived_group: "Burg", variants: [], location: "", location_name: "", scenes: ["13", "14"], headings: 0 }
             ],
             locations: [
                 { id: "hof", name: "Burghof", width: 30, depth: 20, height: 3, scenes: 1 },
@@ -57,6 +57,7 @@ TestCase {
         function addScene(n, h, l) { return call("addScene", [n, h, l]) }
         function editScene(id, n, h, l, sun) { return call("editScene", [id, l]) }
         function editPlace(id, n, v, l, g) { return call("editPlace", [id, n, v, l, g]) }
+        function editPlaceInBook(id, n, l, g) { return call("editPlaceInBook", [id, n, l, g]) }
         function removePlace(id) { return call("removePlace", [id]) }
         function shootSceneAt(l) { return call("shootSceneAt", [l]) }
         // Makes the location, as the project then lists it.
@@ -216,6 +217,49 @@ TestCase {
 
         compare(findChild(form, "groupField").text, "Halle")
         compare(findChild(form, "groupField").placeholderText, "Sängersaal")
+    }
+
+    // K-30: a changed name offers to change the headings of the book too, set from the start.
+    function test_a_changed_name_offers_the_book_with_a_tick() {
+        const form = findChild(make("saal-ort"), "placeForm")
+        const tick = findChild(form, "renameBook")
+        const field = findChild(form, "nameField")
+
+        verify(!tick.visible)
+        field.text = "Festsaal"
+        verify(tick.visible)
+        verify(tick.checked)
+        compare(tick.text, "Auch in 2 Szenenköpfen ändern")
+        field.text = "SÄNGERSAAL"
+        verify(!tick.visible, "the same name is no rename")
+    }
+
+    function test_apply_with_the_tick_renames_the_book_too() {
+        const form = findChild(make("saal-ort"), "placeForm")
+
+        findChild(form, "nameField").text = "Festsaal"
+        findChild(form, "locationBox").currentIndex = 1
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls, [["editPlaceInBook", "saal-ort", "Festsaal", "hof", ""]])
+    }
+
+    function test_apply_without_the_tick_changes_the_list_only() {
+        const form = findChild(make("saal-ort"), "placeForm")
+
+        findChild(form, "nameField").text = "Festsaal"
+        findChild(form, "renameBook").checked = false
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls, [["editPlace", "saal-ort", "Festsaal", JSON.stringify(["SAAL"]), "saal", ""]])
+    }
+
+    function test_a_place_no_heading_names_has_no_tick() {
+        const form = findChild(make("burg-ort"), "placeForm")
+
+        findChild(form, "nameField").text = "Festung"
+
+        verify(!findChild(form, "renameBook").visible)
     }
 
     function test_a_spelling_typed_but_not_entered_counts_and_a_cross_takes_one_away() {

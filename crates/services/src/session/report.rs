@@ -13,6 +13,7 @@ use klappe_model::{same_place_name, BookState, Character, Element, ElementCatego
 use klappe_script::plain_text;
 
 use super::export::write_file;
+use super::treatment::synopses_of;
 use super::Session;
 use crate::error::ServiceError;
 use crate::sheet_time::{show_planned, show_prestop};
@@ -21,6 +22,8 @@ use crate::{Language, Report, ReportFormat};
 /// The cell of a character in a scene of the cross table.
 const IN_SCENE: &str = "X";
 const LIST_SEPARATOR: &str = ", ";
+/// Between the synopses of one scene.
+const SYNOPSIS_SEPARATOR: &str = " / ";
 const NUMBER_SEPARATOR: &str = "  ";
 /// Indent of a place below its group in the place report.
 const PLACE_INDENT: &str = "  ";
@@ -133,6 +136,7 @@ impl Session {
                 vec![
                     t("field.number"),
                     t("report.heading"),
+                    t("report.synopsis"),
                     t("report.length"),
                     t("report.figures"),
                 ],
@@ -189,10 +193,18 @@ impl Session {
             .collect()
     }
 
-    /// Number, heading, length (pages in eighths, from the layout) and characters.
+    /// Number, heading, synopses, length (pages in eighths, from the layout) and characters.
     fn report_scene_rows(&self) -> Vec<Vec<String>> {
+        let book = self.script.scenes();
+
         self.book_scenes()
             .map(|(i, scene)| {
+                let synopses = self
+                    .book_scene_of(i)
+                    .and_then(|n| book.get(n))
+                    .map(synopses_of)
+                    .unwrap_or_default();
+
                 let names: Vec<&str> = self
                     .scene_figures(i, scene)
                     .iter()
@@ -203,6 +215,7 @@ impl Session {
                     scene.number.clone(),
                     // As printed: without notes and emphasis marks.
                     plain_text(&scene.heading),
+                    synopses.join(SYNOPSIS_SEPARATOR),
                     self.scene_length(&scene.id),
                     names.join(LIST_SEPARATOR),
                 ]

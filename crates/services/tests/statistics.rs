@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_model::{BookState, Character, FigureColor, Place, Project, Scene};
+use klappe_model::{BookState, Character, FigureColor, Place, Project, Scene, ScriptLanguage};
 use klappe_script::length_text;
 use klappe_services::{error_text, Language, Report, ReportFormat, ServiceError, Session};
 
@@ -244,6 +244,7 @@ fn every_format_holds_the_tables() {
         // ODS and XLSX are stored zips and CSV is text; a PDF compresses nothing here either.
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains("Total length"), "{}", format.name());
+        assert!(text.contains("Most frequent words"), "{}", format.name());
     }
 }
 
@@ -464,4 +465,304 @@ fn the_median_of_an_even_number_of_scenes_rounds_up() {
         table(&csv, "Buch").contains(&format!("Mittlere Szene (Seiten),{}", length_text(median))),
         "{csv:?}"
     );
+}
+
+const WORDS_TITLE: &str = "Häufigste Wörter";
+
+/// A one-scene book with `body` after the heading; BOB and ANNA (also ANNI, "Dr. Weber" and
+/// "Strauß")
+/// are characters, a boneyard holds a word that must not count. Returns the rows of the table
+/// of words, header included.
+fn word_rows(name: &str, language: Option<ScriptLanguage>, body: &str) -> Vec<String> {
+    let dir = dir_of(name);
+    let mut project = Project::new("Test");
+    project.script.language = language;
+    project.characters = vec![
+        character("bob", &[]),
+        character("anna", &["Anni", "Dr. Weber", "Strauß"]),
+    ];
+    project.scenes = vec![scene("aaaa", "1", "INT. SAAL – TAG", BookState::InBook)];
+    let book = format!("INT. SAAL – TAG #1#\n\n{body}\n\n/*\nSpuk Spuk Spuk Spuk\n*/\n");
+    klappe_store::save(&dir, &project, Some(&book)).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    let csv = lines(&mut s, Report::Statistics, &format!("{name}-file"));
+
+    table(&csv, WORDS_TITLE)
+}
+
+fn rows_of(rows: &[String]) -> Vec<&str> {
+    rows.iter().skip(1).map(String::as_str).collect()
+}
+
+#[test]
+fn german_filler_words_are_not_counted() {
+    let rows = word_rows(
+        "stat-w-19",
+        None,
+        "Der Hund und die Katze. Der Hund läuft. Katze läuft.",
+    );
+
+    assert_eq!(rows[0], "Wort,Anzahl");
+    assert_eq!(&rows_of(&rows)[..3], ["Hund,2", "Katze,2", "läuft,2"]);
+    for filler in ["Der", "und", "die"] {
+        assert!(!rows.iter().any(|r| r.starts_with(filler)), "{filler}");
+    }
+}
+
+#[test]
+fn english_filler_words_are_not_counted() {
+    let rows = word_rows(
+        "stat-w-20",
+        Some(ScriptLanguage::En),
+        "The dog and the cat. The dog walks. cat walks.",
+    );
+
+    assert_eq!(&rows_of(&rows)[..3], ["cat,2", "dog,2", "walks,2"]);
+    assert!(!rows
+        .iter()
+        .any(|r| r.starts_with("The") || r.starts_with("and")));
+}
+
+#[test]
+fn the_language_of_the_project_picks_the_list() {
+    let body = "Der Hund and und the Katze. Der Hund and und the Katze.";
+
+    let german = word_rows("stat-w-21", Some(ScriptLanguage::De), body);
+    let english = word_rows("stat-w-21b", Some(ScriptLanguage::En), body);
+
+    assert_eq!(&rows_of(&german)[..3], ["and,2", "Hund,2", "Katze,2"]);
+    assert_eq!(
+        &rows_of(&english)[..4],
+        ["Der,2", "Hund,2", "Katze,2", "und,2"]
+    );
+    assert!(german.iter().all(|r| !r.starts_with("Der,")));
+    assert!(english.iter().all(|r| !r.starts_with("and,")));
+}
+
+#[test]
+fn the_report_language_stands_in_for_a_project_without_one() {
+    let dir = dir_of("stat-words-fallback");
+    let mut project = Project::new("Test");
+    project.scenes = vec![scene("aaaa", "1", "INT. SAAL – TAG", BookState::InBook)];
+    klappe_store::save(
+        &dir,
+        &project,
+        Some("INT. SAAL – TAG #1#\n\nDer dog and the dog.\n"),
+    )
+    .unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    let path = dir_of("stat-words-fallback-file").with_extension("csv");
+
+    s.export_report(
+        Report::Statistics,
+        ReportFormat::Csv,
+        &path,
+        Language::English,
+    )
+    .unwrap();
+    let csv: Vec<String> = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+
+    let rows = table(&csv, "Most frequent words");
+    assert_eq!(&rows[..3], ["Word,Count", "dog,2", "Der,1"]);
+}
+
+#[test]
+fn names_and_aliases_of_characters_are_not_counted() {
+    let rows = word_rows(
+        "stat-w-23",
+        None,
+        "Bob sieht Anna und ANNI. Dr. Weber winkt Fremder.",
+    );
+
+    let words: Vec<&str> = rows_of(&rows)
+        .iter()
+        .map(|r| r.split(',').next().unwrap())
+        .collect();
+    for name in ["Bob", "Anna", "ANNI", "Anni", "Dr", "Weber"] {
+        assert!(!words.contains(&name), "{name}");
+    }
+    assert!(words.contains(&"Fremder"));
+    assert!(words.contains(&"winkt"));
+}
+
+#[test]
+fn upper_and_lower_case_is_one_word_shown_as_most_written() {
+    let rows = word_rows("stat-w-24", None, "Nebel nebel Nebel NEBEL Nebel. nebel");
+
+    assert_eq!(rows_of(&rows)[0], "Nebel,6");
+    assert!(!rows.iter().any(|r| r.starts_with("nebel,")));
+}
+
+#[test]
+fn a_tie_of_spellings_shows_the_first() {
+    let rows = word_rows("stat-w-25", None, "nebel Nebel");
+
+    assert_eq!(rows_of(&rows)[0], "nebel,2");
+}
+
+#[test]
+fn marks_at_the_edge_go_and_hyphen_and_apostrophe_stay() {
+    let body =
+        "\"Rot-Weiß,\" rief sie. Rot-Weiß! (Rot-Weiß) 'Rot-Weiß' – Rock'n'Roll… Rock’n’Roll?";
+
+    let rows = word_rows("stat-w-26", None, body);
+
+    assert_eq!(&rows_of(&rows)[..2], ["Rot-Weiß,4", "Rock'n'Roll,2"]);
+}
+
+#[test]
+fn numbers_and_single_letters_are_not_counted() {
+    let rows = word_rows("stat-w-27", None, "Haus 42 x 1.000 a Haus Haus3 7:30");
+
+    let words: Vec<&str> = rows_of(&rows)
+        .iter()
+        .map(|r| r.split(',').next().unwrap())
+        .collect();
+    for word in ["42", "x", "1.000", "a", "7:30"] {
+        assert!(!words.contains(&word), "{word}");
+    }
+    assert_eq!(&rows_of(&rows)[..2], ["Haus,2", "Haus3,1"]);
+}
+
+#[test]
+fn the_same_count_is_in_alphabetical_order_folded() {
+    let rows = word_rows(
+        "stat-w-28",
+        None,
+        "Zulu Zulu Zulu Beta Beta Äpfel Äpfel alpha alpha",
+    );
+
+    assert_eq!(
+        &rows_of(&rows)[..4],
+        ["Zulu,3", "alpha,2", "Äpfel,2", "Beta,2"]
+    );
+}
+
+#[test]
+fn only_fifty_words_are_listed() {
+    let once: String = (0..60)
+        .map(|i| {
+            format!(
+                "wort{}{} ",
+                (b'a' + (i / 26) as u8) as char,
+                (b'a' + (i % 26) as u8) as char
+            )
+        })
+        .collect();
+    let body = once.repeat(2);
+
+    let rows = word_rows("stat-w-29", None, &body);
+
+    assert_eq!(rows.len(), 51);
+    assert_eq!(rows[1], "wortaa,2");
+    assert_eq!(rows[50], "wortbx,2");
+}
+
+#[test]
+fn notes_synopses_and_boneyards_are_no_words() {
+    let rows = word_rows(
+        "stat-w-30",
+        None,
+        "= Zusammenfassung Plot.\n\nHaus [[Notizwort]] brennt.\n\n# Aktwort",
+    );
+
+    let words: Vec<&str> = rows_of(&rows)
+        .iter()
+        .map(|r| r.split(',').next().unwrap())
+        .collect();
+    for word in ["Zusammenfassung", "Plot", "Notizwort", "Aktwort", "Spuk"] {
+        assert!(!words.contains(&word), "{word}");
+    }
+    assert!(words.contains(&"Haus"));
+    assert!(words.contains(&"brennt"));
+}
+
+#[test]
+fn every_statistics_report_has_eight_tables() {
+    let mut s = open_counted("stat-tables", 3, 12);
+
+    let csv = lines(&mut s, Report::Statistics, "stat-tables-file");
+
+    let titles = [
+        "Gesamtlänge",
+        "Figuren",
+        "Spielorte",
+        "Tageszeiten",
+        "Auftritte",
+        "Szenen",
+        "Buch",
+        WORDS_TITLE,
+    ];
+    let at: Vec<usize> = titles
+        .iter()
+        .map(|t| csv.iter().position(|l| l == t).unwrap())
+        .collect();
+    assert!(at.windows(2).all(|w| w[0] < w[1]), "{at:?}");
+    assert_eq!(
+        csv.iter().filter(|l| l.is_empty()).count(),
+        titles.len() - 1
+    );
+}
+
+#[test]
+fn a_word_with_an_umlaut_is_no_filler_of_its_plain_form() {
+    let rows = word_rows("stat-w-umlaut", None, "schön schön schön schon schon");
+
+    let rows = rows_of(&rows);
+    assert!(rows.contains(&"schön,3"), "{rows:?}");
+    assert!(!rows.iter().any(|r| r.starts_with("schon")), "{rows:?}");
+}
+
+#[test]
+fn a_name_with_a_genitive_is_not_counted() {
+    let body = "Bobs Hut. Bob's Hut. Bob’s Hut. Annas Hut. Anna's Hut. Annis Hut. Bobsen Hut.";
+
+    let rows = word_rows("stat-w-genitive", None, body);
+
+    let rows = rows_of(&rows);
+    assert_eq!(rows[0], "Hut,7");
+    assert_eq!(rows[1], "Bobsen,1");
+    for name in ["Bobs", "Bob's", "Annas", "Anna's", "Annis"] {
+        assert!(
+            !rows.iter().any(|r| r.starts_with(&format!("{name},"))),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_extension_of_a_cue_is_no_word() {
+    let body =
+        "ANNA (V.O.)\nHallo hallo.\n\nBOB (O.S.)\nJa.\n\nANNA (CONT'D)\nHallo.\n\nZED (V.O.)\nWer?";
+
+    let rows = word_rows("stat-w-extension", None, body);
+
+    let rows = rows_of(&rows);
+    assert_eq!(rows[0], "Hallo,3");
+    for extension in ["V.O", "O.S", "CONT'D", "CONT"] {
+        assert!(
+            !rows.iter().any(|r| r.starts_with(extension)),
+            "{extension}"
+        );
+    }
+    assert!(rows.contains(&"ZED,1"), "{rows:?}");
+}
+
+#[test]
+fn a_name_with_sharp_s_is_not_counted_when_written_with_ss() {
+    let body = "STRAUSS\nHallo.\n\nStrauss kommt. Strauß geht.";
+
+    let rows = word_rows("stat-w-sharp-s", None, body);
+
+    let rows = rows_of(&rows);
+    for name in ["STRAUSS", "Strauss", "Strauß"] {
+        assert!(
+            !rows.iter().any(|r| r.starts_with(&format!("{name},"))),
+            "{name}: {rows:?}"
+        );
+    }
 }

@@ -53,6 +53,7 @@ impl Session {
                     derived_group: p.derived_group().to_owned(),
                     group: p.group.clone().unwrap_or_default(),
                     scenes,
+                    headings: self.place_headings(&p.id),
                 }
             })
             .collect()

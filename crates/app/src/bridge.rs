@@ -1499,6 +1499,12 @@ pub mod qobject {
             path: &QString,
         ) -> bool;
 
+        /// Writes the treatment (K-18) as PDF to `path` on `paper` (`a4`, `letter`; the project
+        /// keeps its own); the status names the scenes left out for want of a synopsis.
+        #[qinvokable]
+        #[cxx_name = "exportTreatment"]
+        fn export_treatment(self: Pin<&mut Self>, paper: &QString, path: &QString) -> bool;
+
         /// The file URL the screenplay is offered under as `extension` says (`pdf`, `fdx`, `fadein`, `osf`):
         /// next to the project folder, named by the project's title; empty without a project.
         #[qinvokable]
@@ -1812,6 +1818,18 @@ pub mod qobject {
             id: &QString,
             name: &QString,
             variants: &QString,
+            location: &QString,
+            group: &QString,
+        ) -> bool;
+
+        /// `editPlace` that also names the place anew in every heading of the book that calls
+        /// it, and empties the list of other spellings; list and book are one undo step (K-30).
+        #[qinvokable]
+        #[cxx_name = "editPlaceInBook"]
+        fn edit_place_in_book(
+            self: Pin<&mut Self>,
+            id: &QString,
+            name: &QString,
             location: &QString,
             group: &QString,
         ) -> bool;

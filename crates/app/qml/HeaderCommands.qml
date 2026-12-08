@@ -59,7 +59,7 @@ Item {
     signal paletteRequested()
 
     /// The actions of the menus and buttons, in the order of the palette.
-    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actScriptFdx, actScriptFadeIn, actScriptOsf].concat(freeCommands.actions,
+    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actTreatmentPdf, actScriptFdx, actScriptFadeIn, actScriptOsf].concat(freeCommands.actions,
                                     [actHeights, actScript, actShot, actTimeline, actFocus, actUndo, actRedo],
                                     moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
@@ -76,6 +76,7 @@ Item {
     property alias actScriptImport: actScriptImport
     property alias actTitlePage: actTitlePage
     property alias actScriptPdf: actScriptPdf
+    property alias actTreatmentPdf: actTreatmentPdf
     property alias actScriptFdx: actScriptFdx
     property alias actScriptFadeIn: actScriptFadeIn
     property alias actScriptOsf: actScriptOsf
@@ -210,6 +211,25 @@ Item {
         papers: (root.project.papers || []).filter(p => (root.project.script_papers || []).includes(p.id))
         projectPaper: root.project.script ? root.project.script.paper : ""
         versions: root.project.script_versions || 0
+    }
+
+    // K-18: the treatment as PDF; asks the paper, then where.
+    CommandAction {
+        id: actTreatmentPdf
+        cmd: "export.treatmentpdf"
+        group: "export"
+        text: root.texts.t("script.treatment")
+        enabled: root.controller.loaded
+        onTriggered: treatmentPdfDialog.request()
+    }
+    ScriptPdfDialog {
+        id: treatmentPdfDialog
+        objectName: "treatmentPdfDialog"
+        treatment: true
+        texts: root.texts
+        controller: root.controller
+        papers: (root.project.papers || []).filter(p => (root.project.script_papers || []).includes(p.id))
+        projectPaper: root.project.script ? root.project.script.paper : ""
     }
 
     // DB-72: the screenplay as a Final Draft file; asks only where.
