@@ -228,6 +228,24 @@ pub fn plain_text(text: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The notes of a line, without their brackets, in order. Example: `a [[b]] c [[d]]` gives
+/// `b` and `d`; `[[b]][[d]]`, which has no text between, gives the same two.
+pub fn inline_notes(line: &str) -> Vec<String> {
+    let split = format!("{NOTE_CLOSE}{NOTE_OPEN}");
+    let mut notes = Vec::new();
+
+    // Neighbouring notes are one run, so the brackets between them are cut here.
+    for (_, part) in visible_runs(line).iter().filter(|(marks, _)| marks.note) {
+        let inner = part
+            .trim_start_matches(NOTE_OPEN)
+            .trim_end_matches(NOTE_CLOSE);
+
+        notes.extend(inner.split(&split).map(str::to_owned));
+    }
+
+    notes
+}
+
 /// The runs of a line with the text a reader sees: the marks that open or close an emphasis
 /// are gone, and so is the backslash of `\*`, `\_`, `\[` and `\\`; a `*` or `_` that opens
 /// nothing is text. Notes come with their marks, for the caller to leave out.
@@ -344,6 +362,13 @@ pub(crate) fn runs(marks: &[Marks]) -> Vec<Run> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notes_come_out_without_brackets() {
+        assert_eq!(inline_notes("a [[b]] *c* [[d]]"), ["b", "d"]);
+        assert_eq!(inline_notes("[[b]][[d]]"), ["b", "d"]);
+        assert!(inline_notes("keine *Notiz*").is_empty());
+    }
 
     fn marked(line: &str) -> Vec<(String, Marks)> {
         let chars: Vec<char> = line.chars().collect();

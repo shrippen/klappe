@@ -209,6 +209,9 @@ RowLayout {
         KanteMenuItem { objectName: "reportContacts"; action: cmds.reportCommands.contacts; iconRoom: true }
         KanteMenuItem { objectName: "reportStatistics"; action: cmds.reportCommands.statistics; iconRoom: true }
         KanteMenuItem { objectName: "reportDialogue"; action: cmds.reportCommands.dialogue; iconRoom: true }
+        KanteMenuItem { objectName: "reportNotes"; action: cmds.reportCommands.notes; iconRoom: true }
+        KanteMenuItem { objectName: "reportRevisions"; action: cmds.reportCommands.revisions; iconRoom: true }
+        KanteMenuItem { objectName: "reportElements"; action: cmds.reportCommands.elements; iconRoom: true }
         KanteMenuSection { text: header.texts.t("script.title") }
         KanteMenuItem { objectName: "scriptPdf"; action: cmds.actScriptPdf; iconRoom: true }
         KanteMenuItem { objectName: "scriptFdx"; action: cmds.actScriptFdx; iconRoom: true }

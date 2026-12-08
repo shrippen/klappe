@@ -10,6 +10,7 @@ use std::path::Path;
 
 use klappe_export::{ExtractBox, ExtractPage, ReportTable, Theme};
 use klappe_model::{BookState, Character, Element, ElementCategory, Kind, Scene};
+use klappe_script::plain_text;
 
 use super::export::write_file;
 use super::Session;
@@ -80,11 +81,7 @@ impl Session {
             return Ok(klappe_export::extract_pdf(&pages, Theme::Light)?);
         }
 
-        let tables = match report {
-            Report::Statistics => self.statistic_tables(language),
-            Report::Dialogue => vec![self.dialogue_table(figure, language)?],
-            _ => vec![self.report_table(report, language)],
-        };
+        let tables = self.tables_of(report, figure, language)?;
         let bytes = match (format, tables.as_slice()) {
             (ReportFormat::Pdf, _) => klappe_export::tables_pdf(&tables, Theme::Light)?,
             (ReportFormat::Csv, [one]) => klappe_export::report_csv(one).into_bytes(),
@@ -94,6 +91,25 @@ impl Session {
         };
 
         Ok(bytes)
+    }
+
+    /// The tables a report is made of; most are one, the statistics several.
+    fn tables_of(
+        &self,
+        report: Report,
+        figure: &str,
+        language: Language,
+    ) -> Result<Vec<ReportTable>, ServiceError> {
+        let tables = match report {
+            Report::Statistics => self.statistic_tables(language),
+            Report::Dialogue => vec![self.dialogue_table(figure, language)?],
+            Report::Notes => vec![self.note_table(language)],
+            Report::Revisions => vec![self.revision_table(language)?],
+            Report::Elements => vec![self.element_table(language)],
+            _ => vec![self.report_table(report, language)],
+        };
+
+        Ok(tables)
     }
 
     fn report_table(&self, report: Report, language: Language) -> ReportTable {
@@ -134,8 +150,13 @@ impl Session {
                 ],
                 self.element_rows_of_scenes(language),
             ),
-            // These have tables of their own (`statistics.rs`).
-            Report::Statistics | Report::Dialogue => (Vec::new(), Vec::new()),
+            // These have tables of their own (`statistics.rs`, `notes.rs`, `revision_report.rs`,
+            // `element_report.rs`).
+            Report::Statistics
+            | Report::Dialogue
+            | Report::Notes
+            | Report::Revisions
+            | Report::Elements => (Vec::new(), Vec::new()),
         };
 
         ReportTable { title, head, rows }
@@ -178,7 +199,8 @@ impl Session {
 
                 vec![
                     scene.number.clone(),
-                    scene.heading.clone(),
+                    // As printed: without notes and emphasis marks.
+                    plain_text(&scene.heading),
                     self.scene_length(&scene.id),
                     names.join(LIST_SEPARATOR),
                 ]
@@ -295,7 +317,7 @@ impl Session {
 
     /// The elements of the scene's sheet and those of the looks its characters wear, by
     /// category; an element in both is there once.
-    fn extract_categories(
+    pub(super) fn extract_categories(
         &self,
         entry: usize,
         scene: &Scene,
@@ -354,9 +376,13 @@ impl Session {
                 }
 
                 ExtractPage {
-                    title: format!("{}{NUMBER_SEPARATOR}{}", scene.number, scene.heading)
-                        .trim()
-                        .to_owned(),
+                    title: format!(
+                        "{}{NUMBER_SEPARATOR}{}",
+                        scene.number,
+                        plain_text(&scene.heading)
+                    )
+                    .trim()
+                    .to_owned(),
                     facts: facts
                         .iter()
                         .filter(|(_, value)| !value.is_empty())

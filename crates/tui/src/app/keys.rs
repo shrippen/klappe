@@ -134,6 +134,7 @@ impl App {
 
         match key.code {
             KeyCode::Char(c) if !ctrl => self.char_key(c, key.modifiers),
+            KeyCode::Enter if key.modifiers.contains(KeyModifiers::ALT) => self.editor.newline(),
             KeyCode::Enter => self.enter(),
             KeyCode::Tab => self.tab(),
             KeyCode::Esc => self.dismiss_suggest(),

@@ -6,6 +6,8 @@
 //! book scenes ─► replies (cue + brackets + lines) ─┬─► per character, share of words
 //!             │                                    └─► one character's rows
 //!             └► length in eighths ─► per place, per time of day
+//!
+//! book scenes ─► words and characters per kind ─► per scene, the book's figures
 //! ```
 
 use std::collections::HashMap;
@@ -26,6 +28,8 @@ const PERCENT: f64 = 100.0;
 /// A share shows one decimal; a German one with a comma.
 const SHARE_DECIMALS: usize = 1;
 const GERMAN_DECIMAL: char = ',';
+const HALF: usize = 2;
+const PERCENT_WHOLE: usize = 100;
 
 /// A stretch of a reply: the bracket that opens it (empty for the first) and what is said
 /// after it, without marks and notes.
@@ -88,6 +92,8 @@ pub struct DialogueFigure {
 /// What a character said, over the whole book.
 #[derive(Default)]
 struct Tally<'a> {
+    /// The number of the scene of the first reply.
+    first: &'a str,
     scenes: Vec<&'a str>,
     replies: usize,
     words: usize,
@@ -213,6 +219,9 @@ impl Session {
                 head: vec![t("report.time"), scene_head, length_head],
                 rows: times,
             },
+            self.appearance_table(language),
+            self.scene_table(language),
+            self.book_table(language),
         ]
     }
 
@@ -308,6 +317,167 @@ impl Session {
         (by_place.rows(), by_time.rows())
     }
 
+    /// The scenes of the book with what they hold, in book order.
+    fn scene_stats(&self) -> Vec<SceneStat<'_>> {
+        let eighths = self.scene_eighths();
+        let replies = self.replies();
+        let scenes = self.script.scenes();
+        let mut out = Vec::new();
+
+        for (entry, scene) in self.book_scenes() {
+            let mut count = SceneCount {
+                replies: replies.iter().filter(|r| r.scene.id == scene.id).count(),
+                ..SceneCount::default()
+            };
+            let view = self.book_scene_of(entry).and_then(|b| scenes.get(b));
+            if let Some(view) = view {
+                if let Some(heading) = view.heading {
+                    count.add(heading, Use::Other);
+                }
+                view.elements.iter().for_each(|e| count.add_element(e));
+            }
+
+            out.push(SceneStat {
+                scene,
+                eighths: eighths.get(&scene.id).copied().unwrap_or_default(),
+                count,
+            });
+        }
+
+        out
+    }
+
+    /// A row per character with a reply, in the order of its first one: where it first
+    /// appears, scenes with speech, replies and spoken words.
+    fn appearance_table(&self, language: Language) -> ReportTable {
+        let t = |k: &str| language.text(k);
+        let replies = self.replies();
+        let mut order: Vec<&Character> = Vec::new();
+        let mut tallies: HashMap<&str, Tally> = HashMap::new();
+
+        for reply in &replies {
+            let tally = tallies.entry(&reply.character.id).or_default();
+            if tally.replies == 0 {
+                tally.first = &reply.scene.number;
+                order.push(reply.character);
+            }
+            if !tally.scenes.contains(&reply.scene.id.as_str()) {
+                tally.scenes.push(&reply.scene.id);
+            }
+            tally.replies += 1;
+            tally.words += reply.words();
+        }
+
+        let rows = order
+            .iter()
+            .map(|c| {
+                let tally = &tallies[c.id.as_str()];
+
+                vec![
+                    c.name.clone(),
+                    tally.first.to_owned(),
+                    tally.scenes.len().to_string(),
+                    tally.replies.to_string(),
+                    tally.words.to_string(),
+                ]
+            })
+            .collect();
+
+        ReportTable {
+            title: t("report.statAppearances"),
+            head: vec![
+                t("report.figure"),
+                t("report.firstAppearance"),
+                t("report.dialogueScenes"),
+                t("report.replies"),
+                t("report.speechWords"),
+            ],
+            rows,
+        }
+    }
+
+    /// A row per scene: number, heading as printed, length, replies and the share of speech
+    /// in the words of speech and action.
+    fn scene_table(&self, language: Language) -> ReportTable {
+        let t = |k: &str| language.text(k);
+        let rows = self
+            .scene_stats()
+            .iter()
+            .map(|s| {
+                let c = &s.count;
+
+                vec![
+                    s.scene.number.clone(),
+                    plain_text(&s.scene.heading),
+                    length_text(s.eighths),
+                    c.replies.to_string(),
+                    percent(c.speech, c.speech + c.action).to_string(),
+                ]
+            })
+            .collect();
+
+        ReportTable {
+            title: t("report.scenes"),
+            head: vec![
+                t("field.number"),
+                t("report.heading"),
+                t("report.length"),
+                t("report.replies"),
+                t("report.speechShare"),
+            ],
+            rows,
+        }
+    }
+
+    /// The book in figures: scenes, their lengths, words and characters.
+    fn book_table(&self, language: Language) -> ReportTable {
+        let t = |k: &str| language.text(k);
+        let stats = self.scene_stats();
+        let sum = |f: fn(&SceneCount) -> usize| stats.iter().map(|s| f(&s.count)).sum::<usize>();
+        let (speech, action) = (sum(|c| c.speech), sum(|c| c.action));
+        let mut lengths: Vec<usize> = stats.iter().map(|s| s.eighths).collect();
+        lengths.sort_unstable();
+
+        // The first scene wins a tie.
+        let longest = stats.iter().rev().max_by_key(|s| s.eighths);
+        let shortest = stats.iter().min_by_key(|s| s.eighths);
+        let with_number = |s: Option<&SceneStat>| match s {
+            Some(s) => format!("{} ({})", length_text(s.eighths), s.scene.number),
+            None => String::new(),
+        };
+        let rows = [
+            ("report.bookScenes", stats.len().to_string()),
+            (
+                "report.bookSilent",
+                stats
+                    .iter()
+                    .filter(|s| s.count.speech == 0)
+                    .count()
+                    .to_string(),
+            ),
+            ("report.bookLongest", with_number(longest)),
+            ("report.bookShortest", with_number(shortest)),
+            ("report.bookMedian", length_text(median(&lengths))),
+            ("report.bookWords", sum(|c| c.words).to_string()),
+            ("report.bookActionWords", action.to_string()),
+            ("report.bookSpeechWords", speech.to_string()),
+            (
+                "report.speechShare",
+                percent(speech, speech + action).to_string(),
+            ),
+            ("report.bookChars", sum(|c| c.chars).to_string()),
+        ]
+        .into_iter()
+        .map(|(key, value)| vec![t(key), value])
+        .collect();
+
+        ReportTable {
+            title: t("report.statBook"),
+            head: vec![t("report.measure"), t("report.value")],
+            rows,
+        }
+    }
+
     /// Scene, bracket and text of every stretch of the replies of the character `figure`, in
     /// book order; a bracket in the middle of a reply opens a row of its own.
     pub(super) fn dialogue_table(
@@ -324,7 +494,8 @@ impl Session {
             .iter()
             .filter(|r| r.character.id == character.id)
             .flat_map(|r| {
-                let scene = format!("{}{NUMBER_SEPARATOR}{}", r.scene.number, r.scene.heading);
+                let heading = plain_text(&r.scene.heading);
+                let scene = format!("{}{NUMBER_SEPARATOR}{heading}", r.scene.number);
 
                 r.parts
                     .iter()
@@ -341,6 +512,85 @@ impl Session {
             ],
             rows,
         })
+    }
+}
+
+/// What a stretch of text is for the counts: spoken (dialogue and brackets), action, or
+/// something else that is printed (heading, cue, transition, centered text, lyrics).
+#[derive(Clone, Copy)]
+enum Use {
+    Speech,
+    Action,
+    Other,
+}
+
+/// Words and characters (with spaces) of one scene, and its replies.
+#[derive(Default)]
+struct SceneCount {
+    replies: usize,
+    speech: usize,
+    action: usize,
+    words: usize,
+    chars: usize,
+}
+
+impl SceneCount {
+    /// Counts `text` as printed: without notes and emphasis marks.
+    fn add(&mut self, text: &str, kind: Use) {
+        let plain = plain_text(text);
+        let words = plain.split_whitespace().count();
+
+        self.words += words;
+        self.chars += plain.chars().count();
+        match kind {
+            Use::Speech => self.speech += words,
+            Use::Action => self.action += words,
+            Use::Other => {}
+        }
+    }
+
+    /// Notes, synopses, sections and page breaks are no text of the book.
+    fn add_element(&mut self, element: &Element) {
+        match element {
+            Element::Action(t) => self.add(t, Use::Action),
+            Element::Dialogue(t) | Element::Parenthetical(t) => self.add(t, Use::Speech),
+            Element::Transition(t) | Element::Centered(t) | Element::Lyrics(t) => {
+                self.add(t, Use::Other);
+            }
+            Element::Character {
+                name, extension, ..
+            } => match extension {
+                Some(ext) => self.add(&format!("{name} ({ext})"), Use::Other),
+                None => self.add(name, Use::Other),
+            },
+            _ => {}
+        }
+    }
+}
+
+/// A book scene with its counts and length.
+struct SceneStat<'a> {
+    scene: &'a Scene,
+    eighths: usize,
+    count: SceneCount,
+}
+
+/// `part` of `whole` in percent, rounded; 0 for no whole.
+fn percent(part: usize, whole: usize) -> usize {
+    match whole {
+        0 => 0,
+        _ => (part * PERCENT_WHOLE + whole / HALF) / whole,
+    }
+}
+
+/// The middle of the sorted `values`; for an even number the mean of the two in the middle,
+/// rounded up. 0 for none.
+fn median(values: &[usize]) -> usize {
+    let mid = values.len() / HALF;
+    match values.len() % HALF {
+        _ if values.is_empty() => 0,
+        0 => (values[mid - 1] + values[mid]).div_ceil(HALF),
+        _ => values[mid],
     }
 }
 

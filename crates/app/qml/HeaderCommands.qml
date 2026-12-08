@@ -312,6 +312,7 @@ Item {
         texts: root.texts
         controller: root.controller
         dialog: exportDialog
+        versions: root.project.script_versions || 0
     }
 
     FreeCommands {

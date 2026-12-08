@@ -226,6 +226,27 @@ TestCase {
         fake.videoRunning = false
     }
 
+    // K-53: the revisions report needs a locked version; the menu entry and the palette know.
+    function test_the_revisions_report_needs_a_locked_version() {
+        const header = make()
+        const dialog = findChild(header, "exportDialog")
+        const files = findChild(dialog, "files")
+
+        verify(!entry(header, "exportMenu", "reportRevisions").enabled)
+        header.children.forEach(c => { if (c.menu) { c.menu.close() } })
+
+        fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats,
+                                            report_formats: fake.reportFormats, script_versions: 1, video: fake.video })
+        pick(header, "exportMenu", "reportRevisions")
+        compare(dialog.report, "revisionen")
+        tryCompare(files, "visible", true)
+        compare(files.currentFile.toString(), "file:///work/revisionen.pdf")
+        files.close()
+        tryCompare(files, "visible", false)
+        back()
+        verify(header.commandPalette.commands.some(c => c.id === "report.revisionen"))
+    }
+
     // DB-61: the reports sit under the outputs and in the palette; they ask for the file
     // only, and the extension typed (else the filter's) sets the format.
     function test_the_reports_are_in_the_menu() {
@@ -234,7 +255,8 @@ TestCase {
         const files = findChild(dialog, "files")
         const reports = { reportScenes: "szenen", reportPlaces: "spielorte",
                           reportCast: "figuren", reportExtract: "auszug",
-                          reportContacts: "kontakte", reportStatistics: "statistik" }
+                          reportContacts: "kontakte", reportStatistics: "statistik",
+                          reportNotes: "notizen", reportElements: "elemente" }
 
         for (const name in reports) {
             verify(entry(header, "exportMenu", name).enabled, name)

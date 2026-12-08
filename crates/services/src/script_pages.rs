@@ -62,6 +62,17 @@ pub struct ScriptPages {
     pub length: String,
 }
 
+impl ScriptPages {
+    /// What `page` is called on paper: `3`, or `3A` once the pages are locked (page 1 has no
+    /// break, so its number).
+    pub(crate) fn label_of(&self, page: usize) -> String {
+        self.breaks
+            .iter()
+            .find(|b| b.page == page)
+            .map_or_else(|| page.to_string(), |b| b.label.clone())
+    }
+}
+
 /// The catalogue key of the title page's bookmark.
 const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
 
@@ -413,6 +424,30 @@ impl Layout {
             || revision.changed.contains(&page.label)
     }
 
+    /// The printed rows that carry a mark of `revision`, in page order: what the PDF marks.
+    pub(crate) fn marked_rows(&self, revision: &Revision) -> Vec<MarkedRow> {
+        let mut rows = Vec::new();
+
+        for (place, page) in self.pagination.pages.iter().enumerate() {
+            for line in &page.lines {
+                if self.revised(line, Some(revision)) == Revised::No {
+                    continue;
+                }
+                let Some(at) = text_line(&self.located, line.element, line.offset) else {
+                    continue;
+                };
+
+                rows.push(MarkedRow {
+                    line: at,
+                    place,
+                    label: page.label.clone(),
+                });
+            }
+        }
+
+        rows
+    }
+
     /// Whether the text line a printed row is from is new or changed. A repeated name and
     /// (MORE) are not in the text.
     fn revised(&self, line: &klappe_script::Line, revision: Option<&Revision>) -> Revised {
@@ -426,6 +461,16 @@ impl Layout {
             false => Revised::No,
         }
     }
+}
+
+/// A printed row with a revision mark.
+pub(crate) struct MarkedRow {
+    /// The text line (from 0) the row is from.
+    pub(crate) line: usize,
+    /// The place of its page among the pages, struck ones counted.
+    pub(crate) place: usize,
+    /// What the page is called: `3`, `3A`.
+    pub(crate) label: String,
 }
 
 /// The face of text with `marks` in a line of `kind`; a scene heading is bold throughout.

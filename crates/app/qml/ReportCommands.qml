@@ -8,6 +8,8 @@ Item {
     required property var texts
     required property var controller
     required property var dialog
+    /// How many versions are locked; the revisions report needs one.
+    property int versions: 0
 
     readonly property alias scenes: actScenes
     readonly property alias places: actPlaces
@@ -16,8 +18,11 @@ Item {
     readonly property alias contacts: actContacts
     readonly property alias statistics: actStatistics
     readonly property alias dialogue: actDialogue
+    readonly property alias notes: actNotes
+    readonly property alias revisions: actRevisions
+    readonly property alias elements: actElements
     /// In the order of the palette.
-    readonly property var actions: [actScenes, actPlaces, actCast, actExtract, actContacts, actStatistics, actDialogue]
+    readonly property var actions: [actScenes, actPlaces, actCast, actExtract, actContacts, actStatistics, actDialogue, actNotes, actRevisions, actElements]
 
     visible: false
     width: 0
@@ -79,5 +84,32 @@ Item {
         text: reports.texts.t("report.dialog")
         enabled: reports.controller.loaded
         onTriggered: reports.dialog.requestReport("dialog")
+    }
+    // K-80: every note and synopsis with scene and page.
+    CommandAction {
+        id: actNotes
+        cmd: "report.notizen"
+        group: "export"
+        text: reports.texts.t("report.notizen")
+        enabled: reports.controller.loaded
+        onTriggered: reports.dialog.requestReport("notizen")
+    }
+    // K-53: the scenes changed since the last locked version; none without one.
+    CommandAction {
+        id: actRevisions
+        cmd: "report.revisionen"
+        group: "export"
+        text: reports.texts.t("report.revisionen")
+        enabled: reports.controller.loaded && reports.versions > 0
+        onTriggered: reports.dialog.requestReport("revisionen")
+    }
+    // K-70: every element with the scenes and pages that need it.
+    CommandAction {
+        id: actElements
+        cmd: "report.elemente"
+        group: "export"
+        text: reports.texts.t("report.elemente")
+        enabled: reports.controller.loaded
+        onTriggered: reports.dialog.requestReport("elemente")
     }
 }

@@ -249,6 +249,7 @@ fn every_table_is_a_pdf_on_landscape_sheets() {
         Report::Places,
         Report::Cast,
         Report::Extract,
+        Report::Notes,
     ] {
         let pdf = write(&mut s, report, ReportFormat::Pdf, "report-pdf-file");
 
@@ -288,6 +289,9 @@ fn ods_and_xlsx_hold_the_cells() {
 
     for format in [ReportFormat::Ods, ReportFormat::Xlsx] {
         let bytes = write(&mut s, Report::Cast, format, "report-sheets-file");
+        let notes = write(&mut s, Report::Notes, format, "report-sheets-notes");
+        assert!(notes.starts_with(b"PK\x03\x04"), "{}", format.name());
+        assert!(String::from_utf8_lossy(&notes).contains("Notizen und Synopsen"));
 
         // A zip, its entries stored: the cells are in the bytes.
         assert!(bytes.starts_with(b"PK\x03\x04"));
@@ -312,7 +316,10 @@ fn the_overview_offers_the_reports() {
             "auszug",
             "kontakte",
             "statistik",
-            "dialog"
+            "dialog",
+            "notizen",
+            "revisionen",
+            "elemente"
         ]
     );
     assert_eq!(overview.report_formats, ["pdf", "csv", "ods", "xlsx"]);
@@ -362,4 +369,40 @@ fn a_book_without_scenes_has_no_report() {
             "No scenes in the book"
         );
     }
+}
+
+/// Scene 1's heading holds a note and an emphasis mark; ANNA speaks in it.
+fn open_marked(name: &str) -> Session {
+    let dir = dir_of(name);
+    let heading = "INT. SAAL - TAG [[Kopfnotiz]] *HELL*";
+    let mut project = Project::new("Test");
+    project.characters = vec![character("anna")];
+    project.scenes = vec![scene("aaaa", "1", heading)];
+    let book = format!("{heading} #1#\n\nANNA\nHallo.\n");
+    klappe_store::save(&dir, &project, Some(&book)).unwrap();
+
+    Session::open(&dir).unwrap()
+}
+
+#[test]
+fn reports_show_a_heading_as_printed() {
+    let mut s = open_marked("report-plain");
+    let printed = "INT. SAAL - TAG HELL";
+
+    let scenes = rows(&mut s, Report::Scenes, "report-plain-scenes");
+    let path = dir_of("report-plain-dialog").with_extension("csv");
+    s.export_dialogue("anna", ReportFormat::Csv, &path, Language::German)
+        .unwrap();
+    let dialogue = std::fs::read_to_string(&path).unwrap();
+    let extract = write(
+        &mut s,
+        Report::Extract,
+        ReportFormat::Pdf,
+        "report-plain-extract",
+    );
+    let extract = String::from_utf8_lossy(&extract);
+
+    assert_eq!(scenes[1][1], printed);
+    assert!(dialogue.contains(&format!("1  {printed}")), "{dialogue}");
+    assert!(extract.contains(printed) && !extract.contains("Kopfnotiz"));
 }
