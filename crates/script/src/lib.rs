@@ -27,6 +27,7 @@ mod lint_fix;
 mod numbering;
 mod outline;
 mod pages;
+mod paragraphs;
 mod parse;
 mod quote;
 mod search;
@@ -83,7 +84,7 @@ pub use shown::{
 pub use text::normal;
 pub use title::{set_title_fields, title_fields, TITLE_KEYS};
 pub use write::write;
-pub use xml::FdxError;
+pub use xml::XmlError;
 
 /// One block of a screenplay.
 #[derive(Debug, Clone, PartialEq, Eq)]

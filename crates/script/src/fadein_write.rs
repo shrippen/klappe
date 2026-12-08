@@ -10,9 +10,8 @@
 //! Written so that `read_fadein` gives the book back (`fadein_read.rs` is the other half).
 
 use crate::fadein_read::{MARK_AUTHOR, MARK_CONTACT, MARK_COPYRIGHT, MARK_DRAFT, MARK_TITLE};
-use crate::fdx::Style;
-use crate::fdx_write::{note_runs, text_without_notes};
 use crate::inline::plain_text;
+use crate::paragraphs::{block_end, note_runs, text_without_notes, Style};
 use crate::title::rank;
 use crate::xml::{Kid, Node};
 use crate::{Element, PageSize, Script};
@@ -572,16 +571,6 @@ fn run(style: Style, text: &str) -> Node {
     }
 
     node.with_text(text)
-}
-
-/// The index after the cue at `start` and its parentheticals and dialogue.
-fn block_end(elements: &[Element], start: usize) -> usize {
-    let lines = elements[start + 1..]
-        .iter()
-        .take_while(|el| matches!(el, Element::Parenthetical(_) | Element::Dialogue(_)))
-        .count();
-
-    start + 1 + lines
 }
 
 /// A field of the title page as Fade In sets it.
