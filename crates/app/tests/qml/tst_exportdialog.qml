@@ -443,4 +443,50 @@ TestCase {
         compare(dialog.range, "whole")
         compare(findChild(dialog.contentItem, "range").currentIndex, 0)
     }
+
+    // D-78: the report view takes the dialogue's character and no file; the choice is the signal.
+    function test_the_report_view_asks_for_the_character_only() {
+        const dialog = make()
+        const picked = []
+        dialog.figurePicked.connect(id => picked.push(id))
+
+        dialog.requestFigure()
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "figureBox").activated(1)
+        dialog.accept()
+
+        tryCompare(dialog, "opened", false)
+        compare(picked, ["bob"])
+        compare(fake.calls, [])
+        verify(!findChild(dialog, "files").visible)
+    }
+
+    // The report view knows the character already: the file is asked for at once.
+    function test_the_report_view_skips_a_known_character() {
+        const dialog = make()
+
+        dialog.requestReport("dialog", "bob")
+        dialog.save("file:///work/Dialog.ods")
+
+        verify(!dialog.opened)
+        compare(fake.calls, [["exportDialogue", "bob", "ods", "file:///work/Dialog.ods"]])
+    }
+
+    // Asking for the character alone must not stay on for the menu's dialogue.
+    function test_the_report_view_figure_ask_does_not_stay_on() {
+        const dialog = make()
+        const picked = []
+        dialog.figurePicked.connect(id => picked.push(id))
+        dialog.requestFigure()
+        tryCompare(dialog, "opened", true)
+        dialog.close()
+        tryCompare(dialog, "opened", false)
+
+        dialog.requestReport("dialog")
+        tryCompare(dialog, "opened", true)
+        dialog.accept()
+
+        tryCompare(dialog, "opened", false)
+        compare(picked, [])
+    }
 }
