@@ -140,6 +140,40 @@ TestCase {
         compare(entry(header, "exportMenu", "scriptPdf").text, "Screenplay as PDF …")
     }
 
+    // K-18: the treatment sits under the screenplay; it asks the paper only, then the file.
+    function test_the_export_menu_outputs_the_treatment() {
+        const header = make()
+
+        const item = entry(header, "exportMenu", "treatmentPdf")
+        compare(item.text, "Treatment als PDF …")
+        pick(header, "exportMenu", "treatmentPdf")
+
+        const dialog = findChild(header, "treatmentPdfDialog")
+        tryCompare(dialog, "opened", true)
+        compare(dialog.paper, "letter")
+        verify(!findChild(dialog, "numbers").visible)
+        verify(!findChild(dialog, "header").visible)
+        verify(!findChild(dialog, "revisions").visible)
+        compare(dialog.title, "Treatment ausgeben")
+        compare(fake.calls, [])
+
+        dialog.paper = "a4"
+        dialog.save("file:///work/Wartburg.pdf")
+        compare(fake.calls, [["exportTreatment", "a4", "file:///work/Wartburg.pdf"]])
+        dialog.close()
+    }
+
+    function test_the_treatment_is_in_the_palette_and_english_too() {
+        const header = make()
+
+        const found = header.commands.find(c => c.id === "export.treatmentpdf")
+        verify(found)
+        compare(found.text, "Treatment als PDF …")
+        verify(found.enabled)
+        const english = createTemporaryObject(headerComponent, tc, { texts: en })
+        compare(entry(english, "exportMenu", "treatmentPdf").text, "Treatment as PDF …")
+    }
+
     // DB-72: next to the PDF, the Final Draft file; it asks for the file only.
     function test_the_export_menu_outputs_the_screenplay_as_fdx() {
         const header = make()

@@ -182,20 +182,23 @@ fn sheets_in(pdf: &[u8]) -> usize {
 }
 
 #[test]
-fn the_scene_report_lists_number_heading_length_and_figures() {
+fn the_scene_report_lists_number_heading_synopsis_length_and_figures() {
     let mut s = open("report-scenes");
 
     let rows = rows(&mut s, Report::Scenes, "report-scenes-csv");
 
-    assert_eq!(rows[0], ["Nummer", "Kopf", "Länge (Seiten)", "Figuren"]);
+    assert_eq!(
+        rows[0],
+        ["Nummer", "Kopf", "Synopse", "Länge (Seiten)", "Figuren"]
+    );
     // The length is the layout's, in eighths of a page: a short scene is not empty.
-    assert_eq!(&rows[1][..2], ["14", "INT. WACHRAUM – NACHT"]);
-    assert!(!rows[1][2].is_empty());
+    assert_eq!(&rows[1][..3], ["14", "INT. WACHRAUM – NACHT", ""]);
+    assert!(!rows[1][3].is_empty());
     // A speaking figure first, then one without dialog from the sheet; the CSV quotes the list.
-    assert_eq!(rows[1][3..], ["\"ANNA", " BOB\""]);
+    assert_eq!(rows[1][4..], ["\"ANNA", " BOB\""]);
     assert_eq!(rows[2][..2], ["23", "EXT. HAFEN – NACHT"]);
-    assert_eq!(rows[2].len(), 4);
-    assert_eq!(rows[2][3], "");
+    assert_eq!(rows[2].len(), 5);
+    assert_eq!(rows[2][4], "");
 }
 
 #[test]

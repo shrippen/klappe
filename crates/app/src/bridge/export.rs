@@ -7,7 +7,8 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::{
-    error_text, fadein_loss_text, fdx_loss_text, osf_loss_text, FadeInWriteLoss, FdxLoss,
+    error_text, fadein_loss_text, fdx_loss_text, osf_loss_text, treatment_missing_text,
+    FadeInWriteLoss, FdxLoss,
 };
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
@@ -400,6 +401,37 @@ impl qobject::Controller {
 
         // The sheet was set and the screenplay laid out again; the project view shows both.
         self.as_mut().refresh();
+        self.as_mut()
+            .say_saved(message, ok.then_some(path.as_path()));
+
+        ok
+    }
+
+    pub(super) fn export_treatment(
+        mut self: Pin<&mut Self>,
+        paper: &QString,
+        path: &QString,
+    ) -> bool {
+        let language = self.rust().language;
+        let path = fileurl::to_path(&path.to_string());
+        let Some(path) = self.as_mut().named_file(path, SCRIPT_EXTENSION) else {
+            return false;
+        };
+        let Some(s) = self.as_mut().session() else {
+            return false;
+        };
+
+        // An unknown paper is the project's.
+        let paper = ScriptPaper::from_name(&paper.to_string()).unwrap_or(s.project().script.paper);
+        let result = s.export_treatment_pdf(&path, paper);
+        let ok = result.is_ok();
+        let message = match result {
+            Ok(missing) => with_lost(
+                saved_text(language, "script.treatmentSaved", &path),
+                treatment_missing_text(language, &missing),
+            ),
+            Err(e) => error_text(language, &e),
+        };
         self.as_mut()
             .say_saved(message, ok.then_some(path.as_path()));
 

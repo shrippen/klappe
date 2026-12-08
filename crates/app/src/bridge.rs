@@ -1478,6 +1478,12 @@ pub mod qobject {
             path: &QString,
         ) -> bool;
 
+        /// Writes the treatment (K-18) as PDF to `path` on `paper` (`a4`, `letter`; the project
+        /// keeps its own); the status names the scenes left out for want of a synopsis.
+        #[qinvokable]
+        #[cxx_name = "exportTreatment"]
+        fn export_treatment(self: Pin<&mut Self>, paper: &QString, path: &QString) -> bool;
+
         /// The file URL the screenplay is offered under as `extension` says (`pdf`, `fdx`, `fadein`, `osf`):
         /// next to the project folder, named by the project's title; empty without a project.
         #[qinvokable]
