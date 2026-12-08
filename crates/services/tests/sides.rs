@@ -184,27 +184,18 @@ fn dialogue_before_the_first_heading_counts() {
     assert!(pdf.contains("(Hallo.) Tj"), "{pdf}");
 }
 
-/// The sections above a scene stand above it in the sides' outline, and only those of the
-/// scenes the figure is in.
+/// The sides outline their scenes only: a few pages need no acts (owner, 08.12.2026).
 #[test]
-fn the_outline_of_sides_has_the_sections_above_the_scenes() {
+fn the_outline_of_sides_has_no_sections() {
     let book = "# Akt eins\n\nINT. EINS - TAG\n\nANNA\nHallo.\n\n\
-# Akt zwei\n\nINT. ZWEI - TAG\n\nBERT\nJa.\n\n\
-# Akt drei\n\nINT. DREI - TAG\n\nBERT\nJa.\n\n\
-INT. VIER - TAG\n\nANNA\nNoch einmal.\n\n";
+# Akt zwei\n\nINT. ZWEI - TAG\n\nANNA\nJa.\n\n# Ende\n";
     let mut s = open("sides-sections", book);
     let pdf = sides(&mut s, "sides-sections", "ANNA").unwrap();
 
-    let at = |title: &str| pdf.find(&format!("/Title ({title}")).unwrap();
-    assert!(!pdf.contains("/Title (Akt zwei)"), "{pdf}");
-    assert!(at("Akt eins") < at("1 INT. EINS"), "{pdf}");
-    assert!(at("1 INT. EINS") < at("Akt drei"), "{pdf}");
-    assert!(at("Akt drei") < at("4 INT. VIER"), "{pdf}");
-    // Each act holds one scene.
-    for act in ["Akt eins", "Akt drei"] {
-        let from = at(act);
-        let item = &pdf[from..from + pdf[from..].find(">>").unwrap()];
-        assert!(item.contains("/Count 1"), "{act}: {item}");
+    assert!(pdf.contains("/Title (1 INT. EINS"), "{pdf}");
+    assert!(pdf.contains("/Title (2 INT. ZWEI"), "{pdf}");
+    for title in ["Akt eins", "Akt zwei", "Ende"] {
+        assert!(!pdf.contains(&format!("/Title ({title}")), "{title}: {pdf}");
     }
 }
 
@@ -236,19 +227,4 @@ fn sections_do_not_change_what_the_sides_print() {
 
     assert!(!drawn(&a).is_empty());
     assert_eq!(drawn(&a), drawn(&b));
-}
-
-/// Each title is a bookmark once, wherever the section stands in its scene.
-#[test]
-fn a_section_inside_a_scene_is_outlined_once() {
-    let synopsis = "INT. EINS - TAG\n\nANNA\nHallo.\n\n# Akt zwei\n= Worum es geht\n\n\
-INT. ZWEI - TAG\n\nANNA\nJa.\n\n";
-    let mid = "INT. EINS - TAG\n\nANNA\nHallo.\n\n# Akt zwei\n\nHandlung.\n\n\
-INT. ZWEI - TAG\n\nANNA\nJa.\n\n";
-
-    for (name, book) in [("sides-syn", synopsis), ("sides-mid", mid)] {
-        let pdf = sides(&mut open(name, book), name, "ANNA").unwrap();
-
-        assert_eq!(pdf.matches("/Title (Akt zwei)").count(), 1, "{name}: {pdf}");
-    }
 }
