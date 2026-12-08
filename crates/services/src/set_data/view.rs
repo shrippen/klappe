@@ -126,7 +126,8 @@ fn shots(sheet: &Sheet) -> Vec<SetShot> {
     }
 
     // A setup answered for a shot that has no take yet still says `hdri`.
-    for setup in &sheet.setups {
+    let live: Vec<_> = sheet.live_days().iter().map(|d| d.id).collect();
+    for setup in sheet.setups.iter().filter(|s| live.contains(&s.day_id)) {
         if let Some(id) = setup.shot.v.as_ref().and_then(|r| r.id.clone()) {
             by_shot.entry(id).or_default();
         }

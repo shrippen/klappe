@@ -69,4 +69,10 @@ fn the_device_id_is_made_once_in_the_companions_format() {
     // An id that is there (made by klappe-abzug) is kept.
     fs::write(config.join("geraet"), "12345678\n").unwrap();
     assert_eq!(this_device(&config).unwrap(), "12345678");
+
+    // One klappe-abzug would not take is made anew, as abzug does.
+    fs::write(config.join("geraet"), "laptop\n").unwrap();
+    let made = this_device(&config).unwrap();
+    assert_ne!(made, "laptop");
+    assert_eq!(made.len(), 8);
 }

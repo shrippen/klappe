@@ -72,7 +72,8 @@ pub fn write_device_file(
 /// config dir, see `config_dir`); made once, in the Companion's format, when it is not there.
 pub fn this_device(config: &Path) -> Result<String, StoreError> {
     let file = config.join(DEVICE_FILE);
-    if let Some(id) = device_id(&file)? {
+    // klappe-abzug keeps the same file: an id it would not take is made anew, as it does.
+    if let Some(id) = device_id(&file)?.filter(|id| is_device_id(id)) {
         return Ok(id);
     }
 
@@ -93,6 +94,11 @@ fn new_device_id() -> String {
     let raw = (hasher.finish() & u64::from(u32::MAX)) as u32;
 
     format!("{:0width$x}", raw.max(1), width = DEVICE_DIGITS)
+}
+
+/// 8 lowercase hex digits, the rule of `klappe-abzug` (`abzug/src/device.rs` `valid`).
+fn is_device_id(id: &str) -> bool {
+    id.len() == DEVICE_DIGITS && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn module_dir(dir: &Path, module: &str) -> PathBuf {
