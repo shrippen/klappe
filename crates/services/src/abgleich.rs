@@ -148,7 +148,7 @@ impl Abgleich {
     /// `Lauf::held` for `confirm`.
     pub fn run(&self) -> Result<Lauf, ServiceError> {
         let ctx = self.context()?;
-        let planned = plan(&ctx.local, &ctx.remote, &ctx.state, &ctx.ziel, &[]);
+        let planned = plan(&ctx.local, &ctx.remote, &ctx.state, &ctx.ziel);
         if let Some(refusal) = planned.refused {
             let held = Lauf::held(refusal, planned.held, &ctx.local, &ctx.remote);
             return Ok(Lauf {
@@ -167,7 +167,7 @@ impl Abgleich {
             return Ok(Lauf::default());
         };
         let ctx = self.context()?;
-        let planned = plan(&ctx.local, &ctx.remote, &ctx.state, &ctx.ziel, &[]);
+        let planned = plan(&ctx.local, &ctx.remote, &ctx.state, &ctx.ziel);
         let now = match planned.refused {
             Some(_) => planned.held,
             None => planned.steps,

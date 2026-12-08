@@ -132,6 +132,7 @@ pub fn sync_files(dir: &Path) -> Result<Vec<SyncFile>, StoreError> {
             let Ok(name) = entry.file_name().into_string() else {
                 continue;
             };
+            // Only for cost (no hashing of `.git`); `klappe_abgleich::plan` is the rule.
             if name.starts_with(HIDDEN_PREFIX) {
                 continue;
             }

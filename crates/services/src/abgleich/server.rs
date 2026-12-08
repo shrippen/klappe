@@ -33,7 +33,7 @@ pub(super) struct Tree {
 }
 
 /// Every file below server folder `folder`, with paths below it; `None` if the folder is
-/// not there. What starts with `.` is never entered or listed: it is never synced.
+/// not there. What starts with `.` is not entered or listed, to spare the requests.
 pub(super) fn list_tree(client: &Client, folder: &str) -> Result<Option<Tree>, RemoteError> {
     let Some(top) = client.list_all(folder)? else {
         return Ok(None);
@@ -46,6 +46,7 @@ pub(super) fn list_tree(client: &Client, folder: &str) -> Result<Option<Tree>, R
         let left_out = listing.left_out.iter().map(|name| join(&prefix, name));
         tree.left_out.extend(left_out);
         for entry in listing.entries {
+            // Only for cost (no listing of `.git`); `klappe_abgleich::plan` is the rule.
             if entry.name.starts_with(HIDDEN_PREFIX) {
                 continue;
             }

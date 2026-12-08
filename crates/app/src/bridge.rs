@@ -1544,6 +1544,13 @@ pub mod qobject {
         #[cxx_name = "scriptFormats"]
         fn script_formats(self: &Self) -> QString;
 
+        /// The reports, as JSON (`[{ id, key }]`: `key` is the catalogue key of the name) in the
+        /// order the menu offers them; the same without a project. Which can be written now is
+        /// `reports_ready` of the project view.
+        #[qinvokable]
+        #[cxx_name = "reportList"]
+        fn report_list(self: &Self) -> QString;
+
         /// Writes the screenplay as a file of `format` (an id of `scriptFormats`:
         /// `fdx`, `fadeIn`, `osf`; DB-72, K-07, K-09) to `path`; the status says where it went and
         /// what the format has no place for (notes, sections, …). A name typed without the

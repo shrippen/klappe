@@ -211,7 +211,11 @@ impl Session {
                 })
                 .into(),
             video: crate::video_options::video_choices(),
-            reports: Report::ALL.map(Report::name).into(),
+            reports_ready: Report::ALL
+                .into_iter()
+                .filter(|r| r.possible(self.versions().len()))
+                .map(Report::name)
+                .collect(),
             report_formats: ReportFormat::ALL.map(ReportFormat::name).into(),
             views: self
                 .saved_views()
