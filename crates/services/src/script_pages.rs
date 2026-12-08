@@ -22,6 +22,7 @@ use klappe_script::{
 pub use klappe_export::SceneNumbers;
 
 use crate::catalog::Language;
+use crate::scene_number::printed_numbers;
 use crate::session::{Revision, Revisions};
 use crate::versions::text_language;
 
@@ -357,12 +358,12 @@ impl Layout {
         only_changed: bool,
         above: &mut HashMap<usize, Vec<ScriptSection>>,
     ) -> Vec<ScriptPage> {
-        let ordinal = |element: usize| {
-            self.pagination
-                .scenes
+        let printed = printed_numbers(&self.located);
+        let number_of = |element: usize| {
+            printed
                 .iter()
-                .position(|s| s.element == element)
-                .map(|i| (i + 1).to_string())
+                .find(|p| p.element == element)
+                .map(|p| p.number.clone())
         };
 
         self.pagination
@@ -399,11 +400,8 @@ impl Layout {
                             }
                             _ => Vec::new(),
                         },
-                        // A heading without a number gets its place in the script.
                         scene_number: match (line.kind, line.offset) {
-                            (PageKind::Heading, 0) => {
-                                line.number.clone().or_else(|| ordinal(line.element))
-                            }
+                            (PageKind::Heading, 0) => number_of(line.element),
                             _ => None,
                         },
                     })

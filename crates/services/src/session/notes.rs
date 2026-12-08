@@ -14,6 +14,7 @@ use klappe_export::ReportTable;
 use klappe_script::{inline_notes, parse_located, plain_text, scene_spans, Element, Located};
 
 use super::Session;
+use crate::scene_number::printed_numbers;
 use crate::script_pages::ScriptPages;
 use crate::Language;
 
@@ -38,18 +39,19 @@ impl Session {
         let located = parse_located(self.script_text());
         let spans = scene_spans(&located);
         let pages = self.script_pages();
-        let mut place = 0;
+        let printed = printed_numbers(&located);
         let scenes: Vec<Option<Where>> = spans
             .iter()
             .map(|span| {
-                let head = &located[span.head?];
-                let Element::SceneHeading { text, number } = &head.element else {
+                let at = span.head?;
+                let head = &located[at];
+                let Element::SceneHeading { text, .. } = &head.element else {
                     return None;
                 };
-                place += 1;
+                let number = printed.iter().find(|p| p.element == at)?;
 
                 Some(Where {
-                    number: number.clone().unwrap_or_else(|| place.to_string()),
+                    number: number.number.clone(),
                     heading: plain_text(text),
                     page: pages.map(|p| page_of(p, head)).unwrap_or_default(),
                 })

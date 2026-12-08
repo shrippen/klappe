@@ -39,6 +39,7 @@ mod project_edit;
 mod removal;
 mod report;
 mod scene_location;
+mod scene_number;
 mod scene_text;
 mod script_pages;
 mod script_refs;

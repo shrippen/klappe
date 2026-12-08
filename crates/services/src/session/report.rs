@@ -196,6 +196,7 @@ impl Session {
     /// Number, heading, synopses, length (pages in eighths, from the layout) and characters.
     fn report_scene_rows(&self) -> Vec<Vec<String>> {
         let book = self.script.scenes();
+        let numbers = self.printed_numbers();
 
         self.book_scenes()
             .map(|(i, scene)| {
@@ -212,7 +213,7 @@ impl Session {
                     .collect();
 
                 vec![
-                    scene.number.clone(),
+                    numbers.of(scene),
                     // As printed: without notes and emphasis marks.
                     plain_text(&scene.heading),
                     synopses.join(SYNOPSIS_SEPARATOR),
@@ -235,6 +236,7 @@ impl Session {
     fn place_report_rows(&self) -> Vec<Vec<String>> {
         let (mut places, _) = self.shot_scenes();
         let in_book: Vec<usize> = self.book_scenes().map(|(i, _)| i).collect();
+        let numbers = self.printed_numbers();
         for (i, place) in places.iter_mut().enumerate() {
             if !in_book.contains(&i) {
                 *place = None;
@@ -251,27 +253,26 @@ impl Session {
             }
         }
 
+        // The printed numbers of the scenes in any of the places `members`.
+        let scenes_in = |members: &[usize]| {
+            self.project
+                .scenes
+                .iter()
+                .zip(&places)
+                .filter(|(_, o)| {
+                    o.is_some_and(|o| members.iter().any(|i| self.places[*i].id == o.id))
+                })
+                .map(|(s, _)| numbers.of(s))
+                .collect::<Vec<_>>()
+                .join(LIST_SEPARATOR)
+        };
+
         let mut out = Vec::new();
         for (group, members) in groups {
             let places_of = |i: &usize| &self.places[*i];
             let own = members.len() == 1 && same_place_name(&places_of(&members[0]).name, group);
             if !own {
-                let scenes = self
-                    .project
-                    .scenes
-                    .iter()
-                    .zip(&places)
-                    .filter(|(_, o)| {
-                        o.is_some_and(|o| members.iter().any(|i| self.places[*i].id == o.id))
-                    })
-                    .map(|(s, _)| s.number.clone())
-                    .collect::<Vec<_>>();
-
-                out.push(vec![
-                    group.to_owned(),
-                    String::new(),
-                    scenes.join(LIST_SEPARATOR),
-                ]);
+                out.push(vec![group.to_owned(), String::new(), scenes_in(&members)]);
             }
 
             for i in members {
@@ -281,7 +282,7 @@ impl Session {
                 out.push(vec![
                     format!("{indent}{}", p.name),
                     p.location_name.clone(),
-                    p.scenes.join(LIST_SEPARATOR),
+                    scenes_in(&[i]),
                 ]);
             }
         }
@@ -308,6 +309,7 @@ impl Session {
             .collect();
 
         let numbers = self.cast_numbers();
+        let printed = self.printed_numbers();
         let mut head = vec![scene_head.to_owned()];
         head.extend(cast.iter().map(|c| match numbers.get(&c.id) {
             Some(number) => format!("{number}{NUMBER_SEPARATOR}{}", c.name),
@@ -317,7 +319,7 @@ impl Session {
             .book_scenes()
             .zip(&in_scenes)
             .map(|((_, scene), ids)| {
-                let mut row = vec![scene.number.clone()];
+                let mut row = vec![printed.of(scene)];
                 for c in &cast {
                     if !ids.contains(&c.id.as_str()) {
                         row.push(String::new());
@@ -364,12 +366,13 @@ impl Session {
     /// Scene, category, element and status: a row per element of a scene.
     fn element_rows_of_scenes(&self, language: Language) -> Vec<Vec<String>> {
         let mut rows = Vec::new();
+        let numbers = self.printed_numbers();
 
         for (i, scene) in self.book_scenes() {
             for (category, elements) in self.extract_categories(i, scene) {
                 for element in elements {
                     rows.push(vec![
-                        scene.number.clone(),
+                        numbers.of(scene),
                         language.text(&format!("elementCategory.{}", category.name())),
                         element.name.clone(),
                         language.text(&format!("elementStatus.{}", element.status.name())),
@@ -404,6 +407,8 @@ impl Session {
     /// A page per scene: head, the sheet's facts, a box per category that has elements and one
     /// for the characters.
     fn extract_pages(&self, language: Language) -> Vec<ExtractPage> {
+        let numbers = self.printed_numbers();
+
         self.book_scenes()
             .map(|(i, scene)| {
                 let sheet = &scene.sheet;
@@ -444,7 +449,7 @@ impl Session {
                 ExtractPage {
                     title: format!(
                         "{}{NUMBER_SEPARATOR}{}",
-                        scene.number,
+                        numbers.of(scene),
                         plain_text(&scene.heading)
                     )
                     .trim()
