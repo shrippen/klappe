@@ -19,8 +19,8 @@ mod server;
 
 use std::path::{Path, PathBuf};
 
-use klappe_abgleich::{plan, Local, Remote, State};
-use klappe_remote::{Account, Client, Trust};
+use klappe_abgleich::{address, plan, Local, Remote, State};
+use klappe_remote::{join, Account, Client, Trust};
 use klappe_store::{read_state, remove_state, state_file, sync_files, write_state};
 
 pub use konto::{read_konto, remove_konto, write_konto, Konto, NextcloudLogin};
@@ -45,6 +45,14 @@ struct Context {
     remote: Vec<Remote>,
     /// Names the server listed but Klappe leaves out (`server::Tree::left_out`).
     left_out: Vec<String>,
+}
+
+/// A folder on the server, as the window's folder browser lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerFolder {
+    pub name: String,
+    /// The whole path from the account's top (`Film/Szene 1`), to link it or list it.
+    pub path: String,
 }
 
 /// The connection of one project with its server folder.
@@ -95,9 +103,9 @@ impl Abgleich {
         Ok(())
     }
 
-    /// The names of the folders in server folder `path` (`""` for the top), sorted; none for a
+    /// The folders in server folder `path` (`""` for the top), sorted by name; none for a
     /// folder that is not there. Hidden folders are left out.
-    pub fn folders(&self, path: &str) -> Result<Vec<String>, ServiceError> {
+    pub fn folders(&self, path: &str) -> Result<Vec<ServerFolder>, ServiceError> {
         let entries = self.client.list(path)?.unwrap_or_default();
         let mut names: Vec<String> = entries
             .into_iter()
@@ -106,7 +114,13 @@ impl Abgleich {
             .collect();
         names.sort();
 
-        Ok(names)
+        Ok(names
+            .into_iter()
+            .map(|name| ServerFolder {
+                path: join(path, &name),
+                name,
+            })
+            .collect())
     }
 
     pub fn make_folder(&self, path: &str) -> Result<(), ServiceError> {
@@ -116,15 +130,7 @@ impl Abgleich {
     /// The server folder the project is linked to, from the state kept for it; `None` if it
     /// is not linked, or was linked under another account.
     pub fn link(&self) -> Result<Option<String>, ServiceError> {
-        let state = self.state()?;
-        let base = State::new(&self.url);
-        let rest = state
-            .ziel()
-            .strip_prefix(base.ziel())
-            .and_then(|r| r.strip_prefix(PATH_SEPARATOR))
-            .filter(|r| !r.is_empty());
-
-        Ok(rest.map(unescape))
+        Ok(self.state()?.folder(&self.url))
     }
 
     /// Links the project to server folder `ziel`, with a new, empty state: the first run then
@@ -134,7 +140,7 @@ impl Abgleich {
         if path.is_empty() {
             return Err(SyncProblem::NoFolder.into());
         }
-        let state = State::new(&self.address(&path));
+        let state = State::new(&address(&self.url, &path));
 
         Ok(write_state(&self.state_file, &state.write()?)?)
     }
@@ -188,13 +194,6 @@ impl Abgleich {
         }
     }
 
-    /// The state's address of folder `path`. A `%` in a name is written `%25`, so the
-    /// state's normal form (which decodes `%XX`) cannot turn `a%20b` into `a b`.
-    fn address(&self, path: &str) -> String {
-        let path = path.replace('%', "%25");
-        format!("{}/{path}", self.url.trim_end_matches(PATH_SEPARATOR))
-    }
-
     /// Lists both sides. A server folder that is not there is made, and counts as empty.
     fn context(&self) -> Result<Context, ServiceError> {
         let Some(path) = self.link()? else {
@@ -218,7 +217,7 @@ impl Abgleich {
         };
 
         Ok(Context {
-            ziel: self.address(&path),
+            ziel: address(&self.url, &path),
             path,
             state,
             local,
@@ -236,29 +235,4 @@ fn clean(path: &str) -> String {
         .collect();
 
     parts.join("/")
-}
-
-/// Decodes the `%XX` escapes the state's address holds.
-fn unescape(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let hex = bytes
-            .get(i + 1..i + 3)
-            .and_then(|h| std::str::from_utf8(h).ok())
-            .and_then(|h| u8::from_str_radix(h, 16).ok());
-        match (bytes[i], hex) {
-            (b'%', Some(byte)) => {
-                out.push(byte);
-                i += 3;
-            }
-            (byte, _) => {
-                out.push(byte);
-                i += 1;
-            }
-        }
-    }
-
-    String::from_utf8_lossy(&out).into_owned()
 }

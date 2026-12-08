@@ -180,7 +180,9 @@ impl qobject::Controller {
                         a.make_folder(new)?;
                     }
 
-                    a.folders(&path)
+                    let folders = a.folders(&path)?;
+
+                    Ok(folders.into_iter().map(|f| f.name).collect::<Vec<_>>())
                 });
 
                 listed.map_err(|e| error_text(language, &e))

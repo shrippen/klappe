@@ -5,12 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use klappe_abgleich::{
     next_state, Action, ConflictKind as Kind, Local, Outcome, Remote, Seen, State, Step,
 };
-use klappe_remote::Condition;
+use klappe_remote::{join, Condition};
 use klappe_store::{read_sync_file, remove_sync_file, sync_hash, write_state, write_sync_file};
 
 use crate::abgleich::lauf::{kind_of, Konflikt, Lauf, Moved};
 use crate::abgleich::problem::{is_changed, is_fatal};
-use crate::abgleich::server::{find_file, join, list_tree};
+use crate::abgleich::server::{find_file, list_tree};
 use crate::abgleich::{Abgleich, Context};
 use crate::error::ServiceError;
 

@@ -33,4 +33,4 @@ mod tests;
 
 pub use name::{conflict_name, Stamp};
 pub use plan::{plan, Action, ConflictKind, Local, Plan, Refusal, Remote, Side, Step};
-pub use state::{next_state, AbgleichError, Outcome, Seen, State};
+pub use state::{address, next_state, AbgleichError, Outcome, Seen, State};

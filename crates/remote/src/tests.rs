@@ -451,5 +451,30 @@ fn fetch_tree_of_missing_folder_is_none() {
     );
 }
 
+#[test]
+fn list_tree_names_every_file_below_without_getting_any() {
+    let server = serve(tree_answer);
+
+    let tree = client(&server)
+        .list_tree("/Film 1.klappe/", |path| path == "bilder")
+        .unwrap()
+        .unwrap();
+
+    let mut paths: Vec<&str> = tree.files.iter().map(|f| f.path.as_str()).collect();
+    paths.sort();
+    assert_eq!(paths, ["projekt.toml", "szenen/a.json"]);
+    assert!(tree.left_out.is_empty());
+    let requests = seen(&server);
+    assert!(requests.iter().all(|s| s.method == "PROPFIND"));
+    assert!(!requests.iter().any(|s| s.path.contains("bilder")));
+}
+
+#[test]
+fn list_tree_of_missing_folder_is_none() {
+    let server = serve(tree_answer);
+
+    assert_eq!(client(&server).list_tree("Fehlt", |_| false).unwrap(), None);
+}
+
 mod login;
 mod names;

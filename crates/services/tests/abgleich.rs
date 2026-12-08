@@ -10,7 +10,7 @@ use std::sync::Once;
 use dav_server::{Dav, APP_PASSWORD, LOGIN_TOKEN};
 use klappe_services::{
     move_project, read_konto, remove_konto, write_konto, Abgleich, ConflictKind, HeldReason, Keep,
-    Konflikt, Konto, Language, NextcloudLogin, ServiceError, SyncSide,
+    Konflikt, Konto, Language, NextcloudLogin, ServerFolder, ServiceError, SyncSide,
 };
 
 const PASSWORD: &str = "geheim";
@@ -466,8 +466,18 @@ fn folders_are_listed_made_and_checked() {
     f.ab.make_folder("Beta/Tief").unwrap();
 
     f.ab.check().unwrap();
-    assert_eq!(f.ab.folders("").unwrap(), vec!["Alpha", "Beta"]);
-    assert_eq!(f.ab.folders("Beta").unwrap(), vec!["Tief"]);
+    let folder = |name: &str, path: &str| ServerFolder {
+        name: name.into(),
+        path: path.into(),
+    };
+    assert_eq!(
+        f.ab.folders("").unwrap(),
+        vec![folder("Alpha", "Alpha"), folder("Beta", "Beta")]
+    );
+    assert_eq!(
+        f.ab.folders("Beta").unwrap(),
+        vec![folder("Tief", "Beta/Tief")]
+    );
     assert!(f.ab.folders("Gibtsnicht").unwrap().is_empty());
 }
 
@@ -692,4 +702,14 @@ fn the_key_stays_when_the_project_moves() {
     let moved = move_project(&f.dir, &parent).unwrap();
 
     assert_eq!(read_konto(&moved).unwrap().unwrap().key(), konto.key());
+}
+
+#[test]
+fn the_account_names_user_and_host_with_its_port() {
+    let konto = Konto::new(
+        "https://cloud.example:8443/remote.php/dav/files/anna/",
+        "anna",
+    );
+
+    assert_eq!(konto.label(), "anna@cloud.example:8443");
 }
