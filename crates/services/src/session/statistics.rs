@@ -8,6 +8,7 @@
 //!             └► length in eighths ─► per place, per time of day
 //!
 //! book scenes ─► words and characters per kind ─► per scene, the book's figures
+//!             └► text ─► most frequent words (`words.rs`)
 //! ```
 
 use std::collections::HashMap;
@@ -18,8 +19,10 @@ use klappe_script::{length_text, plain_text, Element};
 use serde::Serialize;
 
 use super::uses::time_of;
+use super::words::most_frequent;
 use super::Session;
 use crate::error::ServiceError;
+use crate::versions::text_language;
 use crate::Language;
 
 const NUMBER_SEPARATOR: &str = "  ";
@@ -222,6 +225,7 @@ impl Session {
             self.appearance_table(language),
             self.scene_table(language),
             self.book_table(language),
+            self.words_table(language),
         ]
     }
 
@@ -478,6 +482,23 @@ impl Session {
         }
     }
 
+    /// The most frequent words of the text of the book scenes, in the language of the project.
+    fn words_table(&self, language: Language) -> ReportTable {
+        let stats = self.scene_stats();
+        let texts: Vec<&str> = stats.iter().map(|s| s.count.text.as_str()).collect();
+        let words = text_language(&self.project.script, language);
+        let rows = most_frequent(&texts, &self.project.characters, words)
+            .into_iter()
+            .map(|(word, count)| vec![word, count.to_string()])
+            .collect();
+
+        ReportTable {
+            title: language.text("report.statWords"),
+            head: vec![language.text("report.word"), language.text("report.count")],
+            rows,
+        }
+    }
+
     /// Scene, bracket and text of every stretch of the replies of the character `figure`, in
     /// book order; a bracket in the middle of a reply opens a row of its own.
     pub(super) fn dialogue_table(
@@ -532,6 +553,8 @@ struct SceneCount {
     action: usize,
     words: usize,
     chars: usize,
+    /// The text as printed, for the most frequent words.
+    text: String,
 }
 
 impl SceneCount {
@@ -542,6 +565,8 @@ impl SceneCount {
 
         self.words += words;
         self.chars += plain.chars().count();
+        self.text.push_str(&plain);
+        self.text.push_str(WORD_SEPARATOR);
         match kind {
             Use::Speech => self.speech += words,
             Use::Action => self.action += words,

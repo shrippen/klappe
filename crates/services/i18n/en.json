@@ -1584,6 +1584,8 @@
  "report.bookActionWords": "Words in action",
  "report.bookSpeechWords": "Words in speech",
  "report.bookChars": "Characters in total (with spaces)",
+ "report.statWords": "Most frequent words",
+ "report.word": "Word",
  "report.pickFigure": "Choose a character",
  "report.notizen": "Notes and synopses",
  "report.page": "Page",

@@ -1584,6 +1584,8 @@
  "report.bookActionWords": "Wörter in Handlung",
  "report.bookSpeechWords": "Wörter in Rede",
  "report.bookChars": "Zeichen gesamt (mit Leerzeichen)",
+ "report.statWords": "Häufigste Wörter",
+ "report.word": "Wort",
  "report.pickFigure": "Figur wählen",
  "report.notizen": "Notizen und Synopsen",
  "report.page": "Seite",
