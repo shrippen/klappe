@@ -182,6 +182,7 @@ RowLayout {
         KanteMenuItem { objectName: "titlePage"; action: cmds.actTitlePage; iconRoom: true; visible: header.controller.loaded }
     }
     HeaderMenu {
+        id: exportMenu
         objectName: "exportMenu"
         visible: header.controller.loaded
         text: header.texts.t("menu.export")
@@ -215,9 +216,19 @@ RowLayout {
         KanteMenuSection { text: header.texts.t("script.title") }
         KanteMenuItem { objectName: "scriptPdf"; action: cmds.actScriptPdf; iconRoom: true }
         KanteMenuItem { objectName: "treatmentPdf"; action: cmds.actTreatmentPdf; iconRoom: true }
-        KanteMenuItem { objectName: "scriptFdx"; action: cmds.actScriptFdx; iconRoom: true }
-        KanteMenuItem { objectName: "scriptFadeIn"; action: cmds.actScriptFadeIn; iconRoom: true }
-        KanteMenuItem { objectName: "scriptOsf"; action: cmds.actScriptOsf; iconRoom: true }
+        // One entry for each file format of the screenplay, behind the last one above.
+        Instantiator {
+            model: cmds.scriptFiles.formats
+            delegate: KanteMenuItem {
+                required property int index
+                required property var modelData
+                objectName: "script" + modelData.id.charAt(0).toUpperCase() + modelData.id.slice(1)
+                action: cmds.scriptFiles.actions[index]
+                iconRoom: true
+            }
+            onObjectAdded: (index, object) => exportMenu.menu.addItem(object)
+            onObjectRemoved: (index, object) => exportMenu.menu.removeItem(object)
+        }
     }
     HeaderMenu {
         id: viewMenu

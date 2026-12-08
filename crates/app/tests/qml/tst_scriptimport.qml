@@ -128,7 +128,7 @@ TestCase {
 
     function test_the_report_names_what_a_fade_in_import_could_not_keep() {
         fake.importReport = JSON.stringify({ scenes: 1, created: 0, pending: 0, notInBook: 0,
-            marksLost: 3, layoutLost: 2, unknownLost: 1, titleLost: 1 })
+            lostText: "Nicht übernommen: Lesezeichen 3, Formatierung 2, Absätze nur als Handlung 1, Titelzeilen ohne Feld 1" })
         const imp = createTemporaryObject(importComponent, tc)
         imp.load("file:///buch.fadein")
 
@@ -139,7 +139,7 @@ TestCase {
     }
 
     function test_only_the_lost_parts_are_listed() {
-        fake.importReport = JSON.stringify({ scenes: 1, created: 0, pending: 0, notInBook: 0, layoutLost: 2 })
+        fake.importReport = JSON.stringify({ scenes: 1, created: 0, pending: 0, notInBook: 0, lostText: "Nicht übernommen: Formatierung 2" })
         const imp = createTemporaryObject(importComponent, tc)
         imp.load("file:///buch.fadein")
 

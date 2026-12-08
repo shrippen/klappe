@@ -14,7 +14,9 @@ pub use breakdown::{
     SheetLookElement, SheetView, Suggestion, TextLine, TextRun,
 };
 pub use hint::Hint;
-pub use output::{CameraSpot, ExportRow, PaperRow, VideoChoices, VideoSizeRow, ViewRow};
+pub use output::{
+    CameraSpot, ExportRow, PaperRow, ScriptFormatRow, VideoChoices, VideoSizeRow, ViewRow,
+};
 pub use overview::{
     CastUse, CharacterRow, Elsewhere, LibraryEntry, LocationPlace, LocationRow, NotShot, Overview,
     PlaceRow, PlanRow, SceneCard, SceneRow, SceneUse, SunTexts, TemplateEntry,

@@ -265,6 +265,27 @@ TestCase {
         compare(entry(header, "exportMenu", "scriptOsf").text, "Screenplay as Open Screenplay …")
     }
 
+    // The screenplay's files are in the palette, locked, with and without a project, and closing
+    // a project leaves exactly three.
+    function test_the_screenplay_files_stay_in_the_palette_without_a_project() {
+        const ids = ["export.scriptfdx", "export.scriptfadein", "export.scriptosf"]
+        const listed = header => header.commands.filter(c => c.id.startsWith("export.script") && c.id !== "export.scriptpdf")
+        const projectJson = fake.projectJson
+        const header = make()
+        compare(listed(header).map(c => c.id), ids)
+        verify(listed(header).every(c => c.enabled))
+
+        fake.loaded = false
+        fake.projectJson = ""
+        compare(listed(header).map(c => c.id), ids)
+        verify(listed(header).every(c => !c.enabled))
+
+        const fresh = make()
+        compare(listed(fresh).map(c => c.id), ids)
+        verify(listed(fresh).every(c => !c.enabled))
+        fake.projectJson = projectJson
+    }
+
     // D-36: "Fountain-Quelltext" in the View menu and the palette, for the flowing text of the
     // screenplay only; the editor keeps the state.
     function test_the_view_menu_switches_to_the_source() {

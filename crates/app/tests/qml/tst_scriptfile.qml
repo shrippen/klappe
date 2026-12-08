@@ -17,16 +17,8 @@ TestCase {
         property var calls: []
 
         function scriptFile(extension) { return "file:///work/Wartburg." + extension }
-        function exportScriptFdx(path) {
-            calls.push(["exportScriptFdx", path])
-            return true
-        }
-        function exportScriptOsf(path) {
-            calls.push(["exportScriptOsf", path])
-            return true
-        }
-        function exportScriptFadein(path) {
-            calls.push(["exportScriptFadein", path])
+        function exportScriptFile(format, path) {
+            calls.push(["exportScriptFile", format, path])
             return true
         }
     }
@@ -42,11 +34,11 @@ TestCase {
     }
 
     readonly property var formats: [
-        { suffix: "fdx", pick: "script.fdxPick", filter: "script.fdxFilter", call: "exportScriptFdx",
+        { id: "fdx", extension: "fdx",
           title: "Drehbuch als Final Draft speichern", name: "Final Draft (*.fdx)" },
-        { suffix: "fadein", pick: "script.fadeInPick", filter: "script.fadeInFilter", call: "exportScriptFadein",
+        { id: "fadeIn", extension: "fadein",
           title: "Drehbuch als Fade In speichern", name: "Fade In (*.fadein)" },
-        { suffix: "osf", pick: "script.osfPick", filter: "script.osfFilter", call: "exportScriptOsf",
+        { id: "osf", extension: "osf",
           title: "Drehbuch als Open Screenplay speichern", name: "Open Screenplay (*.osf)" }
     ]
 
@@ -56,7 +48,7 @@ TestCase {
 
     function make(format) {
         const dialog = createTemporaryObject(dialogComponent, tc, {
-            suffix: format.suffix, pickKey: format.pick, filterKey: format.filter, exportCall: format.call
+            format: { id: format.id, extension: format.extension }
         })
         verify(dialog)
         return dialog
@@ -68,7 +60,7 @@ TestCase {
 
             compare(dialog.title, format.title)
             compare(dialog.nameFilters[0], format.name)
-            compare(dialog.defaultSuffix, format.suffix)
+            compare(dialog.defaultSuffix, format.extension)
         }
     }
 
@@ -77,9 +69,9 @@ TestCase {
             fake.calls = []
             const dialog = make(format)
 
-            verify(dialog.save("file:///work/Mein Drehbuch." + format.suffix))
+            verify(dialog.save("file:///work/Mein Drehbuch." + format.extension))
 
-            compare(fake.calls, [[format.call, "file:///work/Mein Drehbuch." + format.suffix]])
+            compare(fake.calls, [["exportScriptFile", format.id, "file:///work/Mein Drehbuch." + format.extension]])
         }
     }
 
@@ -88,10 +80,10 @@ TestCase {
         for (const format of formats) {
             const dialog = make(format)
 
-            compare(dialog.suggestion(), "file:///work/Wartburg." + format.suffix)
-            dialog.save("file:///elsewhere/x." + format.suffix)
+            compare(dialog.suggestion(), "file:///work/Wartburg." + format.extension)
+            dialog.save("file:///elsewhere/x." + format.extension)
 
-            compare(dialog.suggestion(), "file:///work/Wartburg." + format.suffix)
+            compare(dialog.suggestion(), "file:///work/Wartburg." + format.extension)
         }
     }
 }

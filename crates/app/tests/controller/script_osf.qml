@@ -34,13 +34,13 @@ Item {
                 return root.fail("project did not open: " + ctl.status)
             }
 
-            if (ctl.exportScriptOsf(base + "/Leer.osf") || size(base + "/Leer.osf") !== -1) {
+            if (ctl.exportScriptFile("osf", base + "/Leer.osf") || size(base + "/Leer.osf") !== -1) {
                 return root.fail("a project without screenplay wrote a Open Screenplay file")
             }
 
             // A section has no place in the file; the note goes along as a note.
             ctl.editScript("# Akt eins\n\nINT. SAAL - TAG\n\nAnna tritt ein. [[Licht prüfen]]\n")
-            if (!ctl.exportScriptOsf(base + "/Buch Ärger")) {
+            if (!ctl.exportScriptFile("osf", base + "/Buch Ärger")) {
                 return root.fail("export failed: " + ctl.status)
             }
             if (size(base + "/Buch Ärger.osf") <= 0) {
@@ -56,7 +56,7 @@ Item {
             }
 
             // Typing the name without the extension does not replace the file under it.
-            if (ctl.exportScriptOsf(base + "/Buch Ärger")) {
+            if (ctl.exportScriptFile("osf", base + "/Buch Ärger")) {
                 return root.fail("export over an existing file by typing its name reported success")
             }
             Qt.exit(0)

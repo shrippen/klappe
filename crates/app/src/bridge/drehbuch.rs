@@ -10,9 +10,10 @@ use klappe_services::{
     can_suggest, cue_above, enter_step, error_text, line_slot, move_entry, outline, outline_info,
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
     typed_caps, visible_entries, Align, Context, EnterStep, Gap, HeaderLine, ImportReport, Laid,
-    LineSlack, MoveWay, OutlineEntry, OutlineKind, PrintUnderline, Revisions, SceneNumbering,
-    SceneNumbers, ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords,
-    SheetPage, Slot, Switch, TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
+    Language, LineSlack, MoveWay, OutlineEntry, OutlineKind, PrintUnderline, Revisions,
+    SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint,
+    ScriptSetup, ScriptWords, SheetPage, Slot, Switch, TextKind, Vocabulary, SCRIPT_ASCENT_PT,
+    SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -333,17 +334,14 @@ pub(super) fn move_json(text: &str, line: usize, way: &str) -> String {
 }
 
 /// The counts of an import for the report dialog.
-fn report_json(report: &ImportReport) -> String {
+fn report_json(report: &ImportReport, language: Language) -> String {
     json!({
         "scenes": report.scenes,
         "created": report.created,
         "pending": report.pending,
         "notInBook": report.not_in_book,
         "stylesLost": report.styles_lost,
-        "marksLost": report.marks_lost,
-        "layoutLost": report.layout_lost,
-        "unknownLost": report.unknown_lost,
-        "titleLost": report.title_lost,
+        "lostText": report.lost_text(language),
     })
     .to_string()
 }
@@ -620,7 +618,8 @@ impl qobject::Controller {
         let ok = result.is_ok();
         let message = match result {
             Ok(report) => {
-                self.as_mut().set_import_report(q(&report_json(&report)));
+                self.as_mut()
+                    .set_import_report(q(&report_json(&report, language)));
                 language.text("script.imported")
             }
             Err(e) => error_text(language, &e),
