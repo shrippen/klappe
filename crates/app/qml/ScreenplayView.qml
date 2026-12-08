@@ -158,13 +158,14 @@ RowLayout {
 
     /// The cursor at the heading of `scene`, a row of the scene list: its `line` is the heading's
     /// text line, null when the book does not hold the scene, which leaves the cursor where it is.
+    /// A `page` of it (go to, K-48) is the page the print view shows.
     function goToScene(scene) {
         if (typeof scene.line !== "number") {
             return
         }
         // The print view stays: it scrolls to the page the heading stands on.
         if (layout === "print") {
-            const page = pageOfLine(scene.line)
+            const page = scene.page || pageOfLine(scene.line)
             if (page > 0) {
                 printView.goToPage(page, pageMap.pages)
             }
@@ -221,6 +222,7 @@ RowLayout {
     readonly property alias scriptMenu: scriptMenu
     readonly property alias search: cards.search
     readonly property alias lint: cards.lint
+    readonly property alias gotoBar: cards.gotoBar
     readonly property alias sceneList: sceneList
     onLineLooksChanged: restyle()
 
@@ -578,6 +580,8 @@ RowLayout {
                 area: area
                 showText: view.showText
                 putText: view.putText
+                flush: view.flush
+                goTo: view.goToScene
                 onClosed: area.forceActiveFocus()
             }
 

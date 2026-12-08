@@ -10,6 +10,7 @@ Item {
     required property var texts
     required property var controller
     property bool locked: false
+    property var keyName: sequence => sequence
     /// The open module's id.
     property string module: ""
     /// The screenplay shows its flowing text, not the pages as they print.
@@ -21,8 +22,9 @@ Item {
 
     readonly property alias sourceAction: actSource
     readonly property alias lintAction: actLint
+    readonly property alias gotoAction: actGoto
     /// In the order of the palette.
-    readonly property var actions: [actSource, actLint]
+    readonly property var actions: [actSource, actLint, actGoto]
 
     visible: false
     width: 0
@@ -47,5 +49,17 @@ Item {
         text: views.texts.t("lint.find")
         enabled: views.controller.loaded && !views.locked && views.module === "screenplay" && views.flow
         onTriggered: views.toggled("scriptLint", true)
+    }
+
+    // K-48: the bar to go to a scene, a page or a minute; the area "scriptGoto" opens it.
+    CommandAction {
+        id: actGoto
+        cmd: "script.goto"
+        group: "view"
+        text: views.texts.t("goto.find")
+        shortcut: "Ctrl+G"
+        keyName: views.keyName
+        enabled: views.controller.loaded && !views.locked && views.module === "screenplay"
+        onTriggered: views.toggled("scriptGoto", true)
     }
 }

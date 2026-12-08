@@ -1,9 +1,8 @@
 import QtQuick
 
-// The cards over the text of the screenplay view: find and replace (DB-07) and the format
-// check (K-23), at the top right of it, one open at a time. The one opened last closes the
-// other; the open one goes to the other edge while the hit shown lies under it. A card of
-// another kind (K-48) is one more entry here and in `cards`.
+// The cards over the text of the screenplay view: find and replace (DB-07), the format check
+// (K-23) and go to (K-48), at the top right of it, one open at a time. The one opened last
+// closes the others; the open one goes to the other edge while the hit shown lies under it.
 Item {
     id: group
 
@@ -18,9 +17,13 @@ Item {
     required property var showText
     /// Puts `text` in place of `from` to `to` as one undo step, no typing.
     required property var putText
+    /// Sends the typing to the session / puts the cursor at a place of go to.
+    required property var flush
+    required property var goTo
     readonly property alias search: search
     readonly property alias lint: lint
-    readonly property var cards: [search, lint]
+    readonly property alias gotoBar: gotoBar
+    readonly property var cards: [search, lint, gotoBar]
     /// The cards stand at the bottom right.
     property bool atBottom: false
     /// A card closed: the text takes the keys again.
@@ -78,6 +81,19 @@ Item {
         showText: group.showText
         putText: group.putText
         onOpened: group.opened(lint)
+        onClosed: group.closed()
+    }
+
+    ScriptGoto {
+        id: gotoBar
+        objectName: "scriptGoto"
+        over: group.over
+        atBottom: group.atBottom
+        texts: group.texts
+        controller: group.controller
+        flush: group.flush
+        goTo: group.goTo
+        onOpened: group.opened(gotoBar)
         onClosed: group.closed()
     }
 }

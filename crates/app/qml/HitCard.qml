@@ -34,6 +34,8 @@ Item {
     required property string closeName
     /// The arrows can be pressed (there are hits to go to).
     property bool canStep: true
+    /// The card has arrows at all; one that has no hits to step through (go to) hides them.
+    property bool stepping: true
     /// Esc closes the card from every item in it, not only from the fields that say so.
     property bool escapeCloses: false
     /// The share of the text's width the card takes.
@@ -97,6 +99,7 @@ Item {
             }
             KanteToolButton {
                 objectName: card.previousName
+                visible: card.stepping
                 icon.name: "go-up"
                 text: card.previousText
                 display: QQC2.AbstractButton.IconOnly
@@ -109,6 +112,7 @@ Item {
             KanteToolButton {
                 id: nextButton
                 objectName: card.nextName
+                visible: card.stepping
                 icon.name: "go-down"
                 text: card.nextText
                 display: QQC2.AbstractButton.IconOnly

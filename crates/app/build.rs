@@ -24,6 +24,7 @@ const PAGES: &[&str] = &[
     "qml/FormatChecksForm.qml",
     "qml/HitCard.qml",
     "qml/ScriptCards.qml",
+    "qml/ScriptGoto.qml",
     "qml/ScriptLint.qml",
     "qml/ScriptSearch.qml",
     "qml/ScriptSuggest.qml",
