@@ -457,7 +457,7 @@ impl Layout {
         let at = text_line(&self.located, line.element, line.offset);
 
         match at.is_some_and(|l| revision.marked.contains(&l)) {
-            true => Revised::Yes,
+            true => Revised::Marked(revision.mark),
             false => Revised::No,
         }
     }

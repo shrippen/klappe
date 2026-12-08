@@ -133,7 +133,7 @@ fn the_pdf_marks_revisions_when_asked() {
         );
 
         let pdf = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
-        assert_eq!(pdf.contains("(*) Tj"), marked);
+        assert_eq!(pdf.contains("(**) Tj"), marked);
         assert_eq!(pdf.contains("(Blue Revision"), marked);
     }
 }
@@ -200,7 +200,7 @@ fn changed_pages_need_a_version_and_a_change() {
     stdout(&cli(&args, &dir));
     let pdf = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
     assert!(
-        pdf.contains("(*) Tj") && pdf.contains("(Blue Revision"),
+        pdf.contains("(**) Tj") && pdf.contains("(Blue Revision"),
         "{pdf}"
     );
 }

@@ -40,6 +40,8 @@ pub enum Revisions {
 pub(crate) struct Revision {
     /// The lines (from 0) of the text that are new or changed.
     pub(crate) marked: std::collections::HashSet<usize>,
+    /// What marks each of them in the margin: the mark of the revision's colour.
+    pub(crate) mark: &'static str,
     /// The line above the page number.
     pub(crate) header: String,
     /// The numbers of the pages the last version had.
@@ -183,6 +185,7 @@ impl Session {
 
         Ok(Some(Revision {
             marked: self.revision()?.marked_lines().into_iter().collect(),
+            mark: next.mark(),
             header: header_text(language, next, &today()),
             old_pages: last.pages.iter().map(|p| p.label.clone()).collect(),
             changed: self.changed_pages(print, last)?,

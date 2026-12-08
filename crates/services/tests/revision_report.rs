@@ -91,7 +91,7 @@ fn marked_labels(s: &mut Session) -> BTreeSet<String> {
     pages
         .iter()
         .zip(all)
-        .filter(|(page, _)| page.texts.iter().any(|t| t.text == "*"))
+        .filter(|(page, _)| page.texts.iter().any(|t| t.text == "**"))
         .map(|(_, label)| label)
         .collect()
 }

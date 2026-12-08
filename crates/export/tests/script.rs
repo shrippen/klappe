@@ -176,7 +176,7 @@ fn pdf_has(sheet: &ScriptSheet, ops: &str) -> bool {
 #[test]
 fn a_revised_line_has_a_mark_in_the_right_margin_and_the_page_a_revision_line() {
     let mut s = sheet();
-    s.pages[1].lines[0].revised = Revised::Yes;
+    s.pages[1].lines[0].revised = Revised::Marked("*");
     s.revision = Some("Revision Blau · 2026-11-25".into());
     let pages = script_sheet_pages(&s);
 
@@ -211,6 +211,27 @@ fn a_revised_line_has_a_mark_in_the_right_margin_and_the_page_a_revision_line() 
     }
 }
 
+/// K-58: each revision colour prints its own mark.
+#[test]
+fn a_line_carries_the_mark_of_its_revision_colour() {
+    let mut s = sheet();
+    s.pages[0].lines[0].revised = Revised::Marked("**");
+    s.pages[0].lines[1].revised = Revised::Marked("*");
+    let pages = script_sheet_pages(&s);
+    let page = &pages[0];
+
+    // Row 0 is the heading (with a scene number), row 2 ANNA; the marks stand right of the text.
+    let right = |text: &str| {
+        page.texts
+            .iter()
+            .filter(|t| t.text == text && t.x_pt > 540.0)
+            .count()
+    };
+
+    assert_eq!(right("**"), 1);
+    assert_eq!(right("*"), 1);
+}
+
 /// DB-41: the mark ends 10 mm before the paper's edge (a printer does not reach it) and never
 /// lies on a scene number.
 #[test]
@@ -222,9 +243,9 @@ fn the_revision_mark_stays_on_the_paper_and_off_the_numbers() {
         let mut s = sheet();
         s.paper = paper;
         s.scene_numbers = SceneNumbers::Shown;
-        s.pages[0].lines[0].revised = Revised::Yes;
+        s.pages[0].lines[0].revised = Revised::Marked("*");
         s.pages[0].lines[0].scene_number = Some("12A".into());
-        s.pages[0].lines[1].revised = Revised::Yes;
+        s.pages[0].lines[1].revised = Revised::Marked("*");
         let pages = script_sheet_pages(&s);
         let page = &pages[0];
 

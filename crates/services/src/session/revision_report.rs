@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use klappe_export::ReportTable;
-use klappe_model::Version;
+use klappe_model::{RevisionColor, Version};
 use klappe_script::{plain_text, Edit, SceneDiff, ScenePlace, SceneStatus};
 
 use super::{Revision, Session};
@@ -37,6 +37,7 @@ impl Session {
                 .marked_lines()
                 .into_iter()
                 .collect::<HashSet<_>>(),
+            mark: self.revision_color().unwrap_or(RevisionColor::White).mark(),
             header: String::new(),
             old_pages: Vec::new(),
             changed: Vec::new(),

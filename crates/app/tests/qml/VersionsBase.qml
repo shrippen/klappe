@@ -84,11 +84,12 @@ TestCase {
         // The colour after the last version's, as the session counts.
         readonly property var order: ["white", "blue", "pink", "yellow"]
         readonly property var names: ({ white: "Weiß", blue: "Blau", pink: "Rosa", yellow: "Gelb" })
+        readonly property var markOf: ({ white: "*", blue: "**", pink: "+", yellow: "++" })
         function versionsJson() {
             const last = versions.length > 0 ? versions[versions.length - 1].color : ""
             const next = last === "" ? "" : order[(order.indexOf(last) + 1) % order.length]
             return JSON.stringify({ versions: versions,
-                                    next: next === "" ? null : { color: next, colorName: names[next] } })
+                                    next: next === "" ? null : { color: next, colorName: names[next], mark: markOf[next] } })
         }
         function lockVersion(name) {
             calls.push("lock:" + name)

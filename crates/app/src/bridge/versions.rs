@@ -32,8 +32,13 @@ pub(super) fn versions_json(
             })
         })
         .collect();
-    let next = next
-        .map(|color| json!({ "color": color.name(), "colorName": color_text(language, color) }));
+    let next = next.map(|color| {
+        json!({
+            "color": color.name(),
+            "colorName": color_text(language, color),
+            "mark": color.mark(),
+        })
+    });
 
     json!({ "versions": versions_view, "next": next }).to_string()
 }
