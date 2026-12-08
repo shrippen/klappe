@@ -145,9 +145,12 @@ pub(crate) struct TextPage {
     pub content: Vec<u8>,
 }
 
-/// A bookmark: where it jumps to, `y_pt` up from the foot of page `page` (from 0).
+/// A bookmark: where it jumps to, `y_pt` up from the foot of page `page` (from 0). `depth` is
+/// its level in the outline, 0 at the top; it is a child of the nearest one above it with a
+/// smaller depth.
 pub(crate) struct Bookmark {
     pub title: String,
+    pub depth: usize,
     pub page: usize,
     pub y_pt: f64,
 }
@@ -163,7 +166,7 @@ pub(crate) struct DocInfo {
 
 /// Pages of Courier text (`/F1` regular, `/F2` bold, `/F3` oblique, `/F4` bold oblique;
 /// standard fonts, nothing embedded): the same objects as `write`, without a plan. The
-/// bookmarks are a flat outline; `info` goes in the information dictionary.
+/// bookmarks are an outline of their depths; `info` goes in the information dictionary.
 ///
 /// ```text
 /// …, pages, outline root, one item per bookmark, info
@@ -223,36 +226,86 @@ pub(crate) fn write_text(pages: &[TextPage], marks: &[Bookmark], info: &DocInfo)
     assemble(&objects, info_at)
 }
 
-/// The outline root (object `root`) and one item per bookmark after it; page `i` is object
-/// `first_page + 2 * i`.
+/// The outline root (object `root`) and one item per bookmark after it, in order; page `i` is
+/// object `first_page + 2 * i`. Items with children are open and count their descendants.
+///
+/// ```text
+/// depth 0   ─ Akt eins          children: Szene 1, Szene 2   (Count 2)
+/// depth 1   │  ─ Szene 1
+/// depth 1   │  ─ Szene 2
+/// ```
 fn outline(marks: &[Bookmark], root: usize, first_page: usize) -> Vec<Vec<u8>> {
     let first = root + 1;
-    let last = root + marks.len();
+    let parents = parents(marks);
+    // Per bookmark its children (index `marks.len()` stands for the root), in order.
+    let mut kids: Vec<Vec<usize>> = vec![Vec::new(); marks.len() + 1];
+    for (i, parent) in parents.iter().enumerate() {
+        kids[parent.unwrap_or(marks.len())].push(i);
+    }
+    let top = &kids[marks.len()];
     let mut objects = vec![format!(
-        "<< /Type /Outlines /First {first} 0 R /Last {last} 0 R /Count {} >>",
+        "<< /Type /Outlines /First {} 0 R /Last {} 0 R /Count {} >>",
+        first + top[0],
+        first + top[top.len() - 1],
         marks.len()
     )
     .into_bytes()];
 
     for (i, mark) in marks.iter().enumerate() {
-        let at = first + i;
+        let siblings = &kids[parents[i].unwrap_or(marks.len())];
+        let at = siblings.iter().position(|&s| s == i).unwrap_or_default();
+        let parent_obj = parents[i].map_or(root, |p| first + p);
         let mut item = format!(
-            "<< /Title {} /Parent {root} 0 R /Dest [{} 0 R /XYZ 0 {} null]",
+            "<< /Title {} /Parent {parent_obj} 0 R /Dest [{} 0 R /XYZ 0 {} null]",
             text_string(&mark.title),
             first_page + 2 * mark.page,
             num(mark.y_pt)
         );
-        if at > first {
-            let _ = write!(item, " /Prev {} 0 R", at - 1);
+        if at > 0 {
+            let _ = write!(item, " /Prev {} 0 R", first + siblings[at - 1]);
         }
-        if at < last {
-            let _ = write!(item, " /Next {} 0 R", at + 1);
+        if at + 1 < siblings.len() {
+            let _ = write!(item, " /Next {} 0 R", first + siblings[at + 1]);
+        }
+
+        if let (Some(a), Some(z)) = (kids[i].first(), kids[i].last()) {
+            // The bookmarks after `i` that are deeper than it are its descendants.
+            let below = marks[i + 1..]
+                .iter()
+                .take_while(|m| m.depth > mark.depth)
+                .count();
+            let _ = write!(
+                item,
+                " /First {} 0 R /Last {} 0 R /Count {below}",
+                first + a,
+                first + z
+            );
         }
         item.push_str(" >>");
         objects.push(item.into_bytes());
     }
 
     objects
+}
+
+/// The parent of each bookmark: the nearest one above it with a smaller depth.
+fn parents(marks: &[Bookmark]) -> Vec<Option<usize>> {
+    // Indexes of the bookmarks that may still get a child, shallowest first.
+    let mut open: Vec<usize> = Vec::new();
+
+    marks
+        .iter()
+        .enumerate()
+        .map(|(i, mark)| {
+            while open.last().is_some_and(|&o| marks[o].depth >= mark.depth) {
+                open.pop();
+            }
+            let parent = open.last().copied();
+            open.push(i);
+
+            parent
+        })
+        .collect()
 }
 
 /// `<< /Title … >>` of the fields that are set; none if none is.
