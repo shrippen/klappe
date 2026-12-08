@@ -1,9 +1,9 @@
 //! Search and replace in the lines of a screenplay, optionally only in the dialogue of one
-//! character.
+//! character or only in the lines of one kind.
 
 use std::collections::HashSet;
 
-use crate::{Element, Located};
+use crate::{located_kinds, Element, Located, TextKind};
 use klappe_model::same_character_name;
 
 /// Whether upper and lower case count as different.
@@ -19,6 +19,8 @@ pub struct Query<'a> {
     pub case: Case,
     /// Only the dialogue of this character (any case); `None` searches every line.
     pub speaker: Option<&'a str>,
+    /// Only the lines of this kind (a heading, an action …); `None` searches every kind.
+    pub kind: Option<TextKind>,
 }
 
 /// A match from character `start` of line `line` to just before character `end` of line
@@ -73,6 +75,30 @@ fn dialogue_lines(located: &[Located], speaker: &str) -> HashSet<usize> {
     }
 
     lines
+}
+
+/// Lines of `kind`; a line of no element counts as action, as the editor shows it.
+fn kind_lines(lines: &[String], located: &[Located], kind: TextKind) -> HashSet<usize> {
+    let kinds = located_kinds(&lines.join("\n"), located);
+
+    kinds
+        .iter()
+        .enumerate()
+        .filter(|(_, k)| **k == kind)
+        .map(|(line, _)| line)
+        .collect()
+}
+
+/// The lines the query may match in: those of the speaker's dialogue and of the kind, both
+/// when both are asked for; `None` for every line.
+fn open_lines(lines: &[String], located: &[Located], query: &Query) -> Option<HashSet<usize>> {
+    let speaker = query.speaker.map(|s| dialogue_lines(located, s));
+    let kind = query.kind.map(|k| kind_lines(lines, located, k));
+
+    match (speaker, kind) {
+        (Some(a), Some(b)) => Some(a.intersection(&b).copied().collect()),
+        (one, other) => one.or(other),
+    }
 }
 
 /// One character of the text as the search sees it: `None` is a character the search must
@@ -154,7 +180,7 @@ pub fn find_all(lines: &[String], located: &[Located], query: &Query) -> Vec<Hit
         return Vec::new();
     }
 
-    let allowed = query.speaker.map(|s| dialogue_lines(located, s));
+    let allowed = open_lines(lines, located, query);
     let breaks = spaced_breaks(lines, located);
     let text = cells(lines, allowed.as_ref(), &breaks, query.case);
     let needle: Vec<char> = query.find.chars().map(|c| keyed(c, query.case)).collect();
@@ -233,6 +259,7 @@ mod tests {
             find,
             case,
             speaker,
+            kind: None,
         }
     }
 
@@ -394,6 +421,66 @@ mod tests {
             &query("anna guten", Case::Ignore, Some("anna")),
         );
         assert!(none.is_empty());
+    }
+
+    const NIGHT: &str = "INT. SAAL - NACHT\n\nEs ist Nacht.\n\nANNA\nGute Nacht.\n\nCUT TO:";
+
+    fn kind_hits(find: &str, case: Case, kind: Option<TextKind>) -> Vec<(usize, usize)> {
+        let query = Query {
+            kind,
+            ..query(find, case, None)
+        };
+
+        find_all(&lines(NIGHT), &parse_located(NIGHT), &query)
+            .iter()
+            .map(|h| (h.line, h.start))
+            .collect()
+    }
+
+    #[test]
+    fn a_kind_limits_the_search_to_its_lines() {
+        let all = kind_hits("nacht", Case::Ignore, None);
+        assert_eq!(all, [(0, 12), (2, 7), (5, 5)]);
+
+        let heading = kind_hits("nacht", Case::Ignore, Some(TextKind::Heading));
+        assert_eq!(heading, [(0, 12)]);
+        let action = kind_hits("nacht", Case::Ignore, Some(TextKind::Action));
+        assert_eq!(action, [(2, 7)]);
+        let dialogue = kind_hits("nacht", Case::Ignore, Some(TextKind::Dialogue));
+        assert_eq!(dialogue, [(5, 5)]);
+    }
+
+    #[test]
+    fn a_kind_with_nothing_in_it_finds_nothing() {
+        assert!(kind_hits("nacht", Case::Ignore, Some(TextKind::Lyrics)).is_empty());
+        assert!(kind_hits("nacht", Case::Ignore, Some(TextKind::Transition)).is_empty());
+    }
+
+    #[test]
+    fn a_kind_keeps_the_case_rule() {
+        let heading = Some(TextKind::Heading);
+
+        assert_eq!(kind_hits("NACHT", Case::Match, heading), [(0, 12)]);
+        assert!(kind_hits("Nacht", Case::Match, heading).is_empty());
+        assert_eq!(
+            kind_hits("Nacht", Case::Match, Some(TextKind::Action)),
+            [(2, 7)]
+        );
+    }
+
+    #[test]
+    fn a_kind_and_a_speaker_both_hold() {
+        let find = |kind| {
+            let query = Query {
+                kind,
+                ..query("nacht", Case::Ignore, Some("anna"))
+            };
+
+            find_all(&lines(NIGHT), &parse_located(NIGHT), &query).len()
+        };
+
+        assert_eq!(find(Some(TextKind::Dialogue)), 1);
+        assert_eq!(find(Some(TextKind::Action)), 0);
     }
 
     #[test]

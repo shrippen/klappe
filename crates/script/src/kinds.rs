@@ -32,6 +32,46 @@ pub enum TextKind {
 }
 
 impl TextKind {
+    /// The kinds a search can be limited to, in the order a list offers them.
+    pub const SEARCHABLE: [TextKind; 11] = [
+        TextKind::Heading,
+        TextKind::Action,
+        TextKind::Character,
+        TextKind::Dialogue,
+        TextKind::Parenthetical,
+        TextKind::Transition,
+        TextKind::Lyrics,
+        TextKind::Note,
+        TextKind::Centered,
+        TextKind::Section,
+        TextKind::Synopsis,
+    ];
+
+    /// How surfaces and the catalogue (`search.kind.<name>`) call the kind.
+    pub fn name(self) -> &'static str {
+        match self {
+            TextKind::Blank => "blank",
+            TextKind::Title => "title",
+            TextKind::Heading => "heading",
+            TextKind::Action => "action",
+            TextKind::Character => "character",
+            TextKind::Parenthetical => "parenthetical",
+            TextKind::Dialogue => "dialogue",
+            TextKind::Transition => "transition",
+            TextKind::Centered => "centered",
+            TextKind::Lyrics => "lyrics",
+            TextKind::Section => "section",
+            TextKind::Synopsis => "synopsis",
+            TextKind::Note => "note",
+            TextKind::PageBreak => "pageBreak",
+        }
+    }
+
+    /// The searchable kind `name` names; `None` for any other text.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::SEARCHABLE.into_iter().find(|k| k.name() == name)
+    }
+
     /// The kind it is printed as; `None` for what the page does not show.
     pub fn page_kind(self) -> Option<PageKind> {
         match self {
@@ -158,6 +198,15 @@ mod tests {
         assert_eq!(text_kinds(heading), [TextKind::Heading]);
         assert_eq!(text_kinds(action), [TextKind::Action]);
         assert_eq!(text_kinds(heading), [TextKind::Heading]);
+    }
+
+    #[test]
+    fn searchable_kinds_round_trip_by_name() {
+        for kind in TextKind::SEARCHABLE {
+            assert_eq!(TextKind::from_name(kind.name()), Some(kind));
+        }
+        assert_eq!(TextKind::from_name("blank"), None);
+        assert_eq!(TextKind::from_name("scene"), None);
     }
 
     #[test]
