@@ -20,7 +20,16 @@ TestCase {
         property var calls: []
         // The project view takes the choice the controller was given, as the session does.
         property var checks: ({})
+        // services/views/output.rs `FormatCheckRow::all`.
+        readonly property var rows: [
+            { name: "lowercase_character", key: "lowercaseCharacter" },
+            { name: "orphan_parenthetical", key: "orphanParenthetical" },
+            { name: "double_blank", key: "doubleBlank" },
+            { name: "edge_space", key: "edgeSpace" },
+            { name: "heading_without_time", key: "headingWithoutTime" }
+        ]
 
+        function formatCheckList() { return JSON.stringify(rows) }
         function setFormatCheck(key, on) {
             calls.push([key, on])
             const next = Object.assign({}, checks)

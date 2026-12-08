@@ -15,8 +15,8 @@ pub use breakdown::{
 };
 pub use hint::Hint;
 pub use output::{
-    CameraSpot, ExportRow, PaperRow, ReportRow, ScriptFormatRow, VideoChoices, VideoSizeRow,
-    ViewRow,
+    CameraSpot, ExportRow, FormatCheckRow, PaperRow, ReportRow, ScriptFormatRow, VideoChoices,
+    VideoSizeRow, ViewRow,
 };
 pub use overview::{
     CastUse, CharacterRow, Elsewhere, LibraryEntry, LocationPlace, LocationRow, NotShot, Overview,

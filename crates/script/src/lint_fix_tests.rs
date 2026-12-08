@@ -2,9 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use klappe_model::{FormatChecks, Switch};
+use klappe_model::{FormatCheck, FormatChecks, Switch};
 
-use crate::{check, check_with, fix, fixable, Problem, Splice};
+use crate::{check, check_with, fix, fixable, Splice};
 
 /// `text` after the splice of `fix` for the findings at `chosen` (indices into `check`).
 fn mended(text: &str, chosen: &[usize]) -> String {
@@ -89,11 +89,11 @@ fn the_same_problem_far_apart_is_one_splice() {
 
 #[test]
 fn only_three_problems_have_an_answer() {
-    assert!(fixable(Problem::LowercaseCharacter));
-    assert!(fixable(Problem::DoubleBlank));
-    assert!(fixable(Problem::EdgeSpace));
-    assert!(!fixable(Problem::OrphanParenthetical));
-    assert!(!fixable(Problem::HeadingWithoutTime));
+    assert!(fixable(FormatCheck::LowercaseCharacter));
+    assert!(fixable(FormatCheck::DoubleBlank));
+    assert!(fixable(FormatCheck::EdgeSpace));
+    assert!(!fixable(FormatCheck::OrphanParenthetical));
+    assert!(!fixable(FormatCheck::HeadingWithoutTime));
 
     let text = "INT. SAAL\n\n(leise)\nHallo.\n";
     let found = check(text);
@@ -109,50 +109,33 @@ fn a_fixed_text_has_no_finding_of_that_problem_left() {
     assert!(check(&mended(&text, &all)).is_empty());
 }
 
-const OFF: FormatChecks = FormatChecks {
-    lowercase_character: false,
-    orphan_parenthetical: false,
-    double_blank: false,
-    edge_space: false,
-    heading_without_time: false,
-};
+fn off() -> FormatChecks {
+    FormatCheck::ALL
+        .into_iter()
+        .fold(FormatChecks::default(), |c, n| c.with(n, Switch::Off))
+}
 
 /// One text with one example of each problem.
 const EACH: &str = "INT. SAAL\n\nText. \n\n\n(leise)\n\nanna\nHallo.\n\nANNA\nJa.\n";
 
 #[test]
 fn each_check_can_be_switched_off_on_its_own() {
-    use Problem::*;
-
-    let all: Vec<Problem> = check(EACH).iter().map(|f| f.problem).collect();
-    for p in [
-        LowercaseCharacter,
-        OrphanParenthetical,
-        DoubleBlank,
-        EdgeSpace,
-        HeadingWithoutTime,
-    ] {
+    let all: Vec<FormatCheck> = check(EACH).iter().map(|f| f.problem).collect();
+    for p in FormatCheck::ALL {
         assert!(all.contains(&p), "{p:?} in the example");
     }
 
-    let cases = [
-        (LowercaseCharacter, "lowercase_character"),
-        (OrphanParenthetical, "orphan_parenthetical"),
-        (DoubleBlank, "double_blank"),
-        (EdgeSpace, "edge_space"),
-        (HeadingWithoutTime, "heading_without_time"),
-    ];
-    for (problem, key) in cases {
-        let only = OFF.with(key, Switch::On).unwrap();
-        let found: Vec<Problem> = check_with(EACH, &only).iter().map(|f| f.problem).collect();
+    for problem in FormatCheck::ALL {
+        let only = off().with(problem, Switch::On);
+        let found: Vec<FormatCheck> = check_with(EACH, &only).iter().map(|f| f.problem).collect();
 
         assert!(
             !found.is_empty() && found.iter().all(|p| *p == problem),
-            "{key}"
+            "{problem:?}"
         );
     }
 
-    assert!(check_with(EACH, &OFF).is_empty());
+    assert!(check_with(EACH, &off()).is_empty());
     assert_eq!(check_with(EACH, &FormatChecks::default()), check(EACH));
 }
 

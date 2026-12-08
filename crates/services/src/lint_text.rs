@@ -2,7 +2,7 @@
 //! one row per finding for the window, and the fixes of the three problems with one answer.
 
 use klappe_model::FormatChecks;
-use klappe_script::{check_with, fix, fixable, unify_newlines, Finding, Problem, Splice};
+use klappe_script::{check_with, fix, fixable, unify_newlines, Finding, Splice};
 
 use crate::catalog::Language;
 
@@ -14,7 +14,7 @@ pub struct LintRow {
     /// The bytes of the line the finding is about.
     pub start: usize,
     pub end: usize,
-    /// The problem's name, as in `lint.<kind>`.
+    /// The problem's catalogue key, as in `lint.<kind>` (`FormatCheck::key`).
     pub kind: &'static str,
     /// The problem worded: `Figur in Kleinschrift („anna“)`.
     pub message: String,
@@ -55,7 +55,7 @@ pub fn lint_rows(language: Language, text: &str, checks: &FormatChecks) -> Vec<L
         .map(|finding| {
             let line = lines[finding.line];
             let quoted = line[finding.start..finding.end].trim();
-            let kind = kind_of(finding.problem);
+            let kind = finding.problem.key();
 
             LintRow {
                 line: finding.line,
@@ -93,20 +93,10 @@ pub fn lint_fix(
     fix(text, &picked)
 }
 
-fn kind_of(problem: Problem) -> &'static str {
-    match problem {
-        Problem::LowercaseCharacter => "lowercaseCharacter",
-        Problem::OrphanParenthetical => "orphanParenthetical",
-        Problem::DoubleBlank => "doubleBlank",
-        Problem::EdgeSpace => "edgeSpace",
-        Problem::HeadingWithoutTime => "headingWithoutTime",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use klappe_model::Switch;
+    use klappe_model::{FormatCheck, Switch};
 
     fn de(text: &str) -> Vec<String> {
         lint_lines(Language::German, text, &FormatChecks::default())
@@ -177,7 +167,7 @@ mod tests {
     #[test]
     fn a_switched_off_check_is_missing() {
         let on = FormatChecks::default();
-        let off = on.with("double_blank", Switch::Off).unwrap();
+        let off = on.with(FormatCheck::DoubleBlank, Switch::Off);
 
         let all = lint_lines(Language::German, EACH, &on);
         let less = lint_lines(Language::German, EACH, &off);

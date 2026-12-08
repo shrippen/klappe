@@ -5,8 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    FormatChecks, LineSlack, Project, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup,
-    ScriptWords, Switch,
+    FormatCheck, FormatChecks, LineSlack, Project, SceneNumbering, ScriptLanguage, ScriptPaper,
+    ScriptSetup, ScriptWords, Switch,
 };
 use klappe_store::{load, save};
 
@@ -94,9 +94,7 @@ fn the_format_checks_are_kept_in_their_own_table() {
         FormatChecks::default()
     );
 
-    project.format_checks = FormatChecks::default()
-        .with("double_blank", Switch::Off)
-        .unwrap();
+    project.format_checks = FormatChecks::default().with(FormatCheck::DoubleBlank, Switch::Off);
     save(&dir, &project, None).unwrap();
     let text = fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
 
@@ -134,18 +132,12 @@ fn format_checks_read_leniently_but_not_wrongly() {
 /// Each of the five checks is written under its own name and read back (FORMAT.md).
 #[test]
 fn every_format_check_is_kept_under_its_name() {
-    const NAMES: [&str; 5] = [
-        "lowercase_character",
-        "orphan_parenthetical",
-        "double_blank",
-        "edge_space",
-        "heading_without_time",
-    ];
     let dir = test_dir("format-checks-each");
 
-    for name in NAMES {
+    for check in FormatCheck::ALL {
+        let name = check.name();
         let mut project = Project::new("Film");
-        project.format_checks = FormatChecks::default().with(name, Switch::Off).unwrap();
+        project.format_checks = FormatChecks::default().with(check, Switch::Off);
         save(&dir, &project, None).unwrap();
         let text = fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
 

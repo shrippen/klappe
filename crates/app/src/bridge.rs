@@ -739,9 +739,15 @@ pub mod qobject {
         #[cxx_name = "scriptGoto"]
         fn script_goto(self: Pin<&mut Self>, input: &QString) -> QString;
 
-        /// Switches the format check `key` (`lowercase_character`, `orphan_parenthetical`,
-        /// `double_blank`, `edge_space`, `heading_without_time`) of the project; false for an
-        /// unknown key or without a project.
+        /// The format checks, as JSON (`[{ name, key }]`: `name` as in `projekt.toml`, `key` the
+        /// catalogue key, `project.check.<key>`) in the order the project dialog offers them; the
+        /// same without a project.
+        #[qinvokable]
+        #[cxx_name = "formatCheckList"]
+        fn format_check_list(self: &Self) -> QString;
+
+        /// Switches the format check `key` (a `name` of `formatCheckList`) of the project; false
+        /// for an unknown key or without a project.
         #[qinvokable]
         #[cxx_name = "setFormatCheck"]
         fn set_format_check(self: Pin<&mut Self>, key: &QString, on: bool) -> bool;
