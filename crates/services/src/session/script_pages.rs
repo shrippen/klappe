@@ -244,6 +244,12 @@ impl Session {
         let mut sheet = layout.sheet(&self.project.script, &plain, &self.project.title, None);
         sheet.header = Some(sides.name);
 
+        // A few pages outline their scenes only; the sides' text would place an act wrongly.
+        for line in sheet.pages.iter_mut().flat_map(|p| &mut p.lines) {
+            line.sections.clear();
+        }
+        sheet.closing_sections.clear();
+
         write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
     }
 

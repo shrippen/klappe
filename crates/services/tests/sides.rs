@@ -183,3 +183,48 @@ fn dialogue_before_the_first_heading_counts() {
 
     assert!(pdf.contains("(Hallo.) Tj"), "{pdf}");
 }
+
+/// The sides outline their scenes only: a few pages need no acts (owner, 08.12.2026).
+#[test]
+fn the_outline_of_sides_has_no_sections() {
+    let book = "# Akt eins\n\nINT. EINS - TAG\n\nANNA\nHallo.\n\n\
+# Akt zwei\n\nINT. ZWEI - TAG\n\nANNA\nJa.\n\n# Ende\n";
+    let mut s = open("sides-sections", book);
+    let pdf = sides(&mut s, "sides-sections", "ANNA").unwrap();
+
+    assert!(pdf.contains("/Title (1 INT. EINS"), "{pdf}");
+    assert!(pdf.contains("/Title (2 INT. ZWEI"), "{pdf}");
+    for title in ["Akt eins", "Akt zwei", "Ende"] {
+        assert!(!pdf.contains(&format!("/Title ({title}")), "{title}: {pdf}");
+    }
+}
+
+/// What prints of the sides is the same with or without the sections.
+#[test]
+fn sections_do_not_change_what_the_sides_print() {
+    let with = "# Akt eins\n\n## Teil\n\nINT. EINS - TAG\n\nANNA\nHallo.\n\n\
+# Akt zwei\n\nINT. ZWEI - TAG\n\nBERT\nJa.\n\n\
+# Akt drei\n\nINT. DREI - TAG\n\nANNA\nNoch einmal.\n\n# Ende\n";
+    let without: String = with
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let drawn = |pdf: &str| -> Vec<String> {
+        pdf.lines()
+            .filter(|l| l.ends_with(" Tj ET"))
+            .map(str::to_owned)
+            .collect()
+    };
+
+    let a = sides(&mut open("sides-with", with), "sides-with", "ANNA").unwrap();
+    let b = sides(
+        &mut open("sides-without", &without),
+        "sides-without",
+        "ANNA",
+    )
+    .unwrap();
+
+    assert!(!drawn(&a).is_empty());
+    assert_eq!(drawn(&a), drawn(&b));
+}

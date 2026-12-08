@@ -97,6 +97,14 @@ pub struct ScriptRun {
     pub underline: Underline,
 }
 
+/// A section of the script (`# Act one`): not printed, a bookmark in the PDF.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScriptSection {
+    /// The number of `#`, from 1.
+    pub depth: usize,
+    pub title: String,
+}
+
 /// Text at a column and row of a page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptLine {
@@ -111,6 +119,8 @@ pub struct ScriptLine {
     pub runs: Vec<ScriptRun>,
     /// The number of the scene a heading starts: printed at both sides if asked for.
     pub scene_number: Option<String>,
+    /// The sections that stand above the scene this heading starts, outermost first.
+    pub sections: Vec<ScriptSection>,
     pub revised: Revised,
 }
 
@@ -159,6 +169,8 @@ pub struct ScriptSheet {
     pub revision: Option<String>,
     /// The bookmark of the title page, in the reader's language; none, no bookmark.
     pub title_page_mark: String,
+    /// The sections after the last scene, at the end of the last page.
+    pub closing_sections: Vec<ScriptSection>,
 }
 
 /// A text on a page: `x_pt` from the left edge, its baseline `baseline_pt` below the top.
@@ -248,17 +260,27 @@ fn doc_info(sheet: &ScriptSheet) -> DocInfo {
     }
 }
 
-/// One bookmark for the title page, then one per scene heading, at the heading's row.
+/// One bookmark for the title page, then one per scene heading, at the heading's row. A
+/// section is above the first scene after it, one level up from the scenes it holds.
+///
+/// ```text
+/// # Act one          ─ Act one         (depth 0)
+/// ## Part            │  ─ Part         (depth 1)
+/// INT. HALL - DAY    │  │  ─ 1 INT…    (depth 2)
+/// ```
 fn bookmarks(sheet: &ScriptSheet) -> Vec<Bookmark> {
     let (_, height_pt) = size_pt(sheet.paper);
     let mut marks = Vec::new();
     let mut first = 0;
+    // The depths (number of `#`) of the sections that hold what comes next.
+    let mut open: Vec<usize> = Vec::new();
 
     if !sheet.title_page.is_empty() {
         first = 1;
         if !sheet.title_page_mark.is_empty() {
             marks.push(Bookmark {
                 title: sheet.title_page_mark.clone(),
+                depth: 0,
                 page: 0,
                 y_pt: height_pt,
             });
@@ -267,19 +289,57 @@ fn bookmarks(sheet: &ScriptSheet) -> Vec<Bookmark> {
 
     for (i, page) in sheet.pages.iter().enumerate() {
         for line in page.lines.iter().filter(|l| l.scene_number.is_some()) {
+            let y_pt = height_pt - (TOP_PT + line.row as f64 * ROW_PT);
+            for one in &line.sections {
+                section_mark(&mut marks, &mut open, one, first + i, y_pt);
+            }
+
             let title = match &line.scene_number {
                 Some(number) => format!("{number} {}", line.text.trim()),
                 None => line.text.trim().to_owned(),
             };
             marks.push(Bookmark {
                 title,
+                depth: open.len(),
                 page: first + i,
-                y_pt: height_pt - (TOP_PT + line.row as f64 * ROW_PT),
+                y_pt,
             });
         }
     }
 
+    // No scene follows: the end of the last page.
+    let last = sheet.pages.len().saturating_sub(1);
+    let end_row = sheet
+        .pages
+        .last()
+        .and_then(|p| p.lines.iter().map(|l| l.row + 1).max())
+        .unwrap_or_default();
+    for one in &sheet.closing_sections {
+        let y_pt = height_pt - (TOP_PT + end_row as f64 * ROW_PT);
+        section_mark(&mut marks, &mut open, one, first + last, y_pt);
+    }
+
     marks
+}
+
+/// Adds the bookmark of a section below the open sections that are shallower, closing the rest.
+fn section_mark(
+    marks: &mut Vec<Bookmark>,
+    open: &mut Vec<usize>,
+    one: &ScriptSection,
+    page: usize,
+    y_pt: f64,
+) {
+    while open.last().is_some_and(|&d| d >= one.depth) {
+        open.pop();
+    }
+    marks.push(Bookmark {
+        title: one.title.clone(),
+        depth: open.len(),
+        page,
+        y_pt,
+    });
+    open.push(one.depth);
 }
 
 /// The texts of a page as PDF operators.
