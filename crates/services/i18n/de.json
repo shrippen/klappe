@@ -1819,7 +1819,7 @@
  "set.removeLens": "Objektiv „{name}“ entfernen",
  "set.filters": "Filter",
  "set.filterName": "Name des Filters",
- "set.filterStrengths": "Stärken, durch Komma getrennt",
+ "set.filterStrengths": "Stärken, durch Semikolon getrennt",
  "set.addFilter": "Neuer Filter: Name eingeben, Enter fügt hinzu",
  "set.removeFilter": "Filter „{name}“ entfernen",
  "set.gone": "Gelöscht",

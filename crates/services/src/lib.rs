@@ -105,7 +105,7 @@ pub use session::{
     OutsideFile, Pages, PlaceAnswer, PlanMode, Playing, QuestionKey, Revisions, Saved, Session,
     Size, Speech, SpokenLine, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
 };
-pub use set_data::{SetData, SetEdit, SetProblem};
+pub use set_data::{SetData, SetEdit, SetKept, SetProblem};
 pub use start::{pending_card, project_card, CardState, ProjectCard};
 pub use sun_input::{read_site, read_sun_time};
 pub use typed_plan::{room_of_size, wall_of_length};

@@ -454,6 +454,36 @@ fn hdri_yes_suggests_the_checklist_point_and_taking_it_is_one_undoable_edit() {
 }
 
 #[test]
+fn a_plan_edit_shows_from_the_kept_read_without_reading_the_files() {
+    let mut f = fix("kept");
+    let shot = f.shot();
+    f.session.set_vfx_need(&shot, "hdri", Ticked::On).unwrap();
+    let mut sheet = phone(10, "Film", &shot, 1, EVENING);
+    let day = sheet.days[0].id;
+    let setup = klappe_datenblatt::SetupAnswers::make_id(day, "5", "1");
+    sheet
+        .set_value(
+            EntityKind::Setup,
+            setup,
+            &FieldId::new("hdri"),
+            &json!(true),
+            at(10, NOON),
+        )
+        .unwrap();
+    f.put("0000000a", &[sheet]);
+    std::env::set_var("XDG_CONFIG_HOME", f.config.parent().unwrap());
+    let kept = f.data().read();
+    fs::remove_file(f.dir.join(FOLDER).join("0000000a.yaml")).unwrap();
+
+    f.session.set_vfx_done(&shot, "hdri", Ticked::On).unwrap();
+    let view = f.data().view_of(&kept, Language::German);
+
+    assert_eq!(view.shots[0].takes, 1);
+    assert!(view.suggestions.is_empty());
+    assert!(f.data().view(Language::German).shots.is_empty());
+}
+
+#[test]
 fn every_text_the_data_sheet_names_is_in_the_catalogue() {
     for language in [Language::German, Language::English] {
         for key in klappe_datenblatt::all_keys() {

@@ -7,9 +7,9 @@
 //! page ─ editSet(json) ─▶ SetEdit ─▶ Klappe's own file, at once, outside undo
 //! page ─ takeSetDone(shot, point) ─▶ one undo step of the plan
 //! ```
-//! The files are read when the project opens, when the plan changed (a suggestion depends on
-//! what the plan holds as done), when the window is active again, after a sync and after an
-//! edit here.
+//! The files are read when the project opens, when the window is active again, after a sync
+//! and after an edit here. A change of the plan (a suggestion depends on what the plan holds
+//! as done) matches the plan against what was read last, without reading the files.
 
 use super::q;
 use super::qobject;
@@ -18,12 +18,21 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
     FieldEdit, FieldId, FieldKind, FieldLevel, FilterEdit, GoneKind, LensEdit, Optics,
-    ServiceError, Session, SetEdit, SetProblem,
+    ServiceError, Session, SetEdit, SetKept, SetProblem,
 };
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 
 use super::ControllerRust;
+
+/// What the data from the set shown were read for.
+#[derive(Default)]
+pub(super) struct SetRead {
+    /// The `edits` of the session, i.e. the plan the view was matched against.
+    pub(super) edits: Option<u64>,
+    /// What the files held when they were read.
+    kept: Option<SetKept>,
+}
 
 /// Whether `show_set` reads the files although the plan did not change.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -164,34 +173,55 @@ fn parse(json: &str) -> Result<SetEdit, ServiceError> {
 }
 
 impl ControllerRust {
-    /// The view and the config of the set data as JSON; empty without a project, or when
-    /// the machine has no config folder to read it with.
-    pub(super) fn read_set(&self) -> (QString, QString) {
+    /// Reads the files and keeps what they hold; the view and the config of the set data as
+    /// JSON. Empty without a project, or when the machine has no config folder to read it
+    /// with.
+    pub(super) fn read_set(&mut self) -> (QString, QString) {
         let Some(s) = &self.session else {
             return Default::default();
         };
         let Ok(data) = s.set_data() else {
             return Default::default();
         };
+        let kept = data.read();
+        let shown = (
+            q(&super::view::to_json(&data.view_of(&kept, self.language))),
+            q(&super::view::to_json(&data.config_of(&kept, self.language))),
+        );
+        self.set_read.kept = Some(kept);
 
-        (
-            q(&super::view::to_json(&data.view(self.language))),
-            q(&super::view::to_json(&data.config(self.language))),
-        )
+        shown
+    }
+
+    /// The view from the files as last read, matched against the plan as it is now.
+    fn plan_set(&self) -> Option<QString> {
+        let data = self.session.as_ref()?.set_data().ok()?;
+        let kept = self.set_read.kept.as_ref()?;
+
+        Some(q(&super::view::to_json(&data.view_of(kept, self.language))))
     }
 }
 
 impl qobject::Controller {
-    /// Sets the two properties from the files; `IfEdited` leaves them while the plan is the
-    /// one they were read for.
+    /// Sets the two properties. `Always` reads the files; `IfEdited` leaves them while the
+    /// plan is the one they were shown for and else matches the plan against the files as
+    /// last read (the config does not depend on the plan).
     pub(super) fn show_set(mut self: Pin<&mut Self>, reread: Reread) {
         let edits = self.rust().session.as_ref().map(Session::edits);
-        if reread == Reread::IfEdited && edits == self.rust().set_read {
+        if reread == Reread::IfEdited && edits == self.rust().set_read.edits {
             return;
         }
 
-        let (view, config) = self.rust().read_set();
-        self.as_mut().rust_mut().get_mut().set_read = edits;
+        if reread == Reread::IfEdited {
+            if let Some(view) = self.rust().plan_set() {
+                self.as_mut().rust_mut().get_mut().set_read.edits = edits;
+                self.as_mut().set_from_set_json(view);
+                return;
+            }
+        }
+
+        let (view, config) = self.as_mut().rust_mut().get_mut().read_set();
+        self.as_mut().rust_mut().get_mut().set_read.edits = edits;
         self.as_mut().set_from_set_json(view);
         self.as_mut().set_from_set_config_json(config);
     }

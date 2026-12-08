@@ -25,6 +25,7 @@ use klappe_model::{Project, VfxPoint};
 
 pub use edit::SetEdit;
 pub use problem::SetProblem;
+pub use view::SetKept;
 
 /// The folder of the module below `unterwegs/`.
 const MODULE: &str = "vfx";

@@ -126,7 +126,7 @@ impl ControllerRust {
             outside_files: QString::default(),
             from_set_json: QString::default(),
             from_set_config_json: QString::default(),
-            set_read: None,
+            set_read: Default::default(),
             sync_state: QString::default(),
             sync_account: QString::default(),
             sync_folder: QString::default(),

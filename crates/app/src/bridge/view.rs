@@ -138,7 +138,7 @@ impl ControllerRust {
         };
 
         (self.from_set_json, self.from_set_config_json) = self.read_set();
-        self.set_read = self.session.as_ref().map(Session::edits);
+        self.set_read.edits = self.session.as_ref().map(Session::edits);
         self.loaded = true;
         self.shown = view;
         self.snapping_on = snapping_on;

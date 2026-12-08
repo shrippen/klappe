@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use klappe_datenblatt::{Label, Level, Sheet, Take, TrashKind, TrashName};
 
+use super::problem::SetProblem;
 use super::read::{one, zero_now};
 use super::suggest::{answered, HDRI_POINT};
 use super::SetData;
@@ -18,11 +19,37 @@ const LEVEL_PREFIX: &str = "vfx.level.";
 const OPTICS_PREFIX: &str = "vfx.optics.";
 const TIME_FORMAT: &str = "%Y-%m-%d %H:%M";
 
+/// What the files held when they were read: the data sheet and the files that could not be
+/// read. Kept by the caller, so a plan edit shows the suggestions without reading again.
+#[derive(Debug)]
+pub struct SetKept {
+    found: Result<(Option<Sheet>, Vec<SetProblem>), ServiceError>,
+}
+
 impl SetData {
+    /// Reads the files: the one read behind `view_of` and `config_of`.
+    pub fn read(&self) -> SetKept {
+        let found = self
+            .load()
+            .map(|loaded| (one(&loaded.merged()), loaded.faults()));
+
+        SetKept { found }
+    }
+
     /// What the set recorded, read afresh. Never fails: a file that cannot be read is a
     /// fault in the view, the rest is shown.
     pub fn view(&self, language: Language) -> SetView {
-        let (sheet, faults) = match self.sheet(language) {
+        self.view_of(&self.read(), language)
+    }
+
+    /// The template, lenses and filters as Klappe sets them, read afresh.
+    pub fn config(&self, language: Language) -> SetConfig {
+        self.config_of(&self.read(), language)
+    }
+
+    /// The view of what `kept` holds, matched against the plan as it is now.
+    pub fn view_of(&self, kept: &SetKept, language: Language) -> SetView {
+        let (sheet, faults) = match faulted(&kept.found, language) {
             Ok(found) => found,
             Err(fault) => {
                 return SetView {
@@ -40,17 +67,17 @@ impl SetData {
 
         SetView {
             present: true,
-            shots: shots(&sheet),
-            days: days(&sheet),
-            suggestions: self.suggested(&sheet, language),
+            shots: shots(sheet),
+            days: days(sheet),
+            suggestions: self.suggested(sheet, language),
             faults,
         }
     }
 
     /// The template, lenses and filters as Klappe sets them. Without a data sheet the
     /// standard template shows, as a first edit would make it.
-    pub fn config(&self, language: Language) -> SetConfig {
-        let (sheet, faults) = match self.sheet(language) {
+    pub fn config_of(&self, kept: &SetKept, language: Language) -> SetConfig {
+        let (sheet, faults) = match faulted(&kept.found, language) {
             Ok(found) => found,
             Err(fault) => {
                 return SetConfig {
@@ -60,12 +87,19 @@ impl SetData {
             }
         };
         let present = sheet.is_some();
-        let sheet = sheet.unwrap_or_else(|| Sheet::new(&self.title, zero_now()));
+        let standard;
+        let sheet = match sheet {
+            Some(sheet) => sheet,
+            None => {
+                standard = Sheet::new(&self.title, zero_now());
+                &standard
+            }
+        };
 
         SetConfig {
             present,
-            fields: fields(&sheet, language),
-            lenses: lenses(&sheet),
+            fields: fields(sheet, language),
+            lenses: lenses(sheet),
             filters: sheet
                 .live_filters()
                 .into_iter()
@@ -75,28 +109,30 @@ impl SetData {
                     strengths: f.spec.v.strengths.clone(),
                 })
                 .collect(),
-            gone: gone(&sheet),
+            gone: gone(sheet),
             faults,
         }
     }
+}
 
-    /// The data sheet and the files that could not be read, worded.
-    fn sheet(&self, language: Language) -> Result<(Option<Sheet>, Vec<SetFault>), SetFault> {
-        let loaded = self.load().map_err(|e: ServiceError| SetFault {
-            device: String::new(),
-            text: error_text(language, &e),
-        })?;
-        let faults = loaded
-            .faults()
-            .iter()
-            .map(|p| SetFault {
-                device: p.device().to_string(),
-                text: p.text(language),
-            })
-            .collect();
+/// The data sheet and the files that could not be read, worded.
+fn faulted(
+    found: &Result<(Option<Sheet>, Vec<SetProblem>), ServiceError>,
+    language: Language,
+) -> Result<(Option<&Sheet>, Vec<SetFault>), SetFault> {
+    let (sheet, problems) = found.as_ref().map_err(|e| SetFault {
+        device: String::new(),
+        text: error_text(language, e),
+    })?;
+    let faults = problems
+        .iter()
+        .map(|p| SetFault {
+            device: p.device().to_string(),
+            text: p.text(language),
+        })
+        .collect();
 
-        Ok((one(&loaded.merged()), faults))
-    }
+    Ok((sheet.as_ref(), faults))
 }
 
 /// What one shot has so far.

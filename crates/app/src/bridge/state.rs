@@ -5,6 +5,7 @@ use cxx_qt_lib::QString;
 use klappe_services::{Lengths, PlanMode, Point, Session};
 
 use super::free;
+use super::set_data::SetRead;
 use crate::arm::Armed;
 use crate::catalog::Language;
 use crate::notice::Status;
@@ -96,8 +97,8 @@ pub struct ControllerRust {
     pub(super) outside_files: QString,
     pub(super) from_set_json: QString,
     pub(super) from_set_config_json: QString,
-    /// The `edits` of the session the data from the set were read for.
-    pub(super) set_read: Option<u64>,
+    /// What the data from the set were read for.
+    pub(super) set_read: SetRead,
     pub(super) sync_state: QString,
     pub(super) sync_account: QString,
     pub(super) sync_folder: QString,

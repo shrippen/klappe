@@ -151,12 +151,12 @@ TestCase {
         const sheet = make(view, config)
         const row = findChild(sheet, "setFilter_f1")
         const strengths = findChild(row, "setFilterStrengths")
-        compare(strengths.text, "0.3, 0.6")
+        compare(strengths.text, "0.3; 0.6")
 
-        strengths.text = "0.3, 0.9 ,"
+        strengths.text = "0,3; 0,9 ;"
         strengths.editingFinished()
 
-        compare(fake.actions[0], { action: "edit_filter", id: "f1", name: "ND", strengths: ["0.3", "0.9"] })
+        compare(fake.actions[0], { action: "edit_filter", id: "f1", name: "ND", strengths: ["0,3", "0,9"] })
     }
 
     function test_a_deleted_entry_comes_back() {

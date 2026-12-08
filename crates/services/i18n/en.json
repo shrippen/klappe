@@ -1819,7 +1819,7 @@
  "set.removeLens": "Remove lens “{name}”",
  "set.filters": "Filters",
  "set.filterName": "Filter name",
- "set.filterStrengths": "Strengths, separated by commas",
+ "set.filterStrengths": "Strengths, separated by semicolons",
  "set.addFilter": "New filter: type a name, Enter adds it",
  "set.removeFilter": "Remove filter “{name}”",
  "set.gone": "Deleted",

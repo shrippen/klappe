@@ -23,7 +23,7 @@ ColumnLayout {
         SetData.follow(rows, filters.map(f => ({
             key: f.id,
             name: f.name,
-            strengths: f.strengths.join(", ")
+            strengths: f.strengths.join("; ")
         })))
     }
 
@@ -35,7 +35,7 @@ ColumnLayout {
             snaps++
             return
         }
-        const list = strengths.split(",").map(s => s.trim()).filter(s => s !== "")
+        const list = strengths.split(";").map(s => s.trim()).filter(s => s !== "")
         edit({ action: "edit_filter", id: row.key, name: name, strengths: list })
     }
 
