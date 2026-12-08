@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::read::arg;
 
 /// A change of the screenplay for the window's editor: `put` in place of the text from `from` to
-/// `to`, positions in UTF-16 code units of the session's text, as the editor counts them.
+/// `to`, positions in characters of the session's text; the window turns them into the units its editor counts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptEdit {
     pub from: usize,
@@ -52,8 +52,9 @@ fn line_starts(text: &str) -> Vec<usize> {
         .collect()
 }
 
-fn utf16(text: &str, at: usize) -> usize {
-    text[..at].encode_utf16().count()
+/// The characters of `text` before byte `at`.
+fn chars(text: &str, at: usize) -> usize {
+    text[..at].chars().count()
 }
 
 /// Lines `first` to `last` (from 1, as `script` shows them) become `text`. `last` one less than
@@ -87,8 +88,8 @@ pub(crate) fn edit_script(s: &Session, args: &Value) -> Result<ScriptEdit, Strin
     let after = format!("{}{put}{}", &script[..from], &script[to..]);
 
     Ok(ScriptEdit {
-        from: utf16(script, from),
-        to: utf16(script, to),
+        from: chars(script, from),
+        to: chars(script, to),
         put,
         after,
     })

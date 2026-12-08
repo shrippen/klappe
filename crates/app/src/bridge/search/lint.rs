@@ -7,6 +7,7 @@
 //! ```
 
 use super::Lines;
+use crate::bridge::units::chars_before;
 use crate::bridge::{q, qobject};
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
@@ -19,7 +20,7 @@ const REACH_SAME: &str = "same";
 /// Where a row lies in the text area: from its first to just after its last character.
 fn span(lines: &Lines, row: &LintRow) -> (usize, usize) {
     let text = &lines.rows[row.line];
-    let col = |at: usize| text[..at].chars().count();
+    let col = |at: usize| chars_before(text, at);
 
     (
         lines.offset(row.line, col(row.start)),

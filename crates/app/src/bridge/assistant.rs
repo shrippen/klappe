@@ -7,6 +7,7 @@
 //!
 //! A second window waits until the first one's socket is gone, then serves itself.
 
+use super::units::units_at;
 use super::view::shown_view;
 use super::{q, qobject};
 use core::pin::Pin;
@@ -68,10 +69,15 @@ impl qobject::Controller {
             self.as_mut().refresh();
         }
         if let Some(edit) = answer.script() {
-            let at = |unit: usize| i32::try_from(unit).unwrap_or(i32::MAX);
+            let text = self
+                .rust()
+                .session
+                .as_ref()
+                .map_or("", Session::script_text);
+            let at = |chars: usize| i32::try_from(units_at(text, chars)).unwrap_or(i32::MAX);
+            let (from, to) = (at(edit.from), at(edit.to));
             let put = q(&edit.put);
-            self.as_mut()
-                .assistant_edits_script(at(edit.from), at(edit.to), &put);
+            self.as_mut().assistant_edits_script(from, to, &put);
         }
 
         let script = self.rust().session.as_ref().map(Session::script_text);
