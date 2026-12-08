@@ -21,6 +21,7 @@ import "KeyNames.js" as KeyNames
 //  │   Unterstrichen   Strg+U │
 //  ├──────────────────────────┤
 //  │ Notiz an dieser Stelle   │
+//  │ Formfehler finden        │
 //  └──────────────────────────┘
 QQC2.Menu {
     id: menu
@@ -161,5 +162,10 @@ QQC2.Menu {
         objectName: "menuNote"
         text: menu.texts.t("screenplay.noteHere")
         onTriggered: menu.insertNote()
+    }
+    KanteMenuItem {
+        objectName: "menuLint"
+        text: menu.texts.t("lint.find")
+        onTriggered: menu.editor.lint.open()
     }
 }

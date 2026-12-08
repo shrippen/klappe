@@ -220,6 +220,7 @@ RowLayout {
     readonly property alias flow: flow
     readonly property alias scriptMenu: scriptMenu
     readonly property alias search: search
+    readonly property alias lint: lint
     readonly property alias sceneList: sceneList
     onLineLooksChanged: restyle()
 
@@ -230,6 +231,7 @@ RowLayout {
         relayout.restart()
         Qt.callLater(flow.updateSuggest)
         stale = true
+        lint.touched()
         if (!_replaying && flow.capitalize()) {
             return
         }
@@ -285,10 +287,11 @@ RowLayout {
         const b = doc.rectOf(to)
         // A hit that wraps covers its first line up to the text's right edge.
         const right = b.y > a.y ? area.width : b.x
-        const p = area.mapToItem(search, a.x, a.y)
+        const card = lint.visible ? lint : search
+        const p = area.mapToItem(card, a.x, a.y)
         const hit = Qt.rect(p.x, p.y, Math.max(right - a.x, 1), a.height)
-        const under = hit.x < search.width && hit.x + hit.width > 0
-            && hit.y < search.height && hit.y + hit.height > 0
+        const under = hit.x < card.width && hit.x + hit.width > 0
+            && hit.y < card.height && hit.y + hit.height > 0
         if (under) {
             searchAtBottom = !searchAtBottom
         }
@@ -602,6 +605,26 @@ RowLayout {
                 doc: doc
                 showText: view.showText
                 putText: view.putText
+                onClosed: area.forceActiveFocus()
+                onVisibleChanged: if (visible) { lint.close() }
+            }
+
+            // The format problems (K-23): a card of the search's form and place.
+            ScriptLint {
+                id: lint
+                objectName: "scriptLint"
+                z: 3
+                anchors.right: scroll.right
+                anchors.rightMargin: Kirigami.Units.largeSpacing
+                y: view.searchAtBottom ? parent.height - height - Kirigami.Units.largeSpacing
+                                       : Kirigami.Units.largeSpacing
+                width: search.width
+                texts: view.texts
+                controller: view.controller
+                doc: doc
+                showText: view.showText
+                putText: view.putText
+                onOpened: search.visible = false
                 onClosed: area.forceActiveFocus()
             }
 

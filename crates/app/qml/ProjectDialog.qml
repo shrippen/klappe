@@ -16,7 +16,8 @@ import "ProjectData.js" as ProjectData
 //   └─────────────────────────────────┴───────────────────────┘
 //
 // The first four tabs show a list and its form; the fifth holds what is set once for the
-// project: its title and folder, shot numbers, the VFX checklist and the script setup. The
+// project: its title and folder, shot numbers, the VFX checklist, the script setup and the
+// format checks. The
 // dialog is as high as its content but at most the window less margins; taller, the content scrolls and the Close
 // button stays.
 //
@@ -414,6 +415,15 @@ Item {
                         controller: root.controller
                         script: root.project.script || root.noScript
                         papers: (root.project.papers || []).filter(p => (root.project.script_papers || []).includes(p.id))
+                    }
+
+                    // Which format problems are looked for (K-23).
+                    FormatChecksForm {
+                        objectName: "formatChecks"
+                        Layout.fillWidth: true
+                        texts: root.texts
+                        controller: root.controller
+                        checks: root.project.format_checks || ({})
                     }
                 }
             }

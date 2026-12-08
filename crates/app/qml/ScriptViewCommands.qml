@@ -20,8 +20,9 @@ Item {
     signal toggled(string area, bool shown)
 
     readonly property alias sourceAction: actSource
+    readonly property alias lintAction: actLint
     /// In the order of the palette.
-    readonly property var actions: [actSource]
+    readonly property var actions: [actSource, actLint]
 
     visible: false
     width: 0
@@ -36,5 +37,15 @@ Item {
         checked: views.source
         enabled: views.controller.loaded && !views.locked && views.module === "screenplay" && views.flow
         onToggled: views.toggled("scriptSource", checked)
+    }
+
+    // K-23: the bar of the format problems; the area "scriptLint" opens it.
+    CommandAction {
+        id: actLint
+        cmd: "script.lint"
+        group: "view"
+        text: views.texts.t("lint.find")
+        enabled: views.controller.loaded && !views.locked && views.module === "screenplay" && views.flow
+        onTriggered: views.toggled("scriptLint", true)
     }
 }
