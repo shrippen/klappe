@@ -2,6 +2,7 @@
 
 use super::q;
 use super::qobject;
+use super::set_data::Reread;
 use super::view::{to_json, Shown};
 use crate::fileurl;
 use crate::tools::Preview;
@@ -183,6 +184,7 @@ impl qobject::Controller {
         {
             let this = self.as_mut().rust_mut().get_mut();
             this.session = None;
+            this.set_read = Default::default();
             this.drop_drafts();
         }
 
@@ -198,6 +200,7 @@ impl qobject::Controller {
         self.as_mut().set_backup_state(QString::default());
         self.as_mut().set_backup_message(QString::default());
         self.as_mut().set_outside_files(QString::default());
+        self.as_mut().show_set(Reread::Always);
         self.as_mut().show(Shown::default());
         self.remember(&dir);
         true
@@ -370,6 +373,7 @@ impl qobject::Controller {
             session.set_mode(this.plan_mode);
             session.set_lengths(this.lengths);
             this.session = Some(session);
+            this.set_read = Default::default();
             this.drop_drafts();
         }
         self.as_mut().switched();

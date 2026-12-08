@@ -14,6 +14,7 @@ mod login;
 
 use super::q;
 use super::qobject;
+use super::set_data::Reread;
 use crate::keystore;
 use crate::sync::{
     account_text, conflicts_json, held_json, needs_outside_check, run_result, state_of, Begin,
@@ -301,6 +302,9 @@ impl qobject::Controller {
             let text = language.text("sync.leftOut").replace("{names}", &names);
             self.as_mut().say(text);
         }
+
+        // The phones' files come down with a sync.
+        self.as_mut().show_set(Reread::Always);
 
         let changed_here = needs_outside_check(&lauf, choices);
         let kept = lauf.held.is_some().then_some(lauf);

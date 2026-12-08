@@ -3,6 +3,7 @@
 
 use super::q;
 use super::qobject;
+use super::set_data::Reread;
 use crate::notice::outside_taken_text;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
@@ -27,6 +28,7 @@ impl qobject::Controller {
         };
 
         self.as_mut().show_outside();
+        self.as_mut().show_set(Reread::Always);
         if outside.taken.is_empty() {
             return;
         }

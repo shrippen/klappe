@@ -3,6 +3,7 @@
 
 use super::layers::{fades_json, layers_json, locks_json};
 use super::qobject;
+use super::set_data::Reread;
 use super::{q, ControllerRust};
 use crate::arm::Armed;
 use crate::camera;
@@ -136,6 +137,8 @@ impl ControllerRust {
             return;
         };
 
+        (self.from_set_json, self.from_set_config_json) = self.read_set();
+        self.set_read.edits = self.session.as_ref().map(Session::edits);
         self.loaded = true;
         self.shown = view;
         self.snapping_on = snapping_on;
@@ -457,7 +460,8 @@ impl qobject::Controller {
 
         // The plan set here is the project's: a preview is gone.
         self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
-        self.show(values);
+        self.as_mut().show(values);
+        self.show_set(Reread::IfEdited);
     }
 
     /// Sets the properties from `v`; each signals only when its value changed.
