@@ -705,3 +705,47 @@ fn every_statistics_report_has_eight_tables() {
         titles.len() - 1
     );
 }
+
+#[test]
+fn a_word_with_an_umlaut_is_no_filler_of_its_plain_form() {
+    let rows = word_rows("stat-w-umlaut", None, "schön schön schön schon schon");
+
+    let rows = rows_of(&rows);
+    assert!(rows.contains(&"schön,3"), "{rows:?}");
+    assert!(!rows.iter().any(|r| r.starts_with("schon")), "{rows:?}");
+}
+
+#[test]
+fn a_name_with_a_genitive_is_not_counted() {
+    let body = "Bobs Hut. Bob's Hut. Bob’s Hut. Annas Hut. Anna's Hut. Annis Hut. Bobsen Hut.";
+
+    let rows = word_rows("stat-w-genitive", None, body);
+
+    let rows = rows_of(&rows);
+    assert_eq!(rows[0], "Hut,7");
+    assert_eq!(rows[1], "Bobsen,1");
+    for name in ["Bobs", "Bob's", "Annas", "Anna's", "Annis"] {
+        assert!(
+            !rows.iter().any(|r| r.starts_with(&format!("{name},"))),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_extension_of_a_cue_is_no_word() {
+    let body =
+        "ANNA (V.O.)\nHallo hallo.\n\nBOB (O.S.)\nJa.\n\nANNA (CONT'D)\nHallo.\n\nZED (V.O.)\nWer?";
+
+    let rows = word_rows("stat-w-extension", None, body);
+
+    let rows = rows_of(&rows);
+    assert_eq!(rows[0], "Hallo,3");
+    for extension in ["V.O", "O.S", "CONT'D", "CONT"] {
+        assert!(
+            !rows.iter().any(|r| r.starts_with(extension)),
+            "{extension}"
+        );
+    }
+    assert!(rows.contains(&"ZED,1"), "{rows:?}");
+}

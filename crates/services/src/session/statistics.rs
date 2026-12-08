@@ -561,12 +561,22 @@ impl SceneCount {
     /// Counts `text` as printed: without notes and emphasis marks.
     fn add(&mut self, text: &str, kind: Use) {
         let plain = plain_text(text);
+
+        self.count(&plain, kind);
+        self.list(&plain);
+    }
+
+    /// The text is for the most frequent words.
+    fn list(&mut self, plain: &str) {
+        self.text.push_str(plain);
+        self.text.push_str(WORD_SEPARATOR);
+    }
+
+    fn count(&mut self, plain: &str, kind: Use) {
         let words = plain.split_whitespace().count();
 
         self.words += words;
         self.chars += plain.chars().count();
-        self.text.push_str(&plain);
-        self.text.push_str(WORD_SEPARATOR);
         match kind {
             Use::Speech => self.speech += words,
             Use::Action => self.action += words,
@@ -585,7 +595,11 @@ impl SceneCount {
             Element::Character {
                 name, extension, ..
             } => match extension {
-                Some(ext) => self.add(&format!("{name} ({ext})"), Use::Other),
+                Some(ext) => {
+                    // The extension counts as text, but is no word of the book.
+                    self.count(&plain_text(&format!("{name} ({ext})")), Use::Other);
+                    self.list(&plain_text(name));
+                }
                 None => self.add(name, Use::Other),
             },
             _ => {}

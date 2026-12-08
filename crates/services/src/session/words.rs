@@ -3,6 +3,9 @@
 //!
 //! ```text
 //! text ─► words (edge marks off) ─► not filler, name, number ─► count per lower case ─► top 50
+//!
+//! Fillers and names are compared in lower case, so `schön` is no `schon`; the order of a tie
+//! folds the umlauts.
 //! ```
 
 use std::collections::{HashMap, HashSet};
@@ -17,10 +20,12 @@ const FILLER_DE: &str = include_str!("../../data/stopwords/de.txt");
 const FILLER_EN: &str = include_str!("../../data/stopwords/en.txt");
 
 /// How many words the table lists.
-pub(super) const LIST_LENGTH: usize = 50;
+const LIST_LENGTH: usize = 50;
 const MIN_LETTERS: usize = 2;
 const APOSTROPHE: char = '\'';
 const TYPOGRAPHIC_APOSTROPHE: char = '’';
+/// What follows a name in its genitive: `Bob's`, `Bobs`.
+const GENITIVES: [&str; 2] = ["'s", "s"];
 
 /// A word as it stands in the book, and how often.
 struct Counted {
@@ -49,15 +54,22 @@ fn fillers(language: Language) -> HashSet<String> {
         Language::English => FILLER_EN,
     };
 
-    list.lines().map(fold_name).collect()
+    list.lines().map(str::to_owned).collect()
 }
 
-/// The words of a name or alias, folded: `Dr. Weber` is `dr` and `weber`.
+/// The words of a name or alias in lower case: `Dr. Weber` is `dr` and `weber`.
 fn name_words(character: &Character) -> impl Iterator<Item = String> + '_ {
     std::iter::once(&character.name)
         .chain(&character.aliases)
         .flat_map(|n| n.split_whitespace())
-        .filter_map(|w| clean(w).map(|w| fold_name(&w)))
+        .filter_map(|w| clean(w).map(|w| w.to_lowercase()))
+}
+
+/// Whether the lower case `word` is a name, or a name with a genitive.
+fn is_name(word: &str, names: &HashSet<String>) -> bool {
+    let stem = GENITIVES.iter().find_map(|g| word.strip_suffix(g));
+
+    names.contains(word) || stem.is_some_and(|s| names.contains(s))
 }
 
 /// `word` without marks at its edges; a hyphen or apostrophe inside stays. `None` if nothing
@@ -78,8 +90,8 @@ pub(super) fn most_frequent(
     characters: &[Character],
     language: Language,
 ) -> Vec<(String, usize)> {
-    let mut skipped = fillers(language);
-    skipped.extend(characters.iter().flat_map(name_words));
+    let skipped = fillers(language);
+    let names: HashSet<String> = characters.iter().flat_map(name_words).collect();
     let mut counted: HashMap<String, Counted> = HashMap::new();
     let mut order: Vec<String> = Vec::new();
 
@@ -87,11 +99,11 @@ pub(super) fn most_frequent(
         let Some(word) = clean(word) else {
             continue;
         };
-        if word.chars().count() < MIN_LETTERS || skipped.contains(&fold_name(&word)) {
+        let key = word.to_lowercase();
+        if word.chars().count() < MIN_LETTERS || skipped.contains(&key) || is_name(&key, &names) {
             continue;
         }
 
-        let key = word.to_lowercase();
         let entry = counted.entry(key.clone()).or_insert_with(|| {
             order.push(key);
 
