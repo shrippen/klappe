@@ -247,6 +247,54 @@ TestCase {
         verify(header.commandPalette.commands.some(c => c.id === "report.revisionen"))
     }
 
+    // The reports are in the palette in one order, with and without a project; without one they are
+    // locked, and the revisions report is locked until a version is locked.
+    function test_the_report_commands_follow_the_project() {
+        const ids = ["szenen", "spielorte", "figuren", "auszug", "kontakte", "statistik", "dialog", "notizen",
+                     "revisionen", "elemente"].map(n => "report." + n)
+        const listed = header => header.commands.filter(c => c.id.startsWith("report."))
+        const enabled = header => listed(header).filter(c => c.enabled).map(c => c.id)
+        const projectJson = fake.projectJson
+        const header = make()
+
+        compare(listed(header).map(c => c.id), ids)
+        compare(listed(header).map(c => c.text), ids.map(i => de.t(i)))
+        verify(listed(header).every(c => c.group === listed(header)[0].group))
+        compare(enabled(header), ids.filter(i => i !== "report.revisionen"))
+
+        fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats,
+                                            report_formats: fake.reportFormats, script_versions: 1, video: fake.video })
+        compare(enabled(header), ids)
+
+        fake.loaded = false
+        fake.projectJson = ""
+        compare(listed(header).map(c => c.id), ids)
+        compare(enabled(header), [])
+
+        const fresh = make()
+        compare(listed(fresh).map(c => c.id), ids)
+        compare(enabled(fresh), [])
+        fake.projectJson = projectJson
+    }
+
+    // The export menu lists the reports in the order of the palette.
+    function test_the_export_menu_lists_the_reports_in_order() {
+        const header = make()
+        const button = findChild(header, "exportMenu")
+        const names = ["reportScenes", "reportPlaces", "reportCast", "reportExtract", "reportContacts",
+                       "reportStatistics", "reportDialogue", "reportNotes", "reportRevisions", "reportElements"]
+        button.menu.open()
+        const found = names.map(n => findChild(button.menu.contentItem, n) || findChild(button.menu, n))
+
+        verify(found.every(f => f))
+        compare(found.map(f => f.text), listedTexts(header))
+        header.children.forEach(c => { if (c.menu) { c.menu.close() } })
+    }
+
+    function listedTexts(header) {
+        return header.commands.filter(c => c.id.startsWith("report.")).map(c => c.text)
+    }
+
     // DB-61: the reports sit under the outputs and in the palette; they ask for the file
     // only, and the extension typed (else the filter's) sets the format.
     function test_the_reports_are_in_the_menu() {
