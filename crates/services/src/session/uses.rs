@@ -150,6 +150,12 @@ mod tests {
     }
 
     #[test]
+    fn the_script_crate_reads_the_time() {
+        assert_eq!(time_of("INT. HAUS — NACHT"), "NACHT");
+        assert_eq!(time_of("INT. A – B - NACHT"), "NACHT");
+    }
+
+    #[test]
     fn the_time_is_read_as_printed() {
         assert_eq!(time_of("INT. SAAL – *TAG* [[Notiz]]"), "TAG");
     }
