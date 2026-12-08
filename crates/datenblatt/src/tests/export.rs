@@ -528,11 +528,28 @@ fn folder_names_cannot_leave_the_tree() {
 }
 
 #[test]
+fn zip_holds_the_pdf_only_when_given() {
+    let fx = fixture();
+    let name = format!("{}/datenblatt.pdf", day_folder(&fx.sheet.days[0]));
+    let with = day_zip(&fx.sheet, fx.day, &no_media, Some(b"%PDF-x")).unwrap();
+    let without = zip_of(&fx.sheet, fx.day);
+
+    let got = unzip(&with.bytes);
+    assert_eq!(
+        got.iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, b)| b.as_slice()),
+        Some(b"%PDF-x".as_slice())
+    );
+    assert!(unzip(&without).iter().all(|(n, _)| *n != name));
+}
+
+#[test]
 fn zip_of_an_unknown_day_is_an_error() {
     let fx = fixture();
 
     assert!(matches!(
-        day_zip(&fx.sheet, Uuid::new_v4(), &no_media),
+        day_zip(&fx.sheet, Uuid::new_v4(), &no_media, None),
         Err(VfxError::NotFound { .. })
     ));
 }
