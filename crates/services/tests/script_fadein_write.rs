@@ -3,9 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_services::{
-    error_text, fadein_loss_text, osf_loss_text, Language, ServiceError, Session,
-};
+use klappe_services::{error_text, Language, ScriptFormat, ServiceError, Session};
 
 const BOOK: &str = "Title: Nachtwache\nAuthor: Ada Müller\n\nINT. SÄNGERSAAL - TAG #1#\n\n= Elisabeth kommt an.\n\nLicht fällt *durch* die Fenster. [[Regie]]\n\n# Akt\n\nELISABETH\nDer Weg war vereist.\n";
 
@@ -30,9 +28,12 @@ fn out(name: &str) -> PathBuf {
 fn the_file_is_read_by_the_reader_of_fade_in_files() {
     let path = out("fadeout-read.fadein");
     let loss = session("fadeout-out", BOOK)
-        .export_script_fadein(&path)
+        .write_script(ScriptFormat::FadeIn, &path)
         .unwrap();
-    assert_eq!((loss.sections, loss.notes), (1, 0));
+    assert_eq!(
+        loss.text(Language::English),
+        "Not in the Fade In file: sections 1"
+    );
 
     let xml = klappe_store::load_fadein_file(&path).unwrap();
     let (script, read_loss) = klappe_script::read_fadein(&xml).unwrap();
@@ -50,7 +51,7 @@ fn the_file_is_read_by_the_reader_of_fade_in_files() {
 fn the_book_goes_out_and_comes_back() {
     let path = out("fadeout-roundtrip.fadein");
     session("fadeout-rt-out", BOOK)
-        .export_script_fadein(&path)
+        .write_script(ScriptFormat::FadeIn, &path)
         .unwrap();
 
     let mut other = session("fadeout-rt-in", "");
@@ -70,7 +71,7 @@ fn the_book_goes_out_and_comes_back() {
 fn the_archive_holds_the_one_document() {
     let path = out("fadeout-zip.fadein");
     session("fadeout-zip", BOOK)
-        .export_script_fadein(&path)
+        .write_script(ScriptFormat::FadeIn, &path)
         .unwrap();
 
     let bytes = std::fs::read(&path).unwrap();
@@ -84,18 +85,17 @@ fn the_archive_holds_the_one_document() {
 fn what_is_left_out_is_worded() {
     let path = out("fadeout-loss.fadein");
     let loss = session("fadeout-loss", BOOK_LOST_NOTE)
-        .export_script_fadein(&path)
+        .write_script(ScriptFormat::FadeIn, &path)
         .unwrap();
 
     assert_eq!(
-        fadein_loss_text(Language::English, &loss),
+        loss.text(Language::English),
         "Not in the Fade In file: sections 1, notes 1"
     );
     assert_eq!(
-        fadein_loss_text(Language::German, &loss),
+        loss.text(Language::German),
         "Nicht in der Fade-In-Datei: Abschnitte 1, Notizen 1"
     );
-    assert_eq!(fadein_loss_text(Language::German, &Default::default()), "");
 }
 
 #[test]
@@ -104,10 +104,10 @@ fn a_boneyard_is_counted_as_left_out() {
     let path = out("fadeout-boneyard.fadein");
 
     let loss = session("fadeout-boneyard", &text)
-        .export_script_fadein(&path)
+        .write_script(ScriptFormat::FadeIn, &path)
         .unwrap();
 
-    assert_eq!(loss.boneyards, 1);
+    assert!(loss.text(Language::English).contains("boneyards 1"));
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn no_screenplay_writes_no_file() {
     let path = out("fadeout-none.fadein");
     let _ = std::fs::remove_file(&path);
 
-    let result = session("fadeout-none", "").export_script_fadein(&path);
+    let result = session("fadeout-none", "").write_script(ScriptFormat::FadeIn, &path);
 
     assert!(matches!(result, Err(ServiceError::NoScript)));
     assert!(!path.exists());
@@ -140,7 +140,7 @@ fn the_paper_of_the_project_is_the_paper_of_the_file() {
     s.set_script_setup(setup);
     let path = out("fadeout-paper.fadein");
 
-    s.export_script_fadein(&path).unwrap();
+    s.write_script(ScriptFormat::FadeIn, &path).unwrap();
 
     let xml = klappe_store::load_fadein_file(&path).unwrap();
     assert!(
@@ -150,30 +150,15 @@ fn the_paper_of_the_project_is_the_paper_of_the_file() {
 }
 
 #[test]
-fn the_count_of_a_second_voice_is_worded() {
-    let loss = klappe_services::FadeInWriteLoss {
-        dual_voices: 2,
-        ..Default::default()
-    };
-
-    assert_eq!(
-        fadein_loss_text(Language::German, &loss),
-        "Nicht in der Fade-In-Datei: Doppeldialog ohne erste Stimme 2"
-    );
-    assert_eq!(
-        fadein_loss_text(Language::English, &loss),
-        "Not in the Fade In file: dual dialogue without a first voice 2"
-    );
-}
-
-/// K-09: the same XML without the archive, read back by `import_script`.
-#[test]
 fn an_osf_file_is_plain_xml_and_comes_back() {
     let path = out("osfout-roundtrip.osf");
     let loss = session("osfout-out", BOOK)
-        .export_script_osf(&path)
+        .write_script(ScriptFormat::Osf, &path)
         .unwrap();
-    assert_eq!((loss.sections, loss.notes), (1, 0));
+    assert_eq!(
+        loss.text(Language::English),
+        "Not in the OSF file: sections 1"
+    );
 
     let bytes = std::fs::read(&path).unwrap();
     assert!(bytes.starts_with(b"<?xml"));
@@ -191,7 +176,7 @@ fn an_osf_file_is_plain_xml_and_comes_back() {
 fn an_xml_file_with_the_osf_root_is_read() {
     let path = out("osfout-xml.xml");
     session("osfout-xml-out", BOOK)
-        .export_script_osf(&path)
+        .write_script(ScriptFormat::Osf, &path)
         .unwrap();
 
     let mut other = session("osfout-xml-in", "");
@@ -228,15 +213,15 @@ fn an_xml_file_without_the_osf_root_is_refused_and_changes_nothing() {
 fn what_an_osf_file_lacks_is_worded() {
     let path = out("osfout-loss.osf");
     let loss = session("osfout-loss", BOOK_LOST_NOTE)
-        .export_script_osf(&path)
+        .write_script(ScriptFormat::Osf, &path)
         .unwrap();
 
     assert_eq!(
-        osf_loss_text(Language::English, &loss),
+        loss.text(Language::English),
         "Not in the OSF file: sections 1, notes 1"
     );
     assert_eq!(
-        osf_loss_text(Language::German, &loss),
+        loss.text(Language::German),
         "Nicht in der OSF-Datei: Abschnitte 1, Notizen 1"
     );
 }

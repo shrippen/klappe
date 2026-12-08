@@ -6,16 +6,13 @@ use crate::fileurl;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use klappe_services::{
-    error_text, fadein_loss_text, fdx_loss_text, osf_loss_text, treatment_missing_text,
-    FadeInWriteLoss, FdxLoss,
-};
+use klappe_services::Language;
+use klappe_services::{error_text, treatment_missing_text, ScriptFormat};
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
     SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Texts, VideoOptions, VideoRange,
     VideoSize, FFMPEG,
 };
-use klappe_services::{Language, ServiceError};
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,9 +23,6 @@ static VIDEO_RUNNING: AtomicBool = AtomicBool::new(false);
 static VIDEO_STOP: AtomicBool = AtomicBool::new(false);
 const PERCENT: usize = 100;
 const SCRIPT_EXTENSION: &str = "pdf";
-const FDX_EXTENSION: &str = "fdx";
-const FADEIN_EXTENSION: &str = "fadein";
-const OSF_EXTENSION: &str = "osf";
 /// Between the saved message and what the file lacks on the status line.
 const STATUS_SEPARATOR: &str = " · ";
 /// How long closing the window waits for ffmpeg to be stopped and its file removed.
@@ -439,50 +433,39 @@ impl qobject::Controller {
     }
 
     pub(super) fn export_script_fdx(self: Pin<&mut Self>, path: &QString) -> bool {
-        self.export_script_file(path, FDX_EXTENSION, |s, path, language| {
-            let loss = s.export_script_fdx(path)?;
-
-            Ok(fdx_saved_text(language, path, &loss))
-        })
+        self.export_script_file(path, ScriptFormat::Fdx, "script.fdxSaved")
     }
 
     pub(super) fn export_script_fadein(self: Pin<&mut Self>, path: &QString) -> bool {
-        self.export_script_file(path, FADEIN_EXTENSION, |s, path, language| {
-            let loss = s.export_script_fadein(path)?;
-
-            Ok(fadein_saved_text(language, path, &loss))
-        })
+        self.export_script_file(path, ScriptFormat::FadeIn, "script.fadeInSaved")
     }
 
     pub(super) fn export_script_osf(self: Pin<&mut Self>, path: &QString) -> bool {
-        self.export_script_file(path, OSF_EXTENSION, |s, path, language| {
-            let loss = s.export_script_osf(path)?;
-
-            Ok(osf_saved_text(language, path, &loss))
-        })
+        self.export_script_file(path, ScriptFormat::Osf, "script.osfSaved")
     }
 
-    /// Writes the screenplay to `path` (named with `extension`) as `write` does, which answers
-    /// the message for the status line; the error is worded from the catalogue.
+    /// Writes the screenplay to `path` (named with the extension of `format`); the status line
+    /// says it with the catalogue text `saved_key` and what the file lacks, the error is
+    /// worded from the catalogue.
     fn export_script_file(
         mut self: Pin<&mut Self>,
         path: &QString,
-        extension: &str,
-        write: impl FnOnce(&Session, &Path, Language) -> Result<String, ServiceError>,
+        format: ScriptFormat,
+        saved_key: &str,
     ) -> bool {
         let language = self.rust().language;
         let path = fileurl::to_path(&path.to_string());
-        let Some(path) = self.as_mut().named_file(path, extension) else {
+        let Some(path) = self.as_mut().named_file(path, format.extension()) else {
             return false;
         };
         let Some(s) = self.as_mut().session() else {
             return false;
         };
 
-        let result = write(s, &path, language);
+        let result = s.write_script(format, &path);
         let ok = result.is_ok();
         let message = match result {
-            Ok(message) => message,
+            Ok(loss) => script_saved_text(language, &path, saved_key, loss.text(language)),
             Err(e) => error_text(language, &e),
         };
         self.as_mut()
@@ -556,24 +539,8 @@ fn saved_text(language: Language, key: &str, path: &Path) -> String {
 
 /// "Final-Draft-Datei gespeichert: a.fdx · Nicht in der FDX-Datei: Notizen 2"; the saved message
 /// alone when the file lacks nothing.
-fn fdx_saved_text(language: Language, path: &Path, loss: &FdxLoss) -> String {
-    let saved = saved_text(language, "script.fdxSaved", path);
-
-    with_lost(saved, fdx_loss_text(language, loss))
-}
-
-/// `fdx_saved_text` for a Fade In file.
-fn fadein_saved_text(language: Language, path: &Path, loss: &FadeInWriteLoss) -> String {
-    let saved = saved_text(language, "script.fadeInSaved", path);
-
-    with_lost(saved, fadein_loss_text(language, loss))
-}
-
-/// `fdx_saved_text` for a plain Open Screenplay file.
-fn osf_saved_text(language: Language, path: &Path, loss: &FadeInWriteLoss) -> String {
-    let saved = saved_text(language, "script.osfSaved", path);
-
-    with_lost(saved, osf_loss_text(language, loss))
+fn script_saved_text(language: Language, path: &Path, saved_key: &str, lost: String) -> String {
+    with_lost(saved_text(language, saved_key, path), lost)
 }
 
 fn with_lost(saved: String, lost: String) -> String {
@@ -618,17 +585,18 @@ mod tests {
     #[test]
     fn the_fdx_message_names_what_is_left_out() {
         let path = Path::new("/work/buch.fdx");
-        let loss = FdxLoss {
-            notes: 2,
-            ..FdxLoss::default()
-        };
 
         assert_eq!(
-            fdx_saved_text(Language::German, path, &loss),
+            script_saved_text(
+                Language::German,
+                path,
+                "script.fdxSaved",
+                "Nicht in der FDX-Datei: Notizen 2".into()
+            ),
             "Final-Draft-Datei gespeichert: buch.fdx in /work · Nicht in der FDX-Datei: Notizen 2"
         );
         assert_eq!(
-            fdx_saved_text(Language::English, path, &FdxLoss::default()),
+            script_saved_text(Language::English, path, "script.fdxSaved", String::new()),
             "Final Draft file saved: buch.fdx in /work"
         );
     }
@@ -637,17 +605,13 @@ mod tests {
     #[test]
     fn the_fade_in_message_names_what_is_left_out() {
         let path = Path::new("/work/buch.fadein");
-        let loss = FadeInWriteLoss {
-            notes: 2,
-            ..FadeInWriteLoss::default()
-        };
 
         assert_eq!(
-            fadein_saved_text(Language::German, path, &loss),
+            script_saved_text(Language::German, path, "script.fadeInSaved", "Nicht in der Fade-In-Datei: Notizen 2".into()),
             "Fade-In-Datei gespeichert: buch.fadein in /work · Nicht in der Fade-In-Datei: Notizen 2"
         );
         assert_eq!(
-            fadein_saved_text(Language::English, path, &FadeInWriteLoss::default()),
+            script_saved_text(Language::English, path, "script.fadeInSaved", String::new()),
             "Fade In file saved: buch.fadein in /work"
         );
     }
@@ -656,17 +620,13 @@ mod tests {
     #[test]
     fn the_osf_message_names_what_is_left_out() {
         let path = Path::new("/work/buch.osf");
-        let loss = FadeInWriteLoss {
-            notes: 2,
-            ..FadeInWriteLoss::default()
-        };
 
         assert_eq!(
-            osf_saved_text(Language::German, path, &loss),
+            script_saved_text(Language::German, path, "script.osfSaved", "Nicht in der OSF-Datei: Notizen 2".into()),
             "Open-Screenplay-Datei gespeichert: buch.osf in /work · Nicht in der OSF-Datei: Notizen 2"
         );
         assert_eq!(
-            osf_saved_text(Language::English, path, &FadeInWriteLoss::default()),
+            script_saved_text(Language::English, path, "script.osfSaved", String::new()),
             "Open Screenplay file saved: buch.osf in /work"
         );
     }
