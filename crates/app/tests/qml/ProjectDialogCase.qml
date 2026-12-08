@@ -38,7 +38,7 @@ TestCase {
             numbering: "scene",
             papers: [{ id: "a4", label: "A4" }, { id: "a3", label: "A3" }, { id: "letter", label: "Letter" }],
             script_papers: ["a4", "letter"],
-            script: { language: "de", words: "local", paper: "letter", contd_after_action: false, scene_numbering: "locked", first_scene: 1 },
+            script: { language: "de", words: "local", paper: "letter", contd_after_action: false, line_slack: "off", scene_numbering: "locked", first_scene: 1 },
             numberings: ["scene", "camera", "group"],
             characters: [
                 { id: "elisabeth", name: "Elisabeth", short: "E", color: "purple", group: 0, size: null, aliases: [] },
@@ -74,7 +74,7 @@ TestCase {
         function removeCharacter(id) { return call("removeCharacter", [id]) }
         function setNumbering(name) { return call("setNumbering", [name]) }
         function removeVfxPoint(id) { return call("removeVfxPoint", [id]) }
-        function setScriptSetup(l, w, p, c, n, f) { return call("setScriptSetup", [l, w, p, c, n, f]) }
+        function setScriptSetup(l, w, p, c, s, n, f) { return call("setScriptSetup", [l, w, p, c, s, n, f]) }
     }
 
     TestTexts { id: de; language: "de" }

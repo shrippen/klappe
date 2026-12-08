@@ -1545,6 +1545,7 @@ pub mod qobject {
             words: &QString,
             paper: &QString,
             contd: &QString,
+            slack: &QString,
             numbering: &QString,
             first: i32,
         ) -> bool;

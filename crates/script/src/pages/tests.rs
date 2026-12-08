@@ -1,6 +1,7 @@
 use super::wrap::wrap;
 use super::*;
 use crate::parse;
+use klappe_model::LineSlack;
 
 /// Pages of `text` with `body_lines` rows each, English words.
 fn lay(text: &str, body_lines: usize) -> Pagination {
@@ -596,4 +597,127 @@ fn a_cut_page_keeps_the_text_unmarked() {
         .collect();
 
     assert!(all.iter().all(|t| !t.contains('*')), "{all:?}");
+}
+
+/// The texts of the lines of page 1 of `text`, with the line slack on or off.
+fn rows_with(text: &str, slack: LineSlack) -> Vec<String> {
+    let mut options = PageOptions::new(PageSize::Letter, Words::ENGLISH);
+    options.line_slack = slack;
+    let pages = paginate(&parse(text).elements, &options);
+
+    pages.pages[0]
+        .lines
+        .iter()
+        .map(|l| l.text.clone())
+        .collect()
+}
+
+/// `ANNA` and the rows of a dialogue of `text`.
+fn said(text: &str, slack: LineSlack) -> Vec<String> {
+    rows_with(&format!("ANNA\n{text}\n"), slack)[1..].to_vec()
+}
+
+#[test]
+fn a_last_word_stays_on_the_row_above_with_slack() {
+    let head = "a".repeat(33);
+    let text = format!("{head} bb");
+
+    assert_eq!(said(&text, LineSlack::Off), [head.clone(), "bb".into()]);
+    assert_eq!(said(&text, LineSlack::On), [format!("{head} bb")]);
+}
+
+#[test]
+fn a_word_over_the_slack_still_wraps() {
+    let head = "a".repeat(33);
+    let text = format!("{head} bbbb");
+
+    assert_eq!(said(&text, LineSlack::On), [head, "bbbb".into()]);
+}
+
+#[test]
+fn two_last_words_are_left_alone() {
+    let head = "a".repeat(33);
+    let text = format!("{head} bb cc");
+
+    assert_eq!(said(&text, LineSlack::On), [head, "bb cc".into()]);
+}
+
+#[test]
+fn a_forced_break_keeps_its_words() {
+    let head = "a".repeat(33);
+    let text = format!("{head} bb\n{head} cc");
+
+    // The first line ends at a break of the author: no paragraph end, no pulling.
+    assert_eq!(
+        said(&text, LineSlack::On),
+        [head.clone(), "bb".into(), format!("{head} cc")]
+    );
+}
+
+#[test]
+fn full_width_elements_get_no_slack() {
+    let head = "a".repeat(58);
+    let action = format!("{head} bb\n");
+    let heading = format!("INT. {} BB - DAY\n", "A".repeat(49));
+
+    for text in [action, heading] {
+        assert_eq!(
+            rows_with(&text, LineSlack::On),
+            rows_with(&text, LineSlack::Off)
+        );
+        assert_eq!(rows_with(&text, LineSlack::On).len(), 2, "{text}");
+    }
+}
+
+/// No row of any element runs past the text area, so the scene number and the revision mark
+/// on the right stay clear.
+#[test]
+fn no_row_runs_over_the_text_edge_with_slack() {
+    let words = "ab cde fghij klmnopq r stuvwxyz ".repeat(12);
+    let text = format!(
+        "INT. {words}- DAY\n\n{words}\n\nANNA\n({words})\n{words}\n\n> {words}\n\n> {words}<\n"
+    );
+    let mut options = PageOptions::new(PageSize::A4, Words::ENGLISH);
+    options.line_slack = LineSlack::On;
+
+    for page in paginate(&parse(&text).elements, &options).pages {
+        for line in page.lines {
+            let end = line.x + line.text.chars().count();
+            assert!(end <= TEXT_COLUMNS, "{end}: {}", line.text);
+        }
+    }
+}
+
+#[test]
+fn a_transition_gets_no_slack() {
+    let head = "A".repeat(58);
+    let text = format!("Text.\n\n> {head} BB\n");
+
+    assert_eq!(
+        rows_with(&text, LineSlack::On),
+        rows_with(&text, LineSlack::Off)
+    );
+    assert_eq!(rows_with(&text, LineSlack::On).len(), 3);
+}
+
+#[test]
+fn centred_text_gets_no_slack() {
+    let head = "a".repeat(58);
+    let text = format!("Text.\n\n> {head} bb <\n");
+
+    assert_eq!(
+        rows_with(&text, LineSlack::On),
+        rows_with(&text, LineSlack::Off)
+    );
+    assert_eq!(rows_with(&text, LineSlack::On).len(), 3);
+}
+
+#[test]
+fn a_dual_dialogue_gets_no_slack() {
+    let head = "a".repeat(27);
+    let text = format!("ANNA\n{head} bb\n\nBOB ^\n{head} bb\n");
+    let on = rows_with(&text, LineSlack::On);
+
+    assert_eq!(on, rows_with(&text, LineSlack::Off));
+    assert!(on.contains(&"bb".to_string()), "{on:?}");
 }

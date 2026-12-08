@@ -183,6 +183,7 @@ pub(crate) fn lay_out(
     if setup.contd_after_action {
         options.contd_after_action = ContdAfterAction::On;
     }
+    options.line_slack = setup.line_slack;
     let starts = lock.map(|l| carry(&l.text, text, &l.starts));
     let pagination = paginate_locked(&elements, &located, &options, &starts.unwrap_or_default());
 

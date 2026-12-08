@@ -1089,6 +1089,7 @@
  "project.wordsInternational": "international (MORE, CONT'D)",
  "project.scriptPaper": "Papier",
  "project.contdAfterAction": "(FORTS.) auch nach Handlung",
+ "project.lineSlack": "Dialog bis zwei Zeichen länger, damit kein Wort allein umbricht",
  "project.sceneNumbering": "Szenennummern",
  "project.sceneAutomatic": "automatisch",
  "project.sceneLocked": "gesperrt",

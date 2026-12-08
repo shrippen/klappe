@@ -610,3 +610,35 @@ fn sections_without_a_scene_are_bookmarks_too() {
         "{pdf}"
     );
 }
+
+/// A mark that does not fit right of the text stands left of it, with or without a scene
+/// number: it ends 10 mm before the paper's edge and keeps off the text.
+#[test]
+fn a_wide_mark_without_a_number_stays_on_the_paper() {
+    const MM_PT: f64 = 72.0 / 25.4;
+
+    let mut s = sheet();
+    s.paper = Paper::A4;
+    s.pages[0].lines[1].revised = Revised::Marked("***");
+    let page = &script_sheet_pages(&s)[0];
+
+    let mark = page.texts.iter().find(|t| t.text == "***").unwrap();
+    let ends = mark.x_pt + 3.0 * 7.2;
+    assert!(ends <= page.width_pt - 10.0 * MM_PT, "ends at {ends}");
+    assert!(ends <= 108.0 || mark.x_pt >= 108.0 + 60.0 * 7.2);
+}
+
+/// Without a number a mark stays right of the text on A4 unless it is too wide: only `***`
+/// does not fit within 10 mm of the edge.
+#[test]
+fn only_the_widest_mark_moves_left_on_a4() {
+    let mut s = sheet();
+    s.paper = Paper::A4;
+    for (i, mark) in ["*", "**", "***"].into_iter().enumerate() {
+        s.pages[0].lines[1].revised = Revised::Marked(mark);
+        let page = &script_sheet_pages(&s)[0];
+        let at = page.texts.iter().find(|t| t.text == mark).unwrap().x_pt;
+
+        assert_eq!(at > 108.0 + 60.0 * 7.2, i < 2, "{mark} at {at}");
+    }
+}

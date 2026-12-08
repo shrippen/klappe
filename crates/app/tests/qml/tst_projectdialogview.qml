@@ -44,7 +44,7 @@ TestCase {
             numberings: ["scene", "camera", "group"],
             papers: [{ id: "a4", label: "A4" }],
             script_papers: ["a4"],
-            script: { language: "de", words: "local", paper: "a4", contd_after_action: false, scene_numbering: "locked", first_scene: 1 },
+            script: { language: "de", words: "local", paper: "a4", contd_after_action: false, line_slack: "off", scene_numbering: "locked", first_scene: 1 },
             vfx: [{ id: "hdri", name: "HDRI" }],
             characters: [{ id: "e", name: "Elisabeth", short: "E", color: "purple", group: 0, size: null, aliases: [] }]
         })

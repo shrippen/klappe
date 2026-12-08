@@ -76,7 +76,7 @@ QtObject {
     readonly property var reportFormats: ["pdf", "csv", "ods", "xlsx"]
     // What the project view says of the screenplay's setup (services/views.rs `ScriptRow`).
     readonly property var papers: [{ id: "a4", label: "A4" }, { id: "a3", label: "A3" }, { id: "letter", label: "Letter" }]
-    readonly property var script: ({ language: "de", words: "local", paper: "letter", contd_after_action: false,
+    readonly property var script: ({ language: "de", words: "local", paper: "letter", contd_after_action: false, line_slack: "off",
                                      scene_numbering: "locked", first_scene: 1 })
     property string projectJson: JSON.stringify({ scenes: scenes, plans: plans, plan: plan, formats: formats, report_formats: reportFormats,
                                                   papers: papers, script_papers: ["a4", "letter"], script: script, script_versions: 1,

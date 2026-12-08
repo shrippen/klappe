@@ -99,7 +99,9 @@ pub use register::{
     free_random_id, id_from_seed, random_id, BookState, IdCase, Kind, LockedNumber, Print, SceneKey,
 };
 pub use saved_view::SavedView;
-pub use script_setup::{SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
+pub use script_setup::{
+    LineSlack, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+};
 pub use set::{
     is_image_opacity, is_opening_width_m, Background, DoorSide, Hinge, Note, Opening, OpeningKind,
     PlanImage, SetObject, SetPlan, Venue, Wall, IMAGE_WIDTH_M, MIN_IMAGE_OPACITY,

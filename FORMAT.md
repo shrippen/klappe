@@ -105,8 +105,14 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   heißt die der Sprache ((WEITER), (FORTS.) im deutschen, (MORE), (CONT'D) im englischen
   Projekt), `international` immer (MORE), (CONT'D). `paper`: `a4` (Standard) oder `letter`, das
   Papier der Seitenzählung und des Drehbuch-PDFs. `contd_after_action` (`true` oder `false`,
-  Standard `false`): (CONT'D) auch, wenn dieselbe Figur nach Handlung weiterspricht. Ein
-  unbekannter Wert von `language`, `words` oder `paper` gilt als Standard (wie bei `paper` im
+  Standard `false`): (CONT'D) auch, wenn dieselbe Figur nach Handlung weiterspricht.
+  `line_slack` (K-41): `off` (Standard, dann nicht geschrieben) oder `on`: eine Zeile darf bis zu
+  zwei Zeichen über die Breite ihres Elements laufen, damit das letzte Wort eines Absatzes nicht
+  allein in einer neuen Zeile steht (nur wenn es samt Leerzeichen so hinpasst). Das gilt nur für
+  Elemente, die mit den zwei Zeichen im Textbereich bleiben (Dialog, Klammer, Liedtext); nicht
+  für Handlung und Szenenkopf (Szenennummer und Revisionsmarke stehen rechts daneben), Figur,
+  Übergang, Zentriert und Dual-Dialog. Gilt für Fenster, PDF und alle Seitenzahlen. Ein
+  unbekannter Wert von `language`, `words`, `paper` oder `line_slack` gilt als Standard (wie bei `paper` im
   Plan), ein Wert, der kein Text ist, lädt nicht. Keine neue Formatversion: ältere Fassungen
   verlieren die Tabelle beim Speichern.
   **Szenennummern (DB-33):** `scene_numbering`: `locked` oder `automatic`. Fehlt der

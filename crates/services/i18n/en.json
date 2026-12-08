@@ -1089,6 +1089,7 @@
  "project.wordsInternational": "international (MORE, CONT'D)",
  "project.scriptPaper": "Paper",
  "project.contdAfterAction": "(CONT'D) also after action",
+ "project.lineSlack": "Allow dialogue two characters longer so a last word does not wrap alone",
  "project.sceneNumbering": "Scene numbers",
  "project.sceneAutomatic": "automatic",
  "project.sceneLocked": "locked",
