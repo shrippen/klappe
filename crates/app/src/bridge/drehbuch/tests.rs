@@ -612,3 +612,19 @@ fn the_marks_around_an_emphasis_come_from_the_module() {
     assert_eq!(marks("{}")["open"], "");
     assert_eq!(marks_json("no json"), "");
 }
+
+/// Characters, UTF-16 units and bytes of a line with an emoji (two units, four bytes).
+#[test]
+fn positions_change_their_unit_in_one_place() {
+    use super::super::units::{chars_at, chars_before, units_at, units_len};
+
+    let line = "🎬 Anna";
+
+    assert_eq!(chars_at(line, 3), 2);
+    // A unit inside the emoji counts the emoji.
+    assert_eq!(chars_at(line, 1), 1);
+    assert_eq!(units_at(line, 2), 3);
+    assert_eq!(units_at(line, 99), 7);
+    assert_eq!(units_len(line), 7);
+    assert_eq!(chars_before(line, 5), 2);
+}

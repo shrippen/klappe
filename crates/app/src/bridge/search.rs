@@ -5,6 +5,7 @@
 //! "INT. SAAL\nAnna kommt."   find "anna"  ─►  [[10, 14]]
 //! ```
 
+use super::units::{units_at, units_len};
 use super::{q, qobject};
 use cxx_qt_lib::QString;
 use klappe_services::{find_all, parse_located, replace_hits, Case, Hit, Query, Vocabulary};
@@ -35,7 +36,7 @@ impl Lines {
         let mut at = 0;
         for row in &rows {
             starts.push(at);
-            at += row.encode_utf16().count() + 1;
+            at += units_len(row) + 1;
         }
 
         Self { rows, starts }
@@ -46,9 +47,7 @@ impl Lines {
         let Some(row) = self.rows.get(line) else {
             return self.end();
         };
-        let within: usize = row.chars().take(col).map(char::len_utf16).sum();
-
-        self.starts[line] + within
+        self.starts[line] + units_at(row, col)
     }
 
     /// Just after the last character of line `line`.
@@ -57,14 +56,14 @@ impl Lines {
             return self.end();
         };
 
-        self.starts[line] + row.encode_utf16().count()
+        self.starts[line] + units_len(row)
     }
 
     /// Just after the last character; `split` gives at least one line.
     fn end(&self) -> usize {
         let last = self.rows.len() - 1;
 
-        self.starts[last] + self.rows[last].encode_utf16().count()
+        self.starts[last] + units_len(&self.rows[last])
     }
 }
 
