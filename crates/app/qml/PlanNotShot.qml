@@ -14,7 +14,7 @@ KanteEmptyState {
     required property var controller
     /// [{ id, name }]: the project's locations.
     required property var locations
-    /// The scripted location, or null: { id, name, variants }.
+    /// The scripted location, or null: { id, name, variants, group }.
     required property var place
     /// { place, place_name }, of the project's `not_shot`.
     required property var notShot

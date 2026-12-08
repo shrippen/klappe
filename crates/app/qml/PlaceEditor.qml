@@ -19,7 +19,7 @@ EditorPane {
     property var locations: []
 
     // Asks for a new location named `name`, to be this place's; `edit` is what the form holds,
-    // `{ name, variants }`, applied to the place along with the location.
+    // `{ name, variants, group }`, applied to the place along with the location.
     signal newLocationRequested(string name, var edit)
 
     // The other spellings as the form holds them until Apply.
