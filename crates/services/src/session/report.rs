@@ -17,6 +17,7 @@ use super::treatment::synopses_of;
 use super::Session;
 use crate::error::ServiceError;
 use crate::sheet_time::{show_planned, show_prestop};
+use crate::views::ReportTableView;
 use crate::{Language, Report, ReportFormat};
 
 /// The cell of a character in a scene of the cross table.
@@ -64,13 +65,40 @@ impl Session {
         path: &Path,
         language: Language,
     ) -> Result<(), ServiceError> {
+        self.prepare_report(report, language)?;
+        let bytes = self.report_bytes(report, figure, format, language)?;
+
+        write_file(&self.dir, path, bytes)
+    }
+
+    /// The tables of `report` as a file would hold them, for a surface to show: the same
+    /// title, head and rows, worked out by the same code. `figure` is the character of the
+    /// dialogue report, empty for any other.
+    ///
+    /// ```text
+    /// project ─► tables_of ─┬─► export_report ─► file
+    ///                       └─► report_tables ─► window
+    /// ```
+    pub fn report_tables(
+        &mut self,
+        report: Report,
+        figure: &str,
+        language: Language,
+    ) -> Result<Vec<ReportTableView>, ServiceError> {
+        self.prepare_report(report, language)?;
+        let tables = self.tables_of(report, figure, language)?;
+
+        Ok(tables.into_iter().map(ReportTableView::from).collect())
+    }
+
+    /// Lays the text out if it changed, for the lengths; a report of the book needs a scene in it.
+    fn prepare_report(&mut self, report: Report, language: Language) -> Result<(), ServiceError> {
         self.paginate_if_changed(language);
         if report.needs_scenes() && self.book_scenes().next().is_none() {
             return Err(ServiceError::NoBookScenes);
         }
-        let bytes = self.report_bytes(report, figure, format, language)?;
 
-        write_file(&self.dir, path, bytes)
+        Ok(())
     }
 
     fn report_bytes(
