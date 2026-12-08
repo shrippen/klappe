@@ -1478,6 +1478,7 @@ dependencies = [
 name = "klappe-abgleich"
 version = "0.0.1"
 dependencies = [
+ "percent-encoding",
  "serde",
  "serde_norway",
  "thiserror 2.0.21",

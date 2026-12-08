@@ -28,7 +28,7 @@ pub use listing::{Entry, EntryKind, Listing};
 pub use login::Login;
 #[cfg(feature = "system-roots")]
 pub use roots::system_roots;
-pub use tree::Fetched;
+pub use tree::{join, Fetched, Found, Tree};
 
 /// A stalled connection on set gives up after this, so a sync never hangs.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);

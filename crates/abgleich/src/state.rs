@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use percent_encoding::{percent_decode_str, percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use serde::{Deserialize, Serialize};
 
 const SCHEMA: u32 = 1;
@@ -65,6 +66,18 @@ impl State {
         &self.ziel
     }
 
+    /// The server folder below `account` (an address as `address` takes it) this state is
+    /// for, as it was given to `address`; `None` if there is none, or it is for another account.
+    pub fn folder(&self, account: &str) -> Option<String> {
+        let rest = self
+            .ziel
+            .strip_prefix(&norm_ziel(account))?
+            .strip_prefix('/')
+            .filter(|rest| !rest.is_empty())?;
+
+        Some(percent_decode_str(rest).decode_utf8_lossy().into_owned())
+    }
+
     /// `path` must be NFC, as `Step::path` is.
     pub fn get(&self, path: &str) -> Option<&Seen> {
         self.files.get(path)
@@ -98,6 +111,15 @@ impl State {
 
         serde_norway::to_string(&doc).map_err(yaml_error)
     }
+}
+
+/// The address of server folder `folder` below `account` (`https://cloud/dav/files/anna/`),
+/// to make a `State` for. A `%` in a name is written `%25`, so the normal form (which decodes
+/// `%XX`) cannot turn `a%20b` into `a b`; `State::folder` reads it back.
+pub fn address(account: &str, folder: &str) -> String {
+    let folder = folder.replace('%', "%25");
+
+    format!("{}/{folder}", account.trim_end_matches('/'))
 }
 
 fn yaml_error(e: serde_norway::Error) -> AbgleichError {
@@ -137,10 +159,14 @@ pub fn next_state(old: &State, ziel: &str, applied: &[(String, Outcome)]) -> Sta
     State { ziel, files }
 }
 
-/// Bytes a path keeps unescaped: unreserved characters and the separators of a URL.
-fn plain_byte(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b"-._~/:@".contains(&b)
-}
+/// What a segment of a path keeps unescaped: unreserved characters and `:@`.
+const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~')
+    .remove(b':')
+    .remove(b'@');
 
 /// The one form of a folder address, see `State::new`.
 pub(crate) fn norm_ziel(ziel: &str) -> String {
@@ -161,31 +187,17 @@ pub(crate) fn norm_ziel(ziel: &str) -> String {
     format!("{head}{authority}{}", recode(path))
 }
 
-/// Decodes `%XX` and encodes again: everything but `plain_byte` as `%` and two capitals. An
-/// escaped `/` (`%2F`) stays escaped, so `a%2Fb` and `a/b` remain two folders.
+/// Decodes `%XX` and encodes again: everything but `SEGMENT` as `%` and two capitals. Segment
+/// by segment, so an escaped `/` (`%2F`) stays escaped and `a%2Fb` and `a/b` remain two folders.
 fn recode(path: &str) -> String {
-    let bytes = path.as_bytes();
-    let mut out = String::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        let hex = bytes
-            .get(i + 1..i + 3)
-            .and_then(|h| std::str::from_utf8(h).ok());
-        let decoded = hex
-            .filter(|_| bytes[i] == b'%')
-            .and_then(|h| u8::from_str_radix(h, 16).ok());
-        let (b, escaped) = match decoded {
-            Some(b) => (b, true),
-            None => (bytes[i], false),
-        };
-        i += if escaped { 3 } else { 1 };
+    let segments: Vec<String> = path
+        .split('/')
+        .map(|segment| {
+            let bytes: Vec<u8> = percent_decode_str(segment).collect();
 
-        if plain_byte(b) && !(escaped && b == b'/') {
-            out.push(b as char);
-            continue;
-        }
-        out.push_str(&format!("%{b:02X}"));
-    }
+            percent_encode(&bytes, SEGMENT).to_string()
+        })
+        .collect();
 
-    out
+    segments.join("/")
 }

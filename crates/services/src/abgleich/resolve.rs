@@ -5,12 +5,11 @@ use jiff::Zoned;
 use klappe_abgleich::{
     conflict_name, plan, Action, ConflictKind as Kind, Outcome, Seen, Stamp, Step,
 };
-use klappe_remote::Condition;
+use klappe_remote::{join, Condition};
 use klappe_store::{read_sync_file, remove_sync_file, sync_hash, write_sync_file};
 
 use crate::abgleich::job::{seen_of, Job};
 use crate::abgleich::problem::SyncProblem;
-use crate::abgleich::server::join;
 use crate::abgleich::Abgleich;
 use crate::error::ServiceError;
 

@@ -772,3 +772,5 @@ fn parse_normalises_the_stored_ziel() {
 
     assert_eq!(state.ziel(), "https://cloud/dav/film");
 }
+
+mod address;

@@ -493,6 +493,63 @@ fn a_linked_folder_with_a_percent_sign_comes_back_as_set() {
     }
 }
 
+/// What a linked folder's name holds survives the state's address: blank, umlaut, `#`, `+`,
+/// `%`, a folder in a folder, and slashes at the edge.
+#[test]
+fn a_linked_folder_comes_back_with_any_character_and_a_depth() {
+    let f = fix("characters");
+    let cases = [
+        ("Mein Film", "Mein Film"),
+        ("Ärger ü", "Ärger ü"),
+        ("a#b", "a#b"),
+        ("a+b", "a+b"),
+        ("a%zzb", "a%zzb"),
+        ("Alpha/Beta/Gamma", "Alpha/Beta/Gamma"),
+        ("//Alpha//Beta/", "Alpha/Beta"),
+    ];
+
+    for (set, back) in cases {
+        f.ab.set_link(set).unwrap();
+        assert_eq!(f.ab.link().unwrap().as_deref(), Some(back), "{set}");
+    }
+}
+
+/// The same project on the same server under two spellings of the account's address is one link.
+#[test]
+fn a_link_set_under_another_spelling_of_the_account_is_still_found() {
+    let f = fix("spelling");
+    f.ab.set_link("Film").unwrap();
+    let spelled = f.dav.url.replace("localhost", "LOCALHOST");
+    let konto = Konto::new(spelled.trim_end_matches('/'), "anna");
+
+    let other = Abgleich::with_roots(&f.dir, &konto, PASSWORD, &f.dav.ca).unwrap();
+
+    assert_eq!(other.link().unwrap().as_deref(), Some("Film"));
+}
+
+/// The walk over the server's tree: a folder in a folder, names that are left out at each
+/// level (with their path), hidden names neither entered nor listed.
+#[test]
+fn the_server_is_walked_to_every_depth_and_left_out_names_keep_their_path() {
+    let f = fix("walk");
+    f.dav.put(&remote("a.txt"), b"a");
+    f.dav.put(&remote("Szene 1/b.txt"), b"b");
+    f.dav.put(&remote("Szene 1/Take 2/c.txt"), b"c");
+    f.dav.put(&remote(".git/HEAD"), b"x");
+    f.dav.put(&remote("Szene 1/.versteckt/d.txt"), b"d");
+    f.dav.inject(FOLDER, "x%3Ay");
+    f.dav.inject(&remote("Szene 1/Take 2"), "z%3Az");
+
+    let run = f.ab.run().unwrap();
+
+    assert_eq!(run.down, 3);
+    assert_eq!(read(&f.dir, "Szene 1/Take 2/c.txt"), "c");
+    let mut left_out = run.left_out;
+    left_out.sort();
+    assert_eq!(left_out, vec!["Szene 1/Take 2/z:z", "x:y"]);
+    assert!(!f.dir.join(".git").exists());
+}
+
 #[test]
 fn a_missing_server_folder_is_made_by_the_first_run() {
     let f = fix("made");
