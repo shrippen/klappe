@@ -2,6 +2,7 @@
 
 use super::q;
 use super::qobject;
+use super::set_data::Reread;
 use super::view::{to_json, Shown};
 use crate::fileurl;
 use crate::tools::Preview;
@@ -198,6 +199,7 @@ impl qobject::Controller {
         self.as_mut().set_backup_state(QString::default());
         self.as_mut().set_backup_message(QString::default());
         self.as_mut().set_outside_files(QString::default());
+        self.as_mut().show_set(Reread::Always);
         self.as_mut().show(Shown::default());
         self.remember(&dir);
         true

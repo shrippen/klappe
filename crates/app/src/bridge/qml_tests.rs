@@ -36,6 +36,11 @@ const OUTSIDE_PROJECT: &str = "aussen-projekt";
 const LOOKS_PROJECT: &str = "looks-projekt";
 /// The copy of the example `vfx_window.qml` puts VFX needs and points on.
 const VFX_PROJECT: &str = "vfx-projekt";
+/// The copy of the example `set_data.qml` reads the data from the set of: a phone's file in
+/// `unterwegs/vfx/` (device `0000000a`, two takes of the first shot, HDRI answered yes).
+const SET_PROJECT: &str = "set-projekt";
+const SET_PHONE_FILE: &str = "unterwegs/vfx/0000000a.yaml";
+const SET_PHONE: &str = include_str!("../../tests/controller/data/set-phone.yaml");
 /// The copy of the example `versions_window.qml` locks versions of.
 const VERSIONS_PROJECT: &str = "versionen-projekt";
 /// The copy of the example `versions_outside.qml` changes from two controllers.
@@ -127,6 +132,10 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(LOOKS_PROJECT));
     copy_dir(&example, &base.join(VFX_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_PROJECT));
+    copy_dir(&example, &base.join(SET_PROJECT));
+    let phone = base.join(SET_PROJECT).join(SET_PHONE_FILE);
+    std::fs::create_dir_all(phone.parent().unwrap()).unwrap();
+    std::fs::write(phone, SET_PHONE).unwrap();
     copy_dir(&example, &base.join(VERSIONS_OUTSIDE_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_UNREADABLE_PROJECT));
     copy_dir(&example, &base.join(MATERIAL_PROJECT));

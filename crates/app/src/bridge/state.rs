@@ -94,6 +94,10 @@ pub struct ControllerRust {
     pub(super) backup_state: QString,
     pub(super) backup_message: QString,
     pub(super) outside_files: QString,
+    pub(super) from_set_json: QString,
+    pub(super) from_set_config_json: QString,
+    /// The `edits` of the session the data from the set were read for.
+    pub(super) set_read: Option<u64>,
     pub(super) sync_state: QString,
     pub(super) sync_account: QString,
     pub(super) sync_folder: QString,
