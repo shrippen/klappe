@@ -121,7 +121,7 @@ TestCase {
 
         findChild(picker.dialog.contentItem, "createFolder").clicked()
 
-        compare(fake.calls[fake.calls.length - 1], ["syncMakeFolder", "Filme/Wartburg"])
+        compare(fake.calls[fake.calls.length - 1], ["syncMakeFolder", "Filme", "Wartburg"])
         compare(picker.path, "Filme/Wartburg")
         picker.dialog.close()
     }

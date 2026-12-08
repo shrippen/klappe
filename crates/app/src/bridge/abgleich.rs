@@ -17,8 +17,8 @@ use super::qobject;
 use super::set_data::Reread;
 use crate::keystore;
 use crate::sync::{
-    account_text, conflicts_json, held_json, needs_outside_check, run_result, state_of, Begin,
-    RunResult, Runs, Taken, STATE_BUSY, STATE_ERROR, STATE_HELD, STATE_HELD_SKIPPED, STATE_OFFLINE,
+    conflicts_json, held_json, needs_outside_check, run_result, state_of, Begin, RunResult, Runs,
+    Taken, STATE_BUSY, STATE_ERROR, STATE_HELD, STATE_HELD_SKIPPED, STATE_OFFLINE,
 };
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
@@ -187,8 +187,7 @@ impl qobject::Controller {
             return;
         };
 
-        self.as_mut()
-            .set_sync_account(q(&account_text(&ctx.konto.url, &ctx.konto.user)));
+        self.as_mut().set_sync_account(q(&ctx.konto.label()));
         let epoch = ctx.epoch;
         let language = ctx.language;
         // Reads the link from the state kept for the project; nothing goes over the network.

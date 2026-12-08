@@ -10,7 +10,7 @@ use std::sync::Once;
 use dav_server::{Dav, APP_PASSWORD, LOGIN_TOKEN};
 use klappe_services::{
     move_project, read_konto, remove_konto, write_konto, Abgleich, ConflictKind, HeldReason, Keep,
-    Konflikt, Konto, Language, NextcloudLogin, ServiceError, SyncSide,
+    Konflikt, Konto, Language, NextcloudLogin, Ordner, ServiceError, SyncSide,
 };
 
 const PASSWORD: &str = "geheim";
@@ -466,9 +466,48 @@ fn folders_are_listed_made_and_checked() {
     f.ab.make_folder("Beta/Tief").unwrap();
 
     f.ab.check().unwrap();
-    assert_eq!(f.ab.folders("").unwrap(), vec!["Alpha", "Beta"]);
-    assert_eq!(f.ab.folders("Beta").unwrap(), vec!["Tief"]);
+    assert_eq!(
+        f.ab.folders("").unwrap(),
+        vec![ordner("Alpha", "Alpha"), ordner("Beta", "Beta")]
+    );
+    assert_eq!(
+        f.ab.folders("Beta").unwrap(),
+        vec![ordner("Tief", "Beta/Tief")]
+    );
     assert!(f.ab.folders("Gibtsnicht").unwrap().is_empty());
+}
+
+fn ordner(name: &str, path: &str) -> Ordner {
+    Ordner {
+        name: name.to_string(),
+        path: path.to_string(),
+    }
+}
+
+#[test]
+fn folder_paths_come_from_the_listing() {
+    let f = fix("folder-paths");
+    f.ab.make_folder("Beta/Tief").unwrap();
+
+    let beta = &f.ab.folders("").unwrap()[0];
+    assert_eq!(Abgleich::child_path("", "Beta"), beta.path);
+    let tief = &f.ab.folders(&beta.path).unwrap()[0];
+    assert_eq!(Abgleich::child_path(&beta.path, "Tief"), tief.path);
+}
+
+#[test]
+fn the_account_is_named_by_user_and_host() {
+    let url = "https://cloud.example:8443/remote.php/dav/files/anna/";
+
+    assert_eq!(Konto::new(url, "anna").label(), "anna@cloud.example:8443");
+    assert_eq!(
+        Konto::new("https://cloud.example/dav/", "bo").label(),
+        "bo@cloud.example"
+    );
+    assert_eq!(
+        Konto::new("cloud.example/dav", "bo").label(),
+        "bo@cloud.example"
+    );
 }
 
 #[test]

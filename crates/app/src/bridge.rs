@@ -480,10 +480,11 @@ pub mod qobject {
         #[cxx_name = "syncBrowse"]
         fn sync_browse(self: Pin<&mut Self>, path: &QString);
 
-        /// Makes server folder `path` and lists it into `syncFolders`.
+        /// Makes folder `name` in server folder `parent`, lists it into `syncFolders` and
+        /// returns its path.
         #[qinvokable]
         #[cxx_name = "syncMakeFolder"]
-        fn sync_make_folder(self: Pin<&mut Self>, path: &QString);
+        fn sync_make_folder(self: Pin<&mut Self>, parent: &QString, name: &QString) -> QString;
 
         /// Links the project to server folder `path` and syncs.
         #[qinvokable]
