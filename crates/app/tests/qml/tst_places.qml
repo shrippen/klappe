@@ -29,8 +29,8 @@ TestCase {
                 { id: "s15", number: "15", heading: "INT. RAUM – TAG", location: "", locationName: "", ownLocation: false, place: "" }
             ],
             places: [
-                { id: "saal-ort", name: "Sängersaal", variants: ["SAAL"], location: "saal", location_name: "Sängersaal", scenes: ["12"] },
-                { id: "burg-ort", name: "Burg", variants: [], location: "", location_name: "", scenes: ["13", "14"] }
+                { id: "saal-ort", name: "Sängersaal", group: "", derived_group: "Sängersaal", variants: ["SAAL"], location: "saal", location_name: "Sängersaal", scenes: ["12"] },
+                { id: "burg-ort", name: "Burg", group: "", derived_group: "Burg", variants: [], location: "", location_name: "", scenes: ["13", "14"] }
             ],
             locations: [
                 { id: "hof", name: "Burghof", width: 30, depth: 20, height: 3, scenes: 1 },
@@ -56,7 +56,7 @@ TestCase {
         function sceneChanges(id, n, h) { return "[]" }
         function addScene(n, h, l) { return call("addScene", [n, h, l]) }
         function editScene(id, n, h, l, sun) { return call("editScene", [id, l]) }
-        function editPlace(id, n, v, l) { return call("editPlace", [id, n, v, l]) }
+        function editPlace(id, n, v, l, g) { return call("editPlace", [id, n, v, l, g]) }
         function removePlace(id) { return call("removePlace", [id]) }
         function shootSceneAt(l) { return call("shootSceneAt", [l]) }
         // Makes the location, as the project then lists it.
@@ -186,7 +186,36 @@ TestCase {
         findChild(form, "locationBox").currentIndex = 1
         findChild(form, "apply").clicked()
 
-        compare(fake.calls, [["editPlace", "saal-ort", "Sängersaal", JSON.stringify(["SAAL", "Saal 2"]), "hof"]])
+        compare(fake.calls, [["editPlace", "saal-ort", "Sängersaal", JSON.stringify(["SAAL", "Saal 2"]), "hof", ""]])
+    }
+
+    function test_the_group_field_hints_the_derived_group_and_overrides_it() {
+        const form = findChild(make("burg-ort"), "placeForm")
+        const field = findChild(form, "groupField")
+
+        compare(field.text, "")
+        compare(field.placeholderText, "Burg")
+
+        field.text = "Schloss"
+        findChild(form, "apply").clicked()
+        field.text = ""
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls, [
+            ["editPlace", "burg-ort", "Burg", "[]", "", "Schloss"],
+            ["editPlace", "burg-ort", "Burg", "[]", "", ""]
+        ])
+    }
+
+    function test_a_group_set_by_hand_shows_in_the_field() {
+        const project = JSON.parse(fake.projectJson)
+        project.places[0].group = "Halle"
+        fake.projectJson = JSON.stringify(project)
+
+        const form = findChild(make("saal-ort"), "placeForm")
+
+        compare(findChild(form, "groupField").text, "Halle")
+        compare(findChild(form, "groupField").placeholderText, "Sängersaal")
     }
 
     function test_a_spelling_typed_but_not_entered_counts_and_a_cross_takes_one_away() {
@@ -197,7 +226,7 @@ TestCase {
         findChild(form, "locationBox").currentIndex = 0
         findChild(form, "apply").clicked()
 
-        compare(fake.calls, [["editPlace", "saal-ort", "Sängersaal", JSON.stringify(["HALLE"]), ""]])
+        compare(fake.calls, [["editPlace", "saal-ort", "Sängersaal", JSON.stringify(["HALLE"]), "", ""]])
     }
 
     function test_delete_asks_and_a_refusal_shows_here() {
@@ -282,7 +311,7 @@ TestCase {
         compare(findChild(form, "nameField").text, "Burg")
 
         findChild(form, "apply").clicked()
-        compare(fake.calls, [["addLocation", "Burg", "indoor"], ["editPlace", "burg-ort", "Burg", "[]", "neu"]])
+        compare(fake.calls, [["addLocation", "Burg", "indoor"], ["editPlace", "burg-ort", "Burg", "[]", "neu", ""]])
         tryCompare(findChild(pd, "dialog"), "opened", false)
     }
 
@@ -346,7 +375,7 @@ TestCase {
         compare(box.currentText, "Burghof")
         findChild(form, "apply").clicked()
 
-        compare(fake.calls, [["editPlace", "saal-ort", "Sängersaal", JSON.stringify(["SAAL"]), "hof"]])
+        compare(fake.calls, [["editPlace", "saal-ort", "Sängersaal", JSON.stringify(["SAAL"]), "hof", ""]])
     }
 
     // D-62: "Wie Spielort" stays in the list and can be picked back by typing.

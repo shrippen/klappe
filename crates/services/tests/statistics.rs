@@ -63,6 +63,7 @@ fn open(name: &str) -> Session {
         name: "SAAL".into(),
         variants: Vec::new(),
         location: None,
+        group: None,
     };
     klappe_store::save_places(&dir, &[saal]).unwrap();
 

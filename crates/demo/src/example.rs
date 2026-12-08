@@ -123,6 +123,7 @@ fn build(section: Section) -> Result<Example, DemoError> {
                 name: place.to_owned(),
                 variants: Vec::new(),
                 location: Some(spec.location.clone()),
+                group: None,
             });
         }
         let own = places

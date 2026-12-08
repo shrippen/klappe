@@ -169,6 +169,10 @@ pub struct PlaceRow {
     /// Its shooting location; empty for "no shooting location yet".
     pub location: String,
     pub location_name: String,
+    /// The group its name gives (`HAUS` for `HAUS – KÜCHE`), the placeholder of the group field.
+    pub derived_group: String,
+    /// The group set by hand; empty for the name's.
+    pub group: String,
     /// The numbers of the scenes whose heading names it, in project order.
     pub scenes: Vec<String>,
 }

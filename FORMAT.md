@@ -549,6 +549,12 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   ein Schritt von Rückgängig; sie und ihr Rückgängig und Wiederholen ändern nur ihren Eintrag in der
   Datei, wie sie auf der Platte steht (eine Umbenennung nimmt den alten Namen nur zurück, wenn der
   Eintrag noch den neuen trägt). Die Datei fehlt in älteren Projekten und gilt dann als leer.
+- **Gruppe eines Spielorts (K-65):** ein `[[ort]]` hat optional `group`, die von Hand gesetzte
+  Gruppe. Fehlt sie, ist die Gruppe, was im `name` vor dem ersten ` – ` oder ` - ` steht
+  (`HAUS – KÜCHE` gehört zu `HAUS`); ein Name ohne Trenner ist seine eigene Gruppe. Der Bericht
+  „Spielorte“ zeigt je Gruppe eine Summenzeile (Gruppe, Szenen aller ihrer Orte) und darunter die
+  Orte, zwei Leerzeichen eingerückt; ein Ort, der seine eigene Gruppe ist, steht als einfache
+  Zeile. Keine neue Formatversion, ältere Dateien laden unverändert.
 - **Spielort → Drehort (DB-51, Formatversion 4):** ein `[[ort]]` hat optional `location`, die Id
   des Drehorts, an dem seine Szenen gedreht werden; fehlt sie, hat er „noch keinen Drehort“.
   `szenen/<id>.json` hat optional `location`, den eigenen Drehort der Szene, nur wenn sie anders

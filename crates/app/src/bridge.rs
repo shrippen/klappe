@@ -1803,7 +1803,8 @@ pub mod qobject {
         fn name_from_capitals(self: &Self, capitals: &QString) -> QString;
 
         /// Changes scripted location `id` (D-21): `variants` is a JSON array of other spellings
-        /// in a heading, an empty `location` means no shooting location yet.
+        /// in a heading, an empty `location` means no shooting location yet, an empty `group`
+        /// the one the name gives.
         #[qinvokable]
         #[cxx_name = "editPlace"]
         fn edit_place(
@@ -1812,6 +1813,7 @@ pub mod qobject {
             name: &QString,
             variants: &QString,
             location: &QString,
+            group: &QString,
         ) -> bool;
 
         /// Whether `editPlace` would take this name and these spellings (a JSON array) for place

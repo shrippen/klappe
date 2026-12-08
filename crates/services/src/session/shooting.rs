@@ -50,6 +50,8 @@ impl Session {
                     variants: p.variants.clone(),
                     location: location.map(|l| l.id.clone()).unwrap_or_default(),
                     location_name: location.map(|l| l.name.clone()).unwrap_or_default(),
+                    derived_group: p.derived_group().to_owned(),
+                    group: p.group.clone().unwrap_or_default(),
                     scenes,
                 }
             })

@@ -155,6 +155,7 @@ mod tests {
             name: name.into(),
             variants: variants.iter().map(|v| (*v).into()).collect(),
             location: None,
+            group: None,
         }
     }
 
@@ -175,6 +176,7 @@ mod tests {
             before: place("a", "SÄNGERSAAL", &[]),
             after: Place {
                 location: Some("burg".into()),
+                group: None,
                 ..place("a", "FESTSAAL", &["SÄNGERSAAL"])
             },
         };

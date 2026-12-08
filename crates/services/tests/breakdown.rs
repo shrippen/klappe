@@ -91,6 +91,7 @@ fn make(name: &str) -> PathBuf {
         name: "WACHRAUM".into(),
         variants: Vec::new(),
         location: Some("leuchtturm".into()),
+        group: None,
     };
     klappe_store::save_places(&dir, &[place]).unwrap();
 

@@ -28,8 +28,8 @@ TestCase {
                 { id: "szene-013", number: "13", heading: "EXT. HOF", location: "hof", locationName: "Burghof", ownLocation: true, place: "Burg" }
             ],
             places: [
-                { id: "saal", name: "Sängersaal", variants: ["SAAL"], location: "saengersaal", location_name: "Sängersaal", scenes: ["12"] },
-                { id: "burg", name: "Burg", variants: [], location: "", location_name: "", scenes: ["13", "14"] }
+                { id: "saal", name: "Sängersaal", group: "", derived_group: "Sängersaal", variants: ["SAAL"], location: "saengersaal", location_name: "Sängersaal", scenes: ["12"] },
+                { id: "burg", name: "Burg", group: "", derived_group: "Burg", variants: [], location: "", location_name: "", scenes: ["13", "14"] }
             ],
             locations: [
                 { id: "hof", name: "Burghof", width: 30, depth: 20.5, height: 3.2, scenes: 1 },

@@ -85,6 +85,7 @@ fn with_saal(name: &str) -> (Session, PathBuf) {
         name: "SAAL".into(),
         variants: Vec::new(),
         location: None,
+        group: None,
     };
     klappe_store::save_places(&dir, &[place]).unwrap();
     let session = Session::open(&dir).unwrap();

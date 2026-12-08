@@ -34,7 +34,7 @@ KanteEmptyState {
     // The location `id` for the scripted location, or for the scene when it has none.
     function choose(id) {
         if (place) {
-            controller.editPlace(place.id, place.name, JSON.stringify(place.variants), id)
+            controller.editPlace(place.id, place.name, JSON.stringify(place.variants), id, place.group)
             return
         }
         controller.shootSceneAt(id)

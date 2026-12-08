@@ -9,7 +9,7 @@
 use std::path::Path;
 
 use klappe_export::{ExtractBox, ExtractPage, ReportTable, Theme};
-use klappe_model::{BookState, Character, Element, ElementCategory, Kind, Scene};
+use klappe_model::{same_place_name, BookState, Character, Element, ElementCategory, Kind, Scene};
 use klappe_script::plain_text;
 
 use super::export::write_file;
@@ -22,6 +22,8 @@ use crate::{Language, Report, ReportFormat};
 const IN_SCENE: &str = "X";
 const LIST_SEPARATOR: &str = ", ";
 const NUMBER_SEPARATOR: &str = "  ";
+/// Indent of a place below its group in the place report.
+const PLACE_INDENT: &str = "  ";
 /// Between a character's name and its look in the extract.
 const LOOK_SEPARATOR: &str = " – ";
 
@@ -208,6 +210,15 @@ impl Session {
             .collect()
     }
 
+    /// A summary row per group (its name, no shooting location, the scenes of all its places in
+    /// project order), its places indented below; a place that is its own group is one plain row.
+    ///
+    /// ```text
+    /// HAUS                 | | 1, 2, 5
+    ///   HAUS – KÜCHE       | Hof | 1, 5
+    ///   HAUS – FLUR        | Hof | 2
+    /// HOF                  | | 3
+    /// ```
     fn place_report_rows(&self) -> Vec<Vec<String>> {
         let (mut places, _) = self.shot_scenes();
         let in_book: Vec<usize> = self.book_scenes().map(|(i, _)| i).collect();
@@ -217,10 +228,52 @@ impl Session {
             }
         }
 
-        self.place_rows(&places)
-            .into_iter()
-            .map(|p| vec![p.name, p.location_name, p.scenes.join(LIST_SEPARATOR)])
-            .collect()
+        let rows = self.place_rows(&places);
+        let mut groups: Vec<(&str, Vec<usize>)> = Vec::new();
+        for (i, place) in self.places.iter().enumerate() {
+            let group = place.group();
+            match groups.iter_mut().find(|(g, _)| same_place_name(g, group)) {
+                Some((_, members)) => members.push(i),
+                None => groups.push((group, vec![i])),
+            }
+        }
+
+        let mut out = Vec::new();
+        for (group, members) in groups {
+            let places_of = |i: &usize| &self.places[*i];
+            let own = members.len() == 1 && same_place_name(&places_of(&members[0]).name, group);
+            if !own {
+                let scenes = self
+                    .project
+                    .scenes
+                    .iter()
+                    .zip(&places)
+                    .filter(|(_, o)| {
+                        o.is_some_and(|o| members.iter().any(|i| self.places[*i].id == o.id))
+                    })
+                    .map(|(s, _)| s.number.clone())
+                    .collect::<Vec<_>>();
+
+                out.push(vec![
+                    group.to_owned(),
+                    String::new(),
+                    scenes.join(LIST_SEPARATOR),
+                ]);
+            }
+
+            for i in members {
+                let p = &rows[i];
+                let indent = if own { "" } else { PLACE_INDENT };
+
+                out.push(vec![
+                    format!("{indent}{}", p.name),
+                    p.location_name.clone(),
+                    p.scenes.join(LIST_SEPARATOR),
+                ]);
+            }
+        }
+
+        out
     }
 
     /// A row per scene, a column per character that is in any scene, `X` where it is in it,

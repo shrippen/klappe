@@ -15,12 +15,14 @@ impl qobject::Controller {
         name: &QString,
         variants: &QString,
         location: &QString,
+        group: &QString,
     ) -> bool {
         let result = aliases_of(variants).and_then(|variants| {
             let edit = PlaceEdit {
                 name: name.to_string(),
                 variants,
                 location: own_location(location),
+                group: Some(group.to_string()),
             };
 
             self.as_mut()
@@ -39,6 +41,7 @@ impl qobject::Controller {
             name: name.to_string(),
             variants,
             location: None,
+            group: None,
         };
 
         self.rust()
