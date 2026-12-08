@@ -58,6 +58,7 @@ pub(crate) fn treatment_pdf(treatment: &Treatment, paper: Paper) -> Result<Vec<u
         header: None,
         revision: None,
         title_page_mark: String::new(),
+        closing_sections: Vec::new(),
     };
 
     Ok(pdf(&sheet))
@@ -133,6 +134,7 @@ fn pages_of(rows: Vec<Row>, height: usize) -> Vec<ScriptPage> {
             face: row.face,
             runs: Vec::new(),
             scene_number: None,
+            sections: Vec::new(),
             revised: Revised::No,
         });
         at += 1;
