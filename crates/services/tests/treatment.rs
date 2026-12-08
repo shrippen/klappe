@@ -182,3 +182,25 @@ fn the_scene_report_has_the_synopses_joined() {
         "{csv}"
     );
 }
+
+#[test]
+fn a_section_after_an_omitted_scene_stays() {
+    let book = "INT. SAAL – TAG #1#\n\n= Szene eins.\n\n.OMITTED #2#\n\n\
+# AKT ZWEI\n\n= Akt zwei beginnt.\n\nINT. HOF – NACHT #3#\n\n= Szene drei.\n\n";
+    let (s, dir) = open("treatment-omitted", book);
+    let path = dir.join("t.pdf");
+
+    s.export_treatment_pdf(&path, ScriptPaper::A4).unwrap();
+
+    let lines = texts(&std::fs::read(&path).unwrap());
+    assert_eq!(
+        lines,
+        [
+            "TEST",
+            "Szene eins.",
+            "AKT ZWEI",
+            "Akt zwei beginnt.",
+            "Szene drei."
+        ]
+    );
+}

@@ -87,17 +87,19 @@ impl Session {
         for (n, scene) in self.script.scenes().iter().enumerate() {
             let entry = numbers.get(&n);
             let struck = entry.is_some_and(|(_, state)| *state == BookState::NotInBook);
-            if struck || scene.heading.is_some_and(is_omitted) {
-                continue;
-            }
+            // A struck scene is left out, but the sections after it stay.
+            let left_out = struck || scene.heading.is_some_and(is_omitted);
 
-            if scene.heading.is_some() {
+            if scene.heading.is_some() && !left_out {
                 ordinal += 1;
             }
-            let synopses = synopses_of(scene);
+            let synopses = match left_out {
+                true => Vec::new(),
+                false => synopses_of(scene),
+            };
             if !synopses.is_empty() {
                 parts.push(TreatmentPart::Paragraph(synopses.join(SYNOPSIS_SEPARATOR)));
-            } else if scene.heading.is_some() {
+            } else if scene.heading.is_some() && !left_out {
                 let own = entry.map(|(number, _)| number.as_str()).unwrap_or_default();
                 let number = [scene.number.unwrap_or_default(), own]
                     .into_iter()
