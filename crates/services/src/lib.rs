@@ -41,6 +41,7 @@ mod report;
 mod scene_location;
 mod scene_number;
 mod scene_text;
+mod script_format;
 mod script_pages;
 mod script_refs;
 mod session;
@@ -94,11 +95,12 @@ pub use project_edit::{
 };
 pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
+pub use script_format::{ScriptFormat, ScriptLoss};
 pub use script_pages::{HeaderLine, PageBreak, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint};
 pub use script_refs::{ChangeKind, ScriptChange};
 pub use session::track_of;
+pub use session::treatment_missing_text;
 pub use session::video_frame_count;
-pub use session::{fadein_loss_text, fdx_loss_text, osf_loss_text, treatment_missing_text};
 pub use session::{
     Aim, Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
     ExportOptions, Fade, FigureAnswer, Goto, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
@@ -146,7 +148,7 @@ pub use klappe_stellprobe::{
 
 // Fountain, so the TUI editor can style and list what it types without the script crate;
 // `parse` for its tests.
-pub use klappe_script::{parse, parse_located, Element, FadeInWriteLoss, FdxLoss, Located};
+pub use klappe_script::{parse, parse_located, Element, Located};
 // What `compare_drafts` and `revision` return (DB-41, DB-42, DB-44).
 pub use klappe_model::{RevisionColor, Version};
 pub use klappe_script::{Comparison, Edit, LineChange, SceneDiff, ScenePlace, SceneStatus};

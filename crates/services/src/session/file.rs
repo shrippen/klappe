@@ -11,15 +11,8 @@ use crate::book::ImportReport;
 use crate::catalog::Language;
 use crate::error::ServiceError;
 use crate::plan_edit::{Grid, Snapping};
+use crate::script_format::ScriptFormat;
 use crate::shot_edit;
-
-/// The extension of a Final Draft file, whatever its case.
-const FDX_EXTENSION: &str = "fdx";
-/// The extension of a Fade In file, whatever its case.
-const FADEIN_EXTENSION: &str = "fadein";
-/// The extensions of the unpacked Open Screenplay XML (K-09).
-const OSF_EXTENSION: &str = "osf";
-const XML_EXTENSION: &str = "xml";
 
 impl Session {
     /// Opens a project folder; the first scene with a plan is current.
@@ -288,45 +281,20 @@ impl Session {
     /// K-02) file, or the unpacked Open Screenplay XML (`.osf`, `.xml` with that root, K-09) `path` (UTF-8) and aligns the register with it at once (D-16); unsaved until
     /// `save`, one undo step. A file that cannot be read changes nothing.
     pub fn import_script(&mut self, path: &Path) -> Result<ImportReport, ServiceError> {
-        let extension = path.extension();
-        let is = |wanted: &str| extension.is_some_and(|e| e.eq_ignore_ascii_case(wanted));
+        let Some(format) = ScriptFormat::of_path(path) else {
+            let text = klappe_store::load_script_file(path)?;
+
+            return self.import_book(&text);
+        };
 
         // The book is kept as Fountain, whatever it was read from.
-        let osf = is(OSF_EXTENSION) || is(XML_EXTENSION);
-        if is(FADEIN_EXTENSION) || osf {
-            let (script, loss) = if is(FADEIN_EXTENSION) {
-                let xml = klappe_store::load_fadein_file(path)?;
-                klappe_script::read_fadein(&xml)
-                    .map_err(|e| ServiceError::BadFadeIn(e.to_string()))?
-            } else {
-                let xml = klappe_store::load_script_file(path)?;
-                // A `.osf` names its format; an `.xml` may be any XML, so its root must say so.
-                let read = if is(XML_EXTENSION) {
-                    klappe_script::read_osf(&xml)
-                } else {
-                    klappe_script::read_fadein(&xml)
-                };
-                read.map_err(|e| ServiceError::NotOsf(e.to_string()))?
-            };
-            let mut report = self.import_book(&klappe_script::write(&script))?;
-            report.styles_lost = loss.styles;
-            report.marks_lost = loss.marks;
-            report.layout_lost = loss.layout;
-            report.unknown_lost = loss.unknown;
-            report.title_lost = loss.title_lines;
-
-            return Ok(report);
-        }
-
-        let text = klappe_store::load_script_file(path)?;
-        if !is(FDX_EXTENSION) {
-            return self.import_book(&text);
-        }
-
-        let (script, loss) =
-            klappe_script::read_fdx(&text).map_err(|e| ServiceError::BadFdx(e.to_string()))?;
+        let (script, loss) = format.read(path)?;
         let mut report = self.import_book(&klappe_script::write(&script))?;
         report.styles_lost = loss.styles;
+        report.marks_lost = loss.marks;
+        report.layout_lost = loss.layout;
+        report.unknown_lost = loss.unknown;
+        report.title_lost = loss.title_lines;
 
         Ok(report)
     }
