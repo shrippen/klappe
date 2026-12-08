@@ -75,6 +75,27 @@ TestCase {
         picker.dialog.close()
     }
 
+    function test_up_from_a_folder_in_the_top_goes_to_the_top() {
+        const picker = make()
+        fake.listing("", ["Filme", "Privat"])
+        picker.openRow(1)
+        fake.listing("Privat", [])
+
+        picker.openRow(0)
+
+        compare(picker.path, "")
+        compare(fake.calls[fake.calls.length - 1], ["syncBrowse", ""])
+        picker.dialog.close()
+    }
+
+    function test_the_top_has_no_up_row() {
+        const picker = make()
+        fake.listing("", ["Filme"])
+
+        compare(findChild(picker.dialog.contentItem, "folderList").count, 1)
+        picker.dialog.close()
+    }
+
     function test_choosing_links_the_folder_on_view() {
         const picker = make()
         fake.listing("", ["Filme"])

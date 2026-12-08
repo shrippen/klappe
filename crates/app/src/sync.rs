@@ -354,6 +354,14 @@ mod tests {
         let url = "https://cloud.example:8443/remote.php/dav/files/anna/";
 
         assert_eq!(account_text(url, "anna"), "anna@cloud.example:8443");
+        assert_eq!(
+            account_text("https://cloud.example/remote.php/dav/files/anna/", "anna"),
+            "anna@cloud.example"
+        );
+        assert_eq!(
+            account_text("cloud.example/dav", "anna"),
+            "anna@cloud.example"
+        );
     }
 
     #[test]

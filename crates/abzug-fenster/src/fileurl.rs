@@ -53,6 +53,17 @@ mod tests {
     }
 
     #[test]
+    fn a_broken_escape_stays_and_hex_takes_both_cases() {
+        assert_eq!(to_path("file:///a%"), PathBuf::from("/a%"));
+        assert_eq!(to_path("file:///a%zz"), PathBuf::from("/a%zz"));
+        assert_eq!(
+            to_path("file:///a%c3%a4%C3%A4"),
+            PathBuf::from("/a\u{e4}\u{e4}")
+        );
+        assert_eq!(to_path("file:///a%FF"), PathBuf::from("/a\u{fffd}"));
+    }
+
+    #[test]
     fn a_plain_path_stays() {
         assert_eq!(to_path("/mnt/ssd"), PathBuf::from("/mnt/ssd"));
     }

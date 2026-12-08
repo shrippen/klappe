@@ -105,6 +105,18 @@ mod tests {
         assert_eq!(to_path("file:///a%zz"), PathBuf::from("/a%zz"));
     }
 
+    #[test]
+    fn a_broken_escape_stays_and_hex_takes_both_cases() {
+        assert_eq!(to_path("file:///a%"), PathBuf::from("/a%"));
+        assert_eq!(to_path("file:///a%2"), PathBuf::from("/a%2"));
+        assert_eq!(
+            to_path("file:///a%c3%a4%C3%A4"),
+            PathBuf::from("/a\u{e4}\u{e4}")
+        );
+        assert_eq!(to_path("file:///a%2Fb"), PathBuf::from("/a/b"));
+        assert_eq!(to_path("file:///a%FF"), PathBuf::from("/a\u{fffd}"));
+    }
+
     /// A path with a space, a `#` and an umlaut: the URL gives the same path back.
     #[test]
     fn a_path_reads_back_from_its_url() {
