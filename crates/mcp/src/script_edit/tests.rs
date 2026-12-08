@@ -72,7 +72,8 @@ fn an_empty_text_removes_the_lines() {
     assert_eq!(s.script_text(), "INT. SAAL - TAG\n");
 }
 
-/// Positions are characters: a letter beyond the basic plane before the change counts one.
+/// Positions are bytes of the session's text: a letter beyond the basic plane before the change
+/// counts four.
 #[test]
 fn positions_are_bytes() {
     let mut s = open();

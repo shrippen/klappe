@@ -1,5 +1,5 @@
 //! Where text positions change their unit. The window's text area counts UTF-16 units, `script/`
-//! and the assistant's tools count characters, the findings of `script/` give bytes of a line.
+//! counts characters, the assistant's changes and the findings of `script/` give bytes.
 //! Every conversion between them is here, nowhere else.
 //!
 //! ```text
