@@ -9,11 +9,11 @@ use cxx_qt_lib::QString;
 use klappe_services::{
     can_suggest, cue_above, enter_step, error_text, line_slot, move_entry, outline, outline_info,
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
-    typed_caps, visible_entries, Align, Context, EnterStep, Gap, HeaderLine, ImportReport, Laid,
-    Language, LineSlack, MoveWay, OutlineEntry, OutlineKind, PrintUnderline, Revisions,
-    SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint,
-    ScriptSetup, ScriptWords, SheetPage, Slot, Switch, TextKind, Vocabulary, SCRIPT_ASCENT_PT,
-    SCRIPT_FONT_PT, TEXT_COLUMNS,
+    typed_caps, visible_entries, Align, Context, EnterStep, FormatCheck, FormatCheckRow, Gap,
+    HeaderLine, ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry, OutlineKind,
+    PrintUnderline, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPages,
+    ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage, Slot, Switch, TextKind,
+    Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -591,7 +591,14 @@ impl qobject::Controller {
         self.report(Some(result))
     }
 
+    pub(super) fn format_check_list(&self) -> QString {
+        q(&serde_json::to_string(&FormatCheckRow::all()).unwrap_or_default())
+    }
+
     pub(super) fn set_format_check(mut self: Pin<&mut Self>, key: &QString, on: bool) -> bool {
+        let Some(check) = FormatCheck::from_name(&key.to_string()) else {
+            return false;
+        };
         let Some(s) = self.as_mut().session() else {
             return false;
         };
@@ -599,9 +606,7 @@ impl qobject::Controller {
             true => Switch::On,
             false => Switch::Off,
         };
-        let Some(checks) = s.project().format_checks.with(&key.to_string(), switch) else {
-            return false;
-        };
+        let checks = s.project().format_checks.with(check, switch);
         s.set_format_checks(checks);
 
         self.report(Some(Ok(())))

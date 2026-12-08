@@ -72,6 +72,10 @@ TestCase {
         function addCharacter(n, s, c, g, z) { return call("addCharacter", [n, s, c, g, z]) }
         function editCharacter(id, n, s, c, g, z, a) { return call("editCharacter", [id, n, s, c, g, z, a]) }
         function removeCharacter(id) { return call("removeCharacter", [id]) }
+        function formatCheckList() {
+            return JSON.stringify(["lowercaseCharacter", "orphanParenthetical", "doubleBlank", "edgeSpace", "headingWithoutTime"]
+                                  .map(k => ({ name: k.replace(/[A-Z]/g, c => "_" + c.toLowerCase()), key: k })))
+        }
         function setNumbering(name) { return call("setNumbering", [name]) }
         function removeVfxPoint(id) { return call("removeVfxPoint", [id]) }
         function setScriptSetup(l, w, p, c, s, n, f) { return call("setScriptSetup", [l, w, p, c, s, n, f]) }

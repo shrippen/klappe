@@ -16,12 +16,11 @@ ColumnLayout {
 
     required property var texts
     required property var controller
-    /// `Overview.format_checks`: `{ <key>: bool }`.
+    /// `Overview.format_checks`: `{ <name>: bool }`.
     required property var checks
 
-    /// The keys of the checks, in the order shown.
-    readonly property var keys: ["lowercase_character", "orphan_parenthetical", "double_blank",
-                                 "edge_space", "heading_without_time"]
+    /// `controller.formatCheckList()` parsed: `{ name, key }` in the order shown.
+    readonly property var list: JSON.parse(controller.formatCheckList())
 
     spacing: Kirigami.Units.smallSpacing
 
@@ -32,17 +31,17 @@ ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
 
         Repeater {
-            model: form.keys
+            model: form.list
 
             QQC2.CheckBox {
                 id: box
-                required property string modelData
-                objectName: "check_" + modelData
-                text: form.texts.t("project.check." + modelData)
-                checked: form.checks[modelData] !== false
+                required property var modelData
+                objectName: "check_" + modelData.name
+                text: form.texts.t("project.check." + modelData.key)
+                checked: form.checks[modelData.name] !== false
                 onToggled: {
-                    form.controller.setFormatCheck(modelData, checked)
-                    checked = Qt.binding(() => form.checks[modelData] !== false)
+                    form.controller.setFormatCheck(modelData.name, checked)
+                    checked = Qt.binding(() => form.checks[modelData.name] !== false)
                 }
 
                 KanteCheckSkin {

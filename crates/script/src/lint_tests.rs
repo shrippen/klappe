@@ -1,14 +1,16 @@
 //! The format check (K-23).
 
-use crate::{check, Finding, Problem};
+use klappe_model::FormatCheck;
 
-use Problem::*;
+use crate::{check, Finding};
 
-fn problems(text: &str) -> Vec<(usize, Problem)> {
+use FormatCheck::*;
+
+fn problems(text: &str) -> Vec<(usize, FormatCheck)> {
     check(text).iter().map(|f| (f.line, f.problem)).collect()
 }
 
-const NONE: Vec<(usize, Problem)> = Vec::new();
+const NONE: Vec<(usize, FormatCheck)> = Vec::new();
 
 #[test]
 fn a_cue_in_lower_case_is_found() {

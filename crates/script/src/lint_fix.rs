@@ -5,13 +5,15 @@
 use std::collections::BTreeMap;
 
 use crate::text::unify_newlines;
-use crate::{Finding, Problem, Splice};
+use klappe_model::FormatCheck;
+
+use crate::{Finding, Splice};
 
 /// The problem has one answer, which `fix` applies.
-pub fn fixable(problem: Problem) -> bool {
+pub fn fixable(problem: FormatCheck) -> bool {
     matches!(
         problem,
-        Problem::LowercaseCharacter | Problem::DoubleBlank | Problem::EdgeSpace
+        FormatCheck::LowercaseCharacter | FormatCheck::DoubleBlank | FormatCheck::EdgeSpace
     )
 }
 
@@ -34,7 +36,7 @@ pub fn fix(text: &str, findings: &[Finding]) -> Option<Splice> {
     // A removed blank line leaves the line above in the splice, so the splice is never empty.
     let removed = by_line[&first]
         .iter()
-        .any(|f| f.problem == Problem::DoubleBlank);
+        .any(|f| f.problem == FormatCheck::DoubleBlank);
     let from = if removed { first - 1 } else { first };
     let mut out = Vec::with_capacity(last + 1 - from);
 
@@ -43,7 +45,7 @@ pub fn fix(text: &str, findings: &[Finding]) -> Option<Splice> {
             out.push((*line).to_owned());
             continue;
         };
-        if found.iter().any(|f| f.problem == Problem::DoubleBlank) {
+        if found.iter().any(|f| f.problem == FormatCheck::DoubleBlank) {
             continue;
         }
         out.push(mended(line, found));
@@ -66,7 +68,7 @@ fn mended(line: &str, found: &[&Finding]) -> String {
     for finding in sorted {
         let span = finding.start..finding.end;
         let new = match finding.problem {
-            Problem::LowercaseCharacter => row[span.clone()].to_uppercase(),
+            FormatCheck::LowercaseCharacter => row[span.clone()].to_uppercase(),
             _ => String::new(),
         };
         row.replace_range(span, &new);
