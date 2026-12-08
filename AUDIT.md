@@ -44,7 +44,7 @@ Beim Einlesen wortet das Fenster die Zeile „Nicht übernommen: …“ je Forma
 - `crates/cli/src/main.rs:210`, `:223`, `:235`, `crates/cli/src/script.rs:99`–`:163`
 - `crates/app/src/bridge.rs:1512`, `:1519`, `:1526`, `crates/app/src/bridge/export.rs:28`–`:30`, `:409`–`:431`
 - `crates/app/qml/HeaderCommands.qml:224`, `:245`, `:266`, `crates/app/qml/ScriptImport.qml:19`–`:30`, `:127`–`:134`
-- Vorbild `crates/services/src/report.rs:73`–`:104`; `ARCHITECTURE.md:170`
+- Vorbild `crates/services/src/export_format.rs:15`; `ARCHITECTURE.md:170`
 
 ### 2. Der Fade-In-Leser und -Schreiber kopieren die Hilfen von Final Draft, statt sie zu teilen
 Beide Formate sind XML mit einem Absatz je Drehbuchelement. Fade In kam später und hat diese Hilfen Wort für Wort übernommen:
@@ -94,7 +94,7 @@ Seit dem letzten Audit kamen drei Kopien dazu, alle aus der Formatprüfung. Die 
 
 **Was es kostet:** Zeile und Spalte einer Stelle beziehen sich auf den jeweils eigenen, vereinheitlichten Text. Eine Korrektur der Regel, etwa für den Unicode-Zeilentrenner, erreicht nur eine Kopie. Dann passen die Zeilen von Formatprüfung, Korrektur, PDF und Sides nicht mehr zusammen.
 
-**Vorschlag:** Die Ablage liefert das Buch schon vereinheitlicht, wie heute. Die Funktionen in `script/` und in der Sitzung verlassen sich darauf und vereinheitlichen nicht noch einmal. Für Text, der nicht aus der Ablage kommt (eingelesene Fremddateien, das Terminal), gibt es eine Funktion in `script/`; das Terminal erreicht sie über die Sitzung. Die Ablage darf `script/` nicht benutzen (`ARCHITECTURE.md`), darum bleibt ihre Stelle eine zweite, und ein Test prüft beide gegeneinander. So bleibt jede Schicht, wie sie ist.
+**Vorschlag:** Die Ablage liefert das Buch schon vereinheitlicht, wie heute. Die Funktionen in `script/` und in der Sitzung verlassen sich darauf und vereinheitlichen nicht noch einmal. Für den einzigen Text, der nicht aus der Ablage kommt, den des Terminals, gibt es eine Funktion in `script/`, die das Terminal über die Sitzung erreicht. Die Ablage darf `script/` nicht benutzen (`ARCHITECTURE.md`), darum bleibt ihre Stelle eine zweite, und ein Test prüft beide gegeneinander. So bleibt jede Schicht, wie sie ist.
 
 **Aufwand:** klein. **Risiko:** gering (Tests in `script/` und `services/`).
 
