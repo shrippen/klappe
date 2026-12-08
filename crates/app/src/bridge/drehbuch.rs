@@ -11,7 +11,7 @@ use klappe_services::{
     typed_caps, visible_entries, Align, Context, EnterStep, Gap, HeaderLine, ImportReport, Laid,
     MoveWay, OutlineEntry, OutlineKind, PrintUnderline, Revisions, SceneNumbering, SceneNumbers,
     ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage,
-    Slot, TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
+    Slot, Switch, TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -613,7 +613,11 @@ impl qobject::Controller {
         let Some(s) = self.as_mut().session() else {
             return false;
         };
-        let Some(checks) = s.project().format_checks.with(&key.to_string(), on) else {
+        let switch = match on {
+            true => Switch::On,
+            false => Switch::Off,
+        };
+        let Some(checks) = s.project().format_checks.with(&key.to_string(), switch) else {
             return false;
         };
         s.set_format_checks(checks);

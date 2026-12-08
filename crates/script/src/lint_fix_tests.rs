@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use klappe_model::FormatChecks;
+use klappe_model::{FormatChecks, Switch};
 
 use crate::{check, check_with, fix, fixable, Problem, Splice};
 
@@ -143,7 +143,7 @@ fn each_check_can_be_switched_off_on_its_own() {
         (HeadingWithoutTime, "heading_without_time"),
     ];
     for (problem, key) in cases {
-        let only = OFF.with(key, true).unwrap();
+        let only = OFF.with(key, Switch::On).unwrap();
         let found: Vec<Problem> = check_with(EACH, &only).iter().map(|f| f.problem).collect();
 
         assert!(

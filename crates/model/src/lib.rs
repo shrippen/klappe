@@ -65,7 +65,7 @@ pub use camera::{Camera, CameraMark, Rig, Sensor};
 pub use camera_preset::{CameraBody, CameraPresets, LensSet};
 pub use curve::Curve;
 pub use drawing_style::{Dash, Fill};
-pub use format_checks::FormatChecks;
+pub use format_checks::{FormatChecks, Switch};
 pub use gaze::{Gaze, GazeTarget};
 pub use geometry::{normalize_deg, Extent, Point, TurnedRect, FULL_TURN_DEG};
 pub use library::{

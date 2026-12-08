@@ -29,10 +29,17 @@ impl Default for FormatChecks {
     }
 }
 
+/// Whether a check runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Switch {
+    On,
+    Off,
+}
+
 impl FormatChecks {
     /// These checks with the one called `key` (its field's name) switched; `None` for an
     /// unknown key.
-    pub fn with(self, key: &str, on: bool) -> Option<Self> {
+    pub fn with(self, key: &str, switch: Switch) -> Option<Self> {
         let mut next = self;
         let field = match key {
             "lowercase_character" => &mut next.lowercase_character,
@@ -42,7 +49,7 @@ impl FormatChecks {
             "heading_without_time" => &mut next.heading_without_time,
             _ => return None,
         };
-        *field = on;
+        *field = switch == Switch::On;
 
         Some(next)
     }

@@ -106,6 +106,7 @@ fn kind_of(problem: Problem) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use klappe_model::Switch;
 
     fn de(text: &str) -> Vec<String> {
         lint_lines(Language::German, text, &FormatChecks::default())
@@ -176,7 +177,7 @@ mod tests {
     #[test]
     fn a_switched_off_check_is_missing() {
         let on = FormatChecks::default();
-        let off = on.with("double_blank", false).unwrap();
+        let off = on.with("double_blank", Switch::Off).unwrap();
 
         let all = lint_lines(Language::German, EACH, &on);
         let less = lint_lines(Language::German, EACH, &off);
