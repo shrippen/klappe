@@ -128,6 +128,11 @@ pub mod qobject {
         /// The files changed outside and in the window, worded; empty for none. Answer with
         /// `reloadProject` or `saveOverwrite`.
         #[qproperty(QString, outside_files, cxx_name = "outsideFiles")]
+        /// The data from the set (E-19 to E-23): `{ present, shots, days, suggestions, faults }`,
+        /// read from `unterwegs/vfx/`; empty without a project. See `bridge/set_data.rs`.
+        #[qproperty(QString, from_set_json, cxx_name = "fromSetJson")]
+        /// What Klappe sets for the phones: `{ present, fields, lenses, filters, gone, faults }`.
+        #[qproperty(QString, from_set_config_json, cxx_name = "fromSetConfigJson")]
         /// The sync of the project (D-73): empty when it is not linked to a server folder, else
         /// `ok`, `busy`, `conflicts`, `held`, `offline` or `error`.
         #[qproperty(QString, sync_state, cxx_name = "syncState")]
@@ -901,6 +906,21 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "removeVfxPoint"]
         fn remove_vfx_point(self: Pin<&mut Self>, id: &QString) -> bool;
+
+        /// Ticks the checklist point `point` of shot `shot` done because the data from the set
+        /// say so (`fromSetJson.suggestions`); one undo step. False when refused.
+        #[qinvokable]
+        #[cxx_name = "takeSetDone"]
+        fn take_set_done(self: Pin<&mut Self>, shot: &QString, point: &QString) -> bool;
+
+        /// Changes what Klappe sets for the phones (the template, lenses, filters), written at
+        /// once and outside undo. `json` has an `action` (`add_field`,
+        /// `switch_field`, `remove_field`, `add_lens`, `edit_lens`, `remove_lens`,
+        /// `add_filter`, `edit_filter`, `remove_filter`, `restore`) and its arguments. False
+        /// when refused (the reason is in `status`).
+        #[qinvokable]
+        #[cxx_name = "editSet"]
+        fn edit_set(self: Pin<&mut Self>, json: &QString) -> bool;
 
         /// A drag with the sketch pen (LH-120), in metres: every call adds the pointer's place
         /// to the stroke, `done` ends it and commits it as one undo step.
@@ -2159,6 +2179,7 @@ mod saved;
 mod script;
 mod search;
 mod selection;
+mod set_data;
 mod shots;
 mod sketch;
 mod start;
