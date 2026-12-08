@@ -159,9 +159,6 @@ pub struct ScriptSheet {
     pub paper: Paper,
     /// Columns of the text area; the right edge and the middle of the title page follow it.
     pub columns: usize,
-    /// Columns the text of a line may run over `columns` (line slack, K-41); the scene
-    /// numbers and revision marks on the right stand that much further out.
-    pub slack_columns: usize,
     pub title_page: TitlePage,
     pub pages: Vec<ScriptPage>,
     pub scene_numbers: SceneNumbers,
@@ -442,18 +439,12 @@ fn right_pt(columns: usize) -> f64 {
     LEFT_PT + columns as f64 * COLUMN_PT
 }
 
-/// The right edge of what a line may take, slack included: scene numbers and revision marks
-/// stand outside it.
-fn line_edge_pt(sheet: &ScriptSheet) -> f64 {
-    right_pt(sheet.columns + sheet.slack_columns)
-}
-
 /// Where a revision mark stands: right of the text, and of the scene number if the line has
 /// one. Where that would end within 10 mm of the paper's edge, it stands left of the number
 /// (or of the text without one) on the left instead, so it is printed and covers nothing.
 fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, mark: &str) -> f64 {
     let gap_pt = NUMBER_GAP_COLUMNS as f64 * COLUMN_PT;
-    let beside_pt = line_edge_pt(sheet) + gap_pt + number.map_or(0.0, |n| width_pt(n) + gap_pt);
+    let beside_pt = right_pt(sheet.columns) + gap_pt + number.map_or(0.0, |n| width_pt(n) + gap_pt);
     let limit_pt = size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT;
 
     if beside_pt + width_pt(mark) <= limit_pt {
@@ -509,7 +500,7 @@ fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
         place(
             &mut out,
             line.face,
-            line_edge_pt(sheet) + gap_pt,
+            right_pt(sheet.columns) + gap_pt,
             at_pt,
             number,
         );

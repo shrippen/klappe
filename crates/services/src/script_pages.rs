@@ -12,11 +12,11 @@ use klappe_export::{
     Face, Paper, Revised, ScriptLine, ScriptPage, ScriptRun, ScriptSection, ScriptSheet, TitlePage,
     Underline,
 };
-use klappe_model::{LineSlack, PageStart, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
+use klappe_model::{PageStart, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
 use klappe_script::{
     carry, length_text, lines_text, page_starts, paginate_locked, parse_located, title_fields,
     ContdAfterAction, Element, Located, Marks, PageKind, PageOptions, PageSize, Pagination, Words,
-    LINE_SLACK, TEXT_COLUMNS, TITLE_KEYS,
+    TEXT_COLUMNS, TITLE_KEYS,
 };
 
 pub use klappe_export::SceneNumbers;
@@ -317,10 +317,6 @@ impl Layout {
                 ScriptPaper::Letter => Paper::Letter,
             },
             columns: TEXT_COLUMNS,
-            slack_columns: match setup.line_slack {
-                LineSlack::On => LINE_SLACK,
-                LineSlack::Off => 0,
-            },
             title_page,
             pages,
             scene_numbers: print.scene_numbers,

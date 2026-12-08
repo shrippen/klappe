@@ -543,8 +543,8 @@ fn the_overview_names_the_layout_language_in_effect() {
 /// lone word.
 #[test]
 fn line_slack_is_kept_and_changes_the_page_count() {
-    let paragraph = format!("{} bb\n\n", "a".repeat(58));
-    let book = format!("INT. ROOM - DAY\n\n{}", paragraph.repeat(40));
+    let paragraph = format!("ANNA\n{} bb\n\n", "a".repeat(33));
+    let book = format!("INT. ROOM - DAY\n\n{}", paragraph.repeat(30));
     let mut s = session("pages-slack", &book);
     s.paginate(Language::English);
     let off = s.script_pages().unwrap().pages;

@@ -2,7 +2,9 @@
 
 use super::shown::Shown;
 use super::wrap::{wrap, wrap_slack};
-use super::{Align, ContdAfterAction, Line, Margin, PageKind, PageOptions, Words, TEXT_COLUMNS};
+use super::{
+    Align, ContdAfterAction, Line, Margin, PageKind, PageOptions, Words, LINE_SLACK, TEXT_COLUMNS,
+};
 use crate::Element;
 use klappe_model::LineSlack;
 use std::ops::Range;
@@ -326,15 +328,20 @@ impl Block {
         }
     }
 
-    /// Lets the left-aligned parts of a single column run over for a last word (K-41). A
-    /// right or centred part would move, and a dual dialogue has no room beside its twin.
+    /// Lets the parts of a single column run over for a last word (K-41), where the slack
+    /// stays inside the text area: a line over the full width would run into the scene
+    /// number and the revision mark that stand right of it. A right or centred part would
+    /// move, and a dual dialogue has no room beside its twin.
     fn allow_slack(&mut self) {
         let Body::Single(parts) = &mut self.body else {
             return;
         };
 
-        for part in parts.iter_mut().filter(|p| p.align == Align::Left) {
-            part.slack = LineSlack::On;
+        for part in parts.iter_mut() {
+            let fits = part.x + part.width + LINE_SLACK <= TEXT_COLUMNS;
+            if part.align == Align::Left && fits {
+                part.slack = LineSlack::On;
+            }
         }
     }
 
