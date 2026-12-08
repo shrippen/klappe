@@ -46,8 +46,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    Element, Location, Look, Numbering, PaperSetup, Project, SavedView, Scene, ScriptSetup, Team,
-    VfxPoint, FORMAT_VERSION,
+    Element, FormatChecks, Location, Look, Numbering, PaperSetup, Project, SavedView, Scene,
+    ScriptSetup, Team, VfxPoint, FORMAT_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -166,6 +166,9 @@ struct Header {
     /// A table of its own, left out while it is the default.
     #[serde(default, skip_serializing_if = "is_default_script")]
     script: ScriptSetup,
+    /// Which format checks run; a table of its own, left out while all are on (K-23).
+    #[serde(default, skip_serializing_if = "is_default_checks")]
+    format_checks: FormatChecks,
     /// The saved views (LH-119), each an `[[ansicht]]`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ansicht: Vec<SavedView>,
@@ -181,6 +184,10 @@ fn is_default_numbering(numbering: &Numbering) -> bool {
 
 fn is_default_script(script: &ScriptSetup) -> bool {
     *script == ScriptSetup::default()
+}
+
+fn is_default_checks(checks: &FormatChecks) -> bool {
+    *checks == FormatChecks::default()
 }
 
 fn is_default_paper(paper: &PaperSetup) -> bool {
@@ -256,6 +263,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             paper: header.paper,
             numbering: header.numbering,
             script: header.script,
+            format_checks: header.format_checks,
             views: header.ansicht,
             vfx: header.vfx,
             elements,
@@ -353,6 +361,7 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
         paper: project.paper,
         numbering: project.numbering,
         script: project.script,
+        format_checks: project.format_checks,
         ansicht: project.views.clone(),
         vfx: project.vfx.clone(),
     };

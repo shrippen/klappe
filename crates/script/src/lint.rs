@@ -2,9 +2,10 @@
 //! meant, or that only disturb. It reads the lines as `parse_located` does and finds what the
 //! parser's rules give away; no second reading of Fountain.
 
+use std::collections::HashSet;
 use std::ops::Range;
 
-use klappe_model::same_character_name;
+use klappe_model::{character_key, FormatChecks};
 
 use crate::assist::heading_time;
 use crate::parse::{
@@ -57,21 +58,26 @@ struct Doc<'a> {
     boneyard: Vec<bool>,
     /// Lines that start inside a `[[note]]` of an earlier line.
     in_note: Vec<bool>,
-    /// The names the text uses as cues somewhere: only these count as a cue in lower case,
-    /// else a short action line (`Stille`) would.
-    cues: Vec<String>,
+    /// The names the text uses as cues somewhere, as `cue_key` writes them: only these count
+    /// as a cue in lower case, else a short action line (`Stille`) would.
+    cues: HashSet<String>,
 }
 
-/// The problems of `text`, in text order. Notes, boneyards and the title page are never
-/// reported.
+/// The problems of `text`, in text order, all checks on.
 pub fn check(text: &str) -> Vec<Finding> {
+    check_with(text, &FormatChecks::default())
+}
+
+/// The problems of `text` that `checks` asks for, in text order. Notes, boneyards and the
+/// title page are never reported.
+pub fn check_with(text: &str, checks: &FormatChecks) -> Vec<Finding> {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let read = parse_located(&text);
     let kinds = located_kinds(&text, &read);
     let cues = read
         .iter()
         .filter_map(|l| match &l.element {
-            crate::Element::Character { name, .. } => Some(name.clone()),
+            crate::Element::Character { name, .. } => Some(cue_key(name)),
             _ => None,
         })
         .collect();
@@ -95,11 +101,21 @@ pub fn check(text: &str) -> Vec<Finding> {
             continue;
         }
 
-        edge_space(&doc, line, &mut found);
-        double_blank(&doc, line, &mut found);
-        lowercase_cue(&doc, line, &mut found);
-        orphan_paren(&doc, line, &mut found);
-        no_time(&doc, line, &mut found);
+        if checks.edge_space {
+            edge_space(&doc, line, &mut found);
+        }
+        if checks.double_blank {
+            double_blank(&doc, line, &mut found);
+        }
+        if checks.lowercase_character {
+            lowercase_cue(&doc, line, &mut found);
+        }
+        if checks.orphan_parenthetical {
+            orphan_paren(&doc, line, &mut found);
+        }
+        if checks.heading_without_time {
+            no_time(&doc, line, &mut found);
+        }
     }
 
     found.sort_by_key(|f| (f.line, f.start));
@@ -147,15 +163,16 @@ fn note_flags(lines: &[&str]) -> Vec<bool> {
     flags
 }
 
-impl Doc<'_> {
-    /// The text uses `name` as a cue somewhere, compared as cues are (`ß` with `SS`, any
-    /// case) and with either apostrophe: `GROßMUTTER` knows `GROSSMUTTER`.
-    fn knows(&self, name: &str) -> bool {
-        let plain = |s: &str| s.replace(APOSTROPHE, "'");
+/// A cue name as the text's names are compared: as cues are (`ß` with `SS`, any case) and
+/// with either apostrophe, so `GROßMUTTER` is `GROSSMUTTER`.
+fn cue_key(name: &str) -> String {
+    character_key(&name.replace(APOSTROPHE, "'"))
+}
 
-        self.cues
-            .iter()
-            .any(|cue| same_character_name(&plain(cue), &plain(name)))
+impl Doc<'_> {
+    /// The text uses `name` as a cue somewhere.
+    fn knows(&self, name: &str) -> bool {
+        self.cues.contains(&cue_key(name))
     }
 
     fn is_blank(&self, line: usize) -> bool {

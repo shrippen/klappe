@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    Project, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    FormatChecks, Project, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
 };
 use klappe_store::{load, save};
 
@@ -76,4 +76,26 @@ fn unknown_values_are_the_default() {
             ..ScriptSetup::default()
         }
     );
+}
+
+/// The format checks (K-23): all on writes no table; a switched-off one is written and read back.
+#[test]
+fn the_format_checks_are_kept_in_their_own_table() {
+    let dir = test_dir("format-checks");
+    let mut project = Project::new("Film");
+    save(&dir, &project, None).unwrap();
+    let text = fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
+    assert!(!text.contains("[format_checks]"), "{text}");
+    assert_eq!(
+        load(&dir).unwrap().project.format_checks,
+        FormatChecks::default()
+    );
+
+    project.format_checks = FormatChecks::default().with("double_blank", false).unwrap();
+    save(&dir, &project, None).unwrap();
+    let text = fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
+
+    assert!(text.contains("[format_checks]"), "{text}");
+    assert!(text.contains("double_blank = false"), "{text}");
+    assert_eq!(load(&dir).unwrap().project, project);
 }

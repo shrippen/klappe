@@ -34,6 +34,7 @@ mod camera_color;
 mod camera_preset;
 mod curve;
 mod drawing_style;
+mod format_checks;
 mod gaze;
 mod geometry;
 mod library;
@@ -64,6 +65,7 @@ pub use camera::{Camera, CameraMark, Rig, Sensor};
 pub use camera_preset::{CameraBody, CameraPresets, LensSet};
 pub use curve::Curve;
 pub use drawing_style::{Dash, Fill};
+pub use format_checks::FormatChecks;
 pub use gaze::{Gaze, GazeTarget};
 pub use geometry::{normalize_deg, Extent, Point, TurnedRect, FULL_TURN_DEG};
 pub use library::{
@@ -90,8 +92,8 @@ pub use plan::{
     Pose, ScriptLink,
 };
 pub use project::{
-    is_figure_size_m, same_character_name, Character, FigureColor, Location, Project, Scene,
-    MAX_FIGURE_M, MAX_GROUP, MIN_FIGURE_M, MIN_GROUP,
+    character_key, is_figure_size_m, same_character_name, Character, FigureColor, Location,
+    Project, Scene, MAX_FIGURE_M, MAX_GROUP, MIN_FIGURE_M, MIN_GROUP,
 };
 pub use register::{
     free_random_id, id_from_seed, random_id, BookState, IdCase, Kind, LockedNumber, Print, SceneKey,

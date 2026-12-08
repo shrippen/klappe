@@ -12,7 +12,9 @@ use crate::script_pages::{
 use crate::session::Revisions;
 use crate::sides::sides;
 use klappe_export::SheetPage;
-use klappe_model::{Numbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
+use klappe_model::{
+    FormatChecks, Numbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+};
 
 /// Whether `paginate_if_changed` laid the screenplay out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +129,18 @@ impl Session {
         }
 
         self.project.script = setup;
+        self.project_changed = true;
+        self.touch();
+    }
+
+    /// Remembers which format checks run (K-23), written with the next save. Not an undo
+    /// step, as `set_script_setup`.
+    pub fn set_format_checks(&mut self, checks: FormatChecks) {
+        if self.project.format_checks == checks {
+            return;
+        }
+
+        self.project.format_checks = checks;
         self.project_changed = true;
         self.touch();
     }

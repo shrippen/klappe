@@ -80,6 +80,40 @@ fn the_english_line_words_the_problem_in_english() {
 }
 
 #[test]
+fn a_check_the_project_switched_off_is_missing() {
+    let dir = project("cli-check-off");
+    std::fs::write(dir.join("drehbuch.fountain"), "INT. SAAL\n\nText. \n").unwrap();
+
+    let all = check(&dir, "en");
+    assert_eq!(all.status.code(), Some(2));
+    assert_eq!(String::from_utf8_lossy(&all.stdout).lines().count(), 2);
+
+    let file = dir.join("projekt.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(
+        &file,
+        format!("{text}\n[format_checks]\nedge_space = false\n"),
+    )
+    .unwrap();
+
+    let less = check(&dir, "en");
+    assert_eq!(less.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&less.stdout).trim(),
+        "Line 1: Scene heading without a time of day (“INT. SAAL”)"
+    );
+
+    std::fs::write(
+        &file,
+        format!("{text}\n[format_checks]\nedge_space = false\nheading_without_time = false\n"),
+    )
+    .unwrap();
+    let none = check(&dir, "en");
+    assert!(none.status.success());
+    assert!(String::from_utf8_lossy(&none.stdout).contains("No format problems found."));
+}
+
+#[test]
 fn a_missing_project_exits_with_1() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-check-missing");
     let _ = std::fs::remove_dir_all(&dir);
