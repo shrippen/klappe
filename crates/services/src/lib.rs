@@ -43,6 +43,7 @@ mod scene_text;
 mod script_pages;
 mod script_refs;
 mod session;
+mod set_data;
 mod sheet_time;
 mod shot_edit;
 mod sides;
@@ -104,19 +105,26 @@ pub use session::{
     OutsideFile, Pages, PlaceAnswer, PlanMode, Playing, QuestionKey, Revisions, Saved, Session,
     Size, Speech, SpokenLine, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
 };
+pub use set_data::{SetData, SetEdit, SetProblem};
 pub use start::{pending_card, project_card, CardState, ProjectCard};
 pub use sun_input::{read_site, read_sun_time};
 pub use typed_plan::{room_of_size, wall_of_length};
 pub use versions::{color_text, scene_heading_text, scene_status_text};
 pub use vfx::{vfx_name, Ticked};
+// The data sheet's own types a surface names in a `SetEdit`.
+pub use klappe_datenblatt::{
+    FieldEdit, FieldId, FilterEdit, Kind as FieldKind, LensEdit, Level as FieldLevel, Optics,
+    Step as FieldStep, TrashKind as GoneKind,
+};
 pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};
 pub use views::{
     AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow,
     Elsewhere, Hint, LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow,
     Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, SceneCard, SceneLinks, SceneRef,
-    SceneRow, SceneUse, ScriptLine, ScriptRow, Segment, SetupOption, SheetCategory, SheetElement,
-    SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, Suggestion, SunTexts,
-    TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
+    SceneRow, SceneUse, ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault,
+    SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory,
+    SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, Suggestion,
+    SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.

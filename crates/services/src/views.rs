@@ -5,6 +5,7 @@ mod hint;
 mod output;
 mod overview;
 mod script;
+mod set_data;
 mod shots;
 mod team;
 mod timeline;
@@ -20,6 +21,9 @@ pub use overview::{
     PlaceRow, PlanRow, SceneCard, SceneRow, SceneUse, SunTexts, TemplateEntry,
 };
 pub use script::ScriptRow;
+pub use set_data::{
+    SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView,
+};
 pub use shots::{AxisChoice, SetupOption, ShotFigure, ShotRow, FALLBACK_ASPECT};
 pub use team::{CastingRow, PersonRow};
 pub use timeline::{

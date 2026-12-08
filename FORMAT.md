@@ -23,8 +23,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── nummern.toml         Sperrstand der Szenennummern (optional, DB-33)
 ├── drehbuch/fassungen.toml  gesperrte Fassungen des Drehbuchs, je ein [[fassung]] (optional, DB-40)
 ├── drehbuch/fassungen/<id>.fountain  der Buchtext der Fassung <id>, wie er beim Sperren stand
-├── unterwegs/<modul>/<gerät>.yaml  Daten vom Set aus Klappe Companion, eine Datei je Gerät (geplant, siehe unten)
-├── unterwegs/geraete/<gerät>.yaml  Name des Geräts, eine Datei je Gerät, für alle Module (geplant, siehe unten)
+├── unterwegs/<modul>/<gerät>.yaml  Daten vom Set aus Klappe Companion, eine Datei je Gerät (siehe unten)
+├── unterwegs/geraete/<gerät>.yaml  Name des Geräts, eine Datei je Gerät, für alle Module (siehe unten)
 ├── .sicherung/          Sicherung ungespeicherter Änderungen (optional, siehe unten)
 └── .abgleich/           kurzlebige Kopie beim Übernehmen einer Änderung von außen (siehe unten)
 ```
@@ -724,10 +724,25 @@ Entscheidungen E-19 bis E-23 (`planung/KONZEPT.md`). Lesen und Schreiben der Dat
 VFX-Datenblatts: `crates/datenblatt` (`device_yaml`, `read_device`); Klappe Companion liest und
 schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
 
+- Das Projekt ist das Klappe-Projekt (der Ordner); keine Datei unter `unterwegs/<modul>/` trägt einen
+  Projektkopf, der für Klappe zählt. Alle `projects` aller Dateien in `unterwegs/vfx/` sind ein
+  Datenblatt, unabhängig von Name, Id und `belongs`. Klappe liest sie so als eines (jedes jüngere
+  Blatt wird im Speicher dem ältesten zugeschlagen; gespeichert wird das nicht). Ein Löschvermerk
+  am Blatt selbst gilt dabei nicht: seine Tage, Takes und Splats zählen, solange sie nicht selbst
+  gelöscht sind.
 - Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, später
   `begehung/`, `sucher/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
   Id der Installation, mit der auch ihre Änderungsmarken zeichnen (8 Hexziffern). Klappe ist ein Gerät wie jedes Handy
   und hat seine eigene Datei.
+- Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im Konfigurationsordner;
+  fehlt die Datei dort, legt Klappe sie einmal an: 8 Hexziffern, kleingeschrieben) enthält nur, was
+  Klappe einstellt: Feldvorlage, Objektive und Filter, je als geänderte Einträge mit Marken von
+  Klappes Gerät, im Blatt mit der Id des ältesten gelesenen Blatts (so sehen die Handys dasselbe
+  Blatt); gibt es noch kein Blatt, legt Klappe eines mit dem Titel des Projekts und der
+  Standardvorlage an. Jede Änderung wird sofort geschrieben, nach neuem Lesen der Datei, ohne
+  Rückgängig (E-21). Eine Datei mit neuerem Schema oder Git-Konfliktmarken wird gemeldet und nie
+  überschrieben; ist es Klappes eigene, schreibt Klappe nicht. Die Dateien unter
+  `unterwegs/vfx/medien/` liest Klappe nicht.
 - Jedes Gerät schreibt nur seine Datei, immer ganz. Gelesen wird die Vereinigung aller Dateien des
   Ordners: je Wert gilt die spätere Änderungsmarke (Zeit, Zähler, Gerät), auch das Leeren und das
   Löschen; das Ergebnis hängt nicht von Reihenfolge oder Wiederholung ab. Darum gibt es zwischen

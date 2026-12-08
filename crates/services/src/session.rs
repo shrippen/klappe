@@ -45,6 +45,7 @@ mod scene_book;
 mod script_fadein;
 mod script_fdx;
 mod script_pages;
+mod set_data;
 mod shooting;
 mod shots;
 mod sketch;

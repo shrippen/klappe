@@ -71,7 +71,9 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
             named(key, &detail)
         }
         ServiceError::Export(e) => named(export_key(e), &e.to_string()),
-        ServiceError::Material(_) | ServiceError::Sync(_) => problem_text(language, error),
+        ServiceError::Material(_) | ServiceError::Sync(_) | ServiceError::SetData(_) => {
+            problem_text(language, error)
+        }
         // The path and why the system refused, e.g. "/a/b.pdf: Datei fehlt".
         ServiceError::Write { path, source } => {
             let why = format!("{}: {}", path.display(), io_reason(language, source));
@@ -117,6 +119,7 @@ fn problem_text(language: Language, error: &ServiceError) -> String {
     match error {
         ServiceError::Material(problem) => problem.text(language),
         ServiceError::Sync(problem) => problem.text(language),
+        ServiceError::SetData(problem) => problem.text(language),
         _ => String::new(),
     }
 }
