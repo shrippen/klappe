@@ -154,6 +154,7 @@ impl Build<'_> {
 /// <Drehtag>/drehtag.yaml
 /// <Drehtag>/datenblatt.json
 /// <Drehtag>/takes.csv
+/// <Drehtag>/datenblatt.pdf      (only when `pdf` is given)
 /// ```
 /// A take or splat folder name used before gets `_2`, `_3`, ... (LF-16, LF-30), so of
 /// two equal ones the later made has the number.
@@ -161,7 +162,14 @@ impl Build<'_> {
 /// `media` gives the bytes of a medium, or none when the device has not got the file (not
 /// yet fetched, lost): the export still runs, the medium is in `DayZip::missing` and has no
 /// file in the ZIP. The crate touches no file itself.
-pub fn day_zip(sheet: &Sheet, day_id: Uuid, media: MediaSource) -> Result<DayZip, VfxError> {
+///
+/// `pdf` is the finished `datenblatt.pdf` (LF-62), built by the caller, who knows the texts.
+pub fn day_zip(
+    sheet: &Sheet,
+    day_id: Uuid,
+    media: MediaSource,
+    pdf: Option<&[u8]>,
+) -> Result<DayZip, VfxError> {
     let root = day_folder(sheet.day(day_id)?);
     let mut build = Build {
         sheet,
@@ -186,6 +194,9 @@ pub fn day_zip(sheet: &Sheet, day_id: Uuid, media: MediaSource) -> Result<DayZip
         &format!("{root}/takes.csv"),
         takes_csv(sheet, day_id)?.as_bytes(),
     )?;
+    if let Some(pdf) = pdf {
+        zip.add(&format!("{root}/datenblatt.pdf"), pdf)?;
+    }
 
     Ok(DayZip {
         bytes: build.zip.finish()?,
