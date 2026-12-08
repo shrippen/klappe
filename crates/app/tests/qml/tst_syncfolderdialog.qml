@@ -126,6 +126,22 @@ TestCase {
         picker.dialog.close()
     }
 
+    function test_up_from_a_new_nested_folder_goes_to_its_parent() {
+        const picker = make()
+        fake.listing("", ["Filme"])
+        picker.openRow(0)
+        fake.listing("Filme", [])
+        findChild(picker.dialog.contentItem, "newName").text = "A/B"
+
+        picker.create()
+        fake.listing("Filme/A/B", [])
+        picker.openRow(0)
+
+        compare(picker.path, "Filme/A")
+        compare(fake.calls[fake.calls.length - 1], ["syncBrowse", "Filme/A"])
+        picker.dialog.close()
+    }
+
     function test_cancelling_links_nothing() {
         const picker = make()
         fake.listing("", ["Filme"])

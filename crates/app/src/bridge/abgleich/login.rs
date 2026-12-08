@@ -158,6 +158,10 @@ impl qobject::Controller {
         self.folders_on_thread(ctx, path, None);
     }
 
+    pub(in crate::bridge) fn sync_parent(&self, path: &QString) -> QString {
+        q(&Abgleich::parent_path(&path.to_string()))
+    }
+
     pub(in crate::bridge) fn sync_make_folder(
         mut self: Pin<&mut Self>,
         parent: &QString,

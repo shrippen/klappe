@@ -28,8 +28,6 @@ Item {
 
     /// The server folder on view, `""` for the top.
     property string path: ""
-    /// The folders passed on the way down, the one above `path` last: ".." goes back along them.
-    property var trail: []
     /// What the controller listed last: `{ path, folders: [{ name, path }], failed }`; the
     /// folder on view is loading until it is the one asked for.
     readonly property var listing: SyncData.object(controller.syncFolders)
@@ -39,7 +37,6 @@ Item {
 
     function open() {
         path = ""
-        trail = []
         naming.visible = false
         dialog.open()
         show("")
@@ -52,17 +49,9 @@ Item {
         folderList.currentIndex = 0
     }
 
-    // Looks into the folder at `target`, below the one on view.
-    function enter(target) {
-        trail = trail.concat([path])
-        show(target)
-    }
-
     // Looks into the folder above the one on view.
     function up() {
-        const above = trail[trail.length - 1]
-        trail = trail.slice(0, -1)
-        show(above)
+        show(controller.syncParent(path))
     }
 
     function create() {
@@ -71,7 +60,6 @@ Item {
             return
         }
         naming.visible = false
-        trail = trail.concat([path])
         path = controller.syncMakeFolder(path, name)
     }
 
@@ -84,7 +72,7 @@ Item {
         }
         const folder = folders[index - (above ? 1 : 0)]
         if (folder !== undefined) {
-            enter(folder.path)
+            show(folder.path)
         }
     }
 

@@ -496,6 +496,15 @@ fn folder_paths_come_from_the_listing() {
 }
 
 #[test]
+fn the_parent_folder_is_the_path_without_its_last_name() {
+    assert_eq!(Abgleich::parent_path("Filme/A/B"), "Filme/A");
+    assert_eq!(Abgleich::parent_path("Filme"), "");
+    assert_eq!(Abgleich::parent_path(""), "");
+    assert_eq!(Abgleich::parent_path("Filme/A/"), "Filme");
+    assert_eq!(Abgleich::parent_path("A/"), "");
+}
+
+#[test]
 fn the_account_is_named_by_user_and_host() {
     let url = "https://cloud.example:8443/remote.php/dav/files/anna/";
 

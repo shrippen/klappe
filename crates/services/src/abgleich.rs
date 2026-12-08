@@ -230,6 +230,14 @@ impl Abgleich {
             left_out: tree.left_out,
         })
     }
+
+    /// The path of the server folder above `path`; `""` (the top) for a folder of the top.
+    pub fn parent_path(path: &str) -> String {
+        let path = clean(path);
+
+        path.rsplit_once(PATH_SEPARATOR)
+            .map_or_else(String::new, |(above, _)| above.to_string())
+    }
 }
 
 /// `/a//b/` becomes `a/b`.
