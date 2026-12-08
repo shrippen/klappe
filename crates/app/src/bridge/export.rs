@@ -432,27 +432,17 @@ impl qobject::Controller {
         ok
     }
 
-    pub(super) fn export_script_fdx(self: Pin<&mut Self>, path: &QString) -> bool {
-        self.export_script_file(path, ScriptFormat::Fdx, "script.fdxSaved")
-    }
-
-    pub(super) fn export_script_fadein(self: Pin<&mut Self>, path: &QString) -> bool {
-        self.export_script_file(path, ScriptFormat::FadeIn, "script.fadeInSaved")
-    }
-
-    pub(super) fn export_script_osf(self: Pin<&mut Self>, path: &QString) -> bool {
-        self.export_script_file(path, ScriptFormat::Osf, "script.osfSaved")
-    }
-
-    /// Writes the screenplay to `path` (named with the extension of `format`); the status line
-    /// says it with the catalogue text `saved_key` and what the file lacks, the error is
-    /// worded from the catalogue.
-    fn export_script_file(
+    /// Writes the screenplay to `path` as the file `format` names (named with its extension);
+    /// the status line says it with the catalogue text of the format and what the file lacks,
+    /// the error is worded from the catalogue.
+    pub(super) fn export_script_file(
         mut self: Pin<&mut Self>,
+        format: &QString,
         path: &QString,
-        format: ScriptFormat,
-        saved_key: &str,
     ) -> bool {
+        let Some(format) = ScriptFormat::from_name(&format.to_string()) else {
+            return false;
+        };
         let language = self.rust().language;
         let path = fileurl::to_path(&path.to_string());
         let Some(path) = self.as_mut().named_file(path, format.extension()) else {
@@ -465,7 +455,7 @@ impl qobject::Controller {
         let result = s.write_script(format, &path);
         let ok = result.is_ok();
         let message = match result {
-            Ok(loss) => script_saved_text(language, &path, saved_key, loss.text(language)),
+            Ok(loss) => script_saved_text(language, &path, format.saved_key(), loss.text(language)),
             Err(e) => error_text(language, &e),
         };
         self.as_mut()

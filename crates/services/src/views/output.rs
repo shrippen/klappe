@@ -19,6 +19,14 @@ pub struct ExportRow {
     pub extension: Option<&'static str>,
 }
 
+/// One file format of the screenplay: `id` is `fadeIn` (the catalogue's `script.<id>`),
+/// `extension` that of the file written.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ScriptFormatRow {
+    pub id: &'static str,
+    pub extension: &'static str,
+}
+
 /// Where a camera's body stands on the plan at the playhead, in metres (LH-113).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CameraSpot {

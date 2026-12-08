@@ -22,6 +22,21 @@ impl ScriptFormat {
     /// Every format, in the order a menu offers them.
     pub const ALL: [ScriptFormat; 3] = [ScriptFormat::Fdx, ScriptFormat::FadeIn, ScriptFormat::Osf];
 
+    /// How surfaces and the catalogue (`script.<name>`, `…Pick`, `…Filter`, `…Saved`, `…Lost`)
+    /// call the format.
+    pub fn name(self) -> &'static str {
+        match self {
+            ScriptFormat::Fdx => "fdx",
+            ScriptFormat::FadeIn => "fadeIn",
+            ScriptFormat::Osf => "osf",
+        }
+    }
+
+    /// The format `name` names; `None` for any other text.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.name() == name)
+    }
+
     /// The extension of the file written.
     pub fn extension(self) -> &'static str {
         match self {
@@ -77,6 +92,15 @@ impl ScriptFormat {
 
                 read.map_err(|e| ServiceError::NotOsf(e.to_string()))
             }
+        }
+    }
+
+    /// The catalogue text that says the file was saved ("Final-Draft-Datei gespeichert: {path}").
+    pub fn saved_key(self) -> &'static str {
+        match self {
+            ScriptFormat::Fdx => "script.fdxSaved",
+            ScriptFormat::FadeIn => "script.fadeInSaved",
+            ScriptFormat::Osf => "script.osfSaved",
         }
     }
 
@@ -170,6 +194,14 @@ mod tests {
         ] {
             assert_eq!(ScriptFormat::of_path(Path::new(name)), format, "{name}");
         }
+    }
+
+    #[test]
+    fn the_name_names_the_format() {
+        for format in ScriptFormat::ALL {
+            assert_eq!(ScriptFormat::from_name(format.name()), Some(format));
+        }
+        assert_eq!(ScriptFormat::from_name("pdf"), None);
     }
 
     #[test]

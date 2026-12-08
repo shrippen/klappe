@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use klappe_services::{Language, ServiceError, Session};
+use klappe_services::{ImportReport, Language, ServiceError, Session};
 
 /// An invented screenplay in the shape Fade In writes: `document.xml` deflated in a ZIP
 /// archive (Python `zipfile`, `ZIP_DEFLATED`), beside a file the reader ignores.
@@ -60,4 +60,30 @@ fn a_file_that_is_no_archive_is_refused_and_changes_nothing() {
 
     assert!(matches!(error, ServiceError::Store(_)), "{error:?}");
     assert_eq!(s.script_text(), "INT. HOF - TAG\n");
+}
+
+/// The line on what an import could not keep is worded by the session, in the language asked for.
+#[test]
+fn the_import_report_words_what_was_lost() {
+    let report = ImportReport {
+        marks_lost: 3,
+        layout_lost: 2,
+        unknown_lost: 1,
+        title_lost: 1,
+        ..ImportReport::default()
+    };
+
+    assert_eq!(
+        report.lost_text(Language::German),
+        "Nicht übernommen: Lesezeichen 3, Formatierung 2, Absätze nur als Handlung 1, Titelzeilen ohne Feld 1"
+    );
+    assert_eq!(
+        ImportReport {
+            layout_lost: 2,
+            ..ImportReport::default()
+        }
+        .lost_text(Language::English),
+        "Not kept: formatting 2"
+    );
+    assert_eq!(ImportReport::default().lost_text(Language::German), "");
 }
