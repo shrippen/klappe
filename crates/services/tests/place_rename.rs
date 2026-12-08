@@ -23,6 +23,7 @@ fn place(id: &str, name: &str, variants: &[&str]) -> Place {
         name: name.into(),
         variants: variants.iter().map(|v| (*v).into()).collect(),
         location: None,
+        group: None,
     }
 }
 

@@ -48,7 +48,7 @@ Item {
             }
 
             // Without the tick: the list only.
-            if (!ctl.editPlace(saal.id, "FESTSAAL", "[]", "")) {
+            if (!ctl.editPlace(saal.id, "FESTSAAL", "[]", "", "")) {
                 return root.fail("list rename refused: " + ctl.status)
             }
             if (root.heads()[0].indexOf("SÄNGERSAAL") < 0) {
