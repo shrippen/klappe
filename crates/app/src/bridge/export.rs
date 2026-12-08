@@ -7,7 +7,9 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::Language;
-use klappe_services::{error_text, treatment_missing_text, ScriptFormat, ScriptFormatRow};
+use klappe_services::{
+    error_text, treatment_missing_text, ReportRow, ScriptFormat, ScriptFormatRow,
+};
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
     SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Texts, VideoOptions, VideoRange,
@@ -434,6 +436,10 @@ impl qobject::Controller {
 
     pub(super) fn script_formats(&self) -> QString {
         q(&serde_json::to_string(&ScriptFormatRow::all()).unwrap_or_default())
+    }
+
+    pub(super) fn report_list(&self) -> QString {
+        q(&serde_json::to_string(&ReportRow::all()).unwrap_or_default())
     }
 
     /// Writes the screenplay to `path` as the file `format` names (named with its extension);

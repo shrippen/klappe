@@ -283,9 +283,8 @@ pub struct Overview {
     pub formats: Vec<ExportRow>,
     /// What a video offers and starts from (LH-84).
     pub video: VideoChoices,
-    /// The reports (DB-61), in the order the menu offers them, as `szenen`; the surface names
-    /// them (`report.<name>`).
-    pub reports: Vec<&'static str>,
+    /// The reports that can be written now, as `szenen`, in the order of `ReportRow::all`.
+    pub reports_ready: Vec<&'static str>,
     /// The files a report can be written as, as `pdf`; also the extension.
     pub report_formats: Vec<&'static str>,
     /// How the project numbers its shots, as `camera` (LH-76).

@@ -60,7 +60,7 @@ TestCase {
         fake.curve = ""
         fake.plan = "plan-a"
         fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats, report_formats: fake.reportFormats,
-                                            video: fake.video })
+                                            reports_ready: fake.reportsReady, video: fake.video })
         fakeTools.tool = "select"
         fakeTools.mode = "build"
         fakeTools.enabled = true
@@ -232,12 +232,13 @@ TestCase {
         const dialog = findChild(header, "exportDialog")
         const files = findChild(dialog, "files")
 
-        verify(!entry(header, "exportMenu", "reportRevisions").enabled)
+        verify(!entry(header, "exportMenu", "reportRevisionen").enabled)
         header.children.forEach(c => { if (c.menu) { c.menu.close() } })
 
         fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats,
-                                            report_formats: fake.reportFormats, script_versions: 1, video: fake.video })
-        pick(header, "exportMenu", "reportRevisions")
+                                            report_formats: fake.reportFormats, script_versions: 1,
+                                            reports_ready: fake.reportsReadyWithVersion, video: fake.video })
+        pick(header, "exportMenu", "reportRevisionen")
         compare(dialog.report, "revisionen")
         tryCompare(files, "visible", true)
         compare(files.currentFile.toString(), "file:///work/revisionen.pdf")
@@ -247,16 +248,65 @@ TestCase {
         verify(header.commandPalette.commands.some(c => c.id === "report.revisionen"))
     }
 
+    // The reports are in the palette in one order, with and without a project; without one they are
+    // locked, and the revisions report is locked until a version is locked.
+    function test_the_report_commands_follow_the_project() {
+        const ids = ["szenen", "spielorte", "figuren", "auszug", "kontakte", "statistik", "dialog", "notizen",
+                     "revisionen", "elemente"].map(n => "report." + n)
+        const listed = header => header.commands.filter(c => c.id.startsWith("report."))
+        const enabled = header => listed(header).filter(c => c.enabled).map(c => c.id)
+        const projectJson = fake.projectJson
+        const header = make()
+
+        compare(listed(header).map(c => c.id), ids)
+        compare(listed(header).map(c => c.text), ids.map(i => de.t(i)))
+        verify(listed(header).every(c => c.group === listed(header)[0].group))
+        compare(enabled(header), ids.filter(i => i !== "report.revisionen"))
+
+        fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats,
+                                            report_formats: fake.reportFormats, script_versions: 1,
+                                            reports_ready: fake.reportsReadyWithVersion, video: fake.video })
+        compare(enabled(header), ids)
+
+        fake.loaded = false
+        fake.projectJson = ""
+        compare(listed(header).map(c => c.id), ids)
+        compare(enabled(header), [])
+
+        const fresh = make()
+        compare(listed(fresh).map(c => c.id), ids)
+        compare(enabled(fresh), [])
+        fake.projectJson = projectJson
+    }
+
+    // The export menu lists the reports in the order of the palette.
+    function test_the_export_menu_lists_the_reports_in_order() {
+        const header = make()
+        const button = findChild(header, "exportMenu")
+        const names = ["reportSzenen", "reportSpielorte", "reportFiguren", "reportAuszug", "reportKontakte",
+                       "reportStatistik", "reportDialog", "reportNotizen", "reportRevisionen", "reportElemente"]
+        button.menu.open()
+        const found = names.map(n => findChild(button.menu.contentItem, n) || findChild(button.menu, n))
+
+        verify(found.every(f => f))
+        compare(found.map(f => f.text), listedTexts(header))
+        header.children.forEach(c => { if (c.menu) { c.menu.close() } })
+    }
+
+    function listedTexts(header) {
+        return header.commands.filter(c => c.id.startsWith("report.")).map(c => c.text)
+    }
+
     // DB-61: the reports sit under the outputs and in the palette; they ask for the file
     // only, and the extension typed (else the filter's) sets the format.
     function test_the_reports_are_in_the_menu() {
         const header = make()
         const dialog = findChild(header, "exportDialog")
         const files = findChild(dialog, "files")
-        const reports = { reportScenes: "szenen", reportPlaces: "spielorte",
-                          reportCast: "figuren", reportExtract: "auszug",
-                          reportContacts: "kontakte", reportStatistics: "statistik",
-                          reportNotes: "notizen", reportElements: "elemente" }
+        const reports = { reportSzenen: "szenen", reportSpielorte: "spielorte",
+                          reportFiguren: "figuren", reportAuszug: "auszug",
+                          reportKontakte: "kontakte", reportStatistik: "statistik",
+                          reportNotizen: "notizen", reportElemente: "elemente" }
 
         for (const name in reports) {
             verify(entry(header, "exportMenu", name).enabled, name)
@@ -273,7 +323,7 @@ TestCase {
         }
 
         // The dialogue report asks for the character first (`tst_exportdialog.qml`).
-        verify(entry(header, "exportMenu", "reportDialogue").enabled)
+        verify(entry(header, "exportMenu", "reportDialog").enabled)
         verify(header.commandPalette.commands.some(c => c.id === "report.dialog"))
 
         dialog.report = "szenen"

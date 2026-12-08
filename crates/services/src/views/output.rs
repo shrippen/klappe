@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::ScriptFormat;
+use crate::{Report, ScriptFormat};
 
 /// One saved view of the View menu and the palette (LH-119).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -36,6 +36,25 @@ impl ScriptFormatRow {
             .map(|f| ScriptFormatRow {
                 id: f.name(),
                 extension: f.extension(),
+            })
+            .into()
+    }
+}
+
+/// One report of the menu: `id` is `szenen`, `key` the catalogue key of its name.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ReportRow {
+    pub id: &'static str,
+    pub key: String,
+}
+
+impl ReportRow {
+    /// Every report, in the order the menu offers them. It does not depend on a project.
+    pub fn all() -> Vec<ReportRow> {
+        Report::ALL
+            .map(|r| ReportRow {
+                id: r.name(),
+                key: format!("report.{}", r.name()),
             })
             .into()
     }
