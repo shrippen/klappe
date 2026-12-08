@@ -68,7 +68,7 @@ pub use outline::{
 pub use pages::{
     carry, compare_labels, length_text, lines_text, page_label_after, page_starts, paginate,
     paginate_locked, Align, ContdAfterAction, Line, Margin, Page, PageKind, PageOptions, PageSize,
-    Pagination, SceneLength, Words, TEXT_COLUMNS,
+    Pagination, SceneLength, Words, LINE_SLACK, TEXT_COLUMNS,
 };
 pub use parse::{
     boneyard_count, boneyard_lines, number_token, numbered_head, parse, parse_located,

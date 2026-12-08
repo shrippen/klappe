@@ -52,6 +52,7 @@ pub(crate) fn treatment_pdf(treatment: &Treatment, paper: Paper) -> Result<Vec<u
     let sheet = ScriptSheet {
         paper,
         columns: COLUMNS,
+        slack_columns: 0,
         title_page: TitlePage::default(),
         pages: pages_of(rows, rows_per_page(paper)),
         scene_numbers: SceneNumbers::Hidden,

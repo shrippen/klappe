@@ -27,6 +27,7 @@ fn sheet() -> ScriptSheet {
     ScriptSheet {
         paper: Paper::A4,
         columns: 60,
+        slack_columns: 0,
         title_page: TitlePage::default(),
         pages: vec![
             ScriptPage {
@@ -626,4 +627,83 @@ fn a_wide_mark_without_a_number_stays_on_the_paper() {
     let ends = mark.x_pt + 3.0 * 7.2;
     assert!(ends <= page.width_pt - 10.0 * MM_PT, "ends at {ends}");
     assert!(ends <= 108.0 || mark.x_pt >= 108.0 + 60.0 * 7.2);
+}
+
+const SLACK: usize = 2;
+const COLUMN_PT: f64 = 7.2;
+const MARK_EDGE_PT: f64 = 10.0 * 72.0 / 25.4;
+
+/// A sheet with one line of `len` characters, over the 60 columns by the slack.
+fn slack_sheet(paper: Paper, len: usize, mark: Revised, number: Option<&str>) -> ScriptSheet {
+    let mut over = line(0, 0, &"a".repeat(len));
+    over.scene_number = number.map(Into::into);
+    over.revised = mark;
+    let mut s = sheet();
+    s.paper = paper;
+    s.slack_columns = SLACK;
+    s.scene_numbers = SceneNumbers::Shown;
+    s.pages = vec![ScriptPage {
+        label: None,
+        lines: vec![over],
+    }];
+
+    s
+}
+
+/// The right edge of the line, and the other texts of page 1 with their x and the paper width.
+fn right_of_line(s: &ScriptSheet) -> (f64, Vec<(String, f64, f64)>) {
+    let page = &script_sheet_pages(s)[0];
+    let body = page.texts.iter().find(|t| t.text.starts_with('a')).unwrap();
+    let end = body.x_pt + body.text.chars().count() as f64 * COLUMN_PT;
+    let right = page
+        .texts
+        .iter()
+        .filter(|t| !t.text.starts_with('a'))
+        .map(|t| (t.text.clone(), t.x_pt, page.width_pt))
+        .collect();
+
+    (end, right)
+}
+
+/// K-41: with the slack a line of 62 columns ends left of the right scene number.
+#[test]
+fn the_right_scene_number_clears_a_line_with_slack() {
+    for paper in [Paper::A4, Paper::Letter] {
+        let s = slack_sheet(paper, 62, Revised::No, Some("12"));
+        let (end, right) = right_of_line(&s);
+
+        let x_pt = right
+            .iter()
+            .filter(|(t, _, _)| t == "12")
+            .map(|(_, x, _)| *x)
+            .fold(f64::MIN, f64::max);
+        assert!(
+            end < x_pt,
+            "{paper:?}: line ends at {end}, number at {x_pt}"
+        );
+    }
+}
+
+/// K-41: the revision mark of an overflowing action clears it and keeps 10 mm to the edge.
+#[test]
+fn the_revision_mark_clears_a_line_with_slack() {
+    for paper in [Paper::A4, Paper::Letter] {
+        for mark in ["*", "**", "***"] {
+            for number in [None, Some("12")] {
+                let s = slack_sheet(paper, 62, Revised::Marked(mark), number);
+                let (end, right) = right_of_line(&s);
+
+                let found = right.iter().find(|(t, _, _)| t == mark).unwrap();
+                let (x_pt, width_pt) = (found.1, found.2);
+                let ends = x_pt + mark.len() as f64 * COLUMN_PT;
+                let label = format!("{paper:?} {mark} {number:?}");
+                // On the right of the line, or on the left of the left number.
+                assert!(x_pt > end || x_pt + 1.0 < 108.0, "{label}: {end} vs {x_pt}");
+                assert!(
+                    ends <= width_pt - MARK_EDGE_PT || x_pt < 108.0,
+                    "{label}: ends at {ends}"
+                );
+            }
+        }
+    }
 }

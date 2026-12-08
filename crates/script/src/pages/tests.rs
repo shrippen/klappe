@@ -669,3 +669,37 @@ fn a_forced_break_keeps_its_words() {
         [head.clone(), "bb".into(), format!("{head} cc")]
     );
 }
+
+#[test]
+fn a_transition_gets_no_slack() {
+    let head = "A".repeat(58);
+    let text = format!("Text.\n\n> {head} BB\n");
+
+    assert_eq!(
+        rows_with(&text, LineSlack::On),
+        rows_with(&text, LineSlack::Off)
+    );
+    assert_eq!(rows_with(&text, LineSlack::On).len(), 3);
+}
+
+#[test]
+fn centred_text_gets_no_slack() {
+    let head = "a".repeat(58);
+    let text = format!("Text.\n\n> {head} bb <\n");
+
+    assert_eq!(
+        rows_with(&text, LineSlack::On),
+        rows_with(&text, LineSlack::Off)
+    );
+    assert_eq!(rows_with(&text, LineSlack::On).len(), 3);
+}
+
+#[test]
+fn a_dual_dialogue_gets_no_slack() {
+    let head = "a".repeat(27);
+    let text = format!("ANNA\n{head} bb\n\nBOB ^\n{head} bb\n");
+    let on = rows_with(&text, LineSlack::On);
+
+    assert_eq!(on, rows_with(&text, LineSlack::Off));
+    assert!(on.contains(&"bb".to_string()), "{on:?}");
+}
