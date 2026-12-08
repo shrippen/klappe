@@ -31,6 +31,42 @@ const PLACE_INDENT: &str = "  ";
 /// Between a character's name and its look in the extract.
 const LOOK_SEPARATOR: &str = " – ";
 
+/// The pages of the extract as sections of a view, a table per scene: its facts, then each
+/// box as its title and its lines (`head` names the two columns).
+///
+/// ```text
+/// 12  INT. SALON
+///             | Spieltag: Tag 3
+///             | Vorstopp: 1:35
+/// Requisite   | Brief (offen)
+///             | Öllampe (offen)
+/// ```
+fn extract_tables(pages: &[ExtractPage], head: [String; 2]) -> Vec<ReportTable> {
+    pages
+        .iter()
+        .map(|page| {
+            let facts = page.facts.iter().map(|f| vec![String::new(), f.clone()]);
+            let boxes = page.boxes.iter().flat_map(|b| {
+                b.lines.iter().enumerate().map(|(i, line)| {
+                    let title = if i == 0 {
+                        b.title.clone()
+                    } else {
+                        String::new()
+                    };
+
+                    vec![title, line.clone()]
+                })
+            });
+
+            ReportTable {
+                title: page.title.clone(),
+                head: head.to_vec(),
+                rows: facts.chain(boxes).collect(),
+            }
+        })
+        .collect()
+}
+
 impl Session {
     /// Writes `report` to `path` as `format`; the words are `language`'s. The scenes' lengths
     /// are those of the screenplay's layout, made first if there is none for this text. The
@@ -86,7 +122,17 @@ impl Session {
         language: Language,
     ) -> Result<Vec<ReportTableView>, ServiceError> {
         self.prepare_report(report, language)?;
-        let tables = self.tables_of(report, figure, language)?;
+        // The extract shows as its PDF does, a section per scene; its other files are one table.
+        let tables = match report {
+            Report::Extract => extract_tables(
+                &self.extract_pages(language),
+                [
+                    language.text("report.category"),
+                    language.text("report.element"),
+                ],
+            ),
+            _ => self.tables_of(report, figure, language)?,
+        };
 
         Ok(tables.into_iter().map(ReportTableView::from).collect())
     }
@@ -491,5 +537,36 @@ impl Session {
                 }
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_scene_is_a_table_of_facts_and_boxes() {
+        let page = ExtractPage {
+            title: "12  INT. SALON".into(),
+            facts: vec!["Spieltag: Tag 3".into()],
+            boxes: vec![ExtractBox {
+                title: "Requisite".into(),
+                lines: vec!["Brief (offen)".into(), "Lampe (offen)".into()],
+            }],
+        };
+
+        let tables = extract_tables(&[page], ["Kategorie".into(), "Element".into()]);
+
+        assert_eq!(tables.len(), 1);
+        assert_eq!(tables[0].title, "12  INT. SALON");
+        assert_eq!(tables[0].head, ["Kategorie", "Element"]);
+        assert_eq!(
+            tables[0].rows,
+            [
+                ["", "Spieltag: Tag 3"],
+                ["Requisite", "Brief (offen)"],
+                ["", "Lampe (offen)"],
+            ]
+        );
     }
 }
