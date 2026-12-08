@@ -441,18 +441,19 @@ fn right_pt(columns: usize) -> f64 {
 
 /// Where a revision mark stands: right of the text, and of the scene number if the line has
 /// one. Where that would end within 10 mm of the paper's edge, it stands left of the number
-/// on the left instead, so it is printed and covers nothing.
+/// (or of the text without one) on the left instead, so it is printed and covers nothing.
 fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, mark: &str) -> f64 {
     let gap_pt = NUMBER_GAP_COLUMNS as f64 * COLUMN_PT;
     let beside_pt = right_pt(sheet.columns) + gap_pt + number.map_or(0.0, |n| width_pt(n) + gap_pt);
     let limit_pt = size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT;
 
-    match number {
-        Some(n) if beside_pt + width_pt(mark) > limit_pt => {
-            LEFT_PT - gap_pt - width_pt(n) - gap_pt - width_pt(mark)
-        }
-        _ => beside_pt,
+    if beside_pt + width_pt(mark) <= limit_pt {
+        return beside_pt;
     }
+
+    let number_pt = number.map_or(0.0, |n| width_pt(n) + gap_pt);
+
+    LEFT_PT - gap_pt - number_pt - width_pt(mark)
 }
 
 fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
