@@ -12,7 +12,7 @@ AppFileDialog {
 
     required property var texts
     required property var controller
-    /// A row of the project view's `script_formats`: `{ id, extension }`. The catalogue keys
+    /// A row of the controller's `scriptFormats`: `{ id, extension }`. The catalogue keys
     /// of the dialog are `script.<id>Pick` and `script.<id>Filter`.
     required property var format
 

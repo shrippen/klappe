@@ -4,8 +4,8 @@ use klappe_model::{FormatChecks, LibraryItem, ObjectShape, SunTime, Template, Ve
 use serde::Serialize;
 
 use super::{
-    CastingRow, ElementRow, ExportRow, LookRow, PaperRow, PersonRow, ScriptFormatRow, ScriptRow,
-    SheetView, VideoChoices, ViewRow,
+    CastingRow, ElementRow, ExportRow, LookRow, PaperRow, PersonRow, ScriptRow, SheetView,
+    VideoChoices, ViewRow,
 };
 
 /// A scene a character plays in (D-08): how often it speaks there and in how many plans it
@@ -321,6 +321,4 @@ pub struct Overview {
     pub script_papers: Vec<&'static str>,
     /// How many versions of the screenplay are locked (DB-40).
     pub script_versions: usize,
-    /// The files the screenplay can be written as, in the order the menu offers them.
-    pub script_formats: Vec<ScriptFormatRow>,
 }

@@ -1518,7 +1518,13 @@ pub mod qobject {
         #[cxx_name = "scriptFile"]
         fn script_file(self: Pin<&mut Self>, extension: &QString) -> QString;
 
-        /// Writes the screenplay as a file of `format` (a `script_formats` id of the project view:
+        /// The files the screenplay can be written as, as JSON (`[{ id, extension }]`) in the
+        /// order the menu offers them; the same without a project.
+        #[qinvokable]
+        #[cxx_name = "scriptFormats"]
+        fn script_formats(self: &Self) -> QString;
+
+        /// Writes the screenplay as a file of `format` (an id of `scriptFormats`:
         /// `fdx`, `fadeIn`, `osf`; DB-72, K-07, K-09) to `path`; the status says where it went and
         /// what the format has no place for (notes, sections, …). A name typed without the
         /// extension of the format gets it and never replaces a file. False if refused.

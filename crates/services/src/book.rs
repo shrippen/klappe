@@ -57,23 +57,20 @@ impl ImportReport {
     /// What the import could not keep as one line ("Nicht übernommen: Lesezeichen 3,
     /// Formatierung 2"), only the kinds that were lost; empty when nothing was.
     pub fn lost_text(&self, language: Language) -> String {
-        let parts: Vec<String> = [
-            ("script.lostMarks", self.marks_lost),
-            ("script.lostLayout", self.layout_lost),
-            ("script.lostUnknown", self.unknown_lost),
-            ("script.lostTitle", self.title_lost),
-        ]
-        .into_iter()
-        .filter(|(_, count)| *count > 0)
-        .map(|(key, count)| language.text(key).replace("{count}", &count.to_string()))
-        .collect();
-        if parts.is_empty() {
+        let list = counted_list(
+            &[
+                ("script.lostMarks", self.marks_lost),
+                ("script.lostLayout", self.layout_lost),
+                ("script.lostUnknown", self.unknown_lost),
+                ("script.lostTitle", self.title_lost),
+            ],
+            language,
+        );
+        if list.is_empty() {
             return String::new();
         }
 
-        language
-            .text("script.reportLost")
-            .replace("{list}", &parts.join(", "))
+        language.text("script.reportLost").replace("{list}", &list)
     }
 }
 
@@ -103,6 +100,7 @@ use klappe_script::{
 
 use crate::catalog::Language;
 use crate::project_edit::free_scene_id;
+use crate::script_format::counted_list;
 
 mod lock;
 

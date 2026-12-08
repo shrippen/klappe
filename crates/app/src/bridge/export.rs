@@ -1,13 +1,13 @@
 //! Exports of the plan: PDF, PNG, SVG, the shot list (CSV, ODS, XLSX) and the frames; the
 //! reports of DB-61.
 
-use super::qobject;
+use super::{q, qobject};
 use crate::fileurl;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::Language;
-use klappe_services::{error_text, treatment_missing_text, ScriptFormat};
+use klappe_services::{error_text, treatment_missing_text, ScriptFormat, ScriptFormatRow};
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
     SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Texts, VideoOptions, VideoRange,
@@ -430,6 +430,10 @@ impl qobject::Controller {
             .say_saved(message, ok.then_some(path.as_path()));
 
         ok
+    }
+
+    pub(super) fn script_formats(&self) -> QString {
+        q(&serde_json::to_string(&ScriptFormatRow::all()).unwrap_or_default())
     }
 
     /// Writes the screenplay to `path` as the file `format` names (named with its extension);

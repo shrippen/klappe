@@ -19,9 +19,9 @@ use crate::scene_location;
 use crate::script_pages::layout_language;
 use crate::views::{
     AxisChoice, CameraSpot, CharacterRow, ExportRow, Hint, LocationPlace, LocationRow, Overview,
-    PaperRow, PlanRow, SceneRow, ScriptFormatRow, ScriptRow, SunTexts, ViewRow,
+    PaperRow, PlanRow, SceneRow, ScriptRow, SunTexts, ViewRow,
 };
-use crate::{ExportFormat, Language, Report, ReportFormat, ScriptFormat};
+use crate::{ExportFormat, Language, Report, ReportFormat};
 
 /// Tenths of a degree: the angle of view in a tooltip is shown to one decimal.
 const FOV_STEPS_PER_DEG: f64 = 10.0;
@@ -234,12 +234,6 @@ impl Session {
             format_checks: project.format_checks,
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
             script_versions: self.versions().len(),
-            script_formats: ScriptFormat::ALL
-                .map(|f| ScriptFormatRow {
-                    id: f.name(),
-                    extension: f.extension(),
-                })
-                .into(),
         }
     }
 

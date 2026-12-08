@@ -1,7 +1,7 @@
 import QtQuick
 
 // DB-72, K-07, K-09: the screenplay as a file of another program, one command and one file
-// dialog for each format of the project view's `script_formats`. The command is
+// dialog for each format of the controller's `scriptFormats`, with or without a project. The command is
 // `export.script<extension>` (palette), its text the catalogue's `script.<id>`; the menu and
 // the palette read `actions`.
 Item {
@@ -9,7 +9,8 @@ Item {
 
     required property var texts
     required property var controller
-    /// `Overview.script_formats`: `{ id, extension }` in the order the menu offers them.
+    /// `controller.scriptFormats()` parsed: `{ id, extension }` in the order the menu offers them. Set
+    /// once; the list does not depend on the project.
     property var formats: []
     property var parentWindow: null
 
@@ -42,13 +43,12 @@ Item {
             }
         }
         onObjectAdded: files.actions = collect()
-        onObjectRemoved: files.actions = collect()
     }
 
     function collect() {
         const found = []
         for (let i = 0; i < made.count; i++) {
-            // The instantiator counts an object before it hands it out, and after it let it go.
+            // The instantiator counts an object before it hands it out.
             const object = made.objectAt(i)
             if (object) {
                 found.push(object.action)

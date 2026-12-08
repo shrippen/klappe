@@ -24,7 +24,7 @@ impl ScriptFormat {
 
     /// How surfaces and the catalogue (`script.<name>`, `…Pick`, `…Filter`, `…Saved`, `…Lost`)
     /// call the format.
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             ScriptFormat::Fdx => "fdx",
             ScriptFormat::FadeIn => "fadeIn",
@@ -118,6 +118,17 @@ impl ScriptFormat {
 /// The extension of an unpacked Open Screenplay XML that is not named `.osf`.
 pub(crate) const OSF_XML_EXTENSION: &str = "xml";
 
+/// The counts above 0 worded by their catalogue key ("Notizen 2, Hervorhebungen 1") and joined;
+/// empty when all are 0.
+pub(crate) fn counted_list(counted: &[(&str, usize)], language: Language) -> String {
+    counted
+        .iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(key, count)| language.text(key).replace("{count}", &count.to_string()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// What a screenplay file written by `Session::write_script` has no place for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptLoss {
@@ -162,19 +173,14 @@ impl ScriptLoss {
     /// The counts above 0 as one line ("Nicht in der FDX-Datei: Notizen 2"); empty when nothing
     /// was left out.
     pub fn text(&self, language: Language) -> String {
-        let parts: Vec<String> = self
-            .counted
-            .iter()
-            .filter(|(_, count)| *count > 0)
-            .map(|(key, count)| language.text(key).replace("{count}", &count.to_string()))
-            .collect();
-        if parts.is_empty() {
+        let list = counted_list(&self.counted, language);
+        if list.is_empty() {
             return String::new();
         }
 
         language
             .text(self.format.lost_key())
-            .replace("{list}", &parts.join(", "))
+            .replace("{list}", &list)
     }
 }
 

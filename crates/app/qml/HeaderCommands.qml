@@ -235,7 +235,7 @@ Item {
         id: scriptFiles
         texts: root.texts
         controller: root.controller
-        formats: root.project.script_formats || []
+        formats: JSON.parse(root.controller.scriptFormats())
         parentWindow: root.Window.window
     }
 
