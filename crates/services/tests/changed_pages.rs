@@ -81,7 +81,7 @@ fn only_pages_with_a_mark_are_printed_under_their_numbers() {
         .print_pages(&PRINT)
         .iter()
         .zip(&all)
-        .filter(|(page, _)| page.texts.iter().any(|t| t.text == "*"))
+        .filter(|(page, _)| page.texts.iter().any(|t| t.text == "**"))
         .map(|(_, label)| label.clone())
         .collect();
     let changed = labels(&mut s, &CHANGED);

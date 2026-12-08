@@ -15,6 +15,8 @@ Item {
     /// The marked lines as text positions, `{ from, to }` (`ScreenplayView.lineRanges`).
     property var ranges: []
     property color ink: KanteStyle.textColor
+    /// The revision's mark in the margin, e.g. `**`.
+    property string mark: "*"
     /// Of an older text than the one typed: pale like the page breaks.
     property bool stale: false
 
@@ -48,7 +50,7 @@ Item {
             }
             QQC2.Label {
                 x: KanteStyle.borderWidth * 3
-                text: "*"
+                text: marks.mark
                 color: marks.ink
                 font: KanteStyle.smallFont
             }

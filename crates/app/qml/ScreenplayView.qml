@@ -726,6 +726,7 @@ RowLayout {
                         texts: view.texts
                         stale: view.stale
                         ranges: view.revisionRanges
+                        mark: view.nextRevision ? view.nextRevision.mark : "*"
                         ink: view.nextRevision ? revisionInk.color(view.nextRevision.color) : KanteStyle.textColor
                         RevisionInk { id: revisionInk }
                     }

@@ -271,7 +271,7 @@ fn the_pdf_marks_changed_lines_only_with_a_locked_version() {
     // No version yet: no marks, no header.
     let pdf = pdf_of(&mut s, "versions-pdf-none.pdf", &PRINT);
     assert!(
-        !pdf.contains("(*) Tj") && !pdf.contains("Revision"),
+        !pdf.contains("(*) Tj") && !pdf.contains("(**) Tj") && !pdf.contains("Revision"),
         "{pdf}"
     );
 
@@ -281,9 +281,10 @@ fn the_pdf_marks_changed_lines_only_with_a_locked_version() {
         .replace("Beta geht durch den Raum und tut Ding 2.", "Beta schläft.");
     s.set_script_text(&text);
 
-    // The second version would be blue.
+    // The second version would be blue: its mark is `**`.
     let pdf = pdf_of(&mut s, "versions-pdf-on.pdf", &PRINT);
-    assert_eq!(pdf.matches("(*) Tj").count(), 1, "{pdf}");
+    assert_eq!(pdf.matches("(**) Tj").count(), 1, "{pdf}");
+    assert_eq!(pdf.matches("(*) Tj").count(), 0, "{pdf}");
     assert!(pdf.contains("(Blue Revision"), "{pdf}");
 
     let off = ScriptPrint {
@@ -292,7 +293,7 @@ fn the_pdf_marks_changed_lines_only_with_a_locked_version() {
     };
     let pdf = pdf_of(&mut s, "versions-pdf-off.pdf", &off);
     assert!(
-        !pdf.contains("(*) Tj") && !pdf.contains("Revision"),
+        !pdf.contains("(*) Tj") && !pdf.contains("(**) Tj") && !pdf.contains("Revision"),
         "{pdf}"
     );
 }

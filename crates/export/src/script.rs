@@ -49,15 +49,14 @@ const REVISION_MARK_EDGE_PT: f64 = 10.0 * PT_PER_MM;
 /// An underline is this thick and this far below the baseline, in points.
 const UNDERLINE_PT: f64 = 0.6;
 const UNDERLINE_DROP_PT: f64 = 1.5;
-/// What marks a line of a revision in the margin.
-const REVISION_MARK: &str = "*";
 
-/// Whether a line is new or changed in the revision (DB-41): it gets a mark in the right margin.
+/// Whether a line is new or changed in the revision (DB-41): it gets the revision's mark in the
+/// right margin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Revised {
     #[default]
     No,
-    Yes,
+    Marked(&'static str),
 }
 
 /// The Courier of a text: the four standard faces.
@@ -443,14 +442,14 @@ fn right_pt(columns: usize) -> f64 {
 /// Where a revision mark stands: right of the text, and of the scene number if the line has
 /// one. Where that would end within 10 mm of the paper's edge, it stands left of the number
 /// on the left instead, so it is printed and covers nothing.
-fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>) -> f64 {
+fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, mark: &str) -> f64 {
     let gap_pt = NUMBER_GAP_COLUMNS as f64 * COLUMN_PT;
     let beside_pt = right_pt(sheet.columns) + gap_pt + number.map_or(0.0, |n| width_pt(n) + gap_pt);
     let limit_pt = size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT;
 
     match number {
-        Some(n) if beside_pt + COLUMN_PT > limit_pt => {
-            LEFT_PT - gap_pt - width_pt(n) - gap_pt - COLUMN_PT
+        Some(n) if beside_pt + width_pt(mark) > limit_pt => {
+            LEFT_PT - gap_pt - width_pt(n) - gap_pt - width_pt(mark)
         }
         _ => beside_pt,
     }
@@ -481,9 +480,9 @@ fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
             .scene_number
             .as_ref()
             .filter(|_| sheet.scene_numbers == SceneNumbers::Shown);
-        if line.revised == Revised::Yes {
-            let mark_pt = mark_x_pt(sheet, number);
-            place(&mut out, Face::Regular, mark_pt, at_pt, REVISION_MARK);
+        if let Revised::Marked(mark) = line.revised {
+            let mark_pt = mark_x_pt(sheet, number, mark);
+            place(&mut out, Face::Regular, mark_pt, at_pt, mark);
         }
 
         let Some(number) = number else {

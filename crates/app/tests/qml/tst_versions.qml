@@ -223,6 +223,9 @@ VersionsBase {
         verify(placed[0].visible)
         compare(placed[0].Accessible.name, "Seit der letzten Fassung geändert")
         compare(marks.ranges[1].from, view.doc.lineStart(6))
+        // K-58: the mark is the one of the colour: pink is the third, `+`.
+        compare(marks.mark, "+")
+        compare(placed[0].children[1].text, "+")
     }
 
     // The swatch and the marks take Kante's revision colours by the file's names.

@@ -44,7 +44,8 @@ Item {
             }
             const first = list()
             if (first.versions.length !== 1 || first.versions[0].name !== "Drehfassung"
-                    || first.versions[0].color !== "white" || first.next.color !== "blue") {
+                    || first.versions[0].color !== "white" || first.next.color !== "blue"
+                    || first.next.mark !== "**") {
                 return root.fail("the list must show the first version and the next colour: " + ctl.versionsJson())
             }
             if (ctl.lockVersion("DREHFASSUNG") === "") {

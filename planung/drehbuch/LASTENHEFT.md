@@ -115,7 +115,7 @@ Priorität: **M** muss (erste Version), **S** soll (vor 1.0), **K** kann (späte
 | Nr | Anforderung | Prio |
 |---|---|---|
 | DB-40 | Fassungen benennen und sperren (z. B. „Drehfassung“); eine gesperrte Fassung ist die Basis für Revisionen. Das Sperren einer Fassung sperrt Szenennummern (DB-33) und Seiten (DB-34) gemeinsam; eine Sperre einzelner Szenen gibt es nicht. | M |
-| DB-41 | Revisionen: Änderungen seit der gesperrten Fassung werden markiert (Vergleich mit der beim Sperren gespeicherten Fassung, F-03). Revisionsfarben in der üblichen Reihenfolge (Blau, Rosa, Gelb, Grün, Goldgelb, …), Randmarke `*` im PDF, Fassungsname und Datum in der Kopfzeile. | S |
+| DB-41 | Revisionen: Änderungen seit der gesperrten Fassung werden markiert (Vergleich mit der beim Sperren gespeicherten Fassung, F-03). Revisionsfarben in der üblichen Reihenfolge (Blau, Rosa, Gelb, Grün, Goldgelb, …), je Revisionsfarbe eine feste Randmarke im PDF (`*`, `**`, `+`, `++`, …; K-58), Fassungsname und Datum in der Kopfzeile. | S |
 | DB-42 | Vergleich zweier Fassungen als Liste und im Text (hinzugefügt, gestrichen, geändert); über Git oder ohne. | S |
 | DB-43 | Nur geänderte Seiten drucken (Revisionsseiten). | K |
 | DB-44 | Verschobene Szenen erkennen: eine Szene, die nur ihren Platz gewechselt hat, gilt als verschoben, nicht als gestrichen und neu eingefügt; ihr Text bleibt unmarkiert. | S |

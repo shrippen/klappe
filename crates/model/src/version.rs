@@ -21,6 +21,10 @@ pub enum RevisionColor {
     Cherry,
 }
 
+/// The margin marks of the colours, one each, in the order of `RevisionColor::ALL`: a copy in
+/// black and white still tells two rounds apart.
+const MARKS: [&str; 9] = ["*", "**", "+", "++", "#", "##", "@", "@@", "***"];
+
 impl RevisionColor {
     pub const ALL: [RevisionColor; 9] = [
         RevisionColor::White,
@@ -42,6 +46,16 @@ impl RevisionColor {
             .unwrap_or_default();
 
         Self::ALL[(at + 1) % Self::ALL.len()]
+    }
+
+    /// The mark of the colour in the margin of a page, e.g. `**` for blue.
+    pub fn mark(self) -> &'static str {
+        let at = Self::ALL
+            .iter()
+            .position(|c| *c == self)
+            .unwrap_or_default();
+
+        MARKS[at]
     }
 
     /// The name the file format uses; also the end of the text key `revision_color.<name>`.
@@ -122,6 +136,14 @@ mod tests {
         assert_eq!(RevisionColor::White.next(), RevisionColor::Blue);
         assert_eq!(RevisionColor::Salmon.next(), RevisionColor::Cherry);
         assert_eq!(RevisionColor::Cherry.next(), RevisionColor::White);
+    }
+
+    #[test]
+    fn each_colour_has_its_mark() {
+        let marks: Vec<_> = RevisionColor::ALL.iter().map(|c| c.mark()).collect();
+
+        assert_eq!(&marks[..5], ["*", "**", "+", "++", "#"]);
+        assert_eq!(&marks[5..], ["##", "@", "@@", "***"]);
     }
 
     #[test]
