@@ -650,6 +650,8 @@
  "goto.page": "Page {page}",
  "goto.pageScene": "Page {page} · Scene {scene}",
  "goto.minute": "Minute {minute} · Scene {scene}",
+ "goto.minuteHead": "Minute {minute} · {scene}",
+ "goto.pageSceneHead": "Page {page} · {scene}",
  "project.formatChecks": "Format check",
  "project.formatChecksHint": "Which format problems Klappe looks for, in the window and with klappe-cli script-check.",
  "project.check.lowercase_character": "Character in lower case",

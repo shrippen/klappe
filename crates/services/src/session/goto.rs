@@ -8,11 +8,11 @@
 //! "42 min"  ─►  Minute 42 · Scene 38              scene whose running sum reaches 42:00
 //! ```
 
-use klappe_script::{outline, read_wish, same_number, EntryKind, Wish};
+use klappe_script::{outline, read_wish, same_number, title_page_lines, EntryKind, Wish};
 
 use super::Session;
 use crate::catalog::Language;
-use crate::script_pages::ScriptPages;
+use crate::sheet_time::show_prestop;
 
 /// Seconds of one eighth of a page: a page is a minute.
 const EIGHTH_SECONDS: f64 = 7.5;
@@ -57,13 +57,16 @@ fn clock(seconds: u32) -> String {
     }
 }
 
-/// The line the pages' `page` starts at, `None` for a page the layout does not have.
-fn page_line(pages: &ScriptPages, page: usize) -> Option<usize> {
-    if page == 1 {
-        return Some(0);
+/// The text of `key` with the scene filled in: its number, or its heading with the text of
+/// `<key>Head` when the book gave it no number.
+fn with_scene(language: Language, key: &str, stop: &Stop) -> String {
+    if stop.number.is_empty() {
+        return language
+            .text(&format!("{key}Head"))
+            .replace("{scene}", &stop.heading);
     }
 
-    pages.breaks.iter().find(|b| b.page == page).map(|b| b.line)
+    language.text(key).replace("{scene}", &stop.number)
 }
 
 impl Session {
@@ -126,33 +129,64 @@ impl Session {
 
         match wish {
             Wish::Scene(number) => scene_aim(&stops, &number, language),
-            Wish::Page(page) => self.page_aim(&stops, page, language),
+            Wish::Page(page) => self.page_aim(&stops, &page, language),
             Wish::Minute(seconds) => minute_aim(&stops, seconds, language),
         }
     }
 
-    fn page_aim(&self, stops: &[Stop], page: usize, language: Language) -> Goto {
+    /// The first line of page 1: below the title page, at its first text.
+    fn first_line(&self) -> usize {
+        let text = self.script_text();
+        let from = title_page_lines(text);
+
+        text.lines()
+            .enumerate()
+            .skip(from)
+            .find(|(_, line)| !line.trim().is_empty())
+            .map_or(from, |(at, _)| at)
+    }
+
+    /// The pages as printed: `(place in the row, label, first line)`.
+    fn printed_pages(&self) -> Vec<(usize, String, usize)> {
+        let Some(pages) = self.script_pages() else {
+            return Vec::new();
+        };
+        let first = (1, "1".to_owned(), self.first_line());
+
+        std::iter::once(first)
+            .chain(
+                pages
+                    .breaks
+                    .iter()
+                    .map(|b| (b.page, b.label.clone(), b.line)),
+            )
+            .collect()
+    }
+
+    /// `page` is the number as printed: `3`, `2A`. The spot's page is its place in the row,
+    /// which the print view counts by.
+    fn page_aim(&self, stops: &[Stop], page: &str, language: Language) -> Goto {
         let t = |key: &str| language.text(key);
-        let pages = self.script_pages();
-        let Some(line) = pages.and_then(|p| page_line(p, page)) else {
-            let count = pages.map_or(0, |p| p.pages);
+        let printed = self.printed_pages();
+        let Some((place, label, line)) = printed.iter().find(|(_, l, _)| same_number(l, page))
+        else {
+            let count = self.script_pages().map_or(0, |p| p.pages);
 
             return Goto::Refused(
                 t("goto.noPage")
-                    .replace("{page}", &page.to_string())
+                    .replace("{page}", page)
                     .replace("{pages}", &count.to_string()),
             );
         };
-        let scene = stops.iter().rev().find(|s| s.line <= line);
-        let text = match scene {
-            Some(s) => t("goto.pageScene").replace("{scene}", &s.number),
+        let text = match stops.iter().rev().find(|s| s.line <= *line) {
+            Some(stop) => with_scene(language, "goto.pageScene", stop),
             None => t("goto.page"),
         };
 
         Goto::Found(Spot {
-            line,
-            page,
-            text: text.replace("{page}", &page.to_string()),
+            line: *line,
+            page: *place,
+            text: text.replace("{page}", label),
         })
     }
 }
@@ -188,24 +222,13 @@ fn minute_aim(stops: &[Stop], seconds: u32, language: Language) -> Goto {
         return Goto::Refused(
             t("goto.pastEnd")
                 .replace("{minute}", &clock(seconds))
-                .replace("{end}", &clock_exact(end)),
+                .replace("{end}", &show_prestop(Some(end))),
         );
     };
 
     Goto::Found(Spot {
         line: stop.line,
         page: stop.page,
-        text: t("goto.minute")
-            .replace("{minute}", &clock(seconds))
-            .replace("{scene}", &stop.number),
+        text: with_scene(language, "goto.minute", stop).replace("{minute}", &clock(seconds)),
     })
-}
-
-/// `seconds` as `m:ss`.
-fn clock_exact(seconds: u32) -> String {
-    format!(
-        "{}:{:02}",
-        seconds / SECONDS_PER_MINUTE,
-        seconds % SECONDS_PER_MINUTE
-    )
 }

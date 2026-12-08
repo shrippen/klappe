@@ -650,6 +650,8 @@
  "goto.page": "Seite {page}",
  "goto.pageScene": "Seite {page} · Szene {scene}",
  "goto.minute": "Minute {minute} · Szene {scene}",
+ "goto.minuteHead": "Minute {minute} · {scene}",
+ "goto.pageSceneHead": "Seite {page} · {scene}",
  "project.formatChecks": "Formatprüfung",
  "project.formatChecksHint": "Welche Formfehler Klappe sucht, im Fenster und mit klappe-cli script-check.",
  "project.check.lowercase_character": "Figur in Kleinschrift",

@@ -239,3 +239,87 @@ fn a_book_that_was_never_numbered_counts_its_scenes() {
 
     assert_eq!(found(s.goto("2", LANGUAGE)).line, 4);
 }
+
+/// A locked book (DB-34) that grew: the pages are 1, 2, 2A, 2B, 3, 4.
+fn locked_book(name: &str) -> Session {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut s = Session::create(&dir, "Nachtwache", LANGUAGE).unwrap();
+    let rows = |n: usize, rows: usize| {
+        let lines: Vec<String> = (0..rows).map(|i| format!("Scene {n} line {i}.")).collect();
+
+        format!("INT. ROOM {n} - DAY #{n}#\n\n{}\n\n", lines.join("\n"))
+    };
+    let book: String = (1..=5).map(|n| rows(n, 40)).collect();
+    s.set_script_text(&book);
+    s.lock_version("Drehfassung", LANGUAGE, klappe_services::OnOutside::Ask)
+        .unwrap();
+    let at = book.find("INT. ROOM 3").unwrap();
+    s.set_script_text(&format!("{}{}{}", &book[..at], rows(9, 70), &book[at..]));
+    s.paginate(LANGUAGE);
+
+    s
+}
+
+#[test]
+fn a_page_is_found_by_its_printed_number() {
+    let s = locked_book("goto-locked");
+    let pages = s.script_pages().unwrap();
+    let labels: Vec<String> = pages.breaks.iter().map(|b| b.label.clone()).collect();
+    assert_eq!(labels[..2], ["2", "2A"], "{labels:?}");
+    let place = |label: &str| pages.breaks.iter().find(|b| b.label == label).unwrap();
+
+    // Page 3 is not the third page in the row.
+    let three = found(s.goto("S. 3", LANGUAGE));
+    assert_eq!(three.line, place("3").line);
+    assert_eq!(three.page, place("3").page);
+    assert!(three.page > 3);
+    assert!(
+        three.text.starts_with(&say("goto.page", &[("page", "3")])),
+        "{}",
+        three.text
+    );
+
+    let two_a = found(s.goto("s2a", LANGUAGE));
+    assert_eq!(two_a.line, place("2A").line);
+    assert_eq!(two_a.page, place("2A").page);
+    assert!(two_a.text.contains("2A"), "{}", two_a.text);
+    assert_eq!(found(s.goto("Seite 2a", LANGUAGE)).line, place("2A").line);
+}
+
+#[test]
+fn page_one_starts_below_the_title_page() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("goto-title");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut s = Session::create(&dir, "Titel", LANGUAGE).unwrap();
+    s.set_script_text("Title: Nachtwache\nAuthor: X\n\nINT. SAAL - TAG #1#\n\nText.\n");
+    s.paginate(LANGUAGE);
+
+    let one = found(s.goto("S. 1", LANGUAGE));
+
+    assert_eq!(one.line, 3);
+    assert_eq!(
+        one.text,
+        say("goto.pageScene", &[("page", "1"), ("scene", "1")])
+    );
+}
+
+#[test]
+fn a_scene_without_a_number_shows_its_heading_only() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("goto-nonumber");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut s = Session::create(&dir, "Frei", LANGUAGE).unwrap();
+    s.set_script_text("INT. SAAL - TAG\n\nEins.\n\nEXT. HOF - NACHT #2#\n\nZwei.\n");
+    s.paginate(LANGUAGE);
+
+    // The first scene has no number in a book that has one: the heading stands for it.
+    let minute = found(s.goto("0:01", LANGUAGE));
+
+    assert_eq!(
+        minute.text,
+        say(
+            "goto.minuteHead",
+            &[("minute", "0:01"), ("scene", "INT. SAAL - TAG")]
+        )
+    );
+}
