@@ -219,8 +219,8 @@ RowLayout {
     }
     readonly property alias flow: flow
     readonly property alias scriptMenu: scriptMenu
-    readonly property alias search: search
-    readonly property alias lint: lint
+    readonly property alias search: cards.search
+    readonly property alias lint: cards.lint
     readonly property alias sceneList: sceneList
     onLineLooksChanged: restyle()
 
@@ -231,7 +231,7 @@ RowLayout {
         relayout.restart()
         Qt.callLater(flow.updateSuggest)
         stale = true
-        lint.touched()
+        cards.lint.touched()
         if (!_replaying && flow.capitalize()) {
             return
         }
@@ -253,9 +253,6 @@ RowLayout {
         _replaying = false
     }
 
-    /// The share of the text's width the search card takes.
-    readonly property real searchShare: 0.6
-
     /// A hit closer than this many lines to the bottom is scrolled to; it then stands this far
     /// down the view (a third), so the lines before it show too.
     readonly property int hitMarginLines: 2
@@ -276,25 +273,7 @@ RowLayout {
         if (top < flick.contentY || top > flick.contentY + flick.height - metrics.height * hitMarginLines) {
             flick.contentY = Math.max(0, Math.min(top - flick.height * hitHeight, flick.contentHeight - flick.height))
         }
-        dodgeSearch(from, to)
-    }
-
-    /// The search card goes to the other edge while the hit shown lies under it (DB-07), and
-    /// stays where it is otherwise.
-    property bool searchAtBottom: false
-    function dodgeSearch(from, to) {
-        const a = doc.rectOf(from)
-        const b = doc.rectOf(to)
-        // A hit that wraps covers its first line up to the text's right edge.
-        const right = b.y > a.y ? area.width : b.x
-        const card = lint.visible ? lint : search
-        const p = area.mapToItem(card, a.x, a.y)
-        const hit = Qt.rect(p.x, p.y, Math.max(right - a.x, 1), a.height)
-        const under = hit.x < card.width && hit.x + hit.width > 0
-            && hit.y < card.height && hit.y + hit.height > 0
-        if (under) {
-            searchAtBottom = !searchAtBottom
-        }
+        cards.dodge(from, to)
     }
 
     /// Puts `text` in place of `from` to `to` as one undo step; a replacement is no typing,
@@ -465,7 +444,7 @@ RowLayout {
     Shortcut {
         sequences: [StandardKey.Find]
         enabled: view.visible
-        onActivated: search.open()
+        onActivated: cards.search.open()
     }
     Timer {
         id: push
@@ -587,44 +566,18 @@ RowLayout {
 
             FontMetrics { id: metrics; font: area.font }
 
-            // Find and replace (DB-07), Ctrl+F in the view: a card over the top right of the
-            // text, so the layout switch above keeps its place; at the bottom right while the
-            // hit shown lies under it.
-            ScriptSearch {
-                id: search
-                objectName: "scriptSearch"
-                z: 3
-                anchors.right: scroll.right
-                anchors.rightMargin: Kirigami.Units.largeSpacing
-                y: view.searchAtBottom ? parent.height - height - Kirigami.Units.largeSpacing
-                                       : Kirigami.Units.largeSpacing
-                width: Math.min(scroll.width - 2 * anchors.rightMargin,
-                                Math.max(Kirigami.Units.gridUnit * 30, scroll.width * view.searchShare))
+            // Find and replace (DB-07, Ctrl+F in the view) and the format problems (K-23):
+            // cards over the top right of the text, so the layout switch above keeps its place.
+            ScriptCards {
+                id: cards
+                anchors.fill: parent
+                over: scroll
                 texts: view.texts
                 controller: view.controller
                 doc: doc
+                area: area
                 showText: view.showText
                 putText: view.putText
-                onClosed: area.forceActiveFocus()
-                onVisibleChanged: if (visible) { lint.close() }
-            }
-
-            // The format problems (K-23): a card of the search's form and place.
-            ScriptLint {
-                id: lint
-                objectName: "scriptLint"
-                z: 3
-                anchors.right: scroll.right
-                anchors.rightMargin: Kirigami.Units.largeSpacing
-                y: view.searchAtBottom ? parent.height - height - Kirigami.Units.largeSpacing
-                                       : Kirigami.Units.largeSpacing
-                width: search.width
-                texts: view.texts
-                controller: view.controller
-                doc: doc
-                showText: view.showText
-                putText: view.putText
-                onOpened: search.visible = false
                 onClosed: area.forceActiveFocus()
             }
 

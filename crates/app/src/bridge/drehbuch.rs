@@ -1,5 +1,6 @@
 //! The screenplay in the window: its text for the editor, and the import.
 
+use super::units::{chars_at, units_at};
 use super::{q, qobject};
 use crate::fileurl;
 use core::pin::Pin;
@@ -62,25 +63,6 @@ fn slot_letter(slot: Slot) -> String {
     letter(TextKind::of_slot(slot)).to_string()
 }
 
-/// The char index of UTF-16 column `col` of `line`.
-fn char_col(line: &str, col: usize) -> usize {
-    let mut units = 0;
-
-    line.chars()
-        .take_while(|c| {
-            let before = units;
-            units += c.len_utf16();
-
-            before < col
-        })
-        .count()
-}
-
-/// The UTF-16 length of the first `chars` chars of `line`.
-fn utf16_col(line: &str, chars: usize) -> usize {
-    line.chars().take(chars).map(char::len_utf16).sum()
-}
-
 /// What Enter does, as `enterStep` describes it; `col` counts UTF-16 units, as `col` of a
 /// split does.
 pub(super) fn enter_json(
@@ -100,12 +82,12 @@ pub(super) fn enter_json(
             .map(|(l, k)| (slot_of(&k.to_string()), l)),
     );
 
-    match enter_step(line, char_col(line, col), slot_of(kind), below_blank, cue) {
+    match enter_step(line, chars_at(line, col), slot_of(kind), below_blank, cue) {
         EnterStep::Break => json!({ "step": "break" }),
         EnterStep::Retag => json!({ "step": "retag" }),
         EnterStep::GoBelow => json!({ "step": "below" }),
         EnterStep::Split { text, col } => {
-            json!({ "step": "split", "col": utf16_col(&text, col), "text": text })
+            json!({ "step": "split", "col": units_at(&text, col), "text": text })
         }
         EnterStep::Next(slot, gap) => json!({
             "step": "next",
@@ -144,7 +126,7 @@ pub(super) fn suggest_json(text: &str, line: usize, kind: &str, pending: &str) -
     };
 
     let (next, gap) = found.stage.next_element();
-    let head_utf16 = utf16_col(row, found.from);
+    let head_utf16 = units_at(row, found.from);
     let options: Vec<_> = found.options.iter().take(MAX_SUGGESTIONS).collect();
 
     json!({

@@ -21,11 +21,9 @@ fn edit(s: &mut Session, first: Value, last: Value, text: &str) -> (String, bool
     let call = json!({ "name": "edit_script", "arguments": args }).to_string();
     let asked = answer(Some(s), &call);
     if let Some(edit) = asked.script() {
-        let units: Vec<u16> = s.script_text().encode_utf16().collect();
-        let mut now: Vec<u16> = units[..edit.from].to_vec();
-        now.extend(edit.put.encode_utf16());
-        now.extend(&units[edit.to..]);
-        s.set_script_text(&String::from_utf16_lossy(&now));
+        let old = s.script_text();
+        let now = format!("{}{}{}", &old[..edit.from], edit.put, &old[edit.to..]);
+        s.set_script_text(&now);
     }
     let reply: Value =
         serde_json::from_str(&asked.reply(Some(s.script_text()))).unwrap_or_default();
@@ -74,9 +72,10 @@ fn an_empty_text_removes_the_lines() {
     assert_eq!(s.script_text(), "INT. SAAL - TAG\n");
 }
 
-/// The editor counts in UTF-16: a letter beyond the basic plane before the change counts two.
+/// Positions are bytes of the session's text: a letter beyond the basic plane before the change
+/// counts four.
 #[test]
-fn positions_are_those_of_the_editor() {
+fn positions_are_bytes() {
     let mut s = open();
     s.set_script_text("Ä 🎬\nalt\n");
 
