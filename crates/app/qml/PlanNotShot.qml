@@ -14,7 +14,7 @@ KanteEmptyState {
     required property var controller
     /// [{ id, name }]: the project's locations.
     required property var locations
-    /// The scripted location, or null: { id, name, variants }.
+    /// The scripted location, or null: { id, name, variants, group }.
     required property var place
     /// { place, place_name }, of the project's `not_shot`.
     required property var notShot
@@ -34,7 +34,7 @@ KanteEmptyState {
     // The location `id` for the scripted location, or for the scene when it has none.
     function choose(id) {
         if (place) {
-            controller.editPlace(place.id, place.name, JSON.stringify(place.variants), id)
+            controller.editPlace(place.id, place.name, JSON.stringify(place.variants), id, place.group)
             return
         }
         controller.shootSceneAt(id)

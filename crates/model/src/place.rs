@@ -16,7 +16,13 @@ pub struct Place {
     /// location yet". A scene may differ (`Scene::location`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
+    /// The group set by hand; `None` is the one the name gives (`Place::derived_group`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
 }
+
+/// What separates a group from the rest of a place name: `HAUS – KÜCHE`, `HAUS - KÜCHE`.
+const GROUP_SEPARATORS: [&str; 2] = [" – ", " - "];
 
 /// Whether two names are the same place name: the case of a heading is style, and so is the
 /// white space (`ß` and `SS` agree, as the capitals of `ß` are `SS`).
@@ -66,6 +72,26 @@ pub(crate) fn capitals(name: &str) -> String {
 }
 
 impl Place {
+    /// The group the name gives: what stands before the first separator (`HAUS – KÜCHE` is in
+    /// `HAUS`); a name without one is its own group.
+    pub fn derived_group(&self) -> &str {
+        let end = GROUP_SEPARATORS
+            .iter()
+            .filter_map(|sep| self.name.find(sep))
+            .min()
+            .unwrap_or(self.name.len());
+
+        self.name[..end].trim()
+    }
+
+    /// The group set by hand, else the one the name gives.
+    pub fn group(&self) -> &str {
+        match self.group.as_deref().map(str::trim) {
+            Some(group) if !group.is_empty() => group,
+            _ => self.derived_group(),
+        }
+    }
+
     /// Whether the place name `name` of a heading is this place: its name or a variant.
     pub fn is_called(&self, name: &str) -> bool {
         same_place_name(&self.name, name) || self.variants.iter().any(|v| same_place_name(v, name))
@@ -75,6 +101,33 @@ impl Place {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn place(name: &str, group: Option<&str>) -> Place {
+        Place {
+            id: "a".into(),
+            name: name.into(),
+            variants: Vec::new(),
+            location: None,
+            group: group.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn the_group_is_what_stands_before_the_first_separator() {
+        assert_eq!(place("HAUS – KÜCHE", None).group(), "HAUS");
+        assert_eq!(place("HAUS - KÜCHE - OG", None).group(), "HAUS");
+        assert_eq!(place("HAUS – KÜCHE - OG", None).group(), "HAUS");
+        assert_eq!(place("HAUS - KÜCHE – OG", None).group(), "HAUS");
+        assert_eq!(place("SÄNGERSAAL", None).group(), "SÄNGERSAAL");
+        assert_eq!(place("MARIE-LUISE", None).group(), "MARIE-LUISE");
+    }
+
+    #[test]
+    fn a_group_set_by_hand_wins_and_an_empty_one_does_not() {
+        assert_eq!(place("HAUS – KÜCHE", Some("BURG")).group(), "BURG");
+        assert_eq!(place("HAUS – KÜCHE", Some("  ")).group(), "HAUS");
+        assert_eq!(place("HAUS – KÜCHE", Some("BURG")).derived_group(), "HAUS");
+    }
 
     #[test]
     fn a_name_inside_another_as_whole_words_is_similar() {

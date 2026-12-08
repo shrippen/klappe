@@ -27,8 +27,8 @@ TestCase {
         }
         function addPlan(name) { calls.push(["addPlan", name]); return true }
         function shootSceneAt(id) { calls.push(["shootSceneAt", id]); return true }
-        function editPlace(id, name, variants, location) {
-            calls.push(["editPlace", id, name, variants, location])
+        function editPlace(id, name, variants, location, group) {
+            calls.push(["editPlace", id, name, variants, location, group])
             return true
         }
     }
@@ -53,7 +53,7 @@ TestCase {
     function project(extra) {
         return JSON.stringify(Object.assign({
             scenes: [{ id: "s15", number: "15", heading: "EXT. HAFEN - TAG" }],
-            places: [{ id: "hafen", name: "HAFEN", variants: ["KAI"], location: "", location_name: "", scenes: ["15"] }],
+            places: [{ id: "hafen", name: "HAFEN", group: "", derived_group: "HAFEN", variants: ["KAI"], location: "", location_name: "", scenes: ["15"] }],
             locations: locations,
             plans: [],
             plan: ""
@@ -151,7 +151,7 @@ TestCase {
         tryCompare(popover, "opened", true)
         findChild(popover.contentItem, "location.saal").clicked()
 
-        compare(fake.calls, [["editPlace", "hafen", "HAFEN", JSON.stringify(["KAI"]), "saal"]])
+        compare(fake.calls, [["editPlace", "hafen", "HAFEN", JSON.stringify(["KAI"]), "saal", ""]])
     }
 
     function test_a_scene_without_a_place_takes_the_location_for_itself() {

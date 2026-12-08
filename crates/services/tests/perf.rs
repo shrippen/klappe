@@ -228,6 +228,7 @@ fn session_with_places(name: &str) -> Session {
                 name: place,
                 variants: vec![format!("RAUM {n}")],
                 location: Some("l1".into()),
+                group: None,
             });
         }
         if n == 1 {

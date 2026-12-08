@@ -31,7 +31,7 @@ TestCase {
             return JSON.stringify({
                 scenes: ids.map(i => ({ id: "s" + i, number: String(Number(i) + 1), heading: "INT. ORT " + i + mark("s" + i), location: "l" + i,
                                         locationName: "Ort " + i, ownLocation: false, place: "P" + i })),
-                places: ids.map(i => ({ id: "p" + i, name: "Spielort " + i, variants: [],
+                places: ids.map(i => ({ id: "p" + i, name: "Spielort " + i, group: "", derived_group: "Spielort " + i, variants: [],
                                         location: assigned["p" + i] || "", location_name: assigned["p" + i] ? "Ort " + i : "", scenes: [] })),
                 locations: ids.map(i => ({ id: "l" + i, name: "Ort " + i + mark("l" + i), width: 5, depth: 5, height: 2.6, scenes: 0, places: [] })),
                 numbering: "scene",

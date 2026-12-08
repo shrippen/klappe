@@ -119,7 +119,7 @@ Item {
         }
         const place = places.find(p => p.id === assignPlace)
         const done = place
-            ? controller.editPlace(place.id, (assignEdit || place).name, JSON.stringify((assignEdit || place).variants), id)
+            ? controller.editPlace(place.id, (assignEdit || place).name, JSON.stringify((assignEdit || place).variants), id, (assignEdit || place).group)
             : controller.shootSceneAt(id)
         if (done && assignStays) {
             tabs.currentIndex = kinds.indexOf("place")

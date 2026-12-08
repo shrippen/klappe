@@ -66,12 +66,14 @@ fn open(name: &str) -> Session {
             name: "WACHRAUM".into(),
             variants: Vec::new(),
             location: Some("leuchtturm".into()),
+            group: None,
         },
         Place {
             id: "hafen".into(),
             name: "HAFEN".into(),
             variants: Vec::new(),
             location: None,
+            group: None,
         },
     ];
     klappe_store::save_places(&dir, &places).unwrap();
@@ -133,6 +135,7 @@ fn open_struck(name: &str, keep: bool) -> Session {
         name: name.into(),
         variants: Vec::new(),
         location: None,
+        group: None,
     };
     klappe_store::save_places(&dir, &[place("wach", "WACHRAUM"), place("hafen", "HAFEN")]).unwrap();
 
@@ -408,4 +411,70 @@ fn reports_show_a_heading_as_printed() {
     assert_eq!(scenes[1][1], printed);
     assert!(dialogue.contains(&format!("1  {printed}")), "{dialogue}");
     assert!(extract.contains(printed) && !extract.contains("Kopfnotiz"));
+}
+
+/// HAUS – KÜCHE, HAUS – FLUR and BURG – TURM (grouped by hand under HAUS) in scenes 1 to 4, and
+/// HOF without a separator in scene 5.
+fn open_groups(name: &str) -> Session {
+    let dir = dir_of(name);
+    let mut project = Project::new("Test");
+    let heads = [
+        "INT. HAUS – KÜCHE – TAG",
+        "INT. HAUS – FLUR – TAG",
+        "INT. HAUS – KÜCHE – NACHT",
+        "INT. BURG – TURM – TAG",
+        "EXT. HOF – TAG",
+    ];
+    project.scenes = heads
+        .iter()
+        .enumerate()
+        .map(|(i, h)| scene(&format!("s{i}"), &(i + 1).to_string(), h))
+        .collect();
+    let book: String = project
+        .scenes
+        .iter()
+        .map(|s| format!("{} #{}#\n\nText.\n\n", s.heading, s.number))
+        .collect();
+    klappe_store::save(&dir, &project, Some(&book)).unwrap();
+    let place = |id: &str, name: &str, group: Option<&str>| Place {
+        id: id.into(),
+        name: name.into(),
+        variants: Vec::new(),
+        location: None,
+        group: group.map(str::to_owned),
+    };
+    klappe_store::save_places(
+        &dir,
+        &[
+            place("k", "HAUS – KÜCHE", None),
+            place("hof", "HOF", None),
+            place("f", "HAUS – FLUR", None),
+            place("t", "BURG – TURM", Some("haus")),
+        ],
+    )
+    .unwrap();
+
+    Session::open(&dir).unwrap()
+}
+
+#[test]
+fn the_place_report_sums_a_group_and_indents_its_places() {
+    let mut s = open_groups("report-groups");
+
+    let rows = rows(&mut s, Report::Places, "report-groups-csv");
+
+    // A group stands where its first place does, its places follow in the list's order; HOF is
+    // its own group: one plain row. The scenes of a group are in project order, not the
+    // places'; the CSV quotes the lists.
+    let lines: Vec<String> = rows[1..].iter().map(|r| r.join(",")).collect();
+    assert_eq!(
+        lines,
+        [
+            "HAUS,,\"1, 2, 3, 4\"",
+            "  HAUS – KÜCHE,,\"1, 3\"",
+            "  HAUS – FLUR,,2",
+            "  BURG – TURM,,4",
+            "HOF,,5",
+        ]
+    );
 }

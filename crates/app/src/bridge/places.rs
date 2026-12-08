@@ -15,12 +15,14 @@ impl qobject::Controller {
         name: &QString,
         variants: &QString,
         location: &QString,
+        group: &QString,
     ) -> bool {
         let result = aliases_of(variants).and_then(|variants| {
             let edit = PlaceEdit {
                 name: name.to_string(),
                 variants,
                 location: own_location(location),
+                group: Some(group.to_string()),
             };
 
             self.as_mut()
@@ -37,11 +39,13 @@ impl qobject::Controller {
         id: &QString,
         name: &QString,
         location: &QString,
+        group: &QString,
     ) -> bool {
         let edit = PlaceEdit {
             name: name.to_string(),
             variants: Vec::new(),
             location: own_location(location),
+            group: Some(group.to_string()),
         };
         let result = self.as_mut().session().map_or(Ok(()), |s| {
             s.edit_place_in_book(&id.to_string(), &edit).map(|_| ())
@@ -58,6 +62,7 @@ impl qobject::Controller {
             name: name.to_string(),
             variants,
             location: None,
+            group: None,
         };
 
         self.rust()

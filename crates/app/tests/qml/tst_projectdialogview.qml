@@ -29,9 +29,9 @@ TestCase {
                 { id: "s2", number: "13", heading: "EXT. HOF", location: "lang", locationName: tc.longName, ownLocation: true, place: "Hof" }
             ],
             places: [
-                { id: "saal", name: "Saal", variants: [], location: "lang", location_name: tc.longName, scenes: ["12"] },
-                { id: "hof", name: "Burghof", variants: [], location: "lang", location_name: tc.longName, scenes: ["13"] },
-                { id: "wald", name: "Wald", variants: [], location: "", location_name: "", scenes: [] }
+                { id: "saal", name: "Saal", group: "", derived_group: "Saal", variants: [], location: "lang", location_name: tc.longName, scenes: ["12"] },
+                { id: "hof", name: "Burghof", group: "", derived_group: "Burghof", variants: [], location: "lang", location_name: tc.longName, scenes: ["13"] },
+                { id: "wald", name: "Wald", group: "", derived_group: "Wald", variants: [], location: "", location_name: "", scenes: [] }
             ],
             locations: [
                 { id: "lang", name: tc.longName, width: 10, depth: 8, height: 2.6, scenes: 2,
@@ -64,8 +64,8 @@ TestCase {
             calls.push(["addLocation", n, v, w, d, h, site])
             return "neu"
         }
-        function editPlace(id, n, v, l) {
-            calls.push(["editPlace", id, n, v, l])
+        function editPlace(id, n, v, l, g) {
+            calls.push(["editPlace", id, n, v, l, g])
             return true
         }
     }
@@ -245,7 +245,7 @@ TestCase {
         findChild(location, "apply").clicked()
         compare(fake.calls[0], ["addLocation", "Wald", "indoor", "10", "8", "2,6", '["","",""]'])
         // The controller answers with the id of the new location: the place gets it.
-        compare(fake.calls[1], ["editPlace", "wald", "Wald", "[]", "neu"])
+        compare(fake.calls[1], ["editPlace", "wald", "Wald", "[]", "neu", ""])
 
         verify(findChild(pd, "dialog").opened)
         compare(findChild(pd, "tabs").currentIndex, 1)
@@ -275,7 +275,7 @@ TestCase {
         compare(findChild(location, "nameField").text, "Märchenwald")
         findChild(location, "apply").clicked()
 
-        compare(fake.calls[1], ["editPlace", "wald", "Märchenwald", '["WALD 2"]', "neu"])
+        compare(fake.calls[1], ["editPlace", "wald", "Märchenwald", '["WALD 2"]', "neu", ""])
     }
 
     // The button is only for an edit the session takes: else the location would be made and

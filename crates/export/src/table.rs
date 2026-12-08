@@ -462,8 +462,8 @@ fn widest_line(text: &str) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// Greedy word wrap to `max_w`; words wider than the column break by letter. Cut at
-/// `MAX_CELL_LINES` with an ellipsis.
+/// Greedy word wrap to `max_w`; words wider than the column break by letter, the leading
+/// spaces of a paragraph stay on its first line. Cut at `MAX_CELL_LINES` with an ellipsis.
 pub(crate) fn cell_lines(text: &str, max_w: f64, weight: Weight) -> Vec<String> {
     let fits = |t: &str| text_width_pt(t, CELL_PT, weight) <= max_w + FIT_SLACK_PT;
     let mut lines = Vec::new();
@@ -473,15 +473,18 @@ pub(crate) fn cell_lines(text: &str, max_w: f64, weight: Weight) -> Vec<String> 
     }
 
     for paragraph in text.lines() {
+        // Leading spaces indent the first line: `  HAUS – KÜCHE` under its group.
+        let indent = &paragraph[..paragraph.len() - paragraph.trim_start_matches(' ').len()];
         let mut line = String::new();
         for word in paragraph.split_whitespace() {
             for piece in pieces(word, max_w, weight) {
                 let joined = if line.is_empty() {
-                    piece.clone()
+                    format!("{indent}{piece}")
                 } else {
                     format!("{line} {piece}")
                 };
-                if fits(&joined) {
+                // The first piece stays on its line, indent and all.
+                if fits(&joined) || line.is_empty() {
                     line = joined;
                     continue;
                 }
@@ -599,5 +602,15 @@ mod tests {
     #[test]
     fn an_empty_cell_has_no_lines() {
         assert!(cell_lines("  ", NARROW_PT, Weight::Regular).is_empty());
+    }
+
+    #[test]
+    fn the_indent_of_a_cell_stays_on_its_first_line() {
+        let wide = 500.0;
+
+        assert_eq!(
+            cell_lines("  HAUS – KÜCHE", wide, Weight::Regular),
+            ["  HAUS – KÜCHE"]
+        );
     }
 }

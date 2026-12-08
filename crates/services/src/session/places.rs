@@ -222,6 +222,7 @@ impl Session {
             name,
             variants: Vec::new(),
             location: edit.location.clone(),
+            group: edit.group.clone(),
         };
         let after =
             places::edited(&disk, &renamed, id, &own).map_err(|value| ServiceError::BadValue {

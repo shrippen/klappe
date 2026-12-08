@@ -18,6 +18,7 @@ fn place(id: &str, name: &str, variants: &[&str]) -> Place {
         name: name.into(),
         variants: variants.iter().map(|v| (*v).into()).collect(),
         location: None,
+        group: None,
     }
 }
 
@@ -34,6 +35,7 @@ fn the_example_has_its_place() {
         load_places(Path::new(EXAMPLE)).unwrap(),
         [Place {
             location: Some("saengersaal".into()),
+            group: None,
             ..place("k3m9q2xa", "SÄNGERSAAL", &[])
         }]
     );
@@ -108,4 +110,24 @@ fn a_project_save_never_touches_orte_toml() {
     save(&dir, &Project::new("T"), None).unwrap();
 
     assert_eq!(fs::read(dir.join("orte.toml")).unwrap(), before);
+}
+
+#[test]
+fn a_group_set_by_hand_is_kept_and_none_is_not_written() {
+    let dir = dir("places-group");
+    save(&dir, &Project::new("T"), None).unwrap();
+    let places = vec![
+        Place {
+            group: Some("BURG".into()),
+            ..place("a", "HAUS – KÜCHE", &[])
+        },
+        place("b", "HOF", &[]),
+    ];
+
+    save_places(&dir, &places).unwrap();
+
+    assert_eq!(load_places(&dir).unwrap(), places);
+    let text = fs::read_to_string(dir.join("orte.toml")).unwrap();
+    assert_eq!(text.matches("group").count(), 1, "{text}");
+    assert!(text.contains("group = \"BURG\""), "{text}");
 }

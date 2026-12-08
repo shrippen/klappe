@@ -37,6 +37,7 @@ fn place(id: &str, name: &str, location: Option<&str>) -> Place {
         name: name.into(),
         variants: Vec::new(),
         location: location.map(str::to_owned),
+        group: None,
     }
 }
 
@@ -77,6 +78,7 @@ fn edit(name: &str, variants: &[&str], location: Option<&str>) -> PlaceEdit {
         name: name.into(),
         variants: variants.iter().map(|v| (*v).into()).collect(),
         location: location.map(str::to_owned),
+        group: None,
     }
 }
 
@@ -423,4 +425,34 @@ fn the_question_names_the_changes_in_words() {
         none.question(Language::German, "Studio 2"),
         "Drehort Studio 2 löschen?"
     );
+}
+
+#[test]
+fn a_group_is_derived_from_the_name_and_can_be_set_by_hand() {
+    let dir = make("shoot-group");
+    let mut s = Session::open(&dir).unwrap();
+    let with_group = |group: &str| PlaceEdit {
+        group: Some(group.into()),
+        ..edit("WACHRAUM – OG", &[], Some("leuchtturm"))
+    };
+
+    s.edit_place("wach", &with_group("")).unwrap();
+    let row = &s.overview().places[0];
+    assert_eq!(
+        (row.derived_group.as_str(), row.group.as_str()),
+        ("WACHRAUM", "")
+    );
+    assert_eq!(on_disk(&dir, "wach").group, None);
+
+    s.edit_place("wach", &with_group(" Turm  Wache ")).unwrap();
+    let row = &s.overview().places[0];
+    assert_eq!(
+        (row.derived_group.as_str(), row.group.as_str()),
+        ("WACHRAUM", "Turm Wache")
+    );
+    assert_eq!(on_disk(&dir, "wach").group.as_deref(), Some("Turm Wache"));
+
+    s.edit_place("wach", &with_group("")).unwrap();
+    assert_eq!(on_disk(&dir, "wach").group, None);
+    assert_eq!(s.overview().places[0].group, "");
 }

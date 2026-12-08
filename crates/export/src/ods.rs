@@ -69,12 +69,62 @@ fn cell_xml(cell: Option<Cell>) -> String {
             // One paragraph per line.
             let paragraphs: String = t
                 .lines()
-                .map(|line| format!("<text:p>{}</text:p>", escape(line)))
+                .map(|line| format!("<text:p>{}</text:p>", spaced(line)))
                 .collect();
 
             format!(
                 r#"<table:table-cell office:value-type="string">{paragraphs}</table:table-cell>"#
             )
         }
+    }
+}
+
+/// A line as paragraph content: ODF collapses runs of spaces and drops leading ones, so each
+/// one past the first of a run, and each leading one, is a `<text:s/>` (`  A` keeps its indent).
+fn spaced(line: &str) -> String {
+    let mut out = String::new();
+    let mut run = 0;
+    let mut rest = line;
+    while !rest.is_empty() {
+        let plain = rest.trim_start_matches(' ');
+        run += rest.len() - plain.len();
+        let word_end = plain.find(' ').unwrap_or(plain.len());
+        let (word, after) = plain.split_at(word_end);
+        if run > 0 {
+            // The first space of a run between words is a plain one.
+            let kept = usize::from(!out.is_empty());
+            out.push_str(&" ".repeat(kept));
+            let extra = run - kept;
+            if extra > 0 {
+                out.push_str(&format!(r#"<text:s text:c="{extra}"/>"#));
+            }
+            run = 0;
+        }
+        out.push_str(&escape(word));
+        rest = after;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leading_and_repeated_spaces_are_kept() {
+        assert_eq!(spaced("A B"), "A B");
+        assert_eq!(spaced("  A"), r#"<text:s text:c="2"/>A"#);
+        assert_eq!(spaced("A  B"), r#"A <text:s text:c="1"/>B"#);
+        assert_eq!(spaced("A &  B"), r#"A &amp; <text:s text:c="1"/>B"#);
+    }
+
+    #[test]
+    fn an_indented_cell_keeps_its_indent() {
+        let xml = cell_xml(Some(Cell::Text("  HAUS – KÜCHE")));
+
+        assert!(
+            xml.contains(r#"<text:p><text:s text:c="2"/>HAUS – KÜCHE</text:p>"#),
+            "{xml}"
+        );
     }
 }

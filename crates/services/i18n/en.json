@@ -1431,6 +1431,7 @@
  "place.noLocation": "no location yet",
  "place.edit": "Edit scripted location",
  "place.name": "Name",
+ "place.group": "Group",
  "place.renameBook": "Also change in {count} scene headings",
  "place.variants": "Spellings in a heading",
  "place.variantAdd": "Enter another spelling, Enter adds it",

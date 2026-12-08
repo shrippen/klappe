@@ -4,12 +4,14 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 
-// Changes a scripted location (D-21): its name, the other spellings a scene heading uses and
+// Changes a scripted location (D-21): its name, its group, the other spellings a scene heading uses and
 // the location it is shot at. There is no form for a new one: they come from the book's
 // questions. Spellings show as chips, as the other names of a character do (DB-50); a spelling
 // typed and not yet entered counts on Apply. The choice of the location holds for every scene
-// at this scripted location. A changed name offers "Also change in n scene headings" (K-30),
-// set: Apply then renames the place in the book too, all its spellings, in one undo step.
+// at this scripted location. The group field shows the group the name gives as its hint and
+// holds only one typed by hand (K-65); empty means the name's. A changed name offers "Also
+// change in n scene headings" (K-30), set: Apply then renames the place in the book too, all
+// its spellings, in one undo step.
 EditorPane {
     id: form
 
@@ -17,7 +19,7 @@ EditorPane {
     property var locations: []
 
     // Asks for a new location named `name`, to be this place's; `edit` is what the form holds,
-    // `{ name, variants }`, applied to the place along with the location.
+    // `{ name, variants, group }`, applied to the place along with the location.
     signal newLocationRequested(string name, var edit)
 
     // The other spellings as the form holds them until Apply.
@@ -63,6 +65,7 @@ EditorPane {
         variants = item ? item.variants.slice() : []
         variantField.text = ""
         nameField.text = item ? item.name : ""
+        groupField.text = item ? item.group : ""
         pick()
     }
 
@@ -82,9 +85,9 @@ EditorPane {
 
     submit: function () {
         if (renamed() && renameBook.checked) {
-            return controller.editPlaceInBook(item.id, nameField.text, chosen())
+            return controller.editPlaceInBook(item.id, nameField.text, chosen(), groupField.text)
         }
-        return controller.editPlace(item.id, nameField.text, JSON.stringify(allVariants()), chosen())
+        return controller.editPlace(item.id, nameField.text, JSON.stringify(allVariants()), chosen(), groupField.text)
     }
     remove: function () { return controller.removePlace(item.id) }
 
@@ -108,6 +111,15 @@ EditorPane {
             control: renameBook
             shape: KanteCheckSkin.Shape.Box
         }
+    }
+
+    KanteSectionLabel { text: form.texts.t("place.group") }
+    KanteTextField {
+        id: groupField
+        objectName: "groupField"
+        Layout.fillWidth: true
+        placeholderText: form.item ? form.item.derived_group : ""
+        Accessible.name: form.texts.t("place.group")
     }
 
     KanteSectionLabel { text: form.texts.t("place.variants") }
@@ -156,7 +168,7 @@ EditorPane {
         // would leave a location nobody asked for.
         enabled: form.nameOk()
         text: form.texts.t("place.newLocation", { name: nameField.text.trim() })
-        onClicked: form.newLocationRequested(nameField.text.trim(), { name: nameField.text, variants: form.allVariants() })
+        onClicked: form.newLocationRequested(nameField.text.trim(), { name: nameField.text, variants: form.allVariants(), group: groupField.text })
     }
 
     QQC2.Label {

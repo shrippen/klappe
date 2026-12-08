@@ -161,3 +161,18 @@ fn column(index: usize) -> String {
 
     String::from_utf8_lossy(&letters).into_owned()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_indented_cell_keeps_its_indent() {
+        let xml = cell_xml("A2", &Cell::Text("  HAUS – KÜCHE"));
+
+        assert!(
+            xml.contains(r#"<t xml:space="preserve">  HAUS – KÜCHE</t>"#),
+            "{xml}"
+        );
+    }
+}

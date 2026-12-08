@@ -23,6 +23,7 @@ fn place(id: &str, name: &str, variants: &[&str]) -> Place {
         name: name.into(),
         variants: variants.iter().map(|v| (*v).into()).collect(),
         location: None,
+        group: None,
     }
 }
 
@@ -44,6 +45,7 @@ fn edit(name: &str) -> PlaceEdit {
         name: name.into(),
         variants: vec!["ignored".into()],
         location: None,
+        group: None,
     }
 }
 
@@ -120,6 +122,7 @@ fn edit_list(name: &str) -> PlaceEdit {
         name: name.into(),
         variants: vec!["SÄNGERSAAL".into(), "SAENGERSAAL".into()],
         location: None,
+        group: None,
     }
 }
 
@@ -157,4 +160,17 @@ fn the_changed_heads_are_a_revision_after_a_lock() {
             SceneStatus::Changed
         ]
     );
+}
+
+#[test]
+fn renaming_in_the_book_keeps_a_group_set_by_hand() {
+    let mut s = open("rename-book-group");
+    let edit = PlaceEdit {
+        group: Some("BURG".into()),
+        ..edit("FESTSAAL")
+    };
+
+    s.edit_place_in_book("saal", &edit).unwrap();
+
+    assert_eq!(s.places()[0].group.as_deref(), Some("BURG"));
 }

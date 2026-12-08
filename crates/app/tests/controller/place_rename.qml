@@ -48,7 +48,7 @@ Item {
             }
 
             // Without the tick: the list only.
-            if (!ctl.editPlace(saal.id, "FESTSAAL", "[]", "")) {
+            if (!ctl.editPlace(saal.id, "FESTSAAL", "[]", "", "")) {
                 return root.fail("list rename refused: " + ctl.status)
             }
             if (root.heads()[0].indexOf("SÄNGERSAAL") < 0) {
@@ -57,7 +57,7 @@ Item {
             ctl.undo()
 
             // With it: the book follows, the spellings are gone.
-            if (!ctl.editPlaceInBook(saal.id, "FESTSAAL", "")) {
+            if (!ctl.editPlaceInBook(saal.id, "FESTSAAL", "", "")) {
                 return root.fail("book rename refused: " + ctl.status)
             }
             const heads = root.heads()

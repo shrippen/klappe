@@ -145,6 +145,7 @@ fn an_unused_place_keeps_every_question() {
         name: "BURGHOF".into(),
         variants: Vec::new(),
         location: None,
+        group: None,
     };
     let mut s = make("settle-unused-place", Vec::new(), vec![place]);
 

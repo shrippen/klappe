@@ -119,6 +119,7 @@ pub(crate) fn decide(places: &mut Vec<Place>, name: &str, choice: &PlaceChoice) 
                 name,
                 variants: Vec::new(),
                 location: None,
+                group: None,
             });
 
             true
@@ -143,12 +144,13 @@ pub(crate) fn decide(places: &mut Vec<Place>, name: &str, choice: &PlaceChoice) 
 }
 
 /// What the list of scripted locations sets of one (D-21): name, other spellings in a heading
-/// and the shooting location (`None`: none yet).
+/// the shooting location (`None`: none yet) and the group set by hand (`None`: the name's).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaceEdit {
     pub name: String,
     pub variants: Vec<String>,
     pub location: Option<String>,
+    pub group: Option<String>,
 }
 
 /// Place `id` as `edit` makes it, white space folded. A name the headings use and the edit
@@ -193,6 +195,7 @@ pub(crate) fn edited(
         name,
         variants,
         location: edit.location.clone(),
+        group: edit.group.as_deref().map(fold).filter(|g| !g.is_empty()),
     })
 }
 
@@ -218,6 +221,7 @@ mod tests {
             name: name.into(),
             variants: variants.iter().map(|v| (*v).into()).collect(),
             location: None,
+            group: None,
         }
     }
 
