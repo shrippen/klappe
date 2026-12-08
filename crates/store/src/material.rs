@@ -7,7 +7,7 @@
 //! <source folder>                       scanned and probed (probe.rs), never written
 //! ```
 
-mod offload;
+pub(crate) mod offload;
 mod probe;
 
 use std::collections::BTreeMap;

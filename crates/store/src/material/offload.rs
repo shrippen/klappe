@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::StoreError;
 use crate::files::{self, io_err};
 
-const DEVICE_FILE: &str = "geraet";
+pub(crate) const DEVICE_FILE: &str = "geraet";
 const REPORT_DIR: [&str; 2] = ["unterwegs", "abzug"];
 const REPORT_EXT: &str = "yaml";
 const TAKEN_EXT: &str = "genommen.yaml";
@@ -126,7 +126,7 @@ fn file_of(dir: &Path, sources_file: &Path, ext: &str) -> Result<Option<PathBuf>
 }
 
 /// The id in the file, which becomes a file name: a bad one is no id.
-fn device_id(file: &Path) -> Result<Option<String>, StoreError> {
+pub(crate) fn device_id(file: &Path) -> Result<Option<String>, StoreError> {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),

@@ -9,7 +9,7 @@ use crate::vfx::{points, Ticked};
 use crate::{project_edit, shot_edit};
 
 /// Puts `id` into `ids` or takes it out; `true` if that changed the list.
-fn set(ids: &mut Vec<String>, id: &str, tick: Ticked) -> bool {
+pub(super) fn set(ids: &mut Vec<String>, id: &str, tick: Ticked) -> bool {
     let at = ids.iter().position(|i| i == id);
 
     match (tick, at) {

@@ -125,8 +125,8 @@ TestCase {
     function test_the_tab_sits_between_the_scenes_and_the_locations() {
         const tabs = findChild(make(""), "tabs")
 
-        compare(tabs.model, ["Szenen", "Spielorte", "Drehorte", "Figuren", "Einstellungen"])
-        compare(tabs.counts, ["4", "2", "2", "0", ""])
+        compare(tabs.model, ["Szenen", "Spielorte", "Drehorte", "Figuren", "Einstellungen", "Datenblatt (Set)"])
+        compare(tabs.counts, ["4", "2", "2", "0", "", ""])
     }
 
     // Every tab shows whole at the width of the window of the screenshots (1440 x 900).

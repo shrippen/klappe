@@ -1638,6 +1638,7 @@ version = "0.0.1"
 dependencies = [
  "jiff",
  "klappe-abgleich",
+ "klappe-datenblatt",
  "klappe-export",
  "klappe-material",
  "klappe-model",

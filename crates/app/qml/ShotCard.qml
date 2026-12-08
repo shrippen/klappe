@@ -390,6 +390,17 @@ QQC2.ScrollView {
             onTurnedDown: card.turnedDown()
         }
 
+        // What the set recorded for the shot, and the checklist points it says are done (E-20).
+        ShotFromSet {
+            objectName: "shotFromSet"
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: Kirigami.Units.largeSpacing
+            texts: card.texts
+            controller: card.controller
+            shot: card.shot
+        }
+
         // Of the selected shot's camera, under the fields and smaller (D-49).
         CameraView {
             objectName: "cameraView"

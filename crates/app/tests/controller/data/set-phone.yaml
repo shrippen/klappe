@@ -1,0 +1,1314 @@
+schema: 8
+projects:
+- schema: 8
+  id: 1a452349-45c6-458d-a94d-397b6d2ef630
+  born: 1000-0-0000000a
+  deleted:
+    v: null
+    at: 0-0-00000000
+  belongs: {}
+  project:
+    v: Film
+    at: 1000-0-0000000a
+  settings:
+    v:
+      scan_gap_h: 2.0
+      day_start: 06:00:00
+      day_end: 20:00:00
+      focus_unit: m
+      first_day: DT01
+    at: 0-0-00000000
+  template:
+    fields:
+    - id: after_backup
+      level: day
+      label:
+        type: key
+        value: vfx.field.after_backup
+      kind:
+        type: check
+      order: 20
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: nachher.sicherung
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: after_clean_plate
+      level: day
+      label:
+        type: key
+        value: vfx.field.after_clean_plate
+      kind:
+        type: check
+      order: 30
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: nachher.clean_plate
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: after_clean_plate_clip
+      level: day
+      label:
+        type: key
+        value: vfx.field.after_clean_plate_clip
+      kind:
+        type: text
+      order: 40
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: nachher.clean_plate_clip
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: after_folders
+      level: day
+      label:
+        type: key
+        value: vfx.field.after_folders
+      kind:
+        type: check
+      order: 10
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: nachher.ordner
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: aperture
+      level: take
+      label:
+        type: key
+        value: vfx.field.aperture
+      kind:
+        type: number
+        unit: f/
+      order: 60
+      enabled: true
+      carry: true
+      required: true
+      condition: null
+      export_key: objektiv.blende
+      suggestions:
+      - '1.4'
+      - '2'
+      - '2.8'
+      - '4'
+      - '5.6'
+      - '8'
+      - '11'
+      - '16'
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: camera_body
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.camera_body
+      kind:
+        type: text
+      order: 110
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: kamera.modell
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: clap
+      level: take
+      label:
+        type: key
+        value: vfx.field.clap
+      kind:
+        type: check
+      order: 260
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: haken.klappe_hoerbar
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: filter
+      level: take
+      label:
+        type: key
+        value: vfx.field.filter
+      kind:
+        type: filter
+      order: 70
+      enabled: true
+      carry: true
+      required: false
+      condition: null
+      export_key: filter
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: focus_end
+      level: take
+      label:
+        type: key
+        value: vfx.field.focus_end
+      kind:
+        type: distance
+      order: 120
+      enabled: true
+      carry: true
+      required: false
+      condition: null
+      export_key: fokus.ende
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: focus_start
+      level: take
+      label:
+        type: key
+        value: vfx.field.focus_start
+      kind:
+        type: distance
+      order: 110
+      enabled: true
+      carry: true
+      required: false
+      condition: null
+      export_key: fokus.start
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: fps
+      level: take
+      label:
+        type: key
+        value: vfx.field.fps
+      kind:
+        type: number
+        unit: fps
+      order: 30
+      enabled: true
+      carry: true
+      required: true
+      condition: null
+      export_key: hero.fps
+      suggestions:
+      - '23.976'
+      - '24'
+      - '25'
+      - '30'
+      - '48'
+      - '50'
+      - '60'
+      - '120'
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri
+      kind:
+        type: yes_no
+      order: 10
+      enabled: true
+      carry: false
+      required: false
+      condition: null
+      export_key: einstellung_neu.hdri
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_colorcard
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_colorcard
+      kind:
+        type: check
+      order: 140
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.farbtafel
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_count
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_count
+      kind:
+        type: number
+        unit: null
+      order: 60
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.anzahl
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_first
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_first
+      kind:
+        type: text
+      order: 80
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.datei_erste
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_fixed
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_fixed
+      kind:
+        type: check
+      order: 130
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.iso_wb_fest
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_height
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_height
+      kind:
+        type: number
+        unit: cm
+      order: 30
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.hoehe_cm
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_iso
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_iso
+      kind:
+        type: number
+        unit: null
+      order: 40
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.iso
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_kelvin
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_kelvin
+      kind:
+        type: number
+        unit: K
+      order: 50
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.weissabgleich_k
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_last
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_last
+      kind:
+        type: text
+      order: 90
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.datei_letzte
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_position
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_position
+      kind:
+        type: text
+      order: 20
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.position
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_time
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_time
+      kind:
+        type: time
+      order: 100
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.uhrzeit
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hdri_times
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.hdri_times
+      kind:
+        type: text
+      order: 70
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hdri.belichtungszeiten
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: height
+      level: take
+      label:
+        type: key
+        value: vfx.field.height
+      kind:
+        type: number
+        unit: cm
+      order: 90
+      enabled: true
+      carry: true
+      required: true
+      condition: tripod
+      export_key: kamera.hoehe_cm
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: hero_profile
+      level: take
+      label:
+        type: key
+        value: vfx.field.hero_profile
+      kind:
+        type: text
+      order: 150
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: hero.farbraum
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: iso
+      level: take
+      label:
+        type: key
+        value: vfx.field.iso
+      kind:
+        type: number
+        unit: null
+      order: 10
+      enabled: true
+      carry: true
+      required: true
+      condition: null
+      export_key: hero.iso
+      suggestions:
+      - '100'
+      - '200'
+      - '400'
+      - '800'
+      - '1600'
+      - '3200'
+      - '6400'
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: kelvin
+      level: take
+      label:
+        type: key
+        value: vfx.field.kelvin
+      kind:
+        type: number
+        unit: K
+      order: 20
+      enabled: true
+      carry: true
+      required: true
+      condition: null
+      export_key: hero.weissabgleich_k
+      suggestions:
+      - '2700'
+      - '3200'
+      - '4300'
+      - '5600'
+      - '6500'
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: lens
+      level: take
+      label:
+        type: key
+        value: vfx.field.lens
+      kind:
+        type: lens
+      order: 50
+      enabled: true
+      carry: true
+      required: true
+      condition: null
+      export_key: objektiv
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: movement
+      level: take
+      label:
+        type: key
+        value: vfx.field.movement
+      kind:
+        type: choice
+        options:
+        - value: hand
+          label:
+            type: key
+            value: vfx.choice.movement.hand
+        - value: gimbal
+          label:
+            type: key
+            value: vfx.choice.movement.gimbal
+        - value: dolly
+          label:
+            type: key
+            value: vfx.choice.movement.dolly
+        - value: kran
+          label:
+            type: key
+            value: vfx.choice.movement.kran
+        - value: schwenk
+          label:
+            type: key
+            value: vfx.choice.movement.schwenk
+      order: 220
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: kamera.bewegung
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: note
+      level: take
+      label:
+        type: key
+        value: vfx.field.note
+      kind:
+        type: text
+      order: 320
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: notizen
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: offset
+      level: take
+      label:
+        type: key
+        value: vfx.field.offset
+      kind:
+        type: number
+        unit: s
+      order: 300
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: versatz_s
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: osmo
+      level: take
+      label:
+        type: key
+        value: vfx.field.osmo
+      kind:
+        type: check
+      order: 100
+      enabled: true
+      carry: true
+      required: false
+      condition: null
+      export_key: witness.lief
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: osmo_fixed
+      level: take
+      label:
+        type: key
+        value: vfx.field.osmo_fixed
+      kind:
+        type: check
+      order: 200
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: witness.fest_am_rig
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: osmo_lens
+      level: take
+      label:
+        type: key
+        value: vfx.field.osmo_lens
+      kind:
+        type: choice
+        options:
+        - value: vorne
+          label:
+            type: key
+            value: vfx.choice.osmo_lens.vorne
+        - value: hinten
+          label:
+            type: key
+            value: vfx.choice.osmo_lens.hinten
+      order: 230
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: fokusring.osmo_objektiv
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: osmo_profile
+      level: take
+      label:
+        type: key
+        value: vfx.field.osmo_profile
+      kind:
+        type: text
+      order: 160
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: witness.farbraum
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: pattern
+      level: take
+      label:
+        type: key
+        value: vfx.field.pattern
+      kind:
+        type: check
+      order: 140
+      enabled: true
+      carry: true
+      required: false
+      condition: null
+      export_key: muster.drin
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: pattern_from
+      level: take
+      label:
+        type: key
+        value: vfx.field.pattern_from
+      kind:
+        type: number
+        unit: s
+      order: 280
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: muster.von_s
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: pattern_to
+      level: take
+      label:
+        type: key
+        value: vfx.field.pattern_to
+      kind:
+        type: number
+        unit: s
+      order: 290
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: muster.bis_s
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: resolution
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.resolution
+      kind:
+        type: text
+      order: 120
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: hero.aufloesung
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: ring
+      level: take
+      label:
+        type: key
+        value: vfx.field.ring
+      kind:
+        type: choice
+        options:
+        - value: band
+          label:
+            type: key
+            value: vfx.choice.ring.band
+        - value: graviert
+          label:
+            type: key
+            value: vfx.choice.ring.graviert
+      order: 130
+      enabled: true
+      carry: true
+      required: false
+      condition: null
+      export_key: fokusring.art
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: ring_carrier
+      level: take
+      label:
+        type: key
+        value: vfx.field.ring_carrier
+      kind:
+        type: choice
+        options:
+        - value: tape
+          label:
+            type: key
+            value: vfx.choice.carrier.tape
+        - value: papier
+          label:
+            type: key
+            value: vfx.choice.carrier.papier
+      order: 190
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: fokusring.traeger
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: ring_diameter
+      level: take
+      label:
+        type: key
+        value: vfx.field.ring_diameter
+      kind:
+        type: number
+        unit: mm
+      order: 170
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: fokusring.durchmesser_mm
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: ring_klecks
+      level: take
+      label:
+        type: key
+        value: vfx.field.ring_klecks
+      kind:
+        type: check
+      order: 250
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: fokusring.in_klecks
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: ring_stroke
+      level: take
+      label:
+        type: key
+        value: vfx.field.ring_stroke
+      kind:
+        type: number
+        unit: mm
+      order: 180
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: fokusring.strich_mm
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: ring_sweep
+      level: take
+      label:
+        type: key
+        value: vfx.field.ring_sweep
+      kind:
+        type: check
+      order: 240
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: fokusring.sweep
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: ring_whole
+      level: take
+      label:
+        type: key
+        value: vfx.field.ring_whole
+      kind:
+        type: check
+      order: 210
+      enabled: false
+      carry: true
+      required: false
+      condition: null
+      export_key: fokusring.ganz_im_bildkreis
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: setup_note
+      level: new_setup
+      label:
+        type: key
+        value: vfx.field.setup_note
+      kind:
+        type: text
+      order: 150
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: notiz_einstellung
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: shutter
+      level: take
+      label:
+        type: key
+        value: vfx.field.shutter
+      kind:
+        type: text
+      order: 40
+      enabled: true
+      carry: true
+      required: true
+      condition: null
+      export_key: hero.shutter
+      suggestions:
+      - 45°
+      - 90°
+      - 172.8°
+      - 180°
+      - 360°
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: splat_colorcard
+      level: splat
+      label:
+        type: key
+        value: vfx.field.splat_colorcard
+      kind:
+        type: check
+      order: 20
+      enabled: true
+      carry: false
+      required: false
+      condition: null
+      export_key: erinnerung.farbtafel
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: splat_distometer
+      level: splat
+      label:
+        type: key
+        value: vfx.field.splat_distometer
+      kind:
+        type: check
+      order: 40
+      enabled: true
+      carry: false
+      required: false
+      condition: null
+      export_key: erinnerung.distometer
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: splat_light
+      level: splat
+      label:
+        type: key
+        value: vfx.field.splat_light
+      kind:
+        type: check
+      order: 30
+      enabled: true
+      carry: false
+      required: false
+      condition: null
+      export_key: erinnerung.licht_wie_dreh
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: splat_nikon
+      level: splat
+      label:
+        type: key
+        value: vfx.field.splat_nikon
+      kind:
+        type: check
+      order: 60
+      enabled: true
+      carry: false
+      required: false
+      condition: null
+      export_key: erinnerung.nikon
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: splat_osmo
+      level: splat
+      label:
+        type: key
+        value: vfx.field.splat_osmo
+      kind:
+        type: check
+      order: 50
+      enabled: true
+      carry: false
+      required: false
+      condition: null
+      export_key: erinnerung.osmo
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: splat_pattern
+      level: splat
+      label:
+        type: key
+        value: vfx.field.splat_pattern
+      kind:
+        type: check
+      order: 10
+      enabled: true
+      carry: false
+      required: false
+      condition: null
+      export_key: erinnerung.kalibriermuster
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: tripod
+      level: take
+      label:
+        type: key
+        value: vfx.field.tripod
+      kind:
+        type: check
+      order: 80
+      enabled: true
+      carry: true
+      required: false
+      condition: null
+      export_key: kamera.stativ
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: useful
+      level: take
+      label:
+        type: key
+        value: vfx.field.useful
+      kind:
+        type: check
+      order: 270
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: haken.brauchbar
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+    - id: vfx_tasks
+      level: take
+      label:
+        type: key
+        value: vfx.field.vfx_tasks
+      kind:
+        type: text
+      order: 310
+      enabled: false
+      carry: false
+      required: false
+      condition: null
+      export_key: vfx
+      suggestions: []
+      born: 0-0-00000000
+      at: 0-0-00000000
+      deleted:
+        v: null
+        at: 0-0-00000000
+  lenses: []
+  filters:
+  - id: 9ec1cc8f-6a7d-4d23-b577-f2fe3cfdf905
+    born: 0-1-00000000
+    spec:
+      v:
+        name: ND
+        strengths:
+        - '0.3'
+        - '0.6'
+        - '0.9'
+        - '1.2'
+        - '1.5'
+        - '1.8'
+      at: 0-0-00000000
+    deleted:
+      v: null
+      at: 0-0-00000000
+  - id: 4ebed649-d94a-437c-bc00-2ecb35b24593
+    born: 0-2-00000000
+    spec:
+      v:
+        name: Black Pro-Mist
+        strengths:
+        - 1/8
+        - 1/4
+        - 1/2
+        - '1'
+      at: 0-0-00000000
+    deleted:
+      v: null
+      at: 0-0-00000000
+  - id: f4fbf8fd-efe5-40d6-aec5-22e6c51ecb55
+    born: 0-3-00000000
+    spec:
+      v:
+        name: Pol
+        strengths: []
+      at: 0-0-00000000
+    deleted:
+      v: null
+      at: 0-0-00000000
+  days:
+  - id: cf053e32-80d0-4d17-82b9-d50c4e2b1800
+    born: 1001-0-0000000a
+    name:
+      v: DT01
+      at: 1001-0-0000000a
+    date:
+      v: 2026-12-03
+      at: 1001-0-0000000a
+    values: {}
+    deleted:
+      v: null
+      at: 0-0-00000000
+    belongs: {}
+  takes:
+  - id: 8c587b0c-cfd3-4281-81c3-dbc83d7b8812
+    born: 1011-0-0000000a
+    day_id: cf053e32-80d0-4d17-82b9-d50c4e2b1800
+    slate:
+      v:
+        picture: '5'
+        setup: '1'
+        take: 1
+      at: 1011-0-0000000a
+    time:
+      v: 2026-12-03T14:20:00+01:00
+      at: 1011-0-0000000a
+    values: {}
+    deleted:
+      v: null
+      at: 0-0-00000000
+    splat:
+      v: null
+      at: 1011-0-0000000a
+  - id: e7624380-5712-431a-b200-a1e290129a02
+    born: 1012-0-0000000a
+    day_id: cf053e32-80d0-4d17-82b9-d50c4e2b1800
+    slate:
+      v:
+        picture: '5'
+        setup: '1'
+        take: 2
+      at: 1012-0-0000000a
+    time:
+      v: 2026-12-03T14:20:00+01:00
+      at: 1012-0-0000000a
+    values: {}
+    deleted:
+      v: null
+      at: 0-0-00000000
+    splat:
+      v: null
+      at: 1012-0-0000000a
+  splats: []
+  setups:
+  - id: c1ad45ce-6c0e-5c43-9cd6-2019c7815aae
+    born: 1002-0-0000000a
+    day_id: cf053e32-80d0-4d17-82b9-d50c4e2b1800
+    picture: '5'
+    setup: '1'
+    values:
+      hdri:
+        v:
+          type: bool
+          value: true
+        at: 1020-0-0000000a
+    shot:
+      v:
+        id: s12-1
+        number: '5.1'
+      at: 1002-0-0000000a
+  media: []

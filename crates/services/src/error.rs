@@ -182,6 +182,9 @@ pub enum ServiceError {
     /// The WebDAV sync refused (D-73).
     #[error(transparent)]
     Sync(crate::abgleich::SyncProblem),
+    /// The data from the set: a file that cannot be read, or an edit refused.
+    #[error(transparent)]
+    SetData(crate::set_data::SetProblem),
     /// The example's old copy was set aside, then the fresh one could not be written.
     #[error("{source}; the old copy is at {}", .aside.display())]
     ExampleAside {
