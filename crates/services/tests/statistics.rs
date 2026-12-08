@@ -468,7 +468,8 @@ fn the_median_of_an_even_number_of_scenes_rounds_up() {
 
 const WORDS_TITLE: &str = "Häufigste Wörter";
 
-/// A one-scene book with `body` after the heading; BOB and ANNA (also ANNI and "Dr. Weber")
+/// A one-scene book with `body` after the heading; BOB and ANNA (also ANNI, "Dr. Weber" and
+/// "Strauß")
 /// are characters, a boneyard holds a word that must not count. Returns the rows of the table
 /// of words, header included.
 fn word_rows(name: &str, language: Option<ScriptLanguage>, body: &str) -> Vec<String> {
@@ -477,7 +478,7 @@ fn word_rows(name: &str, language: Option<ScriptLanguage>, body: &str) -> Vec<St
     project.script.language = language;
     project.characters = vec![
         character("bob", &[]),
-        character("anna", &["Anni", "Dr. Weber"]),
+        character("anna", &["Anni", "Dr. Weber", "Strauß"]),
     ];
     project.scenes = vec![scene("aaaa", "1", "INT. SAAL – TAG", BookState::InBook)];
     let book = format!("INT. SAAL – TAG #1#\n\n{body}\n\n/*\nSpuk Spuk Spuk Spuk\n*/\n");
@@ -748,4 +749,19 @@ fn the_extension_of_a_cue_is_no_word() {
         );
     }
     assert!(rows.contains(&"ZED,1"), "{rows:?}");
+}
+
+#[test]
+fn a_name_with_sharp_s_is_not_counted_when_written_with_ss() {
+    let body = "STRAUSS\nHallo.\n\nStrauss kommt. Strauß geht.";
+
+    let rows = word_rows("stat-w-sharp-s", None, body);
+
+    let rows = rows_of(&rows);
+    for name in ["STRAUSS", "Strauss", "Strauß"] {
+        assert!(
+            !rows.iter().any(|r| r.starts_with(&format!("{name},"))),
+            "{name}: {rows:?}"
+        );
+    }
 }

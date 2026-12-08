@@ -57,16 +57,24 @@ fn fillers(language: Language) -> HashSet<String> {
     list.lines().map(str::to_owned).collect()
 }
 
-/// The words of a name or alias in lower case: `Dr. Weber` is `dr` and `weber`.
+/// `word` in lower case with ß as ss, as a cue in capitals writes it: `Strauß` and `STRAUSS`
+/// are both `strauss`.
+fn name_key(word: &str) -> String {
+    word.to_lowercase().replace('ß', "ss")
+}
+
+/// The keys of the words of a name or alias: `Dr. Weber` is `dr` and `weber`.
 fn name_words(character: &Character) -> impl Iterator<Item = String> + '_ {
     std::iter::once(&character.name)
         .chain(&character.aliases)
         .flat_map(|n| n.split_whitespace())
-        .filter_map(|w| clean(w).map(|w| w.to_lowercase()))
+        .filter_map(|w| clean(w).map(|w| name_key(&w)))
 }
 
 /// Whether the lower case `word` is a name, or a name with a genitive.
 fn is_name(word: &str, names: &HashSet<String>) -> bool {
+    let word = name_key(word);
+    let word = word.as_str();
     let stem = GENITIVES.iter().find_map(|g| word.strip_suffix(g));
 
     names.contains(word) || stem.is_some_and(|s| names.contains(s))
