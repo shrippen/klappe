@@ -74,6 +74,15 @@ impl ScriptPages {
     }
 }
 
+impl ScriptPages {
+    /// What the page of text line `line` is called on paper (`3`, `3A`).
+    pub(crate) fn label_at(&self, line: usize) -> String {
+        let started = self.breaks.iter().rev().find(|b| b.line <= line);
+
+        started.map_or_else(|| 1.to_string(), |b| b.label.clone())
+    }
+}
+
 /// The catalogue key of the title page's bookmark.
 const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
 

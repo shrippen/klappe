@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use klappe_model::FormatCheck;
+use klappe_script::TextKind;
 
 use crate::{Report, ScriptFormat};
 
@@ -58,6 +59,26 @@ impl FormatCheckRow {
             .map(|c| FormatCheckRow {
                 name: c.name(),
                 key: c.key(),
+            })
+            .into()
+    }
+}
+
+/// One kind of line the search can be limited to (K-81): `name` is `heading`, `key` the
+/// catalogue key of its name (`search.kind.<name>`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct KindRow {
+    pub name: &'static str,
+    pub key: String,
+}
+
+impl KindRow {
+    /// Every kind, in the order the search offers them. It does not depend on a project.
+    pub fn all() -> Vec<KindRow> {
+        TextKind::SEARCHABLE
+            .map(|k| KindRow {
+                name: k.name(),
+                key: format!("search.kind.{}", k.name()),
             })
             .into()
     }
