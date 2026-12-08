@@ -253,3 +253,10 @@ fn the_revisions_skip_a_struck_heading_in_a_numbered_book() {
         "{csv:?}"
     );
 }
+
+#[test]
+fn the_revisions_name_a_removed_scene_of_an_unnumbered_version_by_its_place() {
+    let csv = revisions("printed-rev-old", &old_book(false), &now_book(false));
+
+    assert_eq!(numbers(&csv)[0], "2,INT. B - TAG", "{csv:?}");
+}
