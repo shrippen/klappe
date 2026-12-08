@@ -693,3 +693,43 @@ fn the_key_stays_when_the_project_moves() {
 
     assert_eq!(read_konto(&moved).unwrap().unwrap().key(), konto.key());
 }
+
+/// E-19: the phones' files in `unterwegs/vfx/` only come down; Klappe puts its own file and
+/// never writes or deletes another device's file on the server.
+#[test]
+fn the_files_of_other_devices_in_unterwegs_only_come_down() {
+    const PHONE: &str = "unterwegs/vfx/0000000a.yaml";
+    const MEDIUM: &str = "unterwegs/vfx/medien/0000000a/x.jpg";
+    const OWN: &str = "unterwegs/vfx/0000000b.yaml";
+    let f = synced("unterwegs");
+
+    f.dav.put(&remote(PHONE), b"schema: 8\nprojects: []\n");
+    f.dav.put(&remote(MEDIUM), b"jpg");
+    let first = f.ab.run().unwrap();
+    assert_eq!((first.up, first.down), (0, 2));
+    assert_eq!(read(&f.dir, PHONE), "schema: 8\nprojects: []\n");
+
+    // Klappe writes its own file; the phone writes its own again.
+    write(&f.dir, OWN, "schema: 8\nprojects: []\n");
+    f.dav
+        .put(&remote(PHONE), b"schema: 8\nprojects: []\n# neu\n");
+    let second = f.ab.run().unwrap();
+    assert_eq!((second.up, second.down, second.deleted), (1, 1, 0));
+    assert_eq!(
+        f.dav.get(&remote(OWN)),
+        Some(b"schema: 8\nprojects: []\n".to_vec())
+    );
+
+    let puts: Vec<String> = f.dav.puts().into_iter().map(|r| r.path).collect();
+    for other in [PHONE, MEDIUM] {
+        assert!(puts.iter().all(|p| !p.ends_with(other)), "{puts:?}");
+    }
+    let deletes = f
+        .dav
+        .requests()
+        .into_iter()
+        .filter(|r| r.method == "DELETE")
+        .count();
+    assert_eq!(deletes, 0);
+    assert_eq!(f.ab.run().unwrap().up, 0);
+}
