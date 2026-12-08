@@ -38,8 +38,8 @@ mod xml;
 
 pub use align::{align, heading_print, scene_states, Alignment, Fingerprint, Outcome, SceneState};
 pub use assist::{
-    can_suggest, heading_like, heading_outdoor, heading_place, line_slot, suggest, Context, Stage,
-    Suggestions, Vocabulary,
+    can_suggest, heading_like, heading_outdoor, heading_place, heading_time, line_slot, suggest,
+    Context, Stage, Suggestions, Vocabulary,
 };
 pub use caps::typed_caps;
 pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSpot, SourceSpot};
