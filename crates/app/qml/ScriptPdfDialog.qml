@@ -2,13 +2,15 @@ import QtQuick
 import QtQuick.Dialogs
 import Kante
 
-// DB-70: asks how the screenplay is output as PDF, then where. The paper starts from the
+// DB-70: asks how the screenplay is output as PDF, then where. With `treatment` (K-18) it is the
+// treatment: only the paper is asked, the switches do not apply. The paper starts from the
 // project's and is kept there by the export; scene numbers and header line are asked each
 // time. Cancelling either step writes nothing. The folder of the last output, of any dialog, is
 // the controller's to offer.
 //
 //   request() → Papier A4 | Letter, Szenennummern, Kopfzeile, Fassungen → file dialog
 //             → controller.exportScript("a4", "shown", "title", "on", file)
+//   treatment: request() → Papier → file dialog → controller.exportTreatment("a4", file)
 FormDialog {
     id: dialog
 
@@ -17,6 +19,8 @@ FormDialog {
     property var papers: []
     /// The project's paper for the screenplay, as an id; the dialog starts from it.
     property string projectPaper: ""
+    /// The treatment instead of the screenplay: only the paper is asked.
+    property bool treatment: false
     /// What is chosen.
     property string paper: "a4"
     property bool numbers: true
@@ -26,7 +30,7 @@ FormDialog {
     /// How many versions are locked; the switch shows from one.
     property int versions: 0
 
-    title: texts.t("script.pdfTitle")
+    title: texts.t(treatment ? "script.treatmentTitle" : "script.pdfTitle")
     acceptText: texts.t("export.next")
 
     function request() {
@@ -38,7 +42,7 @@ FormDialog {
 
     // The file dialog, offered the project's title.
     function pick() {
-        files.title = texts.t("script.pdfPick")
+        files.title = texts.t(treatment ? "script.treatmentPick" : "script.pdfPick")
         files.nameFilters = [texts.t("script.pdfFilter")]
         files.defaultSuffix = "pdf"
         files.currentFile = suggestion()
@@ -51,6 +55,9 @@ FormDialog {
 
     // The file was chosen: writes.
     function save(url) {
+        if (treatment) {
+            return controller.exportTreatment(paper, url)
+        }
         return controller.exportScript(paper, numbers ? "shown" : "hidden", headerLine ? "title" : "off",
             revisions && versions > 0 ? "on" : "off", url)
     }
@@ -74,19 +81,21 @@ FormDialog {
     }
     KanteSwitch {
         objectName: "numbers"
+        visible: !dialog.treatment
         text: dialog.texts.t("script.sceneNumbers")
         checked: dialog.numbers
         onToggled: dialog.numbers = checked
     }
     KanteSwitch {
         objectName: "header"
+        visible: !dialog.treatment
         text: dialog.texts.t("script.header")
         checked: dialog.headerLine
         onToggled: dialog.headerLine = checked
     }
     KanteSwitch {
         objectName: "revisions"
-        visible: dialog.versions > 0
+        visible: !dialog.treatment && dialog.versions > 0
         text: dialog.texts.t("script.revisions")
         checked: dialog.revisions
         onToggled: dialog.revisions = checked

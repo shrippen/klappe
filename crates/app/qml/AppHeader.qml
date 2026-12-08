@@ -214,6 +214,7 @@ RowLayout {
         KanteMenuItem { objectName: "reportElements"; action: cmds.reportCommands.elements; iconRoom: true }
         KanteMenuSection { text: header.texts.t("script.title") }
         KanteMenuItem { objectName: "scriptPdf"; action: cmds.actScriptPdf; iconRoom: true }
+        KanteMenuItem { objectName: "treatmentPdf"; action: cmds.actTreatmentPdf; iconRoom: true }
         KanteMenuItem { objectName: "scriptFdx"; action: cmds.actScriptFdx; iconRoom: true }
         KanteMenuItem { objectName: "scriptFadeIn"; action: cmds.actScriptFadeIn; iconRoom: true }
         KanteMenuItem { objectName: "scriptOsf"; action: cmds.actScriptOsf; iconRoom: true }

@@ -12,6 +12,7 @@
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //!                       [--scene-numbers] [--header] [--revisions] [--changed-pages]
+//! klappe-cli treatment-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
 //! klappe-cli script-fadein --project <folder> --out <file> [--language de|en]
@@ -45,7 +46,7 @@ use klappe_services::{
 use open::open_project;
 use script::{
     print_of, script_check, script_fadein, script_fdx, script_osf, script_pdf, sides_pdf,
-    PrintFlags,
+    treatment_pdf, PrintFlags,
 };
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -162,6 +163,22 @@ enum Command {
         /// numbers, without a title page; implies --revisions.
         #[arg(long)]
         changed_pages: bool,
+    },
+    /// The treatment as PDF in Courier (K-18): title and author, the sections as headings and
+    /// the synopses of the scenes as paragraphs; names the scenes without a synopsis on stderr.
+    TreatmentPdf {
+        /// The project folder.
+        #[arg(long)]
+        project: PathBuf,
+        /// The PDF to write.
+        #[arg(long)]
+        out: PathBuf,
+        /// Paper of the pages; the project's own (A4 if never chosen) if left out.
+        #[arg(long, value_parser = script_paper_arg)]
+        paper: Option<ScriptPaper>,
+        /// Language of the messages; the system's if left out.
+        #[arg(long, value_enum)]
+        language: Option<LanguageArg>,
     },
     /// The sides of a character as PDF (DB-62): the scenes it speaks in, whole, with their
     /// scene numbers, the character's name above every page.
@@ -312,6 +329,12 @@ fn main() -> ExitCode {
 
             script_pdf(&project, &out, paper, &print)
         }
+        Command::TreatmentPdf {
+            project,
+            out,
+            paper,
+            language,
+        } => treatment_pdf(&project, &out, paper, language_of(language)),
         Command::ScriptCheck { project, language } => script_check(&project, language_of(language)),
         Command::ScriptFdx {
             project,

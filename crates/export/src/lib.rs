@@ -39,6 +39,7 @@ mod stroke;
 mod style;
 mod svg;
 mod table;
+mod treatment;
 mod vfx_sheet;
 mod video;
 mod xlsx;
@@ -62,6 +63,7 @@ pub use script::{
     ScriptSheet, SheetPage, TitlePage, Underline, ASCENT_PT as SCRIPT_ASCENT_PT,
     FONT_PT as SCRIPT_FONT_PT,
 };
+pub use treatment::{Treatment, TreatmentPart};
 pub use video::{video_program_found, VideoSpec, VideoWriter, FFMPEG};
 
 /// The plan on one page as SVG.
@@ -156,6 +158,12 @@ pub fn pdf_with_views(
 /// embedded): the title page when it has anything, then the pages.
 pub fn script_pdf(sheet: &ScriptSheet) -> Vec<u8> {
     script::pdf(sheet)
+}
+
+/// A treatment as PDF 1.4 in Courier on `paper`: title and author, then headings and
+/// paragraphs as running text. Without a paragraph: `ExportError::EmptyTreatment`.
+pub fn treatment_pdf(treatment: &Treatment, paper: Paper) -> Result<Vec<u8>, ExportError> {
+    treatment::treatment_pdf(treatment, paper)
 }
 
 /// The pages `script_pdf` prints, each text where it stands on the paper, for a surface that

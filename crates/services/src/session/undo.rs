@@ -80,6 +80,21 @@ impl Session {
         }
     }
 
+    /// Like `commit_script`, and the step also wrote `answer` to its file: undo and redo write
+    /// it again or take it back, together with the text.
+    pub(super) fn commit_script_answer(
+        &mut self,
+        next: Project,
+        script: &str,
+        step: &str,
+        answer: AnswerDelta,
+    ) {
+        self.commit_script(next, script, step);
+        if let Some(last) = self.undo.last_mut() {
+            last.answer = Some(answer);
+        }
+    }
+
     fn commit_with(&mut self, next: Project, script: Option<String>, step: &str) {
         let project = std::mem::replace(&mut self.project, next);
         self.undo.push(Snapshot {

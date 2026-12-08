@@ -3,10 +3,10 @@
 //! (`ELISABETH`). Action and dialogue text is not searched: a name in a sentence may be
 //! meant differently.
 
-use klappe_model::{same_character_name, Character, Project, Scene};
+use klappe_model::{same_character_name, Character, Place, Project, Scene};
 use klappe_script::{
-    number_token, parse, parse_located, same_number, scene_spans, Element, Located, SceneSpan,
-    FORCE_CHARACTER,
+    heading_place, is_omitted, number_token, parse, parse_located, same_number, scene_spans,
+    Element, Located, SceneSpan, FORCE_CHARACTER,
 };
 use serde::Serialize;
 
@@ -114,6 +114,45 @@ pub(crate) fn character_text(
     name: &str,
 ) -> Option<String> {
     rewrite(text, &cue_lines(project, text, id, name))
+}
+
+/// The text with the place named `name` in every heading `place` is called by (K-30). Only the
+/// place changes: prefix (`INT.`), time of day, number and notes stay. `None` when no heading
+/// changes.
+pub(crate) fn place_text(text: &str, place: &Place, name: &str) -> Option<String> {
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let mut changes = Vec::new();
+
+    for head in parse_located(text) {
+        let Element::SceneHeading { text: old, .. } = &head.element else {
+            continue;
+        };
+        let called = heading_place(old);
+        if is_omitted(old) || called.is_empty() || !place.is_called(called) || called == name {
+            continue;
+        }
+
+        // `called` is a slice of `old`.
+        let at = called.as_ptr() as usize - old.as_ptr() as usize;
+        let renamed = format!("{}{name}{}", &old[..at], &old[at + called.len()..]);
+        let line = head.lines.first().copied()?;
+        let Some(new_line) = lines
+            .get(line)
+            .and_then(|raw| replace_once(raw, old, &renamed))
+        else {
+            continue;
+        };
+
+        changes.push(LineChange {
+            line,
+            kind: ChangeKind::Heading,
+            from: called.to_owned(),
+            to: name.to_owned(),
+            new_line,
+        });
+    }
+
+    rewrite(text, &changes)
 }
 
 /// How often the character's cue stands in the script of `scene`.
