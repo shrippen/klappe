@@ -6,7 +6,7 @@ import "../../qml"
 // The format check in the window (K-23) with the real controller and text tools: the bar opens,
 // the arrows go to each problem and mark it, "Beheben" and "Alle gleichen beheben" are one
 // step of the text's undo history each, a clean book says "Keine Formfehler" and the bar stays
-// open, and typing checks again.
+// open, typing checks again, and a check switched off leaves the bar.
 Item {
     id: root
 
@@ -54,6 +54,23 @@ Item {
             if (label !== "Formfehler 1 von 1") {
                 return root.fail("count after typing: " + label)
             }
+            // A check switched off in the project dialog is gone from the open bar.
+            if (!ctl.setFormatCheck("edge_space", false)) {
+                return root.fail("setFormatCheck")
+            }
+            switched.start()
+        }
+    }
+
+    Timer {
+        id: switched
+        interval: 600
+        onTriggered: {
+            const lint = view.lint
+            if (lint.findings.length !== 0) {
+                return root.fail("a check switched off leaves the bar: " + JSON.stringify(lint.findings))
+            }
+            ctl.setFormatCheck("edge_space", true)
             Qt.exit(0)
         }
     }

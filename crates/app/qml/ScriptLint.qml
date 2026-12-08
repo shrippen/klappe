@@ -138,6 +138,14 @@ Item {
         }
     }
 
+    // The project changed, a check switched in its dialog among it: the open card checks again.
+    Connections {
+        target: bar.controller
+        function onProjectJsonChanged() {
+            bar.touched()
+        }
+    }
+
     Timer {
         id: rest
         interval: bar.restMs
