@@ -20,7 +20,16 @@ TestCase {
         property var calls: []
         // The project view takes the choice the controller was given, as the session does.
         property var checks: ({})
+        // services/views/output.rs `FormatCheckRow::all`.
+        readonly property var rows: [
+            { name: "lowercase_character", key: "lowercaseCharacter" },
+            { name: "orphan_parenthetical", key: "orphanParenthetical" },
+            { name: "double_blank", key: "doubleBlank" },
+            { name: "edge_space", key: "edgeSpace" },
+            { name: "heading_without_time", key: "headingWithoutTime" }
+        ]
 
+        function formatCheckList() { return JSON.stringify(rows) }
         function setFormatCheck(key, on) {
             calls.push([key, on])
             const next = Object.assign({}, checks)
@@ -87,5 +96,24 @@ TestCase {
     function test_the_words_are_the_ones_of_the_check_and_follow_the_language() {
         compare(findChild(make(), "check_lowercase_character").text, "Figur in Kleinschrift")
         compare(findChild(make({ texts: en }), "check_edge_space").text, "Blanks at the edge")
+    }
+
+    function test_the_five_are_shown_in_this_order_with_their_german_words() {
+        const form = make()
+        const words = ["Figur in Kleinschrift", "Klammer ohne Figur", "Doppelte Leerzeile",
+                       "Leerzeichen am Rand", "Kopf ohne Tageszeit"]
+        const found = []
+
+        for (const key of keys) {
+            found.push(findChild(form, "check_" + key))
+        }
+        for (let i = 0; i < keys.length; i++) {
+            compare(found[i].text, words[i], keys[i])
+            if (i > 0) {
+                const a = found[i - 1].mapToItem(form, 0, 0)
+                const b = found[i].mapToItem(form, 0, 0)
+                verify(b.y > a.y || b.x > a.x, "order at " + keys[i])
+            }
+        }
     }
 }

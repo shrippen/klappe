@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use klappe_model::{character_key, FormatChecks};
+use klappe_model::{character_key, FormatCheck, FormatChecks};
 
 use crate::assist::heading_time;
 use crate::parse::{
@@ -26,21 +26,6 @@ const BLANKS: [char; 2] = [' ', '\t'];
 /// The typographic apostrophe, as in `O’BRIEN`.
 const APOSTROPHE: char = '\u{2019}';
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Problem {
-    /// A cue typed in lower case, so Fountain reads it and its dialogue as action.
-    LowercaseCharacter,
-    /// A `(…)` line with no cue or dialogue right before it.
-    OrphanParenthetical,
-    /// The second of two or more blank lines.
-    DoubleBlank,
-    /// A blank or tab at the end of a line, or at the start of a line that is no action,
-    /// dialogue or centered text.
-    EdgeSpace,
-    /// A scene heading without a time of day after ` - `.
-    HeadingWithoutTime,
-}
-
 /// A place of the text: line `line` from byte `start` to just before byte `end`, counted from 0
 /// (the whole line when `start` is 0 and `end` its length).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,7 +33,7 @@ pub struct Finding {
     pub line: usize,
     pub start: usize,
     pub end: usize,
-    pub problem: Problem,
+    pub problem: FormatCheck,
 }
 
 /// What each line of the text is, and which lines the check leaves alone.
@@ -102,19 +87,19 @@ pub fn check_with(text: &str, checks: &FormatChecks) -> Vec<Finding> {
             continue;
         }
 
-        if checks.edge_space {
+        if checks.is_on(FormatCheck::EdgeSpace) {
             edge_space(&doc, line, &mut found);
         }
-        if checks.double_blank {
+        if checks.is_on(FormatCheck::DoubleBlank) {
             double_blank(&doc, line, &mut found);
         }
-        if checks.lowercase_character {
+        if checks.is_on(FormatCheck::LowercaseCharacter) {
             lowercase_cue(&doc, line, &mut found);
         }
-        if checks.orphan_parenthetical {
+        if checks.is_on(FormatCheck::OrphanParenthetical) {
             orphan_paren(&doc, line, &mut found);
         }
-        if checks.heading_without_time {
+        if checks.is_on(FormatCheck::HeadingWithoutTime) {
             no_time(&doc, line, &mut found);
         }
     }
@@ -203,7 +188,7 @@ impl Doc<'_> {
         self.in_note[line] || self.lines[line].contains(NOTE_OPEN)
     }
 
-    fn found(&self, line: usize, span: Range<usize>, problem: Problem) -> Finding {
+    fn found(&self, line: usize, span: Range<usize>, problem: FormatCheck) -> Finding {
         Finding {
             line,
             start: span.start,
@@ -223,7 +208,7 @@ fn edge_space(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
 
     let end = text.trim_end_matches(BLANKS).len();
     if end < text.len() {
-        found.push(doc.found(line, end..text.len(), Problem::EdgeSpace));
+        found.push(doc.found(line, end..text.len(), FormatCheck::EdgeSpace));
     }
 
     let start = text.len() - text.trim_start_matches(BLANKS).len();
@@ -232,7 +217,7 @@ fn edge_space(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
         TextKind::Heading | TextKind::Character | TextKind::Transition
     );
     if start > 0 && start < text.len() && marked {
-        found.push(doc.found(line, 0..start, Problem::EdgeSpace));
+        found.push(doc.found(line, 0..start, FormatCheck::EdgeSpace));
     }
 }
 
@@ -245,7 +230,7 @@ fn double_blank(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
     let started =
         (0..line).any(|i| !doc.is_blank(i) && doc.kinds[i] != TextKind::Title && !doc.boneyard[i]);
     if started {
-        found.push(doc.found(line, 0..0, Problem::DoubleBlank));
+        found.push(doc.found(line, 0..0, FormatCheck::DoubleBlank));
     }
 }
 
@@ -273,7 +258,7 @@ fn lowercase_cue(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
         |l| matches!(&l.element, crate::Element::Character { name, .. } if doc.knows(name)),
     );
     if cue {
-        found.push(doc.found(line, doc.trimmed(line), Problem::LowercaseCharacter));
+        found.push(doc.found(line, doc.trimmed(line), FormatCheck::LowercaseCharacter));
     }
 }
 
@@ -310,7 +295,7 @@ fn orphan_paren(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
     let plain = doc.kinds[line] == TextKind::Action && !doc.has_note(line);
     let paren = text.starts_with(OPEN_PAREN) && text.ends_with(CLOSE_PAREN);
     if plain && paren && doc.after_blank(line) {
-        found.push(doc.found(line, doc.trimmed(line), Problem::OrphanParenthetical));
+        found.push(doc.found(line, doc.trimmed(line), FormatCheck::OrphanParenthetical));
     }
 }
 
@@ -322,6 +307,6 @@ fn no_time(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
     }
 
     if heading_time(split_number(text).0).is_none() {
-        found.push(doc.found(line, doc.trimmed(line), Problem::HeadingWithoutTime));
+        found.push(doc.found(line, doc.trimmed(line), FormatCheck::HeadingWithoutTime));
     }
 }

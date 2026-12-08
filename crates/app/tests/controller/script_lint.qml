@@ -55,6 +55,16 @@ Item {
             if (label !== texts.t("lint.count", { current: 1, total: 1 })) {
                 return root.fail("count after typing: " + label)
             }
+            // Each of the five can be switched; a name that is none is refused.
+            for (const key of ["lowercase_character", "orphan_parenthetical", "double_blank",
+                               "edge_space", "heading_without_time"]) {
+                if (!ctl.setFormatCheck(key, false) || !ctl.setFormatCheck(key, true)) {
+                    return root.fail("setFormatCheck " + key)
+                }
+            }
+            if (ctl.setFormatCheck("nothing", false)) {
+                return root.fail("an unknown check was taken")
+            }
             // A check switched off in the project dialog is gone from the open bar.
             if (!ctl.setFormatCheck("edge_space", false)) {
                 return root.fail("setFormatCheck")

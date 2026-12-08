@@ -59,7 +59,7 @@ pub use flow::{
 pub use goto::{read_wish, Wish};
 pub use inline::{inline_notes, inline_runs, plain_text, Marks, Run};
 pub use kinds::{located_kinds, text_kinds, TextKind};
-pub use lint::{check, check_with, Finding, Problem};
+pub use lint::{check, check_with, Finding};
 pub use lint_fix::{fix, fixable};
 pub use numbering::{
     is_omitted, number_key, number_scenes, same_number, NumberMode, NumberRules, OMITTED_DE,

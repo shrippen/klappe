@@ -122,13 +122,13 @@ pub use klappe_datenblatt::{
 pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};
 pub use views::{
     AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow,
-    Elsewhere, Hint, LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow,
-    Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, ReportRow, SceneCard, SceneLinks,
-    SceneRef, SceneRow, SceneUse, ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig,
-    SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView,
-    SetupOption, SheetCategory, SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure,
-    ShotRow, Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow,
-    ViewRow,
+    Elsewhere, FormatCheckRow, Hint, LibraryEntry, LinkKind, LocationPlace, LocationRow,
+    LookElement, LookRow, Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, ReportRow,
+    SceneCard, SceneLinks, SceneRef, SceneRow, SceneUse, ScriptFormatRow, ScriptLine, ScriptRow,
+    Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot,
+    SetView, SetupOption, SheetCategory, SheetElement, SheetFigure, SheetLookElement, SheetView,
+    ShotFigure, ShotRow, Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices,
+    VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.
@@ -143,10 +143,10 @@ pub use klappe_export::{
 pub use klappe_model::{
     same_character_name, same_place_name, Angle, Arrival, CameraBody, CameraPresets, Contact,
     Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory, ElementStatus,
-    FigureColor, Fill, FloorPlan, FormatChecks, GazeTarget, Hinge, LensSet, LightKind, LightPreset,
-    LineSlack, Movement, Numbering, ObjectShape, OpeningKind, Orientation, Paper, PaperSetup,
-    Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
-    Sensor, ShotSize, Site, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
+    FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Hinge, LensSet, LightKind,
+    LightPreset, LineSlack, Movement, Numbering, ObjectShape, OpeningKind, Orientation, Paper,
+    PaperSetup, Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup,
+    ScriptWords, Sensor, ShotSize, Site, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
     MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{

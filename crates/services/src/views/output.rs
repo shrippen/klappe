@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use klappe_model::FormatCheck;
+
 use crate::{Report, ScriptFormat};
 
 /// One saved view of the View menu and the palette (LH-119).
@@ -36,6 +38,26 @@ impl ScriptFormatRow {
             .map(|f| ScriptFormatRow {
                 id: f.name(),
                 extension: f.extension(),
+            })
+            .into()
+    }
+}
+
+/// One format check of the project dialog (K-23): `name` is `edge_space` as in `projekt.toml`
+/// (and the key of `Overview.format_checks`), `key` the catalogue key (`project.check.<key>`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FormatCheckRow {
+    pub name: &'static str,
+    pub key: &'static str,
+}
+
+impl FormatCheckRow {
+    /// Every check, in the order the dialog offers them. It does not depend on a project.
+    pub fn all() -> Vec<FormatCheckRow> {
+        FormatCheck::ALL
+            .map(|c| FormatCheckRow {
+                name: c.name(),
+                key: c.key(),
             })
             .into()
     }
