@@ -2,7 +2,7 @@
 //! one row per finding for the window, and the fixes of the three problems with one answer.
 
 use klappe_model::FormatChecks;
-use klappe_script::{check_with, fix, fixable, Finding, Problem, Splice};
+use klappe_script::{check_with, fix, fixable, unify_newlines, Finding, Problem, Splice};
 
 use crate::catalog::Language;
 
@@ -47,7 +47,7 @@ pub fn lint_lines(language: Language, text: &str, checks: &FormatChecks) -> Vec<
 
 /// The problems of `text` that `checks` asks for, in text order.
 pub fn lint_rows(language: Language, text: &str, checks: &FormatChecks) -> Vec<LintRow> {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = unify_newlines(text);
     let lines: Vec<&str> = text.split('\n').collect();
 
     check_with(&text, checks)

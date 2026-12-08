@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::text::unify_newlines;
 use crate::{Finding, Problem, Splice};
 
 /// The problem has one answer, which `fix` applies.
@@ -18,7 +19,7 @@ pub fn fixable(problem: Problem) -> bool {
 /// as the new text of the lines `from..to`; `None` when none of them can be put right. One
 /// splice, so a caller puts it in as one step.
 pub fn fix(text: &str, findings: &[Finding]) -> Option<Splice> {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = unify_newlines(text);
     let lines: Vec<&str> = text.split('\n').collect();
 
     let mut by_line: BTreeMap<usize, Vec<&Finding>> = BTreeMap::new();
