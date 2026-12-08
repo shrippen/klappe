@@ -58,12 +58,12 @@ pub fn osf_loss_text(language: Language, loss: &FadeInWriteLoss) -> String {
 
 fn loss_text(language: Language, lost_key: &str, loss: &FadeInWriteLoss) -> String {
     let counted = [
-        ("script.fdxSections", loss.sections),
-        ("script.fdxSynopses", loss.synopses),
-        ("script.fdxNotes", loss.notes),
-        ("script.fdxLyrics", loss.lyrics),
-        ("script.fdxBoneyards", loss.boneyards),
-        ("script.fdxBreaks", loss.page_breaks),
+        ("script.lossSections", loss.sections),
+        ("script.lossSynopses", loss.synopses),
+        ("script.lossNotes", loss.notes),
+        ("script.lossLyrics", loss.lyrics),
+        ("script.lossBoneyards", loss.boneyards),
+        ("script.lossBreaks", loss.page_breaks),
         ("script.fadeInTitle", loss.title_fields),
         ("script.fadeInDual", loss.dual_voices),
     ];

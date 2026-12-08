@@ -1,11 +1,11 @@
 use super::*;
-use crate::fdx::Style;
 use crate::inline::visible_runs;
+use crate::paragraphs::Style;
 
 mod runs;
 
 /// The script of a file, without the loss.
-fn read(text: &str) -> Result<Script, FdxError> {
+fn read(text: &str) -> Result<Script, XmlError> {
     read_fdx(text).map(|(script, _)| script)
 }
 
