@@ -132,9 +132,10 @@ pub use klappe_model::{
     same_character_name, same_place_name, Angle, Arrival, CameraBody, CameraPresets, Contact,
     Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory, ElementStatus,
     FigureColor, Fill, FloorPlan, FormatChecks, GazeTarget, Hinge, LensSet, LightKind, LightPreset,
-    Movement, Numbering, ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, Point, Pose,
-    Rig, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor, ShotSize,
-    Site, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
+    LineSlack, Movement, Numbering, ObjectShape, OpeningKind, Orientation, Paper, PaperSetup,
+    Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    Sensor, ShotSize, Site, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
+    MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,

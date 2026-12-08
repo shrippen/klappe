@@ -5,8 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    FormatChecks, Project, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
-    Switch,
+    FormatChecks, LineSlack, Project, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup,
+    ScriptWords, Switch,
 };
 use klappe_store::{load, save};
 
@@ -29,6 +29,7 @@ fn the_setup_is_written_and_read_back() {
         words: ScriptWords::International,
         paper: ScriptPaper::Letter,
         contd_after_action: true,
+        line_slack: LineSlack::On,
         scene_numbering: SceneNumbering::Automatic,
         first_scene: 10,
     };
@@ -42,6 +43,7 @@ fn the_setup_is_written_and_read_back() {
     assert!(text.contains("paper = \"letter\""), "{text}");
     assert!(text.contains("scene_numbering = \"automatic\""), "{text}");
     assert!(text.contains("first_scene = 10"), "{text}");
+    assert!(text.contains("line_slack = \"on\""), "{text}");
     assert_eq!(load(&dir).unwrap().project, project);
 }
 

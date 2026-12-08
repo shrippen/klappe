@@ -235,6 +235,6 @@ ProjectDialogCase {
         compare(findChild(form, "paperBox").currentIndex, 1)
 
         findChild(form, "paperBox").activated(0)
-        compare(fake.calls, [["setScriptSetup", "de", "local", "a4", "off", "locked", 1]])
+        compare(fake.calls, [["setScriptSetup", "de", "local", "a4", "off", "off", "locked", 1]])
     }
 }

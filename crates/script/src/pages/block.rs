@@ -1,9 +1,10 @@
 //! The elements as blocks of rows, and where a block may be cut.
 
 use super::shown::Shown;
-use super::wrap::wrap;
+use super::wrap::{wrap, wrap_slack};
 use super::{Align, ContdAfterAction, Line, Margin, PageKind, PageOptions, Words, TEXT_COLUMNS};
 use crate::Element;
+use klappe_model::LineSlack;
 use std::ops::Range;
 
 /// A block cut in two keeps at least this many rows (not counting the name) on each page.
@@ -101,6 +102,8 @@ struct Part {
     /// is not in the part.
     base: usize,
     cut: Cut,
+    /// Whether the last row may run over the width for a lone last word (K-41).
+    slack: LineSlack,
     number: Option<String>,
     /// Not in the script: the name repeated with `(CONT'D)`.
     added: bool,
@@ -118,6 +121,7 @@ impl Part {
             shown: Shown::of(&text),
             base: 0,
             cut: Cut::Whole,
+            slack: LineSlack::Off,
             number: None,
             added: false,
         }
@@ -132,9 +136,15 @@ impl Part {
     fn rows(&self) -> Vec<Vec<Line>> {
         let mut rows = Vec::new();
         let mut start = 0;
+        let last = self.shown.text.split('\n').count() - 1;
 
-        for hard in self.shown.text.split('\n') {
-            for range in wrap(hard, self.width) {
+        for (i, hard) in self.shown.text.split('\n').enumerate() {
+            // Only the end of the paragraph pulls its last word up; a forced break stays.
+            let ranges = match self.slack == LineSlack::On && i == last {
+                true => wrap_slack(hard, self.width),
+                false => wrap(hard, self.width),
+            };
+            for range in ranges {
                 let range = start + range.start..start + range.end;
                 rows.push(vec![self.line(range)]);
             }
@@ -313,6 +323,18 @@ impl Block {
             page_break: false,
             section: None,
             more: false,
+        }
+    }
+
+    /// Lets the left-aligned parts of a single column run over for a last word (K-41). A
+    /// right or centred part would move, and a dual dialogue has no room beside its twin.
+    fn allow_slack(&mut self) {
+        let Body::Single(parts) = &mut self.body else {
+            return;
+        };
+
+        for part in parts.iter_mut().filter(|p| p.align == Align::Left) {
+            part.slack = LineSlack::On;
         }
     }
 
@@ -577,6 +599,10 @@ pub(super) fn blocks(elements: &[Element], options: &PageOptions) -> Vec<Block> 
     while i < elements.len() {
         let used = one(elements, i, options, &mut speaker, &mut out);
         i += used;
+    }
+
+    if options.line_slack == LineSlack::On {
+        out.iter_mut().for_each(Block::allow_slack);
     }
 
     out

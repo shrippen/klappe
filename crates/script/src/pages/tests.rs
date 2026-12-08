@@ -1,6 +1,7 @@
 use super::wrap::wrap;
 use super::*;
 use crate::parse;
+use klappe_model::LineSlack;
 
 /// Pages of `text` with `body_lines` rows each, English words.
 fn lay(text: &str, body_lines: usize) -> Pagination {
@@ -596,4 +597,75 @@ fn a_cut_page_keeps_the_text_unmarked() {
         .collect();
 
     assert!(all.iter().all(|t| !t.contains('*')), "{all:?}");
+}
+
+/// The texts of the lines of page 1 of `text`, with the line slack on or off.
+fn rows_with(text: &str, slack: LineSlack) -> Vec<String> {
+    let mut options = PageOptions::new(PageSize::Letter, Words::ENGLISH);
+    options.line_slack = slack;
+    let pages = paginate(&parse(text).elements, &options);
+
+    pages.pages[0]
+        .lines
+        .iter()
+        .map(|l| l.text.clone())
+        .collect()
+}
+
+#[test]
+fn a_last_word_stays_on_the_row_above_with_slack() {
+    let head = "a".repeat(58);
+    let text = format!("{head} bb\n");
+
+    assert_eq!(
+        rows_with(&text, LineSlack::Off),
+        [head.clone(), "bb".into()]
+    );
+    assert_eq!(rows_with(&text, LineSlack::On), [format!("{head} bb")]);
+}
+
+#[test]
+fn a_word_over_the_slack_still_wraps() {
+    let head = "a".repeat(58);
+    let text = format!("{head} bbbb\n");
+
+    assert_eq!(rows_with(&text, LineSlack::On), [head, "bbbb".into()]);
+}
+
+#[test]
+fn two_last_words_are_left_alone() {
+    let head = "a".repeat(58);
+    let text = format!("{head} bb cc\n");
+
+    assert_eq!(rows_with(&text, LineSlack::On), [head, "bb cc".into()]);
+}
+
+#[test]
+fn the_slack_follows_the_width_of_dialogue() {
+    let head = "a".repeat(33);
+    let text = format!("ANNA\n{head} bb\n");
+
+    assert_eq!(
+        rows_with(&text, LineSlack::Off),
+        ["ANNA".to_string(), head.clone(), "bb".into()]
+    );
+    assert_eq!(
+        rows_with(&text, LineSlack::On),
+        ["ANNA".to_string(), format!("{head} bb")]
+    );
+
+    let over = format!("ANNA\n{} bbbb\n", "a".repeat(33));
+    assert_eq!(rows_with(&over, LineSlack::On).len(), 3);
+}
+
+#[test]
+fn a_forced_break_keeps_its_words() {
+    let head = "a".repeat(58);
+    let text = format!("{head} bb\n{head} cc\n");
+
+    // The first line ends at a break of the author: no paragraph end, no pulling.
+    assert_eq!(
+        rows_with(&text, LineSlack::On),
+        [head.clone(), "bb".into(), format!("{head} cc")]
+    );
 }

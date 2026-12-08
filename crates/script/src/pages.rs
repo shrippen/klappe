@@ -22,7 +22,7 @@ mod locked_tests;
 mod tests;
 
 use crate::{Element, Run};
-use klappe_model::PageStart;
+use klappe_model::{LineSlack, PageStart};
 
 pub use locked::{carry, compare_labels, lines_text, page_label_after, page_starts};
 
@@ -90,6 +90,8 @@ pub struct PageOptions {
     pub size: PageSize,
     pub words: Words,
     pub contd_after_action: ContdAfterAction,
+    /// Rows may run `wrap::SLACK` characters over for a last word (K-41).
+    pub line_slack: LineSlack,
     /// Lines of body text; from `size`, a test sets small pages.
     pub(crate) body_lines: usize,
 }
@@ -100,6 +102,7 @@ impl PageOptions {
             size,
             words,
             contd_after_action: ContdAfterAction::Off,
+            line_slack: LineSlack::Off,
             body_lines: size.body_lines(),
         }
     }

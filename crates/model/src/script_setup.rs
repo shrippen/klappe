@@ -103,6 +103,47 @@ impl From<ScriptWords> for String {
     }
 }
 
+/// Whether a line may run past its width to keep the last word of a paragraph from standing
+/// alone on a row (K-41).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum LineSlack {
+    #[default]
+    Off,
+    On,
+}
+
+impl LineSlack {
+    pub const ALL: [LineSlack; 2] = [LineSlack::Off, LineSlack::On];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            LineSlack::Off => "off",
+            LineSlack::On => "on",
+        }
+    }
+}
+
+impl From<String> for LineSlack {
+    /// Any other text is off: the norm width holds unless asked.
+    fn from(name: String) -> Self {
+        match name.as_str() {
+            "on" => LineSlack::On,
+            _ => LineSlack::Off,
+        }
+    }
+}
+
+impl From<LineSlack> for String {
+    fn from(slack: LineSlack) -> Self {
+        slack.name().to_owned()
+    }
+}
+
+fn is_slack_off(slack: &LineSlack) -> bool {
+    *slack == LineSlack::Off
+}
+
 /// A language that is not `de` or `en` counts as not chosen.
 fn lenient_language<'de, D: Deserializer<'de>>(d: D) -> Result<Option<ScriptLanguage>, D::Error> {
     let name = Option::<String>::deserialize(d)?;
@@ -192,6 +233,9 @@ pub struct ScriptSetup {
     /// `(CONT'D)` also when a character speaks again after action (DB-31).
     #[serde(default)]
     pub contd_after_action: bool,
+    /// A row may run two characters over its width for a last word (K-41).
+    #[serde(default, skip_serializing_if = "is_slack_off")]
+    pub line_slack: LineSlack,
     /// Who sets the scene numbers (DB-33).
     #[serde(default, skip_serializing_if = "is_default_numbering")]
     pub scene_numbering: SceneNumbering,
@@ -210,6 +254,7 @@ impl Default for ScriptSetup {
             words: ScriptWords::default(),
             paper: ScriptPaper::default(),
             contd_after_action: false,
+            line_slack: LineSlack::Off,
             scene_numbering: SceneNumbering::default(),
             first_scene: DEFAULT_FIRST_SCENE,
         }

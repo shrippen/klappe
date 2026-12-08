@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    HeaderLine, Language, Numbering, PrintFace, PrintUnderline, ProjectEdit, Revisions,
+    HeaderLine, Language, LineSlack, Numbering, PrintFace, PrintUnderline, ProjectEdit, Revisions,
     SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper, ScriptPrint, ScriptSetup,
     ScriptWords, ServiceError, Session,
 };
@@ -299,6 +299,7 @@ fn keeping_settings_writes_only_the_project_file() {
             words: ScriptWords::International,
             paper: ScriptPaper::Letter,
             contd_after_action: true,
+            line_slack: LineSlack::On,
             scene_numbering: SceneNumbering::Automatic,
             first_scene: 3,
         },
@@ -312,6 +313,7 @@ fn keeping_settings_writes_only_the_project_file() {
     assert_eq!(on_disk.words, ScriptWords::Local);
     assert_eq!(on_disk.paper, ScriptPaper::Letter);
     assert!(on_disk.contd_after_action);
+    assert_eq!(on_disk.line_slack, LineSlack::On);
     assert_eq!(on_disk.scene_numbering, SceneNumbering::Automatic);
     assert_eq!(on_disk.first_scene, 3);
     assert_eq!(again.project().numbering, Numbering::Group);
@@ -400,6 +402,7 @@ fn the_form_chooses_the_whole_setup() {
         words: ScriptWords::International,
         paper: ScriptPaper::Letter,
         contd_after_action: true,
+        line_slack: LineSlack::On,
         scene_numbering: SceneNumbering::Locked,
         first_scene: 7,
     })
@@ -534,4 +537,28 @@ fn the_overview_names_the_layout_language_in_effect() {
     })
     .unwrap();
     assert_eq!(s.overview_in(Language::German).script.language, "en");
+}
+
+/// K-41: the switch is kept in `projekt.toml` and shortens a book whose paragraphs end on a
+/// lone word.
+#[test]
+fn line_slack_is_kept_and_changes_the_page_count() {
+    let paragraph = format!("{} bb\n\n", "a".repeat(58));
+    let book = format!("INT. ROOM - DAY\n\n{}", paragraph.repeat(40));
+    let mut s = session("pages-slack", &book);
+    s.paginate(Language::English);
+    let off = s.script_pages().unwrap().pages;
+    assert_eq!(s.project().script.line_slack, LineSlack::Off);
+
+    s.set_script_setup(ScriptSetup {
+        line_slack: LineSlack::On,
+        ..s.project().script
+    });
+    s.paginate(Language::English);
+    let on = s.script_pages().unwrap().pages;
+    assert!(on < off, "{on} pages with the slack, {off} without");
+
+    s.save(klappe_services::OnOutside::Overwrite).unwrap();
+    let again = Session::open(s.dir()).unwrap();
+    assert_eq!(again.project().script.line_slack, LineSlack::On);
 }

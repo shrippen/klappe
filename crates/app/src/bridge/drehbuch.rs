@@ -9,9 +9,9 @@ use klappe_services::{
     can_suggest, cue_above, enter_step, error_text, line_slot, move_entry, outline, outline_info,
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
     typed_caps, visible_entries, Align, Context, EnterStep, Gap, HeaderLine, ImportReport, Laid,
-    MoveWay, OutlineEntry, OutlineKind, PrintUnderline, Revisions, SceneNumbering, SceneNumbers,
-    ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage,
-    Slot, Switch, TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
+    LineSlack, MoveWay, OutlineEntry, OutlineKind, PrintUnderline, Revisions, SceneNumbering,
+    SceneNumbers, ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords,
+    SheetPage, Slot, Switch, TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -587,6 +587,7 @@ impl qobject::Controller {
         words: &QString,
         paper: &QString,
         contd: &QString,
+        slack: &QString,
         numbering: &QString,
         first: i32,
     ) -> bool {
@@ -601,6 +602,7 @@ impl qobject::Controller {
             words: ScriptWords::from(words.to_string()),
             paper: ScriptPaper::from(paper.to_string()),
             contd_after_action: contd.to_string() == "on",
+            line_slack: LineSlack::from(slack.to_string()),
             scene_numbering: SceneNumbering::from(numbering.to_string()),
             first_scene: u32::try_from(first).unwrap_or(current.first_scene),
         };

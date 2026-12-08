@@ -31,6 +31,37 @@ pub(super) fn wrap(text: &str, width: usize) -> Vec<Range<usize>> {
     rows
 }
 
+/// Characters a row may run over its width for the last word (K-41).
+pub(super) const SLACK: usize = 2;
+
+/// `wrap`, but a last row of one word goes up to the row above when it fits there within
+/// `SLACK` characters over `width`: a paragraph never ends on a lone word that a slightly
+/// longer row would have kept.
+pub(super) fn wrap_slack(text: &str, width: usize) -> Vec<Range<usize>> {
+    let mut rows = wrap(text, width);
+    let [.., above, last] = rows.as_slice() else {
+        return rows;
+    };
+
+    // A piece of a word cut at the width is no word of its own.
+    let word = &text[last.clone()];
+    let whole = text[..last.start].ends_with(char::is_whitespace);
+    if !whole || word.contains(char::is_whitespace) {
+        return rows;
+    }
+
+    let joined = text[above.clone()].chars().count() + 1 + word.chars().count();
+    if joined > width.max(1) + SLACK {
+        return rows;
+    }
+
+    let merged = above.start..last.end;
+    rows.truncate(rows.len() - 2);
+    rows.push(merged);
+
+    rows
+}
+
 /// The words of `text` as byte ranges.
 fn words(text: &str) -> impl Iterator<Item = (usize, usize)> + '_ {
     let mut rest = 0;

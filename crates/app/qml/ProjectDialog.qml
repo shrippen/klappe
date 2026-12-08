@@ -37,7 +37,7 @@ Item {
     readonly property var places: project.places || []
 
     // The setup shown while no project is open.
-    readonly property var noScript: ({ language: "", words: "local", paper: "a4", contd_after_action: false,
+    readonly property var noScript: ({ language: "", words: "local", paper: "a4", contd_after_action: false, line_slack: "off",
                                        scene_numbering: "locked", first_scene: 1 })
 
     // The folder shown while no project is open.
