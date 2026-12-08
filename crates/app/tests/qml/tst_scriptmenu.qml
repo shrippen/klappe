@@ -157,7 +157,7 @@ TestCase {
         const wanted = { menuCut: "Ausschneiden", menuCopy: "Kopieren", menuPaste: "Einfügen",
                          menuUndo: "Rückgängig", menuRedo: "Wiederholen", menuBold: "Fett",
                          menuItalic: "Kursiv", menuUnderline: "Unterstrichen",
-                         menuNote: "Notiz an dieser Stelle" }
+                         menuNote: "Notiz an dieser Stelle", menuLint: "Formfehler finden" }
         const found = {}
         for (let i = 0; i < menu.count; i++) {
             found[menu.itemAt(i).objectName] = menu.itemAt(i)

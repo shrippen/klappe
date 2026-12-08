@@ -256,6 +256,7 @@ RowLayout {
         KanteMenuItem { objectName: "planShow"; action: cmds.jumpCommands.planAction }
         KanteMenuSection { text: header.texts.t("script.title") }
         KanteMenuItem { objectName: "scriptSource"; action: cmds.scriptView.sourceAction }
+        KanteMenuItem { objectName: "scriptLint"; action: cmds.scriptView.lintAction }
         KanteMenuSection { text: header.texts.t("menu.viewZoom") }
         KanteMenuItem { objectName: "zoomIn"; action: cmds.zoom.inAction }
         KanteMenuItem { objectName: "zoomOut"; action: cmds.zoom.outAction }

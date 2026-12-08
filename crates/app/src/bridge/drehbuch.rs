@@ -609,6 +609,18 @@ impl qobject::Controller {
         self.report(Some(result))
     }
 
+    pub(super) fn set_format_check(mut self: Pin<&mut Self>, key: &QString, on: bool) -> bool {
+        let Some(s) = self.as_mut().session() else {
+            return false;
+        };
+        let Some(checks) = s.project().format_checks.with(&key.to_string(), on) else {
+            return false;
+        };
+        s.set_format_checks(checks);
+
+        self.report(Some(Ok(())))
+    }
+
     pub(super) fn import_script(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let language = self.rust().language;
         let path = fileurl::to_path(&path.to_string());

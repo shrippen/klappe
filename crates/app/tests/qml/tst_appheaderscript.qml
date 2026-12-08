@@ -249,6 +249,26 @@ TestCase {
         compare(viewSpy.signalArguments[0][1], true)
     }
 
+    // K-23: the format check opens from the view menu and the palette.
+    function test_the_view_menu_and_the_palette_open_the_format_check() {
+        const header = make()
+        header.module = "screenplay"
+
+        const item = entry(header, "viewMenu", "scriptLint")
+        compare(item.text, "Formfehler finden")
+        verify(item.enabled)
+        pick(header, "viewMenu", "scriptLint")
+
+        compare(viewSpy.count, 1)
+        compare(viewSpy.signalArguments[0][0], "scriptLint")
+        const found = header.commands.find(c => c.id === "script.lint")
+        verify(found)
+        compare(found.text, "Formfehler finden")
+
+        header.module = "stellprobe"
+        verify(!entry(header, "viewMenu", "scriptLint").enabled)
+    }
+
     function test_the_source_switch_shows_its_state() {
         const header = make()
         header.module = "screenplay"
