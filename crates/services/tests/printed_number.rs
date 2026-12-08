@@ -158,3 +158,98 @@ fn the_revisions_name_a_new_scene_by_its_place() {
 
     assert!(csv[1].starts_with("4,INT. DACH"), "{csv:?}");
 }
+
+/// The locked version `old` (as the text of the version on disk) against the book `now`; the
+/// revisions report as lines.
+fn revisions(name: &str, old: &str, now: &str) -> Vec<String> {
+    let dir = dir_of(name);
+    let mut s = Session::create(&dir, "Test", Language::German).unwrap();
+    s.set_script_text(old);
+    s.lock_version("Drehfassung", Language::German, OnOutside::Ask)
+        .unwrap();
+    let id = s.versions()[0].id.clone();
+    klappe_store::save_version_text(&dir, &id, old).unwrap();
+    s.set_script_text(now);
+
+    lines(&mut s, Report::Revisions, &format!("{name}-file"))
+}
+
+/// The number and heading of each row of the revisions report.
+fn numbers(csv: &[String]) -> Vec<String> {
+    csv[1..]
+        .iter()
+        .map(|l| l.split(',').take(2).collect::<Vec<_>>().join(","))
+        .collect()
+}
+
+/// A scene of four lines of action; `tag` is its number as `" #n#"` or empty.
+fn long(name: &str, tag: &str, changed: bool) -> String {
+    let last = if changed { "geändert" } else { "vier" };
+
+    format!(
+        "INT. {name} - TAG{tag}\n\n{name} eins.\n\n{name} zwei.\n\n{name} drei.\n\n{name} {last}.\n\n"
+    )
+}
+
+/// The old book: A to D, numbered or not.
+fn old_book(numbered: bool) -> String {
+    let tag = |n: u8| {
+        if numbered {
+            format!(" #{n}#")
+        } else {
+            String::new()
+        }
+    };
+
+    ["A", "B", "C", "D"]
+        .iter()
+        .zip(1..)
+        .map(|(name, n)| long(name, &tag(n), false))
+        .collect()
+}
+
+/// B is struck (its heading stays, `.ENTFÄLLT`), D now stands before C; the comparison reads C
+/// as the scene that moved, and changed.
+fn now_book(numbered: bool) -> String {
+    let tag = |n: u8| {
+        if numbered {
+            format!(" #{n}#")
+        } else {
+            String::new()
+        }
+    };
+    let struck = if numbered {
+        ".ENTFÄLLT #2#"
+    } else {
+        ".ENTFÄLLT"
+    };
+
+    format!(
+        "{}{struck}\n\n{}{}",
+        long("A", &tag(1), false),
+        long("D", &tag(4), false),
+        long("C", &tag(3), true)
+    )
+}
+
+#[test]
+fn the_revisions_skip_a_struck_heading_in_a_book_without_numbers() {
+    let csv = revisions("printed-rev-plain", &old_book(true), &now_book(false));
+
+    assert_eq!(
+        numbers(&csv),
+        ["2,INT. B - TAG", "4,INT. C - TAG"],
+        "{csv:?}"
+    );
+}
+
+#[test]
+fn the_revisions_skip_a_struck_heading_in_a_numbered_book() {
+    let csv = revisions("printed-rev-numbered", &old_book(true), &now_book(true));
+
+    assert_eq!(
+        numbers(&csv),
+        ["2,INT. B - TAG", "3,INT. C - TAG"],
+        "{csv:?}"
+    );
+}
