@@ -65,7 +65,10 @@ impl SetData {
 
         let created = stored.is_empty();
         if created {
-            stored.push(Sheet::new(&self.title, clock(Mark::ZERO, device)));
+            // The name a phone gives its film wins over the project's title (lowest mark).
+            let mut sheet = Sheet::new(&self.title, clock(Mark::ZERO, device));
+            sheet.project.at = Mark::ZERO;
+            stored.push(sheet);
         }
 
         let mut copy = unify(&stored);

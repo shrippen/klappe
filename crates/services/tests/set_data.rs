@@ -344,6 +344,21 @@ fn without_any_sheet_an_edit_makes_one_named_after_the_project() {
     assert_eq!(config.lenses[0].name, "24 mm");
 }
 
+/// A phone names its film before its first sync; Klappe made the sheet meanwhile. The phone's
+/// name must win when the phone joins both, so Klappe's name carries the lowest mark.
+#[test]
+fn the_name_of_a_sheet_klappe_makes_never_wins_over_a_phones() {
+    let f = fix("name");
+
+    f.data()
+        .edit(SetEdit::AddLens("24 mm".to_string()))
+        .unwrap();
+
+    let own = f.own_device();
+    let written = read_device(&String::from_utf8(f.file(&own)).unwrap()).unwrap();
+    assert_eq!(written[0].project.at, Mark::ZERO);
+}
+
 #[test]
 fn a_field_can_be_removed_and_restored() {
     let f = fix("restore");
