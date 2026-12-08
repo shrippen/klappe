@@ -63,3 +63,29 @@ fn the_account_is_compared_in_its_normal_form() {
         Some("Film")
     );
 }
+
+/// Like any invalid escape, `%+1` stays as written (and so is escaped as `%25`).
+#[test]
+fn an_invalid_escape_stays_literal() {
+    let state = State::new("https://cloud/dav/a%+1b");
+
+    assert_eq!(state.ziel(), "https://cloud/dav/a%25%2B1b");
+    assert_eq!(
+        State::new("https://cloud/dav/files/anna/a%25%2B1b")
+            .folder("https://cloud/dav/files/anna")
+            .as_deref(),
+        Some("a%+1b")
+    );
+}
+
+/// Bytes that are no UTF-8 are replaced when the folder is read back, not refused.
+#[test]
+fn a_folder_with_invalid_utf8_is_read_back_lossy() {
+    let account = "https://cloud/dav/";
+
+    for (ziel, folder) in [("a%FFb", "a\u{FFFD}b"), ("a%C3", "a\u{FFFD}")] {
+        let state = State::new(&format!("{account}{ziel}"));
+
+        assert_eq!(state.folder(account).as_deref(), Some(folder), "{ziel}");
+    }
+}

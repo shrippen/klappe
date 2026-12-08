@@ -20,7 +20,7 @@ mod server;
 use std::path::{Path, PathBuf};
 
 use klappe_abgleich::{address, plan, Local, Remote, State};
-use klappe_remote::{join, Account, Client, Trust};
+use klappe_remote::{Account, Client, Trust};
 use klappe_store::{read_state, remove_state, state_file, sync_files, write_state};
 
 pub use konto::{read_konto, remove_konto, write_konto, Konto, NextcloudLogin};
@@ -45,14 +45,6 @@ struct Context {
     remote: Vec<Remote>,
     /// Names the server listed but Klappe leaves out (`server::Tree::left_out`).
     left_out: Vec<String>,
-}
-
-/// A folder on the server, as the window's folder browser lists it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServerFolder {
-    pub name: String,
-    /// The whole path from the account's top (`Film/Szene 1`), to link it or list it.
-    pub path: String,
 }
 
 /// The connection of one project with its server folder.
@@ -103,9 +95,9 @@ impl Abgleich {
         Ok(())
     }
 
-    /// The folders in server folder `path` (`""` for the top), sorted by name; none for a
+    /// The names of the folders in server folder `path` (`""` for the top), sorted; none for a
     /// folder that is not there. Hidden folders are left out.
-    pub fn folders(&self, path: &str) -> Result<Vec<ServerFolder>, ServiceError> {
+    pub fn folders(&self, path: &str) -> Result<Vec<String>, ServiceError> {
         let entries = self.client.list(path)?.unwrap_or_default();
         let mut names: Vec<String> = entries
             .into_iter()
@@ -114,13 +106,7 @@ impl Abgleich {
             .collect();
         names.sort();
 
-        Ok(names
-            .into_iter()
-            .map(|name| ServerFolder {
-                path: join(path, &name),
-                name,
-            })
-            .collect())
+        Ok(names)
     }
 
     pub fn make_folder(&self, path: &str) -> Result<(), ServiceError> {

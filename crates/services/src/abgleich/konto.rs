@@ -32,17 +32,6 @@ impl Konto {
         }
     }
 
-    /// `anna@cloud.example` for the account at `https://cloud.example/remote.php/dav/files/anna/`.
-    pub fn label(&self) -> String {
-        let rest = self
-            .url
-            .split_once("://")
-            .map_or(&*self.url, |(_, rest)| rest);
-        let host = rest.split('/').next().unwrap_or(rest);
-
-        format!("{}@{host}", self.user)
-    }
-
     /// The account's name in the system's keystore.
     pub fn key(&self) -> String {
         self.id.clone()

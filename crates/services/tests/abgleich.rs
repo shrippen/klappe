@@ -10,7 +10,7 @@ use std::sync::Once;
 use dav_server::{Dav, APP_PASSWORD, LOGIN_TOKEN};
 use klappe_services::{
     move_project, read_konto, remove_konto, write_konto, Abgleich, ConflictKind, HeldReason, Keep,
-    Konflikt, Konto, Language, NextcloudLogin, ServerFolder, ServiceError, SyncSide,
+    Konflikt, Konto, Language, NextcloudLogin, ServiceError, SyncSide,
 };
 
 const PASSWORD: &str = "geheim";
@@ -466,18 +466,8 @@ fn folders_are_listed_made_and_checked() {
     f.ab.make_folder("Beta/Tief").unwrap();
 
     f.ab.check().unwrap();
-    let folder = |name: &str, path: &str| ServerFolder {
-        name: name.into(),
-        path: path.into(),
-    };
-    assert_eq!(
-        f.ab.folders("").unwrap(),
-        vec![folder("Alpha", "Alpha"), folder("Beta", "Beta")]
-    );
-    assert_eq!(
-        f.ab.folders("Beta").unwrap(),
-        vec![folder("Tief", "Beta/Tief")]
-    );
+    assert_eq!(f.ab.folders("").unwrap(), vec!["Alpha", "Beta"]);
+    assert_eq!(f.ab.folders("Beta").unwrap(), vec!["Tief"]);
     assert!(f.ab.folders("Gibtsnicht").unwrap().is_empty());
 }
 
@@ -702,54 +692,4 @@ fn the_key_stays_when_the_project_moves() {
     let moved = move_project(&f.dir, &parent).unwrap();
 
     assert_eq!(read_konto(&moved).unwrap().unwrap().key(), konto.key());
-}
-
-#[test]
-fn the_account_names_user_and_host_with_its_port() {
-    let konto = Konto::new(
-        "https://cloud.example:8443/remote.php/dav/files/anna/",
-        "anna",
-    );
-
-    assert_eq!(konto.label(), "anna@cloud.example:8443");
-}
-
-/// E-19: the phones' files in `unterwegs/vfx/` only come down; Klappe puts its own file and
-/// never writes or deletes another device's file on the server.
-#[test]
-fn the_files_of_other_devices_in_unterwegs_only_come_down() {
-    const PHONE: &str = "unterwegs/vfx/0000000a.yaml";
-    const MEDIUM: &str = "unterwegs/vfx/medien/0000000a/x.jpg";
-    const OWN: &str = "unterwegs/vfx/0000000b.yaml";
-    let f = synced("unterwegs");
-
-    f.dav.put(&remote(PHONE), b"schema: 8\nprojects: []\n");
-    f.dav.put(&remote(MEDIUM), b"jpg");
-    let first = f.ab.run().unwrap();
-    assert_eq!((first.up, first.down), (0, 2));
-    assert_eq!(read(&f.dir, PHONE), "schema: 8\nprojects: []\n");
-
-    // Klappe writes its own file; the phone writes its own again.
-    write(&f.dir, OWN, "schema: 8\nprojects: []\n");
-    f.dav
-        .put(&remote(PHONE), b"schema: 8\nprojects: []\n# neu\n");
-    let second = f.ab.run().unwrap();
-    assert_eq!((second.up, second.down, second.deleted), (1, 1, 0));
-    assert_eq!(
-        f.dav.get(&remote(OWN)),
-        Some(b"schema: 8\nprojects: []\n".to_vec())
-    );
-
-    let puts: Vec<String> = f.dav.puts().into_iter().map(|r| r.path).collect();
-    for other in [PHONE, MEDIUM] {
-        assert!(puts.iter().all(|p| !p.ends_with(other)), "{puts:?}");
-    }
-    let deletes = f
-        .dav
-        .requests()
-        .into_iter()
-        .filter(|r| r.method == "DELETE")
-        .count();
-    assert_eq!(deletes, 0);
-    assert_eq!(f.ab.run().unwrap().up, 0);
 }

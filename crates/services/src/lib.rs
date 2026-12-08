@@ -60,7 +60,7 @@ mod views;
 
 pub use abgleich::{
     read_konto, remove_konto, write_konto, Abgleich, ConflictKind, Held, HeldReason, HeldStep,
-    Keep, Konflikt, Konto, Lauf, NextcloudLogin, ServerFolder, SyncAction, SyncProblem, SyncSide,
+    Keep, Konflikt, Konto, Lauf, NextcloudLogin, SyncAction, SyncProblem, SyncSide,
 };
 pub use book::{BookReport, Candidate, Choice, ImportReport, PendingScene};
 pub use catalog::Language;
