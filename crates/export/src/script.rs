@@ -22,13 +22,15 @@ use crate::layout::{paper_mm, PT_PER_MM};
 use crate::pdf::{pdf_string, write_text, Bookmark, DocInfo, TextPage};
 
 const COLUMN_PT: f64 = 7.2;
-const ROW_PT: f64 = 12.0;
+pub(crate) const ROW_PT: f64 = 12.0;
 /// The size of the type, in points.
 pub const FONT_PT: f64 = 12.0;
 /// Left edge of the text: 1.5 inches.
 const LEFT_PT: f64 = 108.0;
 /// Top of the first row: 1 inch.
-const TOP_PT: f64 = 72.0;
+pub(crate) const TOP_PT: f64 = 72.0;
+/// The foot of the text: this many points above the bottom edge.
+pub(crate) const BOTTOM_PT: f64 = 60.0;
 /// Baseline of the line of page number and header: half an inch down.
 const HEADER_BASELINE_PT: f64 = 46.0;
 /// Distance of the baseline from the top of its row.
@@ -190,7 +192,7 @@ pub struct SheetPage {
 }
 
 /// The paper upright, in points.
-fn size_pt(paper: Paper) -> (f64, f64) {
+pub(crate) fn size_pt(paper: Paper) -> (f64, f64) {
     let (width_mm, height_mm) = paper_mm(paper);
 
     (width_mm * PT_PER_MM, height_mm * PT_PER_MM)

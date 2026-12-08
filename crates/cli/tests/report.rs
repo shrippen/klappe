@@ -38,7 +38,7 @@ fn the_scene_report_is_a_csv() {
 
     assert!(output.status.success(), "{}", stderr(&output));
     let text = std::fs::read_to_string(&out).unwrap();
-    assert!(text.starts_with("Nummer,Kopf,Länge (Seiten),Figuren\r\n"));
+    assert!(text.starts_with("Nummer,Kopf,Synopse,Länge (Seiten),Figuren\r\n"));
     assert!(text.lines().count() > 1);
 }
 

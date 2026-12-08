@@ -14,6 +14,9 @@ pub enum ExportError {
     /// A ZIP archive of 4 GiB or more, or of more than 65535 files: the format's plain limits.
     #[error("too big for a ZIP archive")]
     ZipTooBig,
+    /// A treatment without a paragraph has nothing to write (K-18).
+    #[error("the treatment has no paragraph")]
+    EmptyTreatment,
     /// The program that writes the video is not installed (LH-84).
     #[error("{0} not found")]
     NoVideoProgram(String),
