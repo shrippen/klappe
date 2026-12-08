@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
 
@@ -9,18 +10,22 @@ import Kante
 // text, so it takes no row from the layout switch. Ctrl+F opens it; Enter goes to the next
 // hit, Shift+Enter back, Esc closes. The hits are found anew at each step and Ersetzen takes
 // the marked hit, so typing between two steps never hits a stale one. A replacement is one
-// step of the text's own undo history.
+// step of the text's own undo history. "Only in" limits the hits to the lines of one kind
+// (a heading, an action …) and "Hits as report" saves the hits shown as a file (K-81).
 //
 //  +--------------------------------------------+
 //  | [Suchen: anna              ]  2 von 5  ^ v x |
 //  | [Ersetzen durch: Eva       ] [Ersetzen] [Alle ersetzen] |
 //  | Nur Dialog von [Alle Figuren v]  (o) Groß-/Kleinschreibung |
+//  | Nur in [Alle Arten v]            [Treffer als Bericht …] |
 //  +--------------------------------------------+
 HitCard {
     id: bar
 
     required property var texts
     required property var controller
+    /// Sends the text typed so far to the session (the report reads the session's text).
+    required property var flush
     /// The text searched in (ScriptDoc).
     required property var doc
     /// Shows the stretch `from` to `to` of the text selected and in view.
@@ -36,6 +41,13 @@ HitCard {
     readonly property string speaker: speakerBox.currentIndex <= 0 ? "" : speakerBox.currentText
     /// The cue names of the text, most frequent first.
     property var speakers: []
+    /// The formats a report can be saved as, as ids (also the extensions); read when asked.
+    property var reportFormats: []
+    /// The kinds of line to limit the search to, `{ name, key }` each; from the controller, so
+    /// the list stands once, in the services.
+    readonly property var kinds: JSON.parse(controller.searchKindList())
+    /// The name of the kind the hits are limited to, empty for every kind (the first choice).
+    readonly property string kind: kindBox.currentIndex <= 0 ? "" : kinds[kindBox.currentIndex - 1].name
     readonly property alias findField: findField
     readonly property alias replaceField: replaceField
     /// The bar closed: the text takes the keys again.
@@ -76,7 +88,7 @@ HitCard {
 
     function find() {
         refreshSpeakers()
-        hits = findField.text === "" ? [] : JSON.parse(controller.findInScript(doc.read(), findField.text, caseMode, speaker))
+        hits = findField.text === "" ? [] : JSON.parse(controller.findInScript(doc.read(), findField.text, caseMode, speaker, kind))
     }
 
     /// The first hit at or after `at`, wrapping to the first.
@@ -112,14 +124,40 @@ HitCard {
             return
         }
         const after = hits[marked][0] + replaceField.text.length
-        put(controller.replaceInScript(doc.read(), findField.text, caseMode, speaker, replaceField.text, marked))
+        put(controller.replaceInScript(doc.read(), findField.text, caseMode, speaker, kind, replaceField.text, marked))
         from(after)
     }
 
     function replaceAll() {
-        put(controller.replaceInScript(doc.read(), findField.text, caseMode, speaker, replaceField.text, -1))
+        put(controller.replaceInScript(doc.read(), findField.text, caseMode, speaker, kind, replaceField.text, -1))
         find()
         current = -1
+    }
+
+    /// Asks for the file the hits shown are saved in.
+    function askReport() {
+        const formats = JSON.parse(controller.projectJson).report_formats || []
+        reportFormats = formats
+        files.nameFilters = formats.map(f => texts.t("export.filter.report." + f))
+        files.defaultSuffix = formats[0] || ""
+        files.currentFile = controller.reportFile("treffer")
+        files.open()
+    }
+
+    /// The format of the file: the extension typed, else the one of the filter chosen.
+    function reportFormat(url, filterIndex) {
+        const name = url.substring(url.lastIndexOf("/") + 1)
+        const typed = name.substring(name.lastIndexOf(".") + 1).toLowerCase()
+        if (name.includes(".") && reportFormats.includes(typed)) {
+            return typed
+        }
+        return reportFormats[filterIndex] || reportFormats[0]
+    }
+
+    /// Writes the hits of the search as shown to `url`.
+    function saveReport(url) {
+        flush()
+        return controller.exportHits(findField.text, caseMode, speaker, kind, reportFormat(url, files.selectedNameFilter.index), url)
     }
 
     function put(json) {
@@ -202,5 +240,39 @@ HitCard {
             text: bar.texts.t("search.matchCase")
             onToggled: bar.from(bar.doc.selectionStart)
         }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
+
+        QQC2.Label {
+            text: bar.texts.t("search.kind")
+            color: KanteStyle.mutedTextColor
+        }
+        KanteSearchCombo {
+            id: kindBox
+            objectName: "kindBox"
+            Layout.fillWidth: true
+            model: [bar.texts.t("search.allKinds")].concat(bar.kinds.map(k => bar.texts.t(k.key)))
+            Accessible.name: bar.texts.t("search.kind")
+            onActivated: bar.from(bar.doc.selectionStart)
+            Keys.onEscapePressed: bar.close()
+        }
+        KanteButton {
+            objectName: "hitsReport"
+            text: bar.texts.t("search.asReport")
+            enabled: bar.hits.length > 0
+            onClicked: bar.askReport()
+        }
+    }
+
+    AppFileDialog {
+        id: files
+        objectName: "reportFiles"
+        parentWindow: bar.Window.window
+        fileMode: FileDialog.SaveFile
+        title: bar.texts.t("export.pick.report")
+        onAccepted: bar.saveReport(selectedFile.toString())
     }
 }

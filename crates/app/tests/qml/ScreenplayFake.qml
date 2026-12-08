@@ -63,24 +63,32 @@ QtObject {
         const lines = text.slice(0, at).split("\n")
         return lines.reverse().find(l => l !== "" && l === l.toUpperCase()) || ""
     }
+    // A line is a heading when it starts like one, else action; the real kinds are `script/`'s.
+    function kindAt(text, at) {
+        const line = text.slice(0, at).split("\n").pop() + text.slice(at).split("\n")[0]
+        return /^(INT|EXT)\./.test(line) ? "heading" : "action"
+    }
     // The session's rules, as far as the tests need them.
     function sameFigureName(a, b) { return a.trim().toUpperCase() === b.trim().toUpperCase() }
     function scriptSpeakers(text) {
         return JSON.stringify(speakers)
     }
     property var speakers: []
-    function findInScript(text, find, matching, speaker) {
+    function searchKindList() {
+        return JSON.stringify(["heading", "action"].map(n => ({ name: n, key: "search.kind." + n })))
+    }
+    function findInScript(text, find, matching, speaker, kind) {
         const hits = []
         const low = text.toLowerCase(), key = find.toLowerCase()
         for (let at = low.indexOf(key); at >= 0; at = low.indexOf(key, at + key.length)) {
-            if (speaker === "" || cueAt(text, at) === speaker) {
+            if ((speaker === "" || cueAt(text, at) === speaker) && (kind === "" || kindAt(text, at) === kind)) {
                 hits.push([at, at + key.length])
             }
         }
         return JSON.stringify(hits)
     }
-    function replaceInScript(text, find, matching, speaker, replacement, index) {
-        const hits = JSON.parse(findInScript(text, find, matching, speaker))
+    function replaceInScript(text, find, matching, speaker, kind, replacement, index) {
+        const hits = JSON.parse(findInScript(text, find, matching, speaker, kind))
         const chosen = index < 0 ? hits : hits.slice(index, index + 1)
         if (chosen.length === 0) {
             return ""
@@ -89,6 +97,13 @@ QtObject {
         let out = "", at = from
         chosen.forEach(h => { out += text.slice(at, h[0]) + replacement; at = h[1] })
         return JSON.stringify({ from: from, to: to, text: out })
+    }
+    // "Hits as report" (K-81): what was asked for, as `[find, matching, speaker, kind, format, url]`.
+    property var hitReports: []
+    function reportFile(report) { return "file:///reports/" + report + ".pdf" }
+    function exportHits(find, matching, speaker, kind, format, url) {
+        hitReports.push([find, matching, speaker, kind, format, url])
+        return true
     }
     function scriptLint(text) { return "[]" }
     // Go to (K-48): the answers of the session by input; the rules are `services/`'s.

@@ -12,8 +12,8 @@ use klappe_services::{
 };
 use klappe_services::{
     ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
-    SceneNumbers, ScriptPaper, ScriptPrint, Session, ShotOrder, Texts, VideoOptions, VideoRange,
-    VideoSize, FFMPEG,
+    SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, Session, ShotOrder, Texts, VideoOptions,
+    VideoRange, VideoSize, FFMPEG,
 };
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -299,14 +299,58 @@ impl qobject::Controller {
         path: &QString,
     ) -> bool {
         let language = self.rust().language;
-        let (report, format) = (report.to_string(), format.to_string());
-        let (Some(kind), Some(format)) = (
-            Report::from_name(&report),
-            ReportFormat::from_extension(&format),
-        ) else {
+        let report = report.to_string();
+        let Some(kind) = Report::from_name(&report) else {
             let message = language
                 .text("error.export")
                 .replace("{detail}", &format!("{report} {format}"));
+            self.as_mut().say(message);
+            return false;
+        };
+
+        self.write_table(&report, format, path, |s, format, path| match kind {
+            Report::Dialogue => s.export_dialogue(figure, format, path, language),
+            _ => s.export_report(kind, format, path, language),
+        })
+    }
+
+    /// The hits of a search (K-81) as a report: `find` as `findInScript` takes it, `kind` a
+    /// `name` of `searchKindList` (empty for every kind), written as `format` to `path`.
+    pub(super) fn export_hits(
+        self: Pin<&mut Self>,
+        find: &QString,
+        matching: &QString,
+        speaker: &QString,
+        kind: &QString,
+        format: &QString,
+        path: &QString,
+    ) -> bool {
+        let language = self.rust().language;
+        let (find, speaker) = (find.to_string(), speaker.to_string());
+        let query =
+            super::search::query_of(&find, &matching.to_string(), &speaker, &kind.to_string());
+
+        self.write_table("hits", format, path, |s, format, path| {
+            s.export_hits(&query, format, path, language)
+        })
+    }
+
+    /// Asks `write` to write a report to `path` (a `file://` URL) as `format`; `what` names
+    /// the report when the format is none. The text is laid out first if need be; the scene
+    /// list then shows its lengths.
+    fn write_table(
+        mut self: Pin<&mut Self>,
+        what: &str,
+        format: &QString,
+        path: &QString,
+        write: impl FnOnce(&mut Session, ReportFormat, &Path) -> Result<(), ServiceError>,
+    ) -> bool {
+        let language = self.rust().language;
+        let format = format.to_string();
+        let Some(format) = ReportFormat::from_extension(&format) else {
+            let message = language
+                .text("error.export")
+                .replace("{detail}", &format!("{what} {format}"));
             self.as_mut().say(message);
             return false;
         };
@@ -319,12 +363,8 @@ impl qobject::Controller {
             return false;
         };
 
-        // The report lays the text out if need be; the scene list then shows its lengths.
         let laid = s.paginate_if_changed(language);
-        let result = match kind {
-            Report::Dialogue => s.export_dialogue(figure, format, &path, language),
-            _ => s.export_report(kind, format, &path, language),
-        };
+        let result = write(s, format, &path);
         let ok = result.is_ok();
         let message = match result {
             Ok(()) => saved_text(language, "menu.reportSaved", &path),

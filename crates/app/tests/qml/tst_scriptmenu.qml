@@ -58,6 +58,7 @@ TestCase {
         function sameFigureName(a, b) { return a === b }
         function scriptSpeakers(text) { return "[]" }
         function findInScript(text, find, matching, speaker) { return "[]" }
+        function searchKindList() { return "[]" }
         function scriptLooks() {
             return JSON.stringify({ columns: 60, looks: {
                 "a": { kind: "action", x: 0, width: 60, align: "left" }
