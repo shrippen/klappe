@@ -116,7 +116,13 @@ fn the_statistics_hold_all_their_tables_in_one_csv() {
 
     assert!(output.status.success(), "{}", stderr(&output));
     let text = std::fs::read_to_string(&out).unwrap();
-    for title in ["Gesamtlänge", "Figuren", "Spielorte", "Tageszeiten"] {
+    for title in [
+        "Gesamtlänge",
+        "Figuren",
+        "Spielorte",
+        "Tageszeiten",
+        "Häufigste Wörter",
+    ] {
         assert!(text.lines().any(|l| l == title), "{title}");
     }
 }

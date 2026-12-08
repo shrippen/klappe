@@ -8,6 +8,7 @@
 //!             └► length in eighths ─► per place, per time of day
 //!
 //! book scenes ─► words and characters per kind ─► per scene, the book's figures
+//!             └► text ─► most frequent words (`words.rs`)
 //! ```
 
 use std::collections::HashMap;
@@ -18,8 +19,10 @@ use klappe_script::{length_text, plain_text, Element};
 use serde::Serialize;
 
 use super::uses::time_of;
+use super::words::most_frequent;
 use super::Session;
 use crate::error::ServiceError;
+use crate::versions::text_language;
 use crate::Language;
 
 const NUMBER_SEPARATOR: &str = "  ";
@@ -222,6 +225,7 @@ impl Session {
             self.appearance_table(language),
             self.scene_table(language),
             self.book_table(language),
+            self.words_table(language),
         ]
     }
 
@@ -478,6 +482,23 @@ impl Session {
         }
     }
 
+    /// The most frequent words of the text of the book scenes, in the language of the project.
+    fn words_table(&self, language: Language) -> ReportTable {
+        let stats = self.scene_stats();
+        let texts: Vec<&str> = stats.iter().map(|s| s.count.text.as_str()).collect();
+        let words = text_language(&self.project.script, language);
+        let rows = most_frequent(&texts, &self.project.characters, words)
+            .into_iter()
+            .map(|(word, count)| vec![word, count.to_string()])
+            .collect();
+
+        ReportTable {
+            title: language.text("report.statWords"),
+            head: vec![language.text("report.word"), language.text("report.count")],
+            rows,
+        }
+    }
+
     /// Scene, bracket and text of every stretch of the replies of the character `figure`, in
     /// book order; a bracket in the middle of a reply opens a row of its own.
     pub(super) fn dialogue_table(
@@ -532,12 +553,26 @@ struct SceneCount {
     action: usize,
     words: usize,
     chars: usize,
+    /// The text as printed, for the most frequent words.
+    text: String,
 }
 
 impl SceneCount {
     /// Counts `text` as printed: without notes and emphasis marks.
     fn add(&mut self, text: &str, kind: Use) {
         let plain = plain_text(text);
+
+        self.count(&plain, kind);
+        self.list(&plain);
+    }
+
+    /// The text is for the most frequent words.
+    fn list(&mut self, plain: &str) {
+        self.text.push_str(plain);
+        self.text.push_str(WORD_SEPARATOR);
+    }
+
+    fn count(&mut self, plain: &str, kind: Use) {
         let words = plain.split_whitespace().count();
 
         self.words += words;
@@ -560,7 +595,11 @@ impl SceneCount {
             Element::Character {
                 name, extension, ..
             } => match extension {
-                Some(ext) => self.add(&format!("{name} ({ext})"), Use::Other),
+                Some(ext) => {
+                    // The extension counts as text, but is no word of the book.
+                    self.count(&plain_text(&format!("{name} ({ext})")), Use::Other);
+                    self.list(&plain_text(name));
+                }
                 None => self.add(name, Use::Other),
             },
             _ => {}

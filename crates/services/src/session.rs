@@ -61,6 +61,7 @@ mod versions;
 mod vfx;
 mod video;
 mod views;
+mod words;
 
 pub use book::Answer;
 pub use export::ExportOptions;
