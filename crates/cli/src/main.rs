@@ -40,13 +40,12 @@ use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use klappe_services::{
     builtin_camera_presets, error_text, read_number, ExportFormat, ExportOptions, Field, Language,
-    OnOutside, Orientation, Paper, PaperSetup, Range, Report, ReportFormat, Saved, ScriptPaper,
-    Sensor, ShotOrder, Size, Unit,
+    OnOutside, Orientation, Paper, PaperSetup, Range, Report, ReportFormat, Saved, ScriptFormat,
+    ScriptPaper, Sensor, ShotOrder, Size, Unit,
 };
 use open::open_project;
 use script::{
-    print_of, script_check, script_fadein, script_fdx, script_osf, script_pdf, sides_pdf,
-    treatment_pdf, PrintFlags,
+    print_of, script_check, script_file, script_pdf, sides_pdf, treatment_pdf, PrintFlags,
 };
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -340,17 +339,17 @@ fn main() -> ExitCode {
             project,
             out,
             language,
-        } => script_fdx(&project, &out, language_of(language)),
+        } => script_file(ScriptFormat::Fdx, &project, &out, language_of(language)),
         Command::ScriptFadein {
             project,
             out,
             language,
-        } => script_fadein(&project, &out, language_of(language)),
+        } => script_file(ScriptFormat::FadeIn, &project, &out, language_of(language)),
         Command::ScriptOsf {
             project,
             out,
             language,
-        } => script_osf(&project, &out, language_of(language)),
+        } => script_file(ScriptFormat::Osf, &project, &out, language_of(language)),
         Command::RenameFigure {
             project,
             from,
