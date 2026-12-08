@@ -325,3 +325,14 @@ fn the_project_view_counts_the_versions() {
     lock(&mut s, "Drehfassung");
     assert_eq!(s.overview().script_versions, 1);
 }
+
+/// The revisions report is ready only once a version is locked; the others always.
+#[test]
+fn the_revisions_report_is_ready_with_a_version() {
+    let (_dir, mut s) = session("versions-report-ready", &book(&THREE));
+    assert!(!s.overview().reports_ready.contains(&"revisionen"));
+    assert!(s.overview().reports_ready.contains(&"szenen"));
+
+    lock(&mut s, "Drehfassung");
+    assert!(s.overview().reports_ready.contains(&"revisionen"));
+}

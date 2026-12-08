@@ -62,6 +62,12 @@ impl Report {
         self != Report::Contacts
     }
 
+    /// Whether the report can be written with `versions` locked versions: the revisions
+    /// report compares with the last one.
+    pub(crate) fn possible(self, versions: usize) -> bool {
+        self != Report::Revisions || versions > 0
+    }
+
     /// The report `name` names; `None` for any other text.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|r| r.name() == name)

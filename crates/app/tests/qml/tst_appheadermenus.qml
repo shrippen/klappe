@@ -60,7 +60,7 @@ TestCase {
         fake.curve = ""
         fake.plan = "plan-a"
         fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats, report_formats: fake.reportFormats,
-                                            video: fake.video })
+                                            reports_ready: fake.reportsReady, video: fake.video })
         fakeTools.tool = "select"
         fakeTools.mode = "build"
         fakeTools.enabled = true
@@ -232,12 +232,13 @@ TestCase {
         const dialog = findChild(header, "exportDialog")
         const files = findChild(dialog, "files")
 
-        verify(!entry(header, "exportMenu", "reportRevisions").enabled)
+        verify(!entry(header, "exportMenu", "reportRevisionen").enabled)
         header.children.forEach(c => { if (c.menu) { c.menu.close() } })
 
         fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats,
-                                            report_formats: fake.reportFormats, script_versions: 1, video: fake.video })
-        pick(header, "exportMenu", "reportRevisions")
+                                            report_formats: fake.reportFormats, script_versions: 1,
+                                            reports_ready: fake.reportsReadyWithVersion, video: fake.video })
+        pick(header, "exportMenu", "reportRevisionen")
         compare(dialog.report, "revisionen")
         tryCompare(files, "visible", true)
         compare(files.currentFile.toString(), "file:///work/revisionen.pdf")
@@ -263,7 +264,8 @@ TestCase {
         compare(enabled(header), ids.filter(i => i !== "report.revisionen"))
 
         fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats,
-                                            report_formats: fake.reportFormats, script_versions: 1, video: fake.video })
+                                            report_formats: fake.reportFormats, script_versions: 1,
+                                            reports_ready: fake.reportsReadyWithVersion, video: fake.video })
         compare(enabled(header), ids)
 
         fake.loaded = false
@@ -281,8 +283,8 @@ TestCase {
     function test_the_export_menu_lists_the_reports_in_order() {
         const header = make()
         const button = findChild(header, "exportMenu")
-        const names = ["reportScenes", "reportPlaces", "reportCast", "reportExtract", "reportContacts",
-                       "reportStatistics", "reportDialogue", "reportNotes", "reportRevisions", "reportElements"]
+        const names = ["reportSzenen", "reportSpielorte", "reportFiguren", "reportAuszug", "reportKontakte",
+                       "reportStatistik", "reportDialog", "reportNotizen", "reportRevisionen", "reportElemente"]
         button.menu.open()
         const found = names.map(n => findChild(button.menu.contentItem, n) || findChild(button.menu, n))
 
@@ -301,10 +303,10 @@ TestCase {
         const header = make()
         const dialog = findChild(header, "exportDialog")
         const files = findChild(dialog, "files")
-        const reports = { reportScenes: "szenen", reportPlaces: "spielorte",
-                          reportCast: "figuren", reportExtract: "auszug",
-                          reportContacts: "kontakte", reportStatistics: "statistik",
-                          reportNotes: "notizen", reportElements: "elemente" }
+        const reports = { reportSzenen: "szenen", reportSpielorte: "spielorte",
+                          reportFiguren: "figuren", reportAuszug: "auszug",
+                          reportKontakte: "kontakte", reportStatistik: "statistik",
+                          reportNotizen: "notizen", reportElemente: "elemente" }
 
         for (const name in reports) {
             verify(entry(header, "exportMenu", name).enabled, name)
@@ -321,7 +323,7 @@ TestCase {
         }
 
         // The dialogue report asks for the character first (`tst_exportdialog.qml`).
-        verify(entry(header, "exportMenu", "reportDialogue").enabled)
+        verify(entry(header, "exportMenu", "reportDialog").enabled)
         verify(header.commandPalette.commands.some(c => c.id === "report.dialog"))
 
         dialog.report = "szenen"

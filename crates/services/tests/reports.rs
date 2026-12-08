@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use klappe_model::{BookState, Character, FigureColor, Location, Place, Project, Scene, SetPlan};
 use klappe_services::{
     error_text, BreakdownEdit, ElementCategory, Language, ProjectEdit, Report, ReportFormat,
-    Session,
+    ReportRow, Session,
 };
 
 /// ANNA speaks in 14; BOB is silent there; scene 23 has nobody. CARL is in no scene.
@@ -314,7 +314,7 @@ fn the_overview_offers_the_reports() {
     let overview = s.overview();
 
     assert_eq!(
-        overview.reports,
+        ReportRow::all().iter().map(|r| r.id).collect::<Vec<_>>(),
         [
             "szenen",
             "spielorte",
@@ -328,6 +328,8 @@ fn the_overview_offers_the_reports() {
             "elemente"
         ]
     );
+    assert_eq!(ReportRow::all()[0].key, "report.szenen");
+    assert_eq!(overview.reports_ready.len(), 9);
     assert_eq!(overview.report_formats, ["pdf", "csv", "ods", "xlsx"]);
 }
 

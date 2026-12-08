@@ -116,8 +116,8 @@ pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_
 pub use views::{
     AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow,
     Elsewhere, Hint, LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow,
-    Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, SceneCard, SceneLinks, SceneRef,
-    SceneRow, SceneUse, ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetupOption,
+    Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, ReportRow, SceneCard, SceneLinks,
+    SceneRef, SceneRow, SceneUse, ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetupOption,
     SheetCategory, SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow,
     Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };

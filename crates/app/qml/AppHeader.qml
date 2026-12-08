@@ -202,17 +202,28 @@ RowLayout {
         KanteMenuItem { objectName: "cameraPages"; action: cmds.pageExports.cameraPages; iconRoom: true }
         KanteMenuItem { objectName: "shotFiles"; action: cmds.pageExports.shotFiles; iconRoom: true }
         KanteMenuItem { objectName: "cameraFiles"; action: cmds.pageExports.cameraFiles; iconRoom: true }
-        KanteMenuSection { text: header.texts.t("menu.reports") }
-        KanteMenuItem { objectName: "reportScenes"; action: cmds.reportCommands.scenes; iconRoom: true }
-        KanteMenuItem { objectName: "reportPlaces"; action: cmds.reportCommands.places; iconRoom: true }
-        KanteMenuItem { objectName: "reportCast"; action: cmds.reportCommands.cast; iconRoom: true }
-        KanteMenuItem { objectName: "reportExtract"; action: cmds.reportCommands.extract; iconRoom: true }
-        KanteMenuItem { objectName: "reportContacts"; action: cmds.reportCommands.contacts; iconRoom: true }
-        KanteMenuItem { objectName: "reportStatistics"; action: cmds.reportCommands.statistics; iconRoom: true }
-        KanteMenuItem { objectName: "reportDialogue"; action: cmds.reportCommands.dialogue; iconRoom: true }
-        KanteMenuItem { objectName: "reportNotes"; action: cmds.reportCommands.notes; iconRoom: true }
-        KanteMenuItem { objectName: "reportRevisions"; action: cmds.reportCommands.revisions; iconRoom: true }
-        KanteMenuItem { objectName: "reportElements"; action: cmds.reportCommands.elements; iconRoom: true }
+        KanteMenuSection { objectName: "reportsSection"; text: header.texts.t("menu.reports") }
+        // One entry for each report, behind the section's label.
+        function reportsAt() {
+            for (let i = 0; i < exportMenu.menu.count; i++) {
+                if (exportMenu.menu.itemAt(i).objectName === "reportsSection") {
+                    return i + 1
+                }
+            }
+            return exportMenu.menu.count
+        }
+        Instantiator {
+            model: cmds.reportCommands.list
+            delegate: KanteMenuItem {
+                required property int index
+                required property var modelData
+                objectName: "report" + modelData.id.charAt(0).toUpperCase() + modelData.id.slice(1)
+                action: cmds.reportCommands.actions[index]
+                iconRoom: true
+            }
+            onObjectAdded: (index, object) => exportMenu.menu.insertItem(exportMenu.reportsAt() + index, object)
+            onObjectRemoved: (index, object) => exportMenu.menu.removeItem(object)
+        }
         KanteMenuSection { text: header.texts.t("script.title") }
         KanteMenuItem { objectName: "scriptPdf"; action: cmds.actScriptPdf; iconRoom: true }
         KanteMenuItem { objectName: "treatmentPdf"; action: cmds.actTreatmentPdf; iconRoom: true }

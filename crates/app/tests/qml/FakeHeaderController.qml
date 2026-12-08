@@ -77,11 +77,17 @@ QtObject {
     // The files the screenplay can be written as (services/views/output.rs `ScriptFormatRow::all`).
     readonly property var scriptFormatList: [{ id: "fdx", extension: "fdx" }, { id: "fadeIn", extension: "fadein" },
                                           { id: "osf", extension: "osf" }]
+    // The reports (services/views/output.rs `ReportRow::all`), and those the project view calls ready
+    // (`reports_ready`) with and without a locked version.
+    readonly property var reportRows: ["szenen", "spielorte", "figuren", "auszug", "kontakte", "statistik", "dialog", "notizen",
+                                       "revisionen", "elemente"].map(id => ({ id: id, key: "report." + id }))
+    readonly property var reportsReady: reportRows.map(r => r.id).filter(id => id !== "revisionen")
+    readonly property var reportsReadyWithVersion: reportRows.map(r => r.id)
     // What the project view says of the screenplay's setup (services/views.rs `ScriptRow`).
     readonly property var papers: [{ id: "a4", label: "A4" }, { id: "a3", label: "A3" }, { id: "letter", label: "Letter" }]
     readonly property var script: ({ language: "de", words: "local", paper: "letter", contd_after_action: false, line_slack: "off",
                                      scene_numbering: "locked", first_scene: 1 })
-    property string projectJson: JSON.stringify({ scenes: scenes, plans: plans, plan: plan, formats: formats, report_formats: reportFormats,
+    property string projectJson: JSON.stringify({ scenes: scenes, plans: plans, plan: plan, formats: formats, report_formats: reportFormats, reports_ready: reportsReadyWithVersion,
                                                   papers: papers, script_papers: ["a4", "letter"], script: script, script_versions: 1,
 
                                                   video: video })
@@ -98,6 +104,7 @@ QtObject {
     function scriptFile(extension) { return "file:///work/Wartburg." + extension }
     function exportScript(paper, numbers, header, revisions, path) { return call("exportScript", [paper, numbers, header, revisions, path]) }
     function exportTreatment(paper, path) { return call("exportTreatment", [paper, path]) }
+    function reportList() { return JSON.stringify(reportRows) }
     function scriptFormats() { return JSON.stringify(scriptFormatList) }
     function exportScriptFile(format, path) { return call("exportScriptFile", [format, path]) }
     function reportFile(report) { return "file:///work/" + report + ".pdf" }

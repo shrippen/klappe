@@ -276,7 +276,8 @@ Item {
         texts: root.texts
         controller: root.controller
         dialog: exportDialog
-        versions: root.project.script_versions || 0
+        list: JSON.parse(root.controller.reportList())
+        ready: root.project.reports_ready || []
     }
 
     FreeCommands {
