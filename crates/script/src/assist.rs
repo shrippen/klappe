@@ -112,7 +112,7 @@ fn split_heading(text: &str) -> (&str, Option<&str>) {
 }
 
 /// The time of day of a heading (`TAG` of `INT. SAAL - TAG`); `None` without one.
-pub(crate) fn heading_time(text: &str) -> Option<&str> {
+pub fn heading_time(text: &str) -> Option<&str> {
     split_heading(text).1.filter(|time| !time.is_empty())
 }
 

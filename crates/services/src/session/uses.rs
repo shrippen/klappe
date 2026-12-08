@@ -1,13 +1,10 @@
 //! Where scenes and characters occur, and what renaming them does to the script (D-08).
 
-use klappe_script::{plain_text, Element};
+use klappe_script::{heading_time, plain_text, Element};
 
 use super::Session;
 use crate::script_refs::{self, ScriptChange};
 use crate::views::{CastUse, SceneCard, SceneUse};
-
-/// Headings end in the time of day behind a dash: `INT. SÄNGERSAAL – TAG`.
-const TIME_SEPARATORS: [&str; 2] = [" – ", " - "];
 
 impl Session {
     /// The scenes the character plays in, in scene order.
@@ -125,17 +122,12 @@ impl Session {
     }
 }
 
-/// The text after the last dash of the heading as printed (no notes, no emphasis marks);
-/// empty without a dash.
+/// The time of day of the heading as printed (no notes, no emphasis marks), read by the script
+/// crate like the format check does; empty without one.
 pub(super) fn time_of(heading: &str) -> String {
-    let heading = plain_text(heading);
-
-    TIME_SEPARATORS
-        .iter()
-        .filter_map(|sep| heading.rsplit_once(sep))
-        .map(|(_, time)| time.trim().to_owned())
-        .next()
+    heading_time(&plain_text(heading))
         .unwrap_or_default()
+        .to_owned()
 }
 
 #[cfg(test)]
@@ -147,6 +139,12 @@ mod tests {
         assert_eq!(time_of("INT. SÄNGERSAAL – TAG"), "TAG");
         assert_eq!(time_of("EXT. HOF - NACHT"), "NACHT");
         assert_eq!(time_of("EXT. HOF"), "");
+    }
+
+    #[test]
+    fn the_script_crate_reads_the_time() {
+        assert_eq!(time_of("INT. HAUS — NACHT"), "NACHT");
+        assert_eq!(time_of("INT. A – B - NACHT"), "NACHT");
     }
 
     #[test]
