@@ -184,6 +184,7 @@ impl qobject::Controller {
         {
             let this = self.as_mut().rust_mut().get_mut();
             this.session = None;
+            this.set_read = Default::default();
             this.drop_drafts();
         }
 
@@ -372,6 +373,7 @@ impl qobject::Controller {
             session.set_mode(this.plan_mode);
             session.set_lengths(this.lengths);
             this.session = Some(session);
+            this.set_read = Default::default();
             this.drop_drafts();
         }
         self.as_mut().switched();
