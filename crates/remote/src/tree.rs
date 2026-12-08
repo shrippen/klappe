@@ -69,3 +69,17 @@ fn join(a: &str, b: &str) -> String {
         _ => format!("{a}/{b}"),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::join;
+
+    #[test]
+    fn join_puts_one_slash_between_and_none_around_an_empty_side() {
+        assert_eq!(join("a", "b"), "a/b");
+        assert_eq!(join("a/b", "c d"), "a/b/c d");
+        assert_eq!(join("", "b"), "b");
+        assert_eq!(join("a", ""), "a");
+        assert_eq!(join("", ""), "");
+    }
+}

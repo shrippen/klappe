@@ -772,3 +772,18 @@ fn parse_normalises_the_stored_ziel() {
 
     assert_eq!(state.ziel(), "https://cloud/dav/film");
 }
+
+#[test]
+fn state_keeps_special_characters_in_one_form() {
+    let state = State::new("https://cloud/dav/%c3%a4 b+c#d%zz");
+
+    assert_eq!(state.ziel(), "https://cloud/dav/%C3%A4%20b%2Bc%23d%25zz");
+}
+
+#[test]
+fn a_literal_and_an_escaped_character_are_one_address() {
+    assert_eq!(
+        State::new("https://cloud/dav/ä b").ziel(),
+        State::new("https://cloud/dav/%C3%A4%20b").ziel()
+    );
+}
