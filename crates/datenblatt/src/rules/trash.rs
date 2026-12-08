@@ -4,7 +4,8 @@
 //! delete   deleted = Some(mark)         hidden, nothing removed
 //! restore  deleted = None, new mark     an edit like any other, the later wins in a merge
 //! ```
-//! Nothing is ever purged: a deleted entry stays on the device.
+//! Nothing is ever purged from the sheet: a deleted entry stays in the data, only its listing
+//! and the files of its media may leave a device (`gone_media`).
 //!
 //! A child deleted with its parent (same mark) is no entry of its own: it comes with the
 //! parent. A child restored out of a deleted parent brings the parent back alone, without

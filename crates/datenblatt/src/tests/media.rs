@@ -322,3 +322,120 @@ fn joined_days_keep_the_media_of_both_days_takes() {
     assert_eq!(flat.media_of(t2).map(|m| m.id).collect::<Vec<_>>(), [m2]);
     assert_eq!(dev.stored(project).media.len(), 2);
 }
+
+fn gone_ids(sheet: &Sheet) -> Vec<Uuid> {
+    sheet.gone_media().iter().map(|g| g.id).collect()
+}
+
+#[test]
+fn a_living_owner_with_living_media_has_none_gone() {
+    let (mut sheet, _, take, splat) = owners();
+    sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    sheet
+        .add_media(splat, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+
+    assert!(sheet.gone_media().is_empty());
+}
+
+#[test]
+fn a_deleted_medium_is_gone_with_its_mark_and_back_when_restored() {
+    let (mut sheet, _, take, _) = owners();
+    let id = sheet
+        .add_media(take, MediaKind::Voice, at(STAMP_A))
+        .unwrap();
+    let now = at(STAMP_A);
+    sheet.remove_media(id, now).unwrap();
+
+    let gone = sheet.gone_media();
+    assert_eq!(gone.len(), 1);
+    assert_eq!(
+        (gone[0].id, gone[0].kind, gone[0].mark),
+        (id, MediaKind::Voice, now.mark)
+    );
+
+    sheet.restore_media(id, at(STAMP_A)).unwrap();
+    assert!(sheet.gone_media().is_empty());
+}
+
+#[test]
+fn the_media_of_a_deleted_take_or_splat_are_gone_with_its_mark() {
+    let (mut sheet, _, take, splat) = owners();
+    let photo = sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    let scan = sheet
+        .add_media(splat, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    let now = at(STAMP_A);
+    sheet.remove(EntityKind::Take, take, now).unwrap();
+    sheet.remove(EntityKind::Splat, splat, now).unwrap();
+
+    let marks: Vec<_> = sheet.gone_media().iter().map(|g| (g.id, g.mark)).collect();
+    assert_eq!(marks, [(photo, now.mark), (scan, now.mark)]);
+
+    sheet
+        .restore(TrashKind::Take, &take.to_string(), at(STAMP_A))
+        .unwrap();
+    assert_eq!(gone_ids(&sheet), [scan]);
+}
+
+#[test]
+fn the_later_of_the_medium_and_its_owner_hides_it() {
+    let (mut sheet, _, take, _) = owners();
+    let id = sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    let (first, second) = (at(STAMP_A), at(STAMP_A));
+    sheet.remove_media(id, second).unwrap();
+    sheet.remove(EntityKind::Take, take, first).unwrap();
+
+    assert_eq!(sheet.gone_media()[0].mark, second.mark);
+}
+
+#[test]
+fn the_media_of_a_deleted_day_are_gone_and_back_with_the_day() {
+    let (mut sheet, day, take, splat) = owners();
+    sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    sheet
+        .add_media(splat, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    let now = at(STAMP_A);
+    sheet.remove(EntityKind::Day, day, now).unwrap();
+
+    assert_eq!(sheet.gone_media().len(), 2);
+    assert!(sheet.gone_media().iter().all(|g| g.mark == now.mark));
+
+    sheet
+        .restore(TrashKind::Day, &day.to_string(), at(STAMP_A))
+        .unwrap();
+    assert!(sheet.gone_media().is_empty());
+}
+
+#[test]
+fn the_media_of_a_deleted_project_are_gone() {
+    let (mut sheet, _, take, _) = owners();
+    sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    let now = at(STAMP_A);
+    sheet.remove_project(now);
+
+    assert_eq!(sheet.gone_media().len(), 1);
+    assert_eq!(sheet.gone_media()[0].mark, now.mark);
+}
+
+#[test]
+fn a_medium_of_an_unknown_owner_is_not_gone() {
+    let (mut sheet, _, take, _) = owners();
+    let id = sheet
+        .add_media(take, MediaKind::Photo, at(STAMP_A))
+        .unwrap();
+    sheet.media.iter_mut().find(|m| m.id == id).unwrap().owner = Uuid::new_v4();
+
+    assert!(sheet.gone_media().is_empty());
+}
