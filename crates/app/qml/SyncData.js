@@ -21,13 +21,3 @@ function object(json) {
         return null
     }
 }
-
-// Server folder `name` in `path` (`""` is the top).
-function join(path, name) {
-    return path === "" ? name : path + "/" + name
-}
-
-// The folder above `path`.
-function parent(path) {
-    return path.split("/").slice(0, -1).join("/")
-}

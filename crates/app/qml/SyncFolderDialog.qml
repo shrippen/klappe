@@ -28,11 +28,12 @@ Item {
 
     /// The server folder on view, `""` for the top.
     property string path: ""
-    /// What the controller listed last: `{ path, names, failed }`; the folder on view is
-    /// loading until it is the one asked for.
+    /// What the controller listed last: `{ path, folders: [{ name, path }], failed }`; the
+    /// folder on view is loading until it is the one asked for.
     readonly property var listing: SyncData.object(controller.syncFolders)
     readonly property bool loading: listing === null || listing.path !== path
-    readonly property var names: loading ? [] : listing.names
+    readonly property var folders: loading ? [] : listing.folders
+    readonly property var names: folders.map(f => f.name)
 
     function open() {
         path = ""
@@ -48,26 +49,30 @@ Item {
         folderList.currentIndex = 0
     }
 
+    // Looks into the folder above the one on view.
+    function up() {
+        show(controller.syncParent(path))
+    }
+
     function create() {
         const name = nameField.text.trim()
         if (name === "") {
             return
         }
         naming.visible = false
-        path = SyncData.join(path, name)
-        controller.syncMakeFolder(path)
+        path = controller.syncMakeFolder(path, name)
     }
 
     // Row 0 is ".." below the top; the rows after it are the folders.
     function openRow(index) {
-        const up = path !== ""
-        if (up && index === 0) {
-            show(SyncData.parent(path))
+        const above = path !== ""
+        if (above && index === 0) {
+            up()
             return
         }
-        const name = names[index - (up ? 1 : 0)]
-        if (name !== undefined) {
-            show(SyncData.join(path, name))
+        const folder = folders[index - (above ? 1 : 0)]
+        if (folder !== undefined) {
+            show(folder.path)
         }
     }
 
@@ -131,7 +136,7 @@ Item {
                 Keys.onEnterPressed: picker.openRow(currentIndex)
                 Keys.onBackPressed: {
                     if (picker.path !== "") {
-                        picker.show(SyncData.parent(picker.path))
+                        picker.up()
                     }
                 }
                 QQC2.ScrollBar.vertical: QQC2.ScrollBar {}

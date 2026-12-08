@@ -172,14 +172,6 @@ pub fn state_of(lauf: &Lauf) -> &'static str {
     STATE_OK
 }
 
-/// `anna@cloud.example` for the account at `https://cloud.example/remote.php/dav/files/anna/`.
-pub fn account_text(url: &str, user: &str) -> String {
-    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let host = rest.split('/').next().unwrap_or(rest);
-
-    format!("{user}@{host}")
-}
-
 #[derive(Serialize)]
 struct ConflictRow<'a> {
     path: &'a str,
@@ -347,13 +339,6 @@ mod tests {
 
         assert!(!needs_outside_check(&lauf, &mine));
         assert!(needs_outside_check(&lauf, &theirs));
-    }
-
-    #[test]
-    fn the_account_names_user_and_host() {
-        let url = "https://cloud.example:8443/remote.php/dav/files/anna/";
-
-        assert_eq!(account_text(url, "anna"), "anna@cloud.example:8443");
     }
 
     #[test]
