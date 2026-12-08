@@ -13,9 +13,12 @@ use std::collections::{BTreeMap, HashSet};
 
 use klappe_export::ReportTable;
 use klappe_model::{RevisionColor, Version};
-use klappe_script::{plain_text, Edit, SceneDiff, ScenePlace, SceneStatus};
+use klappe_script::{
+    is_omitted, parse_located, plain_text, Edit, SceneDiff, ScenePlace, SceneStatus,
+};
 
-use super::{Revision, Session};
+use super::{Draft, Revision, Session};
+use crate::scene_number::printed_numbers;
 use crate::script_pages::MarkedRow;
 use crate::versions::{color_text, scene_heading_text, scene_status_text};
 use crate::{Language, ServiceError};
@@ -52,18 +55,22 @@ impl Session {
             .map(|c| color_text(language, c))
             .unwrap_or_default();
 
+        let last = self.versions.last().ok_or(ServiceError::NoVersions)?;
+        let old = self.draft_text(&Draft::Version(last.id.clone()))?;
+        let numbers = self.diff_numbers(&comparison.scenes, &old);
         let rows = comparison
             .scenes
             .iter()
-            .filter(|s| s.status != SceneStatus::Same || s.place == ScenePlace::Moved)
-            .map(|scene| {
+            .zip(numbers)
+            .filter(|(s, _)| s.status != SceneStatus::Same || s.place == ScenePlace::Moved)
+            .map(|(scene, number)| {
                 let pages = match scene.status {
                     SceneStatus::Removed => old_page(scene, self.versions.last()),
                     _ => pages_text(&marked_pages(scene, &printed)),
                 };
 
                 vec![
-                    scene.number.clone().unwrap_or_default(),
+                    number,
                     scene_heading_text(
                         language,
                         scene.heading.as_deref().map(plain_text).as_deref(),
@@ -86,6 +93,41 @@ impl Session {
             ],
             rows,
         })
+    }
+
+    /// The printed number of each scene of the comparison. The scenes still in the book come
+    /// in book order, so they are the headings of the text now, but for the struck headings
+    /// that only mark a removed scene. A removed scene has its old number, else the place of
+    /// its heading in the old text (`old`): the last one that does not start after the scene's
+    /// first line, which is a line of the old text.
+    fn diff_numbers(&self, scenes: &[SceneDiff], old: &str) -> Vec<String> {
+        let printed = printed_numbers(&parse_located(self.script_text()));
+        let before = printed_numbers(&parse_located(old));
+        let mut headings = printed.iter();
+
+        scenes
+            .iter()
+            .map(|scene| {
+                let own = scene.number.clone().unwrap_or_default();
+                if scene.heading.is_none() {
+                    return own;
+                }
+                if scene.status == SceneStatus::Removed {
+                    let first = scene.lines.first().map(|l| l.line);
+                    let place = first.and_then(|f| before.iter().rev().find(|p| p.line <= f));
+
+                    return match place.filter(|_| own.is_empty()) {
+                        Some(place) => place.number.clone(),
+                        None => own,
+                    };
+                }
+
+                let struck = scene.heading.as_deref().is_some_and(is_omitted);
+                let mut at = headings.by_ref().skip_while(|p| p.struck && !struck);
+
+                at.next().map_or(own, |p| p.number.clone())
+            })
+            .collect()
     }
 }
 

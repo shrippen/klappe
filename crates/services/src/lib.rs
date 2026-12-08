@@ -39,6 +39,7 @@ mod project_edit;
 mod removal;
 mod report;
 mod scene_location;
+mod scene_number;
 mod scene_text;
 mod script_format;
 mod script_pages;
@@ -116,9 +117,9 @@ pub use views::{
     AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow,
     Elsewhere, Hint, LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow,
     Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, SceneCard, SceneLinks, SceneRef,
-    SceneRow, SceneUse, ScriptLine, ScriptRow, Segment, SetupOption, SheetCategory, SheetElement,
-    SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, Suggestion, SunTexts,
-    TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
+    SceneRow, SceneUse, ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetupOption,
+    SheetCategory, SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow,
+    Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.

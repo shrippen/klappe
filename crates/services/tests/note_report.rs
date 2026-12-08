@@ -178,3 +178,18 @@ fn a_synopsis_of_a_note_only_has_no_empty_row() {
         [row(["1", "INT. SAAL – TAG", &page, "Notiz", "nur Notiz"])]
     );
 }
+
+/// A book without numbers in the text: the scene of a note is its place in the book, as the
+/// PDF prints it.
+#[test]
+fn an_unnumbered_scene_is_named_by_its_place() {
+    let book = "INT. SAAL – TAG\n\n[[Eins]]\n\nEXT. HOF – NACHT\n\n[[Zwei]]\n";
+    let dir = dir_of("notes-place");
+    klappe_store::save(&dir, &Project::new("Test"), Some(book)).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+
+    let rows = rows(&mut s, "notes-place-file");
+
+    assert_eq!(rows[1][0], "1");
+    assert_eq!(rows[2][0], "2");
+}

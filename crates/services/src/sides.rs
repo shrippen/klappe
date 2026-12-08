@@ -7,9 +7,10 @@
 //! ```
 
 use klappe_model::{same_character_name, Project};
-use klappe_script::{numbered_head, parse_located, scene_spans, Element, Located};
+use klappe_script::{numbered_head, parse_located, scene_spans, unify_newlines, Element, Located};
 
 use crate::error::ServiceError;
+use crate::scene_number::printed_numbers;
 use crate::script_refs::names;
 
 /// The sides of one figure.
@@ -22,7 +23,7 @@ pub(crate) struct Sides {
 /// The sides of `figure`, a character's name or alias, else a cue of the book that no
 /// character answers to.
 pub(crate) fn sides(text: &str, project: &Project, figure: &str) -> Result<Sides, ServiceError> {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = unify_newlines(text);
     let located = parse_located(&text);
     let (name, cues) = figure_cues(&located, project, figure)
         .ok_or_else(|| ServiceError::NoCharacter(figure.to_owned()))?;
@@ -78,14 +79,14 @@ fn figure_cues(
 struct Chunk {
     elements: std::ops::Range<usize>,
     lines: std::ops::Range<usize>,
-    /// The place in the book of a heading that has no number in the text.
-    unnumbered: Option<usize>,
+    /// The printed number of a heading that has none in the text.
+    unnumbered: Option<String>,
 }
 
 /// The units in book order.
 fn scene_chunks(located: &[Located], line_count: usize) -> Vec<Chunk> {
     let spans = scene_spans(located);
-    let mut place = 0;
+    let printed = printed_numbers(located);
     let mut chunks = Vec::new();
 
     for (i, span) in spans.iter().enumerate() {
@@ -96,16 +97,11 @@ fn scene_chunks(located: &[Located], line_count: usize) -> Vec<Chunk> {
             .map_or(line_count, |h| first_line(&located[h]));
         let mut unnumbered = None;
 
-        if let Some(head) = span.head {
-            place += 1;
-            let numbered = matches!(
-                &located[head].element,
-                Element::SceneHeading {
-                    number: Some(_),
-                    ..
-                }
-            );
-            unnumbered = (!numbered).then_some(place);
+        let head = span
+            .head
+            .and_then(|head| printed.iter().find(|p| p.element == head));
+        if let Some(head) = head {
+            unnumbered = (!head.written).then(|| head.number.clone());
         }
 
         chunks.push(Chunk {
@@ -129,8 +125,8 @@ fn chunk_lines(lines: &[&str], chunk: &Chunk) -> Vec<String> {
         .iter()
         .map(|l| (*l).to_owned())
         .collect();
-    if let (Some(place), Some(head)) = (chunk.unnumbered, out.first_mut()) {
-        *head = numbered_head(head, &place.to_string());
+    if let (Some(number), Some(head)) = (&chunk.unnumbered, out.first_mut()) {
+        *head = numbered_head(head, number);
     }
 
     out

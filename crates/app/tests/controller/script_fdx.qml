@@ -34,12 +34,12 @@ Item {
                 return root.fail("project did not open: " + ctl.status)
             }
 
-            if (ctl.exportScriptFdx(base + "/Leer.fdx") || size(base + "/Leer.fdx") !== -1) {
+            if (ctl.exportScriptFile("fdx", base + "/Leer.fdx") || size(base + "/Leer.fdx") !== -1) {
                 return root.fail("a project without screenplay wrote an FDX file")
             }
 
             ctl.editScript("INT. SAAL - TAG\n\nAnna tritt ein. [[Licht prüfen]]\n")
-            if (!ctl.exportScriptFdx(base + "/Buch Ärger")) {
+            if (!ctl.exportScriptFile("fdx", base + "/Buch Ärger")) {
                 return root.fail("export failed: " + ctl.status)
             }
             if (size(base + "/Buch Ärger.fdx") <= 0) {
@@ -55,7 +55,7 @@ Item {
             }
 
             // Typing the name without the extension does not replace the file under it.
-            if (ctl.exportScriptFdx(base + "/Buch Ärger")) {
+            if (ctl.exportScriptFile("fdx", base + "/Buch Ärger")) {
                 return root.fail("export over an existing file by typing its name reported success")
             }
             Qt.exit(0)

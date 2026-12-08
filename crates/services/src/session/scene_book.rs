@@ -1,11 +1,14 @@
 //! Which scene of the book a register entry is. The number is not enough: a book that was
 //! never numbered gives every entry the number `""`, and two scenes may carry the same one.
 
-use klappe_model::Kind;
+use std::collections::HashMap;
+
+use klappe_model::{Kind, Scene};
 use klappe_script::{same_number, Element};
 
 use super::Session;
 use crate::book::{self, Plan};
+use crate::scene_number::printed_numbers;
 
 impl Session {
     /// Works out which scene of the book each entry of the register is and where its heading
@@ -79,6 +82,24 @@ impl Session {
         self.book_scene.get(entry).copied().flatten()
     }
 
+    /// The numbers the entries are printed with: the entry's own, else the place of its heading
+    /// in the book, as the PDF prints it.
+    pub(super) fn printed_numbers(&self) -> PrintedNumbers {
+        let printed = printed_numbers(&klappe_script::parse_located(self.script_text()));
+        let entries = self.project.scenes.iter().zip(self.heading_lines());
+        let numbers = entries.map(|(scene, line)| {
+            let place = printed.iter().find(|p| Some(p.line) == line);
+            let number = match (scene.number.is_empty(), place) {
+                (false, _) | (true, None) => scene.number.clone(),
+                (true, Some(place)) => place.number.clone(),
+            };
+
+            (scene.id.clone(), number)
+        });
+
+        PrintedNumbers(numbers.collect())
+    }
+
     /// The heading line of each entry, in the order of `Project::scenes`; short or empty
     /// when the entries have not been mapped yet.
     pub(super) fn heading_lines(&self) -> Vec<Option<usize>> {
@@ -86,6 +107,16 @@ impl Session {
         lines.resize(self.project.scenes.len(), None);
 
         lines
+    }
+}
+
+/// The number each register entry is printed with (`Session::printed_numbers`).
+pub(super) struct PrintedNumbers(HashMap<String, String>);
+
+impl PrintedNumbers {
+    /// The number of `scene`; empty when it has no heading in the book.
+    pub(super) fn of(&self, scene: &Scene) -> String {
+        self.0.get(&scene.id).cloned().unwrap_or_default()
     }
 }
 

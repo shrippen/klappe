@@ -32,6 +32,7 @@ impl Session {
         let t = |k: &str| language.text(k);
         let spans = self.scene_spans();
         let pages = self.script_pages();
+        let numbers = self.printed_numbers();
         let mut needs: Vec<Need> = Vec::new();
 
         for (i, scene) in self.book_scenes() {
@@ -55,7 +56,7 @@ impl Session {
                     }
 
                     let need = &mut needs[at];
-                    need.scenes.push(scene.number.clone());
+                    need.scenes.push(numbers.of(scene));
                     if !page.is_empty() && !need.pages.contains(&page) {
                         need.pages.push(page.clone());
                     }

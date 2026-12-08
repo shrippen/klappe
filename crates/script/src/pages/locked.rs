@@ -12,6 +12,7 @@ use klappe_model::PageStart;
 use super::block::{Block, Hit};
 use super::{Pagination, Words};
 use crate::lcs::unpaired;
+use crate::text::unify_newlines;
 use crate::{Element, Located};
 
 /// A locked page starting in the element `element` (an index past the last: nothing follows),
@@ -66,7 +67,7 @@ pub fn compare_labels(a: &str, b: &str) -> std::cmp::Ordering {
 
 /// The lines of `text` as the parser counts them: CR and CRLF are one break.
 fn lines_of(text: &str) -> Vec<String> {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = unify_newlines(text);
 
     text.split('\n').map(str::to_owned).collect()
 }

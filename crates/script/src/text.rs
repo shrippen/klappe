@@ -7,6 +7,12 @@ const DASHES: [char; 4] = ['–', '—', '‑', '−'];
 const FNV_OFFSET: u32 = 0x811c_9dc5;
 const FNV_PRIME: u32 = 0x0100_0193;
 
+/// `text` with CRLF and a lone CR as LF, the way the parser counts lines. A byte order mark
+/// stays. The one rule for line ends in this crate and the session.
+pub fn unify_newlines(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
 /// Lower case, runs of whitespace collapsed, dash variants equal and set off by spaces:
 /// `"INT.  Küche – Tag"`, `"int. küche - tag"` and `"INT. KÜCHE—TAG"` are equal.
 pub fn normal(text: &str) -> String {
@@ -52,4 +58,25 @@ pub(crate) fn words(text: &str) -> Vec<String> {
     words.sort();
     words.dedup();
     words
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unify_newlines;
+
+    #[test]
+    fn crlf_and_cr_become_lf() {
+        assert_eq!(unify_newlines("a\r\nb\rc\nd\r\r\ne"), "a\nb\nc\nd\n\ne");
+    }
+
+    #[test]
+    fn empty_and_unix_text_stay() {
+        assert_eq!(unify_newlines(""), "");
+        assert_eq!(unify_newlines("a\n\nb\n"), "a\n\nb\n");
+    }
+
+    #[test]
+    fn a_byte_order_mark_stays() {
+        assert_eq!(unify_newlines("\u{feff}a\r\nb"), "\u{feff}a\nb");
+    }
 }

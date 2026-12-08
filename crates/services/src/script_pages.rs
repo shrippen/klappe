@@ -15,13 +15,14 @@ use klappe_export::{
 use klappe_model::{PageStart, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
 use klappe_script::{
     carry, length_text, lines_text, page_starts, paginate_locked, parse_located, title_fields,
-    ContdAfterAction, Element, Located, Marks, PageKind, PageOptions, PageSize, Pagination, Words,
-    TEXT_COLUMNS, TITLE_KEYS,
+    unify_newlines, ContdAfterAction, Element, Located, Marks, PageKind, PageOptions, PageSize,
+    Pagination, Words, TEXT_COLUMNS, TITLE_KEYS,
 };
 
 pub use klappe_export::SceneNumbers;
 
 use crate::catalog::Language;
+use crate::scene_number::printed_numbers;
 use crate::session::{Revision, Revisions};
 use crate::versions::text_language;
 
@@ -261,12 +262,7 @@ fn title_key(title_page: &[(String, String)], name: &str) -> String {
 impl Layout {
     /// Where each page starts in the text it was laid out from, to lock them (DB-34).
     pub(crate) fn page_starts(&self, text: &str) -> Vec<PageStart> {
-        let lines = text
-            .replace("\r\n", "\n")
-            .replace('\r', "\n")
-            .matches('\n')
-            .count()
-            + 1;
+        let lines = unify_newlines(text).matches('\n').count() + 1;
 
         page_starts(&self.pagination, &self.located, lines)
     }
@@ -357,12 +353,12 @@ impl Layout {
         only_changed: bool,
         above: &mut HashMap<usize, Vec<ScriptSection>>,
     ) -> Vec<ScriptPage> {
-        let ordinal = |element: usize| {
-            self.pagination
-                .scenes
+        let printed = printed_numbers(&self.located);
+        let number_of = |element: usize| {
+            printed
                 .iter()
-                .position(|s| s.element == element)
-                .map(|i| (i + 1).to_string())
+                .find(|p| p.element == element)
+                .map(|p| p.number.clone())
         };
 
         self.pagination
@@ -399,11 +395,8 @@ impl Layout {
                             }
                             _ => Vec::new(),
                         },
-                        // A heading without a number gets its place in the script.
                         scene_number: match (line.kind, line.offset) {
-                            (PageKind::Heading, 0) => {
-                                line.number.clone().or_else(|| ordinal(line.element))
-                            }
+                            (PageKind::Heading, 0) => number_of(line.element),
                             _ => None,
                         },
                     })

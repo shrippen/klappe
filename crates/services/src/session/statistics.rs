@@ -45,6 +45,8 @@ struct Part {
 /// What a character says in a row: its cue and the stretches under it.
 struct Reply<'a> {
     scene: &'a Scene,
+    /// The number of the scene as printed.
+    number: String,
     character: &'a Character,
     parts: Vec<Part>,
 }
@@ -137,6 +139,7 @@ impl Session {
     /// The replies of the book scenes in book order.
     fn replies(&self) -> Vec<Reply<'_>> {
         let scenes = self.script.scenes();
+        let numbers = self.printed_numbers();
         let mut out = Vec::new();
 
         for (entry, scene) in self.book_scenes() {
@@ -144,7 +147,7 @@ impl Session {
                 continue;
             };
 
-            self.replies_in(scene, view.elements, &mut out);
+            self.replies_in(scene, numbers.of(scene), view.elements, &mut out);
         }
 
         out
@@ -153,7 +156,13 @@ impl Session {
     /// Reads one scene: a cue opens a reply and the brackets and dialogue after it belong to
     /// it, until a line of another kind. With dual dialogue the second cue follows the first
     /// one's lines, so each of the two gets its own reply.
-    fn replies_in<'a>(&'a self, scene: &'a Scene, elements: &[Element], out: &mut Vec<Reply<'a>>) {
+    fn replies_in<'a>(
+        &'a self,
+        scene: &'a Scene,
+        number: String,
+        elements: &[Element],
+        out: &mut Vec<Reply<'a>>,
+    ) {
         let mut open = false;
 
         for element in elements {
@@ -164,6 +173,7 @@ impl Session {
                     if let Some(character) = named {
                         out.push(Reply {
                             scene,
+                            number: number.clone(),
                             character,
                             parts: Vec::new(),
                         });
@@ -326,6 +336,7 @@ impl Session {
         let eighths = self.scene_eighths();
         let replies = self.replies();
         let scenes = self.script.scenes();
+        let numbers = self.printed_numbers();
         let mut out = Vec::new();
 
         for (entry, scene) in self.book_scenes() {
@@ -343,6 +354,7 @@ impl Session {
 
             out.push(SceneStat {
                 scene,
+                number: numbers.of(scene),
                 eighths: eighths.get(&scene.id).copied().unwrap_or_default(),
                 count,
             });
@@ -362,7 +374,7 @@ impl Session {
         for reply in &replies {
             let tally = tallies.entry(&reply.character.id).or_default();
             if tally.replies == 0 {
-                tally.first = &reply.scene.number;
+                tally.first = &reply.number;
                 order.push(reply.character);
             }
             if !tally.scenes.contains(&reply.scene.id.as_str()) {
@@ -411,7 +423,7 @@ impl Session {
                 let c = &s.count;
 
                 vec![
-                    s.scene.number.clone(),
+                    s.number.clone(),
                     plain_text(&s.scene.heading),
                     length_text(s.eighths),
                     c.replies.to_string(),
@@ -446,7 +458,7 @@ impl Session {
         let longest = stats.iter().rev().max_by_key(|s| s.eighths);
         let shortest = stats.iter().min_by_key(|s| s.eighths);
         let with_number = |s: Option<&SceneStat>| match s {
-            Some(s) => format!("{} ({})", length_text(s.eighths), s.scene.number),
+            Some(s) => format!("{} ({})", length_text(s.eighths), s.number),
             None => String::new(),
         };
         let rows = [
@@ -516,7 +528,7 @@ impl Session {
             .filter(|r| r.character.id == character.id)
             .flat_map(|r| {
                 let heading = plain_text(&r.scene.heading);
-                let scene = format!("{}{NUMBER_SEPARATOR}{heading}", r.scene.number);
+                let scene = format!("{}{NUMBER_SEPARATOR}{heading}", r.number);
 
                 r.parts
                     .iter()
@@ -610,6 +622,8 @@ impl SceneCount {
 /// A book scene with its counts and length.
 struct SceneStat<'a> {
     scene: &'a Scene,
+    /// The number of the scene as printed.
+    number: String,
     eighths: usize,
     count: SceneCount,
 }

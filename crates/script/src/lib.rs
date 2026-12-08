@@ -83,7 +83,7 @@ pub use shown::{
     edit_line, marks_around, shown_lines, splice_lines, Hidden, Hide, LineEdit, Shape, ShownLine,
     ShownNote,
 };
-pub use text::normal;
+pub use text::{normal, unify_newlines};
 pub use title::{set_title_fields, title_fields, TITLE_KEYS};
 pub use write::write;
 pub use xml::XmlError;
