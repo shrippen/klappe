@@ -8,8 +8,8 @@ use crate::state::{norm_ziel, Seen, State};
 /// Fewer deletes than this never trip the "most gone" guard.
 const MASS_DELETE_MIN: usize = 2;
 
-/// Folders never synced, at any depth: Git's and the project folder's short-lived one.
-const FIXED_SKIP: [&str; 2] = [".git", ".abgleich"];
+/// A name starting with this is never synced, in any part of a path (`.git`, `.abgleich`).
+const HIDDEN_PREFIX: char = '.';
 
 /// A file on this machine; `hash` is whatever the caller computes, only compared.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,8 +118,8 @@ struct Found<'a> {
 }
 
 /// The plan, sorted by NFC path. `ziel` is the server folder; a `state` made for another one
-/// counts as none. `skip` lists folders or files (`.sicherung/`) never synced, on top of
-/// `.git`, `.abgleich` and conflict copies.
+/// counts as none. A name starting with `.` in any part of a path, and a conflict copy, is
+/// never synced.
 ///
 /// - Paths are matched in NFC; a `Step` keeps each side's own spelling.
 /// - Keys that differ only in case clash (`CaseClash`), as do two spellings of one key on a side.
@@ -127,16 +127,12 @@ struct Found<'a> {
 /// - Mass-delete guard: if a side holds none of the remembered files, or more than half of
 ///   them (at least two) would be deleted on the other side, `steps` is empty, `held` is the
 ///   whole plan and `refused` says why. Executing `held` is the user's confirmed choice.
-pub fn plan(local: &[Local], remote: &[Remote], state: &State, ziel: &str, skip: &[&str]) -> Plan {
+pub fn plan(local: &[Local], remote: &[Remote], state: &State, ziel: &str) -> Plan {
     let known = if state.ziel() == norm_ziel(ziel) {
         state.clone()
     } else {
         State::new(ziel)
     };
-    let skip: Vec<String> = skip
-        .iter()
-        .map(|s| nfc(s.trim_start_matches('/')))
-        .collect();
 
     let mut found: BTreeMap<String, Found> = BTreeMap::new();
     for f in local {
@@ -148,7 +144,7 @@ pub fn plan(local: &[Local], remote: &[Remote], state: &State, ziel: &str, skip:
     for path in known.paths() {
         found.entry(path.to_string()).or_default();
     }
-    found.retain(|path, _| !excluded(path, &skip));
+    found.retain(|path, _| !excluded(path));
 
     let clashing = clashing_keys(&found);
     let mut steps = Vec::new();
@@ -266,20 +262,14 @@ fn trip(deletes: usize, empty: bool, total: usize) -> Option<Trip> {
     None
 }
 
-/// `.git` or `.abgleich` anywhere in the path, a conflict copy, or under a caller's entry.
-fn excluded(path: &str, skip: &[String]) -> bool {
+/// A name starting with `.` anywhere in the path, or a conflict copy: never synced.
+fn excluded(path: &str) -> bool {
     let mut parts = path.split('/');
     let name = parts.next_back().unwrap_or(path);
-    if is_conflict_copy(name)
-        || FIXED_SKIP.contains(&name)
-        || parts.any(|p| FIXED_SKIP.contains(&p))
-    {
-        return true;
-    }
-    skip.iter().any(|entry| {
-        let entry = entry.trim_end_matches('/');
-        path == entry || path.strip_prefix(entry).is_some_and(|r| r.starts_with('/'))
-    })
+
+    is_conflict_copy(name)
+        || name.starts_with(HIDDEN_PREFIX)
+        || parts.any(|p| p.starts_with(HIDDEN_PREFIX))
 }
 
 /// Has the server's file changed since `seen`? ETags decide when both sides have one;
