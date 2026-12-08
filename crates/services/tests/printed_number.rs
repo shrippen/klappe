@@ -260,3 +260,39 @@ fn the_revisions_name_a_removed_scene_of_an_unnumbered_version_by_its_place() {
 
     assert_eq!(numbers(&csv)[0], "2,INT. B - TAG", "{csv:?}");
 }
+
+/// A scene of four lines of action under `heading`; `who` makes the lines its own.
+fn room(heading: &str, who: &str, changed: bool) -> String {
+    let last = if changed { "geändert" } else { "vier" };
+
+    format!("{heading}\n\n{who} eins.\n\n{who} zwei.\n\n{who} drei.\n\n{who} {last}.\n\n")
+}
+
+const KITCHEN: &str = "INT. KÜCHE - TAG";
+const HALL: &str = "INT. FLUR - NACHT";
+
+#[test]
+fn the_revisions_name_a_removed_scene_by_its_own_heading_line() {
+    let old = [room(KITCHEN, "Koch", false), room(HALL, "Gast", false)].concat()
+        + &room(KITCHEN, "Magd", false);
+    let now = [room(KITCHEN, "Koch", false), room(HALL, "Gast", false)].concat();
+
+    let csv = revisions("printed-rev-twin", &old, &now);
+
+    assert_eq!(numbers(&csv), ["3,INT. KÜCHE - TAG"], "{csv:?}");
+}
+
+#[test]
+fn the_revisions_name_a_removed_twin_when_the_first_one_only_changed() {
+    let old = [room(KITCHEN, "Koch", false), room(HALL, "Gast", false)].concat()
+        + &room(KITCHEN, "Magd", false);
+    let now = [room(KITCHEN, "Koch", true), room(HALL, "Gast", false)].concat();
+
+    let csv = revisions("printed-rev-twin-changed", &old, &now);
+
+    assert_eq!(
+        numbers(&csv),
+        ["1,INT. KÜCHE - TAG", "3,INT. KÜCHE - TAG"],
+        "{csv:?}"
+    );
+}
