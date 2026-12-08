@@ -48,6 +48,14 @@ ColumnLayout {
         return Math.min(maxColumn, Math.max(minColumn, longest * charWidth + 2 * pad))
     }
 
+    // Moves the view by `dy` and keeps it inside the lines.
+    function scrollBy(dy) {
+        const top = list.originY
+        const bottom = Math.max(top, top + list.contentHeight - list.height)
+
+        list.contentY = Math.min(bottom, Math.max(top, list.contentY + dy))
+    }
+
     function flatten(list) {
         const out = []
         for (const table of list) {
@@ -80,6 +88,36 @@ ColumnLayout {
             clip: true
             model: block.lines
             QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+            // Reached with Tab; the arrows scroll a line, Page up and down a page, Home and End
+            // to the ends.
+            activeFocusOnTab: true
+            keyNavigationEnabled: false
+            Accessible.role: Accessible.Table
+            Accessible.name: block.tables.length > 0 ? block.tables[0].title : ""
+            Keys.onPressed: event => {
+                const page = list.height * 0.9
+                const steps = {}
+                steps[Qt.Key_Up] = -KanteStyle.heightMedium
+                steps[Qt.Key_Down] = KanteStyle.heightMedium
+                steps[Qt.Key_PageUp] = -page
+                steps[Qt.Key_PageDown] = page
+                steps[Qt.Key_Home] = -list.contentHeight
+                steps[Qt.Key_End] = list.contentHeight
+                if (steps[event.key] === undefined) {
+                    return
+                }
+                block.scrollBy(steps[event.key])
+                event.accepted = true
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                visible: list.activeFocus
+                color: "transparent"
+                border.width: 2
+                border.color: KanteStyle.focusColor
+                z: 1
+            }
 
             delegate: Loader {
                 id: line

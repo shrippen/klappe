@@ -26,6 +26,10 @@ RowLayout {
     required property var texts
     required property var controller
 
+    /// "Open screenplay" on the empty surface of a report that failed: the book is where to
+    /// go on.
+    signal screenplayRequested()
+
     /// The width of the list beside the table.
     readonly property real listWidth: Kirigami.Units.gridUnit * 14
     /// `controller.reportList()` parsed: `{ id, key }` in the order of the menu.
@@ -40,7 +44,9 @@ RowLayout {
     readonly property var tables: shown.tables || []
     readonly property string error: shown.error || ""
     /// Nothing to set: no report chosen, or one that failed or has no row at all.
-    readonly property bool bare: report === "" || error !== "" || tables.every(t => t.rows.length === 0)
+    /// The extract has a section for each scene even without an element, as the PDF a page.
+    readonly property bool bare: report === "" || error !== ""
+        || (report !== "auszug" && tables.every(t => t.rows.length === 0))
 
     /// A report was clicked: the dialogue asks for its character first.
     function pick(id) {
@@ -63,6 +69,12 @@ RowLayout {
         shown = text === "" ? ({ tables: [], error: "" }) : JSON.parse(text)
     }
 
+    function clear() {
+        report = ""
+        figure = ""
+        refresh()
+    }
+
     function nameOf(id) {
         const row = reports.find(r => r.id === id)
         return row ? texts.t(row.key) : ""
@@ -72,13 +84,15 @@ RowLayout {
 
     onVisibleChanged: if (visible) refresh()
 
-    // Another project: the choice does not carry over.
+    // Another project (also from an open one, which `loaded` does not tell), scene or plan:
+    // the table of the old one does not stay, nothing is saved from it.
     Connections {
         target: view.controller
         function onLoadedChanged() {
-            view.report = ""
-            view.figure = ""
-            view.refresh()
+            view.clear()
+        }
+        function onSwitched() {
+            view.clear()
         }
     }
 
@@ -154,6 +168,13 @@ RowLayout {
             title: view.report === "" ? view.texts.t("report.viewPick") : view.nameOf(view.report)
             text: view.report === "" ? view.texts.t("report.viewPickText")
                 : (view.error !== "" ? view.error : view.texts.t("report.viewNoRows"))
+
+            KanteButton {
+                objectName: "openScreenplay"
+                visible: view.error !== ""
+                text: view.texts.t("script.open")
+                onClicked: view.screenplayRequested()
+            }
         }
 
         Item { visible: view.bare; Layout.fillHeight: true }
@@ -165,6 +186,13 @@ RowLayout {
         texts: view.texts
         controller: view.controller
         reportFormats: ProjectData.of(view.controller.projectJson).report_formats || []
+        // The controller has said on the status line why there is nobody to choose; the surface
+        // says it too (D-17).
+        onFigureMissing: {
+            view.report = "dialog"
+            view.figure = ""
+            view.shown = ({ tables: [], error: view.texts.t("error.noReplies") })
+        }
         onFigurePicked: id => {
             view.report = "dialog"
             view.figure = id

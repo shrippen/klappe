@@ -330,6 +330,7 @@ Kirigami.ApplicationWindow {
                         Layout.fillHeight: true
                         texts: texts
                         controller: ctl
+                        onScreenplayRequested: root.openModule("screenplay")
                     }
 
                     ScreenplayView {

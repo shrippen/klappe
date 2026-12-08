@@ -101,10 +101,17 @@ Item {
                 return fail("dialogue: " + JSON.stringify(view.shown))
             }
 
-            // A book without a scene: the session's words on the empty surface.
+            // Another project from an open one (`loaded` stays true): nothing of the old
+            // table is left, and nothing is picked again here.
             if (!ctl.createProject(base, "Leer")) {
                 return fail("new project: " + ctl.status)
             }
+            if (view.report !== "" || view.tables.length !== 0 || named(view, "reportTables").visible
+                    || !named(view, "reportEmpty").visible) {
+                return fail("the table of the old project stays: " + view.report + " " + JSON.stringify(view.shown))
+            }
+
+            // A book without a scene: the session's words on the empty surface.
             view.pick("szenen")
             if (view.error !== texts.t("error.noBookScenes") || !named(view, "reportEmpty").visible
                     || named(view, "reportTables").visible) {

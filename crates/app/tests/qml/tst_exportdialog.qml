@@ -489,4 +489,18 @@ TestCase {
         tryCompare(dialog, "opened", false)
         compare(picked, [])
     }
+
+    // Nobody to choose: the report view hears it, the menu's dialogue does not.
+    function test_the_report_view_hears_that_nobody_can_be_chosen() {
+        const dialog = make()
+        const missing = []
+        dialog.figureMissing.connect(() => missing.push(true))
+        fake.figures = []
+
+        dialog.requestReport("dialog")
+        dialog.requestFigure()
+
+        compare(missing, [true])
+        verify(!dialog.opened)
+    }
 }

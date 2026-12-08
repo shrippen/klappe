@@ -86,6 +86,8 @@ FormDialog {
 
     /// The character of the dialogue report was chosen for the report view (`requestFigure`).
     signal figurePicked(string id)
+    /// `requestFigure` found nobody to choose (no reply in the book).
+    signal figureMissing()
 
     /// Asks for the file of the report `name`; `chosen` is the character of the dialogue
     /// report where it is known, which is then not asked for again.
@@ -115,6 +117,9 @@ FormDialog {
         figures = JSON.parse(controller.dialogueFigures())
         // The controller has said why there is nobody to choose.
         if (figures.length === 0) {
+            if (figureOnly) {
+                figureMissing()
+            }
             return
         }
         figure = figures[0].id

@@ -20,14 +20,17 @@ TestCase {
         property string status: ""
         property real duration: 0
         property var calls: []
+        property var figures: [{ id: "anna", name: "ANNA", replies: 3 }]
+        signal switched()
         // What `reportTables` answers for a report, by id; the session's words for a failure.
         property var answers: ({})
         property var rows: [
             { id: "szenen", key: "report.szenen" }, { id: "statistik", key: "report.statistik" },
-            { id: "dialog", key: "report.dialog" }, { id: "revisionen", key: "report.revisionen" }
+            { id: "dialog", key: "report.dialog" }, { id: "auszug", key: "report.auszug" },
+            { id: "revisionen", key: "report.revisionen" }
         ]
         property string projectJson: JSON.stringify({
-            reports_ready: ["szenen", "statistik", "dialog"],
+            reports_ready: ["szenen", "statistik", "dialog", "auszug"],
             report_formats: ["pdf", "csv", "ods", "xlsx"]
         })
 
@@ -41,7 +44,7 @@ TestCase {
             call("reportTables", [report, figure])
             return JSON.stringify(answers[report] || { error: "Keine Szenen im Buch" })
         }
-        function dialogueFigures() { return JSON.stringify([{ id: "anna", name: "ANNA", replies: 3 }]) }
+        function dialogueFigures() { return JSON.stringify(figures) }
         function reportFile(report) { return "file:///work/" + report + ".pdf" }
         function exportReport(report, format, path) { return call("exportReport", [report, format, path]) }
         function exportDialogue(figure, format, path) { return call("exportDialogue", [figure, format, path]) }
@@ -67,6 +70,11 @@ TestCase {
     })
 
     Component {
+        id: spyComponent
+        SignalSpy {}
+    }
+
+    Component {
         id: viewComponent
         ReportsView {
             texts: de
@@ -78,6 +86,7 @@ TestCase {
 
     function init() {
         fake.calls = []
+        fake.figures = [{ id: "anna", name: "ANNA", replies: 3 }]
         fake.answers = ({ szenen: scenes, statistik: statistics, dialog: dialogue })
     }
 
@@ -113,7 +122,7 @@ TestCase {
     function test_the_list_has_every_report_in_the_menus_order() {
         const view = make()
 
-        compare(view.reports.map(r => r.id), ["szenen", "statistik", "dialog", "revisionen"])
+        compare(view.reports.map(r => r.id), ["szenen", "statistik", "dialog", "auszug", "revisionen"])
         for (const r of fake.rows) {
             compare(row(view, r.id).text, de.t(r.key))
         }
@@ -186,6 +195,94 @@ TestCase {
         mouseClick(row(view, "szenen"))
 
         compare(findChild(view, "reportEmpty").text, de.t("report.viewNoRows"))
+    }
+
+    // The extract has a section for each scene, also one without an element, as the PDF a page.
+    function test_the_extract_shows_a_scene_without_elements() {
+        const view = make()
+        fake.answers = ({ auszug: { tables: [{ title: "14  INT. WACHRAUM", head: ["Kategorie", "Element"], rows: [] }] } })
+
+        view.pick("auszug")
+
+        verify(!findChild(view, "reportEmpty").visible)
+        verify(findChild(view, "reportTables").visible)
+    }
+
+    // Another project, also from an open one: the old table is gone and nothing of it can be saved.
+    function test_another_project_empties_the_view() {
+        const view = make()
+        mouseClick(row(view, "statistik"))
+        verify(view.tables.length > 0)
+
+        fake.switched()
+
+        compare(view.report, "")
+        compare(view.tables.length, 0)
+        verify(findChild(view, "reportEmpty").visible)
+        verify(!findChild(view, "reportTables").visible)
+        verify(!findChild(view, "saveAs").visible)
+    }
+
+    // The empty surface of a failed report leads on to the screenplay.
+    function test_a_failed_report_offers_the_screenplay() {
+        const view = make()
+        const spy = createTemporaryObject(spyComponent, tc, { target: view, signalName: "screenplayRequested" })
+        fake.answers = ({ szenen: { error: "Keine Szenen im Buch" } })
+        mouseClick(row(view, "szenen"))
+
+        const open = findChild(view, "openScreenplay")
+        verify(open.visible)
+        compare(open.text, de.t("script.open"))
+        mouseClick(open)
+
+        compare(spy.count, 1)
+        // A report that worked has nothing to go on with.
+        fake.answers = ({ szenen: scenes })
+        mouseClick(row(view, "szenen"))
+        verify(!findChild(view, "openScreenplay").visible)
+    }
+
+    // The dialogue of a book without a reply: the surface says so, not only the status line.
+    function test_a_dialogue_without_replies_is_an_empty_surface() {
+        const view = make()
+        fake.figures = []
+
+        mouseClick(row(view, "dialog"))
+
+        const empty = findChild(view, "reportEmpty")
+        verify(empty.visible)
+        compare(empty.text, de.t("error.noReplies"))
+        compare(empty.title, de.t("report.dialog"))
+        verify(!findChild(view, "saveAs").enabled)
+    }
+
+    // The table takes the focus with Tab and scrolls with the arrows and Page up and down.
+    function test_the_table_scrolls_with_the_keyboard() {
+        const view = make()
+        const long = []
+        for (let i = 0; i < 80; i++) {
+            long.push([String(i), "Zeile " + i, "1/8"])
+        }
+        fake.answers = ({ szenen: { tables: [{ title: "Szenen", head: ["Nummer", "Kopf", "Länge"], rows: long }] } })
+        mouseClick(row(view, "szenen"))
+        const list = findChild(view, "reportLines")
+        tryVerify(() => list.contentHeight > list.height)
+        verify(list.activeFocusOnTab)
+        list.forceActiveFocus()
+        verify(list.activeFocus)
+        const top = list.contentY
+
+        keyClick(Qt.Key_Down)
+        verify(list.contentY > top)
+        const line = list.contentY
+        keyClick(Qt.Key_PageDown)
+        verify(list.contentY > line + list.height / 2)
+        keyClick(Qt.Key_End)
+        compare(list.contentY, list.originY + list.contentHeight - list.height)
+        keyClick(Qt.Key_PageUp)
+        verify(list.contentY < list.originY + list.contentHeight - list.height)
+        keyClick(Qt.Key_Home)
+        compare(list.contentY, list.originY)
     }
 
     // The dialogue asks for the character (the dialog of the menu) and shows it afterwards.
