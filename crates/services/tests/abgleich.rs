@@ -417,6 +417,36 @@ fn hidden_folders_are_never_sent() {
     assert_eq!(f.dav.paths(), vec![remote("a.txt")]);
 }
 
+const COPY_NAME: &str = "a.konflikt-2026-12-06-143005.txt";
+
+#[test]
+fn never_synced_names_stay_here_and_there_and_a_plain_file_goes_both_ways() {
+    let f = fix("never");
+    for path in [
+        ".git/HEAD",
+        ".abgleich/y",
+        ".versteckt.txt",
+        ".x/inner.txt",
+        COPY_NAME,
+    ] {
+        write(&f.dir, path, "hier");
+        f.dav.put(&remote(path), b"dort");
+    }
+    write(&f.dir, "hier.txt", "hier");
+    f.dav.put(&remote("dort.txt"), b"dort");
+
+    let run = f.ab.run().unwrap();
+
+    assert_eq!((run.up, run.down), (1, 1));
+    assert!(run.conflicts.is_empty());
+    assert_eq!(read(&f.dir, COPY_NAME), "hier");
+    assert_eq!(read(&f.dir, ".x/inner.txt"), "hier");
+    assert_eq!(f.dav.get(&remote("hier.txt")), Some(b"hier".to_vec()));
+    assert_eq!(f.dav.get(&remote(COPY_NAME)), Some(b"dort".to_vec()));
+    assert_eq!(f.dav.get(&remote(".x/inner.txt")), Some(b"dort".to_vec()));
+    assert_eq!(read(&f.dir, "dort.txt"), "dort");
+}
+
 #[test]
 fn an_unlinked_project_does_not_run_and_a_link_can_be_dropped() {
     let f = fix("unlink");

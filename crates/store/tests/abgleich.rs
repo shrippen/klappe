@@ -48,6 +48,21 @@ fn hidden_entries_and_links_are_left_out() {
 }
 
 #[test]
+fn every_dot_name_is_left_out_and_a_plain_file_listed() {
+    let dir = temp("dots");
+    fs::create_dir_all(dir.join(".git")).unwrap();
+    fs::create_dir_all(dir.join(".abgleich")).unwrap();
+    fs::create_dir_all(dir.join(".x")).unwrap();
+    fs::write(dir.join(".git/HEAD"), "h").unwrap();
+    fs::write(dir.join(".abgleich/a.yaml"), "a").unwrap();
+    fs::write(dir.join(".x/inner.txt"), "i").unwrap();
+    fs::write(dir.join(".versteckt.txt"), "v").unwrap();
+    fs::write(dir.join("normal.txt"), "n").unwrap();
+
+    assert_eq!(paths(&dir), vec!["normal.txt"]);
+}
+
+#[test]
 fn the_hash_follows_the_content() {
     let dir = temp("hash");
     fs::write(dir.join("a.toml"), "eins").unwrap();
