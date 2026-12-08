@@ -21,9 +21,9 @@ pub enum RevisionColor {
     Cherry,
 }
 
-/// The margin marks of the colours, in the order of `RevisionColor::ALL`; with more colours
-/// than marks the series starts again, as the colours do.
-const MARKS: [&str; 8] = ["*", "**", "+", "++", "#", "##", "@", "@@"];
+/// The margin marks of the colours, one each, in the order of `RevisionColor::ALL`: a copy in
+/// black and white still tells two rounds apart.
+const MARKS: [&str; 9] = ["*", "**", "+", "++", "#", "##", "@", "@@", "***"];
 
 impl RevisionColor {
     pub const ALL: [RevisionColor; 9] = [
@@ -55,7 +55,7 @@ impl RevisionColor {
             .position(|c| *c == self)
             .unwrap_or_default();
 
-        MARKS[at % MARKS.len()]
+        MARKS[at]
     }
 
     /// The name the file format uses; also the end of the text key `revision_color.<name>`.
@@ -143,7 +143,7 @@ mod tests {
         let marks: Vec<_> = RevisionColor::ALL.iter().map(|c| c.mark()).collect();
 
         assert_eq!(&marks[..5], ["*", "**", "+", "++", "#"]);
-        assert_eq!(&marks[5..], ["##", "@", "@@", "*"]);
+        assert_eq!(&marks[5..], ["##", "@", "@@", "***"]);
     }
 
     #[test]
