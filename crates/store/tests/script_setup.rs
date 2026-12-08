@@ -130,3 +130,26 @@ fn format_checks_read_leniently_but_not_wrongly() {
     .unwrap();
     assert!(load(&dir).is_err());
 }
+
+/// Each of the five checks is written under its own name and read back (FORMAT.md).
+#[test]
+fn every_format_check_is_kept_under_its_name() {
+    const NAMES: [&str; 5] = [
+        "lowercase_character",
+        "orphan_parenthetical",
+        "double_blank",
+        "edge_space",
+        "heading_without_time",
+    ];
+    let dir = test_dir("format-checks-each");
+
+    for name in NAMES {
+        let mut project = Project::new("Film");
+        project.format_checks = FormatChecks::default().with(name, Switch::Off).unwrap();
+        save(&dir, &project, None).unwrap();
+        let text = fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
+
+        assert!(text.contains(&format!("{name} = false")), "{name}: {text}");
+        assert_eq!(load(&dir).unwrap().project, project, "{name}");
+    }
+}

@@ -54,3 +54,56 @@ impl FormatChecks {
         Some(next)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NAMES: [&str; 5] = [
+        "lowercase_character",
+        "orphan_parenthetical",
+        "double_blank",
+        "edge_space",
+        "heading_without_time",
+    ];
+
+    fn on_flags(checks: &FormatChecks) -> [bool; 5] {
+        [
+            checks.lowercase_character,
+            checks.orphan_parenthetical,
+            checks.double_blank,
+            checks.edge_space,
+            checks.heading_without_time,
+        ]
+    }
+
+    #[test]
+    fn each_check_switches_on_its_own() {
+        for (i, name) in NAMES.iter().enumerate() {
+            let off = FormatChecks::default().with(name, Switch::Off).unwrap();
+            let mut expected = [true; 5];
+            expected[i] = false;
+
+            assert_eq!(on_flags(&off), expected, "{name}");
+            assert_eq!(off.with(name, Switch::On), Some(FormatChecks::default()));
+        }
+    }
+
+    #[test]
+    fn an_unknown_name_switches_nothing() {
+        assert_eq!(FormatChecks::default().with("nothing", Switch::Off), None);
+    }
+
+    #[test]
+    fn the_names_in_the_file_are_the_fields() {
+        let all_off = NAMES
+            .iter()
+            .fold(FormatChecks::default(), |c, n| c.with(n, Switch::Off).unwrap());
+        let json = serde_json::to_value(all_off).unwrap();
+
+        for name in NAMES {
+            assert_eq!(json[name], false, "{name}");
+        }
+        assert_eq!(json.as_object().unwrap().len(), NAMES.len());
+    }
+}
