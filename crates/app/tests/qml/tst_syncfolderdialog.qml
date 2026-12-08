@@ -75,6 +75,27 @@ TestCase {
         picker.dialog.close()
     }
 
+    function test_up_from_a_folder_in_the_top_goes_to_the_top() {
+        const picker = make()
+        fake.listing("", ["Filme", "Privat"])
+        picker.openRow(1)
+        fake.listing("Privat", [])
+
+        picker.openRow(0)
+
+        compare(picker.path, "")
+        compare(fake.calls[fake.calls.length - 1], ["syncBrowse", ""])
+        picker.dialog.close()
+    }
+
+    function test_the_top_has_no_up_row() {
+        const picker = make()
+        fake.listing("", ["Filme"])
+
+        compare(findChild(picker.dialog.contentItem, "folderList").count, 1)
+        picker.dialog.close()
+    }
+
     function test_choosing_links_the_folder_on_view() {
         const picker = make()
         fake.listing("", ["Filme"])
@@ -100,8 +121,24 @@ TestCase {
 
         findChild(picker.dialog.contentItem, "createFolder").clicked()
 
-        compare(fake.calls[fake.calls.length - 1], ["syncMakeFolder", "Filme/Wartburg"])
+        compare(fake.calls[fake.calls.length - 1], ["syncMakeFolder", "Filme", "Wartburg"])
         compare(picker.path, "Filme/Wartburg")
+        picker.dialog.close()
+    }
+
+    function test_up_from_a_new_nested_folder_goes_to_its_parent() {
+        const picker = make()
+        fake.listing("", ["Filme"])
+        picker.openRow(0)
+        fake.listing("Filme", [])
+        findChild(picker.dialog.contentItem, "newName").text = "A/B"
+
+        picker.create()
+        fake.listing("Filme/A/B", [])
+        picker.openRow(0)
+
+        compare(picker.path, "Filme/A")
+        compare(fake.calls[fake.calls.length - 1], ["syncBrowse", "Filme/A"])
         picker.dialog.close()
     }
 

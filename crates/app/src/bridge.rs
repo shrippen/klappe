@@ -147,8 +147,8 @@ pub mod qobject {
         /// `{ reason, side, steps: [{ path, action }] }`: the plan a run kept back for
         /// `syncConfirm`; empty for none.
         #[qproperty(QString, sync_held, cxx_name = "syncHeld")]
-        /// `{ path, names, failed }`: the folders under `path` on the server, as `syncBrowse`
-        /// found them; empty before the first.
+        /// `{ path, folders: [{ name, path }], failed }`: the folders under `path` on the
+        /// server, each with its own path, as `syncBrowse` found them; empty before the first.
         #[qproperty(QString, sync_folders, cxx_name = "syncFolders")]
         /// What a login or the check of an account is waiting for: `nextcloud` (the browser),
         /// `server` (the check); empty for nothing.
@@ -480,10 +480,16 @@ pub mod qobject {
         #[cxx_name = "syncBrowse"]
         fn sync_browse(self: Pin<&mut Self>, path: &QString);
 
-        /// Makes server folder `path` and lists it into `syncFolders`.
+        /// The server folder above `path`; empty for the top.
+        #[qinvokable]
+        #[cxx_name = "syncParent"]
+        fn sync_parent(self: &Self, path: &QString) -> QString;
+
+        /// Makes folder `name` in server folder `parent`, lists it into `syncFolders` and
+        /// returns its path.
         #[qinvokable]
         #[cxx_name = "syncMakeFolder"]
-        fn sync_make_folder(self: Pin<&mut Self>, path: &QString);
+        fn sync_make_folder(self: Pin<&mut Self>, parent: &QString, name: &QString) -> QString;
 
         /// Links the project to server folder `path` and syncs.
         #[qinvokable]

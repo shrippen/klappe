@@ -158,14 +158,24 @@ impl qobject::Controller {
         self.folders_on_thread(ctx, path, None);
     }
 
-    pub(in crate::bridge) fn sync_make_folder(mut self: Pin<&mut Self>, path: &QString) {
+    pub(in crate::bridge) fn sync_parent(&self, path: &QString) -> QString {
+        q(&Abgleich::parent_path(&path.to_string()))
+    }
+
+    pub(in crate::bridge) fn sync_make_folder(
+        mut self: Pin<&mut Self>,
+        parent: &QString,
+        name: &QString,
+    ) -> QString {
+        let path = Abgleich::child_path(&parent.to_string(), &name.to_string());
         let Some(ctx) = self.as_mut().sync_ctx() else {
-            return;
+            return q(&path);
         };
 
         self.as_mut().set_sync_message(q(""));
-        let path = path.to_string();
-        self.folders_on_thread(ctx, path.clone(), Some(path));
+        self.folders_on_thread(ctx, path.clone(), Some(path.clone()));
+
+        q(&path)
     }
 
     /// Lists the folders of `path` into `syncFolders`, after making `make` if given.
@@ -189,14 +199,19 @@ impl qobject::Controller {
                 if this.rust().sync.epoch != epoch {
                     return;
                 }
-                let (names, failed) = match listed {
-                    Ok(names) => (names, false),
+                let (folders, failed) = match listed {
+                    Ok(folders) => (folders, false),
                     Err(text) => {
                         this.as_mut().set_sync_message(q(&text));
                         (Vec::new(), true)
                     }
                 };
-                let json = serde_json::json!({ "path": shown, "names": names, "failed": failed });
+                let folders: Vec<_> = folders
+                    .iter()
+                    .map(|f| serde_json::json!({ "name": f.name, "path": f.path }))
+                    .collect();
+                let json =
+                    serde_json::json!({ "path": shown, "folders": folders, "failed": failed });
 
                 this.set_sync_folders(q(&json.to_string()));
             },

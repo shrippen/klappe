@@ -25,7 +25,11 @@ QtObject {
     function syncLoginCancel() { record("syncLoginCancel", []) }
     function syncLoginServer(address, user, password) { record("syncLoginServer", [address, user, password]) }
     function syncBrowse(path) { record("syncBrowse", [path]) }
-    function syncMakeFolder(path) { record("syncMakeFolder", [path]) }
+    function syncParent(path) { return path.split("/").slice(0, -1).join("/") }
+    function syncMakeFolder(parent, name) {
+        record("syncMakeFolder", [parent, name])
+        return parent === "" ? name : parent + "/" + name
+    }
     function syncChoose(path) { record("syncChoose", [path]) }
     function syncResolve(choices) { record("syncResolve", [choices]) }
     function syncConfirm() { record("syncConfirm", []) }
@@ -34,6 +38,7 @@ QtObject {
 
     // What the bridge answers a `syncBrowse` with.
     function listing(path, names) {
-        syncFolders = JSON.stringify({ path: path, names: names, failed: false })
+        const folders = names.map(n => ({ name: n, path: path === "" ? n : path + "/" + n }))
+        syncFolders = JSON.stringify({ path: path, folders: folders, failed: false })
     }
 }

@@ -47,6 +47,14 @@ struct Context {
     left_out: Vec<String>,
 }
 
+/// A folder on the server, as the window lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ordner {
+    pub name: String,
+    /// From the top: `Filme/Wartburg`.
+    pub path: String,
+}
+
 /// The connection of one project with its server folder.
 #[derive(Debug)]
 pub struct Abgleich {
@@ -95,9 +103,9 @@ impl Abgleich {
         Ok(())
     }
 
-    /// The names of the folders in server folder `path` (`""` for the top), sorted; none for a
+    /// The folders in server folder `path` (`""` for the top), sorted by name; none for a
     /// folder that is not there. Hidden folders are left out.
-    pub fn folders(&self, path: &str) -> Result<Vec<String>, ServiceError> {
+    pub fn folders(&self, path: &str) -> Result<Vec<Ordner>, ServiceError> {
         let entries = self.client.list(path)?.unwrap_or_default();
         let mut names: Vec<String> = entries
             .into_iter()
@@ -106,7 +114,18 @@ impl Abgleich {
             .collect();
         names.sort();
 
-        Ok(names)
+        Ok(names
+            .into_iter()
+            .map(|name| Ordner {
+                path: klappe_remote::join(path, &name),
+                name,
+            })
+            .collect())
+    }
+
+    /// The path of folder `name` in server folder `parent`.
+    pub fn child_path(parent: &str, name: &str) -> String {
+        klappe_remote::join(parent, name)
     }
 
     pub fn make_folder(&self, path: &str) -> Result<(), ServiceError> {
@@ -210,6 +229,13 @@ impl Abgleich {
             remote: tree.files,
             left_out: tree.left_out,
         })
+    }
+
+    /// The path of the server folder above `path`: all before its last `/`, `""` (the top)
+    /// for a folder of the top. A loose slash counts as written (`Filme/A/` gives `Filme/A`).
+    pub fn parent_path(path: &str) -> String {
+        path.rsplit_once(PATH_SEPARATOR)
+            .map_or_else(String::new, |(above, _)| above.to_string())
     }
 }
 
