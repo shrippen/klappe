@@ -169,7 +169,11 @@ const FOUND: u8 = 2;
 /// are any.
 pub(crate) fn script_check(project: &Path, language: Language) -> ExitCode {
     let lines = match open_project(project, language) {
-        Ok(session) => lint_lines(language, session.script_text()),
+        Ok(session) => lint_lines(
+            language,
+            session.script_text(),
+            &session.project().format_checks,
+        ),
         Err(message) => return refuse(message),
     };
 

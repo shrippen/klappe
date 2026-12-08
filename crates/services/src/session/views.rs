@@ -231,6 +231,7 @@ impl Session {
             castings: self.casting_rows(),
             numbers_locked: project.team.numbers_locked,
             script: ScriptRow::from(&project.script),
+            format_checks: project.format_checks,
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
             script_versions: self.versions().len(),
         }

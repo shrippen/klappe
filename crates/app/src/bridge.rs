@@ -718,6 +718,27 @@ pub mod qobject {
             index: i32,
         ) -> QString;
 
+        /// The format problems of `text` (K-23) that the project's checks ask for, as `[{ from,
+        /// to, line, kind, message, fixable }]`: `from` to `to` in positions of the text area,
+        /// `line` from 1, `message` worded in the window's language.
+        #[qinvokable]
+        #[cxx_name = "scriptLint"]
+        fn script_lint(self: &Self, text: &QString) -> QString;
+
+        /// The fix of problem `index` of `scriptLint` (every one of its kind when `reach` is
+        /// `"same"`) as `{ from, to, text }`: put `text` in place of `from` to `to`; empty
+        /// when the problem has no fix.
+        #[qinvokable]
+        #[cxx_name = "fixLint"]
+        fn fix_lint(self: &Self, text: &QString, index: i32, reach: &QString) -> QString;
+
+        /// Switches the format check `key` (`lowercase_character`, `orphan_parenthetical`,
+        /// `double_blank`, `edge_space`, `heading_without_time`) of the project; false for an
+        /// unknown key or without a project.
+        #[qinvokable]
+        #[cxx_name = "setFormatCheck"]
+        fn set_format_check(self: Pin<&mut Self>, key: &QString, on: bool) -> bool;
+
         /// The screenplay's pages as they print (D-15), laid out from the session's text now:
         /// `{ fontPt, ascentPt, pages: [{ width, height, texts: [{ x, y, bold, text }] }] }`, in
         /// points from the page's top left, `y` the baseline. Scene numbers shown, no header.

@@ -5,7 +5,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 
 ```
 <name>.klappe/
-├── projekt.toml         Formatversion, Titel, Papier, Drehbuchseiten ([script]), gespeicherte Ansichten
+├── projekt.toml         Formatversion, Titel, Papier, Drehbuchseiten ([script]), Formatprüfung ([format_checks]), gespeicherte Ansichten
 ├── figuren.toml         Figuren, je ein [[figur]]
 ├── orte.toml            Spielorte der Szenenköpfe, je ein [[ort]] (optional)
 ├── bibliothek.toml      eigene Objekte der Bibliothek, je ein [[objekt]] (optional)
@@ -159,6 +159,15 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Frage beantwortet ist; eine von Hand von 12 auf 13 geschriebene Nummer ergibt `.ENTFÄLLT
   #12#`; ein von Hand gelöschter Kopf `.ENTFÄLLT` kommt beim nächsten Speichern zurück. Die Sperre je Fassung (DB-40) setzt später
   `locked` zusammen mit den Seiten.
+- **Formatprüfung (K-23):** Tabelle `[format_checks]` in `projekt.toml`; fehlt sie, solange alle
+  fünf Prüfungen an sind, und sie wird dann nicht geschrieben. Die Schlüssel, je `true` (Standard)
+  oder `false`: `lowercase_character` (Figur in Kleinschrift), `orphan_parenthetical` (Klammer
+  ohne Figur), `double_blank` (doppelte Leerzeile), `edge_space` (Leerzeichen am Rand),
+  `heading_without_time` (Szenenkopf ohne Tageszeit). Ein fehlender Schlüssel gilt als `true`;
+  ein unbekannter Schlüssel wird überlesen und beim Speichern nicht geschrieben; ein Wert, der
+  kein `true` oder `false` ist, lädt nicht. Gilt im Fenster und für `klappe-cli script-check`.
+  Keine neue Formatversion: ältere Fassungen kennen die Tabelle nicht und verlieren sie beim
+  Speichern.
 - **Ids:** Drehort- und Szenen-Ids sind Dateinamen und müssen mit der `id` in der Datei
   übereinstimmen. Nicht erlaubt: leer, `/`, `\`, `..`, Beginn mit `.`, Ende auf `.` oder Leerzeichen,
   `<>:"|?*`, Steuerzeichen, Windows-Gerätenamen (`con`, `nul`, `com1` …). Ids, die sich nur

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::breakdown::{Element, Look, Sheet};
+use crate::format_checks::FormatChecks;
 use crate::library::LibraryItem;
 use crate::paper::PaperSetup;
 use crate::place::capitals;
@@ -43,6 +44,8 @@ pub struct Project {
     pub numbering: Numbering,
     /// How the screenplay is paged and printed (DB-30, DB-31).
     pub script: ScriptSetup,
+    /// Which format checks run (K-23).
+    pub format_checks: FormatChecks,
     /// The project's own VFX checklist (LH-125); `None` is the standard list, which is not
     /// copied into the project until the project changes it.
     pub vfx: Option<Vec<VfxPoint>>,
@@ -65,6 +68,7 @@ impl Project {
             paper: PaperSetup::default(),
             numbering: Numbering::default(),
             script: ScriptSetup::default(),
+            format_checks: FormatChecks::default(),
             vfx: None,
         }
     }
@@ -115,7 +119,13 @@ pub struct Character {
 /// in capitals (`ß` and `ẞ` agree with `SS`), so two characters of one name would merge their
 /// cues.
 pub fn same_character_name(a: &str, b: &str) -> bool {
-    capitals(a.trim()) == capitals(b.trim())
+    character_key(a) == character_key(b)
+}
+
+/// The name as `same_character_name` compares it: equal keys are the same name, so a set of
+/// keys finds a name at once.
+pub fn character_key(name: &str) -> String {
+    capitals(name.trim())
 }
 
 /// A group has two to 999 people; one person is a figure, more would not fit the label.

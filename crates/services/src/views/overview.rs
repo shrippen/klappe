@@ -1,6 +1,6 @@
 //! The lists of the project view and what a scene shows.
 
-use klappe_model::{LibraryItem, ObjectShape, SunTime, Template, Venue};
+use klappe_model::{FormatChecks, LibraryItem, ObjectShape, SunTime, Template, Venue};
 use serde::Serialize;
 
 use super::{
@@ -309,6 +309,8 @@ pub struct Overview {
     pub numbers_locked: bool,
     /// How the screenplay is paged, printed and numbered (`[script]`).
     pub script: ScriptRow,
+    /// Which format checks run (K-23).
+    pub format_checks: FormatChecks,
     /// The papers the screenplay can be paged for, as `a4`; the labels are those of `papers`.
     pub script_papers: Vec<&'static str>,
     /// How many versions of the screenplay are locked (DB-40).

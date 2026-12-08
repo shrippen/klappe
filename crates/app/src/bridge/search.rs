@@ -10,6 +10,8 @@ use cxx_qt_lib::QString;
 use klappe_services::{find_all, parse_located, replace_hits, Case, Hit, Query, Vocabulary};
 use serde_json::json;
 
+mod lint;
+
 /// How `caseMode` says case counts.
 const CASE_MATCH: &str = "match";
 
