@@ -100,9 +100,9 @@ pub use session::video_frame_count;
 pub use session::{fadein_loss_text, fdx_loss_text, osf_loss_text, treatment_missing_text};
 pub use session::{
     Aim, Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
-    ExportOptions, Fade, FigureAnswer, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
+    ExportOptions, Fade, FigureAnswer, Goto, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
     OutsideFile, Pages, PlaceAnswer, PlanMode, Playing, QuestionKey, Revisions, Saved, Session,
-    Size, Speech, SpokenLine, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
+    Size, Speech, SpokenLine, Spot, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
 };
 pub use start::{pending_card, project_card, CardState, ProjectCard};
 pub use sun_input::{read_site, read_sun_time};

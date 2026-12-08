@@ -732,6 +732,13 @@ pub mod qobject {
         #[cxx_name = "fixLint"]
         fn fix_lint(self: &Self, text: &QString, index: i32, reach: &QString) -> QString;
 
+        /// Where "go to" (K-48) puts the cursor for `input` (`12`, `S. 30`, `42 min`), as `{
+        /// found, text, line, page }`: `text` is the bar's line (the place or the reason it
+        /// has none, empty for nothing typed), `line` from 0, `page` from 1.
+        #[qinvokable]
+        #[cxx_name = "scriptGoto"]
+        fn script_goto(self: Pin<&mut Self>, input: &QString) -> QString;
+
         /// Switches the format check `key` (`lowercase_character`, `orphan_parenthetical`,
         /// `double_blank`, `edge_space`, `heading_without_time`) of the project; false for an
         /// unknown key or without a project.

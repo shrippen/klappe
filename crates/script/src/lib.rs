@@ -19,6 +19,7 @@ mod fdx_marks;
 mod fdx_read;
 mod fdx_write;
 mod flow;
+mod goto;
 mod inline;
 mod kinds;
 mod lcs;
@@ -55,6 +56,7 @@ pub use fdx_write::write_fdx;
 pub use flow::{
     cue_above, enter_step, force_line, tab_step, upper, EnterStep, Forced, Gap, Slot, TabStep,
 };
+pub use goto::{read_wish, Wish};
 pub use inline::{inline_notes, inline_runs, plain_text, Marks, Run};
 pub use kinds::{located_kinds, text_kinds, TextKind};
 pub use lint::{check, check_with, Finding, Problem};
