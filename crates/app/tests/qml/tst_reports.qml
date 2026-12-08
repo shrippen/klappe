@@ -29,7 +29,9 @@ TestCase {
             { id: "dialog", key: "report.dialog" }, { id: "auszug", key: "report.auszug" },
             { id: "revisionen", key: "report.revisionen" }
         ]
+        property string folder: "/projekte/a"
         property string projectJson: JSON.stringify({
+            folder: { path: folder },
             reports_ready: ["szenen", "statistik", "dialog", "auszug"],
             report_formats: ["pdf", "csv", "ods", "xlsx"]
         })
@@ -86,6 +88,7 @@ TestCase {
 
     function init() {
         fake.calls = []
+        fake.folder = "/projekte/a"
         fake.figures = [{ id: "anna", name: "ANNA", replies: 3 }]
         fake.answers = ({ szenen: scenes, statistik: statistics, dialog: dialogue })
     }
@@ -214,6 +217,7 @@ TestCase {
         mouseClick(row(view, "statistik"))
         verify(view.tables.length > 0)
 
+        fake.folder = "/projekte/b"
         fake.switched()
 
         compare(view.report, "")
@@ -221,6 +225,20 @@ TestCase {
         verify(findChild(view, "reportEmpty").visible)
         verify(!findChild(view, "reportTables").visible)
         verify(!findChild(view, "saveAs").visible)
+    }
+
+    // Another scene or plan, undo: the same project, the choice stays and is made again.
+    function test_a_switch_within_the_project_keeps_the_choice() {
+        const view = make()
+        mouseClick(row(view, "statistik"))
+        fake.calls = []
+
+        fake.switched()
+
+        compare(view.report, "statistik")
+        compare(view.tables.length, 2)
+        verify(findChild(view, "reportTables").visible)
+        compare(fake.calls, [["reportTables", "statistik", ""]])
     }
 
     // The empty surface of a failed report leads on to the screenplay.
@@ -254,6 +272,20 @@ TestCase {
         compare(empty.text, de.t("error.noReplies"))
         compare(empty.title, de.t("report.dialog"))
         verify(!findChild(view, "saveAs").enabled)
+    }
+
+    // Back in the module after "nobody to choose": the same words, not a character not found.
+    function test_the_empty_dialogue_stays_when_the_module_is_shown_again() {
+        const view = make()
+        fake.figures = []
+        mouseClick(row(view, "dialog"))
+        fake.calls = []
+
+        view.visible = false
+        view.visible = true
+
+        compare(findChild(view, "reportEmpty").text, de.t("error.noReplies"))
+        compare(fake.calls, [])
     }
 
     // The table takes the focus with Tab and scrolls with the arrows and Page up and down.

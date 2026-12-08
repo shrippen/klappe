@@ -39,6 +39,11 @@ RowLayout {
     /// The id of the report in view and, for the dialogue, the id of its character; "" for none.
     property string report: ""
     property string figure: ""
+    /// The folder of the project open; empty without one. A change is another project.
+    readonly property string folder: {
+        const shown = ProjectData.of(controller.projectJson).folder
+        return shown ? shown.path : ""
+    }
     /// What the session said: `{ tables }` or `{ error }`.
     property var shown: ({ tables: [], error: "" })
     readonly property var tables: shown.tables || []
@@ -65,6 +70,12 @@ RowLayout {
             shown = ({ tables: [], error: "" })
             return
         }
+        // Nobody could be chosen (no reply in the book): that stays said, there is no character
+        // to ask the session for.
+        if (report === "dialog" && figure === "") {
+            shown = ({ tables: [], error: texts.t("error.noReplies") })
+            return
+        }
         const text = controller.reportTables(report, figure)
         shown = text === "" ? ({ tables: [], error: "" }) : JSON.parse(text)
     }
@@ -84,15 +95,21 @@ RowLayout {
 
     onVisibleChanged: if (visible) refresh()
 
-    // Another project (also from an open one, which `loaded` does not tell), scene or plan:
-    // the table of the old one does not stay, nothing is saved from it.
+    // Another project (also from an open one, which `loaded` does not tell): the table of the
+    // old one does not stay, nothing is saved from it.
+    onFolderChanged: clear()
+
+    // Another scene or plan, undo: the same project, the choice stays and is made again if the
+    // module is in view.
     Connections {
         target: view.controller
         function onLoadedChanged() {
             view.clear()
         }
         function onSwitched() {
-            view.clear()
+            if (view.visible) {
+                view.refresh()
+            }
         }
     }
 
@@ -191,7 +208,7 @@ RowLayout {
         onFigureMissing: {
             view.report = "dialog"
             view.figure = ""
-            view.shown = ({ tables: [], error: view.texts.t("error.noReplies") })
+            view.refresh()
         }
         onFigurePicked: id => {
             view.report = "dialog"
