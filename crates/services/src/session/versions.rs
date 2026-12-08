@@ -9,7 +9,7 @@
 //! no part of the project's save; locking and deleting write them at once.
 
 use klappe_model::{free_random_id, IdCase, PageStart, RevisionColor, SceneNumbering, Version};
-use klappe_script::{compare, Comparison};
+use klappe_script::{compare, unify_newlines, Comparison};
 
 use super::{OnOutside, Saved, Session};
 use crate::catalog::Language;
@@ -234,7 +234,7 @@ fn page_text(lines: &[&str], from: usize, to: usize) -> String {
 
 /// The text of each page of `starts` in `text`, by number: the lines up to the next page's.
 fn page_texts(text: &str, starts: &[PageStart]) -> Vec<(String, String)> {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = unify_newlines(text);
     let lines: Vec<&str> = text.split('\n').collect();
 
     starts

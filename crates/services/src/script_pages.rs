@@ -15,8 +15,8 @@ use klappe_export::{
 use klappe_model::{PageStart, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
 use klappe_script::{
     carry, length_text, lines_text, page_starts, paginate_locked, parse_located, title_fields,
-    ContdAfterAction, Element, Located, Marks, PageKind, PageOptions, PageSize, Pagination, Words,
-    TEXT_COLUMNS, TITLE_KEYS,
+    unify_newlines, ContdAfterAction, Element, Located, Marks, PageKind, PageOptions, PageSize,
+    Pagination, Words, TEXT_COLUMNS, TITLE_KEYS,
 };
 
 pub use klappe_export::SceneNumbers;
@@ -262,12 +262,7 @@ fn title_key(title_page: &[(String, String)], name: &str) -> String {
 impl Layout {
     /// Where each page starts in the text it was laid out from, to lock them (DB-34).
     pub(crate) fn page_starts(&self, text: &str) -> Vec<PageStart> {
-        let lines = text
-            .replace("\r\n", "\n")
-            .replace('\r', "\n")
-            .matches('\n')
-            .count()
-            + 1;
+        let lines = unify_newlines(text).matches('\n').count() + 1;
 
         page_starts(&self.pagination, &self.located, lines)
     }

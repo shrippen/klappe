@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use crate::text::in_capitals;
+use crate::text::{in_capitals, unify_newlines};
 use crate::{Element, Located, Script};
 
 pub(crate) const FORCE_ACTION: char = '!';
@@ -89,7 +89,7 @@ pub fn parse_located(text: &str) -> Vec<Located> {
 /// as in [`parse_located`], so an editor can style them without reading the rules again.
 pub fn boneyard_lines(text: &str) -> Vec<bool> {
     let (_, origin) = cut_boneyard(text);
-    let lines = text.replace("\r\n", "\n").replace('\r', "\n");
+    let lines = unify_newlines(text);
     let mut inside = vec![true; lines.matches('\n').count() + 1];
 
     // A line that starts a line of the reader's text is outside; the rest was cut.
@@ -132,7 +132,7 @@ pub(crate) fn title_page_span(text: &str) -> Option<(usize, usize)> {
 /// The text without boneyards and, for each of its lines, the line of the typed text
 /// it starts on.
 fn cut_boneyard(text: &str) -> (String, Vec<usize>) {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = unify_newlines(text);
 
     strip_boneyard(&text)
 }
