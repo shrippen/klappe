@@ -8,7 +8,8 @@ import Kante
 // the location it is shot at. There is no form for a new one: they come from the book's
 // questions. Spellings show as chips, as the other names of a character do (DB-50); a spelling
 // typed and not yet entered counts on Apply. The choice of the location holds for every scene
-// at this scripted location.
+// at this scripted location. A changed name offers "Also change in n scene headings" (K-30),
+// set: Apply then renames the place in the book too, all its spellings, in one undo step.
 EditorPane {
     id: form
 
@@ -52,7 +53,13 @@ EditorPane {
         return typed === "" || hasVariant(typed) ? variants : variants.concat([typed])
     }
 
+    // Whether the name was changed, so the book may be renamed with it.
+    function renamed() {
+        return item !== null && item.headings > 0 && nameField.text.trim() !== "" && !controller.samePlaceName(nameField.text, item.name)
+    }
+
     function load() {
+        renameBook.checked = true
         variants = item ? item.variants.slice() : []
         variantField.text = ""
         nameField.text = item ? item.name : ""
@@ -74,6 +81,9 @@ EditorPane {
     onLocationsChanged: load()
 
     submit: function () {
+        if (renamed() && renameBook.checked) {
+            return controller.editPlaceInBook(item.id, nameField.text, chosen())
+        }
         return controller.editPlace(item.id, nameField.text, JSON.stringify(allVariants()), chosen())
     }
     remove: function () { return controller.removePlace(item.id) }
@@ -83,6 +93,21 @@ EditorPane {
         id: nameField
         objectName: "nameField"
         Layout.fillWidth: true
+    }
+
+    QQC2.CheckBox {
+        id: renameBook
+        objectName: "renameBook"
+        Layout.fillWidth: true
+        visible: form.renamed()
+        checked: true
+        text: form.item ? form.texts.t("place.renameBook", { count: form.item.headings }) : ""
+        Accessible.name: text
+
+        KanteCheckSkin {
+            control: renameBook
+            shape: KanteCheckSkin.Shape.Box
+        }
     }
 
     KanteSectionLabel { text: form.texts.t("place.variants") }

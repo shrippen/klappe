@@ -51,6 +51,7 @@ impl Session {
                     location: location.map(|l| l.id.clone()).unwrap_or_default(),
                     location_name: location.map(|l| l.name.clone()).unwrap_or_default(),
                     scenes,
+                    headings: self.place_headings(&p.id),
                 }
             })
             .collect()

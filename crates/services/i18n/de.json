@@ -1414,6 +1414,7 @@
  "place.noLocation": "noch kein Drehort",
  "place.edit": "Spielort bearbeiten",
  "place.name": "Name",
+ "place.renameBook": "Auch in {count} Szenenköpfen ändern",
  "place.variants": "Schreibweisen im Kopf",
  "place.variantAdd": "Weitere Schreibweise eingeben, Enter fügt hinzu",
  "place.variantRemove": "{name} entfernen",

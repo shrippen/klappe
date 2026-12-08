@@ -1799,6 +1799,17 @@ pub mod qobject {
             location: &QString,
         ) -> bool;
 
+        /// `editPlace` that also names the place anew in every heading of the book that calls
+        /// it, and empties the list of other spellings; list and book are one undo step (K-30).
+        #[qinvokable]
+        #[cxx_name = "editPlaceInBook"]
+        fn edit_place_in_book(
+            self: Pin<&mut Self>,
+            id: &QString,
+            name: &QString,
+            location: &QString,
+        ) -> bool;
+
         /// Whether `editPlace` would take this name and these spellings (a JSON array) for place
         /// `id`: none empty, given twice or another place's.
         #[qinvokable]
