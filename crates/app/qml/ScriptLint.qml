@@ -16,7 +16,7 @@ import Kante
 //  | Figur in Kleinschrift („ilva brandes“) · Zeile 31 |
 //  | [Beheben] [Alle gleichen beheben]                |
 //  +-------------------------------------------------+
-Item {
+HitCard {
     id: bar
 
     required property var texts
@@ -34,14 +34,19 @@ Item {
     /// The wait after typing before the text is checked again, in ms.
     property int restMs: 300
     readonly property var shown: current >= 0 && current < findings.length ? findings[current] : null
-    /// The card opened (the search card gives way) / closed (the text takes the keys again).
-    signal opened()
+    /// The card closed: the text takes the keys again.
     signal closed()
 
-    visible: false
-    implicitWidth: Kirigami.Units.gridUnit * 30
-    implicitHeight: rows.implicitHeight + 2 * pad
-    readonly property int pad: Kirigami.Units.largeSpacing
+    previousText: texts.t("lint.previous")
+    nextText: texts.t("lint.next")
+    closeText: texts.t("lint.close")
+    previousName: "previousLint"
+    nextName: "nextLint"
+    closeName: "closeLint"
+    canStep: findings.length > 0
+    escapeCloses: true
+    onStepped: direction => step(direction)
+    onCloseRequested: close()
 
     /// The problem nearest at or after the cursor, or the first.
     function nearest() {
@@ -55,10 +60,7 @@ Item {
     }
 
     function open() {
-        if (!visible) {
-            visible = true
-            opened()
-        }
+        visible = true
         check()
         step(1)
         nextButton.forceActiveFocus()
@@ -97,15 +99,15 @@ Item {
             return
         }
         const pos = doc.selectionStart
+        const starts = findings.map(f => f.from)
         const here = shown !== null && shown.from === pos
         let target
         if (here) {
             target = (current + direction + count) % count
         } else if (direction > 0) {
-            target = Math.max(findings.findIndex(f => f.from >= pos), 0)
+            target = nextFrom(starts, pos)
         } else {
-            target = findings.map(f => f.from < pos).lastIndexOf(true)
-            target = target < 0 ? count - 1 : target
+            target = previousFrom(starts, pos)
         }
         show(target)
     }
@@ -152,92 +154,42 @@ Item {
         onTriggered: bar.refresh()
     }
 
-    // The card with its hard shadow, as Kante draws floating cards.
-    KanteFloatingCard {
-        anchors.fill: parent
+    lead: [
+        QQC2.Label {
+            objectName: "lintCount"
+            Layout.fillWidth: true
+            font.bold: true
+            text: bar.findings.length === 0 ? bar.texts.t("lint.none")
+                : bar.current < 0 ? bar.texts.t("lint.total", { total: bar.findings.length })
+                : bar.texts.t("lint.count", { current: bar.current + 1, total: bar.findings.length })
+        }
+    ]
+
+    QQC2.Label {
+        objectName: "lintMessage"
+        Layout.fillWidth: true
+        visible: bar.shown !== null
+        wrapMode: Text.Wrap
+        color: KanteStyle.mutedTextColor
+        text: bar.shown === null ? "" : bar.texts.t("lint.at", { problem: bar.shown.message, line: bar.shown.line })
     }
 
-    ColumnLayout {
-        id: rows
-        x: bar.pad
-        y: bar.pad
-        width: bar.width - 2 * bar.pad
+    RowLayout {
+        Layout.fillWidth: true
+        visible: bar.shown !== null
         spacing: Kirigami.Units.smallSpacing
-        Keys.onEscapePressed: bar.close()
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-
-            QQC2.Label {
-                objectName: "lintCount"
-                Layout.fillWidth: true
-                font.bold: true
-                text: bar.findings.length === 0 ? bar.texts.t("lint.none")
-                    : bar.current < 0 ? bar.texts.t("lint.total", { total: bar.findings.length })
-                    : bar.texts.t("lint.count", { current: bar.current + 1, total: bar.findings.length })
-            }
-            KanteToolButton {
-                objectName: "previousLint"
-                icon.name: "go-up"
-                text: bar.texts.t("lint.previous")
-                display: QQC2.AbstractButton.IconOnly
-                enabled: bar.findings.length > 0
-                QQC2.ToolTip.text: text
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                onClicked: bar.step(-1)
-            }
-            KanteToolButton {
-                id: nextButton
-                objectName: "nextLint"
-                icon.name: "go-down"
-                text: bar.texts.t("lint.next")
-                display: QQC2.AbstractButton.IconOnly
-                enabled: bar.findings.length > 0
-                QQC2.ToolTip.text: text
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                onClicked: bar.step(1)
-            }
-            KanteToolButton {
-                objectName: "closeLint"
-                icon.name: "window-close"
-                text: bar.texts.t("lint.close")
-                display: QQC2.AbstractButton.IconOnly
-                QQC2.ToolTip.text: text
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                onClicked: bar.close()
-            }
+        KanteButton {
+            objectName: "fixOne"
+            text: bar.texts.t("lint.fix")
+            enabled: bar.shown !== null && bar.shown.fixable
+            onClicked: bar.fix("one")
         }
-
-        QQC2.Label {
-            objectName: "lintMessage"
-            Layout.fillWidth: true
-            visible: bar.shown !== null
-            wrapMode: Text.Wrap
-            color: KanteStyle.mutedTextColor
-            text: bar.shown === null ? "" : bar.texts.t("lint.at", { problem: bar.shown.message, line: bar.shown.line })
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            visible: bar.shown !== null
-            spacing: Kirigami.Units.smallSpacing
-
-            KanteButton {
-                objectName: "fixOne"
-                text: bar.texts.t("lint.fix")
-                enabled: bar.shown !== null && bar.shown.fixable
-                onClicked: bar.fix("one")
-            }
-            KanteButton {
-                objectName: "fixSame"
-                text: bar.texts.t("lint.fixSame")
-                enabled: bar.shown !== null && bar.shown.fixable
-                onClicked: bar.fix("same")
-            }
+        KanteButton {
+            objectName: "fixSame"
+            text: bar.texts.t("lint.fixSame")
+            enabled: bar.shown !== null && bar.shown.fixable
+            onClicked: bar.fix("same")
         }
     }
 }

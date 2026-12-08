@@ -36,6 +36,7 @@ Item {
     ScriptDoc { id: seam; area: text; controller: ctl }
     ScriptSearch {
         id: search
+        over: text
         texts: texts
         controller: ctl
         doc: seam
