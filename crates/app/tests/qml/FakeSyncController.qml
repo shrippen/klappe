@@ -25,7 +25,7 @@ QtObject {
     function syncLoginCancel() { record("syncLoginCancel", []) }
     function syncLoginServer(address, user, password) { record("syncLoginServer", [address, user, password]) }
     function syncBrowse(path) { record("syncBrowse", [path]) }
-    function syncParent(path) { return path.split("/").filter(p => p !== "").slice(0, -1).join("/") }
+    function syncParent(path) { return path.split("/").slice(0, -1).join("/") }
     function syncMakeFolder(parent, name) {
         record("syncMakeFolder", [parent, name])
         return parent === "" ? name : parent + "/" + name

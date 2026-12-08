@@ -500,8 +500,10 @@ fn the_parent_folder_is_the_path_without_its_last_name() {
     assert_eq!(Abgleich::parent_path("Filme/A/B"), "Filme/A");
     assert_eq!(Abgleich::parent_path("Filme"), "");
     assert_eq!(Abgleich::parent_path(""), "");
-    assert_eq!(Abgleich::parent_path("Filme/A/"), "Filme");
-    assert_eq!(Abgleich::parent_path("A/"), "");
+    assert_eq!(Abgleich::parent_path("Filme/A/"), "Filme/A");
+    assert_eq!(Abgleich::parent_path("A/"), "A");
+    assert_eq!(Abgleich::parent_path("/Filme/A"), "/Filme");
+    assert_eq!(Abgleich::parent_path("Filme//A"), "Filme/");
 }
 
 #[test]

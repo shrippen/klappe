@@ -231,10 +231,9 @@ impl Abgleich {
         })
     }
 
-    /// The path of the server folder above `path`; `""` (the top) for a folder of the top.
+    /// The path of the server folder above `path`: all before its last `/`, `""` (the top)
+    /// for a folder of the top. A loose slash counts as written (`Filme/A/` gives `Filme/A`).
     pub fn parent_path(path: &str) -> String {
-        let path = clean(path);
-
         path.rsplit_once(PATH_SEPARATOR)
             .map_or_else(String::new, |(above, _)| above.to_string())
     }
