@@ -21,10 +21,8 @@ fn edit(s: &mut Session, first: Value, last: Value, text: &str) -> (String, bool
     let call = json!({ "name": "edit_script", "arguments": args }).to_string();
     let asked = answer(Some(s), &call);
     if let Some(edit) = asked.script() {
-        let chars: Vec<char> = s.script_text().chars().collect();
-        let mut now: String = chars[..edit.from].iter().collect();
-        now.push_str(&edit.put);
-        now.extend(&chars[edit.to..]);
+        let old = s.script_text();
+        let now = format!("{}{}{}", &old[..edit.from], edit.put, &old[edit.to..]);
         s.set_script_text(&now);
     }
     let reply: Value =
@@ -76,7 +74,7 @@ fn an_empty_text_removes_the_lines() {
 
 /// Positions are characters: a letter beyond the basic plane before the change counts one.
 #[test]
-fn positions_are_characters() {
+fn positions_are_bytes() {
     let mut s = open();
     s.set_script_text("Ä 🎬\nalt\n");
 
