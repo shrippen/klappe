@@ -39,7 +39,7 @@ fn base() -> State {
 }
 
 fn one(local: &[Local], remote: &[Remote], state: &State) -> Action {
-    let steps = plan(local, remote, state, ZIEL, &[]).steps;
+    let steps = plan(local, remote, state, ZIEL).steps;
     assert_eq!(steps.len(), 1);
     steps[0].action
 }
@@ -140,7 +140,6 @@ fn plan_is_sorted_by_path() {
         &[r("c", "x")],
         &State::new(ZIEL),
         ZIEL,
-        &[],
     )
     .steps;
     let paths: Vec<_> = steps.iter().map(|s| s.path.as_str()).collect();
@@ -149,7 +148,7 @@ fn plan_is_sorted_by_path() {
 }
 
 #[test]
-fn git_conflict_copies_and_skipped_are_left_out() {
+fn dot_names_and_conflict_copies_are_left_out() {
     let local = [
         l(".git/HEAD", "x"),
         l("sub/.git/config", "x"),
@@ -158,14 +157,14 @@ fn git_conflict_copies_and_skipped_are_left_out() {
         l(".sicherung/old.yaml", "x"),
         l(".sicherung", "x"),
         l(".gitignore", "x"),
-        l(".sicherung2/x", "x"),
+        l(".x/deep/y", "x"),
         l("keep.yaml", "x"),
     ];
     let remote = [r(".git/HEAD", "x"), r(".sicherung/new.yaml", "x")];
-    let steps = plan(&local, &remote, &State::new(ZIEL), ZIEL, &[".sicherung/"]).steps;
+    let steps = plan(&local, &remote, &State::new(ZIEL), ZIEL).steps;
     let paths: Vec<_> = steps.iter().map(|s| s.path.as_str()).collect();
 
-    assert_eq!(paths, [".gitignore", ".sicherung2/x", "keep.yaml"]);
+    assert_eq!(paths, ["keep.yaml"]);
 }
 
 #[test]
@@ -176,7 +175,7 @@ fn excluded_state_entries_are_left_out() {
         &[(".git/HEAD".into(), Outcome::Synced(seen("h", "e")))],
     );
 
-    assert!(plan(&[], &[], &state, ZIEL, &[]).steps.is_empty());
+    assert!(plan(&[], &[], &state, ZIEL).steps.is_empty());
 }
 
 #[test]
@@ -276,13 +275,13 @@ fn conflict_name_without_extension() {
 fn conflict_name_is_excluded_from_sync() {
     let name = conflict_name("a.yaml", at());
 
-    assert!(plan(&[l(&name, "x")], &[], &State::new(ZIEL), ZIEL, &[])
+    assert!(plan(&[l(&name, "x")], &[], &State::new(ZIEL), ZIEL)
         .steps
         .is_empty());
 }
 
 fn full(local: &[Local], remote: &[Remote], state: &State) -> Plan {
-    plan(local, remote, state, ZIEL, &[])
+    plan(local, remote, state, ZIEL)
 }
 
 fn state_of(paths: &[&str]) -> State {
@@ -303,7 +302,7 @@ fn actions(p: &Plan) -> Vec<Action> {
 #[test]
 fn state_of_another_folder_counts_as_none() {
     let old = state_of(&["a"]);
-    let p = plan(&[l("a", "h1")], &[r("a", "e1")], &old, "https://other", &[]);
+    let p = plan(&[l("a", "h1")], &[r("a", "e1")], &old, "https://other");
 
     assert_eq!(actions(&p), [Action::Conflict(ConflictKind::BothAdded)]);
 }
@@ -311,7 +310,7 @@ fn state_of_another_folder_counts_as_none() {
 #[test]
 fn state_of_another_folder_deletes_nothing() {
     let old = state_of(&["a"]);
-    let p = plan(&[l("a", "h1")], &[], &old, "https://other", &[]);
+    let p = plan(&[l("a", "h1")], &[], &old, "https://other");
 
     assert_eq!(actions(&p), [Action::Upload]);
     assert_eq!(p.refused, None);
@@ -619,19 +618,6 @@ fn copy_pattern_with_dotted_stem_is_excluded() {
 }
 
 #[test]
-fn skip_entry_with_leading_slash() {
-    let p = plan(
-        &[l(".sicherung/a", "x"), l("k", "x")],
-        &[],
-        &State::new(ZIEL),
-        ZIEL,
-        &["/.sicherung/"],
-    );
-
-    assert_eq!(p.steps.len(), 1);
-}
-
-#[test]
 fn the_abgleich_folder_is_never_synced() {
     let p = full(
         &[l(".abgleich/a.yaml", "x"), l(".abgleich", "x"), l("k", "x")],
@@ -741,7 +727,7 @@ fn ziel_is_compared_in_one_form() {
         "HTTPS://Cloud/dav/film",
         "https://cloud/dav/%66ilm",
     ] {
-        let p = plan(&[l("a", "h1")], &[r("a", "e1")], &state, ziel, &[]);
+        let p = plan(&[l("a", "h1")], &[r("a", "e1")], &state, ziel);
 
         assert_eq!(actions(&p), [Action::Same], "{ziel}");
     }
@@ -759,7 +745,6 @@ fn ziel_keeps_what_differs() {
         &[r("a", "e1")],
         &state,
         "https://cloud/dav/Film",
-        &[],
     );
 
     assert_eq!(actions(&p), [Action::Conflict(ConflictKind::BothAdded)]);

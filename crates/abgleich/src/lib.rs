@@ -21,7 +21,8 @@
 //!   returns no `steps`, the whole plan as `held` and the `Refusal`. The caller shows it and
 //!   runs `held` only on the user's confirmation; otherwise nothing changes and the next run
 //!   trips again.
-//! - Never synced: `.git`, `.abgleich`, conflict copies (`conflict_name`), the caller's `skip` list.
+//! - Never synced, the one rule (`plan`): a name starting with `.` in any part of a path (`.git`,
+//!   `.abgleich`, `.sicherung`) and conflict copies (`conflict_name`), on either side and in the state.
 
 mod name;
 mod plan;

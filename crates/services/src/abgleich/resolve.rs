@@ -28,7 +28,7 @@ impl Abgleich {
     /// is no conflict any more, or was changed on the server meanwhile.
     pub fn resolve(&self, path: &str, keep: Keep) -> Result<(), ServiceError> {
         let ctx = self.context()?;
-        let planned = plan(&ctx.local, &ctx.remote, &ctx.state, &ctx.ziel, &[]);
+        let planned = plan(&ctx.local, &ctx.remote, &ctx.state, &ctx.ziel);
         let steps = match planned.refused {
             Some(_) => planned.held,
             None => planned.steps,
