@@ -38,7 +38,7 @@ ColumnLayout {
         const next = Object.assign({}, script)
         next[key] = value
         return controller.setScriptSetup(next.language, next.words, next.paper,
-            next.contd_after_action ? "on" : "off", next.scene_numbering, next.first_scene)
+            next.contd_after_action ? "on" : "off", next.line_slack, next.scene_numbering, next.first_scene)
     }
 
     spacing: Kirigami.Units.smallSpacing
@@ -100,6 +100,17 @@ ColumnLayout {
         onToggled: {
             form.change("contd_after_action", checked)
             checked = Qt.binding(() => form.script.contd_after_action)
+        }
+    }
+
+    KanteSwitch {
+        id: slackSwitch
+        objectName: "slackSwitch"
+        text: form.texts.t("project.lineSlack")
+        checked: form.script.line_slack === "on"
+        onToggled: {
+            form.change("line_slack", checked ? "on" : "off")
+            checked = Qt.binding(() => form.script.line_slack === "on")
         }
     }
 

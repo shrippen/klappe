@@ -737,6 +737,13 @@ pub mod qobject {
         #[cxx_name = "fixLint"]
         fn fix_lint(self: &Self, text: &QString, index: i32, reach: &QString) -> QString;
 
+        /// Where "go to" (K-48) puts the cursor for `input` (`12`, `S. 30`, `42 min`), as `{
+        /// found, text, line, page }`: `text` is the bar's line (the place or the reason it
+        /// has none, empty for nothing typed), `line` from 0, `page` from 1.
+        #[qinvokable]
+        #[cxx_name = "scriptGoto"]
+        fn script_goto(self: Pin<&mut Self>, input: &QString) -> QString;
+
         /// Switches the format check `key` (`lowercase_character`, `orphan_parenthetical`,
         /// `double_blank`, `edge_space`, `heading_without_time`) of the project; false for an
         /// unknown key or without a project.
@@ -1531,26 +1538,19 @@ pub mod qobject {
         #[cxx_name = "scriptFile"]
         fn script_file(self: Pin<&mut Self>, extension: &QString) -> QString;
 
-        /// Writes the screenplay as a Final Draft file to `path` (DB-72); the status says where
-        /// it went and what FDX has no place for (notes, sections, …). A name typed without
-        /// `.fdx` gets it and never replaces a file.
+        /// The files the screenplay can be written as, as JSON (`[{ id, extension }]`) in the
+        /// order the menu offers them; the same without a project.
         #[qinvokable]
-        #[cxx_name = "exportScriptFdx"]
-        fn export_script_fdx(self: Pin<&mut Self>, path: &QString) -> bool;
+        #[cxx_name = "scriptFormats"]
+        fn script_formats(self: &Self) -> QString;
 
-        /// Writes the screenplay as a Fade In file to `path` (K-07); the status says where it
-        /// went and what Fade In has no place for. A name typed without `.fadein` gets it and
-        /// never replaces a file.
+        /// Writes the screenplay as a file of `format` (an id of `scriptFormats`:
+        /// `fdx`, `fadeIn`, `osf`; DB-72, K-07, K-09) to `path`; the status says where it went and
+        /// what the format has no place for (notes, sections, …). A name typed without the
+        /// extension of the format gets it and never replaces a file. False if refused.
         #[qinvokable]
-        #[cxx_name = "exportScriptFadein"]
-        fn export_script_fadein(self: Pin<&mut Self>, path: &QString) -> bool;
-
-        /// Writes the screenplay as an Open Screenplay file (`.osf`, the Fade In XML unpacked) to
-        /// `path` (K-09); the status says where it went and what the format has no place for. A
-        /// name typed without `.osf` gets it and never replaces a file.
-        #[qinvokable]
-        #[cxx_name = "exportScriptOsf"]
-        fn export_script_osf(self: Pin<&mut Self>, path: &QString) -> bool;
+        #[cxx_name = "exportScriptFile"]
+        fn export_script_file(self: Pin<&mut Self>, format: &QString, path: &QString) -> bool;
 
         /// Sets how the screenplay is paged and numbered (`[script]` of the project; `Overview.script`
         /// shows it): `language` (`de`, `en`, empty for not chosen), `words` (`local`,
@@ -1565,6 +1565,7 @@ pub mod qobject {
             words: &QString,
             paper: &QString,
             contd: &QString,
+            slack: &QString,
             numbering: &QString,
             first: i32,
         ) -> bool;

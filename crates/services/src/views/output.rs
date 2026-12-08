@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use crate::ScriptFormat;
+
 /// One saved view of the View menu and the palette (LH-119).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ViewRow {
@@ -17,6 +19,26 @@ pub struct ExportRow {
     pub paper: bool,
     pub video: bool,
     pub extension: Option<&'static str>,
+}
+
+/// One file format of the screenplay: `id` is `fadeIn` (the catalogue's `script.<id>`),
+/// `extension` that of the file written.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ScriptFormatRow {
+    pub id: &'static str,
+    pub extension: &'static str,
+}
+
+impl ScriptFormatRow {
+    /// Every format, in the order the menu offers them. It does not depend on a project.
+    pub fn all() -> Vec<ScriptFormatRow> {
+        ScriptFormat::ALL
+            .map(|f| ScriptFormatRow {
+                id: f.name(),
+                extension: f.extension(),
+            })
+            .into()
+    }
 }
 
 /// Where a camera's body stands on the plan at the playhead, in metres (LH-113).

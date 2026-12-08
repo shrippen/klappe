@@ -39,7 +39,9 @@ mod project_edit;
 mod removal;
 mod report;
 mod scene_location;
+mod scene_number;
 mod scene_text;
+mod script_format;
 mod script_pages;
 mod script_refs;
 mod session;
@@ -94,16 +96,17 @@ pub use project_edit::{
 };
 pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
+pub use script_format::{ScriptFormat, ScriptLoss};
 pub use script_pages::{HeaderLine, PageBreak, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint};
 pub use script_refs::{ChangeKind, ScriptChange};
 pub use session::track_of;
+pub use session::treatment_missing_text;
 pub use session::video_frame_count;
-pub use session::{fadein_loss_text, fdx_loss_text, osf_loss_text, treatment_missing_text};
 pub use session::{
     Aim, Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
-    ExportOptions, Fade, FigureAnswer, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
+    ExportOptions, Fade, FigureAnswer, Goto, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
     OutsideFile, Pages, PlaceAnswer, PlanMode, Playing, QuestionKey, Revisions, Saved, Session,
-    Size, Speech, SpokenLine, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
+    Size, Speech, SpokenLine, Spot, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
 };
 pub use set_data::{SetData, SetEdit, SetKept, SetProblem};
 pub use start::{pending_card, project_card, CardState, ProjectCard};
@@ -121,10 +124,10 @@ pub use views::{
     AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, ElementRow,
     Elsewhere, Hint, LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow,
     Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, SceneCard, SceneLinks, SceneRef,
-    SceneRow, SceneUse, ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault,
-    SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory,
-    SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, Suggestion,
-    SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
+    SceneRow, SceneUse, ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig, SetDay,
+    SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption,
+    SheetCategory, SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow,
+    Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.
@@ -140,9 +143,10 @@ pub use klappe_model::{
     same_character_name, same_place_name, Angle, Arrival, CameraBody, CameraPresets, Contact,
     Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory, ElementStatus,
     FigureColor, Fill, FloorPlan, FormatChecks, GazeTarget, Hinge, LensSet, LightKind, LightPreset,
-    Movement, Numbering, ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, Point, Pose,
-    Rig, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor, ShotSize,
-    Site, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
+    LineSlack, Movement, Numbering, ObjectShape, OpeningKind, Orientation, Paper, PaperSetup,
+    Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    Sensor, ShotSize, Site, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
+    MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,
@@ -152,7 +156,7 @@ pub use klappe_stellprobe::{
 
 // Fountain, so the TUI editor can style and list what it types without the script crate;
 // `parse` for its tests.
-pub use klappe_script::{parse, parse_located, Element, FadeInWriteLoss, FdxLoss, Located};
+pub use klappe_script::{parse, parse_located, Element, Located};
 // What `compare_drafts` and `revision` return (DB-41, DB-42, DB-44).
 pub use klappe_model::{RevisionColor, Version};
 pub use klappe_script::{Comparison, Edit, LineChange, SceneDiff, ScenePlace, SceneStatus};

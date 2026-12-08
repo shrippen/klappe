@@ -1,5 +1,6 @@
 //! Word wrap in columns (Courier: one character, one column).
 
+use super::LINE_SLACK;
 use std::ops::Range;
 
 /// The byte ranges of the rows `text` breaks into at `width` columns, at spaces; a word
@@ -27,6 +28,34 @@ pub(super) fn wrap(text: &str, width: usize) -> Vec<Range<usize>> {
     if let Some((from, to, _)) = open {
         rows.push(from..to);
     }
+
+    rows
+}
+
+/// `wrap`, but a last row of one word goes up to the row above when it fits there within
+/// `LINE_SLACK` characters over `width`: a paragraph never ends on a lone word that a slightly
+/// longer row would have kept.
+pub(super) fn wrap_slack(text: &str, width: usize) -> Vec<Range<usize>> {
+    let mut rows = wrap(text, width);
+    let [.., above, last] = rows.as_slice() else {
+        return rows;
+    };
+
+    // A piece of a word cut at the width is no word of its own.
+    let word = &text[last.clone()];
+    let whole = text[..last.start].ends_with(char::is_whitespace);
+    if !whole || word.contains(char::is_whitespace) {
+        return rows;
+    }
+
+    let joined = text[above.clone()].chars().count() + 1 + word.chars().count();
+    if joined > width.max(1) + LINE_SLACK {
+        return rows;
+    }
+
+    let merged = above.start..last.end;
+    rows.truncate(rows.len() - 2);
+    rows.push(merged);
 
     rows
 }

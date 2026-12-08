@@ -396,7 +396,7 @@ fn notes_with_a_space_between_leave_one_gap() {
 fn fdx_drops_the_same_gaps() {
     let mut notes = 0;
 
-    let runs = crate::fdx_write::style_runs("Er [[a]] [[b]] geht.", &mut notes);
+    let runs = crate::paragraphs::style_runs("Er [[a]] [[b]] geht.", &mut notes);
 
     assert_eq!(notes, 2);
     assert_eq!(runs[0].1, "Er geht.");

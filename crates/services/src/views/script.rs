@@ -12,6 +12,8 @@ pub struct ScriptRow {
     pub words: &'static str,
     pub paper: &'static str,
     pub contd_after_action: bool,
+    /// `off` or `on`.
+    pub line_slack: &'static str,
     /// `automatic` or `locked`.
     pub scene_numbering: &'static str,
     pub first_scene: u32,
@@ -24,6 +26,7 @@ impl From<&ScriptSetup> for ScriptRow {
             words: setup.words.name(),
             paper: setup.paper.name(),
             contd_after_action: setup.contd_after_action,
+            line_slack: setup.line_slack.name(),
             scene_numbering: setup.scene_numbering.name(),
             first_scene: setup.first_scene,
         }

@@ -34,13 +34,13 @@ Item {
                 return root.fail("project did not open: " + ctl.status)
             }
 
-            if (ctl.exportScriptFadein(base + "/Leer.fadein") || size(base + "/Leer.fadein") !== -1) {
+            if (ctl.exportScriptFile("fadeIn", base + "/Leer.fadein") || size(base + "/Leer.fadein") !== -1) {
                 return root.fail("a project without screenplay wrote a Fade In file")
             }
 
             // A section has no place in the file; the note goes along as a note.
             ctl.editScript("# Akt eins\n\nINT. SAAL - TAG\n\nAnna tritt ein. [[Licht prüfen]]\n")
-            if (!ctl.exportScriptFadein(base + "/Buch Ärger")) {
+            if (!ctl.exportScriptFile("fadeIn", base + "/Buch Ärger")) {
                 return root.fail("export failed: " + ctl.status)
             }
             if (size(base + "/Buch Ärger.fadein") <= 0) {
@@ -56,7 +56,7 @@ Item {
             }
 
             // Typing the name without the extension does not replace the file under it.
-            if (ctl.exportScriptFadein(base + "/Buch Ärger")) {
+            if (ctl.exportScriptFile("fadeIn", base + "/Buch Ärger")) {
                 return root.fail("export over an existing file by typing its name reported success")
             }
             Qt.exit(0)

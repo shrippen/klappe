@@ -5,6 +5,7 @@ use super::{
     breaks_json, enter_json, kinds_text, looks_json, move_json, outline_json, print_json,
     report_json, suggest_json, tab_json, title_json, title_set, ImportReport,
 };
+use klappe_services::Language;
 
 const NO_ABOVE: (&str, &str) = ("", "");
 
@@ -190,18 +191,14 @@ fn the_import_report_names_the_lost_styles() {
         ..ImportReport::default()
     };
 
-    let v: serde_json::Value = serde_json::from_str(&report_json(&report)).unwrap();
+    let v: serde_json::Value =
+        serde_json::from_str(&report_json(&report, Language::German)).unwrap();
 
     assert_eq!(v["scenes"], 2);
     assert_eq!(v["stylesLost"], 3);
     assert_eq!(
-        (
-            v["marksLost"].clone(),
-            v["layoutLost"].clone(),
-            v["unknownLost"].clone(),
-            v["titleLost"].clone()
-        ),
-        (4.into(), 5.into(), 6.into(), 7.into())
+        v["lostText"],
+        "Nicht übernommen: Lesezeichen 4, Formatierung 5, Absätze nur als Handlung 6, Titelzeilen ohne Feld 7"
     );
 }
 

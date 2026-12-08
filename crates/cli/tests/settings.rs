@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use klappe_services::{Language, Numbering, SceneNumbering, ScriptPaper, Session};
+use klappe_services::{Language, LineSlack, Numbering, SceneNumbering, ScriptPaper, Session};
 
 const BOOK: &str = "INT. SAAL - TAG\n\nAlpha geht.\n";
 
@@ -52,6 +52,7 @@ fn settings_are_shown() {
          words\tlocal\n\
          script-paper\ta4\n\
          contd-after-action\toff\n\
+         line-slack\toff\n\
          scene-numbering\tautomatic\n\
          first-scene\t1\n\
          shot-numbering\tscene\n"
@@ -74,6 +75,8 @@ fn settings_are_set_without_touching_the_book() {
             "letter",
             "--contd-after-action",
             "on",
+            "--line-slack",
+            "on",
             "--words",
             "international",
             "--shot-numbering",
@@ -91,6 +94,7 @@ fn settings_are_set_without_touching_the_book() {
     assert_eq!(script.first_scene, 12);
     assert_eq!(script.paper, ScriptPaper::Letter);
     assert!(script.contd_after_action);
+    assert_eq!(script.line_slack, LineSlack::On);
     assert_eq!(s.project().numbering, Numbering::Group);
     let after = std::fs::read_to_string(dir.join("drehbuch.fountain")).unwrap();
     assert_eq!(after, book);

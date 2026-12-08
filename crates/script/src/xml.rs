@@ -1,6 +1,6 @@
-//! A small XML reader and writer, enough for Final Draft files: elements, attributes and
-//! text with the five named entities and numeric ones. No namespaces, no DTD (a `DOCTYPE` is
-//! skipped, so no entity can be declared).
+//! A small XML reader and writer, enough for Final Draft and Fade In files: elements,
+//! attributes and text with the five named entities and numeric ones. No namespaces, no DTD
+//! (a `DOCTYPE` is skipped, so no entity can be declared).
 
 use std::fmt;
 
@@ -10,21 +10,21 @@ const INDENT: &str = "\t";
 
 /// Why a file is no XML this reader takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FdxError(String);
+pub struct XmlError(String);
 
-impl FdxError {
-    pub(crate) fn new(message: &str) -> FdxError {
-        FdxError(message.to_owned())
+impl XmlError {
+    pub(crate) fn new(message: &str) -> XmlError {
+        XmlError(message.to_owned())
     }
 }
 
-impl fmt::Display for FdxError {
+impl fmt::Display for XmlError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
 
-impl std::error::Error for FdxError {}
+impl std::error::Error for XmlError {}
 
 /// An element with its attributes in file order.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -166,7 +166,7 @@ fn escape(text: &str, kind: Escape) -> String {
 }
 
 /// Reads a document and gives its root element.
-pub(crate) fn parse_xml(text: &str) -> Result<Node, FdxError> {
+pub(crate) fn parse_xml(text: &str) -> Result<Node, XmlError> {
     let text = text.trim_start_matches('\u{feff}').replace("\r\n", "\n");
     let mut reader = Reader { s: &text, at: 0 };
 
@@ -186,10 +186,10 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    fn fail(&self, what: &str) -> FdxError {
+    fn fail(&self, what: &str) -> XmlError {
         let line = self.s[..self.at].matches('\n').count() + 1;
 
-        FdxError(format!("line {line}: {what}"))
+        XmlError(format!("line {line}: {what}"))
     }
 
     fn rest(&self) -> &str {
@@ -206,7 +206,7 @@ impl Reader<'_> {
     }
 
     /// Moves past `end`, which must come later; returns what stood before it.
-    fn until(&mut self, end: &str) -> Result<&str, FdxError> {
+    fn until(&mut self, end: &str) -> Result<&str, XmlError> {
         let Some(len) = self.rest().find(end) else {
             return Err(self.fail(&format!("missing {end}")));
         };
@@ -217,7 +217,7 @@ impl Reader<'_> {
     }
 
     /// Blanks, the declaration, comments and the `DOCTYPE` before and after the root.
-    fn skip_misc(&mut self) -> Result<(), FdxError> {
+    fn skip_misc(&mut self) -> Result<(), XmlError> {
         loop {
             self.skip_space();
             if self.starts("<?") {
@@ -232,7 +232,7 @@ impl Reader<'_> {
         }
     }
 
-    fn name(&mut self) -> Result<String, FdxError> {
+    fn name(&mut self) -> Result<String, XmlError> {
         let rest = self.rest();
         let len = rest
             .find(|c: char| c.is_whitespace() || matches!(c, '/' | '>' | '='))
@@ -246,7 +246,7 @@ impl Reader<'_> {
         Ok(name)
     }
 
-    fn element(&mut self, depth: usize) -> Result<Node, FdxError> {
+    fn element(&mut self, depth: usize) -> Result<Node, XmlError> {
         if depth > MAX_DEPTH {
             return Err(self.fail("elements nested too deep"));
         }
@@ -275,7 +275,7 @@ impl Reader<'_> {
         Ok(node)
     }
 
-    fn attribute(&mut self) -> Result<(String, String), FdxError> {
+    fn attribute(&mut self) -> Result<(String, String), XmlError> {
         let key = self.name()?;
         self.skip_space();
         if !self.starts("=") {
@@ -295,7 +295,7 @@ impl Reader<'_> {
     }
 
     /// The children and text up to the closing tag of `node`.
-    fn content(&mut self, node: &mut Node, depth: usize) -> Result<(), FdxError> {
+    fn content(&mut self, node: &mut Node, depth: usize) -> Result<(), XmlError> {
         loop {
             if self.rest().is_empty() {
                 return Err(self.fail(&format!("<{}> is never closed", node.name)));
@@ -332,7 +332,7 @@ impl Reader<'_> {
     }
 
     /// Replaces the entities in `raw`.
-    fn decode(&self, raw: &str) -> Result<String, FdxError> {
+    fn decode(&self, raw: &str) -> Result<String, XmlError> {
         let mut out = String::with_capacity(raw.len());
         let mut rest = raw;
 

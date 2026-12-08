@@ -22,12 +22,14 @@ mod locked_tests;
 mod tests;
 
 use crate::{Element, Run};
-use klappe_model::PageStart;
+use klappe_model::{LineSlack, PageStart};
 
 pub use locked::{carry, compare_labels, lines_text, page_label_after, page_starts};
 
 /// Columns of the text area: 6 inches.
 pub const TEXT_COLUMNS: usize = 60;
+/// Columns a row may run over its width for a last word (K-41).
+const LINE_SLACK: usize = 2;
 /// Lines of body text on a US Letter page.
 const LETTER_LINES: usize = 55;
 /// Lines of body text on an A4 page.
@@ -90,6 +92,8 @@ pub struct PageOptions {
     pub size: PageSize,
     pub words: Words,
     pub contd_after_action: ContdAfterAction,
+    /// Rows may run `LINE_SLACK` characters over for a last word (K-41).
+    pub line_slack: LineSlack,
     /// Lines of body text; from `size`, a test sets small pages.
     pub(crate) body_lines: usize,
 }
@@ -100,6 +104,7 @@ impl PageOptions {
             size,
             words,
             contd_after_action: ContdAfterAction::Off,
+            line_slack: LineSlack::Off,
             body_lines: size.body_lines(),
         }
     }

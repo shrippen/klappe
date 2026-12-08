@@ -6,8 +6,9 @@
 //! with the reader of the screenplay; if it does not say what the file says, the line is
 //! written without emphasis, so text is never lost, only counted emphasis.
 
-use crate::fdx::{Style, STYLE, TEXT};
+use crate::fdx::{STYLE, TEXT};
 use crate::inline::visible_runs;
+use crate::paragraphs::Style;
 use crate::xml::Node;
 
 /// Characters that, directly before a mark, change what it means: `/*` opens a boneyard.

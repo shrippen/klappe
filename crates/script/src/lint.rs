@@ -11,6 +11,7 @@ use crate::assist::heading_time;
 use crate::parse::{
     boneyard_spans, heading_prefix, FORCE_ACTION, FORCE_HEADING, NOTE_CLOSE, NOTE_OPEN,
 };
+use crate::text::unify_newlines;
 use crate::{located_kinds, parse_located, split_number, TextKind};
 
 /// A cue longer than this is mostly an action line.
@@ -71,7 +72,7 @@ pub fn check(text: &str) -> Vec<Finding> {
 /// The problems of `text` that `checks` asks for, in text order. Notes, boneyards and the
 /// title page are never reported.
 pub fn check_with(text: &str, checks: &FormatChecks) -> Vec<Finding> {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = unify_newlines(text);
     let read = parse_located(&text);
     let kinds = located_kinds(&text, &read);
     let cues = read

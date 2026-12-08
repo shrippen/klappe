@@ -4,8 +4,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use klappe_services::{
-    error_text, fadein_loss_text, fdx_loss_text, lint_lines, osf_loss_text, treatment_missing_text,
-    HeaderLine, Language, Revisions, SceneNumbers, ScriptPaper, ScriptPrint,
+    error_text, lint_lines, treatment_missing_text, HeaderLine, Language, Revisions, SceneNumbers,
+    ScriptFormat, ScriptPaper, ScriptPrint,
 };
 
 use crate::open::open_project;
@@ -130,65 +130,31 @@ pub(crate) fn sides_pdf(project: &Path, figure: &str, out: &Path, language: Lang
     }
 }
 
-pub(crate) fn script_fdx(project: &Path, out: &Path, language: Language) -> ExitCode {
-    match write_script_fdx(project, out, language) {
+pub(crate) fn script_file(
+    format: ScriptFormat,
+    project: &Path,
+    out: &Path,
+    language: Language,
+) -> ExitCode {
+    match write_script_file(format, project, out, language) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => refuse(message),
     }
 }
 
-/// Writes the screenplay as FDX and notes on stderr what the file lacks.
-fn write_script_fdx(project: &Path, out: &Path, language: Language) -> Result<(), String> {
+/// Writes the screenplay as `format` and notes on stderr what the file lacks.
+fn write_script_file(
+    format: ScriptFormat,
+    project: &Path,
+    out: &Path,
+    language: Language,
+) -> Result<(), String> {
     let session = open_project(project, language)?;
 
     let loss = session
-        .export_script_fdx(out)
+        .write_script(format, out)
         .map_err(|e| error_text(language, &e))?;
-    let note = fdx_loss_text(language, &loss);
-    if !note.is_empty() {
-        eprintln!("{note}");
-    }
-
-    Ok(())
-}
-
-pub(crate) fn script_fadein(project: &Path, out: &Path, language: Language) -> ExitCode {
-    match write_script_fadein(project, out, language) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(message) => refuse(message),
-    }
-}
-
-/// Writes the screenplay as Fade In and notes on stderr what the file lacks.
-fn write_script_fadein(project: &Path, out: &Path, language: Language) -> Result<(), String> {
-    let session = open_project(project, language)?;
-
-    let loss = session
-        .export_script_fadein(out)
-        .map_err(|e| error_text(language, &e))?;
-    let note = fadein_loss_text(language, &loss);
-    if !note.is_empty() {
-        eprintln!("{note}");
-    }
-
-    Ok(())
-}
-
-pub(crate) fn script_osf(project: &Path, out: &Path, language: Language) -> ExitCode {
-    match write_script_osf(project, out, language) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(message) => refuse(message),
-    }
-}
-
-/// Writes the screenplay as an Open Screenplay file and notes on stderr what it lacks.
-fn write_script_osf(project: &Path, out: &Path, language: Language) -> Result<(), String> {
-    let session = open_project(project, language)?;
-
-    let loss = session
-        .export_script_osf(out)
-        .map_err(|e| error_text(language, &e))?;
-    let note = osf_loss_text(language, &loss);
+    let note = loss.text(language);
     if !note.is_empty() {
         eprintln!("{note}");
     }
@@ -254,7 +220,7 @@ mod tests {
         let out =
             std::env::temp_dir().join(format!("klappe-cli-script-{}.fdx", std::process::id()));
 
-        let written = write_script_fdx(&project, &out, Language::English);
+        let written = write_script_file(ScriptFormat::Fdx, &project, &out, Language::English);
 
         assert_eq!(written, Ok(()));
         let text = std::fs::read_to_string(&out).unwrap_or_default();
@@ -269,7 +235,7 @@ mod tests {
         let out =
             std::env::temp_dir().join(format!("klappe-cli-script-{}.fadein", std::process::id()));
 
-        let written = write_script_fadein(&project, &out, Language::English);
+        let written = write_script_file(ScriptFormat::FadeIn, &project, &out, Language::English);
 
         assert_eq!(written, Ok(()));
         let bytes = std::fs::read(&out).unwrap_or_default();
@@ -288,7 +254,7 @@ mod tests {
         let out =
             std::env::temp_dir().join(format!("klappe-cli-script-{}.osf", std::process::id()));
 
-        let written = write_script_osf(&project, &out, Language::English);
+        let written = write_script_file(ScriptFormat::Osf, &project, &out, Language::English);
 
         assert_eq!(written, Ok(()));
         let text = std::fs::read_to_string(&out).unwrap_or_default();

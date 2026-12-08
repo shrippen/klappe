@@ -19,6 +19,7 @@ mod fdx_marks;
 mod fdx_read;
 mod fdx_write;
 mod flow;
+mod goto;
 mod inline;
 mod kinds;
 mod lcs;
@@ -27,6 +28,7 @@ mod lint_fix;
 mod numbering;
 mod outline;
 mod pages;
+mod paragraphs;
 mod parse;
 mod quote;
 mod search;
@@ -38,8 +40,8 @@ mod xml;
 
 pub use align::{align, heading_print, scene_states, Alignment, Fingerprint, Outcome, SceneState};
 pub use assist::{
-    can_suggest, heading_like, heading_outdoor, heading_place, line_slot, suggest, Context, Stage,
-    Suggestions, Vocabulary,
+    can_suggest, heading_like, heading_outdoor, heading_place, heading_time, line_slot, suggest,
+    Context, Stage, Suggestions, Vocabulary,
 };
 pub use caps::typed_caps;
 pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSpot, SourceSpot};
@@ -54,6 +56,7 @@ pub use fdx_write::write_fdx;
 pub use flow::{
     cue_above, enter_step, force_line, tab_step, upper, EnterStep, Forced, Gap, Slot, TabStep,
 };
+pub use goto::{read_wish, Wish};
 pub use inline::{inline_notes, inline_runs, plain_text, Marks, Run};
 pub use kinds::{located_kinds, text_kinds, TextKind};
 pub use lint::{check, check_with, Finding, Problem};
@@ -80,10 +83,10 @@ pub use shown::{
     edit_line, marks_around, shown_lines, splice_lines, Hidden, Hide, LineEdit, Shape, ShownLine,
     ShownNote,
 };
-pub use text::normal;
+pub use text::{normal, unify_newlines};
 pub use title::{set_title_fields, title_fields, TITLE_KEYS};
 pub use write::write;
-pub use xml::FdxError;
+pub use xml::XmlError;
 
 /// One block of a screenplay.
 #[derive(Debug, Clone, PartialEq, Eq)]

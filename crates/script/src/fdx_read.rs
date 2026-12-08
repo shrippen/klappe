@@ -7,22 +7,19 @@ use crate::fdx::{
     ROOT, TEXT, TITLE_PAGE, TYPE, YES,
 };
 use crate::fdx_marks::{marked_text, Reading};
-use crate::xml::{parse_xml, FdxError, Node};
+use crate::paragraphs::{
+    centered_lines, cue, no_blank_lines, unwrap_parens, CENTERED_KEYS, CONTACT, DRAFT_DATE,
+};
+use crate::xml::{parse_xml, Node, XmlError};
 use crate::{Element, Script};
-
-/// Title page keys, in the order of the sheet: what the centered paragraphs of a file
-/// without our key attribute are called.
-const CENTERED_KEYS: [&str; 4] = ["Title", "Credit", "Author", "Source"];
-const DRAFT_DATE: &str = "Draft date";
-const CONTACT: &str = "Contact";
 
 /// Reads an FDX file. Paragraph types FDX has beyond the screenplay's (`Shot`, `General`,
 /// `Cast List`) become action; empty paragraphs are dropped. The loss says what Fountain could
 /// not keep (`styles`: runs that lost their emphasis).
-pub fn read_fdx(text: &str) -> Result<(Script, FdxLoss), FdxError> {
+pub fn read_fdx(text: &str) -> Result<(Script, FdxLoss), XmlError> {
     let root = parse_xml(text)?;
     if root.name != ROOT {
-        return Err(FdxError::new(&format!(
+        return Err(XmlError::new(&format!(
             "the root element is <{}>, not <{ROOT}>",
             root.name
         )));
@@ -109,46 +106,12 @@ fn read_paragraph(par: &Node, dual: bool, out: &mut Out) {
         fdx::DIALOGUE => Element::Dialogue(no_blank_lines(text)),
         fdx::TRANSITION => Element::Transition(text.to_owned()),
         _ if par.attr(ALIGNMENT) == Some(CENTER) => {
-            out.elements.extend(fdx::centered_lines(text));
+            out.elements.extend(centered_lines(text));
             return;
         }
         _ => Element::Action(text.to_owned()),
     };
     out.elements.push(element);
-}
-
-/// `ELISABETH (V.O.)` is the name and its extension.
-fn cue(text: &str, dual: bool) -> Element {
-    let split = text
-        .strip_suffix(')')
-        .and_then(|head| head.rsplit_once('('))
-        .map(|(name, ext)| (name.trim(), ext.trim()))
-        .filter(|(name, ext)| !name.is_empty() && !ext.is_empty());
-
-    let (name, extension) = match split {
-        Some((name, ext)) => (name, Some(ext.to_owned())),
-        None => (text, None),
-    };
-
-    Element::Character {
-        name: name.to_owned(),
-        extension,
-        dual,
-    }
-}
-
-/// A blank line ends a dialogue in Fountain, so a dialogue with one would split; the blank
-/// lines are dropped.
-fn no_blank_lines(text: &str) -> String {
-    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
-
-    lines.join("\n")
-}
-
-fn unwrap_parens(text: &str) -> String {
-    let inner = text.strip_prefix('(').unwrap_or(text);
-
-    inner.strip_suffix(')').unwrap_or(inner).trim().to_owned()
 }
 
 /// The title page: our paragraphs name their key; in a foreign file the centered ones are

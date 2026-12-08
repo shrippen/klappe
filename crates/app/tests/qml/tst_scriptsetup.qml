@@ -19,12 +19,12 @@ TestCase {
         property string choicesJson: FormChoices.json
         property var calls: []
         // The project view takes the setup the controller was given, as the session does.
-        property var script: ({ language: "de", words: "local", paper: "a4", contd_after_action: false,
+        property var script: ({ language: "de", words: "local", paper: "a4", contd_after_action: false, line_slack: "off",
                                scene_numbering: "locked", first_scene: 1 })
 
-        function setScriptSetup(language, words, paper, contd, numbering, first) {
-            calls.push([language, words, paper, contd, numbering, first])
-            script = { language: language, words: words, paper: paper, contd_after_action: contd === "on",
+        function setScriptSetup(language, words, paper, contd, slack, numbering, first) {
+            calls.push([language, words, paper, contd, slack, numbering, first])
+            script = { language: language, words: words, paper: paper, contd_after_action: contd === "on", line_slack: slack,
                        scene_numbering: numbering, first_scene: first }
             return true
         }
@@ -45,7 +45,7 @@ TestCase {
 
     function init() {
         fake.calls = []
-        fake.script = { language: "de", words: "local", paper: "a4", contd_after_action: false,
+        fake.script = { language: "de", words: "local", paper: "a4", contd_after_action: false, line_slack: "off",
                         scene_numbering: "locked", first_scene: 1 }
     }
 
@@ -56,7 +56,7 @@ TestCase {
     }
 
     function test_it_shows_the_setup() {
-        fake.script = { language: "en", words: "local", paper: "letter", contd_after_action: true,
+        fake.script = { language: "en", words: "local", paper: "letter", contd_after_action: true, line_slack: "off",
                         scene_numbering: "automatic", first_scene: 5 }
         const form = make()
 
@@ -75,9 +75,9 @@ TestCase {
         findChild(form, "languageBox").activated(1)
 
         compare(fake.calls, [
-            ["de", "local", "letter", "off", "locked", 1],
-            ["de", "international", "letter", "off", "locked", 1],
-            ["en", "international", "letter", "off", "locked", 1]
+            ["de", "local", "letter", "off", "off", "locked", 1],
+            ["de", "international", "letter", "off", "off", "locked", 1],
+            ["en", "international", "letter", "off", "off", "locked", 1]
         ])
     }
 
@@ -88,7 +88,20 @@ TestCase {
         box.toggle()
         box.toggled()
 
-        compare(fake.calls, [["de", "local", "a4", "on", "locked", 1]])
+        compare(fake.calls, [["de", "local", "a4", "on", "off", "locked", 1]])
+    }
+
+    // Off at the start; a toggle sends "on" and the form follows the setup it gets back.
+    function test_line_slack_is_a_switch() {
+        const form = make()
+        const box = findChild(form, "slackSwitch")
+        verify(!box.checked)
+
+        box.toggle()
+        box.toggled()
+
+        compare(fake.calls, [["de", "local", "a4", "off", "on", "locked", 1]])
+        verify(box.checked)
     }
 
     // The words are German ones: only a German project chooses.
@@ -96,7 +109,7 @@ TestCase {
         const form = make()
         verify(findChild(form, "wordsBox").enabled)
 
-        fake.script = { language: "en", words: "local", paper: "a4", contd_after_action: false,
+        fake.script = { language: "en", words: "local", paper: "a4", contd_after_action: false, line_slack: "off",
                         scene_numbering: "locked", first_scene: 1 }
         verify(!findChild(form, "wordsBox").enabled)
     }
@@ -113,8 +126,8 @@ TestCase {
         first.valueModified()
 
         compare(fake.calls, [
-            ["de", "local", "a4", "off", "automatic", 1],
-            ["de", "local", "a4", "off", "automatic", 12]
+            ["de", "local", "a4", "off", "off", "automatic", 1],
+            ["de", "local", "a4", "off", "off", "automatic", 12]
         ])
     }
 

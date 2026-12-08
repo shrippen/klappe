@@ -7,8 +7,8 @@ use std::process::ExitCode;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::Args;
 use klappe_services::{
-    error_text, Language, Numbering, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup,
-    ScriptWords, Session,
+    error_text, Language, LineSlack, Numbering, SceneNumbering, ScriptLanguage, ScriptPaper,
+    ScriptSetup, ScriptWords, Session,
 };
 
 use crate::open::open_project;
@@ -43,6 +43,10 @@ pub(crate) struct SettingsArgs {
     /// (CONT'D) also when a character speaks again after action (DB-31): on or off.
     #[arg(long, value_parser = switch_arg())]
     contd_after_action: Option<bool>,
+    /// A row may run two characters over its width so that a last word does not wrap alone
+    /// (K-41): on or off.
+    #[arg(long, value_parser = line_slack_arg())]
+    line_slack: Option<LineSlack>,
     /// Who sets the scene numbers (DB-33): `automatic` (in order from --first-scene) or
     /// `locked` (no number changes; a new scene gets 12A). The text follows with the next save.
     #[arg(long, value_parser = scene_numbering_arg())]
@@ -64,6 +68,7 @@ struct Changes {
     words: Option<ScriptWords>,
     paper: Option<ScriptPaper>,
     contd: Option<bool>,
+    line_slack: Option<LineSlack>,
     scene_numbering: Option<SceneNumbering>,
     first_scene: Option<u32>,
     shot_numbering: Option<Numbering>,
@@ -77,6 +82,7 @@ impl SettingsArgs {
             words: self.words,
             paper: self.script_paper,
             contd: self.contd_after_action,
+            line_slack: self.line_slack,
             scene_numbering: self.scene_numbering,
             first_scene: self.first_scene,
             shot_numbering: self.shot_numbering,
@@ -121,6 +127,7 @@ impl Changes {
             words,
             paper,
             contd,
+            line_slack,
             scene_numbering,
             first_scene,
             shot_numbering,
@@ -130,6 +137,7 @@ impl Changes {
             && words.is_none()
             && paper.is_none()
             && contd.is_none()
+            && line_slack.is_none()
             && scene_numbering.is_none()
             && first_scene.is_none()
             && shot_numbering.is_none()
@@ -144,6 +152,7 @@ impl Changes {
             words: self.words.unwrap_or(now.words),
             paper: self.paper.unwrap_or(now.paper),
             contd_after_action: self.contd.unwrap_or(now.contd_after_action),
+            line_slack: self.line_slack.unwrap_or(now.line_slack),
             scene_numbering: self.scene_numbering.unwrap_or(now.scene_numbering),
             first_scene: self.first_scene.unwrap_or(now.first_scene),
         };
@@ -165,6 +174,7 @@ fn settings_text(session: &Session) -> String {
         ("words", script.words.name()),
         ("script-paper", script.paper.name()),
         ("contd-after-action", switch_name(script.contd_after_action)),
+        ("line-slack", script.line_slack.name()),
         ("scene-numbering", script.scene_numbering.name()),
         ("first-scene", &script.first_scene.to_string()),
         ("shot-numbering", project.numbering.name()),
@@ -198,6 +208,10 @@ fn words_arg() -> impl TypedValueParser<Value = ScriptWords> {
 
 fn switch_arg() -> impl TypedValueParser<Value = bool> {
     PossibleValuesParser::new([ON, OFF]).map(|name| name == ON)
+}
+
+fn line_slack_arg() -> impl TypedValueParser<Value = LineSlack> {
+    PossibleValuesParser::new(LineSlack::ALL.map(LineSlack::name)).map(LineSlack::from)
 }
 
 fn scene_numbering_arg() -> impl TypedValueParser<Value = SceneNumbering> {

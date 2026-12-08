@@ -265,6 +265,27 @@ TestCase {
         compare(entry(header, "exportMenu", "scriptOsf").text, "Screenplay as Open Screenplay …")
     }
 
+    // The screenplay's files are in the palette, locked, with and without a project, and closing
+    // a project leaves exactly three.
+    function test_the_screenplay_files_stay_in_the_palette_without_a_project() {
+        const ids = ["export.scriptfdx", "export.scriptfadein", "export.scriptosf"]
+        const listed = header => header.commands.filter(c => c.id.startsWith("export.script") && c.id !== "export.scriptpdf")
+        const projectJson = fake.projectJson
+        const header = make()
+        compare(listed(header).map(c => c.id), ids)
+        verify(listed(header).every(c => c.enabled))
+
+        fake.loaded = false
+        fake.projectJson = ""
+        compare(listed(header).map(c => c.id), ids)
+        verify(listed(header).every(c => !c.enabled))
+
+        const fresh = make()
+        compare(listed(fresh).map(c => c.id), ids)
+        verify(listed(fresh).every(c => !c.enabled))
+        fake.projectJson = projectJson
+    }
+
     // D-36: "Fountain-Quelltext" in the View menu and the palette, for the flowing text of the
     // screenplay only; the editor keeps the state.
     function test_the_view_menu_switches_to_the_source() {
@@ -301,6 +322,47 @@ TestCase {
 
         header.module = "stellprobe"
         verify(!entry(header, "viewMenu", "scriptLint").enabled)
+    }
+
+    // K-48: go to a scene, a page or a minute opens from the view menu, the palette and Ctrl+G,
+    // in both layouts of the screenplay, and from no other module.
+    function test_the_view_menu_the_palette_and_ctrl_g_open_go_to() {
+        const header = make()
+        header.module = "screenplay"
+
+        const item = entry(header, "viewMenu", "scriptGoto")
+        compare(item.text, "Gehe zu Szene, Seite, Minute")
+        verify(item.enabled)
+        pick(header, "viewMenu", "scriptGoto")
+        compare(viewSpy.count, 1)
+        compare(viewSpy.signalArguments[0][0], "scriptGoto")
+
+        const found = header.commands.find(c => c.id === "script.goto")
+        verify(found)
+        compare(found.text, "Gehe zu Szene, Seite, Minute")
+        compare(found.keys, header.keyName("Ctrl+G"))
+
+        header.scriptFlow = false
+        verify(entry(header, "viewMenu", "scriptGoto").enabled)
+
+        header.module = "stellprobe"
+        verify(!entry(header, "viewMenu", "scriptGoto").enabled)
+    }
+
+    function test_ctrl_g_asks_for_go_to_in_the_screenplay_only() {
+        const header = make()
+        header.module = "screenplay"
+        tc.Window.window.requestActivate()
+        tryCompare(tc.Window.window, "active", true)
+
+        keyClick(Qt.Key_G, Qt.ControlModifier)
+        compare(viewSpy.count, 1)
+        compare(viewSpy.signalArguments[0][0], "scriptGoto")
+
+        viewSpy.clear()
+        header.module = "stellprobe"
+        keyClick(Qt.Key_G, Qt.ControlModifier)
+        compare(viewSpy.count, 0)
     }
 
     function test_the_source_switch_shows_its_state() {

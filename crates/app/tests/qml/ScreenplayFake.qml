@@ -90,6 +90,17 @@ QtObject {
         chosen.forEach(h => { out += text.slice(at, h[0]) + replacement; at = h[1] })
         return JSON.stringify({ from: from, to: to, text: out })
     }
+    function scriptLint(text) { return "[]" }
+    // Go to (K-48): the answers of the session by input; the rules are `services/`'s.
+    property var gotoAnswers: ({})
+    property var gotoAsked: []
+    function scriptGoto(input) {
+        gotoAsked.push(input)
+        const idle = { found: false, text: "", line: 0, page: 0 }
+        const refused = { found: false, text: "no " + input, line: 0, page: 0 }
+
+        return JSON.stringify(gotoAnswers[input] || (input === "" ? idle : refused))
+    }
     function scriptLooks() {
         return JSON.stringify({ columns: 60, looks: {
             "h": { kind: "heading", x: 0, width: 60, align: "left" },

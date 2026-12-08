@@ -59,7 +59,7 @@ Item {
     signal paletteRequested()
 
     /// The actions of the menus and buttons, in the order of the palette.
-    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actTreatmentPdf, actScriptFdx, actScriptFadeIn, actScriptOsf].concat(freeCommands.actions,
+    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actTreatmentPdf].concat(scriptFiles.actions, freeCommands.actions,
                                     [actHeights, actScript, actShot, actTimeline, actFocus, actUndo, actRedo],
                                     moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
@@ -77,9 +77,7 @@ Item {
     property alias actTitlePage: actTitlePage
     property alias actScriptPdf: actScriptPdf
     property alias actTreatmentPdf: actTreatmentPdf
-    property alias actScriptFdx: actScriptFdx
-    property alias actScriptFadeIn: actScriptFadeIn
-    property alias actScriptOsf: actScriptOsf
+    property alias scriptFiles: scriptFiles
     property alias actHeights: actHeights
     property alias actScript: actScript
     property alias actShot: actShot
@@ -232,66 +230,12 @@ Item {
         projectPaper: root.project.script ? root.project.script.paper : ""
     }
 
-    // DB-72: the screenplay as a Final Draft file; asks only where.
-    CommandAction {
-        id: actScriptFdx
-        cmd: "export.scriptfdx"
-        group: "export"
-        text: root.texts.t("script.fdx")
-        enabled: root.controller.loaded
-        onTriggered: scriptFdxDialog.request()
-    }
-    ScriptFileDialog {
-        id: scriptFdxDialog
-        objectName: "scriptFdxDialog"
+    // DB-72, K-07, K-09: the screenplay as a file of another program, one per format; asks only where.
+    ScriptFileCommands {
+        id: scriptFiles
         texts: root.texts
         controller: root.controller
-        suffix: "fdx"
-        pickKey: "script.fdxPick"
-        filterKey: "script.fdxFilter"
-        exportCall: "exportScriptFdx"
-        parentWindow: root.Window.window
-    }
-
-    // K-07: the screenplay as a Fade In file; asks only where.
-    CommandAction {
-        id: actScriptFadeIn
-        cmd: "export.scriptfadein"
-        group: "export"
-        text: root.texts.t("script.fadeIn")
-        enabled: root.controller.loaded
-        onTriggered: scriptFadeInDialog.request()
-    }
-    ScriptFileDialog {
-        id: scriptFadeInDialog
-        objectName: "scriptFadeInDialog"
-        texts: root.texts
-        controller: root.controller
-        suffix: "fadein"
-        pickKey: "script.fadeInPick"
-        filterKey: "script.fadeInFilter"
-        exportCall: "exportScriptFadein"
-        parentWindow: root.Window.window
-    }
-
-    // K-09: the screenplay as an Open Screenplay file (the Fade In XML unpacked).
-    CommandAction {
-        id: actScriptOsf
-        cmd: "export.scriptosf"
-        group: "export"
-        text: root.texts.t("script.osf")
-        enabled: root.controller.loaded
-        onTriggered: scriptOsfDialog.request()
-    }
-    ScriptFileDialog {
-        id: scriptOsfDialog
-        objectName: "scriptOsfDialog"
-        texts: root.texts
-        controller: root.controller
-        suffix: "osf"
-        pickKey: "script.osfPick"
-        filterKey: "script.osfFilter"
-        exportCall: "exportScriptOsf"
+        formats: JSON.parse(root.controller.scriptFormats())
         parentWindow: root.Window.window
     }
 
@@ -483,6 +427,7 @@ Item {
         locked: root.locked
         module: root.module
         flow: root.scriptFlow
+        keyName: root.keyName
         source: root.showScriptSource
         onToggled: (area, shown) => root.viewToggled(area, shown)
     }
