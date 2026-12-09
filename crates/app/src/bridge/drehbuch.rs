@@ -20,22 +20,22 @@ use std::collections::HashSet;
 
 mod shown;
 
-/// The letter of each line kind for `scriptKinds` and its name in `scriptLooks`.
-const KINDS: [(TextKind, char, &str); 14] = [
-    (TextKind::Blank, ' ', "blank"),
-    (TextKind::Title, 't', "title"),
-    (TextKind::Heading, 'h', "heading"),
-    (TextKind::Action, 'a', "action"),
-    (TextKind::Character, 'c', "character"),
-    (TextKind::Parenthetical, 'p', "parenthetical"),
-    (TextKind::Dialogue, 'd', "dialogue"),
-    (TextKind::Transition, 'r', "transition"),
-    (TextKind::Centered, 'm', "centered"),
-    (TextKind::Lyrics, 'l', "lyrics"),
-    (TextKind::Section, 's', "section"),
-    (TextKind::Synopsis, 'y', "synopsis"),
-    (TextKind::Note, 'n', "note"),
-    (TextKind::PageBreak, 'b', "pageBreak"),
+/// The letter of each line kind for `scriptKinds`; `scriptLooks` names it by `TextKind::name`.
+const KINDS: [(TextKind, char); 14] = [
+    (TextKind::Blank, ' '),
+    (TextKind::Title, 't'),
+    (TextKind::Heading, 'h'),
+    (TextKind::Action, 'a'),
+    (TextKind::Character, 'c'),
+    (TextKind::Parenthetical, 'p'),
+    (TextKind::Dialogue, 'd'),
+    (TextKind::Transition, 'r'),
+    (TextKind::Centered, 'm'),
+    (TextKind::Lyrics, 'l'),
+    (TextKind::Section, 's'),
+    (TextKind::Synopsis, 'y'),
+    (TextKind::Note, 'n'),
+    (TextKind::PageBreak, 'b'),
 ];
 
 /// The most choices the list under the line shows.
@@ -44,20 +44,20 @@ const MAX_SUGGESTIONS: usize = 8;
 fn letter(kind: TextKind) -> char {
     KINDS
         .iter()
-        .find(|(k, _, _)| *k == kind)
-        .map_or(' ', |(_, letter, _)| *letter)
+        .find(|(k, _)| *k == kind)
+        .map_or(' ', |(_, letter)| *letter)
 }
 
 fn kind_of(letter: &str) -> Option<TextKind> {
     let first = letter.chars().next()?;
 
-    Some(KINDS.iter().find(|(_, l, _)| *l == first)?.0)
+    Some(KINDS.iter().find(|(_, l)| *l == first)?.0)
 }
 
 fn slot_of(letter: &str) -> Option<Slot> {
     let first = letter.chars().next()?;
 
-    KINDS.iter().find(|(_, l, _)| *l == first)?.0.slot()
+    KINDS.iter().find(|(_, l)| *l == first)?.0.slot()
 }
 
 fn slot_letter(slot: Slot) -> String {
@@ -150,8 +150,8 @@ pub(super) fn kinds_text(text: &str) -> String {
 pub(super) fn looks_json() -> String {
     let looks: Map<String, Value> = KINDS
         .iter()
-        .map(|(kind, letter, name)| {
-            let mut look = json!({ "kind": name });
+        .map(|(kind, letter)| {
+            let mut look = json!({ "kind": kind.name() });
             if let Some(margin) = kind.page_kind().map(|k| k.margin()) {
                 look["x"] = json!(margin.x);
                 look["width"] = json!(margin.width);
@@ -167,7 +167,7 @@ pub(super) fn looks_json() -> String {
 
     let letters: Map<String, Value> = KINDS
         .iter()
-        .map(|(_, letter, name)| (name.to_string(), json!(letter.to_string())))
+        .map(|(kind, letter)| (kind.name().to_string(), json!(letter.to_string())))
         .collect();
 
     json!({ "columns": TEXT_COLUMNS, "looks": looks, "letters": letters }).to_string()
