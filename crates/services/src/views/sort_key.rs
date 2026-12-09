@@ -91,19 +91,20 @@ fn text_key(cell: &str) -> String {
 
 /// Letters that sort as another: the letters of the first, then what they sort as. Umlauts and
 /// ß as in DIN 5007 variant 1 (ä is a, ß is ss), the common Latin accents as their base letter.
-const FOLDS: [(&str, &str); 17] = [
+const FOLDS: [(&str, &str); 18] = [
     ("äàáâãåāăą", "a"),
     ("çćč", "c"),
-    ("ď", "d"),
+    ("ďđ", "d"),
     ("èéêëēęě", "e"),
     ("ìíîïīı", "i"),
     ("ł", "l"),
+    ("ğ", "g"),
     ("ñńň", "n"),
-    ("öòóôõøō", "o"),
+    ("öòóôõøōő", "o"),
     ("ř", "r"),
-    ("šś", "s"),
-    ("ť", "t"),
-    ("üùúûūů", "u"),
+    ("šśşș", "s"),
+    ("ťţț", "t"),
+    ("üùúûūůű", "u"),
     ("ýÿ", "y"),
     ("žźż", "z"),
     ("ß", "ss"),
@@ -189,6 +190,21 @@ mod tests {
         );
         assert_eq!(sorted(&["Zoé", "Zoa", "Zob"]), ["Zoa", "Zob", "Zoé"]);
         assert_eq!(sorted(&["Ober", "Öl", "Oz"]), ["Ober", "Öl", "Oz"]);
+    }
+
+    #[test]
+    fn letters_of_other_alphabets_sort_as_their_base() {
+        assert_eq!(sorted(&["Dorn", "Doğan"]), ["Doğan", "Dorn"]);
+        assert_eq!(sorted(&["Zoe", "Şahin"]), ["Şahin", "Zoe"]);
+        assert_eq!(
+            sorted(&["Zoe", "Ţibor", "Șerban"]),
+            ["Șerban", "Ţibor", "Zoe"]
+        );
+        assert_eq!(
+            sorted(&["Pál", "Őri", "Üveg", "Űr"]),
+            ["Őri", "Pál", "Űr", "Üveg"]
+        );
+        assert_eq!(sorted(&["Dz", "Đorđe", "Da"]), ["Da", "Đorđe", "Dz"]);
     }
 
     #[test]
