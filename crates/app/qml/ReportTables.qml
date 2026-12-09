@@ -28,9 +28,11 @@ ColumnLayout {
     property var tables: []
     /// The rows keep what has this text in a cell.
     property string filter: ""
-    /// Sorted tables: table number -> `{ column, descending }`; none for the order of the file.
+    /// Sorted tables: title of the table -> `{ column, descending }`; none for the order of the file.
+    /// The title names the table, not its place: a new scene before it moves it.
     property var sorts: ({})
-    /// The row chosen, as `<table>:<row of the file>`; empty for none. Kept over a sort.
+    /// The row chosen, as its table, scene and cells (`rowKey`); empty for none. Kept over a sort
+    /// and a new calculation while the row is there; else none is chosen.
     property string current: ""
     /// A row with a scene was opened (double click, Enter).
     signal sceneRequested(string id)
@@ -90,7 +92,13 @@ ColumnLayout {
         }
     }
 
-    onLinesChanged: fit()
+    // A row that is gone is no longer chosen.
+    onLinesChanged: {
+        fit()
+        if (current !== "" && !lines.some(l => l.key === current)) {
+            current = ""
+        }
+    }
     Component.onCompleted: fit()
 
     ListModel {
@@ -127,7 +135,7 @@ ColumnLayout {
 
     // The numbers of the rows of `table` that stay, in the order to show: sorted by the keys the
     // session made, rows alike in the order of the file.
-    function order(table, number, sortOf) {
+    function order(table, sortOf) {
         const kept = []
         for (let i = 0; i < table.rows.length; i++) {
             if (matches(table.rows[i])) {
@@ -135,7 +143,7 @@ ColumnLayout {
             }
         }
 
-        const sort = sortOf[number]
+        const sort = sortOf[table.title]
         if (!sort) {
             return kept
         }
@@ -148,28 +156,35 @@ ColumnLayout {
         })
     }
 
+    // What the row `i` of `table` is: its table, its scene and its cells, not its place.
+    function rowKey(table, i) {
+        const scene = (table.scenes || [])[i] || ""
+
+        return [table.title, scene].concat(table.rows[i]).join("\u001f")
+    }
+
     function flatten(list, sortOf) {
         const out = []
         let shown = 0
-        list.forEach((table, number) => {
-            const rows = order(table, number, sortOf)
+        for (const table of list) {
+            const rows = order(table, sortOf)
             // With a filter a table without a match is left out.
             if (needle !== "" && rows.length === 0) {
-                return
+                continue
             }
 
             const widths = table.head.map((h, i) => widthOf(table, i))
             const width = widths.reduce((a, b) => a + b, 0) + Math.max(0, widths.length - 1) * gap
-            const sort = sortOf[number]
+            const sort = sortOf[table.title]
             out.push({ kind: "title", text: table.title, width: width })
-            out.push({ kind: "head", widths: widths, titles: table.head, width: width, table: number,
+            out.push({ kind: "head", widths: widths, titles: table.head, width: width, table: table.title,
                        sorted: sort ? sort.column : -1, descending: sort ? sort.descending : false })
             for (const i of rows) {
                 out.push({ kind: "row", widths: widths, cells: table.rows[i], width: width,
-                           scene: (table.scenes || [])[i] || "", key: number + ":" + i })
+                           scene: (table.scenes || [])[i] || "", key: rowKey(table, i) })
             }
             shown += rows.length
-        })
+        }
 
         // Nothing is left: one line says so.
         if (needle !== "" && shown === 0 && list.length > 0) {
@@ -291,7 +306,7 @@ ColumnLayout {
                 anchors.fill: parent
                 visible: list.activeFocus
                 color: "transparent"
-                border.width: 2
+                border.width: KanteStyle.borderWidth
                 border.color: KanteStyle.focusColor
                 z: 1
             }

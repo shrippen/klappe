@@ -6,8 +6,7 @@ import "../../qml"
 // of the chosen report, a report of several tables, the empty surface with the session's
 // words, the dialogue's character asked for first, and "Save as …" going through the export
 // dialog. The cells come from the controller as they are; nothing is worked out in the window.
-// Stage 2: sorting by a head in three steps, the filter, a row with a scene opening it, and
-// the tables made again after a change, once, and only while the module is in view.
+// Also: sort, filter, a row with a scene, and the new calculation after a change.
 TestCase {
     id: tc
     name: "Reports"
@@ -323,7 +322,6 @@ TestCase {
         compare(firstColumn(view), ["12A", "2", "100", "7"])
         verify(!head(view, 0).sorted)
 
-        // Another column starts again with up.
         mouseClick(head(view, 1))
         compare(firstColumn(view), ["7", "2", "100", "12A"])
         mouseClick(head(view, 0))
@@ -362,7 +360,6 @@ TestCase {
             ] }
         })
         show(view, "statistik")
-        const heads = []
         const list = findChild(view, "reportLines")
         // The second table's head is the fifth line (title, head, two rows, title, head).
         tryVerify(() => list.itemAtIndex(5) !== null)
@@ -404,7 +401,6 @@ TestCase {
         findChild(view, "reportFilter").text = "anna"
 
         compare(cellsOf(view), ["ANNA|3"])
-        const titles = []
         const list = findChild(view, "reportLines")
         compare(list.count, 3)
         compare(list.itemAtIndex(0).item.text, "Figuren")
@@ -553,7 +549,6 @@ TestCase {
         compare(fake.calls.length, 1)
     }
 
-    // A change while the module goes out of view does not make a report in the dark.
     function test_a_pending_calculation_is_dropped_when_the_module_leaves() {
         const view = make()
         show(view, "szenen")
@@ -605,12 +600,73 @@ TestCase {
         verify(head(view, 0).sorted)
         compare(list.contentY, place)
         verify(lineOf(view, "79").chosen)
-        // Sorted up by the keys: 80 (0920) before 79 (0921).
         list.positionViewAtBeginning()
         compare(firstColumn(view)[0], "80")
     }
 
-    // The same report as before: the table is not set again.
+    // The row chosen is that row, not the place it had: a row before it does not take it over.
+    function test_the_chosen_row_stays_the_same_row_over_a_new_calculation() {
+        const view = make()
+        const spy = createTemporaryObject(spyComponent, tc, { target: view, signalName: "sceneRequested" })
+        fake.answers = ({ szenen: numbered })
+        show(view, "szenen")
+        mouseClick(lineOf(view, "2"))
+        verify(lineOf(view, "2").chosen)
+
+        const more = JSON.parse(JSON.stringify(numbered))
+        more.tables[0].rows.unshift(["1", "INT. NEU"])
+        more.tables[0].keys.unshift(["0001", "int. neu"])
+        more.tables[0].scenes.unshift("s1")
+        fake.answers = ({ szenen: more })
+        fake.switched()
+        wait(view.pauseMs * 2)
+
+        verify(!lineOf(view, "1").chosen)
+        verify(lineOf(view, "2").chosen)
+        findChild(view, "reportLines").forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(spy.count, 1)
+        compare(spy.signalArguments[0][0], "s2")
+
+        // The row is gone: no row is chosen, Enter goes nowhere.
+        const without = JSON.parse(JSON.stringify(numbered))
+        without.tables[0].rows.splice(1, 1)
+        without.tables[0].keys.splice(1, 1)
+        without.tables[0].scenes.splice(1, 1)
+        fake.answers = ({ szenen: without })
+        fake.switched()
+        wait(view.pauseMs * 2)
+
+        verify(!lineOf(view, "12A").chosen)
+        verify(!lineOf(view, "100").chosen)
+        keyClick(Qt.Key_Return)
+        compare(spy.count, 1)
+    }
+
+    // The extract has a table per scene: the sort stays with the scene's table when another scene
+    // comes before it.
+    function test_a_sort_stays_with_its_table_when_a_table_comes_before_it() {
+        const view = make()
+        const table = (title, rows) => ({ title: title, head: ["Kategorie", "Element"], rows: rows,
+                                          keys: rows.map(r => r.map(c => c.toLowerCase())), scenes: rows.map(r => "") })
+        const second = table("2  EXT. HOF", [["Requisit", "Brief"], ["Requisit", "Lampe"]])
+        fake.answers = ({ auszug: { tables: [table("1  INT. SAAL", [["Kostüm", "Mantel"]]), second] } })
+        view.pick("auszug")
+        waitForRendering(view)
+        const list = findChild(view, "reportLines")
+        tryVerify(() => list.itemAtIndex(4) !== null)
+        mouseClick(findChild(list.itemAtIndex(4).item, "sort.1"))
+        mouseClick(findChild(list.itemAtIndex(4).item, "sort.1"))
+        compare(cellsOf(view), ["Kostüm|Mantel", "Requisit|Lampe", "Requisit|Brief"])
+
+        fake.answers = ({ auszug: { tables: [table("0  INT. NEU", [["Requisit", "Seil"]]),
+                                              table("1  INT. SAAL", [["Kostüm", "Mantel"]]), second] } })
+        fake.switched()
+        wait(view.pauseMs * 2)
+
+        compare(cellsOf(view), ["Requisit|Seil", "Kostüm|Mantel", "Requisit|Lampe", "Requisit|Brief"])
+    }
+
     function test_the_same_answer_leaves_the_table_as_it_is() {
         const view = make()
         show(view, "szenen")
