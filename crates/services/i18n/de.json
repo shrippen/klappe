@@ -1650,6 +1650,7 @@
  "report.kind": "Art",
  "report.text": "Text",
  "report.hits": "Suche „{find}“ – {kind}",
+ "report.hitsSpeaker": " – Dialog von {speaker}",
  "report.line": "Zeile",
  "report.treffer": "Treffer",
  "report.note": "Notiz",

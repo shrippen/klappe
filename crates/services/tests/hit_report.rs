@@ -160,3 +160,24 @@ fn the_page_is_the_one_of_the_layout() {
     assert_eq!(rows[1][1], pages.scenes[1].page.to_string());
     assert_eq!(rows[2][1], pages.scenes[1].page.to_string());
 }
+
+#[test]
+fn a_hit_on_the_title_page_has_no_page() {
+    let book = "Title: Nachtwache\n\nINT. SAAL – NACHT #1#\n\nHallo.\n";
+    let mut s = open("hits-title", book);
+
+    let rows = rows(
+        &mut s,
+        "hits-title-file",
+        &query("nacht", Case::Ignore, None),
+    );
+
+    assert_eq!(
+        rows,
+        [
+            head(),
+            row(["", "", &kind("title"), "Title: Nachtwache"]),
+            row(["1", "1", &kind("heading"), "INT. SAAL – NACHT #1#"]),
+        ]
+    );
+}

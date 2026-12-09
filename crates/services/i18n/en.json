@@ -1650,6 +1650,7 @@
  "report.kind": "Kind",
  "report.text": "Text",
  "report.hits": "Search “{find}” – {kind}",
+ "report.hitsSpeaker": " – dialogue of {speaker}",
  "report.line": "Line",
  "report.treffer": "Hits",
  "report.note": "Note",

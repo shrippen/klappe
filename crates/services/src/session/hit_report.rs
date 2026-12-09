@@ -9,7 +9,7 @@
 use std::path::Path;
 
 use klappe_export::ReportTable;
-use klappe_script::{find_all, located_kinds, parse_located, Query};
+use klappe_script::{find_all, located_kinds, parse_located, Query, TextKind};
 
 use super::export::write_file;
 use super::report::table_bytes;
@@ -50,10 +50,15 @@ impl Session {
             .iter()
             .map(|hit| {
                 let scene = printed.iter().rev().find(|p| p.line <= hit.line);
+                // The title page is no page of the layout.
+                let page = match kinds[hit.line] {
+                    TextKind::Title => None,
+                    _ => pages.map(|p| p.label_at(hit.line)),
+                };
 
                 vec![
                     scene.map(|p| p.number.clone()).unwrap_or_default(),
-                    pages.map(|p| p.label_at(hit.line)).unwrap_or_default(),
+                    page.unwrap_or_default(),
                     language.text(&format!("search.kind.{}", kinds[hit.line].name())),
                     lines[hit.line].clone(),
                 ]
@@ -73,17 +78,28 @@ impl Session {
     }
 }
 
-/// The title: the search word and the kind it was limited to.
+/// The title: the search word, the kind it was limited to and the character whose dialogue
+/// it was limited to.
 fn hit_title(query: &Query, language: Language) -> String {
     let kind = match query.kind {
         Some(kind) => language.text(&format!("search.kind.{}", kind.name())),
         None => language.text("search.allKinds"),
     };
 
-    language
+    let title = language
         .text("report.hits")
         .replace("{find}", query.find)
-        .replace("{kind}", &kind)
+        .replace("{kind}", &kind);
+
+    match query.speaker {
+        Some(speaker) => format!(
+            "{title}{}",
+            language
+                .text("report.hitsSpeaker")
+                .replace("{speaker}", speaker)
+        ),
+        None => title,
+    }
 }
 
 #[cfg(test)]
@@ -108,5 +124,12 @@ mod tests {
 
         let all = hit_title(&query(None), language);
         assert!(all.contains(&language.text("search.allKinds")));
+        assert!(!all.contains("ANNA"));
+
+        let by = Query {
+            speaker: Some("ANNA"),
+            ..query(None)
+        };
+        assert!(hit_title(&by, language).contains("ANNA"));
     }
 }
