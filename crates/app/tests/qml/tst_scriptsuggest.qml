@@ -46,6 +46,7 @@ TestCase {
         function typedCaps(text, at, pending) { return "" }
         function titleFields(text) { return JSON.stringify({ "Title": "", "Credit": "", "Author": "", "Source": "", "Draft date": "", "Contact": "" }) }
         function scriptSpeakers(text) { return "[]" }
+        function searchKindList() { return "[]" }
         function sameFigureName(a, b) { return a === b }
         function scriptLooks() {
             return JSON.stringify({ columns: 60, looks: {

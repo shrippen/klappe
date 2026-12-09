@@ -286,4 +286,137 @@ TestCase {
         compare(view.search.speaker, "")
         fake.speakers = []
     }
+
+    // K-81 "Nur in": the kinds the controller lists come after "Alle Arten"; the choice limits
+    // the hits, and a step or a replacement beside the hits shown keeps to it.
+    function test_the_kind_limits_the_hits() {
+        const view = make()
+        fake.scriptText = "INT. SAAL - NACHT\n\nEs ist Nacht.\n"
+        view.search.open()
+        const box = findChild(view, "kindBox")
+        compare(box.model.length, 3)
+        compare(box.textAt(0), de.t("search.allKinds"))
+        compare(box.textAt(1), de.t("search.kind.heading"))
+        compare(view.search.kind, "")
+
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        compare(view.search.hits.length, 2)
+
+        box.currentIndex = 1
+        box.activated(1)
+        compare(view.search.kind, "heading")
+        compare(view.search.hits.length, 1)
+        compare(view.area.selectionStart, 12)
+
+        view.search.replaceField.text = "TAG"
+        view.search.replaceAll()
+        compare(view.area.text, "INT. SAAL - TAG\n\nEs ist Nacht.\n")
+
+        box.currentIndex = 2
+        box.activated(2)
+        compare(view.search.kind, "action")
+        compare(view.search.hits.length, 1)
+
+        box.currentIndex = 0
+        box.activated(0)
+        compare(view.search.kind, "")
+        compare(view.search.hits.length, 1)
+    }
+
+    // K-81 "Treffer als Bericht": locked without hits; with them it hands the search as it is
+    // (word, case, speaker, kind) and the format of the file to the controller.
+    function test_the_hits_can_be_saved_as_a_report() {
+        const view = make()
+        fake.scriptText = "INT. SAAL - NACHT\n\nEs ist Nacht.\n"
+        fake.hitReports = []
+        view.search.open()
+        const button = findChild(view, "hitsReport")
+        compare(button.text, de.t("search.asReport"))
+        verify(!button.enabled)
+
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        verify(button.enabled)
+        const box = findChild(view, "kindBox")
+        box.currentIndex = 1
+        box.activated(1)
+
+        findChild(view, "reportFiles").reportFormats = ["pdf", "csv"]
+        verify(view.search.saveReport("file:///reports/Treffer.CSV"))
+        compare(fake.hitReports, [["nacht", "ignore", "", "heading", "csv", "file:///reports/Treffer.CSV"]])
+
+        view.search.findField.text = "gibtesnicht"
+        view.search.from(0)
+        verify(!button.enabled)
+    }
+
+    // Review of PR 602: typing after the search changes the text; asking for the report finds
+    // the hits anew, so the count, the button and the report agree.
+    function test_the_report_finds_the_hits_anew() {
+        const view = make()
+        fake.scriptText = "INT. SAAL - NACHT\n\nEs ist Nacht.\n"
+        view.search.open()
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        compare(view.search.hits.length, 2)
+
+        view.area.text = "INT. SAAL - TAG\n\nEs ist Nacht.\n"
+        compare(view.search.hits.length, 2)
+
+        view.search.askReport()
+        compare(view.search.hits.length, 1)
+        findChild(view, "reportFiles").close()
+    }
+
+    // The hits are gone since the search: no file is offered, and the count has no stale place.
+    function test_no_report_when_the_hits_are_gone() {
+        const view = make()
+        fake.scriptText = "INT. SAAL - NACHT\n\nEs ist Nacht.\n"
+        view.search.open()
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        view.search.next()
+        compare(view.search.current, 1)
+
+        view.area.text = "INT. SAAL - TAG\n\nEs ist Tag.\n"
+        view.search.askReport()
+        compare(view.search.hits.length, 0)
+        compare(view.search.current, -1)
+        verify(!findChild(view, "reportFiles").visible)
+    }
+
+    // One hit less since the search: the count shows no place beyond the hits.
+    function test_the_report_keeps_the_count_in_range() {
+        const view = make()
+        fake.scriptText = "INT. SAAL - NACHT\n\nEs ist Nacht.\n"
+        view.search.open()
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        view.search.next()
+        compare(view.search.current, 1)
+
+        view.area.text = "INT. SAAL - NACHT\n\nEs ist Tag.\n"
+        view.search.askReport()
+        compare(view.search.hits.length, 1)
+        verify(view.search.current < view.search.hits.length)
+        findChild(view, "reportFiles").close()
+    }
+
+    // A hit less before the shown one: the count names no place, as after "replace all".
+    function test_the_report_drops_the_stale_place() {
+        const view = make()
+        fake.scriptText = "Nacht A.\n\nNacht B.\n\nNacht C.\n"
+        view.search.open()
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        view.search.next()
+        compare(view.search.current, 1)
+
+        view.area.text = "A.\n\nNacht B.\n\nNacht C.\n"
+        view.search.askReport()
+        compare(view.search.hits.length, 2)
+        compare(view.search.current, -1)
+        findChild(view, "reportFiles").close()
+    }
 }

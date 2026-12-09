@@ -40,6 +40,7 @@ Item {
         texts: texts
         controller: ctl
         doc: seam
+        flush: () => {}
         showText: () => {}
         putText: () => {}
     }

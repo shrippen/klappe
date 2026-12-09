@@ -167,11 +167,7 @@ FormDialog {
     // The file dialog, offered the plan's name.
     function pick() {
         if (report !== "") {
-            files.title = texts.t("export.pick.report")
-            files.nameFilters = reportFormats.map(f => texts.t("export.filter.report." + f))
-            files.defaultSuffix = reportFormats[0] || ""
-            files.currentFile = suggestion()
-            files.open()
+            files.ask(texts.t("export.pick.report"), suggestion())
             return
         }
         if (format && format.extension === null) {
@@ -191,23 +187,13 @@ FormDialog {
         return report !== "" ? controller.reportFile(report) : controller.exportFile(kind)
     }
 
-    // The format of a report file: the extension typed, else the one of the filter chosen.
-    function reportFormat(url, filterIndex) {
-        const name = url.substring(url.lastIndexOf("/") + 1)
-        const typed = name.substring(name.lastIndexOf(".") + 1).toLowerCase()
-        if (name.includes(".") && reportFormats.includes(typed)) {
-            return typed
-        }
-        return reportFormats[filterIndex] || reportFormats[0]
-    }
-
     // The file was chosen: writes.
     function save(url) {
         if (asksFigure) {
-            return controller.exportDialogue(figure, reportFormat(url, files.selectedNameFilter.index), url)
+            return controller.exportDialogue(figure, files.reportFormat(url), url)
         }
         if (report !== "") {
-            return controller.exportReport(report, reportFormat(url, files.selectedNameFilter.index), url)
+            return controller.exportReport(report, files.reportFormat(url), url)
         }
         if (asksVideo) {
             return controller.exportVideo(fps, videoSize, range, shot ? shot.id : "", fromS, toS, url)
@@ -384,11 +370,12 @@ FormDialog {
         onAccepted: dialog.save(selectedFolder.toString() + suggestion().substring(suggestion().lastIndexOf("/")))
     }
 
-    AppFileDialog {
+    ReportFileDialog {
         id: files
         objectName: "files"
+        texts: dialog.texts
+        reportFormats: dialog.reportFormats
         parentWindow: dialog.hostWindow
-        fileMode: FileDialog.SaveFile
         onAccepted: dialog.save(selectedFile.toString())
     }
 }

@@ -72,6 +72,7 @@ TestCase {
         function titleFields(text) { return JSON.stringify({ "Title": "", "Credit": "", "Author": "", "Source": "", "Draft date": "", "Contact": "" }) }
         function sameFigureName(a, b) { return a === b }
         function scriptSpeakers(text) { return "[]" }
+        function searchKindList() { return "[]" }
         function findInScript(text, find, matching, speaker) { return "[]" }
         function clearStatus() { status = "" }
         function scriptLooks() {

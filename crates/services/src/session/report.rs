@@ -31,6 +31,22 @@ const PLACE_INDENT: &str = "  ";
 /// Between a character's name and its look in the extract.
 const LOOK_SEPARATOR: &str = " – ";
 
+/// `tables` as the file of `format`.
+pub(super) fn table_bytes(
+    tables: &[ReportTable],
+    format: ReportFormat,
+) -> Result<Vec<u8>, ServiceError> {
+    let bytes = match (format, tables) {
+        (ReportFormat::Pdf, _) => klappe_export::tables_pdf(tables, Theme::Light)?,
+        (ReportFormat::Csv, [one]) => klappe_export::report_csv(one).into_bytes(),
+        (ReportFormat::Csv, _) => klappe_export::tables_csv(tables).into_bytes(),
+        (ReportFormat::Ods, _) => klappe_export::tables_ods(tables)?,
+        (ReportFormat::Xlsx, _) => klappe_export::tables_xlsx(tables)?,
+    };
+
+    Ok(bytes)
+}
+
 /// The pages of the extract as sections of a view, a table per scene: its facts, then each
 /// box as its title and its lines (`head` names the two columns).
 ///
@@ -161,15 +177,8 @@ impl Session {
         }
 
         let tables = self.tables_of(report, figure, language)?;
-        let bytes = match (format, tables.as_slice()) {
-            (ReportFormat::Pdf, _) => klappe_export::tables_pdf(&tables, Theme::Light)?,
-            (ReportFormat::Csv, [one]) => klappe_export::report_csv(one).into_bytes(),
-            (ReportFormat::Csv, _) => klappe_export::tables_csv(&tables).into_bytes(),
-            (ReportFormat::Ods, _) => klappe_export::tables_ods(&tables)?,
-            (ReportFormat::Xlsx, _) => klappe_export::tables_xlsx(&tables)?,
-        };
 
-        Ok(bytes)
+        table_bytes(&tables, format)
     }
 
     /// The tables a report is made of; most are one, the statistics several.

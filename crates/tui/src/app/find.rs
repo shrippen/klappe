@@ -114,6 +114,7 @@ impl App {
             find: &self.find.find,
             case: self.find.case,
             speaker: (!speaker.is_empty()).then_some(speaker),
+            kind: None,
         };
         let located = parse_located(&text);
         self.find.hits = find_all(self.editor.lines(), &located, &query);

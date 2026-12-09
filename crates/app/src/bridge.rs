@@ -704,7 +704,8 @@ pub mod qobject {
 
         /// Every hit of `find` in `text` (DB-07) as `[[start, end], …]` in positions of the text
         /// area; `matching` is `"match"` when case counts, else anything; `speaker` limits the
-        /// hits to that cue's dialogue, empty for everyone.
+        /// hits to that cue's dialogue, empty for everyone; `kind` (a `name` of
+        /// `searchKindList`) to the lines of that kind, empty for every kind.
         #[qinvokable]
         #[cxx_name = "findInScript"]
         fn find_in_script(
@@ -713,7 +714,14 @@ pub mod qobject {
             find: &QString,
             matching: &QString,
             speaker: &QString,
+            kind: &QString,
         ) -> QString;
+
+        /// The kinds of line a search can be limited to (K-81) as `[{ name, key }]` in the order
+        /// shown; `key` is the catalogue key of the name. It does not depend on a project.
+        #[qinvokable]
+        #[cxx_name = "searchKindList"]
+        fn search_kind_list(self: &Self) -> QString;
 
         /// `replacement` in place of hit `index` of `find` (all hits for -1) as `{ from, to,
         /// text }`: put `text` in place of `from` to `to`; empty when nothing is found.
@@ -725,6 +733,7 @@ pub mod qobject {
             find: &QString,
             matching: &QString,
             speaker: &QString,
+            kind: &QString,
             replacement: &QString,
             index: i32,
         ) -> QString;
@@ -1495,6 +1504,21 @@ pub mod qobject {
         fn export_report(
             self: Pin<&mut Self>,
             report: &QString,
+            format: &QString,
+            path: &QString,
+        ) -> bool;
+
+        /// Writes the hits of a search (K-81) as a report with scene, page, kind and line, as
+        /// `exportReport` does; `find`, `matching`, `speaker` and `kind` are those of
+        /// `findInScript`. The text typed is sent first (`flush`), the hits are the session's.
+        #[qinvokable]
+        #[cxx_name = "exportHits"]
+        fn export_hits(
+            self: Pin<&mut Self>,
+            find: &QString,
+            matching: &QString,
+            speaker: &QString,
+            kind: &QString,
             format: &QString,
             path: &QString,
         ) -> bool;

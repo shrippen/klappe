@@ -24,6 +24,7 @@ mod file;
 mod folder;
 mod free_view;
 mod goto;
+mod hit_report;
 mod layers;
 mod material;
 mod mode;

@@ -63,6 +63,7 @@ Item {
         atBottom: group.atBottom
         texts: group.texts
         controller: group.controller
+        flush: group.flush
         doc: group.doc
         showText: group.showText
         putText: group.putText
