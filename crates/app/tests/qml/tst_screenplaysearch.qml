@@ -402,4 +402,21 @@ TestCase {
         verify(view.search.current < view.search.hits.length)
         findChild(view, "reportFiles").close()
     }
+
+    // A hit less before the shown one: the count names no place, as after "replace all".
+    function test_the_report_drops_the_stale_place() {
+        const view = make()
+        fake.scriptText = "Nacht A.\n\nNacht B.\n\nNacht C.\n"
+        view.search.open()
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        view.search.next()
+        compare(view.search.current, 1)
+
+        view.area.text = "A.\n\nNacht B.\n\nNacht C.\n"
+        view.search.askReport()
+        compare(view.search.hits.length, 2)
+        compare(view.search.current, -1)
+        findChild(view, "reportFiles").close()
+    }
 }

@@ -135,9 +135,7 @@ HitCard {
     /// count, the button and the report agree; with none left, no file is offered.
     function askReport() {
         find()
-        if (current >= hits.length) {
-            current = -1
-        }
+        current = -1
         if (hits.length === 0) {
             return
         }
