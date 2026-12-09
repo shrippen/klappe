@@ -28,10 +28,11 @@ ColumnLayout {
     property var tables: []
     /// The rows keep what has this text in a cell.
     property string filter: ""
-    /// Sorted tables: title of the table -> `{ column, descending }`; none for the order of the file.
-    /// The title names the table, not its place: a new scene before it moves it.
+    /// Sorted tables: title of the table and its turn among tables of that title -> `{ column,
+    /// descending }`; none for the order of the file. A table is named, not numbered by its place:
+    /// a new scene before it does not move the sort.
     property var sorts: ({})
-    /// The row chosen, as its table, scene and cells (`rowKey`); empty for none. Kept over a sort
+    /// The row chosen, as its table, scene, cells and turn among rows alike (`rowKeys`); empty for none. Kept over a sort
     /// and a new calculation while the row is there; else none is chosen.
     property string current: ""
     /// A row with a scene was opened (double click, Enter).
@@ -135,7 +136,7 @@ ColumnLayout {
 
     // The numbers of the rows of `table` that stay, in the order to show: sorted by the keys the
     // session made, rows alike in the order of the file.
-    function order(table, sortOf) {
+    function order(table, id, sortOf) {
         const kept = []
         for (let i = 0; i < table.rows.length; i++) {
             if (matches(table.rows[i])) {
@@ -143,7 +144,7 @@ ColumnLayout {
             }
         }
 
-        const sort = sortOf[table.title]
+        const sort = sortOf[id]
         if (!sort) {
             return kept
         }
@@ -156,18 +157,29 @@ ColumnLayout {
         })
     }
 
-    // What the row `i` of `table` is: its table, its scene and its cells, not its place.
-    function rowKey(table, i) {
-        const scene = (table.scenes || [])[i] || ""
+    // What each row of `table` (named `id`) is: its table, its scene and its cells, and which
+    // of the rows alike it is in the file, not its place.
+    function rowKeys(table, id) {
+        const seen = {}
 
-        return [table.title, scene].concat(table.rows[i]).join("\u001f")
+        return table.rows.map((row, i) => {
+            const base = [id, (table.scenes || [])[i] || ""].concat(row).join("\u001f")
+            seen[base] = (seen[base] || 0) + 1
+
+            return base + "\u001f" + seen[base]
+        })
     }
 
     function flatten(list, sortOf) {
         const out = []
         let shown = 0
+        const titles = {}
         for (const table of list) {
-            const rows = order(table, sortOf)
+            // Tables of one title (scenes alike in the extract) are told apart by their turn.
+            titles[table.title] = (titles[table.title] || 0) + 1
+            const id = table.title + "\u001f" + titles[table.title]
+            const keys = rowKeys(table, id)
+            const rows = order(table, id, sortOf)
             // With a filter a table without a match is left out.
             if (needle !== "" && rows.length === 0) {
                 continue
@@ -175,13 +187,13 @@ ColumnLayout {
 
             const widths = table.head.map((h, i) => widthOf(table, i))
             const width = widths.reduce((a, b) => a + b, 0) + Math.max(0, widths.length - 1) * gap
-            const sort = sortOf[table.title]
+            const sort = sortOf[id]
             out.push({ kind: "title", text: table.title, width: width })
-            out.push({ kind: "head", widths: widths, titles: table.head, width: width, table: table.title,
+            out.push({ kind: "head", widths: widths, titles: table.head, width: width, table: id,
                        sorted: sort ? sort.column : -1, descending: sort ? sort.descending : false })
             for (const i of rows) {
                 out.push({ kind: "row", widths: widths, cells: table.rows[i], width: width,
-                           scene: (table.scenes || [])[i] || "", key: rowKey(table, i) })
+                           scene: (table.scenes || [])[i] || "", key: keys[i] })
             }
             shown += rows.length
         }

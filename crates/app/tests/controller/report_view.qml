@@ -99,7 +99,7 @@ Item {
                 return fail("scenes of the rows: " + JSON.stringify(table.scenes) + " keys " + JSON.stringify(table.keys))
             }
             const tableView = named(view, "reportTables")
-            tableView.cycleSort(table.title, 0)
+            tableView.cycleSort(table.title + "\u001f1", 0)
             const sorted = tableView.lines.filter(l => l.kind === "row").map(l => l.cells[0])
             const byValue = table.rows.map((r, i) => ({ n: r[0], key: table.keys[i][0] })).sort((a, b) => a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)).map(r => r.n)
             if (!same(sorted, byValue)) {
