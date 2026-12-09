@@ -77,11 +77,45 @@ fn text_key(cell: &str) -> String {
         }
 
         push_digits(&mut key, &mut digits);
-        key.extend(c.to_lowercase());
+        for lower in c.to_lowercase() {
+            match fold(lower) {
+                Some(folded) => key.push_str(folded),
+                None => key.push(lower),
+            }
+        }
     }
     push_digits(&mut key, &mut digits);
 
     key
+}
+
+/// Letters that sort as another: the letters of the first, then what they sort as. Umlauts and
+/// ß as in DIN 5007 variant 1 (ä is a, ß is ss), the common Latin accents as their base letter.
+const FOLDS: [(&str, &str); 17] = [
+    ("äàáâãåāăą", "a"),
+    ("çćč", "c"),
+    ("ď", "d"),
+    ("èéêëēęě", "e"),
+    ("ìíîïīı", "i"),
+    ("ł", "l"),
+    ("ñńň", "n"),
+    ("öòóôõøō", "o"),
+    ("ř", "r"),
+    ("šś", "s"),
+    ("ť", "t"),
+    ("üùúûūů", "u"),
+    ("ýÿ", "y"),
+    ("žźż", "z"),
+    ("ß", "ss"),
+    ("æ", "ae"),
+    ("œ", "oe"),
+];
+
+fn fold(c: char) -> Option<&'static str> {
+    FOLDS
+        .iter()
+        .find(|(letters, _)| letters.contains(c))
+        .map(|(_, folded)| *folded)
 }
 
 fn push_digits(key: &mut String, digits: &mut String) {
@@ -143,6 +177,18 @@ mod tests {
     #[test]
     fn a_column_of_counts_is_no_length() {
         assert_eq!(sorted(&["10", "9", "2"]), ["2", "9", "10"]);
+    }
+
+    #[test]
+    fn umlauts_and_accents_sort_as_their_letter() {
+        assert_eq!(sorted(&["Zeuge", "Ärztin"]), ["Ärztin", "Zeuge"]);
+        assert_eq!(sorted(&["ZOE", "ÖZLEM"]), ["ÖZLEM", "ZOE"]);
+        assert_eq!(
+            sorted(&["Strauss", "Straße", "Straub"]),
+            ["Straße", "Straub", "Strauss"]
+        );
+        assert_eq!(sorted(&["Zoé", "Zoa", "Zob"]), ["Zoa", "Zob", "Zoé"]);
+        assert_eq!(sorted(&["Ober", "Öl", "Oz"]), ["Ober", "Öl", "Oz"]);
     }
 
     #[test]
