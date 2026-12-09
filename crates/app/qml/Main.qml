@@ -53,6 +53,13 @@ Kirigami.ApplicationWindow {
         windowStore.module = id
     }
 
+    // A scene of a report (a double click on its row): the screenplay, the cursor at its heading.
+    function showScene(id) {
+        ctl.selectScene(id)
+        openModule("screenplay")
+        screenplay.showScene(id)
+    }
+
     Controller { id: ctl }
     SpeechVoice { id: speechVoice }
     // Reading the dialogue aloud stays over a restart (LH-64).
@@ -331,6 +338,7 @@ Kirigami.ApplicationWindow {
                         texts: texts
                         controller: ctl
                         onScreenplayRequested: root.openModule("screenplay")
+                        onSceneRequested: id => root.showScene(id)
                     }
 
                     ScreenplayView {

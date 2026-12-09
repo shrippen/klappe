@@ -177,6 +177,12 @@ pub mod qobject {
         #[qsignal]
         fn switched(self: Pin<&mut Self>);
 
+        /// A project is opened or made, also over an open one; not when the open one's folder
+        /// is renamed or moved. What shows a project's data lets go of the old one's.
+        #[qsignal]
+        #[cxx_name = "projectOpened"]
+        fn project_opened(self: Pin<&mut Self>);
+
         /// A shot was picked in the list, the timeline or by a script chip, also one that is
         /// selected already: the shot panel then shows its fields (D-71).
         #[qsignal]
