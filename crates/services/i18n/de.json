@@ -1666,7 +1666,6 @@
  "report.viewSave": "Speichern als …",
  "report.viewFilter": "Zeilen filtern",
  "report.viewNoMatch": "Keine Zeile passt",
- "report.sortBy": "Nach {column} sortieren",
  "report.sortUp": "aufsteigend sortiert",
  "report.sortDown": "absteigend sortiert",
  "report.reason.revisionen": "Braucht eine gesperrte Fassung",

@@ -1666,7 +1666,6 @@
  "report.viewSave": "Save as …",
  "report.viewFilter": "Filter rows",
  "report.viewNoMatch": "No row matches",
- "report.sortBy": "Sort by {column}",
  "report.sortUp": "sorted ascending",
  "report.sortDown": "sorted descending",
  "report.reason.revisionen": "Needs a locked version",

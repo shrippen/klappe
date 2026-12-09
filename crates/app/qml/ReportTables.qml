@@ -340,78 +340,19 @@ ColumnLayout {
                     }
                 }
 
-                // The titles of a table; each is a button that sorts by its column, with the
-                // direction as an arrow.
+                // The titles of a table; each is a button that sorts by its column (the page
+                // owns the three steps), with the direction as an arrow.
                 Component {
                     id: headLine
-                    Item {
-                        id: head
+                    KanteTableHeader {
                         objectName: "reportHead"
-                        implicitHeight: header.implicitHeight
-
-                        KanteTableHeader {
-                            id: header
-                            anchors.fill: parent
-                            columns: line.datum.titles.map((title, i) => ({ title: title, width: line.datum.widths[i] }))
-                        }
-
-                        Repeater {
-                            model: line.datum.titles.length
-
-                            Item {
-                                id: sorter
-                                required property int index
-                                readonly property bool sorted: line.datum.sorted === index
-                                objectName: "sort." + index
-                                x: header.columnX(index)
-                                width: header.columnWidth(index)
-                                height: head.height
-                                activeFocusOnTab: true
-                                Accessible.role: Accessible.Button
-                                Accessible.name: block.texts.t("report.sortBy", { column: line.datum.titles[index] })
-                                Accessible.description: !sorted ? "" : block.texts.t(line.datum.descending ? "report.sortDown" : "report.sortUp")
-                                Accessible.onPressAction: block.cycleSort(line.datum.table, index)
-                                Keys.onPressed: event => {
-                                    const keys = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space]
-                                    if (!keys.includes(event.key)) {
-                                        return
-                                    }
-                                    block.cycleSort(line.datum.table, index)
-                                    event.accepted = true
-                                }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    color: touch.containsMouse ? KanteStyle.tint1Color : "transparent"
-                                }
-                                KanteIcon {
-                                    visible: sorter.sorted
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Kirigami.Units.iconSizes.small
-                                    height: width
-                                    iconSource: line.datum.descending ? "arrow-down" : "arrow-up"
-                                    color: KanteStyle.textColor
-                                }
-                                Rectangle {
-                                    anchors.fill: parent
-                                    visible: sorter.activeFocus
-                                    color: "transparent"
-                                    border.width: 2
-                                    border.color: KanteStyle.focusColor
-                                }
-                                MouseArea {
-                                    id: touch
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        sorter.forceActiveFocus()
-                                        block.cycleSort(line.datum.table, sorter.index)
-                                    }
-                                }
-                            }
-                        }
+                        sortable: true
+                        columns: line.datum.titles.map((title, i) => ({ title: title, width: line.datum.widths[i] }))
+                        sortColumn: line.datum.sorted
+                        sortOrder: line.datum.descending ? Qt.DescendingOrder : Qt.AscendingOrder
+                        ascendingText: block.texts.t("report.sortUp")
+                        descendingText: block.texts.t("report.sortDown")
+                        onSortRequested: column => block.cycleSort(line.datum.table, column)
                     }
                 }
 

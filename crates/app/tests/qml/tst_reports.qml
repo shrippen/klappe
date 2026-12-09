@@ -296,9 +296,9 @@ TestCase {
     }
 
     function head(view, column) {
-        tryVerify(() => findChild(view, "sort." + column) !== null)
+        tryVerify(() => findChild(view, "head." + column) !== null)
 
-        return findChild(view, "sort." + column)
+        return findChild(view, "head." + column)
     }
 
     // Sorting is by the session's keys, not the text: 2, 7, 12A, 100 and not 100, 12A, 2, 7. Click
@@ -312,11 +312,11 @@ TestCase {
         mouseClick(head(view, 0))
         compare(firstColumn(view), ["2", "7", "12A", "100"])
         verify(head(view, 0).sorted)
-        compare(head(view, 0).Accessible.description, de.t("report.sortUp"))
+        compare(head(view, 0).Accessible.name, "Nummer, " + de.t("report.sortUp"))
 
         mouseClick(head(view, 0))
         compare(firstColumn(view), ["100", "12A", "7", "2"])
-        compare(head(view, 0).Accessible.description, de.t("report.sortDown"))
+        compare(head(view, 0).Accessible.name, "Nummer, " + de.t("report.sortDown"))
 
         mouseClick(head(view, 0))
         compare(firstColumn(view), ["12A", "2", "100", "7"])
@@ -334,9 +334,9 @@ TestCase {
         fake.answers = ({ szenen: numbered })
         show(view, "szenen")
         const first = head(view, 0)
-        verify(first.activeFocusOnTab)
+        verify(first.focusPolicy & Qt.TabFocus)
         compare(first.Accessible.role, Accessible.Button)
-        compare(first.Accessible.name, de.t("report.sortBy", { column: "Nummer" }))
+        compare(first.Accessible.name, "Nummer")
 
         first.forceActiveFocus()
         keyClick(Qt.Key_Return)
@@ -363,7 +363,7 @@ TestCase {
         const list = findChild(view, "reportLines")
         // The second table's head is the fifth line (title, head, two rows, title, head).
         tryVerify(() => list.itemAtIndex(5) !== null)
-        mouseClick(list.itemAtIndex(1).item.children[1].children[0])
+        mouseClick(findChild(list.itemAtIndex(1).item, "head.0"))
 
         compare(cellsOf(view), ["ANNA", "BOB", "ZED", "CARL"])
 
@@ -655,8 +655,8 @@ TestCase {
         waitForRendering(view)
         const list = findChild(view, "reportLines")
         tryVerify(() => list.itemAtIndex(4) !== null)
-        mouseClick(findChild(list.itemAtIndex(4).item, "sort.1"))
-        mouseClick(findChild(list.itemAtIndex(4).item, "sort.1"))
+        mouseClick(findChild(list.itemAtIndex(4).item, "head.1"))
+        mouseClick(findChild(list.itemAtIndex(4).item, "head.1"))
         compare(cellsOf(view), ["Kostüm|Mantel", "Requisit|Lampe", "Requisit|Brief"])
 
         fake.answers = ({ auszug: { tables: [table("0  INT. NEU", [["Requisit", "Seil"]]),
