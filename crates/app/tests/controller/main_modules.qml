@@ -76,6 +76,13 @@ Item {
         }
         header.moduleRequested("screenplay")
 
+        // A row of a report with a scene (D-78) opens the screenplay.
+        header.moduleRequested("reports")
+        find(window.contentItem, "reports").sceneRequested("none")
+        if (window.module !== "screenplay") {
+            return fail("scene of a report: " + window.module)
+        }
+
         // A jump to the plan or the script (DB-63) goes to Stellprobe.
         header.planRequested()
         if (window.module !== "stellprobe") {

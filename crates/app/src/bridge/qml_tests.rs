@@ -32,6 +32,8 @@ const SYNC_PROJECT: &str = "abgleich-projekt";
 const PLACE_PROJECT: &str = "orte-projekt";
 /// The copy of the example `outside.qml` changes from two controllers.
 const OUTSIDE_PROJECT: &str = "aussen-projekt";
+/// The copy of the example `report_view.qml` changes the book of.
+const REPORT_PROJECT: &str = "berichte-projekt";
 /// The copy of the example `looks_window.qml` puts looks on.
 const LOOKS_PROJECT: &str = "looks-projekt";
 /// The copy of the example `vfx_window.qml` puts VFX needs and points on.
@@ -131,6 +133,7 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(IMAGE_PROJECT));
     copy_dir(&example, &base.join(PLACE_PROJECT));
     copy_dir(&example, &base.join(OUTSIDE_PROJECT));
+    copy_dir(&example, &base.join(REPORT_PROJECT));
     copy_dir(&example, &base.join(LOOKS_PROJECT));
     copy_dir(&example, &base.join(VFX_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_PROJECT));

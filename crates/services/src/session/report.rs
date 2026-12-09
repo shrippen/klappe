@@ -6,6 +6,7 @@
 //!                          └► ExtractPage ─► PDF (a page per scene)
 //! ```
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use klappe_export::{ExtractBox, ExtractPage, ReportTable, Theme};
@@ -13,6 +14,7 @@ use klappe_model::{same_place_name, BookState, Character, Element, ElementCatego
 use klappe_script::plain_text;
 
 use super::export::write_file;
+use super::statistics::SCENE_TABLE;
 use super::treatment::synopses_of;
 use super::Session;
 use crate::error::ServiceError;
@@ -139,18 +141,31 @@ impl Session {
     ) -> Result<Vec<ReportTableView>, ServiceError> {
         self.prepare_report(report, language)?;
         // The extract shows as its PDF does, a section per scene; its other files are one table.
-        let tables = match report {
-            Report::Extract => extract_tables(
-                &self.extract_pages(language),
-                [
-                    language.text("report.category"),
-                    language.text("report.element"),
-                ],
-            ),
-            _ => self.tables_of(report, figure, language)?,
-        };
+        if report == Report::Extract {
+            let pages = self.extract_pages(language);
+            let head = [
+                language.text("report.category"),
+                language.text("report.element"),
+            ];
+            let book: Vec<String> = self.book_scenes().map(|(_, s)| s.id.clone()).collect();
 
-        Ok(tables.into_iter().map(ReportTableView::from).collect())
+            return Ok(extract_tables(&pages, head)
+                .into_iter()
+                .zip(book)
+                .map(|(table, id)| {
+                    let scenes = vec![id; table.rows.len()];
+
+                    ReportTableView::new(table, scenes)
+                })
+                .collect());
+        }
+
+        let tables = self.scened_tables(report, figure, language)?;
+
+        Ok(tables
+            .into_iter()
+            .map(|(table, scenes)| ReportTableView::new(table, scenes))
+            .collect())
     }
 
     /// Lays the text out if it changed, for the lengths; a report of the book needs a scene in it.
@@ -188,16 +203,56 @@ impl Session {
         figure: &str,
         language: Language,
     ) -> Result<Vec<ReportTable>, ServiceError> {
+        let tables = self.scened_tables(report, figure, language)?;
+
+        Ok(tables.into_iter().map(|(table, _)| table).collect())
+    }
+
+    /// `tables_of`, each table with the id of the scene of every row (empty for a row of no
+    /// scene or of several): the scenes of the book, a note's, a reply's, a revised scene.
+    fn scened_tables(
+        &self,
+        report: Report,
+        figure: &str,
+        language: Language,
+    ) -> Result<Vec<(ReportTable, Vec<String>)>, ServiceError> {
+        let book = || self.book_scenes().map(|(_, s)| s.id.clone()).collect();
+        let none = |table: ReportTable| {
+            let scenes = vec![String::new(); table.rows.len()];
+
+            (table, scenes)
+        };
         let tables = match report {
-            Report::Statistics => self.statistic_tables(language),
+            Report::Statistics => self
+                .statistic_tables(language)
+                .into_iter()
+                .enumerate()
+                .map(|(i, table)| match i == SCENE_TABLE {
+                    true => (table, book()),
+                    false => none(table),
+                })
+                .collect(),
             Report::Dialogue => vec![self.dialogue_table(figure, language)?],
             Report::Notes => vec![self.note_table(language)],
             Report::Revisions => vec![self.revision_table(language)?],
-            Report::Elements => vec![self.element_table(language)],
-            _ => vec![self.report_table(report, language)],
+            Report::Elements => vec![none(self.element_table(language))],
+            Report::Scenes | Report::Cast => vec![(self.report_table(report, language), book())],
+            _ => vec![none(self.report_table(report, language))],
         };
 
         Ok(tables)
+    }
+
+    /// The id of each scene by the text line of its heading.
+    pub(super) fn scene_ids_by_line(&self) -> HashMap<usize, String> {
+        let lines = self.heading_lines();
+
+        self.project
+            .scenes
+            .iter()
+            .zip(lines)
+            .filter_map(|(scene, line)| Some((line?, scene.id.clone())))
+            .collect()
     }
 
     fn report_table(&self, report: Report, language: Language) -> ReportTable {

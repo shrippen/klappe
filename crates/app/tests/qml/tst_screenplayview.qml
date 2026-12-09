@@ -92,6 +92,20 @@ TestCase {
         verify(view.area.activeFocus)
     }
 
+    // A scene named by its id (a row of a report): the cursor goes to its heading as a click on
+    // the scene list does it; one the book does not hold leaves the cursor.
+    function test_a_scene_by_its_id_moves_the_cursor_to_the_heading() {
+        const view = make()
+
+        view.showScene("s2")
+        compare(view.area.cursorPosition, book.indexOf("EXT. HOF"))
+
+        view.area.cursorPosition = 3
+        view.showScene("s3")
+        view.showScene("nobody")
+        compare(view.area.cursorPosition, 3)
+    }
+
     function test_a_scene_not_in_the_text_is_only_shown() {
         const view = make()
         const list = findChild(view, "sceneRows")

@@ -6,6 +6,7 @@ use klappe_export::ReportTable;
 use klappe_model::FormatCheck;
 use klappe_script::TextKind;
 
+use super::sort_key::column_keys;
 use crate::{Report, ScriptFormat};
 
 /// One saved view of the View menu and the palette (LH-119).
@@ -105,20 +106,44 @@ impl ReportRow {
 }
 
 /// A table of a report as the file holds it: its title, the head row and the rows, every
-/// cell as text.
+/// cell as text; and what a surface needs to sort it and to jump from a row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReportTableView {
     pub title: String,
     pub head: Vec<String>,
     pub rows: Vec<Vec<String>>,
+    /// The id of the scene each row belongs to; empty for a row without one.
+    pub scenes: Vec<String>,
+    /// What each cell is sorted by (`keys[row][column]`): plain text, compared as it is.
+    pub keys: Vec<Vec<String>>,
 }
 
-impl From<ReportTable> for ReportTableView {
-    fn from(table: ReportTable) -> Self {
+impl ReportTableView {
+    /// `table` with the scene of each row (`scenes`, one per row).
+    pub fn new(table: ReportTable, mut scenes: Vec<String>) -> Self {
+        scenes.resize(table.rows.len(), String::new());
+
+        let columns: Vec<Vec<String>> = (0..table.head.len())
+            .map(|c| {
+                let cells: Vec<&str> = table
+                    .rows
+                    .iter()
+                    .map(|r| r.get(c).map_or("", String::as_str))
+                    .collect();
+
+                column_keys(&cells)
+            })
+            .collect();
+        let keys = (0..table.rows.len())
+            .map(|r| columns.iter().map(|column| column[r].clone()).collect())
+            .collect();
+
         Self {
             title: table.title,
             head: table.head,
             rows: table.rows,
+            scenes,
+            keys,
         }
     }
 }

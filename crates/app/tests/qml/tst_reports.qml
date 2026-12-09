@@ -14,43 +14,7 @@ TestCase {
     when: windowShown
     visible: true
 
-    QtObject {
-        id: fake
-        property bool loaded: true
-        property string status: ""
-        property real duration: 0
-        property var calls: []
-        property var figures: [{ id: "anna", name: "ANNA", replies: 3 }]
-        signal switched()
-        // What `reportTables` answers for a report, by id; the session's words for a failure.
-        property var answers: ({})
-        property var rows: [
-            { id: "szenen", key: "report.szenen" }, { id: "statistik", key: "report.statistik" },
-            { id: "dialog", key: "report.dialog" }, { id: "auszug", key: "report.auszug" },
-            { id: "revisionen", key: "report.revisionen" }
-        ]
-        property string folder: "/projekte/a"
-        property string projectJson: JSON.stringify({
-            folder: { path: folder },
-            reports_ready: ["szenen", "statistik", "dialog", "auszug"],
-            report_formats: ["pdf", "csv", "ods", "xlsx"]
-        })
-
-        function call(name, args) {
-            calls.push([name].concat(args))
-            return true
-        }
-        function clearStatus() {}
-        function reportList() { return JSON.stringify(rows) }
-        function reportTables(report, figure) {
-            call("reportTables", [report, figure])
-            return JSON.stringify(answers[report] || { error: "Keine Szenen im Buch" })
-        }
-        function dialogueFigures() { return JSON.stringify(figures) }
-        function reportFile(report) { return "file:///work/" + report + ".pdf" }
-        function exportReport(report, format, path) { return call("exportReport", [report, format, path]) }
-        function exportDialogue(figure, format, path) { return call("exportDialogue", [figure, format, path]) }
-    }
+    ReportsFake { id: fake }
 
     TestTexts { id: de; language: "de" }
 
@@ -89,6 +53,7 @@ TestCase {
     function init() {
         fake.calls = []
         fake.folder = "/projekte/a"
+        fake.scriptText = ""
         fake.figures = [{ id: "anna", name: "ANNA", replies: 3 }]
         fake.answers = ({ szenen: scenes, statistik: statistics, dialog: dialogue })
     }
@@ -97,6 +62,13 @@ TestCase {
         const view = createTemporaryObject(viewComponent, tc)
         verify(view)
         return view
+    }
+
+    // Chooses the report in the list and waits for the window to lay out what it shows: the
+    // filter and the table come with it, and a click must land on what is there.
+    function show(view, id) {
+        mouseClick(row(view, id))
+        waitForRendering(view)
     }
 
     function row(view, id) {
@@ -151,7 +123,7 @@ TestCase {
     function test_a_chosen_report_shows_its_table() {
         const view = make()
 
-        mouseClick(row(view, "szenen"))
+        show(view, "szenen")
 
         compare(fake.calls, [["reportTables", "szenen", ""]])
         compare(view.report, "szenen")
@@ -167,7 +139,7 @@ TestCase {
     function test_a_report_of_several_tables_shows_them_one_under_the_other() {
         const view = make()
 
-        mouseClick(row(view, "statistik"))
+        show(view, "statistik")
 
         const list = findChild(view, "reportLines")
         // Two tables: a title, a head and the rows of each.
@@ -181,7 +153,7 @@ TestCase {
         const view = make()
         fake.answers = ({ szenen: { error: "Keine Szenen im Buch" } })
 
-        mouseClick(row(view, "szenen"))
+        show(view, "szenen")
 
         const empty = findChild(view, "reportEmpty")
         verify(empty.visible)
@@ -195,7 +167,7 @@ TestCase {
         const view = make()
         fake.answers = ({ szenen: { tables: [{ title: "Szenen", head: ["Nummer"], rows: [] }] } })
 
-        mouseClick(row(view, "szenen"))
+        show(view, "szenen")
 
         compare(findChild(view, "reportEmpty").text, de.t("report.viewNoRows"))
     }
@@ -214,11 +186,11 @@ TestCase {
     // Another project, also from an open one: the old table is gone and nothing of it can be saved.
     function test_another_project_empties_the_view() {
         const view = make()
-        mouseClick(row(view, "statistik"))
+        show(view, "statistik")
         verify(view.tables.length > 0)
 
         fake.folder = "/projekte/b"
-        fake.switched()
+        fake.projectOpened()
 
         compare(view.report, "")
         compare(view.tables.length, 0)
@@ -230,10 +202,11 @@ TestCase {
     // Another scene or plan, undo: the same project, the choice stays and is made again.
     function test_a_switch_within_the_project_keeps_the_choice() {
         const view = make()
-        mouseClick(row(view, "statistik"))
+        show(view, "statistik")
         fake.calls = []
 
         fake.switched()
+        wait(view.pauseMs * 2)
 
         compare(view.report, "statistik")
         compare(view.tables.length, 2)
@@ -241,12 +214,39 @@ TestCase {
         compare(fake.calls, [["reportTables", "statistik", ""]])
     }
 
+    // The controller says `switched` twice for one scene chosen (the view and the choice): the
+    // report is made once, after a short pause.
+    function test_a_burst_of_changes_makes_the_report_once() {
+        const view = make()
+        show(view, "statistik")
+        fake.calls = []
+
+        fake.switched()
+        fake.switched()
+        wait(view.pauseMs * 2)
+
+        compare(fake.calls, [["reportTables", "statistik", ""]])
+    }
+
+    // The folder is renamed or moved: the same project, the choice and the table stay.
+    function test_renaming_the_folder_keeps_the_choice() {
+        const view = make()
+        show(view, "statistik")
+
+        fake.folder = "/projekte/a-neu"
+
+        compare(view.report, "statistik")
+        compare(view.tables.length, 2)
+        verify(findChild(view, "reportTables").visible)
+        verify(findChild(view, "saveAs").visible)
+    }
+
     // The empty surface of a failed report leads on to the screenplay.
     function test_a_failed_report_offers_the_screenplay() {
         const view = make()
         const spy = createTemporaryObject(spyComponent, tc, { target: view, signalName: "screenplayRequested" })
         fake.answers = ({ szenen: { error: "Keine Szenen im Buch" } })
-        mouseClick(row(view, "szenen"))
+        show(view, "szenen")
 
         const open = findChild(view, "openScreenplay")
         verify(open.visible)
@@ -256,7 +256,7 @@ TestCase {
         compare(spy.count, 1)
         // A report that worked has nothing to go on with.
         fake.answers = ({ szenen: scenes })
-        mouseClick(row(view, "szenen"))
+        show(view, "szenen")
         verify(!findChild(view, "openScreenplay").visible)
     }
 
@@ -296,7 +296,7 @@ TestCase {
             long.push([String(i), "Zeile " + i, "1/8"])
         }
         fake.answers = ({ szenen: { tables: [{ title: "Szenen", head: ["Nummer", "Kopf", "Länge"], rows: long }] } })
-        mouseClick(row(view, "szenen"))
+        show(view, "szenen")
         const list = findChild(view, "reportLines")
         tryVerify(() => list.contentHeight > list.height)
         verify(list.activeFocusOnTab)
@@ -339,7 +339,7 @@ TestCase {
     function test_writing_through_the_export_dialog() {
         const view = make()
         const dialog = findChild(view, "reportDialog")
-        mouseClick(row(view, "szenen"))
+        show(view, "szenen")
 
         mouseClick(findChild(view, "saveAs"))
 

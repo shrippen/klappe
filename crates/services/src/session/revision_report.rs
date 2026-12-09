@@ -30,7 +30,13 @@ const RANGE_DASH: &str = "–";
 impl Session {
     /// Scene, heading, change, pages and colour of every scene that differs from the last
     /// locked version, in book order. A struck scene has the page it stood on in that version.
-    pub(super) fn revision_table(&self, language: Language) -> Result<ReportTable, ServiceError> {
+    ///
+    /// The ids go with the rows: the scene of each row that is in the book now, empty for a
+    /// removed one.
+    pub(super) fn revision_table(
+        &self,
+        language: Language,
+    ) -> Result<(ReportTable, Vec<String>), ServiceError> {
         // Without a locked version `revision` refuses (`NoVersions`).
         let comparison = self.revision()?;
 
@@ -58,18 +64,23 @@ impl Session {
         let last = self.versions.last().ok_or(ServiceError::NoVersions)?;
         let old = self.draft_text(&Draft::Version(last.id.clone()))?;
         let numbers = self.diff_numbers(&comparison.scenes, &old);
-        let rows = comparison
+        let ids = self.scene_ids_by_line();
+        let (rows, scenes): (Vec<_>, Vec<_>) = comparison
             .scenes
             .iter()
             .zip(numbers)
             .filter(|(s, _)| s.status != SceneStatus::Same || s.place == ScenePlace::Moved)
-            .map(|(scene, number)| {
+            .map(|(scene, (number, line))| {
                 let pages = match scene.status {
                     SceneStatus::Removed => old_page(scene, self.versions.last()),
                     _ => pages_text(&marked_pages(scene, &printed)),
                 };
 
-                vec![
+                let id = match scene.status {
+                    SceneStatus::Removed => String::new(),
+                    _ => line.and_then(|l| ids.get(&l)).cloned().unwrap_or_default(),
+                };
+                let row = vec![
                     number,
                     scene_heading_text(
                         language,
@@ -78,11 +89,13 @@ impl Session {
                     scene_status_text(language, scene),
                     pages,
                     color.clone(),
-                ]
-            })
-            .collect();
+                ];
 
-        Ok(ReportTable {
+                (row, id)
+            })
+            .unzip();
+
+        let table = ReportTable {
             title: language.text("report.revisionen"),
             head: vec![
                 language.text("report.scene"),
@@ -92,7 +105,9 @@ impl Session {
                 language.text("field.color"),
             ],
             rows,
-        })
+        };
+
+        Ok((table, scenes))
     }
 
     /// The printed number of each scene of the comparison. The scenes still in the book come
@@ -100,7 +115,8 @@ impl Session {
     /// that only mark a removed scene. A removed scene has its old number, else the place of
     /// its heading in the old text (`old`): the last one that does not start after the scene's
     /// first line, which is a line of the old text.
-    fn diff_numbers(&self, scenes: &[SceneDiff], old: &str) -> Vec<String> {
+    /// With each the text line of its heading now, for a scene that is in the book.
+    fn diff_numbers(&self, scenes: &[SceneDiff], old: &str) -> Vec<(String, Option<usize>)> {
         let printed = printed_numbers(&parse_located(self.script_text()));
         let before = printed_numbers(&parse_located(old));
         let mut headings = printed.iter();
@@ -110,22 +126,27 @@ impl Session {
             .map(|scene| {
                 let own = scene.number.clone().unwrap_or_default();
                 if scene.heading.is_none() {
-                    return own;
+                    return (own, None);
                 }
                 if scene.status == SceneStatus::Removed {
                     let first = scene.lines.first().map(|l| l.line);
                     let place = first.and_then(|f| before.iter().rev().find(|p| p.line <= f));
 
-                    return match place.filter(|_| own.is_empty()) {
+                    let number = match place.filter(|_| own.is_empty()) {
                         Some(place) => place.number.clone(),
                         None => own,
                     };
+
+                    return (number, None);
                 }
 
                 let struck = scene.heading.as_deref().is_some_and(is_omitted);
                 let mut at = headings.by_ref().skip_while(|p| p.struck && !struck);
 
-                at.next().map_or(own, |p| p.number.clone())
+                match at.next() {
+                    Some(p) => (p.number.clone(), Some(p.line)),
+                    None => (own, None),
+                }
             })
             .collect()
     }

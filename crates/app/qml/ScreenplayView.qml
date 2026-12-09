@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ProjectData.js" as ProjectData
 
 // E-09, D-15: the screenplay as flowing text. The window's second working view beside the plan
 // (the module bar, Ctrl+1). The project's scenes (SceneList) on the left, the Fountain text in
@@ -173,6 +174,15 @@ RowLayout {
         }
         showLayout("flow")
         goToLine(scene.line)
+    }
+
+    /// The cursor at the heading of the scene `id`, as a click on its row of the scene list puts
+    /// it; a scene the book does not hold leaves it where it is.
+    function showScene(id) {
+        const scene = ProjectData.of(controller.projectJson).scenes.find(s => s.id === id)
+        if (scene) {
+            goToScene(scene)
+        }
     }
 
     /// Margins in pixels of the page's columns, scaled to `columns`; headings bold, what the page

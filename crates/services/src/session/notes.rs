@@ -10,11 +10,13 @@
 //! = Zeit vergeht.           ── no scene, the page of the next one
 //! ```
 
+use std::collections::HashMap;
+
 use klappe_export::ReportTable;
 use klappe_script::{inline_notes, parse_located, plain_text, scene_spans, Element, Located};
 
 use super::Session;
-use crate::scene_number::printed_numbers;
+use crate::scene_number::{printed_numbers, Printed};
 use crate::script_pages::ScriptPages;
 use crate::Language;
 
@@ -27,6 +29,7 @@ enum Found {
 
 /// The scene a stretch of the book belongs to.
 struct Where {
+    id: String,
     number: String,
     heading: String,
     page: String,
@@ -35,30 +38,19 @@ struct Where {
 impl Session {
     /// Scene, heading, page, kind and text of every note and synopsis, in book order. A
     /// synopsis (or note) after a section stands between scenes: no scene, the next one's page.
-    pub(super) fn note_table(&self, language: Language) -> ReportTable {
+    /// The ids are the scene of each row (found by the line of its heading), empty between scenes.
+    pub(super) fn note_table(&self, language: Language) -> (ReportTable, Vec<String>) {
+        let ids = self.scene_ids_by_line();
         let located = parse_located(self.script_text());
         let spans = scene_spans(&located);
-        let pages = self.script_pages();
         let printed = printed_numbers(&located);
         let scenes: Vec<Option<Where>> = spans
             .iter()
-            .map(|span| {
-                let at = span.head?;
-                let head = &located[at];
-                let Element::SceneHeading { text, .. } = &head.element else {
-                    return None;
-                };
-                let number = printed.iter().find(|p| p.element == at)?;
-
-                Some(Where {
-                    number: number.number.clone(),
-                    heading: plain_text(text),
-                    page: pages.map(|p| page_of(p, head)).unwrap_or_default(),
-                })
-            })
+            .map(|span| self.where_is(&located, span.head?, &printed, &ids))
             .collect();
 
         let mut rows = Vec::new();
+        let mut row_scenes: Vec<String> = Vec::new();
         for (n, span) in spans.iter().enumerate() {
             let own = scenes[n].as_ref();
             // After the last scene, the last page there is.
@@ -84,20 +76,25 @@ impl Session {
                         Found::Note => language.text("report.note"),
                         Found::Synopsis => language.text("report.synopsis"),
                     };
-                    let mut row = match (own, between) {
-                        (Some(w), false) => {
-                            vec![w.number.clone(), w.heading.clone(), w.page.clone()]
-                        }
-                        _ => vec![String::new(), String::new(), next_page.clone()],
+                    let (mut row, id) = match (own, between) {
+                        (Some(w), false) => (
+                            vec![w.number.clone(), w.heading.clone(), w.page.clone()],
+                            w.id.clone(),
+                        ),
+                        _ => (
+                            vec![String::new(), String::new(), next_page.clone()],
+                            String::new(),
+                        ),
                     };
 
                     row.extend([kind, text]);
                     rows.push(row);
+                    row_scenes.push(id);
                 }
             }
         }
 
-        ReportTable {
+        let table = ReportTable {
             title: language.text("report.notizen"),
             head: vec![
                 language.text("report.scene"),
@@ -107,7 +104,36 @@ impl Session {
                 language.text("report.text"),
             ],
             rows,
-        }
+        };
+
+        (table, row_scenes)
+    }
+
+    /// The scene whose heading is the element `at`: its id (by the heading's line), number,
+    /// heading and page; none for an element that is no heading.
+    fn where_is(
+        &self,
+        located: &[Located],
+        at: usize,
+        printed: &[Printed],
+        ids: &HashMap<usize, String>,
+    ) -> Option<Where> {
+        let head = &located[at];
+        let Element::SceneHeading { text, .. } = &head.element else {
+            return None;
+        };
+        let number = printed.iter().find(|p| p.element == at)?;
+        let id = head.lines.first().and_then(|l| ids.get(l));
+
+        Some(Where {
+            id: id.cloned().unwrap_or_default(),
+            number: number.number.clone(),
+            heading: plain_text(text),
+            page: self
+                .script_pages()
+                .map(|p| page_of(p, head))
+                .unwrap_or_default(),
+        })
     }
 }
 

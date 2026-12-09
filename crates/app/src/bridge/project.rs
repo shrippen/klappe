@@ -377,6 +377,7 @@ impl qobject::Controller {
             this.drop_drafts();
         }
         self.as_mut().switched();
+        self.as_mut().project_opened();
         self.as_mut().set_example_aside(QString::default());
         self.as_mut().material_reset();
         self.as_mut().set_loaded(true);

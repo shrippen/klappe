@@ -7,6 +7,7 @@ mod overview;
 mod script;
 mod set_data;
 mod shots;
+mod sort_key;
 mod team;
 mod timeline;
 

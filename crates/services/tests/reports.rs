@@ -637,3 +637,83 @@ fn the_view_of_an_empty_book_is_the_files_error() {
         );
     }
 }
+
+/// The scene of each row: the reports of the book name it, the others none.
+#[test]
+fn a_row_of_a_report_of_the_book_names_its_scene() {
+    let mut s = open("report-scene-ids");
+    let ids = ["aaaa".to_owned(), "bbbb".to_owned()];
+
+    for report in [Report::Scenes, Report::Cast] {
+        let tables = s.report_tables(report, "", Language::German).unwrap();
+
+        assert_eq!(tables[0].scenes, ids, "{}", report.name());
+    }
+    // The extract has a table per scene: all its rows are that scene's.
+    let extract = s
+        .report_tables(Report::Extract, "", Language::German)
+        .unwrap();
+    for (table, id) in extract.iter().zip(&ids) {
+        assert!(!table.rows.is_empty());
+        assert!(table.scenes.iter().all(|s| s == id), "{}", table.title);
+        assert_eq!(table.scenes.len(), table.rows.len());
+    }
+    // Places and elements list scenes, none is one.
+    for report in [Report::Places, Report::Elements, Report::Contacts] {
+        let tables = s.report_tables(report, "", Language::German).unwrap();
+
+        for table in &tables {
+            assert_eq!(table.scenes.len(), table.rows.len());
+            assert!(
+                table.scenes.iter().all(String::is_empty),
+                "{}",
+                report.name()
+            );
+        }
+    }
+}
+
+#[test]
+fn the_statistics_name_the_scene_in_the_table_of_scenes_only() {
+    let mut s = open("report-scene-stat");
+
+    let tables = s
+        .report_tables(Report::Statistics, "", Language::German)
+        .unwrap();
+
+    let named: Vec<_> = tables
+        .iter()
+        .filter(|t| t.scenes.iter().any(|s| !s.is_empty()))
+        .collect();
+    assert_eq!(named.len(), 1);
+    assert_eq!(named[0].scenes, ["aaaa", "bbbb"]);
+    assert_eq!(named[0].rows[0][0], "14");
+    assert_eq!(named[0].rows[1][0], "23");
+}
+
+#[test]
+fn a_reply_names_the_scene_it_is_in() {
+    let mut s = open("report-scene-dialog");
+
+    let anna = s
+        .report_tables(Report::Dialogue, "anna", Language::German)
+        .unwrap();
+
+    assert_eq!(anna[0].scenes, vec!["aaaa"; anna[0].rows.len()]);
+}
+
+/// Numbers and times are sorted by their value, text by its letters.
+#[test]
+fn the_view_gives_a_sort_key_for_every_cell() {
+    let mut s = open("report-keys");
+
+    let tables = s
+        .report_tables(Report::Scenes, "", Language::German)
+        .unwrap();
+
+    let table = &tables[0];
+    assert_eq!(table.keys.len(), table.rows.len());
+    assert!(table.keys.iter().all(|k| k.len() == table.head.len()));
+    assert!(table.keys[0][0] < table.keys[1][0], "{:?}", table.keys);
+    assert_eq!(table.keys[0][1], table.rows[0][1].to_lowercase());
+}
