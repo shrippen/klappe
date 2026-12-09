@@ -1517,6 +1517,14 @@ pub mod qobject {
         #[cxx_name = "dialogueFigures"]
         fn dialogue_figures(self: Pin<&mut Self>) -> QString;
 
+        /// The tables of the report `report` (`szenen` …) for the window to show, as
+        /// `{ tables: [{ title, head, rows }] }`: the cells of the file, from the same code.
+        /// `figure` is the character (an id) of the dialogue report, empty for any other. A
+        /// report that cannot be made is `{ error }` with the session's text.
+        #[qinvokable]
+        #[cxx_name = "reportTables"]
+        fn report_tables(self: Pin<&mut Self>, report: &QString, figure: &QString) -> QString;
+
         /// The file URL a report is offered under: next to the project folder, named by the
         /// report as a PDF; empty without a project.
         #[qinvokable]

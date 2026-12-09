@@ -333,6 +333,26 @@ fn the_overview_offers_the_reports() {
     assert_eq!(overview.report_formats, ["pdf", "csv", "ods", "xlsx"]);
 }
 
+/// A report that is not ready says why in the report view's list (`report.reason.<id>`).
+#[test]
+fn a_report_that_is_not_ready_has_its_reason() {
+    let s = open("report-reason");
+    let ready = s.overview().reports_ready;
+
+    let waiting: Vec<_> = ReportRow::all()
+        .into_iter()
+        .filter(|r| !ready.contains(&r.id))
+        .collect();
+
+    assert_eq!(waiting.len(), 1);
+    for row in waiting {
+        let key = format!("report.reason.{}", row.id);
+        for language in [Language::German, Language::English] {
+            assert_ne!(language.text(&key), key, "{key}");
+        }
+    }
+}
+
 #[test]
 fn struck_scenes_are_in_no_report() {
     let mut s = open_struck("report-struck", true);
@@ -479,4 +499,141 @@ fn the_place_report_sums_a_group_and_indents_its_places() {
             "HOF,,5",
         ]
     );
+}
+
+/// The cells of the tables a surface shows are those of the file: the CSV of one table, the
+/// CSV of several (title, head, rows, blank line) is the view's text.
+#[test]
+fn the_view_holds_the_cells_of_the_file() {
+    let mut s = open("report-view");
+
+    for report in [Report::Scenes, Report::Places, Report::Cast] {
+        let tables = s.report_tables(report, "", Language::German).unwrap();
+        let file = write(&mut s, report, ReportFormat::Csv, "report-view-file");
+
+        assert_eq!(tables.len(), 1, "{}", report.name());
+        let [table] = tables.as_slice() else {
+            unreachable!()
+        };
+        let one = klappe_export::ReportTable {
+            title: table.title.clone(),
+            head: table.head.clone(),
+            rows: table.rows.clone(),
+        };
+        assert_eq!(
+            file,
+            klappe_export::report_csv(&one).into_bytes(),
+            "{}",
+            report.name()
+        );
+        assert_eq!(
+            table.title,
+            Language::German.text(&format!("report.{}", report.name()))
+        );
+    }
+}
+
+/// The extract shows as its PDF does: a table per scene, every text of it on the PDF's pages.
+#[test]
+fn the_view_of_the_extract_is_a_section_per_scene_as_in_the_pdf() {
+    let mut s = open("report-view-extract");
+
+    let tables = s
+        .report_tables(Report::Extract, "", Language::German)
+        .unwrap();
+    let pdf = write(
+        &mut s,
+        Report::Extract,
+        ReportFormat::Pdf,
+        "report-view-extract-pdf",
+    );
+
+    assert_eq!(tables.len(), sheets_in(&pdf));
+    assert_eq!(tables[0].title, "14  INT. WACHRAUM – NACHT");
+    assert_eq!(tables[1].title, "23  EXT. HAFEN – NACHT");
+    // Letters beyond ASCII are octal escapes in the PDF's text: those cells are not compared.
+    let text = String::from_utf8_lossy(&pdf);
+    for table in &tables {
+        let cells = table.rows.iter().flatten();
+        for cell in cells.filter(|c| !c.is_empty() && c.is_ascii()) {
+            // The status in brackets is escaped in the PDF's text: the name before it is compared.
+            let name = cell.split(" (").next().unwrap();
+            assert!(text.contains(name), "{cell} is not in the PDF");
+        }
+    }
+    let rows: Vec<_> = tables[0].rows.iter().map(|r| r.join("|")).collect();
+    assert!(rows.contains(&"|Spieltag: Tag 3".to_owned()), "{rows:?}");
+    assert!(
+        rows.contains(&"Requisite|Öllampe (offen)".to_owned()),
+        "{rows:?}"
+    );
+}
+
+/// The files of the extract besides the PDF stay the flat table.
+#[test]
+fn the_extract_file_is_still_the_flat_table() {
+    let mut s = open("report-view-extract-flat");
+
+    let rows = rows(&mut s, Report::Extract, "report-view-extract-flat-csv");
+
+    assert_eq!(rows[0], ["Szene", "Kategorie", "Element", "Status"]);
+}
+
+#[test]
+fn the_statistics_view_has_the_tables_of_the_file() {
+    let mut s = open("report-view-stat");
+
+    let tables = s
+        .report_tables(Report::Statistics, "", Language::German)
+        .unwrap();
+    let file = write(
+        &mut s,
+        Report::Statistics,
+        ReportFormat::Csv,
+        "report-view-stat-file",
+    );
+
+    assert!(tables.len() > 1);
+    let as_tables: Vec<_> = tables
+        .iter()
+        .map(|t| klappe_export::ReportTable {
+            title: t.title.clone(),
+            head: t.head.clone(),
+            rows: t.rows.clone(),
+        })
+        .collect();
+    assert_eq!(file, klappe_export::tables_csv(&as_tables).into_bytes());
+}
+
+#[test]
+fn the_dialogue_view_is_of_the_figure() {
+    let mut s = open("report-view-dialog");
+
+    let anna = s
+        .report_tables(Report::Dialogue, "anna", Language::German)
+        .unwrap();
+    let nobody = s.report_tables(Report::Dialogue, "", Language::German);
+
+    assert_eq!(anna.len(), 1);
+    assert!(!anna[0].rows.is_empty());
+    assert!(matches!(
+        nobody,
+        Err(klappe_services::ServiceError::NoCharacter(_))
+    ));
+}
+
+#[test]
+fn the_view_of_an_empty_book_is_the_files_error() {
+    let mut s = open_struck("report-view-none", false);
+
+    for report in Report::ALL.into_iter().filter(|r| *r != Report::Contacts) {
+        let error = s.report_tables(report, "", Language::German).unwrap_err();
+
+        assert_eq!(
+            error_text(Language::German, &error),
+            "Keine Szenen im Buch",
+            "{}",
+            report.name()
+        );
+    }
 }

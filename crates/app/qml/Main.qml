@@ -40,7 +40,8 @@ Kirigami.ApplicationWindow {
         { id: "breakdown", name: "module.breakdown", icon: "view-list-details" },
         { id: "casting", name: "module.casting", icon: "view-media-artist" },
         { id: "team", name: "module.team", icon: "system-users" },
-        { id: "material", name: "module.material", icon: "folder-video" }
+        { id: "material", name: "module.material", icon: "folder-video" },
+        { id: "reports", name: "module.reports", icon: "x-office-spreadsheet" }
     ]
     // The open module; the settings keep it over a restart (an unknown stored id gives Stellprobe).
     readonly property string module: modules.some(m => m.id === windowStore.module) ? windowStore.module : "stellprobe"
@@ -319,6 +320,17 @@ Kirigami.ApplicationWindow {
                         Layout.fillHeight: true
                         texts: texts
                         controller: ctl
+                    }
+
+                    ReportsView {
+                        objectName: "reports"
+                        visible: ctl.loaded && root.module === "reports"
+                        enabled: !backupNotice.blocking
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        texts: texts
+                        controller: ctl
+                        onScreenplayRequested: root.openModule("screenplay")
                     }
 
                     ScreenplayView {
