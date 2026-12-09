@@ -368,4 +368,38 @@ TestCase {
         compare(view.search.hits.length, 1)
         findChild(view, "reportFiles").close()
     }
+
+    // The hits are gone since the search: no file is offered, and the count has no stale place.
+    function test_no_report_when_the_hits_are_gone() {
+        const view = make()
+        fake.scriptText = "INT. SAAL - NACHT\n\nEs ist Nacht.\n"
+        view.search.open()
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        view.search.next()
+        compare(view.search.current, 1)
+
+        view.area.text = "INT. SAAL - TAG\n\nEs ist Tag.\n"
+        view.search.askReport()
+        compare(view.search.hits.length, 0)
+        compare(view.search.current, -1)
+        verify(!findChild(view, "reportFiles").visible)
+    }
+
+    // One hit less since the search: the count shows no place beyond the hits.
+    function test_the_report_keeps_the_count_in_range() {
+        const view = make()
+        fake.scriptText = "INT. SAAL - NACHT\n\nEs ist Nacht.\n"
+        view.search.open()
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        view.search.next()
+        compare(view.search.current, 1)
+
+        view.area.text = "INT. SAAL - NACHT\n\nEs ist Tag.\n"
+        view.search.askReport()
+        compare(view.search.hits.length, 1)
+        verify(view.search.current < view.search.hits.length)
+        findChild(view, "reportFiles").close()
+    }
 }

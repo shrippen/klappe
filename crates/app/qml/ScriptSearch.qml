@@ -132,9 +132,15 @@ HitCard {
     }
 
     /// Asks for the file the hits shown are saved in. The hits are found anew first, so the
-    /// count, the button and the report agree.
+    /// count, the button and the report agree; with none left, no file is offered.
     function askReport() {
         find()
+        if (current >= hits.length) {
+            current = -1
+        }
+        if (hits.length === 0) {
+            return
+        }
         files.reportFormats = JSON.parse(controller.projectJson).report_formats || []
         files.ask(texts.t("export.pick.report"), controller.reportFile("treffer"))
     }
