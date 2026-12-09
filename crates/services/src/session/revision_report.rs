@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, HashSet};
 use klappe_export::ReportTable;
 use klappe_model::{RevisionColor, Version};
 use klappe_script::{
-    is_omitted, parse_located, plain_text, Edit, SceneDiff, ScenePlace, SceneStatus,
+    is_omitted, number_key, parse_located, plain_text, Edit, SceneDiff, ScenePlace, SceneStatus,
 };
 
 use super::{Draft, Revision, Session};
@@ -30,7 +30,13 @@ const RANGE_DASH: &str = "–";
 impl Session {
     /// Scene, heading, change, pages and colour of every scene that differs from the last
     /// locked version, in book order. A struck scene has the page it stood on in that version.
-    pub(super) fn revision_table(&self, language: Language) -> Result<ReportTable, ServiceError> {
+    ///
+    /// The ids go with the rows: the scene of each row that is in the book now, empty for a
+    /// removed one.
+    pub(super) fn revision_table(
+        &self,
+        language: Language,
+    ) -> Result<(ReportTable, Vec<String>), ServiceError> {
         // Without a locked version `revision` refuses (`NoVersions`).
         let comparison = self.revision()?;
 
@@ -58,7 +64,8 @@ impl Session {
         let last = self.versions.last().ok_or(ServiceError::NoVersions)?;
         let old = self.draft_text(&Draft::Version(last.id.clone()))?;
         let numbers = self.diff_numbers(&comparison.scenes, &old);
-        let rows = comparison
+        let ids = self.scene_ids_by_number();
+        let (rows, scenes): (Vec<_>, Vec<_>) = comparison
             .scenes
             .iter()
             .zip(numbers)
@@ -69,7 +76,11 @@ impl Session {
                     _ => pages_text(&marked_pages(scene, &printed)),
                 };
 
-                vec![
+                let id = match scene.status {
+                    SceneStatus::Removed => String::new(),
+                    _ => ids.get(&number_key(&number)).cloned().unwrap_or_default(),
+                };
+                let row = vec![
                     number,
                     scene_heading_text(
                         language,
@@ -78,11 +89,13 @@ impl Session {
                     scene_status_text(language, scene),
                     pages,
                     color.clone(),
-                ]
-            })
-            .collect();
+                ];
 
-        Ok(ReportTable {
+                (row, id)
+            })
+            .unzip();
+
+        let table = ReportTable {
             title: language.text("report.revisionen"),
             head: vec![
                 language.text("report.scene"),
@@ -92,7 +105,9 @@ impl Session {
                 language.text("field.color"),
             ],
             rows,
-        })
+        };
+
+        Ok((table, scenes))
     }
 
     /// The printed number of each scene of the comparison. The scenes still in the book come

@@ -26,6 +26,8 @@ use crate::versions::text_language;
 use crate::Language;
 
 const NUMBER_SEPARATOR: &str = "  ";
+/// The place of the table with a row per scene in `statistic_tables`.
+pub(super) const SCENE_TABLE: usize = 5;
 const WORD_SEPARATOR: &str = " ";
 const PERCENT: f64 = 100.0;
 /// A share shows one decimal; a German one with a comma.
@@ -198,7 +200,7 @@ impl Session {
     }
 
     /// The statistics: the length of the book, the characters, the places and the times of
-    /// day.
+    /// day. The table of the scenes is at `SCENE_TABLE`.
     pub(super) fn statistic_tables(&self, language: Language) -> Vec<ReportTable> {
         let t = |k: &str| language.text(k);
         let scene_head = t("report.scenes");
@@ -512,17 +514,18 @@ impl Session {
     }
 
     /// Scene, bracket and text of every stretch of the replies of the character `figure`, in
-    /// book order; a bracket in the middle of a reply opens a row of its own.
+    /// book order; a bracket in the middle of a reply opens a row of its own. The ids are the
+    /// scene of each row.
     pub(super) fn dialogue_table(
         &self,
         figure: &str,
         language: Language,
-    ) -> Result<ReportTable, ServiceError> {
+    ) -> Result<(ReportTable, Vec<String>), ServiceError> {
         let character = self
             .project
             .character(figure)
             .ok_or_else(|| ServiceError::NoCharacter(figure.to_owned()))?;
-        let rows = self
+        let (rows, scenes): (Vec<_>, Vec<_>) = self
             .replies()
             .iter()
             .filter(|r| r.character.id == character.id)
@@ -530,13 +533,15 @@ impl Session {
                 let heading = plain_text(&r.scene.heading);
                 let scene = format!("{}{NUMBER_SEPARATOR}{heading}", r.number);
 
-                r.parts
-                    .iter()
-                    .map(move |p| vec![scene.trim().to_owned(), p.bracket.clone(), p.text.clone()])
-            })
-            .collect();
+                r.parts.iter().map(move |p| {
+                    let row = vec![scene.trim().to_owned(), p.bracket.clone(), p.text.clone()];
 
-        Ok(ReportTable {
+                    (row, r.scene.id.clone())
+                })
+            })
+            .unzip();
+
+        let table = ReportTable {
             title: format!("{} – {}", language.text("report.dialog"), character.name),
             head: vec![
                 language.text("report.scene"),
@@ -544,7 +549,9 @@ impl Session {
                 language.text("report.speech"),
             ],
             rows,
-        })
+        };
+
+        Ok((table, scenes))
     }
 }
 
