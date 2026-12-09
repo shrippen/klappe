@@ -17,6 +17,7 @@ use super::treatment::synopses_of;
 use super::Session;
 use crate::error::ServiceError;
 use crate::sheet_time::{show_planned, show_prestop};
+use crate::views::ReportTableView;
 use crate::{Language, Report, ReportFormat};
 
 /// The cell of a character in a scene of the cross table.
@@ -44,6 +45,42 @@ pub(super) fn table_bytes(
     };
 
     Ok(bytes)
+}
+
+/// The pages of the extract as sections of a view, a table per scene: its facts, then each
+/// box as its title and its lines (`head` names the two columns).
+///
+/// ```text
+/// 12  INT. SALON
+///             | Spieltag: Tag 3
+///             | Vorstopp: 1:35
+/// Requisite   | Brief (offen)
+///             | Öllampe (offen)
+/// ```
+fn extract_tables(pages: &[ExtractPage], head: [String; 2]) -> Vec<ReportTable> {
+    pages
+        .iter()
+        .map(|page| {
+            let facts = page.facts.iter().map(|f| vec![String::new(), f.clone()]);
+            let boxes = page.boxes.iter().flat_map(|b| {
+                b.lines.iter().enumerate().map(|(i, line)| {
+                    let title = if i == 0 {
+                        b.title.clone()
+                    } else {
+                        String::new()
+                    };
+
+                    vec![title, line.clone()]
+                })
+            });
+
+            ReportTable {
+                title: page.title.clone(),
+                head: head.to_vec(),
+                rows: facts.chain(boxes).collect(),
+            }
+        })
+        .collect()
 }
 
 impl Session {
@@ -80,13 +117,50 @@ impl Session {
         path: &Path,
         language: Language,
     ) -> Result<(), ServiceError> {
+        self.prepare_report(report, language)?;
+        let bytes = self.report_bytes(report, figure, format, language)?;
+
+        write_file(&self.dir, path, bytes)
+    }
+
+    /// The tables of `report` as a file would hold them, for a surface to show: the same
+    /// title, head and rows, worked out by the same code. `figure` is the character of the
+    /// dialogue report, empty for any other.
+    ///
+    /// ```text
+    /// project ─► tables_of ─┬─► export_report ─► file
+    ///                       └─► report_tables ─► window
+    /// ```
+    pub fn report_tables(
+        &mut self,
+        report: Report,
+        figure: &str,
+        language: Language,
+    ) -> Result<Vec<ReportTableView>, ServiceError> {
+        self.prepare_report(report, language)?;
+        // The extract shows as its PDF does, a section per scene; its other files are one table.
+        let tables = match report {
+            Report::Extract => extract_tables(
+                &self.extract_pages(language),
+                [
+                    language.text("report.category"),
+                    language.text("report.element"),
+                ],
+            ),
+            _ => self.tables_of(report, figure, language)?,
+        };
+
+        Ok(tables.into_iter().map(ReportTableView::from).collect())
+    }
+
+    /// Lays the text out if it changed, for the lengths; a report of the book needs a scene in it.
+    fn prepare_report(&mut self, report: Report, language: Language) -> Result<(), ServiceError> {
         self.paginate_if_changed(language);
         if report.needs_scenes() && self.book_scenes().next().is_none() {
             return Err(ServiceError::NoBookScenes);
         }
-        let bytes = self.report_bytes(report, figure, format, language)?;
 
-        write_file(&self.dir, path, bytes)
+        Ok(())
     }
 
     fn report_bytes(
@@ -472,5 +546,36 @@ impl Session {
                 }
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_scene_is_a_table_of_facts_and_boxes() {
+        let page = ExtractPage {
+            title: "12  INT. SALON".into(),
+            facts: vec!["Spieltag: Tag 3".into()],
+            boxes: vec![ExtractBox {
+                title: "Requisite".into(),
+                lines: vec!["Brief (offen)".into(), "Lampe (offen)".into()],
+            }],
+        };
+
+        let tables = extract_tables(&[page], ["Kategorie".into(), "Element".into()]);
+
+        assert_eq!(tables.len(), 1);
+        assert_eq!(tables[0].title, "12  INT. SALON");
+        assert_eq!(tables[0].head, ["Kategorie", "Element"]);
+        assert_eq!(
+            tables[0].rows,
+            [
+                ["", "Spieltag: Tag 3"],
+                ["Requisite", "Brief (offen)"],
+                ["", "Lampe (offen)"],
+            ]
+        );
     }
 }

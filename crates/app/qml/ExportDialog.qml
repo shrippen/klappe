@@ -17,6 +17,9 @@ import Kante
 // format:  requestReport("szenen") → file dialog → controller.exportReport("szenen", "csv", file)
 // The dialogue of one character (DB-52) asks for the character first:
 //   requestReport("dialog") → character → file dialog → controller.exportDialogue(id, "csv", file)
+// The report view (D-78) takes the dialogue's character without a file, and saves what it shows:
+//   requestFigure() → character → signal figurePicked(id)
+//   requestReport("dialog", "bob") → file dialog → controller.exportDialogue("bob", "csv", file)
 // The video (LH-84) asks for frame rate, size and time range first; the choices stay for the
 // session:
 //   request("mp4") → 24 … 60 fps, 1280 × 720 …, whole plan | selected shot | from–to
@@ -52,6 +55,8 @@ FormDialog {
     property var figures: []
     property string figure: ""
     readonly property bool asksFigure: report === "dialog"
+    /// The character is chosen for the report view and no file follows.
+    property bool figureOnly: false
     /// What a video offers and starts from, `{ rates, sizes, ranges, fps, size, range }`
     /// (rates in frames per second, sizes `{ id, label }` each, ranges as `whole`); from the
     /// project view.
@@ -79,15 +84,42 @@ FormDialog {
     acceptText: texts.t("export.next")
     acceptEnabled: !asksVideo || rangeReady
 
-    function requestReport(name) {
+    /// The character of the dialogue report was chosen for the report view (`requestFigure`).
+    signal figurePicked(string id)
+    /// `requestFigure` found nobody to choose (no reply in the book).
+    signal figureMissing()
+
+    /// Asks for the file of the report `name`; `chosen` is the character of the dialogue
+    /// report where it is known, which is then not asked for again.
+    function requestReport(name, chosen) {
         dialog.report = name
+        dialog.figureOnly = false
         if (!asksFigure) {
             pick()
             return
         }
+        if (chosen !== undefined) {
+            figure = chosen
+            pick()
+            return
+        }
+        askFigure()
+    }
+
+    /// Asks for the character of the dialogue report and says it in `figurePicked`; no file.
+    function requestFigure() {
+        dialog.report = "dialog"
+        dialog.figureOnly = true
+        askFigure()
+    }
+
+    function askFigure() {
         figures = JSON.parse(controller.dialogueFigures())
         // The controller has said why there is nobody to choose.
         if (figures.length === 0) {
+            if (figureOnly) {
+                figureMissing()
+            }
             return
         }
         figure = figures[0].id
@@ -96,6 +128,7 @@ FormDialog {
 
     function request(kind) {
         dialog.report = ""
+        dialog.figureOnly = false
         dialog.kind = kind
         if (asksVideo) {
             requestVideo()
@@ -180,6 +213,10 @@ FormDialog {
     }
 
     submit: function () {
+        if (figureOnly) {
+            figurePicked(figure)
+            return true
+        }
         pick()
         return true
     }

@@ -138,6 +138,8 @@ const PAGES: &[&str] = &[
     "qml/MaterialSources.qml",
     "qml/MaterialTable.qml",
     "qml/MaterialRecording.qml",
+    "qml/ReportsView.qml",
+    "qml/ReportTables.qml",
     "qml/PersonEditor.qml",
     "qml/SceneSheet.qml",
     "qml/SceneText.qml",

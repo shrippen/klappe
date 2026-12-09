@@ -291,6 +291,38 @@ impl qobject::Controller {
         QString::from(serde_json::json!(figures).to_string())
     }
 
+    /// The tables of the report as `{ tables: [{ title, head, rows }] }`, the cells the file
+    /// holds; or `{ error }` with the session's text (a book without scenes) when there is
+    /// none to show.
+    pub(super) fn report_tables(
+        mut self: Pin<&mut Self>,
+        report: &QString,
+        figure: &QString,
+    ) -> QString {
+        let language = self.rust().language;
+        let name = report.to_string();
+        let Some(kind) = Report::from_name(&name) else {
+            let error = language.text("error.export").replace("{detail}", &name);
+
+            return QString::from(serde_json::json!({ "error": error }).to_string());
+        };
+        let Some(s) = self.as_mut().session() else {
+            return QString::default();
+        };
+
+        let laid = s.paginate_if_changed(language);
+        let result = s.report_tables(kind, &figure.to_string(), language);
+        if laid == Laid::Anew {
+            self.as_mut().refresh();
+        }
+        let json = match result {
+            Ok(tables) => serde_json::json!({ "tables": tables }),
+            Err(e) => serde_json::json!({ "error": error_text(language, &e) }),
+        };
+
+        QString::from(json.to_string())
+    }
+
     fn write_report(
         mut self: Pin<&mut Self>,
         report: &QString,

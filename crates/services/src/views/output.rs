@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use klappe_export::ReportTable;
 use klappe_model::FormatCheck;
 use klappe_script::TextKind;
 
@@ -100,6 +101,25 @@ impl ReportRow {
                 key: format!("report.{}", r.name()),
             })
             .into()
+    }
+}
+
+/// A table of a report as the file holds it: its title, the head row and the rows, every
+/// cell as text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ReportTableView {
+    pub title: String,
+    pub head: Vec<String>,
+    pub rows: Vec<Vec<String>>,
+}
+
+impl From<ReportTable> for ReportTableView {
+    fn from(table: ReportTable) -> Self {
+        Self {
+            title: table.title,
+            head: table.head,
+            rows: table.rows,
+        }
     }
 }
 
