@@ -11,7 +11,7 @@ use std::path::Path;
 
 use klappe_export::{ExtractBox, ExtractPage, ReportTable, Theme};
 use klappe_model::{same_place_name, BookState, Character, Element, ElementCategory, Kind, Scene};
-use klappe_script::{number_key, plain_text};
+use klappe_script::plain_text;
 
 use super::export::write_file;
 use super::statistics::SCENE_TABLE;
@@ -233,7 +233,7 @@ impl Session {
                 })
                 .collect(),
             Report::Dialogue => vec![self.dialogue_table(figure, language)?],
-            Report::Notes => vec![self.note_scenes(language)],
+            Report::Notes => vec![self.note_table(language)],
             Report::Revisions => vec![self.revision_table(language)?],
             Report::Elements => vec![none(self.element_table(language))],
             Report::Scenes | Report::Cast => vec![(self.report_table(report, language), book())],
@@ -243,28 +243,15 @@ impl Session {
         Ok(tables)
     }
 
-    /// The note table with the scene of each row, by its printed number.
-    fn note_scenes(&self, language: Language) -> (ReportTable, Vec<String>) {
-        let table = self.note_table(language);
-        let ids = self.scene_ids_by_number();
-        let scenes = table
-            .rows
+    /// The id of each scene by the text line of its heading.
+    pub(super) fn scene_ids_by_line(&self) -> HashMap<usize, String> {
+        let lines = self.heading_lines();
+
+        self.project
+            .scenes
             .iter()
-            .map(|row| ids.get(&number_key(&row[0])).cloned().unwrap_or_default())
-            .collect();
-
-        (table, scenes)
-    }
-
-    /// The id of each book scene by its printed number (`number_key`); a scene without one is
-    /// not in it.
-    pub(super) fn scene_ids_by_number(&self) -> HashMap<String, String> {
-        let numbers = self.printed_numbers();
-
-        self.book_scenes()
-            .map(|(_, scene)| (numbers.of(scene), scene.id.clone()))
-            .filter(|(number, _)| !number.is_empty())
-            .map(|(number, id)| (number_key(&number), id))
+            .zip(lines)
+            .filter_map(|(scene, line)| Some((line?, scene.id.clone())))
             .collect()
     }
 

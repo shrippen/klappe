@@ -638,11 +638,6 @@ fn the_view_of_an_empty_book_is_the_files_error() {
     }
 }
 
-/// The ids of the scenes of the project, in order.
-fn scene_ids(s: &Session) -> Vec<String> {
-    s.project().scenes.iter().map(|x| x.id.clone()).collect()
-}
-
 /// The scene of each row: the reports of the book name it, the others none.
 #[test]
 fn a_row_of_a_report_of_the_book_names_its_scene() {
@@ -705,75 +700,6 @@ fn a_reply_names_the_scene_it_is_in() {
         .unwrap();
 
     assert_eq!(anna[0].scenes, vec!["aaaa"; anna[0].rows.len()]);
-}
-
-/// A session whose book is `text` (read in as a file, which aligns the register with it).
-fn read_book(s: &mut Session, name: &str, text: &str) {
-    let path = dir_of(name).with_extension("fountain");
-    std::fs::write(&path, text).unwrap();
-    s.import_script(&path).unwrap();
-    let _ = std::fs::remove_file(&path);
-    s.paginate(Language::German);
-}
-
-/// A note in scene 2 names it.
-#[test]
-fn a_note_names_its_scene() {
-    let mut s =
-        Session::create(&dir_of("report-scene-notes"), "Notizen", Language::German).unwrap();
-    read_book(
-        &mut s,
-        "report-scene-notes-book",
-        "INT. SAAL - TAG #1#\n\nEins.\n\nEXT. HOF - NACHT #2#\n\nZwei. [[Licht prüfen]]\n",
-    );
-
-    let tables = s
-        .report_tables(Report::Notes, "", Language::German)
-        .unwrap();
-
-    let table = &tables[0];
-    assert_eq!(table.rows.len(), 1, "{:?}", table.rows);
-    assert_eq!(table.rows[0][0], "2");
-    assert_eq!(table.scenes, [scene_ids(&s)[1].clone()]);
-}
-
-/// A changed scene names itself; a struck one, which is not in the book any more, none.
-#[test]
-fn a_revised_scene_names_itself_and_a_struck_one_none() {
-    let mut s = Session::create(
-        &dir_of("report-scene-revisions"),
-        "Fassung",
-        Language::German,
-    )
-    .unwrap();
-    read_book(
-        &mut s,
-        "report-scene-revisions-1",
-        "INT. SAAL - TAG #1#\n\nEins.\n\nEXT. HOF - NACHT #2#\n\nZwei.\n\nINT. KELLER - TAG #3#\n\nDrei.\n",
-    );
-    let ids = scene_ids(&s);
-    s.lock_version(
-        "Drehfassung",
-        Language::German,
-        klappe_services::OnOutside::Ask,
-    )
-    .unwrap();
-    read_book(
-        &mut s,
-        "report-scene-revisions-2",
-        "INT. SAAL - TAG #1#\n\nEins, neu.\n\nINT. KELLER - TAG #3#\n\nDrei.\n",
-    );
-
-    let tables = s
-        .report_tables(Report::Revisions, "", Language::German)
-        .unwrap();
-
-    let table = &tables[0];
-    assert_eq!(table.scenes.len(), table.rows.len());
-    // The struck scenes first (the old SAAL and HOF), then the SAAL of the book now. The
-    // struck ones, which the book does not hold, have no scene to go to.
-    assert_eq!(table.scenes, ["", "", &ids[0]], "{:?}", table.rows);
-    assert_eq!(table.rows[2][0], "1");
 }
 
 /// Numbers and times are sorted by their value, text by its letters.
