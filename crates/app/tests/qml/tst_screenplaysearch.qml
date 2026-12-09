@@ -342,12 +342,30 @@ TestCase {
         box.currentIndex = 1
         box.activated(1)
 
-        view.search.reportFormats = ["pdf", "csv"]
+        findChild(view, "reportFiles").reportFormats = ["pdf", "csv"]
         verify(view.search.saveReport("file:///reports/Treffer.CSV"))
         compare(fake.hitReports, [["nacht", "ignore", "", "heading", "csv", "file:///reports/Treffer.CSV"]])
 
         view.search.findField.text = "gibtesnicht"
         view.search.from(0)
         verify(!button.enabled)
+    }
+
+    // Review of PR 602: typing after the search changes the text; asking for the report finds
+    // the hits anew, so the count, the button and the report agree.
+    function test_the_report_finds_the_hits_anew() {
+        const view = make()
+        fake.scriptText = "INT. SAAL - NACHT\n\nEs ist Nacht.\n"
+        view.search.open()
+        view.search.findField.text = "nacht"
+        view.search.from(0)
+        compare(view.search.hits.length, 2)
+
+        view.area.text = "INT. SAAL - TAG\n\nEs ist Nacht.\n"
+        compare(view.search.hits.length, 2)
+
+        view.search.askReport()
+        compare(view.search.hits.length, 1)
+        findChild(view, "reportFiles").close()
     }
 }

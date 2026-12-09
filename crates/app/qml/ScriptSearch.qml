@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
-import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import Kante
 
@@ -41,8 +40,6 @@ HitCard {
     readonly property string speaker: speakerBox.currentIndex <= 0 ? "" : speakerBox.currentText
     /// The cue names of the text, most frequent first.
     property var speakers: []
-    /// The formats a report can be saved as, as ids (also the extensions); read when asked.
-    property var reportFormats: []
     /// The kinds of line to limit the search to, `{ name, key }` each; from the controller, so
     /// the list stands once, in the services.
     readonly property var kinds: JSON.parse(controller.searchKindList())
@@ -134,30 +131,18 @@ HitCard {
         current = -1
     }
 
-    /// Asks for the file the hits shown are saved in.
+    /// Asks for the file the hits shown are saved in. The hits are found anew first, so the
+    /// count, the button and the report agree.
     function askReport() {
-        const formats = JSON.parse(controller.projectJson).report_formats || []
-        reportFormats = formats
-        files.nameFilters = formats.map(f => texts.t("export.filter.report." + f))
-        files.defaultSuffix = formats[0] || ""
-        files.currentFile = controller.reportFile("treffer")
-        files.open()
-    }
-
-    /// The format of the file: the extension typed, else the one of the filter chosen.
-    function reportFormat(url, filterIndex) {
-        const name = url.substring(url.lastIndexOf("/") + 1)
-        const typed = name.substring(name.lastIndexOf(".") + 1).toLowerCase()
-        if (name.includes(".") && reportFormats.includes(typed)) {
-            return typed
-        }
-        return reportFormats[filterIndex] || reportFormats[0]
+        find()
+        files.reportFormats = JSON.parse(controller.projectJson).report_formats || []
+        files.ask(texts.t("export.pick.report"), controller.reportFile("treffer"))
     }
 
     /// Writes the hits of the search as shown to `url`.
     function saveReport(url) {
         flush()
-        return controller.exportHits(findField.text, caseMode, speaker, kind, reportFormat(url, files.selectedNameFilter.index), url)
+        return controller.exportHits(findField.text, caseMode, speaker, kind, files.reportFormat(url), url)
     }
 
     function put(json) {
@@ -267,12 +252,11 @@ HitCard {
         }
     }
 
-    AppFileDialog {
+    ReportFileDialog {
         id: files
         objectName: "reportFiles"
+        texts: bar.texts
         parentWindow: bar.Window.window
-        fileMode: FileDialog.SaveFile
-        title: bar.texts.t("export.pick.report")
         onAccepted: bar.saveReport(selectedFile.toString())
     }
 }
