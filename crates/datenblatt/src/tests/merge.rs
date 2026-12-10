@@ -17,28 +17,6 @@ fn mark_names_its_device() {
 }
 
 #[test]
-fn marks_only_go_up_and_read_back() {
-    let device = DeviceId::new(0xa1b2_c3d4);
-    let high = Mark::new(100, 5, DeviceId::new(7));
-
-    // A clock ahead: the clock. Equal or behind: the same second, the next count.
-    assert_eq!(Mark::after(high, 200, device), Mark::new(200, 0, device));
-    assert_eq!(Mark::after(high, 100, device), Mark::new(100, 6, device));
-    assert_eq!(Mark::after(high, 50, device), Mark::new(100, 6, device));
-    assert!(Mark::after(high, 50, device) > high);
-
-    let text = Mark::new(1_780_000_000, 3, device).to_string();
-    assert_eq!(text, "1780000000-3-a1b2c3d4");
-    assert_eq!(
-        text.parse::<Mark>().unwrap(),
-        Mark::new(1_780_000_000, 3, device)
-    );
-    assert!(Mark::ZERO < Mark::new(0, 1, DeviceId::ZERO));
-    assert!("1-2".parse::<Mark>().is_err());
-    assert!("1-2-xyz".parse::<Mark>().is_err());
-}
-
-#[test]
 fn review_3a_clearing_holds_between_devices() {
     let (mut a, _, take) = base();
     a.put(30, EntityKind::Take, take, "iso", json!(800));

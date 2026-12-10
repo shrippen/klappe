@@ -15,15 +15,6 @@ fn join_lists(a: &[Sheet], b: &[Sheet]) -> Vec<Sheet> {
 }
 
 #[test]
-fn names_are_the_same_without_edge_spaces_and_case() {
-    assert!(same_name("DT05", " dt05 "));
-    assert!(same_name("Mythos Wartburg", "mythos wartburg"));
-    assert!(same_name("Ärger", "äRGER"));
-    assert!(!same_name("DT05", "DT 05"));
-    assert!(!same_name("DT05", "DT06"));
-}
-
-#[test]
 fn a_day_of_a_name_in_use_is_not_added_but_offered() {
     let mut sheet = new_sheet("P");
     let first = sheet.add_day("DT05", at(STAMP_A)).unwrap();

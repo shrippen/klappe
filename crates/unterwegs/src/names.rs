@@ -19,3 +19,23 @@ pub fn clean_name(name: &str) -> Result<String, SetError> {
 
     Ok(name.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_the_same_without_edge_spaces_and_case() {
+        assert!(same_name("DT05", " dt05 "));
+        assert!(same_name("Mythos Wartburg", "mythos wartburg"));
+        assert!(same_name("Ärger", "äRGER"));
+        assert!(!same_name("DT05", "DT 05"));
+        assert!(!same_name("DT05", "DT06"));
+    }
+
+    #[test]
+    fn a_name_is_trimmed_and_never_empty() {
+        assert_eq!(clean_name(" DT05 ").unwrap(), "DT05");
+        assert!(matches!(clean_name("  "), Err(SetError::EmptyName)));
+    }
+}

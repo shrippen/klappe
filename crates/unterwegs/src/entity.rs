@@ -48,10 +48,6 @@ impl Belongs {
         self.0.keys().copied().collect()
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
     /// The union of the edges.
     pub fn join(&self, other: &Self) -> Self {
         let mut out = self.clone();
@@ -64,5 +60,27 @@ impl Belongs {
 
     pub fn marks(&self) -> impl Iterator<Item = Mark> + '_ {
         self.0.values().copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mark::DeviceId;
+
+    #[test]
+    fn edges_are_united_and_keep_their_earlier_mark() {
+        let at = |secs| Mark::new(secs, 0, DeviceId::new(1));
+        let [p, q] = [1, 2].map(Uuid::from_u128);
+        let (mut a, mut b) = (Belongs::default(), Belongs::default());
+        a.add(p, at(5));
+        b.add(p, at(3));
+        b.add(q, at(4));
+
+        let joined = a.join(&b);
+
+        assert_eq!(joined, b.join(&a));
+        assert_eq!(joined.links(), vec![p, q]);
+        assert_eq!(joined.marks().collect::<Vec<_>>(), vec![at(3), at(4)]);
     }
 }

@@ -56,3 +56,67 @@ pub fn roots<T: Part>(items: &[T]) -> BTreeMap<Uuid, Uuid> {
 
     roots
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entity::Belongs;
+    use crate::mark::DeviceId;
+
+    struct Entry {
+        id: Uuid,
+        born: Mark,
+        belongs: Belongs,
+    }
+
+    impl Entity for Entry {
+        fn id(&self) -> Uuid {
+            self.id
+        }
+
+        fn born(&self) -> Mark {
+            self.born
+        }
+
+        fn deleted(&self) -> Option<Mark> {
+            None
+        }
+    }
+
+    impl Part for Entry {
+        fn links(&self) -> Vec<Uuid> {
+            self.belongs.links()
+        }
+    }
+
+    fn entry(n: u128, links: &[u128]) -> Entry {
+        let born = Mark::new(n as i64, 0, DeviceId::new(1));
+        let mut belongs = Belongs::default();
+        for to in links {
+            belongs.add(Uuid::from_u128(*to), born);
+        }
+
+        Entry {
+            id: Uuid::from_u128(n),
+            born,
+            belongs,
+        }
+    }
+
+    #[test]
+    fn a_group_has_its_oldest_as_root_whatever_way_it_is_linked() {
+        // 1 ─▶ 3 ◀─ 2 (a circle with 1), 4 alone, 5 linked to an entry that is not there.
+        let items = [
+            entry(3, &[1]),
+            entry(1, &[3]),
+            entry(2, &[3]),
+            entry(4, &[]),
+            entry(5, &[9]),
+        ];
+
+        let roots = roots(&items);
+
+        let root = |n| roots[&Uuid::from_u128(n)].as_u128();
+        assert_eq!([1, 2, 3, 4, 5].map(root), [1, 1, 1, 4, 5]);
+    }
+}
