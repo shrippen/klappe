@@ -1,9 +1,9 @@
 //! The standard template (LF-14, LF-20, LF-31, LF-42). Labels are catalogue keys
 //! `vfx.field.<id>`; the order of the Take fields is that of the example in Lastenheft 6.1.
 
+use klappe_unterwegs::{DeviceId, Mark, Reg};
 use uuid::Uuid;
 
-use crate::mark::{DeviceId, Mark, Reg};
 use crate::model::{Filter, FilterSpec};
 use crate::template::{ChoiceOption, Field, FieldId, Kind, Label, Level, Template};
 

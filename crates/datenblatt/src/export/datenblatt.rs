@@ -4,14 +4,14 @@ use std::collections::{BTreeMap, HashMap};
 
 use jiff::civil::Date;
 use jiff::Timestamp;
+use klappe_unterwegs::{Entity, Stamp};
 use serde::Serialize;
 use serde_json::to_string_pretty;
 use uuid::Uuid;
 
 use super::take_yaml::{cell, group_unit, unit_key};
 use crate::error::VfxError;
-use crate::model::{Entity, MediaKind, Optics, Settings, Sheet, Slate, EXPORT_SCHEMA};
-use crate::stamp::Stamp;
+use crate::model::{MediaKind, Optics, Settings, Sheet, Slate, EXPORT_SCHEMA};
 use crate::template::{Field, FieldId, Kind, Label, Level, Template, Values};
 use crate::value::Value;
 

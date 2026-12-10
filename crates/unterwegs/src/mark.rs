@@ -13,7 +13,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::error::VfxError;
+use crate::error::SetError;
 use crate::stamp::Stamp;
 
 /// Length of a device id as text.
@@ -39,10 +39,10 @@ impl fmt::Display for DeviceId {
 }
 
 impl FromStr for DeviceId {
-    type Err = VfxError;
+    type Err = SetError;
 
-    fn from_str(text: &str) -> Result<Self, VfxError> {
-        let bad = || VfxError::Mark(text.to_string());
+    fn from_str(text: &str) -> Result<Self, SetError> {
+        let bad = || SetError::Mark(text.to_string());
         if text.len() != DEVICE_HEX_LEN {
             return Err(bad());
         }
@@ -113,10 +113,10 @@ impl fmt::Display for Mark {
 }
 
 impl FromStr for Mark {
-    type Err = VfxError;
+    type Err = SetError;
 
-    fn from_str(text: &str) -> Result<Self, VfxError> {
-        let bad = || VfxError::Mark(text.to_string());
+    fn from_str(text: &str) -> Result<Self, SetError> {
+        let bad = || SetError::Mark(text.to_string());
         // From the right, so a negative `secs` keeps its sign.
         let mut parts = text.rsplitn(MARK_PARTS, '-');
         let device = parts.next().ok_or_else(bad)?.parse()?;

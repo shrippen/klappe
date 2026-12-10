@@ -9,10 +9,10 @@
 //! one (by `born`, then id) counts as switched off, a condition that no longer fits counts
 //! as none.
 
+use klappe_unterwegs::{Mark, Reg};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::mark::{Mark, Reg};
 use crate::value::Value;
 pub use crate::value::Values;
 

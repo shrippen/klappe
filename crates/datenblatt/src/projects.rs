@@ -1,16 +1,15 @@
-//! The projects of a device: a list of sheets, the name rule (LF-04) and deleting a project
-//! (LF-63).
+//! The projects of a device: a list of sheets, finding one by name (LF-04) and deleting a
+//! project (LF-63).
 //!
 //! ```text
 //! device = [Sheet, Sheet, ...]      one sheet per project, each with its own id
-//! same_name: trim, then compare without case ("DT05 " is "dt05")
 //! ```
 
+use klappe_unterwegs::{clean_name, same_name, Entity, Now, Reg};
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::{Now, Reg};
-use crate::model::{Day, Entity, Sheet};
+use crate::model::{Day, Sheet};
 
 /// What a "new" with a name came to: a new entry, or the one that already has the name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,23 +28,6 @@ impl Added {
     pub fn is_new(self) -> bool {
         matches!(self, Added::New(_))
     }
-}
-
-/// Two names are the same when they differ only in the spaces at the edge or in case
-/// (LF-04). The one comparison for days and projects.
-pub fn same_name(a: &str, b: &str) -> bool {
-    a.trim().to_lowercase() == b.trim().to_lowercase()
-}
-
-/// A day's or project's name as stored: trimmed; empty is refused, as the ZIP of the day
-/// would be named after it.
-pub fn clean_name(name: &str) -> Result<String, VfxError> {
-    let name = name.trim();
-    if name.is_empty() {
-        return Err(VfxError::EmptyName);
-    }
-
-    Ok(name.to_string())
 }
 
 /// The shown project of this name among `sheets`.

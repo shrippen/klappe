@@ -7,11 +7,11 @@
 //! ```
 //! Each device writes only its own file; a reader joins all of them with `merge_projects`.
 
+use klappe_unterwegs::DeviceId;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::VfxError;
-use crate::mark::DeviceId;
 use crate::model::{Sheet, MIN_SCHEMA, SCHEMA};
 
 /// The folder of the device files inside a Klappe project.

@@ -12,11 +12,11 @@
 
 use std::collections::HashMap;
 
+use klappe_unterwegs::{Entity, Mark, Now, Reg};
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::{Mark, Now, Reg};
-use crate::model::{Entity, Media, MediaKind, Sheet};
+use crate::model::{Media, MediaKind, Sheet};
 
 /// A medium that reads as gone, and the mark that hides it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

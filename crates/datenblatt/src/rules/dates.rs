@@ -3,12 +3,12 @@
 
 use jiff::civil::Date;
 use jiff::tz::Offset;
+use klappe_unterwegs::Stamp;
 use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::model::Sheet;
 use crate::rules::EntityKind;
-use crate::stamp::Stamp;
 
 /// The date to offer for a time of an entity: the date of its own time if it has one; else
 /// today if the shooting day is today or yesterday (the night after a shooting day belongs to

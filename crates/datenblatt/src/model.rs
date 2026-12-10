@@ -17,16 +17,13 @@
 //! change, so `merge` can join two copies (LF-61). Field names are English snake_case in the
 //! stored YAML (the app's own data).
 
-use std::collections::BTreeMap;
-
 use jiff::civil::{time, Date, Time};
+use klappe_unterwegs::{Belongs, Deleted, Entity, Mark, Now, Reg, Stamp};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::distance::Unit;
 use crate::error::VfxError;
-use crate::mark::{Mark, Now, Reg};
-use crate::stamp::Stamp;
 use crate::template::{Template, Values};
 
 /// Version of the stored data and the backup (NF-09, LF-61). 5 adds the shot of a setup
@@ -42,66 +39,6 @@ pub const EXPORT_SCHEMA: u32 = 3;
 const DEFAULT_SCAN_GAP_H: f64 = 2.0;
 const DEFAULT_DAY_START_H: i8 = 6;
 const DEFAULT_DAY_END_H: i8 = 20;
-
-/// What the sheet holds by id: used by lookups and the merge.
-pub trait Entity {
-    fn id(&self) -> Uuid;
-
-    /// The mark of the entity's creation.
-    fn born(&self) -> Mark;
-
-    /// The mark of the deletion, `None` for an entry that is not deleted. A deleted entry is
-    /// hidden, not removed (LF-63).
-    fn deleted(&self) -> Option<Mark>;
-
-    fn is_deleted(&self) -> bool {
-        self.deleted().is_some()
-    }
-}
-
-/// Whether an entry is deleted: the mark of the deletion, or `None`. Deleting and restoring
-/// are changes with a mark like any other, the later wins.
-pub type Deleted = Reg<Option<Mark>>;
-
-/// The entries this one was joined into (LF-05): a set of edges, each with the mark of the
-/// join. It only grows, never shrinks: joining cannot be undone, and two devices that joined
-/// different entries both count (union on merge, so the join is commutative, idempotent and
-/// associative). Entries linked by edges, in either direction, are one; see `joined/mod.rs`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Belongs(BTreeMap<Uuid, Mark>);
-
-impl Belongs {
-    /// Adds the edge to `to`; an edge that is there keeps its earlier mark.
-    pub(crate) fn add(&mut self, to: Uuid, at: Mark) {
-        let mark = self.0.get(&to).map_or(at, |old| (*old).min(at));
-        self.0.insert(to, mark);
-    }
-
-    /// The entries this one is joined into.
-    pub(crate) fn links(&self) -> Vec<Uuid> {
-        self.0.keys().copied().collect()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
-    /// The union of the edges.
-    pub(crate) fn join(&self, other: &Self) -> Self {
-        let mut out = self.clone();
-        for (to, at) in &other.0 {
-            out.add(*to, *at);
-        }
-
-        out
-    }
-
-    pub(crate) fn marks(&self) -> impl Iterator<Item = Mark> + '_ {
-        self.0.values().copied()
-    }
-}
 
 /// One project with all it holds (LF-01). Its id is random (v4): the same name made on two
 /// devices is two projects (LF-05).

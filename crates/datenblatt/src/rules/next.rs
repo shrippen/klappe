@@ -1,12 +1,11 @@
 //! Taking values over: next take (LF-11), new setup (LF-20), what changed (LF-12).
 
+use klappe_unterwegs::{Mark, Now, Reg, Stamp};
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::{Mark, Now, Reg};
 use crate::model::{SetupAnswers, Sheet, ShotRef, Slate, Take};
 use crate::rules::EntityKind;
-use crate::stamp::Stamp;
 use crate::template::{FieldId, Kind, Level, Values};
 use crate::value::Value;
 

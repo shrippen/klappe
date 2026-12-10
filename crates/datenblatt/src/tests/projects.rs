@@ -246,15 +246,15 @@ fn an_empty_name_is_refused_for_days_and_projects() {
 
     assert!(matches!(
         sheet.add_day("  ", at(STAMP_A)),
-        Err(VfxError::EmptyName)
+        Err(VfxError::Set(SetError::EmptyName))
     ));
     assert!(matches!(
         sheet.edit_day(day, " \t", date(2026, 12, 3), at(STAMP_A)),
-        Err(VfxError::EmptyName)
+        Err(VfxError::Set(SetError::EmptyName))
     ));
     assert!(matches!(
         sheet.rename("", at(STAMP_A)),
-        Err(VfxError::EmptyName)
+        Err(VfxError::Set(SetError::EmptyName))
     ));
 
     assert_eq!(sheet.days.len(), 1);

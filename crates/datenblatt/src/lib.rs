@@ -8,12 +8,10 @@ mod export;
 mod joined;
 mod keys;
 mod lookup;
-mod mark;
 mod merge;
 mod model;
 mod projects;
 mod rules;
-mod stamp;
 mod standard;
 mod template;
 mod value;
@@ -28,19 +26,20 @@ pub use export::{
 pub use jiff::civil::{Date, Time};
 pub use joined::{join_projects, project_offers, read_as_one, view_ids, write_back};
 pub use keys::all_keys;
-pub use mark::{DeviceId, Mark, Now, Reg};
+// What every module shares, passed on so a user of the data sheet needs one crate.
+pub use klappe_unterwegs::{
+    clean_name, same_name, Belongs, Deleted, DeviceId, Entity, Mark, Now, Reg, SetError, Stamp,
+};
 pub use merge::{merge, merge_projects};
 pub use model::{
-    Belongs, Day, Deleted, Entity, Filter, FilterSpec, Lens, LensSpec, Media, MediaKind, Optics,
-    Settings, SetupAnswers, Sheet, ShotRef, Slate, Splat, Take, DAY_PRESETS, EXPORT_SCHEMA,
-    MIN_SCHEMA, SCHEMA,
+    Day, Filter, FilterSpec, Lens, LensSpec, Media, MediaKind, Optics, Settings, SetupAnswers,
+    Sheet, ShotRef, Slate, Splat, Take, DAY_PRESETS, EXPORT_SCHEMA, MIN_SCHEMA, SCHEMA,
 };
-pub use projects::{clean_name, find_project, replace_projects, same_name, Added};
+pub use projects::{find_project, replace_projects, Added};
 pub use rules::{
     default_date, EntityKind, FieldEdit, FilterEdit, Gap, GapKind, GoneMedia, LensEdit,
     LightWarning, Open, SplatEdit, Step, Target, TrashEntry, TrashKind, TrashName,
 };
-pub use stamp::Stamp;
 pub use template::{ChoiceOption, Field, FieldId, Kind, Label, Level, Template, Values};
 pub use value::{FilterUse, Value};
 

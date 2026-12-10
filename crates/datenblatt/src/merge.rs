@@ -11,9 +11,10 @@
 
 use std::collections::BTreeMap;
 
+use klappe_unterwegs::Entity;
 use uuid::Uuid;
 
-use crate::model::{Day, Entity, Filter, Lens, Media, SetupAnswers, Sheet, Splat, Take, SCHEMA};
+use crate::model::{Day, Filter, Lens, Media, SetupAnswers, Sheet, Splat, Take, SCHEMA};
 use crate::template::{Field, FieldId, Template};
 
 /// An entity that two copies of can be joined.

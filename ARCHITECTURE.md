@@ -30,7 +30,8 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 | `model/` | The project's data, shared by all: project, the register of what is shot (a scene or a content item, with random ids), character, location (the real room; `Location`) with its set (walls and their openings, objects, notes, images, background; `set.rs`), scripted location (a place the screenplay's headings name; `Place`, kept in `orte.toml`), floor plan, shot, the breakdown (element, scene sheet; `breakdown.rs`), the team (person, contact, casting; `team.rs`). |
 | `imagehead/` | Reads the header of an image file; depends on nothing. |
 | `zip/` | Writes a ZIP archive of stored entries, reads one entry of an archive (stored or deflated, with its CRC-32 checked), inflates (raw deflate for the entries, zlib for the PNG data of `export/`) and has the CRC-32 that these and PNG need; depends on nothing. |
-| `datenblatt/` | The data sheet from the set, kept by Klappe Companion (`unterwegs/` in `FORMAT.md`, E-19): shooting days, takes by slate, splats, the project's field template, lenses and filters, their rules, the merge of all devices' files by a mark per value, and the export formats as bytes. No files, no window, no clock; depends only on `zip/` in the workspace. Klappe Companion uses it as a Git dependency. |
+| `datenblatt/` | The data sheet from the set, kept by Klappe Companion (`unterwegs/` in `FORMAT.md`, E-19): shooting days, takes by slate, splats, the project's field template, lenses and filters, their rules, the merge of all devices' files by a mark per value, and the export formats as bytes. No files, no window, no clock; depends only on `zip/` and `unterwegs/` in the workspace. Klappe Companion uses it as a Git dependency. |
+| `unterwegs/` (crate) | What the data from the set has in common for every module of Klappe Companion (E-27): marks and registers that make two devices' data joinable, entries with an id, a birth and a deletion, groups of joined entries, the rule for names, points in time. No files, no window, no clock; knows no module; depends on nothing in the workspace. |
 | `material/` | The files of a shoot (D-68): sources, files as scanned, recordings (one take in several files: original, proxy, sidecar, chapters, an image series), roles and tasks, where a recording belongs, and the suggestions for role, slate and witness with their reasons; the catalogue of a source as YAML text. No files, no window, no clock, no processes; depends on nothing in the workspace. |
 | `remote/` | The only door to a server (D-73): WebDAV over HTTPS (list a folder, or a whole tree of them, with ETag, size and date, fetch, put and delete under a condition such as `If-Match`, make a folder) with the account it is given, trusting only the system's certificates (on the desktop it reads them itself, feature `system-roots`); Nextcloud's browser login (Login Flow v2), which yields such an account; bytes in and out, no project, no files, no keystore. Moved here from Klappe Companion, which uses it as a Git dependency. |
 | `abgleich/` | The WebDAV sync's decisions (D-73): from this machine's files, the server's listing and the state of each file at the last sync, which files go up, come down, are deleted or clash; the state as YAML text, and how a server folder is written in it (address and back). No files, no network, no clock; depends on nothing in the workspace. |
@@ -62,6 +63,7 @@ Each block is one crate under `crates/`, unless the path says otherwise.
  model/                                 imagehead/  used by store/ and export/
                                         zip/        used by store/, export/ and datenblatt/
                                         datenblatt/ used by services/ (and Klappe Companion)
+                                        unterwegs/  used by datenblatt/ (and Klappe Companion)
                                         material/   for services/
                                         abgleich/   for services/ (sync decisions)
                                         remote/     used by services/ (WebDAV; and Klappe Companion)
@@ -75,7 +77,8 @@ Each block is one crate under `crates/`, unless the path says otherwise.
 - A block depends only on the layer directly below it; the dependencies are the ones in
   its `Cargo.toml`. Nothing depends upwards.
 - Exception: `services/` also depends on `model/`, whose types it passes on, and on
-  `datenblatt/`, which stands at the bottom beside `imagehead/`; `datenblatt/` itself depends on `zip/`.
+  `datenblatt/`, which stands at the bottom beside `imagehead/`; `datenblatt/` itself depends on `zip/` and
+  `unterwegs/`.
 - Surfaces (`app/`, `tui/`, `cli/`) depend on `services/` only (`app/` also on `mcp/`, below):
   never on files, export, `stellprobe/` or `model/` directly. What they need, `services/`
   re-exports.
@@ -83,8 +86,10 @@ Each block is one crate under `crates/`, unless the path says otherwise.
   `app/` uses it. The window owns the session, so it serves the tools: a thread per
   connection hands each call to the Qt thread (`bridge/assistant.rs`), which answers it with
   `mcp/` on the session. `klappe mcp` touches no project; it only pipes calls to the window.
-- `datenblatt/` stands beside `imagehead/` and `raster/`: it depends on `zip/` only in the
-  workspace (Klappe Companion gets `zip/` through it), and only `services/` uses it. `store/` reads and writes the files of `unterwegs/`
+- `datenblatt/` stands beside `imagehead/` and `raster/`: it depends on `zip/` and
+  `unterwegs/` only in the workspace (Klappe Companion gets `zip/` through it), and only
+  `services/` uses it. `unterwegs/` (the crate) depends on nothing and only `datenblatt/` uses
+  it, later the other modules' crates too; `services/` takes its types through `datenblatt/`. `store/` reads and writes the files of `unterwegs/`
   as bytes and never parses them; `services/` hands the bytes to `datenblatt/`. Klappe writes
   only its own file there (E-19); shots and the checklist stay Klappe's own data, and what
   comes from the set reaches them only through an edit in the session (E-20).

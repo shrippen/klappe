@@ -2,14 +2,13 @@
 
 use std::collections::BTreeMap;
 
+use klappe_unterwegs::{Mark, Reg, Stamp};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use uuid::Uuid;
 
 use crate::distance::Distance;
 use crate::error::VfxError;
-use crate::mark::{Mark, Reg};
-use crate::stamp::Stamp;
 use crate::template::{ChoiceOption, Field, FieldId, Kind};
 
 /// The standard field whose text is an angle or a time (LF-14).
