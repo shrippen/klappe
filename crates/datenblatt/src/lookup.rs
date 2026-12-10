@@ -1,10 +1,10 @@
 //! Finding entities by id and walking the hierarchy.
 
+use klappe_unterwegs::{Entity, Mark};
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::Mark;
-use crate::model::{Day, Entity, Filter, Lens, SetupAnswers, Sheet, Splat, Take};
+use crate::model::{Day, Filter, Lens, SetupAnswers, Sheet, Splat, Take};
 use crate::template::{Field, Values};
 use crate::value::Value;
 

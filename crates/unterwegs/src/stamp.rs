@@ -12,7 +12,7 @@ use jiff::tz::{Offset, TimeZone};
 use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::error::VfxError;
+use crate::error::SetError;
 
 const FORMAT: &str = "%Y-%m-%dT%H:%M:%S%:z";
 /// Length of `+01:00`.
@@ -50,8 +50,8 @@ impl Stamp {
     }
 
     /// `time` of `date` read in `offset`, seconds as the time has them.
-    pub fn at_clock(date: Date, time: Time, offset: Offset) -> Result<Self, VfxError> {
-        let bad = || VfxError::Time(format!("{date} {time}"));
+    pub fn at_clock(date: Date, time: Time, offset: Offset) -> Result<Self, SetError> {
+        let bad = || SetError::Time(format!("{date} {time}"));
         let at = offset
             .to_timestamp(date.to_datetime(time))
             .map_err(|_| bad())?;
@@ -94,10 +94,10 @@ impl fmt::Display for Stamp {
 }
 
 impl FromStr for Stamp {
-    type Err = VfxError;
+    type Err = SetError;
 
-    fn from_str(text: &str) -> Result<Self, VfxError> {
-        let bad = || VfxError::Time(text.to_string());
+    fn from_str(text: &str) -> Result<Self, SetError> {
+        let bad = || SetError::Time(text.to_string());
         let at: Timestamp = text.parse().map_err(|_| bad())?;
         let offset = parse_offset(text).ok_or_else(bad)?;
 

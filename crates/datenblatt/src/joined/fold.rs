@@ -14,14 +14,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use klappe_unterwegs::{same_name, Deleted, Entity, Reg};
 use serde::Serialize;
 use uuid::Uuid;
 
 use super::{age, roots};
-use crate::mark::Reg;
 use crate::merge::{join_field, join_list};
-use crate::model::{Day, Deleted, Entity, Filter, Lens, Optics, SetupAnswers, Sheet, Splat, Take};
-use crate::projects::same_name;
+use crate::model::{Day, Filter, Lens, Optics, SetupAnswers, Sheet, Splat, Take};
 use crate::template::{Field, FieldId, Kind, Template};
 
 /// The projects as the app shows them: each oldest project with everything that belongs to

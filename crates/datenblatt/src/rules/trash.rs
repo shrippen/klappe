@@ -11,12 +11,12 @@
 //! parent. A child restored out of a deleted parent brings the parent back alone, without
 //! its other children: the parent is its container.
 
+use klappe_unterwegs::{Entity, Mark, Now, Reg};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::{Mark, Now, Reg};
-use crate::model::{Entity, Sheet, Slate};
+use crate::model::{Sheet, Slate};
 use crate::template::{Field, Label};
 
 /// What a trash entry is.

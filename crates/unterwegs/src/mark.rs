@@ -13,7 +13,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::error::VfxError;
+use crate::error::SetError;
 use crate::stamp::Stamp;
 
 /// Length of a device id as text.
@@ -39,10 +39,10 @@ impl fmt::Display for DeviceId {
 }
 
 impl FromStr for DeviceId {
-    type Err = VfxError;
+    type Err = SetError;
 
-    fn from_str(text: &str) -> Result<Self, VfxError> {
-        let bad = || VfxError::Mark(text.to_string());
+    fn from_str(text: &str) -> Result<Self, SetError> {
+        let bad = || SetError::Mark(text.to_string());
         if text.len() != DEVICE_HEX_LEN {
             return Err(bad());
         }
@@ -113,10 +113,10 @@ impl fmt::Display for Mark {
 }
 
 impl FromStr for Mark {
-    type Err = VfxError;
+    type Err = SetError;
 
-    fn from_str(text: &str) -> Result<Self, VfxError> {
-        let bad = || VfxError::Mark(text.to_string());
+    fn from_str(text: &str) -> Result<Self, SetError> {
+        let bad = || SetError::Mark(text.to_string());
         // From the right, so a negative `secs` keeps its sign.
         let mut parts = text.rsplitn(MARK_PARTS, '-');
         let device = parts.next().ok_or_else(bad)?.parse()?;
@@ -180,5 +180,44 @@ impl<T: Serialize + Clone> Reg<T> {
         }
 
         other.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn marks_only_go_up_and_read_back() {
+        let device = DeviceId::new(0xa1b2_c3d4);
+        let high = Mark::new(100, 5, DeviceId::new(7));
+
+        // A clock ahead: the clock. Equal or behind: the same second, the next count.
+        assert_eq!(Mark::after(high, 200, device), Mark::new(200, 0, device));
+        assert_eq!(Mark::after(high, 100, device), Mark::new(100, 6, device));
+        assert_eq!(Mark::after(high, 50, device), Mark::new(100, 6, device));
+        assert!(Mark::after(high, 50, device) > high);
+
+        let text = Mark::new(1_780_000_000, 3, device).to_string();
+        assert_eq!(text, "1780000000-3-a1b2c3d4");
+        assert_eq!(
+            text.parse::<Mark>().unwrap(),
+            Mark::new(1_780_000_000, 3, device)
+        );
+        assert!(Mark::ZERO < Mark::new(0, 1, DeviceId::ZERO));
+        assert!("1-2".parse::<Mark>().is_err());
+        assert!("1-2-xyz".parse::<Mark>().is_err());
+    }
+
+    #[test]
+    fn the_later_value_wins_and_equal_marks_agree_both_ways() {
+        let at = |secs| Mark::new(secs, 0, DeviceId::new(1));
+        let old = Reg::new("b", at(1));
+        let new = Reg::new("a", at(2));
+        let twin = Reg::new("c", at(2));
+
+        assert_eq!(old.join(&new), new);
+        assert_eq!(new.join(&old), new);
+        assert_eq!(new.join(&twin), twin.join(&new));
     }
 }

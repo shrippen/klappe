@@ -129,7 +129,7 @@ fn joining_shows_one_project_with_the_days_of_both_and_copies_nothing() {
     assert_eq!(dev.stored(t.p1).days.len(), 1);
     assert_eq!(dev.stored(t.p2).days.len(), 1);
     assert_eq!(dev.stored(t.p2).belongs.links(), vec![t.p1]);
-    assert!(dev.stored(t.p1).belongs.is_empty());
+    assert!(dev.stored(t.p1).belongs.links().is_empty());
 }
 
 #[test]

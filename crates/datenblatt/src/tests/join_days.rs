@@ -122,7 +122,7 @@ fn joining_shows_one_day_with_all_takes_and_copies_nothing() {
     let young = stored.days.iter().find(|d| d.id == s.d2).unwrap();
     let old = stored.days.iter().find(|d| d.id == s.d1).unwrap();
     assert_eq!(young.belongs.links(), vec![s.d1]);
-    assert!(old.belongs.is_empty());
+    assert!(old.belongs.links().is_empty());
     assert_eq!(stored.take(s.t2).unwrap().day_id, s.d2);
 }
 

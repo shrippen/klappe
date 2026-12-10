@@ -19,16 +19,10 @@ pub enum VfxError {
     NoSchema,
     #[error("Git conflict markers at line {line}")]
     Conflict { line: usize },
-    #[error("invalid time {0:?}")]
-    Time(String),
     #[error("{0:?} is no id")]
     BadId(String),
-    #[error("invalid mark {0:?}")]
-    Mark(String),
     #[error("no field {0:?} for this entity")]
     UnknownField(String),
-    #[error("a name cannot be empty")]
-    EmptyName,
     #[error("the picture takes letters and digits, the setup digits only")]
     BadSlate,
     #[error("the value does not fit field {0:?}")]
@@ -53,6 +47,8 @@ pub enum VfxError {
     NotAnAnswer(String),
     #[error("these two cannot be joined: the same entry, or already one")]
     NotJoinable,
+    #[error(transparent)]
+    Set(#[from] klappe_unterwegs::SetError),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]

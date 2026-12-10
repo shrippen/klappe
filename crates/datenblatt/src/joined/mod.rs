@@ -18,20 +18,14 @@ mod fold;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use klappe_unterwegs::{age, roots, same_name, Entity, Now, Part};
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::{Mark, Now};
-use crate::model::{Day, Entity, Sheet};
-use crate::projects::same_name;
+use crate::model::{Day, Sheet};
 
 pub use back::write_back;
 pub use fold::read_as_one;
-
-/// An entry that can belong to others of its kind.
-trait Part: Entity {
-    fn links(&self) -> Vec<Uuid>;
-}
 
 impl Part for Sheet {
     fn links(&self) -> Vec<Uuid> {
@@ -43,50 +37,6 @@ impl Part for Day {
     fn links(&self) -> Vec<Uuid> {
         self.belongs.links()
     }
-}
-
-/// How old an entry is: the order of joining and of the group's root.
-fn age<T: Entity>(entry: &T) -> (Mark, Uuid) {
-    (entry.born(), entry.id())
-}
-
-/// The oldest entry of each one's group: entries linked by `belongs`, in either direction,
-/// are one group. An edge to an entry that is not there is ignored.
-fn roots<T: Part>(items: &[T]) -> BTreeMap<Uuid, Uuid> {
-    let ages: BTreeMap<Uuid, (Mark, Uuid)> = items.iter().map(|e| (e.id(), age(e))).collect();
-    let mut near: BTreeMap<Uuid, Vec<Uuid>> = BTreeMap::new();
-    for item in items {
-        for to in item.links().into_iter().filter(|t| ages.contains_key(t)) {
-            near.entry(item.id()).or_default().push(to);
-            near.entry(to).or_default().push(item.id());
-        }
-    }
-
-    let mut roots = BTreeMap::new();
-    for start in ages.keys() {
-        if roots.contains_key(start) {
-            continue;
-        }
-        let mut group = vec![*start];
-        let mut at = 0;
-        while at < group.len() {
-            for next in near.get(&group[at]).into_iter().flatten() {
-                if !group.contains(next) {
-                    group.push(*next);
-                }
-            }
-            at += 1;
-        }
-
-        let oldest = group
-            .iter()
-            .min_by_key(|id| ages[id])
-            .copied()
-            .unwrap_or(*start);
-        roots.extend(group.into_iter().map(|id| (id, oldest)));
-    }
-
-    roots
 }
 
 /// The id under which the app shows each stored project and day: that of the oldest entry of

@@ -1544,6 +1544,7 @@ name = "klappe-datenblatt"
 version = "0.0.1"
 dependencies = [
  "jiff",
+ "klappe-unterwegs",
  "klappe-zip",
  "serde",
  "serde_json",
@@ -1690,6 +1691,17 @@ dependencies = [
  "ratatui",
  "serde_json",
  "unicode-width 0.2.3",
+]
+
+[[package]]
+name = "klappe-unterwegs"
+version = "0.0.1"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

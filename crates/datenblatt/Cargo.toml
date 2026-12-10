@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 jiff.workspace = true
+klappe-unterwegs.workspace = true
 klappe-zip.workspace = true
 serde.workspace = true
 serde_json.workspace = true

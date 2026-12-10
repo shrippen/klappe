@@ -1,0 +1,18 @@
+[package]
+name = "klappe-unterwegs"
+description = "What the data from set has in common for every module (unterwegs/, E-19): marks, registers, entries, groups, names, stamps. No files, no window, no clock."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

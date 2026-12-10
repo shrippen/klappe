@@ -1,12 +1,12 @@
 //! The warnings of a take or splat: the light warning of LF-32 and the doubled slate of
 //! LF-16. Never block; the page shows the text for the key.
 
+use klappe_unterwegs::Stamp;
 use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::model::{Settings, Sheet};
 use crate::rules::{GapKind, Target};
-use crate::stamp::Stamp;
 
 const SECS_PER_HOUR: f64 = 3600.0;
 

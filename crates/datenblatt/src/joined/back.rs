@@ -12,7 +12,9 @@ use std::collections::BTreeMap;
 
 use super::fold::Maps;
 use super::{age, roots};
-use crate::model::{Day, Entity, Filter, Lens, Media, SetupAnswers, Sheet, Splat, Take};
+use klappe_unterwegs::Entity;
+
+use crate::model::{Day, Filter, Lens, Media, SetupAnswers, Sheet, Splat, Take};
 use crate::template::Field;
 
 /// The stored projects of one joined project, the oldest first, and what maps their fields.
