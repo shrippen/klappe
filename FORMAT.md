@@ -737,7 +737,7 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   am Blatt selbst gilt dabei nicht: seine Tage, Takes und Splats zählen, solange sie nicht selbst
   gelöscht sind.
 - Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, später
-  `begehung/`, `sucher/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
+  `licht/`, `sucher/`, `begehung/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
   Id der Installation, mit der auch ihre Änderungsmarken zeichnen (8 Hexziffern). Klappe ist ein Gerät wie jedes Handy
   und hat seine eigene Datei.
 - Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im Konfigurationsordner;
