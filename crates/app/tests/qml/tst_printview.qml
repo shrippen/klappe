@@ -78,4 +78,37 @@ TestCase {
 
         compare(flips, 0)
     }
+
+    readonly property var threePages: ({
+        fontPt: 12, ascentPt: 10,
+        pages: [0, 1, 2].map(() => ({ width: 595, height: 842, texts: [] }))
+    })
+
+    QtObject {
+        id: threeFake
+        function scriptPrintJson() { return JSON.stringify(tc.threePages) }
+    }
+
+    Component {
+        id: centerComponent
+        PrintView { texts: de; controller: threeFake }
+    }
+
+    // Every page stands in the middle of the room left of the bar, with or without the bar.
+    function test_pages_stand_in_the_middle() {
+        for (const size of [{ w: 400, h: 3000 }, { w: 400, h: 500 }]) {
+            const view = createTemporaryObject(centerComponent, tc, { width: size.w, height: size.h })
+            view.reload()
+            wait(100)
+            for (let i = 0; i < 2; i++) {
+                view.positionViewAtIndex(i, ListView.Beginning)
+                const page = view.itemAtIndex(i)
+                verify(page)
+                const left = page.x
+                const right = view.rowWidth - page.x - page.width
+                verify(left > 0, "page " + i + " at the left edge, h " + size.h)
+                fuzzyCompare(left, right, 1)
+            }
+        }
+    }
 }

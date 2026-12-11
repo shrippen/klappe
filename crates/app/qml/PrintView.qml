@@ -56,7 +56,9 @@ KanteListView {
         required property int index
 
         objectName: "page." + index
-        x: (sheetList.rowWidth - width) / 2
+        // An anchor, not x: the list sets a delegate's x when it makes it. Centred left of the bar.
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        anchors.horizontalCenterOffset: -(sheetList.width - sheetList.rowWidth) / 2
         width: modelData.width * sheetList.zoom
         height: modelData.height * sheetList.zoom
         color: KanteStyle.cardColor
