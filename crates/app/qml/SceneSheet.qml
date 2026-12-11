@@ -20,7 +20,7 @@ import "ProjectData.js" as ProjectData
 //  │ [Kategorie hinzufügen ▾]                       │
 //  │ VORSCHLÄGE AUS DEM SET  ┆Vase┆ ✓ ×              │
 //  └────────────────────────────────────────────────┘
-Flickable {
+KanteScrollArea {
     id: sheetView
 
     required property var texts
@@ -43,12 +43,6 @@ Flickable {
     /// Project characters that are neither speaking nor present.
     readonly property var otherFigures: !sheet ? [] : (project.characters || []).filter(c =>
         !sheet.speaking.some(f => f.id === c.id) && !sheet.present.some(f => f.id === c.id))
-
-    clip: true
-    contentWidth: width
-    contentHeight: column.implicitHeight + Kirigami.Units.largeSpacing * 2
-    boundsBehavior: Flickable.StopAtBounds
-    QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
 
     onSceneChanged: {
         extraCategories = []
@@ -125,7 +119,7 @@ Flickable {
         id: column
         x: Kirigami.Units.largeSpacing
         y: Kirigami.Units.largeSpacing
-        width: Math.min(sheetView.width - Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 50)
+        width: Math.min(parent.width - Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 50)
         spacing: Kirigami.Units.largeSpacing
 
         QQC2.Label {
@@ -428,6 +422,13 @@ Flickable {
                 }
             }
         }
+    }
+
+    // The margin below the column: the scroll area is as high as its children.
+    Item {
+        y: column.y + column.height
+        width: 1
+        height: Kirigami.Units.largeSpacing
     }
 
     LookMenu {

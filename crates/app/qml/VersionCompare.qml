@@ -199,7 +199,7 @@ KanteDialog {
             }
         }
 
-        ListView {
+        KanteListView {
             id: rows
             objectName: "compareRows"
             Layout.fillWidth: true
@@ -210,7 +210,6 @@ KanteDialog {
             keyNavigationEnabled: true
             spacing: Kirigami.Units.smallSpacing
             Accessible.name: dialog.texts.t("version.scenes")
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: bar }
 
             Kirigami.PlaceholderMessage {
                 objectName: "compareNone"
@@ -226,7 +225,7 @@ KanteDialog {
                 required property int index
                 objectName: "compare." + index
                 readonly property string meta: dialog.status(modelData)
-                width: ListView.view.width
+                width: ListView.view.rowWidth
                 implicitHeight: pair.implicitHeight + Kirigami.Units.smallSpacing * 2
                 opacity: modelData.status === "same" && modelData.place === "kept" ? KanteStyle.dimOpacity : 1
                 Accessible.role: Accessible.ListItem
@@ -245,7 +244,7 @@ KanteDialog {
                     id: pair
                     x: Kirigami.Units.smallSpacing
                     y: Kirigami.Units.smallSpacing
-                    width: parent.width - bar.width - Kirigami.Units.smallSpacing * 2
+                    width: parent.width - Kirigami.Units.smallSpacing * 2
                     spacing: Kirigami.Units.smallSpacing
 
                     // The heads: a side without the scene keeps its cell, empty.

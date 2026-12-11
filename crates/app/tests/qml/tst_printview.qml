@@ -42,7 +42,7 @@ TestCase {
 
     function test_emphasis_shows_as_face_and_underline() {
         const view = createTemporaryObject(viewComponent, tc)
-        view.refresh()
+        view.reload()
         wait(50)
 
         const plain = line(view, 0)
@@ -58,5 +58,57 @@ TestCase {
         const both = line(view, 3)
         verify(both.font.bold && both.font.italic && both.font.underline)
         compare(both.text, "allein")
+    }
+
+    Component {
+        id: narrowComponent
+        PrintView { width: 400; height: 535; texts: de; controller: fake }
+    }
+
+    // A page about as high as the view: the bar must not come and go, resizing the page each
+    // time (review of #608: 93 changes a second).
+    function test_the_bar_settles_at_a_page_high_view() {
+        const view = createTemporaryObject(narrowComponent, tc)
+        view.reload()
+        wait(100)
+        let flips = 0
+        view.shownChanged.connect(() => flips++)
+
+        wait(500)
+
+        compare(flips, 0)
+    }
+
+    readonly property var threePages: ({
+        fontPt: 12, ascentPt: 10,
+        pages: [0, 1, 2].map(() => ({ width: 595, height: 842, texts: [] }))
+    })
+
+    QtObject {
+        id: threeFake
+        function scriptPrintJson() { return JSON.stringify(tc.threePages) }
+    }
+
+    Component {
+        id: centerComponent
+        PrintView { texts: de; controller: threeFake }
+    }
+
+    // Every page stands in the middle of the room left of the bar, with or without the bar.
+    function test_pages_stand_in_the_middle() {
+        for (const size of [{ w: 400, h: 3000 }, { w: 400, h: 500 }]) {
+            const view = createTemporaryObject(centerComponent, tc, { width: size.w, height: size.h })
+            view.reload()
+            wait(100)
+            for (let i = 0; i < 2; i++) {
+                view.positionViewAtIndex(i, ListView.Beginning)
+                const page = view.itemAtIndex(i)
+                verify(page)
+                const left = page.x
+                const right = view.rowWidth - page.x - page.width
+                verify(left > 0, "page " + i + " at the left edge, h " + size.h)
+                fuzzyCompare(left, right, 1)
+            }
+        }
     }
 }

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 
@@ -28,7 +27,7 @@ ColumnLayout {
         id: sceneRow
         KanteListRow {
             required property var modelData
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             leadingText: modelData.number
             leadingWidth: Kirigami.Units.gridUnit * 3
             text: modelData.heading !== "" || modelData.inBook ? modelData.heading : list.texts.t("scene.notInBook")
@@ -50,7 +49,7 @@ ColumnLayout {
         KanteListRow {
             required property var modelData
             readonly property int sceneCount: modelData.scenes.length
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             text: modelData.name
             subtitle: modelData.location_name === ""
                 ? list.texts.t(sceneCount === 1 ? "place.count1" : "place.count", { count: sceneCount })
@@ -73,7 +72,7 @@ ColumnLayout {
         id: locationRow
         KanteListRow {
             required property var modelData
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             text: modelData.name
             // Its scripted locations before the size (D-57).
             subtitle: list.texts.t("location.subtitle", {
@@ -93,7 +92,7 @@ ColumnLayout {
         id: characterRow
         KanteListRow {
             required property var modelData
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             text: modelData.name
             meta: modelData.short
             subtitle: modelData.group > 0 ? list.texts.t("character.groupOf", { count: modelData.group }) : ""
@@ -113,7 +112,7 @@ ColumnLayout {
         Layout.fillHeight: true
         Layout.minimumHeight: Kirigami.Units.gridUnit * 12
 
-        ListView {
+        KanteListView {
             id: rows
             objectName: "rows"
             anchors.fill: parent
@@ -129,7 +128,6 @@ ColumnLayout {
             delegate: list.kind === "scene" ? sceneRow
                 : list.kind === "place" ? placeRow
                 : list.kind === "location" ? locationRow : characterRow
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         }
         KanteEmptyState {
             objectName: "empty"

@@ -245,14 +245,13 @@ ColumnLayout {
         text: list.texts.t("scenelist.noMatch")
     }
 
-    ListView {
+    KanteListView {
         id: rows
         objectName: "sceneRows"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
         model: list.items
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         delegate: KanteListRow {
             id: row
             required property var modelData
@@ -260,7 +259,7 @@ ColumnLayout {
             readonly property bool section: modelData.kind === "section"
             readonly property var scene: modelData.scene ?? ({})
             objectName: section ? "section." + modelData.line : "scene." + scene.id
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             density: KanteListRow.Density.Compact
             opacity: section || scene.inBook ? 1 : KanteStyle.dimOpacity
             leadingText: section ? "" : scene.number

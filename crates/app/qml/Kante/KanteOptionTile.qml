@@ -22,6 +22,7 @@ import "."
  * media    (1.86) extra content shown above the name and hint, such as preview pictures: `media: Image { ... }`
  *           (or several items in a list); the tile keeps its own name and hint styling. Not a default
  *           property, so a tile without it is as before.
+ * barColor (1.86) a 4 px bar along the top edge, such as a state (say it in words too); none by default.
  * Kante and Kante Light cut the top right corner; System: square, platform colours.
  */
 QQC2.AbstractButton {
@@ -29,6 +30,7 @@ QQC2.AbstractButton {
 
     property string hint: ""
     property string glyph: ""
+    property color barColor: "transparent"
     // Items for the slot above the name and hint (children of a column that takes the tile's width).
     property alias media: mediaSlot.data
 
@@ -53,6 +55,7 @@ QQC2.AbstractButton {
              : tile.hovered ? Qt.tint(KanteStyle.cardColor, KanteStyle.tint1Color)
              : KanteStyle.cardColor
         borderColor: tile.checked ? "transparent" : KanteStyle.frameColor
+        barColor: tile.barColor
         chamfer: KanteStyle.chamferSmall
 
         // Selection frame (2 px) and keyboard ring (1 px, further in on a chosen tile): outlines

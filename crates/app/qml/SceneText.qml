@@ -208,19 +208,13 @@ ColumnLayout {
         Layout.fillWidth: true
     }
 
-    Flickable {
-        id: flick
+    KanteScrollArea {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        clip: true
-        contentWidth: width
-        contentHeight: column.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
 
         Column {
             id: column
-            width: flick.width
+            width: parent.width
             spacing: Kirigami.Units.smallSpacing
 
             Repeater {

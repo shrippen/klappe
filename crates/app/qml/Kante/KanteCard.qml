@@ -60,13 +60,13 @@ Item {
             PathLine { x: 0; y: 0 }
         }
 
-        // Accent bar, cut with the same corner.
+        // Accent bar, cut with the same corner; without a cut it ends with the card.
         ShapePath {
             fillColor: card.barColor
             strokeWidth: -1
             startX: 0; startY: 0
             PathLine { x: card.width - card.chamfer - card.grow; y: 0 }
-            PathLine { x: card.width - card.chamfer - card.grow + card.barHeight; y: card.barHeight }
+            PathLine { x: Math.min(card.width, card.width - card.chamfer - card.grow + card.barHeight); y: card.barHeight }
             PathLine { x: 0; y: card.barHeight }
             PathLine { x: 0; y: 0 }
         }

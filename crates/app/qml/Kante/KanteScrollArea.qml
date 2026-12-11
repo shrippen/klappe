@@ -13,7 +13,7 @@ import "."
  *   contentY       the scroll position (writable); scrollBy(px), scrollToTop(), scrollToEnd()
  *   scrollable     content is higher than the view; only then the bar shows and takes its gutter
  *   barWidth       width of the bar's gutter
- * Bar: drag the handle, click the track to page, wheel anywhere. Keys (when the area has focus):
+ * Bar (KanteScrollBar): drag the handle, click the track to page, wheel anywhere. Keys (when the area has focus):
  * Page Up / Down, Home, End. Notches ease over `durationFast` with KanteStyle.animate, else jump.
  * A child that scrolls itself (a ListView, a Flickable) keeps its wheel events while it can
  * move in that direction; at its end the area takes them. Kante, Kante Light and System: all
@@ -149,71 +149,22 @@ Item {
         easing.type: Easing.OutCubic
     }
 
-    // The bar: a track the full height and a handle sized by the share of the content in view.
-    Item {
-        id: bar
-        objectName: "kanteScrollBar"
+    KanteScrollBar {
         visible: area.scrollable
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: area.barWidth
+        viewHeight: flick.height
+        contentHeight: flick.contentHeight
+        position: flick.contentY
 
-        readonly property real minHandle: KanteStyle.unit(28)
-        readonly property real handleHeight: Math.min(height, Math.max(minHandle, height * flick.height / Math.max(1, flick.contentHeight)))
-        readonly property real room: Math.max(1, height - handleHeight)
-        readonly property real handleY: area.maxY > 0 ? area.clamp(flick.contentY) / area.maxY * room : 0
-
-        Rectangle {
-            id: track
-            anchors.fill: parent
-            color: KanteStyle.sunkenColor
-            radius: KanteStyle.edgeRadius
-            border.width: KanteStyle.borderWidth
-            border.color: KanteStyle.ruleColor
+        onDragTo: function (y) {
+            area.scrollTo(y, true)
         }
-
-        Rectangle {
-            id: handle
-            objectName: "kanteScrollHandle"
-            x: KanteStyle.borderWidth
-            y: bar.handleY
-            width: parent.width - 2 * KanteStyle.borderWidth
-            height: bar.handleHeight
-            radius: KanteStyle.edgeRadius
-            color: mouse.dragging ? KanteStyle.focusColor : (mouse.containsMouse ? KanteStyle.accentColor : KanteStyle.mutedTextColor)
-            Behavior on color {
-                ColorAnimation { duration: KanteStyle.durationFast }
-            }
+        onPage: function (direction) {
+            area.scrollBy(direction * flick.height * 0.9)
         }
-
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            property bool dragging: false
-            property real grabY: 0
-
-            onPressed: function (e) {
-                const onHandle = e.y >= bar.handleY && e.y <= bar.handleY + bar.handleHeight
-                if (!onHandle) {
-                    // Click on the track: one page towards the click.
-                    area.scrollBy((e.y < bar.handleY ? -1 : 1) * flick.height * 0.9)
-                    return
-                }
-                dragging = true
-                grabY = e.y - bar.handleY
-                ease.stop()
-            }
-            onPositionChanged: function (e) {
-                if (!dragging) {
-                    return
-                }
-                const y = (e.y - grabY) / bar.room * area.maxY
-                area.scrollTo(y, true)
-            }
-            onReleased: dragging = false
-            onCanceled: dragging = false
-        }
+        onGrabbed: ease.stop()
     }
 }

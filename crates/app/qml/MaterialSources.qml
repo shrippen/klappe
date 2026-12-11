@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 import "MaterialData.js" as MaterialData
@@ -95,21 +94,20 @@ ColumnLayout {
         Layout.topMargin: Kirigami.Units.largeSpacing
     }
 
-    ListView {
+    KanteListView {
         id: filters
         objectName: "filterRows"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
         model: column.material.filters
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         section.property: "group"
         section.delegate: KanteSectionLabel {
             required property string section
             // The first and the last group have no name of their own; the list sets `visible`
             // itself, so they take no height.
             readonly property bool named: section === "day" || section === "scene"
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             height: named ? implicitHeight : 0
             topPadding: Kirigami.Units.smallSpacing
             text: named ? column.texts.t("material.group." + section) : ""
@@ -117,7 +115,7 @@ ColumnLayout {
         delegate: KanteListRow {
             required property var modelData
             objectName: "filter." + modelData.key
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             density: KanteListRow.Density.Compact
             text: modelData.label
             count: String(modelData.count)
