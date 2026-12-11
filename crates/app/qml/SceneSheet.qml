@@ -424,6 +424,13 @@ KanteScrollArea {
         }
     }
 
+    // The margin below the column: the scroll area is as high as its children.
+    Item {
+        y: column.y + column.height
+        width: 1
+        height: Kirigami.Units.largeSpacing
+    }
+
     LookMenu {
         id: lookMenu
         objectName: "lookMenu"

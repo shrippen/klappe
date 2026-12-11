@@ -59,4 +59,23 @@ TestCase {
         verify(both.font.bold && both.font.italic && both.font.underline)
         compare(both.text, "allein")
     }
+
+    Component {
+        id: narrowComponent
+        PrintView { width: 400; height: 535; texts: de; controller: fake }
+    }
+
+    // A page about as high as the view: the bar must not come and go, resizing the page each
+    // time (review of #608: 93 changes a second).
+    function test_the_bar_settles_at_a_page_high_view() {
+        const view = createTemporaryObject(narrowComponent, tc)
+        view.reload()
+        wait(100)
+        let flips = 0
+        view.shownChanged.connect(() => flips++)
+
+        wait(500)
+
+        compare(flips, 0)
+    }
 }

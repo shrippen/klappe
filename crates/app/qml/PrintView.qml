@@ -23,7 +23,9 @@ KanteListView {
     /// Pixels per point: a 96 dpi screen shows the paper at its size; a narrower view less.
     readonly property real fullScale: 96 / 72
     readonly property real pageWidth: sheet.pages.length > 0 ? sheet.pages[0].width : 1
-    readonly property real zoom: Math.min(fullScale, (rowWidth - 2 * Kirigami.Units.largeSpacing) / pageWidth)
+    /// Leaves the bar's room whether it shows or not: a zoom that followed the bar would hide
+    /// the bar by shrinking the page, then show it again, without end.
+    readonly property real zoom: Math.min(fullScale, (width - barWidth - 2 * Kirigami.Units.largeSpacing) / pageWidth)
 
     /// The index of the title page among the pages, -1 without one: a click on it asks for the form.
     property int titleIndex: -1
