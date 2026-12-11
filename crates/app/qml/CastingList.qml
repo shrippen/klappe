@@ -56,18 +56,17 @@ ColumnLayout {
 
     KanteSectionLabel { text: list.texts.t("casting.roles"); rule: true; Layout.fillWidth: true }
 
-    ListView {
+    KanteListView {
         id: rowsView
         objectName: "roleRows"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
         model: list.rows
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         delegate: KanteListRow {
             required property var modelData
             objectName: "role." + modelData.role.id
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             density: KanteListRow.Density.Compact
             leadingText: modelData.casting && modelData.casting.number !== null ? String(modelData.casting.number) : "–"
             leadingWidth: Kirigami.Units.gridUnit * 2

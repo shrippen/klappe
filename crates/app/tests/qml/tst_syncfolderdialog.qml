@@ -203,4 +203,24 @@ TestCase {
         compare(picker.path, "Privat")
         picker.dialog.close()
     }
+
+    function test_rows_end_left_of_the_scroll_bar() {
+        const picker = make()
+        const names = []
+        for (let i = 0; i < 40; i++) {
+            names.push("Ordner " + i)
+        }
+        fake.listing("", names)
+
+        const list = findChild(picker.dialog.contentItem, "folderList")
+        const row = rowAt(picker, 1)
+        const bar = findChild(list, "kanteScrollBar")
+        verify(bar)
+        tryVerify(() => bar.visible)
+
+        const rowRight = row.mapToItem(list, row.width, 0).x
+        const barLeft = bar.mapToItem(list, 0, 0).x
+        verify(rowRight <= barLeft, "row right " + rowRight + " > bar left " + barLeft)
+        picker.dialog.close()
+    }
 }

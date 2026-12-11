@@ -66,7 +66,7 @@ KanteDialog {
         return out
     }
 
-    ListView {
+    KanteListView {
         id: list
         objectName: "keysList"
         width: parent ? parent.width : implicitWidth
@@ -76,7 +76,6 @@ KanteDialog {
         keyNavigationEnabled: true
         Accessible.role: Accessible.List
         Accessible.name: overview.title
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
 
         delegate: Item {
             id: row
@@ -84,7 +83,7 @@ KanteDialog {
             readonly property bool header: modelData.header
             readonly property var caps: header ? [] : overview.capsOf(modelData.command)
 
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             height: header ? KanteStyle.unit(26) : KanteStyle.heightMedium
 
             Accessible.role: header ? Accessible.Heading : Accessible.ListItem

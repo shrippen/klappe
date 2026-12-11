@@ -39,24 +39,23 @@ ColumnLayout {
         return texts.t(n === 1 ? "looks.count1" : "looks.count", { count: n })
     }
 
-    ListView {
+    KanteListView {
         objectName: "lookRows"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
         model: list.rows
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         section.property: "figure"
         section.delegate: KanteSectionLabel {
             required property string section
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             topPadding: Kirigami.Units.smallSpacing
             text: section
         }
         delegate: KanteListRow {
             required property var modelData
             objectName: "look." + modelData.id
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             density: KanteListRow.Density.Compact
             text: modelData.name
             meta: list.count(modelData.scenes)

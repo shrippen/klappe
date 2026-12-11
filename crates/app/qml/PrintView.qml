@@ -13,7 +13,7 @@ import Kante
 //  │ INT. SAAL    │
 //  │      ANNA    │
 //  └──────────────┘
-ListView {
+KanteListView {
     id: sheetList
 
     required property var controller
@@ -23,14 +23,14 @@ ListView {
     /// Pixels per point: a 96 dpi screen shows the paper at its size; a narrower view less.
     readonly property real fullScale: 96 / 72
     readonly property real pageWidth: sheet.pages.length > 0 ? sheet.pages[0].width : 1
-    readonly property real zoom: Math.min(fullScale, (width - 2 * Kirigami.Units.largeSpacing) / pageWidth)
+    readonly property real zoom: Math.min(fullScale, (rowWidth - 2 * Kirigami.Units.largeSpacing) / pageWidth)
 
     /// The index of the title page among the pages, -1 without one: a click on it asks for the form.
     property int titleIndex: -1
     signal titlePageClicked()
 
     /// Lays the session's text out again.
-    function refresh() {
+    function reload() {
         sheet = JSON.parse(controller.scriptPrintJson())
     }
 
@@ -46,7 +46,6 @@ ListView {
     topMargin: Kirigami.Units.largeSpacing
     bottomMargin: Kirigami.Units.largeSpacing
     model: sheet.pages
-    QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
     Accessible.name: texts.t("screenplay.print")
 
     delegate: KanteCard {
@@ -55,7 +54,7 @@ ListView {
         required property int index
 
         objectName: "page." + index
-        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        x: (sheetList.rowWidth - width) / 2
         width: modelData.width * sheetList.zoom
         height: modelData.height * sheetList.zoom
         color: KanteStyle.cardColor

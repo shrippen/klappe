@@ -54,25 +54,24 @@ ColumnLayout {
         onActivated: index => list.department = list.choices[index]
     }
 
-    ListView {
+    KanteListView {
         id: rowsView
         objectName: "personRows"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
         model: list.rows
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         section.property: "group"
         section.delegate: KanteSectionLabel {
             required property string section
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             topPadding: Kirigami.Units.smallSpacing
             text: list.texts.t(section === "" ? "team.noDepartment" : "department." + section)
         }
         delegate: KanteListRow {
             required property var modelData
             objectName: "person." + modelData.person.id
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             density: KanteListRow.Density.Compact
             text: modelData.person.name
             meta: modelData.person.function

@@ -258,6 +258,19 @@ QtObject {
             : [focusColor, warningColor, tagColor, positiveTextColor, disabledTextColor, accentTextColor]
         return colors[((i % colors.length) + colors.length) % colors.length]
     }
+    /**
+     * False colour over a picture, 0 (far under) to 4 (far over) around 2 (on target): blue, pale
+     * blue, white, yellow, red. The same in every theme, as it lies on a picture; blue against
+     * yellow and red also reads with a red-green weakness.
+     */
+    function falseColor(level) {
+        const dark = KantePalette.dark
+        const steps = [dark.revisionBlue, Qt.tint(dark.revisionWhite, Qt.alpha(dark.revisionBlue, 0.5)),
+            dark.revisionWhite, dark.accent, dark.negative]
+        return steps[Math.max(0, Math.min(4, level))]
+    }
+    /** Text on any of them. */
+    readonly property color falseColorInk: KantePalette.dark.onState
     // Map and entity roles, as on the web (--map-marker, --map-route, --entity-fallback).
     /** Pins and markers on a map (cyan). */
     readonly property color mapMarkerColor: focusColor

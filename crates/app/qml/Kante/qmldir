@@ -9,6 +9,8 @@ KanteBanner 1.0 KanteBanner.qml
 KanteBarChart 1.0 KanteBarChart.qml
 KanteBarScope 1.0 KanteBarScope.qml
 KanteBassStaff 1.0 KanteBassStaff.qml
+KanteBento 1.0 KanteBento.qml
+KanteBentoTile 1.0 KanteBentoTile.qml
 KanteBrackets 1.0 KanteBrackets.qml
 KanteBulkBar 1.0 KanteBulkBar.qml
 KanteBusyIndicator 1.0 KanteBusyIndicator.qml
@@ -33,6 +35,8 @@ KanteDiffText 1.0 KanteDiffText.qml
 KanteDropZone 1.0 KanteDropZone.qml
 KanteEdgeGrip 1.0 KanteEdgeGrip.qml
 KanteEmptyState 1.0 KanteEmptyState.qml
+KanteFalseColor 1.0 KanteFalseColor.qml
+KanteFalseColorScale 1.0 KanteFalseColorScale.qml
 KanteFieldSkin 1.0 KanteFieldSkin.qml
 KanteFileDrop 1.0 KanteFileDrop.qml
 KanteFloatingCard 1.0 KanteFloatingCard.qml
@@ -63,6 +67,7 @@ KanteLevelMeter 1.0 KanteLevelMeter.qml
 KanteLevelPicker 1.0 KanteLevelPicker.qml
 KanteLineChart 1.0 KanteLineChart.qml
 KanteListRow 1.0 KanteListRow.qml
+KanteListView 1.0 KanteListView.qml
 KanteLiveLine 1.0 KanteLiveLine.qml
 KanteLiveText 1.0 KanteLiveText.qml
 KanteLoader 1.0 KanteLoader.qml
@@ -77,6 +82,7 @@ KanteOptionTile 1.0 KanteOptionTile.qml
 KantePageBar 1.0 KantePageBar.qml
 KantePageTitle 1.0 KantePageTitle.qml
 KantePath 1.0 KantePath.qml
+KantePickedFrame 1.0 KantePickedFrame.qml
 KantePill 1.0 KantePill.qml
 KantePitchCurve 1.0 KantePitchCurve.qml
 KantePolygon 1.0 KantePolygon.qml
@@ -92,6 +98,7 @@ KanteScaleBar 1.0 KanteScaleBar.qml
 KanteScatterChart 1.0 KanteScatterChart.qml
 KanteScope 1.0 KanteScope.qml
 KanteScrollArea 1.0 KanteScrollArea.qml
+KanteScrollBar 1.0 KanteScrollBar.qml
 KanteScrollMeter 1.0 KanteScrollMeter.qml
 KanteSearchCombo 1.0 KanteSearchCombo.qml
 KanteSectionLabel 1.0 KanteSectionLabel.qml
@@ -125,6 +132,7 @@ KanteTalkButton 1.0 KanteTalkButton.qml
 KanteTechniqueMark 1.0 KanteTechniqueMark.qml
 KanteTextArea 1.0 KanteTextArea.qml
 KanteTextField 1.0 KanteTextField.qml
+KanteThumbBar 1.0 KanteThumbBar.qml
 KanteTick 1.0 KanteTick.qml
 KanteTile 1.0 KanteTile.qml
 KanteTimeField 1.0 KanteTimeField.qml
@@ -136,6 +144,7 @@ KanteTransportBar 1.0 KanteTransportBar.qml
 KanteTube 1.0 KanteTube.qml
 KanteTunerGauge 1.0 KanteTunerGauge.qml
 KanteUpdateCheck 1.0 KanteUpdateCheck.qml
+KanteWaveform 1.0 KanteWaveform.qml
 KanteWeekTimeline 1.0 KanteWeekTimeline.qml
 KanteWeekView 1.0 KanteWeekView.qml
 KanteWindowScope 1.0 KanteWindowScope.qml

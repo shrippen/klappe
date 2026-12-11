@@ -137,7 +137,7 @@ Item {
                 text: picker.controller.syncMessage
             }
 
-            ListView {
+            KanteListView {
                 id: folderList
                 objectName: "folderList"
                 Layout.fillWidth: true
@@ -154,14 +154,13 @@ Item {
                         picker.up()
                     }
                 }
-                QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
 
                 delegate: KanteListRow {
                     id: row
                     required property int index
                     required property string modelData
                     objectName: "folderRow"
-                    width: ListView.view.width
+                    width: ListView.view.rowWidth
                     text: modelData
                     selected: ListView.isCurrentItem
                     focusOnClick: false

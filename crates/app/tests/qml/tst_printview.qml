@@ -42,7 +42,7 @@ TestCase {
 
     function test_emphasis_shows_as_face_and_underline() {
         const view = createTemporaryObject(viewComponent, tc)
-        view.refresh()
+        view.reload()
         wait(50)
 
         const plain = line(view, 0)

@@ -38,25 +38,24 @@ ColumnLayout {
 
     spacing: Kirigami.Units.smallSpacing
 
-    ListView {
+    KanteListView {
         id: rowsView
         objectName: "elementRows"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
         model: list.rows
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         section.property: "category"
         section.delegate: KanteSectionLabel {
             required property string section
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             topPadding: Kirigami.Units.smallSpacing
             text: list.texts.t("elementCategory." + section)
         }
         delegate: KanteListRow {
             required property var modelData
             objectName: "element." + modelData.id
-            width: ListView.view.width
+            width: ListView.view.rowWidth
             density: KanteListRow.Density.Compact
             text: modelData.name
             meta: list.texts.t("elementStatus." + modelData.status)

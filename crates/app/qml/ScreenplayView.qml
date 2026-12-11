@@ -142,7 +142,7 @@ RowLayout {
         if (name === "print") {
             flush()
             layOut()
-            printView.refresh()
+            printView.reload()
         }
         layout = name
         if (name === "print") {
@@ -424,7 +424,7 @@ RowLayout {
             // Typing reaches here after its pause: the card shows the title block as it stands.
             titleCard.follow()
             if (view.layout === "print") {
-                printView.refresh()
+                printView.reload()
             }
         }
     }
