@@ -34,6 +34,8 @@ Item {
     readonly property bool loading: listing === null || listing.path !== path
     readonly property var folders: loading ? [] : listing.folders
     readonly property var names: folders.map(f => f.name)
+    /// When a row was clicked last, to tell a double click (0 after one).
+    property real lastClick: 0
 
     function open() {
         path = ""
@@ -73,6 +75,19 @@ Item {
         const folder = folders[index - (above ? 1 : 0)]
         if (folder !== undefined) {
             show(folder.path)
+        }
+    }
+
+    // A click picks row `index`; a second one on it within the double click time opens it.
+    // The list keeps the focus, so Enter opens the picked row.
+    function clickRow(index) {
+        const now = Date.now()
+        const again = index === folderList.currentIndex && now - lastClick <= Qt.styleHints.mouseDoubleClickInterval
+        folderList.currentIndex = index
+        folderList.forceActiveFocus()
+        lastClick = again ? 0 : now
+        if (again) {
+            openRow(index)
         }
     }
 
@@ -149,11 +164,9 @@ Item {
                     width: ListView.view.width
                     text: modelData
                     selected: ListView.isCurrentItem
+                    focusOnClick: false
                     Accessible.name: modelData === ".." ? picker.texts.t("sync.folderUpTip") : modelData
-                    TapHandler {
-                        onTapped: folderList.currentIndex = row.index
-                        onDoubleTapped: picker.openRow(row.index)
-                    }
+                    onClicked: picker.clickRow(row.index)
                 }
 
                 QQC2.Label {

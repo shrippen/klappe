@@ -175,4 +175,32 @@ TestCase {
         fake.syncState = ""
         picker.dialog.close()
     }
+
+    // The rows as a person uses them: the pointer and the keyboard, not openRow.
+    function rowAt(picker, index) {
+        const list = findChild(picker.dialog.contentItem, "folderList")
+        tryVerify(() => list.itemAtIndex(index) !== null)
+        return list.itemAtIndex(index)
+    }
+
+    function test_a_double_click_opens_a_folder() {
+        const picker = make()
+        fake.listing("", ["Filme", "Privat"])
+
+        mouseDoubleClickSequence(rowAt(picker, 1))
+
+        compare(picker.path, "Privat")
+        picker.dialog.close()
+    }
+
+    function test_enter_after_a_click_opens_the_folder() {
+        const picker = make()
+        fake.listing("", ["Filme", "Privat"])
+
+        mouseClick(rowAt(picker, 1))
+        keyClick(Qt.Key_Return)
+
+        compare(picker.path, "Privat")
+        picker.dialog.close()
+    }
 }
