@@ -1684,6 +1684,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "klappe-sucher"
+version = "0.0.1"
+dependencies = [
+ "klappe-unterwegs",
+ "serde",
+ "serde_norway",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "klappe-tui"
 version = "0.0.1"
 dependencies = [
