@@ -56,7 +56,8 @@ pub struct Still {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<Position>,
     /// A location of the Klappe project (`drehorte/<id>.toml`), none while unassigned.
-    pub place: Reg<Option<Uuid>>,
+    /// The id of a location (`drehorte/<id>.toml`), a short text.
+    pub place: Reg<Option<String>>,
     pub name: Reg<String>,
     pub note: Reg<String>,
 }
@@ -125,7 +126,10 @@ impl Still {
 
     /// The location the still is read at: `None` if it has none or the location is gone,
     /// `places` being the ids of the locations that exist.
-    pub fn place_in(&self, places: &[Uuid]) -> Option<Uuid> {
-        self.place.v.filter(|p| places.contains(p))
+    pub fn place_in(&self, places: &[String]) -> Option<&str> {
+        self.place
+            .v
+            .as_deref()
+            .filter(|p| places.iter().any(|q| q == p))
     }
 }

@@ -15,7 +15,7 @@ pub struct NewStill {
     pub frame: Option<Frame>,
     pub lut: Option<String>,
     pub position: Option<Position>,
-    pub place: Option<Uuid>,
+    pub place: Option<String>,
     pub name: String,
     pub note: String,
 }
@@ -67,7 +67,7 @@ impl Sheet {
     pub fn set_place(
         &mut self,
         id: Uuid,
-        place: Option<Uuid>,
+        place: Option<String>,
         now: Now,
     ) -> Result<(), SucherError> {
         self.still_mut(id)?.place = Reg::new(place, now.mark);
@@ -103,7 +103,7 @@ impl Sheet {
     /// The living stills of a location, or with `None` those without one, newest first.
     /// `places` are the ids of the locations that exist: a still of a deleted location
     /// counts as one without.
-    pub fn stills_at(&self, place: Option<Uuid>, places: &[Uuid]) -> Vec<&Still> {
+    pub fn stills_at(&self, place: Option<&str>, places: &[String]) -> Vec<&Still> {
         let mut found: Vec<&Still> = self
             .stills
             .iter()

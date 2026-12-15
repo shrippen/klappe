@@ -46,7 +46,7 @@ fn a_device_file_reads_back_as_written() {
         .unwrap();
     sheet.set_name(id, "Burghof", now(12, DEV_A)).unwrap();
     sheet
-        .set_place(id, Some(Uuid::from_u128(5)), now(13, DEV_A))
+        .set_place(id, Some("k3v9qa".to_string()), now(13, DEV_A))
         .unwrap();
 
     let yaml = device_yaml(&sheet).unwrap();
@@ -188,7 +188,7 @@ fn merging_is_order_and_repetition_free() {
     a.set_name(id, "A", now(20, DEV_A)).unwrap();
     b.set_name(id, "B", now(21, DEV_B)).unwrap();
     b.set_note(id, "note", now(22, DEV_B)).unwrap();
-    a.set_place(id, Some(Uuid::from_u128(1)), now(23, DEV_A))
+    a.set_place(id, Some("hof".to_string()), now(23, DEV_A))
         .unwrap();
     a.delete_still(id, now(24, DEV_A)).unwrap();
     let other = a.add_still(new_still(50.0), now(25, DEV_A)).unwrap();
@@ -220,7 +220,7 @@ fn merging_is_order_and_repetition_free() {
     let still = first.stills.iter().find(|s| s.id == id).unwrap();
     assert_eq!(still.name.v, "B");
     assert_eq!(still.note.v, "note");
-    assert_eq!(still.place.v, Some(Uuid::from_u128(1)));
+    assert_eq!(still.place.v.as_deref(), Some("hof"));
     assert!(still.is_deleted());
     assert_eq!(first.stills.len(), 2);
     assert!(first.stills.iter().any(|s| s.id == other));
@@ -242,14 +242,16 @@ fn a_restore_with_a_later_mark_beats_the_delete_on_another_device() {
 #[test]
 fn changes_set_and_clear_place_name_and_note() {
     let (mut sheet, id) = sheet_with_still();
-    let place = Uuid::from_u128(9);
+    let place = "tor".to_string();
 
-    sheet.set_place(id, Some(place), now(11, DEV_A)).unwrap();
+    sheet
+        .set_place(id, Some(place.clone()), now(11, DEV_A))
+        .unwrap();
     sheet.set_name(id, "Tor", now(12, DEV_A)).unwrap();
     sheet.set_note(id, "Gegenlicht", now(13, DEV_A)).unwrap();
     let s = &sheet.stills[0];
     assert_eq!(
-        (s.place.v, s.name.v.as_str(), s.note.v.as_str()),
+        (s.place.v.clone(), s.name.v.as_str(), s.note.v.as_str()),
         (Some(place), "Tor", "Gegenlicht")
     );
     assert_eq!(s.place.at, now(11, DEV_A).mark);
@@ -272,21 +274,27 @@ fn changes_set_and_clear_place_name_and_note() {
 #[test]
 fn stills_are_listed_by_place_living_and_newest_first() {
     let mut sheet = Sheet::default();
-    let (here, gone) = (Uuid::from_u128(1), Uuid::from_u128(2));
-    let mut add = |taken: &str, place: Option<Uuid>, secs| {
+    let (here, gone) = ("hof".to_string(), "weg".to_string());
+    let mut add = |taken: &str, place: Option<&String>, secs| {
         let mut new = new_still(35.0);
         new.taken = taken.parse().unwrap();
-        new.place = place;
+        new.place = place.cloned();
         sheet.add_still(new, now(secs, DEV_A)).unwrap()
     };
-    let old = add("2026-12-15T08:00:00+01:00", Some(here), 1);
-    let new = add("2026-12-15T09:00:00+01:00", Some(here), 2);
-    let removed = add("2026-12-15T10:00:00+01:00", Some(here), 3);
-    let orphan = add("2026-12-15T11:00:00+01:00", Some(gone), 4);
+    let old = add("2026-12-15T08:00:00+01:00", Some(&here), 1);
+    let new = add("2026-12-15T09:00:00+01:00", Some(&here), 2);
+    let removed = add("2026-12-15T10:00:00+01:00", Some(&here), 3);
+    let orphan = add("2026-12-15T11:00:00+01:00", Some(&gone), 4);
     let free = add("2026-12-15T12:00:00+01:00", None, 5);
     sheet.delete_still(removed, now(6, DEV_A)).unwrap();
     let ids = |list: Vec<&Still>| list.iter().map(|s| s.id).collect::<Vec<_>>();
 
-    assert_eq!(ids(sheet.stills_at(Some(here), &[here])), vec![new, old]);
-    assert_eq!(ids(sheet.stills_at(None, &[here])), vec![free, orphan]);
+    assert_eq!(
+        ids(sheet.stills_at(Some(here.as_str()), std::slice::from_ref(&here))),
+        vec![new, old]
+    );
+    assert_eq!(
+        ids(sheet.stills_at(None, std::slice::from_ref(&here))),
+        vec![free, orphan]
+    );
 }
