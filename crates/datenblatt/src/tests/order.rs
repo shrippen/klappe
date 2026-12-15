@@ -1,6 +1,6 @@
 //! Moving a field up or down within its level (LF-40).
 
-use super::devices::{project, Dev};
+use super::devices::{sheet, Dev};
 use super::replicas::{base, join};
 use super::*;
 
@@ -37,7 +37,7 @@ fn tied(sheet: &mut Sheet) -> (FieldId, FieldId) {
 
 #[test]
 fn a_field_moves_one_place_up_and_down() {
-    let mut sheet = new_sheet("P");
+    let mut sheet = new_sheet();
     let before = ids(&sheet, Level::Take);
 
     mv(&mut sheet, &before[1], Step::Up);
@@ -51,7 +51,7 @@ fn a_field_moves_one_place_up_and_down() {
 
 #[test]
 fn a_move_marks_both_fields_and_leaves_other_levels_alone() {
-    let mut sheet = new_sheet("P");
+    let mut sheet = new_sheet();
     let before = sheet.template.clone();
     let list = ids(&sheet, Level::Take);
 
@@ -68,7 +68,7 @@ fn a_move_marks_both_fields_and_leaves_other_levels_alone() {
 
 #[test]
 fn at_the_edge_nothing_changes() {
-    let mut sheet = new_sheet("P");
+    let mut sheet = new_sheet();
     let list = ids(&sheet, Level::Take);
     let before = sheet.template.clone();
 
@@ -80,7 +80,7 @@ fn at_the_edge_nothing_changes() {
 
 #[test]
 fn a_switched_off_neighbour_counts() {
-    let mut sheet = new_sheet("P");
+    let mut sheet = new_sheet();
     let list = ids(&sheet, Level::Take);
     let off = FieldEdit {
         enabled: Some(false),
@@ -98,7 +98,7 @@ fn a_switched_off_neighbour_counts() {
 
 #[test]
 fn a_deleted_neighbour_is_skipped() {
-    let mut sheet = new_sheet("P");
+    let mut sheet = new_sheet();
     let a = sheet
         .add_field(Level::Take, "A", Kind::Text, at(STAMP_A))
         .unwrap();
@@ -118,7 +118,7 @@ fn a_deleted_neighbour_is_skipped() {
 
 #[test]
 fn equal_orders_are_renumbered_and_the_move_happens() {
-    let mut sheet = new_sheet("P");
+    let mut sheet = new_sheet();
     let (a, b) = tied(&mut sheet);
     let list = ids(&sheet, Level::Take);
     let (ia, ib) = (
@@ -147,7 +147,7 @@ fn equal_orders_are_renumbered_and_the_move_happens() {
 
 #[test]
 fn an_unknown_field_is_refused() {
-    let mut sheet = new_sheet("P");
+    let mut sheet = new_sheet();
 
     let out = sheet.move_field(&id("nope"), Step::Up, at(STAMP_A));
 
@@ -178,19 +178,18 @@ fn two_devices_moving_converge() {
 }
 
 #[test]
-fn a_joined_project_moves_in_every_copy() {
+fn a_field_of_two_sheets_moves_in_every_copy() {
     let (mut a, mut b) = (Dev::new(1, Vec::new()), Dev::new(2, Vec::new()));
-    let p1 = project(&mut a, 5, "Mythos");
-    let p2 = project(&mut b, 6, "mythos ");
+    let p1 = sheet(&mut a, 5);
+    let p2 = sheet(&mut b, 6);
     let mut dev = a.merged(&b, 3);
-    dev.join_projects(50, p2, p1);
-    let list = ids(&dev.flat(p1), Level::Take);
+    let list = ids(&dev.flat(), Level::Take);
 
-    dev.edit(60, p1, |s, now| {
+    dev.edit(60, |s, now| {
         s.move_field(&id(&list[1]), Step::Up, now).unwrap();
     });
 
-    let flat = ids(&dev.flat(p1), Level::Take);
+    let flat = ids(&dev.flat(), Level::Take);
     assert_eq!(flat[..2], [list[1].clone(), list[0].clone()]);
     for stored in [dev.stored(p1), dev.stored(p2)] {
         assert_eq!(ids(stored, Level::Take)[..2], flat[..2]);
@@ -199,7 +198,7 @@ fn a_joined_project_moves_in_every_copy() {
 
 #[test]
 fn a_tie_elsewhere_in_the_level_does_not_make_a_field_jump_two_places() {
-    let mut sheet = new_sheet("P");
+    let mut sheet = new_sheet();
     let (a, b) = tied(&mut sheet);
     // Move a user field of a lower order right before the tied pair: [.., x, a, b] or [.., x, b, a].
     let x = sheet
@@ -224,7 +223,7 @@ fn a_tie_elsewhere_in_the_level_does_not_make_a_field_jump_two_places() {
 
 #[test]
 fn a_field_missing_from_its_level_is_refused() {
-    let mut sheet = new_sheet("P");
+    let mut sheet = new_sheet();
     let list = ids(&sheet, Level::Take);
     let deleted = id(&list[3]);
     for f in &mut sheet.template.fields {

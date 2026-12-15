@@ -1,6 +1,6 @@
 //! Finding entities by id and walking the hierarchy.
 
-use klappe_unterwegs::{Entity, Mark};
+use klappe_unterwegs::{same_name, Entity, Mark};
 use uuid::Uuid;
 
 use crate::error::VfxError;
@@ -104,6 +104,13 @@ impl Sheet {
                 .any(|s| s.day_id == day.id && !s.is_deleted())
     }
 
+    /// The shown day of this name.
+    pub fn find_day(&self, name: &str) -> Option<&Day> {
+        self.live_days()
+            .into_iter()
+            .find(|d| same_name(&d.name.v, name))
+    }
+
     /// The lenses that are not deleted, in the order they were made.
     pub fn live_lenses(&self) -> Vec<&Lens> {
         let mut lenses: Vec<&Lens> = self.lenses.iter().filter(|l| !l.is_deleted()).collect();
@@ -177,12 +184,7 @@ impl Sheet {
 
     /// The highest mark in the sheet: an edit's mark must be above it (`Mark::after`).
     pub fn high(&self) -> Mark {
-        let own = [
-            self.born,
-            self.deleted.at,
-            self.project.at,
-            self.settings.at,
-        ];
+        let own = [self.born, self.settings.at];
         let template = self
             .template
             .fields
@@ -221,7 +223,6 @@ impl Sheet {
             );
 
         own.into_iter()
-            .chain(self.belongs.marks())
             .chain(template)
             .chain(lists)
             .max()

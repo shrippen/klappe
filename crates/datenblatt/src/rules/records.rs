@@ -5,9 +5,9 @@ use klappe_unterwegs::{clean_name, Belongs, Entity, Now, Reg, Stamp};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::added::Added;
 use crate::error::VfxError;
 use crate::model::{Day, Filter, FilterSpec, Lens, LensSpec, Optics, Sheet, Splat};
-use crate::projects::Added;
 use crate::template::Values;
 
 /// Which list of the sheet an id belongs to.

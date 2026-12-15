@@ -1,24 +1,25 @@
-//! Joining (LF-05): two projects, or two days of a project, that are one in fact. Joining
-//! copies nothing: the younger entry gets an edge `belongs` to the older, and from then on
-//! the app reads both as one.
+//! Joining (LF-05): two sheets of a project, or two days of it, that are one in fact. Joining
+//! copies nothing: the sheets lie side by side, the younger day gets an edge `belongs` to the
+//! older, and the app reads both as one.
 //!
 //! ```text
 //! stored                         read as one (read_as_one)            edit (write_back)
-//! P1 ─ days, takes ...           P1' = P1 + P2, one template,         the change goes back to
-//! P2 ─ belongs → P1              one lens list, days joined           the stored entries:
-//!      days, takes ...                                                 new things into P1
+//! S1 ─ days, takes ...           S' = S1 + S2, one template,          the change goes back to
+//! S2 ─ days, takes ...           one lens list, days joined           the stored entries:
+//!                                                                      new things into S1
 //! ```
-//! The edges only accumulate (`Belongs`), so two devices that join different entries both
-//! hold. Entries connected by edges are one group, rooted at the oldest (by `born`, then id):
-//! this is a union-find, so there is no cycle to fear, whatever two devices join. Everything
-//! above the rules (the session, the pages, the exports) sees only the read-as-one data.
+//! Which sheets are one project is the caller's. The edges of days only accumulate (`Belongs`),
+//! so two devices that join different days both hold. Days connected by edges are one group,
+//! rooted at the oldest (by `born`, then id): this is a union-find, so there is no cycle to
+//! fear, whatever two devices join. Everything above the rules (the session, the pages, the
+//! exports) sees only the read-as-one data.
 
 mod back;
 mod fold;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use klappe_unterwegs::{age, roots, same_name, Entity, Now, Part};
+use klappe_unterwegs::{age, roots, same_name, Entity, Mark, Now, Part};
 use uuid::Uuid;
 
 use crate::error::VfxError;
@@ -27,35 +28,23 @@ use crate::model::{Day, Sheet};
 pub use back::write_back;
 pub use fold::read_as_one;
 
-impl Part for Sheet {
-    fn links(&self) -> Vec<Uuid> {
-        self.belongs.links()
-    }
-}
-
 impl Part for Day {
     fn links(&self) -> Vec<Uuid> {
         self.belongs.links()
     }
 }
 
-/// The id under which the app shows each stored project and day: that of the oldest entry of
-/// its group. A project or day that is on its own maps to itself. Lets a caller that remembers
-/// an id (the project in use) follow it when a merge joins an older entry into the group.
-pub fn view_ids(sheets: &[Sheet]) -> BTreeMap<Uuid, Uuid> {
-    let projects = roots(sheets);
-    let mut out = projects.clone();
-    let heads: BTreeSet<Uuid> = projects.values().copied().collect();
-    for head in heads {
-        let days: Vec<Day> = sheets
-            .iter()
-            .filter(|s| projects.get(&s.id) == Some(&head))
-            .flat_map(|s| s.days.clone())
-            .collect();
-        out.extend(roots(&days));
-    }
+/// The id under which the app shows each stored day of a project's sheets: that of the oldest of
+/// its group. A day that is on its own maps to itself.
+pub fn day_ids(sheets: &[Sheet]) -> BTreeMap<Uuid, Uuid> {
+    let days: Vec<Day> = sheets.iter().flat_map(|s| s.days.clone()).collect();
 
-    out
+    roots(&days)
+}
+
+/// How old a sheet is: the oldest of a project gives the others their field and lens ids.
+pub(crate) fn sheet_age(sheet: &Sheet) -> (Mark, Uuid) {
+    (sheet.born, sheet.id)
 }
 
 /// Pairs (older, younger) of entries of the same name: each later one with the oldest of
@@ -83,45 +72,6 @@ fn by_age<T: Entity>(a: &T, b: &T) -> (Uuid, Uuid) {
     }
 
     (b.id(), a.id())
-}
-
-/// The shown projects of the read-as-one list that share a name: pairs (older, younger).
-pub fn project_offers(view: &[Sheet]) -> Vec<(Uuid, Uuid)> {
-    let mut shown: Vec<&Sheet> = view.iter().filter(|s| s.shown()).collect();
-    shown.sort_by_key(|s| age(*s));
-
-    same_name_pairs(shown.into_iter(), |s| s.project.v.as_str())
-}
-
-/// Joins the projects `a` and `b` (or the projects they already belong to): the younger gets
-/// the mark. Nothing else is changed.
-pub fn join_projects(sheets: &mut [Sheet], a: Uuid, b: Uuid, now: Now) -> Result<(), VfxError> {
-    let roots = roots(sheets);
-    let root = |id: Uuid| {
-        let found = roots.get(&id).copied();
-        found.ok_or(VfxError::NotFound {
-            kind: "project",
-            id,
-        })
-    };
-    let (ra, rb) = (root(a)?, root(b)?);
-    if ra == rb {
-        return Err(VfxError::NotJoinable);
-    }
-
-    let find = |id: Uuid| {
-        let found = sheets.iter().find(|s| s.id == id);
-        found.ok_or(VfxError::NotFound {
-            kind: "project",
-            id,
-        })
-    };
-    let (older, younger) = by_age(find(ra)?, find(rb)?);
-    for sheet in sheets.iter_mut().filter(|s| s.id == younger) {
-        sheet.belongs.add(older, now.mark);
-    }
-
-    Ok(())
 }
 
 impl Sheet {

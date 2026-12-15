@@ -38,7 +38,7 @@ fn slate_input_refuses_what_is_no_picture_or_setup() {
 
 #[test]
 fn the_standard_template_shows_units_and_offers_presets() {
-    let sheet = new_sheet("P");
+    let sheet = new_sheet();
     let unit = |name: &str| match &field(&sheet, name).kind {
         Kind::Number { unit } => unit.clone(),
         _ => None,
@@ -171,7 +171,7 @@ fn suggestions_are_checked_like_values_and_kept_per_field() {
 
 #[test]
 fn start_and_end_of_the_focus_are_a_pair() {
-    let sheet = new_sheet("P");
+    let sheet = new_sheet();
     let template = &sheet.template;
 
     let start = template.field(&id("focus_start")).unwrap();

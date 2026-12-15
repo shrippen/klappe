@@ -221,6 +221,7 @@ impl Sheet {
 
     fn of_day<'a>(
         &'a self,
+        project: &'a str,
         day_id: Uuid,
         files: &'a MediaFiles,
     ) -> Result<Datenblatt<'a>, VfxError> {
@@ -238,7 +239,7 @@ impl Sheet {
         ];
         Ok(Datenblatt {
             schema: EXPORT_SCHEMA,
-            project: &self.project.v,
+            project,
             settings: &self.settings.v,
             template: plain_template(&self.template),
             lenses: self.used_lenses(&lists),
@@ -297,16 +298,17 @@ impl Sheet {
 /// takes and splats; `files` has the ZIP path of each one whose file is in the ZIP, the
 /// others read `file: null`.
 pub(super) fn day_json_with(
+    project: &str,
     sheet: &Sheet,
     day_id: Uuid,
     files: &MediaFiles,
 ) -> Result<String, VfxError> {
-    Ok(to_string_pretty(&sheet.of_day(day_id, files)?)?)
+    Ok(to_string_pretty(&sheet.of_day(project, day_id, files)?)?)
 }
 
 /// `day_json_with` for a day whose media have no files.
-pub fn day_json(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
-    day_json_with(sheet, day_id, &MediaFiles::new())
+pub fn day_json(project: &str, sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
+    day_json_with(project, sheet, day_id, &MediaFiles::new())
 }
 
 /// One take per row after a header line: the slate, shot, time and splat, then one column

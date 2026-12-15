@@ -5,7 +5,7 @@ use super::*;
 
 #[test]
 fn a_deletes_an_empty_day_b_made_takes_on_it_the_day_stays() {
-    let mut a0 = Rep::new(9, new_sheet("P"));
+    let mut a0 = Rep::new(9, new_sheet());
     let day = a0.edit(10, |s, now| s.add_day("DT05", now).unwrap().id());
     let (mut a, mut b) = (a0.fork(1), a0.fork(2));
 
@@ -224,19 +224,6 @@ fn restore_brings_back_every_kind_with_a_later_mark() {
     // The restore is an edit with a mark: it wins over the delete that came before it.
     project.edit(35, |s, now| s.remove(EntityKind::Lens, lens, now).unwrap());
     assert!(join(&a.sheet, &project.sheet).lens(lens).is_ok());
-
-    // Project: restored with its days, which went along.
-    let mut p = Rep::new(3, new_sheet("P"));
-    let pday = p.edit(10, |s, now| s.add_day("DT01", now).unwrap().id());
-    p.edit(20, |s, now| s.remove_project(now));
-    assert!(!p.sheet.shown());
-    assert_eq!(p.sheet.trash().len(), 1);
-    let key = p.sheet.id.to_string();
-    p.edit(30, |s, now| {
-        s.restore(TrashKind::Project, &key, now).unwrap()
-    });
-    assert!(p.sheet.shown());
-    assert!(p.sheet.day(pday).is_ok());
 }
 
 #[test]
@@ -363,36 +350,17 @@ fn a_take_deleted_with_a_day_that_another_device_keeps_shown_is_an_entry_of_its_
 }
 
 #[test]
-fn a_day_deleted_with_a_project_that_another_device_keeps_shown_is_an_entry_of_its_own() {
-    let (a0, day, _) = base();
-    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
-    a.edit(30, |s, now| s.remove_project(now));
-    b.edit(40, |s, now| s.add_day("DT06", now).unwrap().id());
-    let mut merged = Rep::new(1, join(&a.sheet, &b.sheet));
-
-    assert!(merged.sheet.shown());
-    let listed: Vec<_> = merged.sheet.trash().iter().map(|e| e.key.clone()).collect();
-    assert_eq!(listed, [day.to_string()]);
-
-    merged.edit(50, |s, now| {
-        s.restore(TrashKind::Day, &day.to_string(), now).unwrap()
-    });
-
-    assert!(merged.sheet.day(day).is_ok());
-    assert!(merged.sheet.trash().is_empty());
-}
-
-#[test]
-fn restoring_one_day_of_a_deleted_project_leaves_its_other_days_deleted() {
+fn restoring_one_day_leaves_those_deleted_with_the_same_mark() {
     let (mut a0, day5, take5) = base();
     let day7 = a0.edit(21, |s, now| s.add_day("DT07", now).unwrap().id());
     let take7 = a0.take(22, day7, slate("13", "1", 1));
-    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
-    a.edit(30, |s, now| s.remove_project(now));
-    b.edit(40, |s, now| s.add_day("DT06", now).unwrap().id());
-    let mut merged = Rep::new(1, join(&a.sheet, &b.sheet));
+    let mut merged = a0.fork(1);
+    merged.edit(30, |s, now| {
+        s.remove(EntityKind::Day, day5, now).unwrap();
+        s.remove(EntityKind::Day, day7, now).unwrap();
+    });
 
-    // All days share the project's mark; restoring DT05 must bring back DT05's take only.
+    // Up to schema 8 a deleted project gave all its days one mark; restoring DT05 must bring back DT05's take only.
     merged.edit(50, |s, now| {
         s.restore(TrashKind::Day, &day5.to_string(), now).unwrap()
     });

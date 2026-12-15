@@ -1,7 +1,7 @@
 //! The export formats as bytes and strings; the caller writes them (ARCHITECTURE.md).
 
-mod backup;
 mod datenblatt;
+mod device;
 mod take_yaml;
 
 use std::collections::HashSet;
@@ -11,11 +11,9 @@ use uuid::Uuid;
 use crate::error::VfxError;
 use crate::model::{Day, Media, MediaKind, Sheet};
 
-pub use backup::{
-    backup_json, check_schema, device_file, device_yaml, read_device, restore, DEVICE_FOLDER,
-};
 pub use datenblatt::{day_json, takes_csv};
 use datenblatt::{day_json_with, MediaFiles};
+pub use device::{check_schema, device_file, device_yaml, read_device, DEVICE_FOLDER};
 pub use take_yaml::{drehtag_yaml, splat_yaml, take_yaml};
 
 /// Used when a name is empty.
@@ -163,8 +161,11 @@ impl Build<'_> {
 /// yet fetched, lost): the export still runs, the medium is in `DayZip::missing` and has no
 /// file in the ZIP. The crate touches no file itself.
 ///
+/// `project` is the project's name, which no sheet holds.
+///
 /// `pdf` is the finished `datenblatt.pdf` (LF-62), built by the caller, who knows the texts.
 pub fn day_zip(
+    project: &str,
     sheet: &Sheet,
     day_id: Uuid,
     media: MediaSource,
@@ -188,7 +189,7 @@ pub fn day_zip(
     )?;
     zip.add(
         &format!("{root}/datenblatt.json"),
-        day_json_with(sheet, day_id, &build.files)?.as_bytes(),
+        day_json_with(project, sheet, day_id, &build.files)?.as_bytes(),
     )?;
     zip.add(
         &format!("{root}/takes.csv"),

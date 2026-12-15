@@ -140,7 +140,7 @@ fn read_up_agrees_with_the_merge() {
 
 #[test]
 fn new_sheet_asks_focus_as_a_distance_pair_in_metres() {
-    let sheet = new_sheet("Mythos");
+    let sheet = new_sheet();
     let start = sheet.template.field(&FieldId::new(START)).unwrap();
     let end = sheet.template.field(&FieldId::new(END)).unwrap();
 

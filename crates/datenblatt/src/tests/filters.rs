@@ -56,7 +56,7 @@ fn one_take() -> (Fx, Uuid) {
 
 #[test]
 fn a_new_project_has_the_standard_filters_in_order() {
-    let sheet = new_sheet("Mythos");
+    let sheet = new_sheet();
 
     let list: Vec<(String, Vec<String>)> = sheet
         .live_filters()
@@ -83,7 +83,7 @@ fn a_new_project_has_the_standard_filters_in_order() {
 
 #[test]
 fn the_standard_template_has_a_filter_field_on_take_level() {
-    let sheet = new_sheet("Mythos");
+    let sheet = new_sheet();
 
     let field = sheet.template.field(&id("filter")).unwrap();
 
@@ -95,7 +95,7 @@ fn the_standard_template_has_a_filter_field_on_take_level() {
 
 #[test]
 fn a_filter_is_added_and_its_strengths_set() {
-    let mut sheet = new_sheet("Mythos");
+    let mut sheet = new_sheet();
 
     let new = sheet.add_filter("  Streak ", at(STAMP_A)).unwrap();
     let edit = FilterEdit {
@@ -111,7 +111,7 @@ fn a_filter_is_added_and_its_strengths_set() {
 
 #[test]
 fn names_and_strengths_refuse_equals_bar_dash_and_empty() {
-    let mut sheet = new_sheet("Mythos");
+    let mut sheet = new_sheet();
     let before = sheet.filters.len();
 
     for name in ["A=B", "A|B", "-", "", "   "] {
@@ -140,7 +140,7 @@ fn names_and_strengths_refuse_equals_bar_dash_and_empty() {
 
 #[test]
 fn a_dash_inside_a_name_is_fine() {
-    let mut sheet = new_sheet("Mythos");
+    let mut sheet = new_sheet();
 
     assert!(sheet.add_filter("Pro-Mist", at(STAMP_A)).is_ok());
 }
@@ -432,7 +432,7 @@ fn json_holds_the_filters_the_day_uses_with_their_strengths() {
     );
     let nd = filter_id(s, "ND");
 
-    let back: Json = serde_json::from_str(&day_json(s, fx.day).unwrap()).unwrap();
+    let back: Json = serde_json::from_str(&day_json(PROJECT, s, fx.day).unwrap()).unwrap();
 
     let names: Vec<&str> = back["filters"]
         .as_array()
@@ -458,7 +458,7 @@ fn a_backup_keeps_the_list_and_the_values() {
     let s = &mut fx.sheet;
     put_filters(s, take, vec![entry(s, "ND", Some("0.6"))]);
 
-    let back = restore(&backup_json(std::slice::from_ref(s)).unwrap()).unwrap();
+    let back = read_device(&device_yaml(std::slice::from_ref(s)).unwrap()).unwrap();
 
     assert_eq!(back[0], *s);
 }
@@ -526,28 +526,25 @@ fn a_deleted_filter_comes_back_from_the_trash_with_its_values() {
 }
 
 #[test]
-fn joined_projects_keep_one_filter_per_name_and_every_other() {
-    let mut a = Sheet::new("Mythos", at(STAMP_A));
-    let mut b = Sheet::new("Mythos", at(STAMP_A));
+fn two_sheets_keep_one_filter_per_name_and_every_other() {
+    let a = new_sheet();
+    let mut b = new_sheet();
     let streak = b.add_filter("Streak", at(STAMP_A)).unwrap();
     let nd_b = filter_id(&b, "ND");
-    a.belongs.add(b.id, at(STAMP_A).mark);
 
-    let read = read_as_one(&[a.clone(), b.clone()]);
+    let read = read_as_one(&[a.clone(), b.clone()]).unwrap();
 
-    assert_eq!(read.len(), 1);
-    let ids: Vec<Uuid> = read[0].filters.iter().map(|f| f.id).collect();
+    let ids: Vec<Uuid> = read.filters.iter().map(|f| f.id).collect();
     assert!(ids.contains(&streak) && !ids.contains(&nd_b));
     assert_eq!(ids.len(), a.filters.len() + 1);
 }
 
 #[test]
 fn an_edit_of_a_filter_in_the_joined_view_is_written_back() {
-    let mut a = Sheet::new("Mythos", at(STAMP_A));
-    let b = Sheet::new("Mythos", at(STAMP_A));
-    a.belongs.add(b.id, at(STAMP_A).mark);
+    let a = new_sheet();
+    let b = new_sheet();
     let mut stored = vec![a, b];
-    let before = read_as_one(&stored).remove(0);
+    let before = read_as_one(&stored).unwrap();
     let mut after = before.clone();
     let streak = after.add_filter("Streak", at(STAMP_A)).unwrap();
     let pol = filter_id(&after, "Pol");
@@ -555,7 +552,7 @@ fn an_edit_of_a_filter_in_the_joined_view_is_written_back() {
 
     write_back(&mut stored, &before, &after);
 
-    let again = read_as_one(&stored).remove(0);
+    let again = read_as_one(&stored).unwrap();
     assert!(again.filter(streak).is_ok());
     assert!(again.filter(pol).is_err());
 }
@@ -597,7 +594,7 @@ fn entries_already_stored_stay_valid_when_the_list_changes() {
 
 #[test]
 fn a_strength_is_added_once() {
-    let mut sheet = new_sheet("Mythos");
+    let mut sheet = new_sheet();
     let nd = filter_id(&sheet, "ND");
     let edit = FilterEdit {
         strengths: Some(vec!["0.3".into(), " 0.3".into(), "0.6".into()]),

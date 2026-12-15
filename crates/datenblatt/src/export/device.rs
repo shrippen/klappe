@@ -1,15 +1,15 @@
-//! Backup of the whole sheet as JSON and reading it back (LF-61), and the device file in a
-//! Klappe project (FORMAT.md, "Daten vom Set"), the same document as YAML:
+//! The device file in a Klappe project (FORMAT.md, "Daten vom Set"):
 //!
 //! ```text
-//! <project>.klappe/unterwegs/vfx/<device>.yaml    schema: 4
-//!                                                 projects: [ … ]   a sheet each, with marks
+//! <project>.klappe/unterwegs/vfx/<device>.yaml    schema: 9
+//!                                                 sheets: [ … ]   with marks
 //! ```
-//! Each device writes only its own file; a reader joins all of them with `merge_projects`.
+//! Each device writes only its own file; a reader joins all of them with `merge_sheets`. Up to
+//! schema 8 the list is called `projects`, and a sheet holds the project's name, deletion and
+//! joins too: they are skipped, the folder is the project.
 
 use klappe_unterwegs::DeviceId;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::error::VfxError;
 use crate::model::{Sheet, MIN_SCHEMA, SCHEMA};
@@ -19,26 +19,16 @@ pub const DEVICE_FOLDER: &str = "unterwegs/vfx";
 /// Git writes this at the start of a line where a merge left a conflict.
 const CONFLICT_MARK: &str = "<<<<<<<";
 
-/// All projects of the device as JSON text, `{schema, projects: [...]}`, with the marks and
-/// the list of what is deleted: what a merge needs (LF-61, 6.3).
-pub fn backup_json(sheets: &[Sheet]) -> Result<String, VfxError> {
-    let backup = Backup {
-        schema: SCHEMA,
-        projects: sheets.to_vec(),
-    };
-
-    Ok(serde_json::to_string_pretty(&backup)?)
-}
-
 #[derive(Serialize, Deserialize)]
-struct Backup {
+struct Written {
     schema: u32,
-    projects: Vec<Sheet>,
+    #[serde(alias = "projects")]
+    sheets: Vec<Sheet>,
 }
 
 /// Refuses a schema outside `MIN_SCHEMA..=SCHEMA`: newer ones this app cannot read, and
 /// older ones (nothing was released, so no migration further back). `None` is a document
-/// without a schema number. Used for backups, device files and the app's own file.
+/// without a schema number.
 pub fn check_schema(found: Option<u64>) -> Result<(), VfxError> {
     let found = found.ok_or(VfxError::NoSchema)?;
     if found > u64::from(SCHEMA) {
@@ -54,25 +44,16 @@ pub fn check_schema(found: Option<u64>) -> Result<(), VfxError> {
     Ok(())
 }
 
-/// Reads a backup: its schema is checked first, then each project's schema and settings.
-pub fn restore(json: &str) -> Result<Vec<Sheet>, VfxError> {
-    let value: Value = serde_json::from_str(json)?;
-    check_schema(value.get("schema").and_then(Value::as_u64))?;
-
-    let backup: Backup = serde_json::from_value(value)?;
-    checked(backup.projects)
-}
-
 /// The name of a device's file in `DEVICE_FOLDER`: `<device>.yaml`.
 pub fn device_file(device: DeviceId) -> String {
     format!("{device}.yaml")
 }
 
-/// The device file of `sheets`: this device's projects of one Klappe project.
+/// The device file of `sheets`, those of one Klappe project.
 pub fn device_yaml(sheets: &[Sheet]) -> Result<String, VfxError> {
-    let file = Backup {
+    let file = Written {
         schema: SCHEMA,
-        projects: sheets.to_vec(),
+        sheets: sheets.to_vec(),
     };
 
     Ok(serde_norway::to_string(&file)?)
@@ -89,11 +70,6 @@ pub fn read_device(yaml: &str) -> Result<Vec<Sheet>, VfxError> {
     let value: serde_norway::Value = serde_norway::from_str(yaml)?;
     check_schema(value.get("schema").and_then(serde_norway::Value::as_u64))?;
 
-    let file: Backup = serde_norway::from_value(value)?;
-    checked(file.projects)
-}
-
-/// Each project read up to the current schema (`Sheet::read_up`).
-fn checked(sheets: Vec<Sheet>) -> Result<Vec<Sheet>, VfxError> {
-    sheets.into_iter().map(Sheet::read_up).collect()
+    let file: Written = serde_norway::from_value(value)?;
+    file.sheets.into_iter().map(Sheet::read_up).collect()
 }

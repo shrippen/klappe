@@ -60,14 +60,14 @@ fn files(zip: &[u8]) -> HashMap<String, Vec<u8>> {
 }
 
 fn json_of(day: &Day) -> Json {
-    serde_json::from_str(&day_json(&day.fx.sheet, day.fx.day).unwrap()).unwrap()
+    serde_json::from_str(&day_json(PROJECT, &day.fx.sheet, day.fx.day).unwrap()).unwrap()
 }
 
 #[test]
 fn the_files_lie_next_to_their_yaml_numbered_per_kind() {
     let d = day_with_media();
 
-    let zip = day_zip(&d.fx.sheet, d.fx.day, &everything, None).unwrap();
+    let zip = day_zip(PROJECT, &d.fx.sheet, d.fx.day, &everything, None).unwrap();
 
     assert!(zip.missing.is_empty());
     let got = files(&zip.bytes);
@@ -94,7 +94,7 @@ fn a_deleted_medium_is_not_exported_and_the_numbers_close_up() {
         .remove_media(d.take_media[0], at(STAMP_A))
         .unwrap();
 
-    let zip = day_zip(&d.fx.sheet, d.fx.day, &everything, None).unwrap();
+    let zip = day_zip(PROJECT, &d.fx.sheet, d.fx.day, &everything, None).unwrap();
 
     let got = files(&zip.bytes);
     let folder = "DT05/Takes/12_4_T3";
@@ -114,7 +114,7 @@ fn the_media_of_a_deleted_take_are_not_exported() {
         .remove(EntityKind::Take, d.take, at(STAMP_A))
         .unwrap();
 
-    let zip = day_zip(&d.fx.sheet, d.fx.day, &everything, None).unwrap();
+    let zip = day_zip(PROJECT, &d.fx.sheet, d.fx.day, &everything, None).unwrap();
 
     let names: Vec<_> = files(&zip.bytes).into_keys().collect();
     assert!(names.iter().all(|n| !n.ends_with(".m4a")), "{names:?}");
@@ -127,7 +127,7 @@ fn a_medium_without_bytes_is_named_and_the_export_runs() {
     let lost = d.take_media[1];
     let source = |m: &Media| (m.id != lost).then(|| bytes_of(m));
 
-    let zip = day_zip(&d.fx.sheet, d.fx.day, &source, None).unwrap();
+    let zip = day_zip(PROJECT, &d.fx.sheet, d.fx.day, &source, None).unwrap();
 
     assert_eq!(zip.missing, [lost]);
     let got = files(&zip.bytes);
@@ -149,7 +149,7 @@ fn a_medium_without_bytes_is_named_and_the_export_runs() {
 fn datenblatt_json_lists_the_media_with_their_files() {
     let d = day_with_media();
 
-    let zip = day_zip(&d.fx.sheet, d.fx.day, &everything, None).unwrap();
+    let zip = day_zip(PROJECT, &d.fx.sheet, d.fx.day, &everything, None).unwrap();
 
     let json: Json = serde_json::from_slice(&files(&zip.bytes)["DT05/datenblatt.json"]).unwrap();
     let list = json["media"].as_array().unwrap();
@@ -185,7 +185,7 @@ fn take_and_splat_yaml_keep_their_schema_and_name_no_media() {
     let d = day_with_media();
 
     let got = files(
-        &day_zip(&d.fx.sheet, d.fx.day, &everything, None)
+        &day_zip(PROJECT, &d.fx.sheet, d.fx.day, &everything, None)
             .unwrap()
             .bytes,
     );

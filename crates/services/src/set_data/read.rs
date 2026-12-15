@@ -3,11 +3,7 @@
 
 use jiff::tz::Offset;
 use jiff::Timestamp;
-use klappe_datenblatt::{
-    join_projects, merge_projects, read_as_one, read_device, DeviceId, Mark, Now, Reg, Sheet,
-    Stamp, VfxError,
-};
-use uuid::Uuid;
+use klappe_datenblatt::{merge_sheets, read_device, DeviceId, Mark, Now, Sheet, Stamp, VfxError};
 
 use super::problem::SetProblem;
 use super::{SetData, MODULE};
@@ -40,7 +36,7 @@ impl Loaded {
         self.files
             .iter()
             .filter_map(|(_, read)| read.as_ref().ok())
-            .fold(Vec::new(), |all, sheets| merge_projects(&all, sheets))
+            .fold(Vec::new(), |all, sheets| merge_sheets(&all, sheets))
     }
 
     /// What `device`'s own file holds; its problem if it cannot be read (it is then not
@@ -82,39 +78,12 @@ fn parse(device: &str, bytes: &[u8]) -> Result<Vec<Sheet>, SetProblem> {
     })
 }
 
-/// A moment older than every edit, for joins and a sheet only shown, never written.
+/// A moment older than every edit, for a sheet only shown, never written.
 pub(super) fn zero_now() -> Now {
     Now {
         stamp: Stamp::new(Timestamp::UNIX_EPOCH, Offset::UTC),
         mark: Mark::ZERO,
     }
-}
-
-/// The sheets as one Klappe project has them: the project is the folder, so all of them are
-/// one data sheet, whatever their name, id or `belongs`. Each younger sheet is joined into
-/// the oldest, and a sheet's own deletion counts for nothing: its days and takes show unless
-/// they are deleted themselves. Only a copy: what is stored keeps its edges and marks.
-pub(super) fn unify(stored: &[Sheet]) -> Vec<Sheet> {
-    let mut copy = stored.to_vec();
-    for sheet in &mut copy {
-        sheet.deleted = Reg::zero(None);
-    }
-
-    let Some(root) = copy.iter().min_by_key(|s| (s.born, s.id)).map(|s| s.id) else {
-        return copy;
-    };
-    let others: Vec<Uuid> = copy.iter().map(|s| s.id).filter(|id| *id != root).collect();
-    for id in others {
-        // Only a pair that is one already refuses, and then there is nothing to join.
-        let _ = join_projects(&mut copy, root, id, zero_now());
-    }
-
-    copy
-}
-
-/// The data sheet of the Klappe project; `None` while no file holds one.
-pub(super) fn one(stored: &[Sheet]) -> Option<Sheet> {
-    read_as_one(&unify(stored)).into_iter().next()
 }
 
 /// The device id as a mark carries it.

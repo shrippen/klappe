@@ -1,5 +1,5 @@
 //! The data: one `Sheet` document per project with flat lists, each entity pointing to its
-//! parent by id. The device holds a list of sheets (`merge_projects`).
+//! parent by id. The device holds a list of sheets (`merge_sheets`).
 //!
 //! ```text
 //! Sheet (project: id, born, name, deleted)
@@ -29,7 +29,7 @@ use crate::template::{Template, Values};
 /// Version of the stored data and the backup (NF-09, LF-61). 5 adds the shot of a setup
 /// (LF-73), 6 the splat of a take (LF-17), 7 focus as a distance (LF-14, LF-18), 8 the
 /// media of takes and splats.
-pub const SCHEMA: u32 = 8;
+pub const SCHEMA: u32 = 9;
 /// The oldest version still read: 4 lacks the shot, 4 and 5 the splat of a take, which read
 /// as none, 4 to 7 the media, which read as an empty list. The data sheet is in use on set, so its data from before is kept.
 pub const MIN_SCHEMA: u32 = 4;
@@ -40,17 +40,15 @@ const DEFAULT_SCAN_GAP_H: f64 = 2.0;
 const DEFAULT_DAY_START_H: i8 = 6;
 const DEFAULT_DAY_END_H: i8 = 20;
 
-/// One project with all it holds (LF-01). Its id is random (v4): the same name made on two
-/// devices is two projects (LF-05).
+/// The data sheet of a project as one device began it (LF-01). Its id is random (v4): what two
+/// devices began apart stays two sheets, read as one (`read_as_one`). Which project it is of, the
+/// project's name and its deletion are the caller's: the folder in Klappe, the shell's list on the
+/// phone.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sheet {
     pub schema: u32,
     pub id: Uuid,
     pub born: Mark,
-    pub deleted: Deleted,
-    #[serde(default)]
-    pub belongs: Belongs,
-    pub project: Reg<String>,
     pub settings: Reg<Settings>,
     pub template: Template,
     pub lenses: Vec<Lens>,
@@ -67,15 +65,12 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    /// A new project with the standard template, born at `now`.
-    pub fn new(project: &str, now: Now) -> Self {
+    /// A new sheet with the standard template, born at `now`.
+    pub fn new(now: Now) -> Self {
         Self {
             schema: SCHEMA,
             id: Uuid::new_v4(),
             born: now.mark,
-            deleted: Reg::zero(None),
-            belongs: Belongs::default(),
-            project: Reg::new(project.to_string(), now.mark),
             settings: Reg::zero(Settings::default()),
             template: Template::standard(),
             lenses: Vec::new(),
@@ -399,4 +394,4 @@ macro_rules! entity {
     };
 }
 
-entity!(Sheet => yes, Day => yes, Take => yes, Splat => yes, Lens => yes, Filter => yes, Media => yes, SetupAnswers => no);
+entity!(Day => yes, Take => yes, Splat => yes, Lens => yes, Filter => yes, Media => yes, SetupAnswers => no);
