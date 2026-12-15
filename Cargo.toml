@@ -24,7 +24,6 @@ klappe-remote = { path = "crates/remote" }
 klappe-abgleich = { path = "crates/abgleich" }
 klappe-datenblatt = { path = "crates/datenblatt" }
 klappe-unterwegs = { path = "crates/unterwegs" }
-klappe-sucher = { path = "crates/sucher" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

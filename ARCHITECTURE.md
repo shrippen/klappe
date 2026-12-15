@@ -90,11 +90,13 @@ Each block is one crate under `crates/`, unless the path says otherwise.
   `mcp/` on the session. `klappe mcp` touches no project; it only pipes calls to the window.
 - `datenblatt/` stands beside `imagehead/` and `raster/`: it depends on `zip/` and
   `unterwegs/` only in the workspace (Klappe Companion gets `zip/` through it), and only
-  `services/` uses it. `unterwegs/` (the crate) depends on nothing and only `datenblatt/` uses
-  it, later the other modules' crates too; `services/` takes its types through `datenblatt/`. `store/` reads and writes the files of `unterwegs/`
+  `services/` uses it. `unterwegs/` (the crate) depends on nothing and only the modules' crates
+  (`datenblatt/`, `sucher/`) use it; `services/` takes its types through `datenblatt/`. `store/` reads and writes the files of `unterwegs/`
   as bytes and never parses them; `services/` hands the bytes to `datenblatt/`. Klappe writes
   only its own file there (E-19); shots and the checklist stay Klappe's own data, and what
   comes from the set reaches them only through an edit in the session (E-20).
+- `sucher/` stands beside `datenblatt/` and depends on `unterwegs/` only; Klappe Companion
+  uses it, Klappe itself does not yet.
 - `material/` stands beside `datenblatt/`: it depends on nothing in the workspace, and only
   `services/` is to use it. As with `unterwegs/`, `store/` reads and writes the catalogue
   files as bytes and `services/` hands them to `material/`. Reading a file's metadata

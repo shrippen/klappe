@@ -155,7 +155,7 @@ fn the_format_is_super_35_until_one_is_set_and_the_later_mark_wins() {
 
     let full = presets()
         .into_iter()
-        .find(|f| f.name == "Vollformat")
+        .find(|f| f.name == "Full frame")
         .unwrap();
     a.set_format(full.clone(), now(5, DEV_A)).unwrap();
     b.set_format(Format::standard(), now(4, DEV_B)).unwrap();
@@ -170,7 +170,7 @@ fn the_choice_holds_the_formats_of_the_brief() {
 
     assert_eq!(names[0], DEFAULT_FORMAT);
     for want in [
-        "Vollformat",
+        "Full frame",
         "ARRI Alexa 35 Open Gate",
         "ARRI Alexa Mini LF Open Gate",
         "Super 16",

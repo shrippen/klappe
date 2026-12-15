@@ -15,8 +15,6 @@ pub enum SucherError {
     Conflict { line: usize },
     #[error("focal length and format size must be above 0, the frame's ratio 0.2 to 10")]
     OutOfBounds,
-    #[error(transparent)]
-    Set(#[from] klappe_unterwegs::SetError),
     #[error("yaml: {0}")]
     Yaml(#[from] serde_norway::Error),
 }

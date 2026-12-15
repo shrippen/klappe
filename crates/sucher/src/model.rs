@@ -110,14 +110,14 @@ impl Format {
 const RATIO_RANGE: std::ops::RangeInclusive<f64> = 0.2..=10.0;
 
 impl Frame {
-    pub fn is_valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         self.width > 0.0 && self.height > 0.0 && RATIO_RANGE.contains(&(self.width / self.height))
     }
 }
 
 impl Still {
     /// Whether the entry lies inside the bounds of FORMAT.md; others are skipped on reading.
-    pub fn is_valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         let frame_ok = self.frame.is_none_or(|f| f.is_valid());
 
         self.focal_mm > 0.0 && self.focal_mm.is_finite() && self.format.is_valid() && frame_ok

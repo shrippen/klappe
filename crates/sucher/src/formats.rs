@@ -12,7 +12,7 @@ pub const DEFAULT_FORMAT: &str = "Super 35";
 const PRESETS: [(&str, f64, f64); 8] = [
     (DEFAULT_FORMAT, 24.89, 18.66),
     ("Academy 35", 21.94, 16.00),
-    ("Vollformat", 36.00, 24.00),
+    ("Full frame", 36.00, 24.00),
     ("ARRI Alexa 35 Open Gate", 27.99, 19.22),
     ("ARRI Alexa Mini LF Open Gate", 36.70, 25.54),
     ("ARRI Alexa Mini Open Gate", 28.25, 18.17),
