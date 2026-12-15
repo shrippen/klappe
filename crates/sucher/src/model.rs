@@ -55,8 +55,8 @@ pub struct Still {
     pub lut: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<Position>,
-    /// A location of the Klappe project (`drehorte/<id>.toml`), none while unassigned.
-    /// The id of a location (`drehorte/<id>.toml`), a short text.
+    /// The id of a location of the Klappe project (`drehorte/<id>.toml`), a short text; none
+    /// while unassigned.
     pub place: Reg<Option<String>>,
     pub name: Reg<String>,
     pub note: Reg<String>,
