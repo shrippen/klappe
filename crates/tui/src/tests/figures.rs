@@ -141,7 +141,7 @@ fn the_first_answer_returns_to_the_box() {
 }
 
 #[test]
-fn a_very_low_terminal_does_not_crash() {
+fn a_very_low_terminal_keeps_the_choice() {
     let scratch = many_figures();
     let mut app = scratch.app();
     let _ = screen(&mut app, 80, 24);
@@ -151,4 +151,16 @@ fn a_very_low_terminal_does_not_crash() {
     for height in 1..8 {
         let _ = screen(&mut app, 80, height);
     }
+
+    // Room for one answer: the chosen one, between the question and the hint.
+    let frame = screen(&mut app, 80, 5);
+    let lines: Vec<&str> = frame.lines().collect();
+    assert!(lines[2].contains("▌Not a character"), "{frame}");
+    assert!(lines[3].contains(&app.texts.book_hint), "{frame}");
+
+    // Room for none: question and hint stay.
+    let frame = screen(&mut app, 80, 4);
+    let lines: Vec<&str> = frame.lines().collect();
+    assert!(lines[1].contains("ELISABETH, 1 cue(s)"), "{frame}");
+    assert!(lines[2].contains(&app.texts.book_hint), "{frame}");
 }
