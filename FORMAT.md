@@ -25,6 +25,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── drehbuch/fassungen/<id>.fountain  der Buchtext der Fassung <id>, wie er beim Sperren stand
 ├── unterwegs/<modul>/<gerät>.yaml  Daten vom Set aus Klappe Companion, eine Datei je Gerät (siehe unten)
 ├── unterwegs/geraete/<gerät>.yaml  Name des Geräts, eine Datei je Gerät, für alle Module (siehe unten)
+├── unterwegs/licht/<gerät>.yaml  gemeinsames Material von Licht: LUTs, Rahmen, Falschfarben, Ziele (siehe unten)
+├── unterwegs/sucher/<gerät>.yaml  Bilder des Suchers und sein Kameraformat (siehe unten)
 ├── .sicherung/          Sicherung ungespeicherter Änderungen (optional, siehe unten)
 └── .abgleich/           kurzlebige Kopie beim Übernehmen einer Änderung von außen (siehe unten)
 ```
@@ -736,8 +738,8 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   Blatt wird im Speicher dem ältesten zugeschlagen; gespeichert wird das nicht). Ein Löschvermerk
   am Blatt selbst gilt dabei nicht: seine Tage, Takes und Splats zählen, solange sie nicht selbst
   gelöscht sind.
-- Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, später
-  `licht/`, `sucher/`, `begehung/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
+- Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, `licht/` und
+  `sucher/` (siehe unten), später `begehung/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
   Id der Installation, mit der auch ihre Änderungsmarken zeichnen (8 Hexziffern). Klappe ist ein Gerät wie jedes Handy
   und hat seine eigene Datei.
 - Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im Konfigurationsordner;
@@ -835,6 +837,78 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   der Bericht; die Datei bleibt beim Projekt und übersteht einen Neustart.
 - `unterwegs/` gehört nicht zu den Dateien, die `save` schreibt oder aufräumt; die
   Formatversion gilt dafür nicht.
+
+### Licht: `unterwegs/licht/`
+
+Entscheidung E-29. Gemeinsames Material von Licht für alle Geräte eines Projekts; die Messungen
+bleiben vorerst auf dem Telefon. Jedes Gerät, Klappe eingeschlossen, schreibt nur seine Datei
+`<gerät>.yaml`, gelesen wird die Vereinigung, je Wert gilt die spätere Marke (wie oben).
+
+- Inhalt: `schema` (1), `luts`, `frames`, `false_colors`, `scope_targets`. Jeder Eintrag hat
+  `id` (UUID), `born` (Marke der Anlage), `spec` (ein Register: Wert `v` mit Marke `at`, so
+  mischen sich zwei Änderungen desselben Eintrags nicht) und `deleted` (Löschvermerk mit Marke;
+  die spätere Marke gilt, auch beim Wiederherstellen).
+- `luts`: eine Look-LUT. `spec`: `name`, `input` (der Raum, den die LUT erwartet: `logc3` für
+  ARRI LogC3 in AWG3, `acescct` für ACEScct in AP1, `rec709`). Dazu außerhalb von `spec`, weil
+  sie sich nie ändert, `size` (Stufen je Achse, 2 bis 65, wie in der Datei). Die Datei ist die
+  `.cube`-Datei, wie sie geladen wurde: `unterwegs/licht/medien/<gerät>/<id>.cube`, `<gerät>`
+  aus `born`; nur dieses Gerät schreibt sie, einmal, und sie wird auf dem Server weder geändert
+  noch gelöscht.
+- `frames`: ein Rahmen (Seitenverhältnis). `spec`: `name` (darf leer sein) und `width`,
+  `height` als Zahlen (mit Punkt), wie die Person sie eingab (`2.39` und `1`, oder `1920` und
+  `1080`); beide größer null, `width / height` zwischen 0,2 und 10.
+- `false_colors`: eine eigene Falschfarben-Vorlage. `spec`: `name` und `bands`, je Band `from`,
+  `to` (Signal von 0 bis 1, `from` kleiner `to`, Bänder überlappen nicht) und `color`, einer der
+  Namen `purple`, `blue`, `teal`, `green`, `pink`, `straw`, `yellow`, `orange`, `red`. Was in
+  keinem Band liegt, erscheint grau. Die Vorlagen der Hersteller (ARRI, RED, Blackmagic, SmallHD)
+  stehen nicht in der Datei.
+- `scope_targets`: ein eigenes Ziel des Vektorskops. `spec`: `name` und `cb`, `cr`, der Ort
+  im Vektorskop (Farbdifferenzen nach Rec. 709, je −0,5 bis 0,5).
+- Ein Eintrag außerhalb dieser Grenzen (Verhältnis, Stufen, Bänder, Ort im Vektorskop) oder mit
+  einem unbekannten Namen (`input`, `color`) wird beim Lesen übergangen und nicht gezeigt; die
+  übrigen Einträge und die Datei gelten weiter, und kein anderes Gerät schreibt ihn um.
+- Lesen und Schreiben vorerst nur die Companion (`crates/licht` dort); Klappe bekommt dafür eine
+  Crate, wenn es die Datei liest oder schreibt (E-29).
+- Welche LUT, welcher Rahmen und welche Vorlage gerade gezeigt werden, wählt jedes Telefon für
+  sich; das steht nicht in der Datei.
+- Eine Datei mit neuerem `schema` wird nicht gelesen und nicht überschrieben (wie oben).
+
+### Sucher: `unterwegs/sucher/`
+
+Entscheidung E-30. Jedes Gerät schreibt nur seine Datei `<gerät>.yaml`, gelesen wird die
+Vereinigung, je Wert gilt die spätere Marke (wie oben). Lesen und Schreiben: `crates/sucher` in
+Klappe, das die Companion einbindet wie `crates/datenblatt`.
+
+- Inhalt: `schema` (1), `format` und `stills`.
+- `format`: ein Register (`v`, `at`) mit dem Kameraformat des Projekts, auf das sich die
+  Brennweiten beziehen: `name` und `width_mm`, `height_mm` (Größe der Bildfläche des Sensors).
+  Fehlt es in allen Dateien, gilt Super 35 (`Super 35`, 24,89 × 18,66 mm).
+- `stills`: ein gespeichertes Bild. Je Eintrag:
+  - `id` (UUID), `born` (Marke der Anlage; ihr Gerät hält die Datei und lädt sie hoch),
+    `deleted` (Löschvermerk mit Marke).
+  - `taken`: Zeitpunkt der Aufnahme mit dem Versatz der Uhr des Geräts
+    (`2026-12-15T09:41:07+01:00`).
+  - `focal_mm`: die eingestellte Brennweite, bezogen auf `format`.
+  - `format`: das Kameraformat beim Speichern, kein Register, nur `name`, `width_mm` und
+    `height_mm`, damit eine spätere Änderung des Projektformats das Bild nicht umdeutet.
+  - `frame`: der Rahmen beim Speichern, kein Register, nur `width` und `height` als Zahlen (mit
+    Punkt, beide größer null, Verhältnis 0,2 bis 10), oder fehlt, wenn kein Rahmen gezeigt war;
+    das Bild ist dann das ganze Sucherbild.
+  - `lut`: Name der LUT, mit der das Bild gespeichert wurde, oder fehlt.
+  - `position`: `lat` und `lon` (Grad, WGS 84) aus der letzten bekannten Position, oder fehlt.
+  - `place`: ein Register mit der Id eines Drehorts (`drehorte/<id>.toml`) oder `null`, solange
+    das Bild keinem zugeordnet ist.
+  - `name` und `note`: je ein Register mit Text (darf leer sein).
+- Die Bilddatei ist ein JPEG unter `unterwegs/sucher/medien/<gerät>/<id>.jpg`, `<gerät>` aus
+  `born`; nur dieses Gerät schreibt sie, einmal, und sie wird auf dem Server weder geändert noch
+  gelöscht. Sie zeigt den Rahmenausschnitt, wie der Sucher ihn zeigte (mit LUT), und oben und
+  unten eine schmale Leiste mit den Angaben, die die Person gewählt hat; die Angaben stehen auch
+  im Eintrag, die Leiste ist nur zum Ansehen.
+- Ein gelöschter Drehort lässt das Bild ohne Drehort lesen; das Bild selbst bleibt.
+- Ein Bild mit einer Brennweite oder Formatgröße nicht größer null oder einem Rahmen außerhalb
+  0,2 bis 10 wird beim Lesen übergangen, wie bei Licht; ein Projektformat mit einer Größe nicht
+  größer null gilt als fehlend.
+- Eine Datei mit neuerem `schema` wird nicht gelesen und nicht überschrieben (wie oben).
 
 ## Material: `material/<quelle>.yaml`
 
