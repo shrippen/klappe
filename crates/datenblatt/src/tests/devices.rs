@@ -1,4 +1,5 @@
-//! A device for the tests of joining (LF-05): its stored sheets of one project, its id and its clock.
+//! A device for the tests of joining (LF-05): its stored sheets of one project, its id and its
+//! clock.
 //! `edit` does what the session does: read the project as one, change a copy, write the
 //! change back to the stored entries.
 

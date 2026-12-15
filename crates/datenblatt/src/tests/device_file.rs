@@ -1,4 +1,4 @@
-//! Backup and restore.
+//! The device file: written, read back, its schemas.
 
 use super::export::acceptance_day;
 use super::*;
@@ -52,12 +52,7 @@ fn acceptance_day_with_user_field() -> (Fx, FieldId) {
 }
 
 #[test]
-fn backup_round_trip_and_schema_check() {
-    let (fx, _) = acceptance_day_with_user_field();
-
-    let back = read_device(&device_yaml(std::slice::from_ref(&fx.sheet)).unwrap()).unwrap();
-
-    assert_eq!(back, [fx.sheet]);
+fn other_schemas_are_refused() {
     let newer = r#"{"schema": 10}"#;
     assert!(matches!(
         read_device(newer),
@@ -95,7 +90,7 @@ fn settings_need_a_span_of_zero_or_more_hours() {
 }
 
 #[test]
-fn a_backup_with_a_bad_span_is_refused_and_one_check_serves_both_readers() {
+fn a_file_with_a_bad_span_or_schema_is_refused() {
     let mut sheet = fixture().sheet;
     sheet.settings.v.scan_gap_h = -2.0;
     let json = device_yaml(&[sheet]).unwrap();
@@ -155,22 +150,22 @@ fn device_file_of_newer_schema_or_with_conflict_is_refused() {
 /// `projects` and a sheet names its project, whether that is deleted and what it is joined to;
 /// none before 8 has media, 5 has no splat on the takes, 4 no shot on the setups either.
 fn older(sheet: &Sheet, schema: u32) -> String {
-    let mut backup: Json =
+    let mut file: Json =
         serde_norway::from_str(&device_yaml(std::slice::from_ref(sheet)).unwrap()).unwrap();
-    backup["schema"] = json!(schema);
-    let mut sheets = backup.as_object_mut().unwrap().remove("sheets").unwrap();
+    file["schema"] = json!(schema);
+    let mut sheets = file.as_object_mut().unwrap().remove("sheets").unwrap();
     let project = &mut sheets[0];
     let born = project["born"].clone();
     project["schema"] = json!(schema);
     project["project"] = json!({"v": "Mythos", "at": born});
     project["deleted"] = json!({"v": born, "at": born});
     project["belongs"] = json!({Uuid::new_v4().to_string(): born});
-    backup["projects"] = sheets;
+    file["projects"] = sheets;
     if schema == 8 {
-        return backup.to_string();
+        return file.to_string();
     }
 
-    let project = &mut backup["projects"][0];
+    let project = &mut file["projects"][0];
     project.as_object_mut().unwrap().remove("media");
     for take in project["takes"].as_array_mut().unwrap() {
         take.as_object_mut().unwrap().remove("splat");
@@ -181,7 +176,7 @@ fn older(sheet: &Sheet, schema: u32) -> String {
         }
     }
 
-    backup.to_string()
+    file.to_string()
 }
 
 /// The folder is the project: what a sheet of schema 8 says of its project is skipped.

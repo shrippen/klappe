@@ -6,7 +6,7 @@
 //!                 deleted: a value too      nothing is removed
 //! ```
 //! Neither side is changed and nothing is renumbered or rewritten: the join is commutative
-//! (`merge(a, b) == merge(b, a)`), idempotent and associative, which is why an old backup
+//! (`merge(a, b) == merge(b, a)`), idempotent and associative, which is why an old file
 //! can be merged again without harm.
 
 use std::collections::BTreeMap;

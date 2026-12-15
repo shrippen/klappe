@@ -113,8 +113,8 @@ struct PlainMedia<'a> {
 /// The ZIP path of each medium that has a file in it, by the medium's id.
 pub(super) type MediaFiles = HashMap<Uuid, String>;
 
-/// What belongs to a day: itself, its takes, splats and answers, the lenses and filters they use, and
-/// project, settings and template. Not a `Sheet`: a backup reader does not load it (6.3).
+/// What belongs to a day: itself, its takes, splats and answers, the lenses and filters they use,
+/// and project, settings and template. Not a `Sheet`: `read_device` does not load it (6.3).
 #[derive(Serialize)]
 struct Datenblatt<'a> {
     schema: u32,

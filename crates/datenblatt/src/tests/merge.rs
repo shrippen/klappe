@@ -31,13 +31,13 @@ fn review_3a_clearing_holds_between_devices() {
 }
 
 #[test]
-fn review_2_clearing_after_a_backup_holds_when_the_backup_is_merged() {
+fn review_2_clearing_holds_when_an_older_file_is_merged() {
     let (mut a, _, take) = base();
     a.put(30, EntityKind::Take, take, "iso", json!(800));
-    let backup = device_yaml(&[a.sheet.clone()]).unwrap();
+    let file = device_yaml(&[a.sheet.clone()]).unwrap();
 
     a.put(100, EntityKind::Take, take, "iso", Json::Null);
-    let older = read_device(&backup).unwrap().remove(0);
+    let older = read_device(&file).unwrap().remove(0);
     let merged = join(&a.sheet, &older);
 
     assert_eq!(merged, a.sheet);
@@ -437,13 +437,13 @@ fn an_older_state_of_any_replica_merged_again_changes_nothing() {
 
     for older in [&a, &b, &c] {
         assert_eq!(join(&merged, &older.sheet), merged);
-        // As a backup file, too.
-        let backup = read_device(&device_yaml(std::slice::from_ref(&older.sheet)).unwrap())
+        // As a file, too.
+        let file = read_device(&device_yaml(std::slice::from_ref(&older.sheet)).unwrap())
             .unwrap()
             .remove(0);
-        assert_eq!(join(&merged, &backup), merged);
+        assert_eq!(join(&merged, &file), merged);
     }
-    // A backup is read back as it was written.
+    // A file is read back as it was written.
     assert_eq!(
         read_device(&device_yaml(std::slice::from_ref(&merged)).unwrap()).unwrap(),
         [merged]

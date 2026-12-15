@@ -46,7 +46,7 @@ fn a_take_deleted_on_a_and_changed_on_b_is_gone() {
 
     assert!(merged.take(take).is_err());
     assert!(merged.day(day).is_ok());
-    // An older backup that still has it does not bring it back.
+    // An older file that still has it does not bring it back.
     assert!(join(&merged, &b.sheet).take(take).is_err());
 }
 
@@ -360,7 +360,8 @@ fn restoring_one_day_leaves_those_deleted_with_the_same_mark() {
         s.remove(EntityKind::Day, day7, now).unwrap();
     });
 
-    // Up to schema 8 a deleted project gave all its days one mark; restoring DT05 must bring back DT05's take only.
+    // Up to schema 8 a deleted project gave all its days one mark; restoring DT05 must bring back
+    // DT05's take only.
     merged.edit(50, |s, now| {
         s.restore(TrashKind::Day, &day5.to_string(), now).unwrap()
     });

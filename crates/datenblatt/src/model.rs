@@ -1,5 +1,5 @@
-//! The data: one `Sheet` document per device that began one, with flat lists, each entity pointing to its
-//! parent by id. The device holds a list of sheets (`merge_sheets`).
+//! The data: one `Sheet` document per device that began one, with flat lists, each entity pointing
+//! to its parent by id. The device holds a list of sheets (`merge_sheets`).
 //!
 //! ```text
 //! Sheet (id, born)

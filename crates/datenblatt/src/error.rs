@@ -2,7 +2,7 @@
 
 use uuid::Uuid;
 
-/// What can go wrong in the sheet's rules, exports and backup.
+/// What can go wrong in the sheet's rules, exports and device file.
 #[derive(Debug, thiserror::Error)]
 pub enum VfxError {
     #[error("{kind} {id} not found")]

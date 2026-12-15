@@ -740,12 +740,13 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   das gemeinsame `unterwegs/material/` (siehe unten), später `licht/` und `begehung/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
   Id der Installation, mit der auch ihre Änderungsmarken zeichnen (8 Hexziffern). Klappe ist ein Gerät wie jedes Handy
   und hat seine eigene Datei.
-- Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im Konfigurationsordner;
-  fehlt die Datei dort, legt Klappe sie einmal an: 8 Hexziffern, kleingeschrieben) enthält nur, was
-  Klappe einstellt: Feldvorlage, Objektive und Filter, je als geänderte Einträge mit Marken von
-  Klappes Gerät, im Blatt mit der Id des ältesten gelesenen Blatts (so sehen die Handys dasselbe
-  Blatt); gibt es noch kein Blatt, legt Klappe eines mit der Standardvorlage an. Jede Änderung
-  wird sofort geschrieben, nach neuem Lesen der Datei, ohne Rückgängig (E-21). Eine Datei mit neuerem Schema oder Git-Konfliktmarken wird gemeldet und nie
+- Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im
+  Konfigurationsordner; fehlt die Datei dort, legt Klappe sie einmal an: 8 Hexziffern,
+  kleingeschrieben) enthält nur, was Klappe einstellt: Feldvorlage, Objektive und Filter, je als
+  geänderte Einträge mit Marken von Klappes Gerät, im Blatt mit der Id des ältesten gelesenen
+  Blatts (so sehen die Handys dasselbe Blatt); gibt es noch kein Blatt, legt Klappe eines mit der
+  Standardvorlage an. Jede Änderung wird sofort geschrieben, nach neuem Lesen der Datei, ohne
+  Rückgängig (E-21). Eine Datei mit neuerem Schema oder Git-Konfliktmarken wird gemeldet und nie
   überschrieben; ist es Klappes eigene, schreibt Klappe nicht. Die Dateien unter
   `unterwegs/vfx/medien/` liest Klappe nicht.
 - Jedes Gerät schreibt nur seine Datei, immer ganz. Gelesen wird die Vereinigung aller Dateien des
@@ -758,9 +759,9 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
 - Inhalt von `unterwegs/vfx/<gerät>.yaml`: `schema` (Schema des Datenblatts) und `sheets`, die
   Datenblätter des Projekts (mehrere, wenn Geräte sie getrennt begonnen haben), jedes mit `id`,
   `born`, Einstellungen, Feldvorlage, Objektiven, Filtern, Drehtagen, Takes, Antworten je
-  Einstellung, Splats und Medien, jeweils mit Marken und Löschvermerken. Eine Einstellung (Bild und Einstellung eines Drehtags)
-  nennt ihren Shot, der für alle ihre Takes gilt (LF-73): mit dessen Id und Nummer oder, wenn es
-  den Shot im Plan nicht gibt, nur als freien Text (E-23). Ein Take nennt den Splat, zu dem er
+  Einstellung, Splats und Medien, jeweils mit Marken und Löschvermerken. Eine Einstellung (Bild
+  und Einstellung eines Drehtags) nennt ihren Shot, der für alle ihre Takes gilt (LF-73): mit
+  dessen Id und Nummer oder, wenn es den Shot im Plan nicht gibt, nur als freien Text (E-23). Ein Take nennt den Splat, zu dem er
   gehört (LF-17), mit dessen Id; ein gelöschter Splat liest sich wie keiner. Fokus von und bis
   sind Entfernungen (Art `distance`, LF-14): `{reach: 2.4, unit: m}`, ∞ als `reach: "inf"`; die
   Einheit (`m` oder `ft`) gehört zum Wert, die des Projekts (`settings.focus_unit`) gilt für neue

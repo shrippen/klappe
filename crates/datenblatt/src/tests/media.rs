@@ -1,4 +1,4 @@
-//! Photos and voice notes: the join, the schema and the backup (rules: further down).
+//! Photos and voice notes: the join, the schema and the device file (rules: further down).
 
 use super::devices::{sheet, Dev};
 use super::replicas::*;
@@ -96,7 +96,7 @@ fn a_schema_7_file_reads_with_no_media() {
 }
 
 #[test]
-fn a_backup_and_a_device_file_keep_the_media() {
+fn a_device_file_keeps_the_media() {
     let (mut a, _, take) = base();
     let photo = medium(&a, 30, take, MediaKind::Photo);
     let voice = medium(&a, 31, take, MediaKind::Voice);
@@ -105,7 +105,6 @@ fn a_backup_and_a_device_file_keep_the_media() {
     delete(&mut a, 40, voice_id);
     let sheets = std::slice::from_ref(&a.sheet);
 
-    assert_eq!(read_device(&device_yaml(sheets).unwrap()).unwrap(), sheets);
     assert_eq!(read_device(&device_yaml(sheets).unwrap()).unwrap(), sheets);
 }
 

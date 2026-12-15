@@ -453,7 +453,7 @@ fn json_holds_the_filters_the_day_uses_with_their_strengths() {
 }
 
 #[test]
-fn a_backup_keeps_the_list_and_the_values() {
+fn a_device_file_keeps_the_list_and_the_values() {
     let (mut fx, take) = one_take();
     let s = &mut fx.sheet;
     put_filters(s, take, vec![entry(s, "ND", Some("0.6"))]);

@@ -1,4 +1,4 @@
-//! take.yaml, splat.yaml, drehtag.yaml, JSON, CSV, ZIP, backup.
+//! take.yaml, splat.yaml, drehtag.yaml, JSON, CSV, ZIP.
 
 use super::*;
 
@@ -404,7 +404,7 @@ fn json_has_no_marks_and_no_deletion_status() {
     }
     let back: Json = serde_json::from_str(&text).unwrap();
     assert!(back["takes"][0]["values"].get("iso").is_none());
-    // The backup is the one that has them, and restore reads only it.
+    // The device file is the one that has them, and only it is read.
     assert!(read_device(&text).is_err());
     assert!(device_yaml(&[fx.sheet.clone()])
         .unwrap()
