@@ -855,7 +855,7 @@ bleiben vorerst auf dem Telefon. Jedes Gerät, Klappe eingeschlossen, schreibt n
   Gerät schreibt sie, einmal, und sie wird auf dem Server weder geändert noch gelöscht.
 - `frames`: ein Rahmen (Seitenverhältnis). `spec`: `name` (darf leer sein) und `width`,
   `height` als Zahlen (mit Punkt), wie die Person sie eingab (`2.39` und `1`, oder `1920` und
-  `1080`); `width / height` liegt zwischen 0,2 und 10.
+  `1080`); beide größer null, `width / height` zwischen 0,2 und 10.
 - `false_colors`: eine eigene Falschfarben-Vorlage. `spec`: `name` und `bands`, je Band `from`,
   `to` (Signal von 0 bis 1, `from` kleiner `to`, Bänder überlappen nicht) und `color`, einer der
   Namen `purple`, `blue`, `teal`, `green`, `pink`, `straw`, `yellow`, `orange`, `red`. Was in
@@ -863,8 +863,8 @@ bleiben vorerst auf dem Telefon. Jedes Gerät, Klappe eingeschlossen, schreibt n
   stehen nicht in der Datei.
 - `scope_targets`: ein eigenes Ziel des Vektorskops. `spec`: `name` und `cb`, `cr`, der Ort
   im Vektorskop (Farbdifferenzen nach Rec. 709, je −0,5 bis 0,5).
-- Ein Eintrag außerhalb dieser Grenzen (Verhältnis, Stufen, Bänder, Ort im Vektorskop) wird beim
-  Lesen übergangen und nicht gezeigt; die übrigen Einträge und die Datei gelten weiter, und kein
+- Ein Eintrag außerhalb dieser Grenzen (Verhältnis, Stufen, Bänder, Ort im Vektorskop) oder mit
+  einem unbekannten Namen (`input`, `color`) wird beim Lesen übergangen und nicht gezeigt; die übrigen Einträge und die Datei gelten weiter, und kein
   anderes Gerät schreibt ihn um.
 - Lesen und Schreiben vorerst nur die Companion (`crates/licht` dort); Klappe bekommt dafür eine
   Crate, wenn es die Datei liest oder schreibt (E-29).
@@ -891,7 +891,7 @@ Klappe, das die Companion einbindet wie `crates/datenblatt`.
   - `format`: das Kameraformat beim Speichern, kein Register, nur `name`, `width_mm` und
     `height_mm`, damit eine spätere Änderung des Projektformats das Bild nicht umdeutet.
   - `frame`: der Rahmen beim Speichern, kein Register, nur `width` und `height` als Zahlen (mit
-    Punkt, Verhältnis 0,2 bis 10), oder fehlt, wenn kein Rahmen gezeigt war; das Bild ist dann das
+    Punkt, beide größer null, Verhältnis 0,2 bis 10), oder fehlt, wenn kein Rahmen gezeigt war; das Bild ist dann das
     ganze Sucherbild.
   - `lut`: Name der LUT, mit der das Bild gespeichert wurde, oder fehlt.
   - `position`: `lat` und `lon` (Grad, WGS 84) aus der letzten bekannten Position, oder fehlt.
