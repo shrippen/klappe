@@ -8,7 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph};
 use ratatui::Frame;
 
-use crate::app::{App, Backup, FindField, PdfRow, PDF_ROWS};
+use crate::app::{list_top, App, Backup, FindField, PdfRow, PDF_ROWS};
 use crate::layout::cols;
 use crate::theme;
 use crate::ui::centered;
@@ -36,11 +36,6 @@ fn framed<'a>(title: &'a str) -> Block<'a> {
         .style(Style::new().fg(theme::TEXT).bg(theme::SURFACE))
 }
 
-/// The first row of a window of `rows` rows that shows the chosen row `sel`.
-fn window_top(sel: usize, rows: usize) -> usize {
-    (sel + 1).saturating_sub(rows)
-}
-
 /// The suggestions of the cursor line, in a box under the cursor (above it at the bottom).
 pub(crate) fn draw_suggest(frame: &mut Frame, app: &App, cell: Position) {
     let Some(open) = &app.suggest else {
@@ -49,7 +44,7 @@ pub(crate) fn draw_suggest(frame: &mut Frame, app: &App, cell: Position) {
     let options = &open.items.options;
     let shown = options.len().min(SUGGEST_ROWS);
     // Keep the chosen row in the window of rows.
-    let first = window_top(open.sel, shown);
+    let first = list_top(open.sel, shown);
     let width = options.iter().map(|o| cols(o.chars())).max().unwrap_or(0) + 4;
 
     let screen = frame.area();
@@ -192,7 +187,7 @@ pub(crate) fn draw_title(frame: &mut Frame, app: &App) {
     let room = (inner.height as usize)
         .saturating_sub(TITLE_CHROME - 2)
         .max(1);
-    let top = window_top(cursor, room);
+    let top = list_top(cursor, room);
     for (r, (label, line, active)) in shown.iter().skip(top).take(room).enumerate() {
         field_row(frame, row(inner, r as u16), label, line, *active);
     }
@@ -364,7 +359,7 @@ pub(crate) fn draw_book(frame: &mut Frame, app: &App) {
     }
     frame.render_widget(Paragraph::new(ask).style(strong), row(inner, 0));
     let room = (inner.height as usize).saturating_sub(BOOK_CHROME);
-    let top = window_top(app.book_sel, room);
+    let top = list_top(app.book_sel, room);
     for (r, option) in options.iter().enumerate().skip(top).take(room) {
         let chosen = app.book_sel == r;
         let (mark, style) = match chosen {
