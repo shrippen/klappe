@@ -1,0 +1,18 @@
+[package]
+name = "klappe-sucher"
+description = "The viewfinder module of Klappe Companion (unterwegs/sucher/, E-30): stills, the project's camera format, rules, device file as YAML. No files, no window, no clock."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+klappe-unterwegs.workspace = true
+serde.workspace = true
+serde_norway.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
