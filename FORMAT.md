@@ -739,7 +739,7 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   am Blatt selbst gilt dabei nicht: seine Tage, Takes und Splats zählen, solange sie nicht selbst
   gelöscht sind.
 - Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, `sucher/` und
-  das gemeinsame `material/` (siehe unten), später `licht/` und `begehung/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
+  das gemeinsame `unterwegs/material/` (siehe unten), später `licht/` und `begehung/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
   Id der Installation, mit der auch ihre Änderungsmarken zeichnen (8 Hexziffern). Klappe ist ein Gerät wie jedes Handy
   und hat seine eigene Datei.
 - Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im Konfigurationsordner;
@@ -838,10 +838,11 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
 - `unterwegs/` gehört nicht zu den Dateien, die `save` schreibt oder aufräumt; die
   Formatversion gilt dafür nicht.
 
-### Material: `unterwegs/material/`
+### Gemeinsames Material: `unterwegs/material/`
 
-Entscheidung E-29. Gemeinsames Material von Licht und Sucher für alle Geräte eines Projekts; die
-Messungen von Licht bleiben vorerst auf dem Telefon. Jedes Gerät, Klappe eingeschlossen, schreibt nur seine Datei
+Entscheidung E-29. Nicht der Ordner `material/` mit den Quellen des Drehs (D-68). Gemeinsames
+Material von Licht und Sucher für alle Geräte eines Projekts; die Messungen von Licht bleiben
+vorerst auf dem Telefon. Jedes Gerät, Klappe eingeschlossen, schreibt nur seine Datei
 `<gerät>.yaml`, gelesen wird die Vereinigung, je Wert gilt die spätere Marke (wie oben).
 
 - Inhalt: `schema` (1), `luts`, `frames`, `false_colors`, `scope_targets`. Jeder Eintrag hat
