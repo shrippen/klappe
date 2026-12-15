@@ -1,0 +1,21 @@
+# CodeRabbit on the GitHub mirror: the step before the first Claude review (skill pr-review).
+# Template: regeln/coderabbit/coderabbit.yaml, copied unchanged.
+language: de-DE
+reviews:
+  profile: assertive
+  poem: false
+  sequence_diagrams: false
+  # Only tools/coderabbit.py in regeln starts a review.
+  auto_review:
+    enabled: false
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Review against REVIEW.md in the repository root: it says what failure looks like here,
+        what to check in particular, what to skip and how to label a finding (Wichtig,
+        Kleinigkeit, Bestand). RULES.md holds the code rules, ARCHITECTURE.md the layers.
+        Look beyond the diff: callers, tests, packaging and documents the change makes wrong.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns: ["REVIEW.md", "RULES.md", "ARCHITECTURE.md", "agent.md"]
