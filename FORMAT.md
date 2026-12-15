@@ -25,7 +25,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── drehbuch/fassungen/<id>.fountain  der Buchtext der Fassung <id>, wie er beim Sperren stand
 ├── unterwegs/<modul>/<gerät>.yaml  Daten vom Set aus Klappe Companion, eine Datei je Gerät (siehe unten)
 ├── unterwegs/geraete/<gerät>.yaml  Name des Geräts, eine Datei je Gerät, für alle Module (siehe unten)
-├── unterwegs/licht/<gerät>.yaml  gemeinsames Material von Licht: LUTs, Rahmen, Falschfarben, Ziele (siehe unten)
+├── unterwegs/material/<gerät>.yaml  gemeinsames Material des Projekts: LUTs, Rahmen, Falschfarben, Ziele (siehe unten)
 ├── unterwegs/sucher/<gerät>.yaml  Bilder des Suchers und sein Kameraformat (siehe unten)
 ├── .sicherung/          Sicherung ungespeicherter Änderungen (optional, siehe unten)
 └── .abgleich/           kurzlebige Kopie beim Übernehmen einer Änderung von außen (siehe unten)
@@ -738,8 +738,8 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   Blatt wird im Speicher dem ältesten zugeschlagen; gespeichert wird das nicht). Ein Löschvermerk
   am Blatt selbst gilt dabei nicht: seine Tage, Takes und Splats zählen, solange sie nicht selbst
   gelöscht sind.
-- Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, `licht/` und
-  `sucher/` (siehe unten), später `begehung/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
+- Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, `sucher/` und
+  das gemeinsame `unterwegs/material/` (siehe unten), später `licht/` und `begehung/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
   Id der Installation, mit der auch ihre Änderungsmarken zeichnen (8 Hexziffern). Klappe ist ein Gerät wie jedes Handy
   und hat seine eigene Datei.
 - Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im Konfigurationsordner;
@@ -838,10 +838,11 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
 - `unterwegs/` gehört nicht zu den Dateien, die `save` schreibt oder aufräumt; die
   Formatversion gilt dafür nicht.
 
-### Licht: `unterwegs/licht/`
+### Gemeinsames Material: `unterwegs/material/`
 
-Entscheidung E-29. Gemeinsames Material von Licht für alle Geräte eines Projekts; die Messungen
-bleiben vorerst auf dem Telefon. Jedes Gerät, Klappe eingeschlossen, schreibt nur seine Datei
+Entscheidung E-29. Nicht der Ordner `material/` mit den Quellen des Drehs (D-68). Gemeinsames
+Material von Licht und Sucher für alle Geräte eines Projekts; die Messungen von Licht bleiben
+vorerst auf dem Telefon. Jedes Gerät, Klappe eingeschlossen, schreibt nur seine Datei
 `<gerät>.yaml`, gelesen wird die Vereinigung, je Wert gilt die spätere Marke (wie oben).
 
 - Inhalt: `schema` (1), `luts`, `frames`, `false_colors`, `scope_targets`. Jeder Eintrag hat
@@ -851,7 +852,7 @@ bleiben vorerst auf dem Telefon. Jedes Gerät, Klappe eingeschlossen, schreibt n
 - `luts`: eine Look-LUT. `spec`: `name`, `input` (der Raum, den die LUT erwartet: `logc3` für
   ARRI LogC3 in AWG3, `acescct` für ACEScct in AP1, `rec709`). Dazu außerhalb von `spec`, weil
   sie sich nie ändert, `size` (Stufen je Achse, 2 bis 65, wie in der Datei). Die Datei ist die
-  `.cube`-Datei, wie sie geladen wurde: `unterwegs/licht/medien/<gerät>/<id>.cube`, `<gerät>`
+  `.cube`-Datei, wie sie geladen wurde: `unterwegs/material/medien/<gerät>/<id>.cube`, `<gerät>`
   aus `born`; nur dieses Gerät schreibt sie, einmal, und sie wird auf dem Server weder geändert
   noch gelöscht.
 - `frames`: ein Rahmen (Seitenverhältnis). `spec`: `name` (darf leer sein) und `width`,
@@ -906,7 +907,7 @@ Klappe, das die Companion einbindet wie `crates/datenblatt`.
   im Eintrag, die Leiste ist nur zum Ansehen.
 - Ein gelöschter Drehort lässt das Bild ohne Drehort lesen; das Bild selbst bleibt.
 - Ein Bild mit einer Brennweite oder Formatgröße nicht größer null oder einem Rahmen außerhalb
-  0,2 bis 10 wird beim Lesen übergangen, wie bei Licht; ein Projektformat mit einer Größe nicht
+  0,2 bis 10 wird beim Lesen übergangen, wie beim Material; ein Projektformat mit einer Größe nicht
   größer null gilt als fehlend.
 - Eine Datei mit neuerem `schema` wird nicht gelesen und nicht überschrieben (wie oben).
 
