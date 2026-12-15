@@ -744,8 +744,8 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   fehlt die Datei dort, legt Klappe sie einmal an: 8 Hexziffern, kleingeschrieben) enthält nur, was
   Klappe einstellt: Feldvorlage, Objektive und Filter, je als geänderte Einträge mit Marken von
   Klappes Gerät, im Blatt mit der Id des ältesten gelesenen Blatts (so sehen die Handys dasselbe
-  Blatt); gibt es noch kein Blatt, legt Klappe eines mit der Standardvorlage an. Jede Änderung wird sofort geschrieben, nach neuem Lesen der Datei, ohne
-  Rückgängig (E-21). Eine Datei mit neuerem Schema oder Git-Konfliktmarken wird gemeldet und nie
+  Blatt); gibt es noch kein Blatt, legt Klappe eines mit der Standardvorlage an. Jede Änderung
+  wird sofort geschrieben, nach neuem Lesen der Datei, ohne Rückgängig (E-21). Eine Datei mit neuerem Schema oder Git-Konfliktmarken wird gemeldet und nie
   überschrieben; ist es Klappes eigene, schreibt Klappe nicht. Die Dateien unter
   `unterwegs/vfx/medien/` liest Klappe nicht.
 - Jedes Gerät schreibt nur seine Datei, immer ganz. Gelesen wird die Vereinigung aller Dateien des
@@ -777,8 +777,9 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   oder `voice`) und `deleted` (Löschvermerk mit Marke wie bei den anderen Einträgen; die spätere
   Marke gilt, auch beim Wiederherstellen). Die Endung der Datei folgt aus `kind` (`jpg`,
   `m4a`) und steht nicht im Eintrag. Die Medien eines gelöschten Takes oder Splats lesen sich
-  als weg, sind aber selbst nicht gelöscht und kommen mit ihm zurück. Zusammengelegte Projekte
-  und Tage behalten ihre Medien, die Ids von Take und Splat ändern sich dabei nicht.
+  als weg, sind aber selbst nicht gelöscht und kommen mit ihm zurück. Mehrere Blätter
+  und zusammengelegte Tage behalten ihre Medien, die Ids von Take und Splat ändern sich dabei
+  nicht.
 - Die Dateien der Medien liegen unter `unterwegs/vfx/medien/<gerät>/<id>.<endung>`, `<gerät>` ist
   das Gerät aus `born`. Nur dieses Gerät schreibt die Datei, einmal; sie wird auf dem Server weder
   geändert noch gelöscht, auch nicht, wenn der Eintrag gelöscht ist. Andere Geräte laden sie nur.

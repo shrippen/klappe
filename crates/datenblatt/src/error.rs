@@ -15,7 +15,7 @@ pub enum VfxError {
     BadSpan,
     #[error("the first day's name must end in a digit")]
     BadDayName,
-    #[error("backup has no schema number")]
+    #[error("device file has no schema number")]
     NoSchema,
     #[error("Git conflict markers at line {line}")]
     Conflict { line: usize },

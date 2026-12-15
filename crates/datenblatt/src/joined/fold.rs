@@ -311,7 +311,8 @@ fn later<T: Serialize + Clone>(members: &[&Sheet], each: impl Fn(&Sheet) -> &Reg
     members[1..].iter().fold(first, |acc, m| acc.join(each(m)))
 }
 
-/// Several sheets as one: the oldest gives id and `born`; the settings are the later change; the rest is the union under the united ids.
+/// Several sheets as one: the oldest gives id and `born`; the settings are the later change; the
+/// rest is the union under the united ids.
 fn unite(members: &[&Sheet]) -> Sheet {
     let root = members[0];
     let maps = Maps::of(members);

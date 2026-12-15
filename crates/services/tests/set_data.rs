@@ -137,6 +137,28 @@ fn two_files_without_a_join_are_one_data_sheet() {
     assert_eq!(written[0].id, oldest);
 }
 
+// A phone of before (schema 8) deleted its project and then got these days: they count all the same.
+#[test]
+fn an_old_sheet_of_a_deleted_project_still_shows_its_takes() {
+    let f = fix("deleted");
+    let shot = f.shot();
+    f.put("0000000a", &[phone(10, &shot, 2, EVENING)]);
+    let file = f.dir.join(FOLDER).join("0000000a.yaml");
+    let gone = at(10, LATER).mark.to_string();
+    let head = format!("projects:\n- deleted:\n    v: '{gone}'\n    at: '{gone}'\n  ");
+    let text = fs::read_to_string(&file).unwrap();
+    let old = text
+        .replacen("schema: 9\n", "schema: 8\n", 1)
+        .replacen("sheets:\n- ", &head, 1);
+    assert!(old.contains("projects:"), "{text}");
+    fs::write(&file, old).unwrap();
+
+    let view = f.data().view(Language::German);
+
+    assert_eq!(view.shots[0].takes, 2);
+    assert_eq!(view.days.len(), 1);
+}
+
 #[test]
 fn the_shot_view_counts_takes_days_and_the_newest_take() {
     let f = fix("count");

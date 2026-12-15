@@ -1,6 +1,8 @@
 //! Joining two days of one name in a project (LF-05): the offer, reading as one, edits that
 //! land in the older day, and the laws of the merge with the "belongs to" register.
 
+use std::collections::BTreeMap;
+
 use super::devices::Dev;
 use super::replicas::{join, names};
 use super::*;
@@ -115,6 +117,11 @@ fn joining_shows_one_day_with_all_takes_and_copies_nothing() {
     let takes: Vec<_> = flat.takes_of(s.d1).map(|t| t.id).collect();
     assert_eq!(takes, vec![s.t1, s.t2]);
     assert!(flat.day_offers().is_empty());
+    // Who remembers a day by its stored id finds the one shown; a day on its own is itself.
+    assert_eq!(
+        day_ids(&dev.sheets),
+        BTreeMap::from([(s.d1, s.d1), (s.d2, s.d1)])
+    );
 
     let stored = dev.stored(s.sheet);
     assert_eq!(stored.days.len(), 2);

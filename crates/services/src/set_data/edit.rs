@@ -54,7 +54,8 @@ pub enum SetEdit {
 
 impl SetData {
     /// Makes `edit` and writes Klappe's file at once. The file is read anew first and the
-    /// change joined into it. Without any data sheet one is made with the standard template. Refused when Klappe's own file cannot be read.
+    /// change joined into it. Without any data sheet one is made with the standard template.
+    /// Refused when Klappe's own file cannot be read.
     pub fn edit(&self, edit: SetEdit) -> Result<(), ServiceError> {
         let text = klappe_store::this_device(&self.config)?;
         let device = device_of(&text)?;

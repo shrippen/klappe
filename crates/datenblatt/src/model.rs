@@ -1,8 +1,8 @@
-//! The data: one `Sheet` document per project with flat lists, each entity pointing to its
+//! The data: one `Sheet` document per device that began one, with flat lists, each entity pointing to its
 //! parent by id. The device holds a list of sheets (`merge_sheets`).
 //!
 //! ```text
-//! Sheet (project: id, born, name, deleted)
+//! Sheet (id, born)
 //!  ├─ template  fields per level (what is asked)
 //!  ├─ lenses    lens list
 //!  ├─ filters   filter list (name, strengths)
@@ -26,12 +26,14 @@ use crate::distance::Unit;
 use crate::error::VfxError;
 use crate::template::{Template, Values};
 
-/// Version of the stored data and the backup (NF-09, LF-61). 5 adds the shot of a setup
+/// Version of the stored data (NF-09, LF-61). 5 adds the shot of a setup
 /// (LF-73), 6 the splat of a take (LF-17), 7 focus as a distance (LF-14, LF-18), 8 the
-/// media of takes and splats.
+/// media of takes and splats, 9 the list `sheets` in place of `projects`, whose entries hold no
+/// name, deletion or join of a project any more (E-27).
 pub const SCHEMA: u32 = 9;
 /// The oldest version still read: 4 lacks the shot, 4 and 5 the splat of a take, which read
-/// as none, 4 to 7 the media, which read as an empty list. The data sheet is in use on set, so its data from before is kept.
+/// as none, 4 to 7 the media, which read as an empty list. The data sheet is in use on set, so
+/// its data from before is kept.
 pub const MIN_SCHEMA: u32 = 4;
 /// Version written into `datenblatt.json`. 3 adds the `media` list of `datenblatt.json`.
 pub const EXPORT_SCHEMA: u32 = 3;
