@@ -25,6 +25,8 @@ const LABEL_WIDTH: usize = 18;
 const NUMBERS_HEIGHT: usize = 6;
 /// Marks the chosen row.
 const CHOSEN: &str = "▌";
+/// Rows of the question box besides its answers: the question and the hint.
+const BOOK_CHROME: usize = 2;
 
 fn framed<'a>(title: &'a str) -> Block<'a> {
     Block::new()
@@ -32,6 +34,11 @@ fn framed<'a>(title: &'a str) -> Block<'a> {
         .border_style(Style::new().fg(theme::ACCENT))
         .title(title)
         .style(Style::new().fg(theme::TEXT).bg(theme::SURFACE))
+}
+
+/// The first row of a window of `rows` rows that shows the chosen row `sel`.
+fn window_top(sel: usize, rows: usize) -> usize {
+    (sel + 1).saturating_sub(rows)
 }
 
 /// The suggestions of the cursor line, in a box under the cursor (above it at the bottom).
@@ -42,7 +49,7 @@ pub(crate) fn draw_suggest(frame: &mut Frame, app: &App, cell: Position) {
     let options = &open.items.options;
     let shown = options.len().min(SUGGEST_ROWS);
     // Keep the chosen row in the window of rows.
-    let first = (open.sel + 1).saturating_sub(shown);
+    let first = window_top(open.sel, shown);
     let width = options.iter().map(|o| cols(o.chars())).max().unwrap_or(0) + 4;
 
     let screen = frame.area();
@@ -185,7 +192,7 @@ pub(crate) fn draw_title(frame: &mut Frame, app: &App) {
     let room = (inner.height as usize)
         .saturating_sub(TITLE_CHROME - 2)
         .max(1);
-    let top = (cursor + 1).saturating_sub(room);
+    let top = window_top(cursor, room);
     for (r, (label, line, active)) in shown.iter().skip(top).take(room).enumerate() {
         field_row(frame, row(inner, r as u16), label, line, *active);
     }
@@ -343,24 +350,35 @@ pub(crate) fn draw_book(frame: &mut Frame, app: &App) {
     };
 
     let width = BOX_WIDTH.max(cols(ask.chars()) + 4);
-    let area = centered(frame.area(), width, options.len() + 4);
+    let area = centered(frame.area(), width, options.len() + BOOK_CHROME + 2);
     let block = framed(&title);
     let inner = block.inner(area);
     frame.render_widget(Clear, area);
     frame.render_widget(block, area);
 
+    // The question stays on top and the hint at the bottom; the answers between them scroll
+    // so the chosen one is shown, also in a terminal too low for all of them.
     let strong = Style::new().fg(theme::STRONG).add_modifier(Modifier::BOLD);
+    if inner.height == 0 {
+        return;
+    }
     frame.render_widget(Paragraph::new(ask).style(strong), row(inner, 0));
-    for (i, option) in options.iter().enumerate() {
-        let chosen = app.book_sel == i;
+    let room = (inner.height as usize).saturating_sub(BOOK_CHROME);
+    let top = window_top(app.book_sel, room);
+    for (r, option) in options.iter().enumerate().skip(top).take(room) {
+        let chosen = app.book_sel == r;
         let (mark, style) = match chosen {
             true => (CHOSEN, Style::new().fg(theme::STRONG).bg(theme::RAISED)),
             false => (" ", Style::new().fg(theme::TEXT)),
         };
         let line = format!("{mark}{option}");
-        frame.render_widget(Paragraph::new(line).style(style), row(inner, i as u16 + 1));
+        let at = (r - top) as u16 + 1;
+        frame.render_widget(Paragraph::new(line).style(style), row(inner, at));
     }
-    let hint = row(inner, options.len() as u16 + 1);
+    if inner.height < 2 {
+        return;
+    }
+    let hint = row(inner, options.len().min(room) as u16 + 1);
     frame.render_widget(
         Paragraph::new(app.texts.book_hint.as_str()).style(Style::new().fg(theme::MUTED)),
         hint,
