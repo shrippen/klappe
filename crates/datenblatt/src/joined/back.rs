@@ -1,23 +1,23 @@
 //! Writing an edit of the read-as-one data back to the stored entries.
 //!
 //! ```text
-//! before = read_as_one(stored)[project]      after = the edit applied to a copy of it
+//! before = read_as_one(stored)      after = the edit applied to a copy of it
 //! write_back: each entry that differs between them goes to the stored entry of its id,
-//!             a new entry to the oldest project; the stored entry keeps its parent
+//!             a new entry to the oldest sheet; the stored entry keeps its parent
 //! ```
-//! An entry joined into an older one is written where it lives; what is new, and the name,
-//! settings and deletion of a project, go to the older entry (LF-05).
+//! An entry joined into an older one is written where it lives; what is new, and the settings,
+//! go to the older one (LF-05).
 
 use std::collections::BTreeMap;
 
 use super::fold::Maps;
-use super::{age, roots};
+use super::sheet_age;
 use klappe_unterwegs::Entity;
 
 use crate::model::{Day, Filter, Lens, Media, SetupAnswers, Sheet, Splat, Take};
 use crate::template::Field;
 
-/// The stored projects of one joined project, the oldest first, and what maps their fields.
+/// The stored sheets of a project, `members` the oldest first, and what maps their fields.
 struct Group<'a> {
     sheets: &'a mut [Sheet],
     members: Vec<usize>,
@@ -40,7 +40,7 @@ fn changed<'a, T: PartialEq, K: Ord>(
 
 impl Group<'_> {
     /// Updates the stored entry of `item`'s id with `update`, or adds `item` to the oldest
-    /// project when there is none.
+    /// sheet when there is none.
     fn put<T: Entity + Clone>(
         &mut self,
         item: &T,
@@ -124,13 +124,10 @@ impl Group<'_> {
     }
 }
 
-/// Writes the edit `before` -> `after` of the project `after.id` back into `stored`.
+/// Writes the edit `before` -> `after` of the project back into its sheets.
 pub fn write_back(stored: &mut [Sheet], before: &Sheet, after: &Sheet) {
-    let roots = roots(stored);
-    let mut members: Vec<usize> = (0..stored.len())
-        .filter(|&i| roots.get(&stored[i].id) == Some(&after.id))
-        .collect();
-    members.sort_by_key(|&i| age(&stored[i]));
+    let mut members: Vec<usize> = (0..stored.len()).collect();
+    members.sort_by_key(|&i| sheet_age(&stored[i]));
     if members.is_empty() {
         return;
     }
@@ -144,22 +141,16 @@ pub fn write_back(stored: &mut [Sheet], before: &Sheet, after: &Sheet) {
         members,
         maps,
     };
-    group.project(before, after);
+    group.own(before, after);
     group.lists(before, after);
 }
 
 impl Group<'_> {
-    /// What the project holds itself: name, settings, deletion, template.
-    fn project(&mut self, before: &Sheet, after: &Sheet) {
+    /// What the sheet holds itself: settings, template.
+    fn own(&mut self, before: &Sheet, after: &Sheet) {
         let root = &mut self.sheets[self.members[0]];
-        if after.project != before.project {
-            root.project = after.project.clone();
-        }
         if after.settings != before.settings {
             root.settings = after.settings.clone();
-        }
-        if after.deleted != before.deleted {
-            root.deleted = after.deleted.clone();
         }
 
         for field in changed(&before.template.fields, &after.template.fields, |f| {

@@ -5,13 +5,13 @@ use std::collections::BTreeMap;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use klappe_datenblatt::{
-    device_yaml, merge_projects, read_as_one, write_back, DeviceId, Entity, EntityKind, FieldEdit,
+    device_yaml, merge_sheets, read_as_one, write_back, DeviceId, Entity, EntityKind, FieldEdit,
     FieldId, FilterEdit, Kind, LensEdit, Level, Mark, Now, Sheet, Stamp, Step, TrashKind, VfxError,
 };
 use uuid::Uuid;
 
 use super::problem::SetProblem;
-use super::read::{device_of, unify};
+use super::read::device_of;
 use super::{SetData, MODULE};
 use crate::error::ServiceError;
 
@@ -54,8 +54,8 @@ pub enum SetEdit {
 
 impl SetData {
     /// Makes `edit` and writes Klappe's file at once. The file is read anew first and the
-    /// change joined into it. Without any data sheet one is made, named after the project,
-    /// with the standard template. Refused when Klappe's own file cannot be read.
+    /// change joined into it. Without any data sheet one is made with the standard template.
+    /// Refused when Klappe's own file cannot be read.
     pub fn edit(&self, edit: SetEdit) -> Result<(), ServiceError> {
         let text = klappe_store::this_device(&self.config)?;
         let device = device_of(&text)?;
@@ -63,30 +63,24 @@ impl SetData {
         let own = loaded.own(&text)?;
         let mut stored = loaded.merged();
 
-        let created = stored.is_empty();
-        if created {
-            // The name a phone gives its film wins over the project's title (lowest mark).
-            let mut sheet = Sheet::new(&self.title, clock(Mark::ZERO, device));
-            sheet.project.at = Mark::ZERO;
-            stored.push(sheet);
+        let base = stored.clone();
+        if stored.is_empty() {
+            stored.push(Sheet::new(clock(Mark::ZERO, device)));
         }
 
-        let mut copy = unify(&stored);
-        let before_copy = copy.clone();
-        let Some(before) = read_as_one(&copy).into_iter().next() else {
+        let Some(before) = read_as_one(&stored) else {
             return Ok(());
         };
         let mut after = before.clone();
         apply(&mut after, edit, clock(before.high(), device)).map_err(refused)?;
-        write_back(&mut copy, &before, &after);
+        write_back(&mut stored, &before, &after);
 
-        let base = if created { Vec::new() } else { before_copy };
-        let changed = changes(&base, &copy, &stored);
+        let changed = changes(&base, &stored);
         if changed.is_empty() {
             return Ok(());
         }
 
-        let merged = merge_projects(&own, &changed);
+        let merged = merge_sheets(&own, &changed);
         let yaml = device_yaml(&merged).map_err(refused)?;
         klappe_store::write_device_file(&self.dir, MODULE, &text, yaml.as_bytes())?;
 
@@ -153,28 +147,19 @@ fn changed<T: Clone + PartialEq, K: Ord>(
 /// What the edit changed, as sheets to join into Klappe's file: for each sheet of `after`
 /// that is new (not in `before`) the edited one whole, else a copy of the stored one that holds
 /// only the entries that differ (a few fields of the template, a lens), so Klappe's file never
-/// carries what a phone recorded. The artificial joins of `unify` are not copied.
-fn changes(before: &[Sheet], after: &[Sheet], stored: &[Sheet]) -> Vec<Sheet> {
-    let mut out = Vec::new();
-    for sheet in after {
-        let Some(original) = stored.iter().find(|s| s.id == sheet.id) else {
-            continue;
-        };
-        let Some(old) = before.iter().find(|s| s.id == sheet.id) else {
-            let mut whole = sheet.clone();
-            whole.deleted = original.deleted.clone();
-            whole.belongs = original.belongs.clone();
-            out.push(whole);
-            continue;
-        };
-        out.extend(only_changes(original, old, sheet));
-    }
-
-    out
+/// carries what a phone recorded.
+fn changes(before: &[Sheet], after: &[Sheet]) -> Vec<Sheet> {
+    after
+        .iter()
+        .filter_map(|sheet| match before.iter().find(|s| s.id == sheet.id) {
+            Some(old) => only_changes(old, sheet),
+            None => Some(sheet.clone()),
+        })
+        .collect()
 }
 
-fn only_changes(original: &Sheet, old: &Sheet, new: &Sheet) -> Option<Sheet> {
-    let mut out = original.clone();
+fn only_changes(old: &Sheet, new: &Sheet) -> Option<Sheet> {
+    let mut out = old.clone();
     out.template.fields = changed(&old.template.fields, &new.template.fields, |f| f.id.clone());
     out.lenses = changed(&old.lenses, &new.lenses, Entity::id);
     out.filters = changed(&old.filters, &new.filters, Entity::id);
@@ -183,9 +168,6 @@ fn only_changes(original: &Sheet, old: &Sheet, new: &Sheet) -> Option<Sheet> {
     out.splats = changed(&old.splats, &new.splats, Entity::id);
     out.setups = changed(&old.setups, &new.setups, Entity::id);
     out.media = changed(&old.media, &new.media, Entity::id);
-    if new.project != old.project {
-        out.project = new.project.clone();
-    }
     if new.settings != old.settings {
         out.settings = new.settings.clone();
     }
@@ -198,8 +180,7 @@ fn only_changes(original: &Sheet, old: &Sheet, new: &Sheet) -> Option<Sheet> {
         && out.splats.is_empty()
         && out.setups.is_empty()
         && out.media.is_empty()
-        && out.project == original.project
-        && out.settings == original.settings;
+        && out.settings == old.settings;
 
     (!nothing).then_some(out)
 }

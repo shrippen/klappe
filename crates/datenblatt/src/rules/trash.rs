@@ -23,7 +23,6 @@ use crate::template::{Field, Label};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TrashKind {
-    Project,
     Day,
     Take,
     Splat,
@@ -94,17 +93,6 @@ impl Sheet {
     /// The deleted entries that can be restored.
     pub fn trash(&self) -> Vec<TrashEntry> {
         let mut out = Vec::new();
-        if !self.shown() {
-            if let Some(mark) = listed(self.deleted.v, None) {
-                let key = self.id.to_string();
-                out.push(entry(
-                    TrashKind::Project,
-                    key,
-                    TrashName::Text(self.project.v.clone()),
-                    mark,
-                ));
-            }
-        }
         self.trash_days(&mut out);
         self.trash_in_days(&mut out);
         self.trash_config(&mut out);
@@ -115,8 +103,7 @@ impl Sheet {
     fn trash_days(&self, out: &mut Vec<TrashEntry>) {
         let shown: Vec<Uuid> = self.live_days().iter().map(|d| d.id).collect();
         for day in self.days.iter().filter(|d| !shown.contains(&d.id)) {
-            let parent = self.deleted.v.filter(|_| !self.shown());
-            if let Some(mark) = listed(day.deleted.v, parent) {
+            if let Some(mark) = day.deleted.v {
                 let key = day.id.to_string();
                 out.push(entry(
                     TrashKind::Day,
@@ -189,12 +176,10 @@ impl Sheet {
     }
 
     /// Takes a deleted entry back: an edit with the mark of `now`. A take or splat out of a
-    /// deleted day brings the day back, a day out of a deleted project the project, each
-    /// alone; a day or project brings back what was deleted along with it. Values were never
-    /// touched, so a lens or field is back with all of them.
+    /// deleted day brings the day back alone; a day brings back what was deleted along with
+    /// it. Values were never touched, so a lens or field is back with all of them.
     pub fn restore(&mut self, kind: TrashKind, key: &str, now: Now) -> Result<(), VfxError> {
         match kind {
-            TrashKind::Project => self.restore_project(now),
             TrashKind::Day => self.restore_day(parse_id(key)?, now),
             TrashKind::Take | TrashKind::Splat => self.restore_in_day(kind, parse_id(key)?, now),
             TrashKind::Lens => self.restore_lens(parse_id(key)?, now),
@@ -233,32 +218,15 @@ impl Sheet {
         Ok(())
     }
 
-    fn restore_project(&mut self, now: Now) -> Result<(), VfxError> {
-        let mark = self.deleted.v.ok_or(gone("project", self.id))?;
-        self.deleted = back(now);
-
-        let days: Vec<Uuid> = self
-            .days
-            .iter()
-            .filter(|d| d.deleted.v == Some(mark))
-            .map(|d| d.id)
-            .collect();
-        for day in days {
-            self.restore_day(day, now)?;
-        }
-
-        Ok(())
-    }
-
-    /// The day with what was deleted along with it, and its project if that is deleted.
+    /// The day with what was deleted along with it.
     fn restore_day(&mut self, id: Uuid, now: Now) -> Result<(), VfxError> {
         let day = self.days.iter_mut().find(|d| d.id == id && d.is_deleted());
         let day = day.ok_or(gone("day", id))?;
         let mark = day.deleted.v;
         day.deleted = back(now);
-        self.revive_project(now);
 
-        // Only this day's: a deleted project gives every day, take and splat the same mark.
+        // Only this day's: up to schema 8 a deleted project gave its days, takes and splats one
+        // mark.
         let own = |day: Uuid, deleted: Option<Mark>| day == id && deleted == mark;
         for take in self.takes.iter_mut().filter(|t| own(t.day_id, t.deleted.v)) {
             take.deleted = back(now);
@@ -274,7 +242,7 @@ impl Sheet {
         Ok(())
     }
 
-    /// A take or splat; its day and project come back alone if they are deleted.
+    /// A take or splat; its day comes back alone if it is deleted.
     fn restore_in_day(&mut self, kind: TrashKind, id: Uuid, now: Now) -> Result<(), VfxError> {
         let (name, day) = match kind {
             TrashKind::Take => (
@@ -294,7 +262,6 @@ impl Sheet {
         };
         let day = day.ok_or(gone(name, id))?;
 
-        self.revive_project(now);
         let day = self.days.iter_mut().find(|d| d.id == day && d.is_deleted());
         if let Some(day) = day {
             day.deleted = back(now);
@@ -309,12 +276,5 @@ impl Sheet {
             .for_each(|s| s.deleted = back(now));
 
         Ok(())
-    }
-
-    /// The project is back alone if it is deleted.
-    fn revive_project(&mut self, now: Now) {
-        if self.is_deleted() {
-            self.deleted = back(now);
-        }
     }
 }

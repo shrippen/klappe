@@ -2,7 +2,7 @@
 
 use uuid::Uuid;
 
-/// What can go wrong in the sheet's rules, exports and backup.
+/// What can go wrong in the sheet's rules, exports and device file.
 #[derive(Debug, thiserror::Error)]
 pub enum VfxError {
     #[error("{kind} {id} not found")]
@@ -15,7 +15,7 @@ pub enum VfxError {
     BadSpan,
     #[error("the first day's name must end in a digit")]
     BadDayName,
-    #[error("backup has no schema number")]
+    #[error("device file has no schema number")]
     NoSchema,
     #[error("Git conflict markers at line {line}")]
     Conflict { line: usize },

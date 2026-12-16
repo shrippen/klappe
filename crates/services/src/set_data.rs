@@ -4,11 +4,11 @@
 //!
 //! ```text
 //! unterwegs/vfx/<phone>.yaml ─┐ read_device ┐
-//! unterwegs/vfx/<klappe>.yaml ─┘ (datenblatt)├─ merge_projects ─ unify ─▶ one data sheet
-//!                                             │                            │ view, config
+//! unterwegs/vfx/<klappe>.yaml ─┘ (datenblatt)├─ merge_sheets ─ read_as_one ─▶ one data sheet
+//!                                             │                                │ view, config
 //! edit: sheet ─ datenblatt edit ─ write_back ─┴─ only what changed ─▶ Klappe's own file
 //! ```
-//! The project is the Klappe project: all sheets of all files are one data sheet (`unify`).
+//! The project is the Klappe project: all sheets of all files are one data sheet (`read_as_one`).
 //! Klappe writes only its own file, at once and outside undo (E-21), after reading it anew
 //! and joining the change into it. A file that cannot be read (newer schema, Git conflict
 //! marks) is reported and never overwritten; it never stops the project from opening.
@@ -44,8 +44,7 @@ pub struct SetData {
     dir: PathBuf,
     /// This machine's `klappe/` config folder, which holds its device id.
     config: PathBuf,
-    /// The name of a data sheet Klappe makes when there is none: the project's.
-    title: String,
+    /// The project's VFX checklist.
     points: Vec<VfxPoint>,
     shots: Vec<PlanShot>,
 }
@@ -69,7 +68,6 @@ impl SetData {
         SetData {
             dir: dir.to_path_buf(),
             config: config.to_path_buf(),
-            title: project.title.clone(),
             points: crate::vfx::points(project),
             shots,
         }

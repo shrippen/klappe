@@ -1,6 +1,6 @@
-//! Photos and voice notes: the join, the schema and the backup (rules: further down).
+//! Photos and voice notes: the join, the schema and the device file (rules: further down).
 
-use super::devices::{project, Dev};
+use super::devices::{sheet, Dev};
 use super::replicas::*;
 use super::*;
 
@@ -84,19 +84,19 @@ fn a_deletion_of_the_later_mark_wins_either_way() {
 fn a_schema_7_file_reads_with_no_media() {
     let (a0, _, _) = base();
     let mut json: Json =
-        serde_json::from_str(&backup_json(std::slice::from_ref(&a0.sheet)).unwrap()).unwrap();
+        serde_norway::from_str(&device_yaml(std::slice::from_ref(&a0.sheet)).unwrap()).unwrap();
     json["schema"] = json!(7);
-    json["projects"][0]["schema"] = json!(7);
-    json["projects"][0].as_object_mut().unwrap().remove("media");
+    json["sheets"][0]["schema"] = json!(7);
+    json["sheets"][0].as_object_mut().unwrap().remove("media");
 
-    let back = restore(&json.to_string()).unwrap();
+    let back = read_device(&json.to_string()).unwrap();
 
     assert!(back[0].media.is_empty());
     assert_eq!(back[0].schema, SCHEMA);
 }
 
 #[test]
-fn a_backup_and_a_device_file_keep_the_media() {
+fn a_device_file_keeps_the_media() {
     let (mut a, _, take) = base();
     let photo = medium(&a, 30, take, MediaKind::Photo);
     let voice = medium(&a, 31, take, MediaKind::Voice);
@@ -105,13 +105,12 @@ fn a_backup_and_a_device_file_keep_the_media() {
     delete(&mut a, 40, voice_id);
     let sheets = std::slice::from_ref(&a.sheet);
 
-    assert_eq!(restore(&backup_json(sheets).unwrap()).unwrap(), sheets);
     assert_eq!(read_device(&device_yaml(sheets).unwrap()).unwrap(), sheets);
 }
 
 /// A sheet with one day, a take and a splat.
 fn owners() -> (Sheet, Uuid, Uuid, Uuid) {
-    let mut sheet = new_sheet("Mythos");
+    let mut sheet = new_sheet();
     let day = sheet.add_day("DT05", at(STAMP_A)).unwrap().id();
     let take = sheet
         .add_take(day, slate("12", "4", 1), at(STAMP_A))
@@ -252,8 +251,8 @@ fn an_edit_marks_a_medium_above_the_sheets_high_mark() {
     assert_eq!(sheet.high(), now.mark);
 }
 /// A medium made on the project as the app shows it, like the session adds one.
-fn add_medium(dev: &mut Dev, secs: i64, project: Uuid, owner: Uuid, kind: MediaKind) -> Uuid {
-    dev.edit(secs, project, |s, now| {
+fn add_medium(dev: &mut Dev, secs: i64, owner: Uuid, kind: MediaKind) -> Uuid {
+    dev.edit(secs, |s, now| {
         let media = Media {
             id: Uuid::new_v4(),
             born: now.mark,
@@ -269,53 +268,52 @@ fn add_medium(dev: &mut Dev, secs: i64, project: Uuid, owner: Uuid, kind: MediaK
 }
 
 #[test]
-fn joined_projects_keep_the_media_of_both() {
+fn two_sheets_keep_the_media_of_both() {
     let (mut a, mut b) = (Dev::new(1, Vec::new()), Dev::new(2, Vec::new()));
-    let p1 = project(&mut a, 5, "Mythos");
-    let p2 = project(&mut b, 6, "mythos ");
-    let d1 = a.day(10, p1, "DT01");
-    let t1 = a.take(11, p1, d1, slate("12", "4", 1));
-    let d2 = b.day(20, p2, "DT02");
-    let t2 = b.take(21, p2, d2, slate("5", "1", 1));
-    let m1 = add_medium(&mut a, 12, p1, t1, MediaKind::Photo);
-    let m2 = add_medium(&mut b, 22, p2, t2, MediaKind::Voice);
+    let _p1 = sheet(&mut a, 5);
+    let _p2 = sheet(&mut b, 6);
+    let d1 = a.day(10, "DT01");
+    let t1 = a.take(11, d1, slate("12", "4", 1));
+    let d2 = b.day(20, "DT02");
+    let t2 = b.take(21, d2, slate("5", "1", 1));
+    let m1 = add_medium(&mut a, 12, t1, MediaKind::Photo);
+    let m2 = add_medium(&mut b, 22, t2, MediaKind::Voice);
 
     let mut dev = a.merged(&b, 3);
-    dev.join_projects(50, p2, p1);
-    let flat = dev.flat(p1);
+    let flat = dev.flat();
 
     let ids: Vec<_> = flat.media.iter().map(|m| m.id).collect();
     assert_eq!(ids, vec![m1, m2]);
     assert_eq!(flat.media_of(t1).count(), 1);
     assert_eq!(flat.media_of(t2).count(), 1);
 
-    // A medium made on the joined project is stored once; deleting it is written back.
-    let m3 = add_medium(&mut dev, 60, p1, t2, MediaKind::Photo);
-    assert_eq!(dev.flat(p1).media.len(), 3);
+    // A medium made on the two read as one is stored once; deleting it is written back.
+    let m3 = add_medium(&mut dev, 60, t2, MediaKind::Photo);
+    assert_eq!(dev.flat().media.len(), 3);
     let stored: usize = dev.sheets.iter().map(|s| s.media.len()).sum();
     assert_eq!(stored, 3);
-    dev.edit(70, p1, |s, now| s.remove_media(m3, now).unwrap());
-    assert_eq!(dev.flat(p1).media_of(t2).count(), 1);
+    dev.edit(70, |s, now| s.remove_media(m3, now).unwrap());
+    assert_eq!(dev.flat().media_of(t2).count(), 1);
 }
 
 #[test]
 fn joined_days_keep_the_media_of_both_days_takes() {
-    let mut base = new_sheet("Mythos");
+    let mut base = new_sheet();
     let project = base.id;
     base.add_day("DT05", at(STAMP_A)).unwrap();
     base.days.clear();
     let mut a = Dev::new(1, vec![base.clone()]);
     let mut b = Dev::new(2, vec![base]);
-    let d1 = a.day(10, project, "DT05");
-    let t1 = a.take(11, project, d1, slate("12", "4", 1));
-    let d2 = b.day(20, project, "DT05");
-    let t2 = b.take(21, project, d2, slate("12", "4", 2));
-    let m1 = add_medium(&mut a, 12, project, t1, MediaKind::Photo);
-    let m2 = add_medium(&mut b, 22, project, t2, MediaKind::Voice);
+    let d1 = a.day(10, "DT05");
+    let t1 = a.take(11, d1, slate("12", "4", 1));
+    let d2 = b.day(20, "DT05");
+    let t2 = b.take(21, d2, slate("12", "4", 2));
+    let m1 = add_medium(&mut a, 12, t1, MediaKind::Photo);
+    let m2 = add_medium(&mut b, 22, t2, MediaKind::Voice);
 
     let mut dev = a.merged(&b, 3);
-    dev.join_days(50, project, d2, d1);
-    let flat = dev.flat(project);
+    dev.join_days(50, d2, d1);
+    let flat = dev.flat();
 
     assert_eq!(flat.takes_of(d1).count(), 2);
     assert_eq!(flat.media_of(t1).map(|m| m.id).collect::<Vec<_>>(), [m1]);
@@ -414,19 +412,6 @@ fn the_media_of_a_deleted_day_are_gone_and_back_with_the_day() {
         .restore(TrashKind::Day, &day.to_string(), at(STAMP_A))
         .unwrap();
     assert!(sheet.gone_media().is_empty());
-}
-
-#[test]
-fn the_media_of_a_deleted_project_are_gone() {
-    let (mut sheet, _, take, _) = owners();
-    sheet
-        .add_media(take, MediaKind::Photo, at(STAMP_A))
-        .unwrap();
-    let now = at(STAMP_A);
-    sheet.remove_project(now);
-
-    assert_eq!(sheet.gone_media().len(), 1);
-    assert_eq!(sheet.gone_media()[0].mark, now.mark);
 }
 
 #[test]

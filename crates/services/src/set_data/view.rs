@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use klappe_datenblatt::{Label, Level, Sheet, Take, TrashKind, TrashName};
+use klappe_datenblatt::{read_as_one, Label, Level, Sheet, Take, TrashKind, TrashName};
 
 use super::problem::SetProblem;
-use super::read::{one, zero_now};
+use super::read::zero_now;
 use super::suggest::{answered, HDRI_POINT};
 use super::SetData;
 use crate::catalog::Language;
@@ -31,7 +31,7 @@ impl SetData {
     pub fn read(&self) -> SetKept {
         let found = self
             .load()
-            .map(|loaded| (one(&loaded.merged()), loaded.faults()));
+            .map(|loaded| (read_as_one(&loaded.merged()), loaded.faults()));
 
         SetKept { found }
     }
@@ -91,7 +91,7 @@ impl SetData {
         let sheet = match sheet {
             Some(sheet) => sheet,
             None => {
-                standard = Sheet::new(&self.title, zero_now());
+                standard = Sheet::new(zero_now());
                 &standard
             }
         };

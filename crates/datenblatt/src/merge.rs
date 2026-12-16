@@ -6,7 +6,7 @@
 //!                 deleted: a value too      nothing is removed
 //! ```
 //! Neither side is changed and nothing is renumbered or rewritten: the join is commutative
-//! (`merge(a, b) == merge(b, a)`), idempotent and associative, which is why an old backup
+//! (`merge(a, b) == merge(b, a)`), idempotent and associative, which is why an old file
 //! can be merged again without harm.
 
 use std::collections::BTreeMap;
@@ -163,17 +163,14 @@ pub(crate) fn join_field(a: &Field, b: &Field) -> Field {
     later
 }
 
-/// The join of two copies of one project. Pure: neither is changed. Nothing is removed: a
-/// deleted entry is marked deleted, and its id stays taken. Copies of different projects
+/// The join of two copies of one sheet. Pure: neither is changed. Nothing is removed: a
+/// deleted entry is marked deleted, and its id stays taken. Copies of different sheets
 /// (not meant) still join the same way on both sides: the earlier born gives id and `born`.
 pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
     Sheet {
         schema: SCHEMA,
         id: a.id.min(b.id),
         born: a.born.min(b.born),
-        deleted: a.deleted.join(&b.deleted),
-        belongs: a.belongs.join(&b.belongs),
-        project: a.project.join(&b.project),
         settings: a.settings.join(&b.settings),
         template: join_template(&a.template, &b.template),
         lenses: join_list(&a.lenses, &b.lenses),
@@ -186,9 +183,9 @@ pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
     }
 }
 
-/// The join of two devices' lists of projects: a project in both is joined by `merge`, any
+/// The join of two devices' lists of sheets: a sheet in both is joined by `merge`, any
 /// other is kept. Same laws as `merge`; the result is in the order of `born`, then id.
-pub fn merge_projects(a: &[Sheet], b: &[Sheet]) -> Vec<Sheet> {
+pub fn merge_sheets(a: &[Sheet], b: &[Sheet]) -> Vec<Sheet> {
     let mut by_id: BTreeMap<Uuid, Sheet> = a.iter().map(|s| (s.id, s.clone())).collect();
     for other in b {
         let joined = match by_id.get(&other.id) {

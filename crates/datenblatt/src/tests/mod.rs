@@ -8,7 +8,8 @@ use uuid::Uuid;
 
 use crate::*;
 
-mod backup;
+mod days;
+mod device_file;
 mod devices;
 mod edit;
 mod export;
@@ -19,12 +20,11 @@ mod filters;
 mod focus;
 mod join_days;
 mod join_filters;
-mod join_projects;
+mod join_sheets;
 mod keys;
 mod media;
 mod merge;
 mod order;
-mod projects;
 mod replicas;
 use replicas::{undelete, undelete_field};
 mod rules;
@@ -33,6 +33,8 @@ mod splat_take;
 mod trash;
 
 const STAMP_A: &str = "2026-12-03T21:30:00+01:00";
+/// The name of the project the exports are made for.
+const PROJECT: &str = "Mythos Wartburg";
 const TAKE_TIME: &str = "2026-12-03T22:13:00+01:00";
 
 fn stamp(text: &str) -> Stamp {
@@ -53,9 +55,9 @@ fn at(text: &str) -> Now {
     }
 }
 
-/// A new project made at `STAMP_A`.
-fn new_sheet(name: &str) -> Sheet {
-    Sheet::new(name, at(STAMP_A))
+/// A new sheet made at `STAMP_A`.
+fn new_sheet() -> Sheet {
+    Sheet::new(at(STAMP_A))
 }
 
 fn id(name: &str) -> FieldId {
@@ -72,7 +74,7 @@ struct Fx {
 
 fn fixture() -> Fx {
     let now = at(STAMP_A);
-    let mut sheet = new_sheet("Mythos Wartburg");
+    let mut sheet = new_sheet();
     let day = sheet.add_day("DT05", now).unwrap().id();
     sheet.days[0].date.v = date(2026, 12, 3);
 
@@ -105,7 +107,7 @@ fn no_media(_: &Media) -> Option<Vec<u8>> {
 
 /// The ZIP of a day whose media have no files.
 fn zip_of(sheet: &Sheet, day: Uuid) -> Vec<u8> {
-    day_zip(sheet, day, &no_media, None).unwrap().bytes
+    day_zip(PROJECT, sheet, day, &no_media, None).unwrap().bytes
 }
 
 fn slate(picture: &str, setup: &str, take: u32) -> Slate {

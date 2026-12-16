@@ -732,21 +732,19 @@ Entscheidungen E-19 bis E-23 (`planung/KONZEPT.md`). Lesen und Schreiben der Dat
 VFX-Datenblatts: `crates/datenblatt` (`device_yaml`, `read_device`); Klappe Companion liest und
 schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
 
-- Das Projekt ist das Klappe-Projekt (der Ordner); keine Datei unter `unterwegs/<modul>/` trägt einen
-  Projektkopf, der für Klappe zählt. Alle `projects` aller Dateien in `unterwegs/vfx/` sind ein
-  Datenblatt, unabhängig von Name, Id und `belongs`. Klappe liest sie so als eines (jedes jüngere
-  Blatt wird im Speicher dem ältesten zugeschlagen; gespeichert wird das nicht). Ein Löschvermerk
-  am Blatt selbst gilt dabei nicht: seine Tage, Takes und Splats zählen, solange sie nicht selbst
-  gelöscht sind.
+- Das Projekt ist das Klappe-Projekt (der Ordner); keine Datei unter `unterwegs/<modul>/` nennt
+  Name oder Zustand eines Projekts (E-27). Alle `sheets` aller Dateien in `unterwegs/vfx/` sind
+  ein Datenblatt, unabhängig von ihrer Id: Klappe und Companion lesen sie so als eines (jedes
+  jüngere Blatt wird im Speicher dem ältesten zugeschlagen; gespeichert wird das nicht).
 - Je Modul der Companion ein Ordner (`unterwegs/vfx/` für das VFX-Datenblatt, `sucher/` und
   das gemeinsame `unterwegs/material/` (siehe unten), später `licht/` und `begehung/`), darin eine YAML-Datei je Gerät: `<gerät>.yaml`, `<gerät>` ist die
   Id der Installation, mit der auch ihre Änderungsmarken zeichnen (8 Hexziffern). Klappe ist ein Gerät wie jedes Handy
   und hat seine eigene Datei.
-- Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im Konfigurationsordner;
-  fehlt die Datei dort, legt Klappe sie einmal an: 8 Hexziffern, kleingeschrieben) enthält nur, was
-  Klappe einstellt: Feldvorlage, Objektive und Filter, je als geänderte Einträge mit Marken von
-  Klappes Gerät, im Blatt mit der Id des ältesten gelesenen Blatts (so sehen die Handys dasselbe
-  Blatt); gibt es noch kein Blatt, legt Klappe eines mit dem Titel des Projekts und der
+- Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im
+  Konfigurationsordner; fehlt die Datei dort, legt Klappe sie einmal an: 8 Hexziffern,
+  kleingeschrieben) enthält nur, was Klappe einstellt: Feldvorlage, Objektive und Filter, je als
+  geänderte Einträge mit Marken von Klappes Gerät, im Blatt mit der Id des ältesten gelesenen
+  Blatts (so sehen die Handys dasselbe Blatt); gibt es noch kein Blatt, legt Klappe eines mit der
   Standardvorlage an. Jede Änderung wird sofort geschrieben, nach neuem Lesen der Datei, ohne
   Rückgängig (E-21). Eine Datei mit neuerem Schema oder Git-Konfliktmarken wird gemeldet und nie
   überschrieben; ist es Klappes eigene, schreibt Klappe nicht. Die Dateien unter
@@ -758,29 +756,31 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   Gerät seine eigene Datei neu und führt sie mit seinem Stand zusammen (zwei Prozesse derselben
   Installation); eine Datei mit Git-Konfliktmarken (eigene Datei auf zwei Zweigen) wird gemeldet,
   nicht gelesen und nicht überschrieben, bis der Konflikt gelöst ist.
-- Inhalt von `unterwegs/vfx/<gerät>.yaml`: `schema` (Schema des Datenblatts) und `projects`, die
-  Datenblätter, die zu diesem Klappe-Projekt gehören (mehrere, wenn auf dem Gerät zusammengelegt),
-  mit Feldvorlage, Objektiven, Filtern, Drehtagen, Takes, Antworten je Einstellung, Splats und
-  Medien, jeweils mit Marken und Löschvermerken. Eine Einstellung (Bild und Einstellung eines Drehtags)
-  nennt ihren Shot, der für alle ihre Takes gilt (LF-73): mit dessen Id und Nummer oder, wenn es
-  den Shot im Plan nicht gibt, nur als freien Text (E-23). Ein Take nennt den Splat, zu dem er
+- Inhalt von `unterwegs/vfx/<gerät>.yaml`: `schema` (Schema des Datenblatts) und `sheets`, die
+  Datenblätter des Projekts (mehrere, wenn Geräte sie getrennt begonnen haben), jedes mit `id`,
+  `born`, Einstellungen, Feldvorlage, Objektiven, Filtern, Drehtagen, Takes, Antworten je
+  Einstellung, Splats und Medien, jeweils mit Marken und Löschvermerken. Eine Einstellung (Bild
+  und Einstellung eines Drehtags) nennt ihren Shot, der für alle ihre Takes gilt (LF-73): mit
+  dessen Id und Nummer oder, wenn es den Shot im Plan nicht gibt, nur als freien Text (E-23). Ein Take nennt den Splat, zu dem er
   gehört (LF-17), mit dessen Id; ein gelöschter Splat liest sich wie keiner. Fokus von und bis
   sind Entfernungen (Art `distance`, LF-14): `{reach: 2.4, unit: m}`, ∞ als `reach: "inf"`; die
   Einheit (`m` oder `ft`) gehört zum Wert, die des Projekts (`settings.focus_unit`) gilt für neue
   Eingaben. `settings.first_day` ist der Name des ersten Drehtags (Vorgabe `DT01`, endet auf eine
-  Ziffer; fehlt er, gilt `DT01`); weitere Tage zählen vom neuesten weiter. Das ist Schema 8;
-  Schema 4 bis 7 werden gelesen und als 8 weitergeschrieben (ohne Medien, ohne
-  Shot und Splat, Fokustext wird zur Entfernung in m, wo er sich lesen lässt, LF-18; anderer
-  Text bleibt im Fokusfeld, wird als Text gezeigt und exportiert, bis eine Entfernung ihn
-  ersetzt).
+  Ziffer; fehlt er, gilt `DT01`); weitere Tage zählen vom neuesten weiter. Das ist Schema 9;
+  Schema 4 bis 8 werden gelesen und als 9 weitergeschrieben. Bis 8 heißt die Liste `projects`,
+  und ein Blatt nennt den Namen seines Projekts, dessen Löschung und wozu es gehört (`project`,
+  `deleted`, `belongs`): das wird überlesen. Bis 7 fehlen die Medien, davor Splat (5) und Shot
+  (4). Fokustext wird zur Entfernung in m, wo er sich lesen lässt (LF-18); anderer Text bleibt
+  im Fokusfeld, wird als Text gezeigt und exportiert, bis eine Entfernung ihn ersetzt.
 - `media` (Liste im Datenblatt, ab Schema 8): ein Referenzfoto an einem Take oder Splat, eine
   Sprachnotiz an einem Take, nie an einem Splat. Je Eintrag `id` (UUID), `born` (Marke der Anlage;
   ihr Gerät hält die Datei und lädt sie hoch), `owner` (Id des Takes oder Splats), `kind` (`photo`
   oder `voice`) und `deleted` (Löschvermerk mit Marke wie bei den anderen Einträgen; die spätere
   Marke gilt, auch beim Wiederherstellen). Die Endung der Datei folgt aus `kind` (`jpg`,
   `m4a`) und steht nicht im Eintrag. Die Medien eines gelöschten Takes oder Splats lesen sich
-  als weg, sind aber selbst nicht gelöscht und kommen mit ihm zurück. Zusammengelegte Projekte
-  und Tage behalten ihre Medien, die Ids von Take und Splat ändern sich dabei nicht.
+  als weg, sind aber selbst nicht gelöscht und kommen mit ihm zurück. Mehrere Blätter
+  und zusammengelegte Tage behalten ihre Medien, die Ids von Take und Splat ändern sich dabei
+  nicht.
 - Die Dateien der Medien liegen unter `unterwegs/vfx/medien/<gerät>/<id>.<endung>`, `<gerät>` ist
   das Gerät aus `born`. Nur dieses Gerät schreibt die Datei, einmal; sie wird auf dem Server weder
   geändert noch gelöscht, auch nicht, wenn der Eintrag gelöscht ist. Andere Geräte laden sie nur.

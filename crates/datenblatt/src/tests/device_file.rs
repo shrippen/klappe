@@ -1,4 +1,4 @@
-//! Backup and restore.
+//! The device file: written, read back, its schemas.
 
 use super::export::acceptance_day;
 use super::*;
@@ -52,29 +52,24 @@ fn acceptance_day_with_user_field() -> (Fx, FieldId) {
 }
 
 #[test]
-fn backup_round_trip_and_schema_check() {
-    let (fx, _) = acceptance_day_with_user_field();
-
-    let back = restore(&backup_json(std::slice::from_ref(&fx.sheet)).unwrap()).unwrap();
-
-    assert_eq!(back, [fx.sheet]);
-    let newer = r#"{"schema": 9}"#;
+fn other_schemas_are_refused() {
+    let newer = r#"{"schema": 10}"#;
     assert!(matches!(
-        restore(newer),
-        Err(VfxError::SchemaTooNew { found: 9, max: 8 })
+        read_device(newer),
+        Err(VfxError::SchemaTooNew { found: 10, max: 9 })
     ));
     let older = r#"{"schema": 1}"#;
     assert!(matches!(
-        restore(older),
+        read_device(older),
         Err(VfxError::SchemaTooOld { found: 1, min: 4 })
     ));
     // Schema 3 was one project without the list: refused, not migrated.
     let before_projects = r#"{"schema": 3}"#;
     assert!(matches!(
-        restore(before_projects),
+        read_device(before_projects),
         Err(VfxError::SchemaTooOld { found: 3, min: 4 })
     ));
-    assert!(matches!(restore("{}"), Err(VfxError::NoSchema)));
+    assert!(matches!(read_device("{}"), Err(VfxError::NoSchema)));
 }
 
 #[test]
@@ -95,17 +90,17 @@ fn settings_need_a_span_of_zero_or_more_hours() {
 }
 
 #[test]
-fn a_backup_with_a_bad_span_is_refused_and_one_check_serves_both_readers() {
+fn a_file_with_a_bad_span_or_schema_is_refused() {
     let mut sheet = fixture().sheet;
     sheet.settings.v.scan_gap_h = -2.0;
-    let json = backup_json(&[sheet]).unwrap();
+    let json = device_yaml(&[sheet]).unwrap();
 
-    assert!(matches!(restore(&json), Err(VfxError::BadSpan)));
+    assert!(matches!(read_device(&json), Err(VfxError::BadSpan)));
     assert!(check_schema(Some(4)).is_ok());
     assert!(check_schema(Some(5)).is_ok());
-    assert!(check_schema(Some(8)).is_ok());
+    assert!(check_schema(Some(9)).is_ok());
     assert!(matches!(
-        check_schema(Some(9)),
+        check_schema(Some(10)),
         Err(VfxError::SchemaTooNew { .. })
     ));
     assert!(matches!(
@@ -121,8 +116,9 @@ fn device_file_round_trip() {
 
     let yaml = device_yaml(std::slice::from_ref(&fx.sheet)).unwrap();
 
-    assert!(yaml.starts_with("schema: 8\nprojects:\n"), "{yaml}");
+    assert!(yaml.starts_with("schema: 9\nsheets:\n"), "{yaml}");
     assert_eq!(read_device(&yaml).unwrap(), [fx.sheet]);
+    assert_eq!(read_device("schema: 9\nsheets: []\n").unwrap(), []);
     assert_eq!(read_device("schema: 4\nprojects: []\n").unwrap(), []);
 }
 
@@ -135,8 +131,8 @@ fn device_file_is_named_by_the_device() {
 #[test]
 fn device_file_of_newer_schema_or_with_conflict_is_refused() {
     assert!(matches!(
-        read_device("schema: 9\nprojects: []\n"),
-        Err(VfxError::SchemaTooNew { found: 9, max: 8 })
+        read_device("schema: 10\nsheets: []\n"),
+        Err(VfxError::SchemaTooNew { found: 10, max: 9 })
     ));
     assert!(matches!(
         read_device("projects: []\n"),
@@ -150,14 +146,26 @@ fn device_file_of_newer_schema_or_with_conflict_is_refused() {
     ));
 }
 
-/// The data sheet of an older schema as phones on set hold it: 5 has no splat on the takes,
-/// 4 no shot on the setups either, none before 8 has media.
+/// The data sheet of an older schema as phones on set hold it: up to 8 the list is called
+/// `projects` and a sheet names its project, whether that is deleted and what it is joined to;
+/// none before 8 has media, 5 has no splat on the takes, 4 no shot on the setups either.
 fn older(sheet: &Sheet, schema: u32) -> String {
-    let mut backup: Json =
-        serde_json::from_str(&backup_json(std::slice::from_ref(sheet)).unwrap()).unwrap();
-    backup["schema"] = json!(schema);
-    let project = &mut backup["projects"][0];
+    let mut file: Json =
+        serde_norway::from_str(&device_yaml(std::slice::from_ref(sheet)).unwrap()).unwrap();
+    file["schema"] = json!(schema);
+    let mut sheets = file.as_object_mut().unwrap().remove("sheets").unwrap();
+    let project = &mut sheets[0];
+    let born = project["born"].clone();
     project["schema"] = json!(schema);
+    project["project"] = json!({"v": "Mythos", "at": born});
+    project["deleted"] = json!({"v": born, "at": born});
+    project["belongs"] = json!({Uuid::new_v4().to_string(): born});
+    file["projects"] = sheets;
+    if schema == 8 {
+        return file.to_string();
+    }
+
+    let project = &mut file["projects"][0];
     project.as_object_mut().unwrap().remove("media");
     for take in project["takes"].as_array_mut().unwrap() {
         take.as_object_mut().unwrap().remove("splat");
@@ -168,7 +176,17 @@ fn older(sheet: &Sheet, schema: u32) -> String {
         }
     }
 
-    backup.to_string()
+    file.to_string()
+}
+
+/// The folder is the project: what a sheet of schema 8 says of its project is skipped.
+#[test]
+fn schema_8_reads_without_its_project() {
+    let (fx, _) = acceptance_day_with_user_field();
+
+    let back = read_device(&older(&fx.sheet, 8)).unwrap();
+
+    assert_eq!(back, [fx.sheet]);
 }
 
 #[test]
@@ -184,7 +202,7 @@ fn older_schemas_read_without_shot_or_splat_and_are_written_as_current() {
     }
 
     for schema in [4, 5, 7] {
-        let back = restore(&older(&fx.sheet, schema)).unwrap();
+        let back = read_device(&older(&fx.sheet, schema)).unwrap();
 
         assert_eq!(back, std::slice::from_ref(&want), "schema {schema}");
         assert!(back[0].setups.iter().all(|s| s.shot.v.is_none()));

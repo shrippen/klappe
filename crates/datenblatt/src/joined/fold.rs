@@ -1,8 +1,8 @@
-//! Reading joined entries as one: the projects of a device, then the days of a project.
+//! Reading as one: the sheets of a project, then its days.
 //!
 //! ```text
-//! read_as_one(stored)            one sheet per oldest project
-//!   fold(members)                project name, settings: the later change
+//! read_as_one(stored)            one sheet, with the id of the oldest
+//!   unite(members)               settings: the later change
 //!     Maps                       field, lens and filter ids of the younger -> the older's
 //!     template, lenses           united by (level, key, kind) / (name, focal, optics);
 //!                                filters by name
@@ -10,7 +10,7 @@
 //!   fold_days                    day: later change per field; takes, splats, answers
 //!                                of the younger day go to the older (answers by setup)
 //! ```
-//! A project or day nobody joined is returned as it is.
+//! A single sheet, or a day nobody joined, is returned as it is.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,45 +18,28 @@ use klappe_unterwegs::{same_name, Deleted, Entity, Reg};
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::{age, roots};
+use super::{age, roots, sheet_age};
 use crate::merge::{join_field, join_list};
 use crate::model::{Day, Filter, Lens, Optics, SetupAnswers, Sheet, Splat, Take};
 use crate::template::{Field, FieldId, Kind, Template};
 
-/// The projects as the app shows them: each oldest project with everything that belongs to
-/// it, in the order of age. Pure: `sheets` is not changed.
-pub fn read_as_one(sheets: &[Sheet]) -> Vec<Sheet> {
-    let roots = roots(sheets);
-    let mut order: Vec<&Sheet> = sheets.iter().collect();
-    order.sort_by_key(|s| age(*s));
+/// The sheets of one project as the app shows them; none without a sheet. Pure: `sheets` is
+/// not changed.
+pub fn read_as_one(sheets: &[Sheet]) -> Option<Sheet> {
+    let mut members: Vec<&Sheet> = sheets.iter().collect();
+    members.sort_by_key(|s| sheet_age(s));
 
-    order
-        .iter()
-        .filter(|s| roots.get(&s.id) == Some(&s.id))
-        .map(|root| {
-            let members: Vec<&Sheet> = order
-                .iter()
-                .filter(|s| roots.get(&s.id) == Some(&root.id))
-                .copied()
-                .collect();
-
-            fold(&members)
-        })
-        .collect()
-}
-
-/// The project of `members` (the oldest first) as one sheet.
-pub(super) fn fold(members: &[&Sheet]) -> Sheet {
-    let mut sheet = match members {
+    let mut sheet = match members.as_slice() {
+        [] => return None,
         [only] => (*only).clone(),
-        _ => unite(members),
+        _ => unite(&members),
     };
     fold_days(&mut sheet);
 
-    sheet
+    Some(sheet)
 }
 
-/// Which field, lens and filter of an earlier project a later one's is the same as.
+/// Which field, lens and filter of an earlier sheet a later one's is the same as.
 pub(super) struct Maps {
     fields: BTreeMap<FieldId, FieldId>,
     lenses: BTreeMap<Uuid, Uuid>,
@@ -328,8 +311,8 @@ fn later<T: Serialize + Clone>(members: &[&Sheet], each: impl Fn(&Sheet) -> &Reg
     members[1..].iter().fold(first, |acc, m| acc.join(each(m)))
 }
 
-/// Several projects as one: the oldest gives id, `born` and deletion; name and settings are
-/// the later change; the rest is the union under the united ids.
+/// Several sheets as one: the oldest gives id and `born`; the settings are the later change; the
+/// rest is the union under the united ids.
 fn unite(members: &[&Sheet]) -> Sheet {
     let root = members[0];
     let maps = Maps::of(members);
@@ -338,7 +321,6 @@ fn unite(members: &[&Sheet]) -> Sheet {
     };
 
     let mut sheet = Sheet {
-        project: later(members, |s| &s.project),
         settings: later(members, |s| &s.settings),
         template: unite_template(members, &maps),
         lenses: unite_lenses(members, &maps),
@@ -383,7 +365,7 @@ fn unite(members: &[&Sheet]) -> Sheet {
                 ..p.clone()
             })
             .collect();
-        // Entries of one id in two projects (the same setup's answers made on two devices)
+        // Entries of one id in two sheets (the same setup's answers made on two devices)
         // are one entry: their registers join.
         sheet.days = join_list(&sheet.days, &days);
         sheet.takes = join_list(&sheet.takes, &takes);

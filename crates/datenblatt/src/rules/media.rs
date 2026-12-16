@@ -97,7 +97,7 @@ impl Sheet {
     }
 
     /// The media `media_of` leaves out: deleted ones, and those of a deleted take or splat
-    /// (a deleted day or project marks its takes and splats, so they are covered). Only
+    /// (a deleted day marks its takes and splats, so they are covered). Only
     /// their files may be removed; the entries stay. A medium of an owner this sheet does not
     /// know is not gone: nothing says it was deleted.
     pub fn gone_media(&self) -> Vec<GoneMedia> {

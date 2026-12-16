@@ -1,6 +1,6 @@
 //! What the set data says of the plan's shots: the points it answers with yes.
 
-use klappe_datenblatt::{FieldId, Kind, Level, Sheet, Value};
+use klappe_datenblatt::{read_as_one, FieldId, Kind, Level, Sheet, Value};
 
 use super::SetData;
 use crate::catalog::Language;
@@ -69,7 +69,6 @@ impl SetData {
             return false;
         };
 
-        open && super::read::one(&loaded.merged())
-            .is_some_and(|sheet| answered(&sheet, shot_id, point))
+        open && read_as_one(&loaded.merged()).is_some_and(|sheet| answered(&sheet, shot_id, point))
     }
 }

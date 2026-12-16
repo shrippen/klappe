@@ -1,4 +1,4 @@
-//! take.yaml, splat.yaml, drehtag.yaml, JSON, CSV, ZIP, backup.
+//! take.yaml, splat.yaml, drehtag.yaml, JSON, CSV, ZIP.
 
 use super::*;
 
@@ -364,7 +364,7 @@ fn json_holds_the_day_with_template_lenses_and_answers() {
         json!(fx.nikkor.to_string()),
     );
 
-    let text = day_json(&fx.sheet, fx.day).unwrap();
+    let text = day_json(PROJECT, &fx.sheet, fx.day).unwrap();
     let back: Json = serde_json::from_str(&text).unwrap();
 
     assert_eq!(back["schema"], json!(EXPORT_SCHEMA));
@@ -396,7 +396,7 @@ fn json_has_no_marks_and_no_deletion_status() {
         .remove(EntityKind::Lens, fx.nikkor, at(STAMP_A))
         .unwrap();
 
-    let text = day_json(&fx.sheet, fx.day).unwrap();
+    let text = day_json(PROJECT, &fx.sheet, fx.day).unwrap();
 
     // Marks read `<secs>-<n>-<device>`; none of the keys that hold them is there either.
     for word in ["\"born\"", "\"at\"", "\"deleted\"", "-00000001\""] {
@@ -404,11 +404,11 @@ fn json_has_no_marks_and_no_deletion_status() {
     }
     let back: Json = serde_json::from_str(&text).unwrap();
     assert!(back["takes"][0]["values"].get("iso").is_none());
-    // The backup is the one that has them, and restore reads only it.
-    assert!(restore(&text).is_err());
-    assert!(backup_json(&[fx.sheet.clone()])
+    // The device file is the one that has them, and only it is read.
+    assert!(read_device(&text).is_err());
+    assert!(device_yaml(&[fx.sheet.clone()])
         .unwrap()
-        .contains("\"deleted\""));
+        .contains("deleted:"));
 }
 
 /// Entries of a stored ZIP, read back through the local headers.
@@ -531,7 +531,7 @@ fn folder_names_cannot_leave_the_tree() {
 fn zip_holds_the_pdf_only_when_given() {
     let fx = fixture();
     let name = format!("{}/datenblatt.pdf", day_folder(&fx.sheet.days[0]));
-    let with = day_zip(&fx.sheet, fx.day, &no_media, Some(b"%PDF-x")).unwrap();
+    let with = day_zip(PROJECT, &fx.sheet, fx.day, &no_media, Some(b"%PDF-x")).unwrap();
     let without = zip_of(&fx.sheet, fx.day);
 
     let got = unzip(&with.bytes);
@@ -549,7 +549,7 @@ fn zip_of_an_unknown_day_is_an_error() {
     let fx = fixture();
 
     assert!(matches!(
-        day_zip(&fx.sheet, Uuid::new_v4(), &no_media, None),
+        day_zip(PROJECT, &fx.sheet, Uuid::new_v4(), &no_media, None),
         Err(VfxError::NotFound { .. })
     ));
 }
@@ -745,7 +745,7 @@ fn json_has_no_deleted_lens_no_deleted_field_and_no_mismatched_value() {
         .unwrap();
     fx.sheet.remove_field(&field, at(STAMP_A)).unwrap();
 
-    let text = day_json(&fx.sheet, fx.day).unwrap();
+    let text = day_json(PROJECT, &fx.sheet, fx.day).unwrap();
 
     let back: Json = serde_json::from_str(&text).unwrap();
     let values = &back["takes"][0]["values"];

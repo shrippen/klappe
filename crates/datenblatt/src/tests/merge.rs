@@ -31,13 +31,13 @@ fn review_3a_clearing_holds_between_devices() {
 }
 
 #[test]
-fn review_2_clearing_after_a_backup_holds_when_the_backup_is_merged() {
+fn review_2_clearing_holds_when_an_older_file_is_merged() {
     let (mut a, _, take) = base();
     a.put(30, EntityKind::Take, take, "iso", json!(800));
-    let backup = backup_json(&[a.sheet.clone()]).unwrap();
+    let file = device_yaml(&[a.sheet.clone()]).unwrap();
 
     a.put(100, EntityKind::Take, take, "iso", Json::Null);
-    let older = restore(&backup).unwrap().remove(0);
+    let older = read_device(&file).unwrap().remove(0);
     let merged = join(&a.sheet, &older);
 
     assert_eq!(merged, a.sheet);
@@ -100,7 +100,7 @@ fn review_3b_both_devices_scan_s1_both_keep_it_and_the_export_agrees() {
 
 #[test]
 fn days_of_one_name_made_on_two_devices_stay_two_days() {
-    let origin = new_sheet("P");
+    let origin = new_sheet();
     let mut a = Rep::new(1, origin.clone());
     let mut b = Rep::new(2, origin);
 
@@ -282,7 +282,7 @@ fn equal_marks_with_different_values_give_the_same_result_both_ways() {
 }
 
 #[test]
-fn project_and_settings_are_values_too() {
+fn the_settings_are_a_value_too() {
     let (a0, _, _) = base();
     let (mut a, mut b) = (a0.fork(1), a0.fork(2));
     let wide = Settings {
@@ -290,16 +290,12 @@ fn project_and_settings_are_values_too() {
         ..Settings::default()
     };
 
-    a.edit(30, |s, now| {
-        s.project = Reg::new("Neu".to_string(), now.mark)
-    });
     b.edit(40, |s, now| {
-        s.project = Reg::new("Neuer".to_string(), now.mark)
+        s.settings = Reg::new(Settings::default(), now.mark)
     });
     a.edit(50, |s, now| s.settings = Reg::new(wide.clone(), now.mark));
     let merged = join(&a.sheet, &b.sheet);
 
-    assert_eq!(merged.project.v, "Neuer");
     assert_eq!(merged.settings.v, wide);
 }
 
@@ -351,7 +347,7 @@ fn merging_never_renumbers_twin_slates_are_warned_and_exported_twice() {
 }
 
 /// Three devices that edited apart from one base: values (set, cleared, in conflict), takes,
-/// splats, days, lenses, fields, the template, project and settings.
+/// splats, days, lenses, fields, the template and settings.
 fn three() -> (Rep, Rep, Rep) {
     let (mut base, day, take) = base();
     let lens = base.edit(25, |s, now| s.add_lens("Nikkor", now));
@@ -369,9 +365,6 @@ fn three() -> (Rep, Rep, Rep) {
     a.edit(103, |s, now| {
         s.edit_day(day, "DT05 Nacht", date(2026, 12, 4), now)
             .unwrap()
-    });
-    a.edit(104, |s, now| {
-        s.project = Reg::new("Mythos 2".to_string(), now.mark)
     });
     a.edit(105, |s, now| s.remove(EntityKind::Lens, lens, now).unwrap());
 
@@ -444,15 +437,15 @@ fn an_older_state_of_any_replica_merged_again_changes_nothing() {
 
     for older in [&a, &b, &c] {
         assert_eq!(join(&merged, &older.sheet), merged);
-        // As a backup file, too.
-        let backup = restore(&backup_json(std::slice::from_ref(&older.sheet)).unwrap())
+        // As a file, too.
+        let file = read_device(&device_yaml(std::slice::from_ref(&older.sheet)).unwrap())
             .unwrap()
             .remove(0);
-        assert_eq!(join(&merged, &backup), merged);
+        assert_eq!(join(&merged, &file), merged);
     }
-    // A backup is read back as it was written.
+    // A file is read back as it was written.
     assert_eq!(
-        restore(&backup_json(std::slice::from_ref(&merged)).unwrap()).unwrap(),
+        read_device(&device_yaml(std::slice::from_ref(&merged)).unwrap()).unwrap(),
         [merged]
     );
 }
@@ -463,7 +456,6 @@ fn the_scripted_edits_have_the_outcome_the_rules_say() {
     let merged = join(&join(&a.sheet, &b.sheet), &c.sheet);
     let day = merged.live_days()[0].id;
 
-    assert_eq!(merged.project.v, "Mythos 2");
     assert_eq!(merged.settings.v.scan_gap_h, 3.0);
     assert_eq!(merged.live_days().len(), 2);
     // The take c deleted is deleted though a and b changed it; the other takes stay.
