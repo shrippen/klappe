@@ -14,8 +14,10 @@ use jiff::tz::{Offset, TimeZone};
 use jiff::Timestamp;
 use klappe_material::{Catalog, FileInfo, Part, Proposal, RoleList};
 use klappe_model::Project;
+use klappe_store::MoveLog;
 use serde::Serialize;
 
+use super::arrange_view::undo_text;
 use super::rows::{self, RecordingRow, SourceRow, SuggestionRow};
 use super::text;
 use crate::catalog::Language;
@@ -23,7 +25,7 @@ use crate::catalog::Language;
 /// `2026-05-01 10:00`: the camera's own clock.
 const TIME_FORMAT: &str = "%Y-%m-%d %H:%M";
 /// `2026-05-01`: a shooting day.
-const DAY_FORMAT: &str = "%Y-%m-%d";
+pub(super) const DAY_FORMAT: &str = "%Y-%m-%d";
 const SECONDS_PER_MINUTE: u64 = 60;
 const MINUTES_PER_HOUR: u64 = 60;
 const FRAME_RATE_DECIMALS: usize = 3;
@@ -151,6 +153,8 @@ pub struct MaterialView {
     pub recordings: Vec<MaterialRecording>,
     pub roles: Vec<MaterialChoice>,
     pub scenes: Vec<MaterialScene>,
+    /// The last sorting of the source, which can be undone; empty when there is none.
+    pub undo: String,
 }
 
 /// The scenes of a project with their shots, for the boxes of the assignment.
@@ -189,6 +193,7 @@ pub(super) fn build(
     context: &Context,
     sources: &[SourceRow],
     current: Option<&Catalog>,
+    last_sort: Option<&MoveLog>,
 ) -> MaterialView {
     let language = context.language;
     let recordings = match current {
@@ -212,6 +217,7 @@ pub(super) fn build(
             })
             .collect(),
         scenes: context.scenes.to_vec(),
+        undo: last_sort.map_or_else(String::new, |log| undo_text(language, log)),
     }
 }
 
@@ -272,10 +278,7 @@ fn recording(
         .iter()
         .map(|file| catalog.files.iter().find(|info| info.path == file.path))
         .collect();
-    let started = metas
-        .iter()
-        .flatten()
-        .find_map(|info| info.meta.created.map(|at| (at, info.meta.created_offset_s)));
+    let started = recorded_at(metas.iter().flatten().copied());
     let role = row
         .role
         .as_ref()
@@ -332,6 +335,14 @@ fn recording(
     };
 
     (started.map(|(at, _)| at), card)
+}
+
+/// When a recording began: the time of the first of its files that has one, with the camera's
+/// offset.
+pub(super) fn recorded_at<'a>(
+    mut files: impl Iterator<Item = &'a FileInfo>,
+) -> Option<(Timestamp, Option<i32>)> {
+    files.find_map(|info| info.meta.created.map(|at| (at, info.meta.created_offset_s)))
 }
 
 fn file_name(path: &str) -> String {
@@ -441,7 +452,7 @@ fn frame_rate_text(language: Language, rate: f64) -> String {
 }
 
 /// `at` as the camera's clock showed it (UTC when it gave no offset).
-fn clock(at: Timestamp, offset_s: Option<i32>, format: &str) -> String {
+pub(super) fn clock(at: Timestamp, offset_s: Option<i32>, format: &str) -> String {
     let zone = Offset::from_seconds(offset_s.unwrap_or(0)).map_or(TimeZone::UTC, TimeZone::fixed);
 
     at.to_zoned(zone).strftime(format).to_string()

@@ -1,6 +1,6 @@
 //! What can go wrong with the material, and its words.
 
-use klappe_material::MaterialError;
+use klappe_material::{MaterialError, TemplateError};
 
 use crate::catalog::Language;
 use crate::error::ServiceError;
@@ -27,6 +27,16 @@ pub enum MaterialProblem {
     /// Only a file the scan did not find can be given up.
     #[error("the file {0} is not missing")]
     NotMissing(String),
+    #[error(transparent)]
+    Template(TemplateError),
+    /// The source changed after the preview the user agreed to.
+    #[error("the source changed since the preview")]
+    PlanChanged,
+    #[error("nothing was sorted here that could be undone")]
+    NothingSorted,
+    /// Klecks reads recordings of the source.
+    #[error("Klecks is reading recordings of this source")]
+    InUse,
 }
 
 impl From<MaterialError> for ServiceError {
@@ -57,6 +67,7 @@ impl MaterialProblem {
                 .text("error.slateNotFound")
                 .replace("{scene}", scene)
                 .replace("{shot}", shot),
+            other => other.sort_text(language).unwrap_or_default(),
         }
     }
 }

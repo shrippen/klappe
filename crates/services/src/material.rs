@@ -7,8 +7,10 @@
 //!                              └──────► material: parse, refresh, suggest, accept
 //! ```
 //!
-//! There is no undo for material in this stage: a change is written when it is made.
+//! A change is written when it is made; only sorting files into folders can be undone (arrange.rs).
 
+mod arrange;
+mod arrange_view;
 mod listing;
 mod offload;
 mod problem;
@@ -24,7 +26,9 @@ use klappe_material::{Catalog, MaterialError, Source};
 use klappe_model::{random_id, Project};
 use klappe_store::SourcePaths;
 
-pub use klappe_material::{Assignment, MediaKind, Part, Proposal, Reason, RoleList};
+pub use arrange::SortOptions;
+pub use arrange_view::{sorted_text, unsorted_text, SortLine, SortPreview, SortRun, SortTemplate};
+pub use klappe_material::{Assignment, MediaKind, Part, Proposal, ProxyPlace, Reason, RoleList};
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
 pub use klappe_store::Tool as ProbeTool;
 pub use offload::{offload_text, waiting_text, Offload, Pending, Waiting};
@@ -35,6 +39,7 @@ pub use view::MaterialView;
 
 use crate::catalog::Language;
 use crate::error::ServiceError;
+use crate::set_data::SetData;
 use listing::{Loaded, Names};
 use resolve::Slates;
 
@@ -46,18 +51,23 @@ pub struct Materials {
     slates: Slates,
     names: Names,
     scenes: Vec<view::MaterialScene>,
+    /// The data sheet names the shooting days.
+    set: SetData,
 }
 
 impl Materials {
     /// `dir` is the project folder, `sources_file` the machine's `quellen.yaml`; the project
     /// gives the scenes and shots a slate is resolved against.
     pub fn new(dir: &Path, sources_file: &Path, project: &Project) -> Self {
+        let config = sources_file.parent().unwrap_or(Path::new(""));
+
         Materials {
             dir: dir.to_path_buf(),
             sources_file: sources_file.to_path_buf(),
             slates: Slates::of(project),
             names: Names::of(project),
             scenes: view::scenes_of(project),
+            set: SetData::new(dir, config, project),
         }
     }
 
@@ -125,7 +135,21 @@ impl Materials {
             scenes: &self.scenes,
         };
 
-        Ok(view::build(&context, &sources, current.as_ref()))
+        let here = sources
+            .iter()
+            .find(|row| Some(&row.id) == current.as_ref().map(|c| &c.source.id))
+            .is_some_and(|row| row.path.is_some());
+        let last = match &current {
+            Some(catalog) if here => self.last_sort(&catalog.source.id)?,
+            _ => None,
+        };
+
+        Ok(view::build(
+            &context,
+            &sources,
+            current.as_ref(),
+            last.as_ref(),
+        ))
     }
 
     /// Every source with its recordings and the project's characters as YAML, for other
@@ -154,8 +178,11 @@ impl Materials {
     /// Reads the source's folder again and brings the catalogue up to date. Returns the
     /// programs that are not installed, so the surface can say what gets thinner.
     pub fn rescan(&self, id: &str) -> Result<Vec<ProbeTool>, ServiceError> {
-        let old = self.load(id)?;
+        self.load(id)?;
         let root = self.folder(id)?;
+        // A sorting that was cut off first: its files would read as gone and as new.
+        self.settle(id)?;
+        let old = self.load(id)?;
 
         let scanned = klappe_store::scan_folder(&root)?;
         let probe = klappe_store::probe_folder(&root, &scan::is_av);

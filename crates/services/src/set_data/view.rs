@@ -36,6 +36,22 @@ impl SetData {
         SetKept { found }
     }
 
+    /// The names of the shooting days by their date (`YYYY-MM-DD`); files that cannot be read
+    /// are left out. Of two days on one date the first names it.
+    pub(crate) fn day_names(&self) -> BTreeMap<String, String> {
+        let Ok((Some(sheet), _)) = self.read().found else {
+            return BTreeMap::new();
+        };
+
+        let mut names = BTreeMap::new();
+        for day in sheet.live_days() {
+            names
+                .entry(day.date.v.to_string())
+                .or_insert_with(|| day.name.v.clone());
+        }
+        names
+    }
+
     /// What the set recorded, read afresh. Never fails: a file that cannot be read is a
     /// fault in the view, the rest is shown.
     pub fn view(&self, language: Language) -> SetView {
