@@ -43,6 +43,9 @@ pub enum MaterialProblem {
     /// None of the sorted files is there: the drive is out.
     #[error("none of the sorted files was found")]
     SortedGone,
+    /// None of the sorted files is there, the source's other files are: they were deleted.
+    #[error("the sorted files were deleted")]
+    SortedDeleted,
     /// A sorted file could not go back.
     #[error("another file is at the old place {0}")]
     PlaceTaken(String),

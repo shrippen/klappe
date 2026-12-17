@@ -231,7 +231,11 @@ impl Materials {
             .map(|step| klappe_store::file_place(root, step))
             .collect::<Result<Vec<_>, _>>()?;
         if places.iter().all(|place| *place == FilePlace::Gone) {
-            return Err(MaterialProblem::SortedGone.into());
+            if !is_here(root, &self.load(id)?) {
+                return Err(MaterialProblem::SortedGone.into());
+            }
+            klappe_store::remove_move_log(&self.dir, &log)?;
+            return Err(MaterialProblem::SortedDeleted.into());
         }
         let with = |wanted| {
             let here = log.moves.iter().zip(&places);
@@ -339,13 +343,14 @@ impl Materials {
     ) -> Result<ListReport, ServiceError> {
         let root = self.folder(id)?;
         let places = places_of(&root, &log)?;
-        if places.gone == log.moves.len() && places.gone > 0 {
+        let mut catalog = self.load(id)?;
+        let none_found = places.gone == log.moves.len() && places.gone > 0;
+        if none_found && !is_here(&root, &catalog) {
             // The drive is out: the log stays open until it is back.
             return Ok(ListReport::default());
         }
         klappe_store::sync_moves(&root, &log.moves);
 
-        let mut catalog = self.load(id)?;
         catalog.relocate(&places.now);
         self.save(&catalog)?;
         // Before the log ends: a list cut off here is continued with it.
@@ -371,6 +376,12 @@ impl Materials {
     fn config(&self) -> &Path {
         self.sources_file.parent().unwrap_or(Path::new(""))
     }
+}
+
+/// Whether the source is at `root`: one of its files is. The folder alone says nothing, a mount
+/// point stays when the drive is out.
+fn is_here(root: &Path, catalog: &Catalog) -> bool {
+    catalog.files.iter().any(|f| root.join(&f.path).is_file())
 }
 
 /// What the disk says about the files of an open run.

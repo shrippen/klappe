@@ -28,7 +28,8 @@ use klappe_store::{MoveLog, SourcePaths};
 
 pub use arrange::{ListReport, OnFile, SortOptions, Sorted};
 pub use arrange_view::{
-    list_progress_text, sorted_text, unsorted_text, SortLine, SortPreview, SortRun, SortTemplate,
+    list_progress_text, list_warning, sorted_text, unsorted_text, SortLine, SortPreview, SortRun,
+    SortTemplate,
 };
 pub use klappe_material::{Assignment, MediaKind, Part, Proposal, ProxyPlace, Reason, RoleList};
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};

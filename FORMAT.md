@@ -999,7 +999,8 @@ Alle mit eigenem `schema`, immer ganz geschrieben.
   geschieht nach einem Absturz vor dem nächsten Einlesen, Einsortieren oder Rückgängig.
 - Solange Klappe verschiebt oder das Ergebnis eines Einlesens speichert, hält es eine Sperre auf `einsortieren.lock` im Konfigurationsordner
   des Rechners (neben `quellen.yaml`): Ein zweites Fenster verschiebt dann nichts. Ist keine der
-  Dateien zu finden (Laufwerk nicht da), bleibt das Protokoll, wie es ist.
+  Dateien zu finden, bleibt das Protokoll, wie es ist, solange auch sonst keine Datei der Quelle
+  da ist (Laufwerk nicht da); sonst sind sie gelöscht, und es entfällt.
 - Während des Zurücknehmens steht `state: undoing` da.
 - Rückgängig nimmt das jüngste Protokoll dieses Rechners zurück und löscht es. Was am alten Ort keinen Platz hat, bleibt im Protokoll.
 

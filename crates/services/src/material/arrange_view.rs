@@ -29,6 +29,8 @@ const TEMPLATES: &[(&str, &str)] = &[
     ),
 ];
 const LIST_SEPARATOR: &str = ", ";
+/// How many names a warning lists.
+const NAMES_SHOWN: usize = 5;
 /// `2026-12-17 10:00`: when a sorting was done.
 const DONE_FORMAT: &str = "%Y-%m-%d %H:%M";
 
@@ -277,27 +279,41 @@ pub fn list_progress_text(language: Language, done: usize, all: usize) -> String
         .replace("{all}", &all.to_string())
 }
 
-/// The files that moved, then what there is to say about the checksum list.
 fn done_text(language: Language, key: &str, sorted: &Sorted) -> String {
+    let mut parts = vec![language.text(key).replace("{n}", &sorted.files.to_string())];
+    if sorted.list.continued {
+        parts.push(language.text("material.sort.listDone"));
+    }
+
+    parts.join(" · ")
+}
+
+/// What went wrong with the checksum list, to stay in view after the status line moved on;
+/// empty for nothing.
+pub fn list_warning(language: Language, sorted: &Sorted) -> String {
     let named = |key: &str, name: &str| language.text(key).replace("{name}", name);
     let list = &sorted.list;
-    let mut parts = vec![language.text(key).replace("{n}", &sorted.files.to_string())];
-    if list.continued {
-        parts.push(language.text("material.sort.listDone"));
+    let mut parts = Vec::new();
+    if !list.changed.is_empty() {
+        parts.push(named("material.sort.listChanged", &some_of(&list.changed)));
     }
     if let Some(fault) = &list.fault {
         parts.push(named("material.sort.listFault", fault));
     }
-    if !list.changed.is_empty() {
-        let names = list.changed.join(LIST_SEPARATOR);
-        parts.push(named("material.sort.listChanged", &names));
-    }
     if !list.left_out.is_empty() {
-        let names = list.left_out.join(LIST_SEPARATOR);
-        parts.push(named("material.sort.listLeftOut", &names));
+        parts.push(named("material.sort.listLeftOut", &some_of(&list.left_out)));
     }
 
-    parts.join(" · ")
+    parts.join("\n")
+}
+
+/// The first names, and how many more: "A.NEV, B.NEV … +12".
+fn some_of(names: &[String]) -> String {
+    let shown = names[..names.len().min(NAMES_SHOWN)].join(LIST_SEPARATOR);
+    match names.len().saturating_sub(NAMES_SHOWN) {
+        0 => shown,
+        more => format!("{shown} … +{more}"),
+    }
 }
 
 /// What to know about the lists an offload left in `root`; empty when there are none.
@@ -323,6 +339,7 @@ impl MaterialProblem {
             MaterialProblem::UndoChanged => language.text("error.undoChanged"),
             MaterialProblem::MovingElsewhere => language.text("error.movingElsewhere"),
             MaterialProblem::SortedGone => language.text("error.sortedGone"),
+            MaterialProblem::SortedDeleted => language.text("error.sortedDeleted"),
             MaterialProblem::PlaceTaken(path) => {
                 language.text("error.placeTaken").replace("{name}", path)
             }

@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use klappe_datenblatt::{device_yaml, DeviceId, Mark, Now, Sheet};
 use klappe_services::{
-    sorted_text, Assignment, Language, MaterialProblem, Materials, ProxyPlace, ServiceError,
-    Session, SortLine, SortOptions, SortPreview, Sorted,
+    list_warning, sorted_text, Assignment, Language, MaterialProblem, Materials, ProxyPlace,
+    ServiceError, Session, SortLine, SortOptions, SortPreview, Sorted,
 };
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -582,7 +582,7 @@ fn a_file_changed_since_the_offload_is_named() {
 
     assert_eq!(sorted.files, 3);
     assert_eq!(sorted.list.changed, ["Ton/T001.WAV"]);
-    assert!(sorted_text(Language::German, &sorted).contains("verändert: Ton/T001.WAV"));
+    assert!(list_warning(Language::German, &sorted).ends_with("verändert: Ton/T001.WAV"));
 }
 
 /// A list another program changed is left as it is; the files are sorted all the same.
@@ -631,6 +631,29 @@ fn an_undo_waits_for_the_drive() {
     fs::rename(&away, &card).unwrap();
     assert_eq!(fixture.undo().unwrap(), 3);
     assert_eq!(fixture.card(), before);
+}
+
+/// The files of the last sorting were deleted, the drive is there: the one before is next.
+#[test]
+fn a_sorting_whose_files_are_deleted_gives_way() {
+    let fixture = Fixture::new("deleted");
+    fixture.sort(&by_role()).unwrap();
+    let loose = fixture.recording(LOOSE);
+    let materials = &fixture.materials;
+    materials
+        .set_role(&fixture.source, &loose, Some("main"))
+        .unwrap();
+    assert_eq!(fixture.sort(&by_role()).unwrap(), 1);
+    fs::remove_file(fixture.root.join("card/Hauptshot/C0002.NEV")).unwrap();
+    fixture.materials.rescan(&fixture.source).unwrap();
+
+    assert!(matches!(
+        fixture.undo(),
+        Err(ServiceError::Material(MaterialProblem::SortedDeleted))
+    ));
+
+    assert_eq!(fixture.undo().unwrap(), 3);
+    assert!(fixture.card().contains(&CLIP.to_string()));
 }
 
 /// Another file lies at the old place by now: the undo says so and can be done later.
