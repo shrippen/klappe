@@ -1497,6 +1497,42 @@ pub mod qobject {
         #[cxx_name = "materialForget"]
         fn material_forget(self: Pin<&mut Self>, source: &QString, path: &QString) -> bool;
 
+        /// What sorting the source into folders would do (D-68, M4), as JSON (`SortPreview`);
+        /// nothing moves. Empty `folders` (the template) takes the project's own with its choice for the
+        /// proxies. Empty when refused, the status line says why.
+        #[qinvokable]
+        #[cxx_name = "materialSortPreview"]
+        fn material_sort_preview(
+            self: Pin<&mut Self>,
+            source: &QString,
+            folders: &QString,
+            proxy_folder: bool,
+        ) -> QString;
+
+        /// Sorts the source into folders on a thread of its own (`materialBusy`, as for
+        /// `materialRescan`). `shown` is `moves` of the preview: with another number the
+        /// source changed and nothing moves. `true` if it started.
+        #[qinvokable]
+        #[cxx_name = "materialSort"]
+        fn material_sort(
+            self: Pin<&mut Self>,
+            source: &QString,
+            folders: &QString,
+            proxy_folder: bool,
+            shown: i32,
+        ) -> bool;
+
+        /// Takes the last sorting of the source back (`materialJson.undo` names it), on a
+        /// thread of its own. `true` if it started.
+        #[qinvokable]
+        #[cxx_name = "materialSortUndo"]
+        fn material_sort_undo(self: Pin<&mut Self>, source: &QString) -> bool;
+
+        /// Gives up the run of Klecks on `device` that keeps recordings from being sorted.
+        #[qinvokable]
+        #[cxx_name = "materialDropRun"]
+        fn material_drop_run(self: Pin<&mut Self>, device: &QString) -> bool;
+
         /// The file URL an export of `kind` is offered under: next to the project
         /// folder, named by the plan; empty without a project.
         #[qinvokable]
@@ -2212,6 +2248,7 @@ mod layers;
 mod library;
 mod marks;
 mod material;
+mod material_sort;
 mod measure;
 mod names;
 mod notes;

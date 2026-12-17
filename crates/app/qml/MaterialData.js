@@ -6,7 +6,7 @@
 
 // What a part sees without a project or a source: every list is there, and empty.
 const NONE = Object.freeze({
-    current: "", sources: [], filters: [], recordings: [], roles: [], scenes: []
+    current: "", sources: [], filters: [], recordings: [], roles: [], scenes: [], undo: ""
 })
 
 let lastJson = ""

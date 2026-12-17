@@ -1,0 +1,121 @@
+//! Sorting the files of a source into folders (D-68, M4): the preview at once, the moving and
+//! its undo on a thread, like the reading of a source.
+
+use super::material::id_of;
+use super::q;
+use super::qobject;
+use super::view::to_json;
+use crate::catalog::Language;
+use core::pin::Pin;
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+use klappe_services::{
+    error_text, sorted_text, unsorted_text, Materials, ProxyPlace, ServiceError, SortOptions,
+};
+
+/// The options the dialog holds.
+fn options_of(folders: &QString, proxy_folder: bool) -> SortOptions {
+    SortOptions {
+        template: folders.to_string(),
+        proxies: match proxy_folder {
+            true => ProxyPlace::Subfolder,
+            false => ProxyPlace::AsTheyLie,
+        },
+    }
+}
+
+impl qobject::Controller {
+    pub(super) fn material_sort_preview(
+        mut self: Pin<&mut Self>,
+        source: &QString,
+        folders: &QString,
+        proxy_folder: bool,
+    ) -> QString {
+        let language = self.rust().language;
+        let options = id_of(folders).map(|_| options_of(folders, proxy_folder));
+        let preview = self
+            .as_mut()
+            .materials()
+            .map(|m| m.and_then(|m| m.sort_preview(language, &source.to_string(), options)));
+
+        match preview {
+            Some(Ok(preview)) => q(&to_json(&preview)),
+            Some(Err(e)) => {
+                self.say(error_text(language, &e));
+                QString::default()
+            }
+            None => QString::default(),
+        }
+    }
+
+    pub(super) fn material_sort(
+        self: Pin<&mut Self>,
+        source: &QString,
+        folders: &QString,
+        proxy_folder: bool,
+        shown: i32,
+    ) -> bool {
+        let options = options_of(folders, proxy_folder);
+        // A negative number is no preview: it matches none.
+        let shown = usize::try_from(shown).unwrap_or(usize::MAX);
+
+        self.move_files(source, move |materials, language, id| {
+            materials
+                .sort_files(language, id, &options, shown)
+                .map(|files| sorted_text(language, files))
+        })
+    }
+
+    pub(super) fn material_sort_undo(self: Pin<&mut Self>, source: &QString) -> bool {
+        self.move_files(source, |materials, language, id| {
+            materials
+                .undo_sort(id)
+                .map(|files| unsorted_text(language, files))
+        })
+    }
+
+    pub(super) fn material_drop_run(self: Pin<&mut Self>, device: &QString) -> bool {
+        self.material_edit(|m| m.drop_klecks_run(&device.to_string()))
+    }
+
+    /// Runs `work` on the source's files on a thread of its own; the status line says how it
+    /// ended. `false` while a source is busy or without a project.
+    fn move_files(
+        mut self: Pin<&mut Self>,
+        source: &QString,
+        work: impl FnOnce(&Materials, Language, &str) -> Result<String, ServiceError> + Send + 'static,
+    ) -> bool {
+        if !self.material_busy().is_empty() {
+            return false;
+        }
+        let language = self.rust().language;
+        let materials = match self.as_mut().materials() {
+            Some(Ok(materials)) => materials,
+            Some(Err(e)) => {
+                self.say(error_text(language, &e));
+                return false;
+            }
+            None => return false,
+        };
+
+        self.as_mut().set_material_busy(source.clone());
+        let qt = self.qt_thread();
+        let id = source.to_string();
+        std::thread::spawn(move || {
+            // Words are made here: the error type stays on this thread.
+            let said = work(&materials, language, &id).unwrap_or_else(|e| error_text(language, &e));
+
+            // Fails only when the window is gone; then nobody reads the result.
+            let _ = qt.queue(move |mut this| {
+                // The data first: whoever sees the source free reads the new paths.
+                this.as_mut().material_show(&QString::default());
+                this.as_mut().set_material_busy(QString::default());
+                this.as_mut().say(said);
+                // An offload that came meanwhile waits for its turn.
+                this.rescan_next();
+            });
+        });
+
+        true
+    }
+}

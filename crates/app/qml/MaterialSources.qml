@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 import "MaterialData.js" as MaterialData
@@ -12,6 +13,7 @@ import "MaterialData.js" as MaterialData
 //  │ Karte A     [Neu einlesen] │
 //  │ Aufnahmen: 12 · Fehlend: 1 │
 //  │ [ Quelle hinzufügen … ]    │
+//  │ [ Einsortieren … ]         │
 //  │ AUSWAHL                    │
 //  │ Alle                    12 │
 //  │ DREHTAG                    │
@@ -34,6 +36,10 @@ ColumnLayout {
     signal sourcePicked(string id)
     /// "Read again" of a source was clicked.
     signal rescanRequested(string id)
+    /// "Sort into folders…" of a source (`{ id, name }`) was clicked.
+    signal sortRequested(var source)
+    /// "Undo sorting" of a source was clicked.
+    signal sortUndoRequested(string id)
     /// "Add source…" was clicked.
     signal addRequested()
     /// A filter was clicked.
@@ -77,6 +83,7 @@ ColumnLayout {
             onClicked: column.addRequested()
         }
         KanteButton {
+            id: rescan
             objectName: "rescan"
             readonly property var source: column.material.sources.find(s => s.id === column.material.current)
             visible: source !== undefined
@@ -84,6 +91,29 @@ ColumnLayout {
             enabled: source !== undefined && source.path !== null && column.busy === ""
             onClicked: column.rescanRequested(column.material.current)
         }
+        KanteButton {
+            objectName: "sort"
+            visible: rescan.visible
+            text: column.texts.t("material.sort")
+            enabled: rescan.enabled
+            onClicked: column.sortRequested(rescan.source)
+        }
+        KanteButton {
+            objectName: "sortUndo"
+            visible: (column.material.undo || "") !== ""
+            text: column.texts.t("material.sort.undo")
+            enabled: rescan.enabled
+            onClicked: column.sortUndoRequested(column.material.current)
+        }
+    }
+    // Which sorting "undo" takes back.
+    QQC2.Label {
+        objectName: "sortLast"
+        visible: (column.material.undo || "") !== ""
+        Layout.fillWidth: true
+        elide: Text.ElideRight
+        color: KanteStyle.mutedTextColor
+        text: column.material.undo || ""
     }
 
     KanteSectionLabel {
