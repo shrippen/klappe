@@ -25,9 +25,10 @@ impl Session {
             return Ok(());
         }
 
+        // Written first: a failed write keeps the old setting, so a second try writes again.
+        klappe_store::save_scene_numbering(&self.dir, numbering, first)?;
         setup.scene_numbering = numbering;
         setup.first_scene = first;
-        klappe_store::save_scene_numbering(&self.dir, numbering, first)?;
         self.rebase(PROJECT_FILE, before)?;
 
         Ok(())

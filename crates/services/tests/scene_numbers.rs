@@ -249,6 +249,37 @@ fn the_setting_is_written_to_the_project_file_alone() {
     assert_eq!(book(&dir), text);
 }
 
+/// A setting that could not be written is not taken over, so a second try writes it (#612).
+#[test]
+fn a_failed_write_keeps_the_old_setting() {
+    let dir = make(
+        "sn-failed",
+        SceneNumbering::Automatic,
+        1,
+        &(saal("") + &hof("")),
+    );
+    let mut s = Session::open(&dir).unwrap();
+    let path = dir.join("projekt.toml");
+    let header = std::fs::read_to_string(&path).unwrap();
+
+    // A file that cannot be read fails the write for every user, root in the CI included.
+    std::fs::write(&path, "broken").unwrap();
+    assert!(s.set_scene_numbering(SceneNumbering::Locked, 5).is_err());
+    let kept = s.project().script;
+    assert_eq!(
+        (kept.scene_numbering, kept.first_scene),
+        (SceneNumbering::Automatic, 1)
+    );
+
+    std::fs::write(&path, header).unwrap();
+    s.set_scene_numbering(SceneNumbering::Locked, 5).unwrap();
+    let loaded = klappe_store::load(&dir).unwrap().project.script;
+    assert_eq!(
+        (loaded.scene_numbering, loaded.first_scene),
+        (SceneNumbering::Locked, 5)
+    );
+}
+
 /// A project from before the setting has no key and no Sperrstand: its text stays as it is,
 /// the unnumbered scene included.
 #[test]
