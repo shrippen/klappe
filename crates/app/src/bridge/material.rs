@@ -30,7 +30,7 @@ fn take_of(text: &QString) -> Result<Option<u32>, ServiceError> {
 }
 
 /// An id; empty is none.
-fn id_of(id: &QString) -> Option<String> {
+pub(super) fn id_of(id: &QString) -> Option<String> {
     Some(id.to_string()).filter(|id| !id.is_empty())
 }
 
@@ -45,7 +45,7 @@ impl ControllerRust {
 
 impl qobject::Controller {
     /// The project's material; `None` without a project.
-    fn materials(self: Pin<&mut Self>) -> Option<Result<Materials, ServiceError>> {
+    pub(super) fn materials(self: Pin<&mut Self>) -> Option<Result<Materials, ServiceError>> {
         self.session().map(|s| s.materials())
     }
 
@@ -86,7 +86,7 @@ impl qobject::Controller {
 
     /// Runs one change on the material and shows the result; `false` when it was refused (the
     /// status line says why) or a source is being read, which would write the catalogue under it.
-    fn material_edit(
+    pub(super) fn material_edit(
         mut self: Pin<&mut Self>,
         change: impl FnOnce(&Materials) -> Result<(), ServiceError>,
     ) -> bool {

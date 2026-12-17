@@ -7,8 +7,10 @@
 //!                              └──────► material: parse, refresh, suggest, accept
 //! ```
 //!
-//! There is no undo for material in this stage: a change is written when it is made.
+//! A change is written when it is made; only sorting files into folders can be undone (arrange.rs).
 
+mod arrange;
+mod arrange_view;
 mod listing;
 mod offload;
 mod problem;
@@ -20,11 +22,13 @@ mod view;
 
 use std::path::{Path, PathBuf};
 
-use klappe_material::{Catalog, MaterialError, Source};
+use klappe_material::{Catalog, FileInfo, MaterialError, Source};
 use klappe_model::{random_id, Project};
-use klappe_store::SourcePaths;
+use klappe_store::{MoveLog, SourcePaths};
 
-pub use klappe_material::{Assignment, MediaKind, Part, Proposal, Reason, RoleList};
+pub use arrange::SortOptions;
+pub use arrange_view::{sorted_text, unsorted_text, SortLine, SortPreview, SortRun, SortTemplate};
+pub use klappe_material::{Assignment, MediaKind, Part, Proposal, ProxyPlace, Reason, RoleList};
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
 pub use klappe_store::Tool as ProbeTool;
 pub use offload::{offload_text, waiting_text, Offload, Pending, Waiting};
@@ -35,8 +39,18 @@ pub use view::MaterialView;
 
 use crate::catalog::Language;
 use crate::error::ServiceError;
+use crate::set_data::SetData;
 use listing::{Loaded, Names};
 use resolve::Slates;
+
+/// How often a folder is read again because the material changed meanwhile.
+const RESCAN_TRIES: usize = 3;
+
+/// The material of a source when the reading of its folder began.
+struct Before {
+    catalog: Catalog,
+    runs: Vec<MoveLog>,
+}
 
 /// The material of one project folder on this machine.
 #[derive(Debug)]
@@ -46,18 +60,23 @@ pub struct Materials {
     slates: Slates,
     names: Names,
     scenes: Vec<view::MaterialScene>,
+    /// The data sheet names the shooting days.
+    set: SetData,
 }
 
 impl Materials {
     /// `dir` is the project folder, `sources_file` the machine's `quellen.yaml`; the project
     /// gives the scenes and shots a slate is resolved against.
     pub fn new(dir: &Path, sources_file: &Path, project: &Project) -> Self {
+        let config = sources_file.parent().unwrap_or(Path::new(""));
+
         Materials {
             dir: dir.to_path_buf(),
             sources_file: sources_file.to_path_buf(),
             slates: Slates::of(project),
             names: Names::of(project),
             scenes: view::scenes_of(project),
+            set: SetData::new(dir, config, project),
         }
     }
 
@@ -125,7 +144,22 @@ impl Materials {
             scenes: &self.scenes,
         };
 
-        Ok(view::build(&context, &sources, current.as_ref()))
+        let here = sources
+            .iter()
+            .find(|row| Some(&row.id) == current.as_ref().map(|c| &c.source.id))
+            .is_some_and(|row| row.path.is_some());
+        let last = match &current {
+            // A log that cannot be read costs the undo, not the view; the undo says why.
+            Some(catalog) if here => self.last_sort(&catalog.source.id).ok().flatten(),
+            _ => None,
+        };
+
+        Ok(view::build(
+            &context,
+            &sources,
+            current.as_ref(),
+            last.as_ref(),
+        ))
     }
 
     /// Every source with its recordings and the project's characters as YAML, for other
@@ -154,21 +188,44 @@ impl Materials {
     /// Reads the source's folder again and brings the catalogue up to date. Returns the
     /// programs that are not installed, so the surface can say what gets thinner.
     pub fn rescan(&self, id: &str) -> Result<Vec<ProbeTool>, ServiceError> {
-        let old = self.load(id)?;
+        self.load(id)?;
         let root = self.folder(id)?;
+        for _ in 0..RESCAN_TRIES {
+            // A sorting that was cut off first: its files would read as gone and as new.
+            self.settle(id)?;
+            let before = Before {
+                catalog: self.load(id)?,
+                runs: self.open_runs(id)?,
+            };
+            let (files, missing) = read_folder(&root)?;
+            if self.keep_scan(id, &before, files)? {
+                return Ok(missing);
+            }
+        }
 
-        let scanned = klappe_store::scan_folder(&root)?;
-        let probe = klappe_store::probe_folder(&root, &scan::is_av);
-        let files = scanned
-            .iter()
-            .map(|s| scan::file_info(s, probe.files.get(&s.path)))
-            .collect();
+        Err(MaterialProblem::MovingElsewhere.into())
+    }
+
+    /// Saves what a reading of the folder found, if the material is still as `before`:
+    /// another window may have sorted files meanwhile, and the old paths would undo that. A run
+    /// that was open before, its files gone, is no change. `false` when
+    /// the folder has to be read again.
+    fn keep_scan(
+        &self,
+        id: &str,
+        before: &Before,
+        files: Vec<FileInfo>,
+    ) -> Result<bool, ServiceError> {
+        let _lock = self.lock()?;
+        if self.load(id)? != before.catalog || self.open_runs(id)? != before.runs {
+            return Ok(false);
+        }
 
         // A clash of two random ids is as unlikely as with scenes: not checked.
-        let catalog = klappe_material::refresh(&old, files, &mut random_id);
+        let catalog = klappe_material::refresh(&before.catalog, files, &mut random_id);
         self.save(&catalog)?;
 
-        Ok(probe.missing)
+        Ok(true)
     }
 
     /// The recordings of a source with their files and current suggestions.
@@ -288,6 +345,18 @@ impl Materials {
     }
 }
 
+/// The files of a source's folder with their metadata, and the programs that are missing.
+fn read_folder(root: &Path) -> Result<(Vec<FileInfo>, Vec<ProbeTool>), ServiceError> {
+    let scanned = klappe_store::scan_folder(root)?;
+    let probe = klappe_store::probe_folder(root, &scan::is_av);
+    let files = scanned
+        .iter()
+        .map(|s| scan::file_info(s, probe.files.get(&s.path)))
+        .collect();
+
+    Ok((files, probe.missing))
+}
+
 /// The roles in use: the built-in list (a project's own list follows with D-68 M2).
 fn roles() -> RoleList {
     RoleList::standard()
@@ -311,4 +380,43 @@ fn empty_catalog(id: &str) -> Catalog {
 
 fn parse(bytes: &[u8]) -> Result<Catalog, ServiceError> {
     Ok(Catalog::from_yaml(&String::from_utf8_lossy(bytes))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Another window sorted while this one read the folder: the reading is of before.
+    #[test]
+    fn a_reading_of_before_is_not_kept() {
+        let root = std::env::temp_dir().join(format!("klappe-keep-scan-{}", random_id()));
+        std::fs::create_dir_all(root.join("project")).unwrap();
+        std::fs::create_dir_all(root.join("card/A")).unwrap();
+        std::fs::write(root.join("card/A/T1.WAV"), "one").unwrap();
+        let project = Project::new("Test");
+        let config = root.join("config/quellen.yaml");
+        let materials = Materials::new(&root.join("project"), &config, &project);
+        let id = materials.add_source("Karte", &root.join("card")).unwrap();
+        materials.rescan(&id).unwrap();
+
+        let as_is = |catalog: &Catalog| Before {
+            catalog: catalog.clone(),
+            runs: Vec::new(),
+        };
+        let old = materials.load(&id).unwrap();
+        let (files, _) = read_folder(&root.join("card")).unwrap();
+        let mut sorted = old.clone();
+        sorted.relocate(&[klappe_material::PathChange {
+            from: "A/T1.WAV".into(),
+            to: "B/T1.WAV".into(),
+        }]);
+        materials.save(&sorted).unwrap();
+
+        assert!(!materials
+            .keep_scan(&id, &as_is(&old), files.clone())
+            .unwrap());
+        assert_eq!(materials.load(&id).unwrap(), sorted);
+        assert!(materials.keep_scan(&id, &as_is(&sorted), files).unwrap());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }

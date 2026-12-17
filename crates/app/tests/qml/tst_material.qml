@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import QtQuick.Controls as QQC2
 import "../../qml"
 
 // D-68: the material module. The empty state, the sources and the filters, the table, the
@@ -33,6 +34,15 @@ TestCase {
         function materialReject(s, r, k) { return call("materialReject", [s, r, k]) }
         function materialRole(s, r, role) { return call("materialRole", [s, r, role]) }
         function materialAssign(s, r, scene, shot, take) { return call("materialAssign", [s, r, scene, shot, take]) }
+        property string sortJson: ""
+        function clearStatus() {}
+        function materialSortPreview(s, folders, proxies) {
+            call("materialSortPreview", [s, folders, proxies])
+            return sortJson
+        }
+        function materialSort(s, folders, proxies, shown) { return call("materialSort", [s, folders, proxies, shown]) }
+        function materialSortUndo(s, shown) { return call("materialSortUndo", [s, shown]) }
+        function materialDropRun(device) { return call("materialDropRun", [device]) }
         function materialForget(s, p) { return call("materialForget", [s, p]) }
     }
 
@@ -96,6 +106,32 @@ TestCase {
         fake.materialBusy = ""
         fake.materialNotice = ""
         fake.offloadWaiting = ""
+        fake.sortJson = sorting()
+    }
+
+    // What the services say about sorting: one file moves, one recording stays.
+    function sorting(extra) {
+        return JSON.stringify(Object.assign({
+            template: "{tag}/{rolle}/{datei}", proxyFolder: true,
+            templates: [
+                { label: "Tag und Rolle", template: "{tag}/{rolle}/{datei}" },
+                { label: "Szene und Shot", template: "Szene {szene}/{shot}/{datei}" }
+            ],
+            fault: "",
+            lines: [
+                { from: "A/C0001.NEV", to: "DT01/Hauptshot/C0001.NEV", why: "" },
+                { from: "A/C0002.NEV", to: "", why: "bleibt liegen, es fehlt: Rolle" }
+            ],
+            moves: 1, plan: "p1", summary: "1 Datei(en) ziehen um", notice: "", runs: []
+        }, extra || {}))
+    }
+
+    // The dialog, opened from the button of the source in view.
+    function sortDialog(v) {
+        findChild(v, "sort").clicked()
+        const dialog = findChild(v, "sortDialog")
+        tryCompare(dialog, "opened", true)
+        return dialog
     }
 
     function view() {
@@ -168,6 +204,117 @@ TestCase {
 
         compare(fake.calls.filter(c => c[0] === "materialRescan"), [["materialRescan", "src1"]])
         compare(fake.calls[fake.calls.length - 1], ["materialShow", "src2"])
+    }
+
+    function test_sorting_opens_with_the_projects_template() {
+        const v = view()
+        const dialog = sortDialog(v)
+
+        compare(fake.calls[fake.calls.length - 1], ["materialSortPreview", "src1", "", false])
+        compare(dialog.title, "Einsortieren: Karte A")
+        compare(findChild(dialog, "sortFolders").text, "{tag}/{rolle}/{datei}")
+        verify(findChild(dialog, "sortProxies").checked)
+        tryCompare(findChild(dialog, "sortPresets"), "currentIndex", 0)
+        compare(findChild(dialog, "sortLines").count, 2)
+        verify(!findChild(dialog, "sortNotice").visible)
+    }
+
+    function test_sorting_moves_what_was_shown() {
+        const v = view()
+        const dialog = sortDialog(v)
+
+        dialog.standardButton(QQC2.Dialog.Ok).clicked()
+
+        compare(fake.calls[fake.calls.length - 1], ["materialSort", "src1", "{tag}/{rolle}/{datei}", true, "p1"])
+    }
+
+    // Until the preview follows the typing, nothing can be moved by the old one.
+    function test_typing_a_template_waits_for_its_preview() {
+        const v = view()
+        const dialog = sortDialog(v)
+        const field = findChild(dialog, "sortFolders")
+        field.forceActiveFocus()
+        fake.sortJson = sorting({ fault: "Diesen Platzhalter gibt es nicht: {x}", lines: [], moves: 0 })
+
+        field.cursorPosition = 0
+        keyClick("a")
+        verify(!dialog.standardButton(QQC2.Dialog.Ok).enabled)
+
+        tryCompare(findChild(dialog, "sortHint"), "text", "Diesen Platzhalter gibt es nicht: {x}")
+        compare(fake.calls[fake.calls.length - 1], ["materialSortPreview", "src1", "a{tag}/{rolle}/{datei}", true])
+        verify(!dialog.standardButton(QQC2.Dialog.Ok).enabled)
+        tryCompare(findChild(dialog, "sortPresets"), "currentIndex", 2)
+    }
+
+    function test_an_empty_template_is_not_the_projects() {
+        const v = view()
+        const dialog = sortDialog(v)
+        const asked = fake.calls.length
+
+        findChild(dialog, "sortFolders").text = " "
+        dialog.refresh()
+
+        compare(fake.calls.length, asked)
+        verify(!dialog.standardButton(QQC2.Dialog.Ok).enabled)
+        // The templates stay on offer.
+        compare(findChild(dialog, "sortPresets").count, 3)
+    }
+
+    // An offload began to be read in while the dialog was open.
+    function test_a_source_busy_by_now_cannot_be_moved() {
+        const v = view()
+        const dialog = sortDialog(v)
+        verify(dialog.standardButton(QQC2.Dialog.Ok).enabled)
+
+        fake.materialBusy = "src2"
+
+        verify(!dialog.standardButton(QQC2.Dialog.Ok).enabled)
+    }
+
+    function test_a_template_of_the_list_is_previewed() {
+        const v = view()
+        const dialog = sortDialog(v)
+
+        findChild(dialog, "sortPresets").activated(1)
+
+        compare(fake.calls[fake.calls.length - 1], ["materialSortPreview", "src1", "Szene {szene}/{shot}/{datei}", true])
+    }
+
+    function test_a_silent_run_of_klecks_can_be_dropped() {
+        fake.sortJson = sorting({ runs: [
+            { device: "aaaaaaaa", text: "Klecks liest", silent: false },
+            { device: "bbbbbbbb", text: "Klecks schweigt", silent: true }
+        ] })
+        const v = view()
+        const dialog = sortDialog(v)
+
+        // Rows of a Repeater are found only from an item, not from the popup.
+        verify(!findChild(dialog.contentItem, "sortDropRun.aaaaaaaa").visible)
+        findChild(dialog.contentItem, "sortDropRun.bbbbbbbb").clicked()
+
+        compare(fake.calls[fake.calls.length - 1], ["materialDropRun", "bbbbbbbb"])
+        tryVerify(() => fake.calls[fake.calls.length - 1][0] === "materialSortPreview")
+    }
+
+    function test_the_last_sorting_can_be_undone() {
+        const v = view()
+        verify(!findChild(v, "sortUndo").visible)
+
+        fake.materialJson = fixture({ undo: "Zuletzt einsortiert: 3 Datei(en)", undo_id: "t1" })
+
+        tryCompare(findChild(v, "sortUndo"), "visible", true)
+        compare(findChild(v, "sortLast").text, "Zuletzt einsortiert: 3 Datei(en)")
+        findChild(v, "sortUndo").clicked()
+        compare(fake.calls[fake.calls.length - 1], ["materialSortUndo", "src1", "t1"])
+    }
+
+    // While a source is read or sorted, or lies on another machine, nothing is sorted.
+    function test_a_busy_source_is_not_sorted() {
+        fake.materialBusy = "src1"
+        const v = view()
+
+        verify(!findChild(v, "sort").enabled)
+        verify(!findChild(v, "sortUndo").enabled)
     }
 
     function test_the_table_lists_the_recordings_with_their_marks() {

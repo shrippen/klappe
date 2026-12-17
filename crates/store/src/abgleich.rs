@@ -208,12 +208,21 @@ fn is_simple(path: &str) -> bool {
 /// `dir` joined with `path`, if `path` is simple and no part of it that is there is a
 /// symbolic link: a write can then never land outside `dir`.
 fn checked(dir: &Path, path: &str) -> Result<PathBuf, StoreError> {
+    if !is_simple(path) {
+        return Err(StoreError::BadPath {
+            path: path.to_string(),
+        });
+    }
+
+    unlinked(dir, path)
+}
+
+/// `dir` joined with `path` (parts with `/` between), if no part that is there is a symbolic
+/// link.
+pub(crate) fn unlinked(dir: &Path, path: &str) -> Result<PathBuf, StoreError> {
     let bad = || StoreError::BadPath {
         path: path.to_string(),
     };
-    if !is_simple(path) {
-        return Err(bad());
-    }
 
     let mut target = dir.to_path_buf();
     for part in path.split(SEPARATOR) {

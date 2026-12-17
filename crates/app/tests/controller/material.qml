@@ -13,6 +13,8 @@ Item {
 
     property string source: ""
     property bool reading: false
+    /// What to check when the files stopped moving.
+    property var afterSort: null
 
     Watchdog {}
     Controller { id: ctl }
@@ -40,6 +42,10 @@ Item {
             if (root.reading && ctl.materialBusy === "") {
                 root.reading = false
                 root.checkRead()
+            } else if (root.afterSort && ctl.materialBusy === "") {
+                const next = root.afterSort
+                root.afterSort = null
+                next()
             }
         }
     }
@@ -101,7 +107,7 @@ Item {
             return root.failed("no suggestion for the folder Main")
         }
         if (checkSuggestions(main, sound) && checkByHand(main) && checkRefusals(main)) {
-            checkClosed()
+            checkSorted()
         }
     }
 
@@ -160,6 +166,44 @@ Item {
         }
         if (recordingOf("C0001.MP4").take !== 4) {
             return root.failed("a refused change changed the recording")
+        }
+        return true
+    }
+
+    // Sorting moves the files on a thread, the undo takes them back, then the project closes.
+    function checkSorted() {
+        const folders = "{rolle}/{datei}"
+        const preview = JSON.parse(ctl.materialSortPreview(root.source, folders, false))
+        if (preview.moves < 1 || ctl.materialSort(root.source, folders, false, "another") !== true) {
+            return root.failed("sorting did not start: " + JSON.stringify(preview))
+        }
+        if (ctl.materialSort(root.source, folders, false, preview.plan) || ctl.materialSortUndo(root.source, material().undo_id)) {
+            return root.failed("a second run while the files move must be refused")
+        }
+        // Another plan than shown: nothing moved.
+        root.afterSort = () => {
+            if (material().undo !== "" || !ctl.materialSort(root.source, folders, false, preview.plan)) {
+                return root.failed("a changed source was sorted: " + ctl.status)
+            }
+            root.afterSort = () => checkUndone(preview)
+        }
+        return true
+    }
+
+    function checkUndone(preview) {
+        const line = preview.lines.find(l => l.to !== "")
+        const has = path => material().recordings.some(r => r.files.some(f => f.path === path))
+        if (material().undo === "" || !has(line.to) || has(line.from)) {
+            return root.failed("the files were not sorted: " + ctl.status)
+        }
+        if (!ctl.materialSortUndo(root.source, material().undo_id)) {
+            return root.failed("the undo did not start: " + ctl.status)
+        }
+        root.afterSort = () => {
+            if (material().undo !== "" || !has(line.from)) {
+                return root.failed("the files did not come back: " + ctl.status)
+            }
+            checkClosed()
         }
         return true
     }
