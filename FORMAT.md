@@ -983,7 +983,8 @@ Verschieben und diese Dateien: `crates/store` (`material/arrange.rs`); Ablauf: `
 Alle mit eigenem `schema`, immer ganz geschrieben.
 
 - `vorlage.yaml`: wie das Projekt zuletzt einsortierte. `template` mit den Platzhaltern `{tag}`
-  (Name des Drehtags aus dem Datenblatt des Sets, sonst das Datum), `{datum}`, `{szene}`,
+  (der zugeordnete Drehtag, sonst das Datum; hat dieser Tag im Datenblatt des Sets einen Namen,
+  der Name), `{datum}`, `{szene}`,
   `{shot}`, `{take}`, `{rolle}`, `{kamera}`, `{quelle}`, `{pfad}` (bisheriger Ordner) und
   `{datei}` (nur am Ende, darf fehlen); `proxy_folder: true` legt Kamera-Proxys in `Proxy/` neben
   das Original. Rollennamen stehen in der Sprache der Oberfläche.
@@ -994,7 +995,7 @@ Alle mit eigenem `schema`, immer ganz geschrieben.
   Klappe die Platte, wo jede Datei liegt, zieht den Katalog nach und schreibt `state: done` mit
   den Dateien, die umgezogen sind; ohne eine solche löscht es das Protokoll. Dasselbe
   geschieht nach einem Absturz vor dem nächsten Einlesen, Einsortieren oder Rückgängig.
-- Solange Klappe verschiebt, hält es eine Sperre auf `einsortieren.lock` im Konfigurationsordner
+- Solange Klappe verschiebt oder das Ergebnis eines Einlesens speichert, hält es eine Sperre auf `einsortieren.lock` im Konfigurationsordner
   des Rechners (neben `quellen.yaml`): Ein zweites Fenster verschiebt dann nichts. Ist keine der
   Dateien zu finden (Laufwerk nicht da), bleibt das Protokoll, wie es ist.
 - Während des Zurücknehmens steht `state: undoing` da.

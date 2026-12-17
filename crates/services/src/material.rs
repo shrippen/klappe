@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 use klappe_material::{Catalog, FileInfo, MaterialError, Source};
 use klappe_model::{random_id, Project};
-use klappe_store::SourcePaths;
+use klappe_store::{MoveLog, SourcePaths};
 
 pub use arrange::SortOptions;
 pub use arrange_view::{sorted_text, unsorted_text, SortLine, SortPreview, SortRun, SortTemplate};
@@ -45,6 +45,12 @@ use resolve::Slates;
 
 /// How often a folder is read again because the material changed meanwhile.
 const RESCAN_TRIES: usize = 3;
+
+/// The material of a source when the reading of its folder began.
+struct Before {
+    catalog: Catalog,
+    runs: Vec<MoveLog>,
+}
 
 /// The material of one project folder on this machine.
 #[derive(Debug)]
@@ -187,9 +193,12 @@ impl Materials {
         for _ in 0..RESCAN_TRIES {
             // A sorting that was cut off first: its files would read as gone and as new.
             self.settle(id)?;
-            let old = self.load(id)?;
+            let before = Before {
+                catalog: self.load(id)?,
+                runs: self.open_runs(id)?,
+            };
             let (files, missing) = read_folder(&root)?;
-            if self.keep_scan(id, &old, files)? {
+            if self.keep_scan(id, &before, files)? {
                 return Ok(missing);
             }
         }
@@ -197,22 +206,23 @@ impl Materials {
         Err(MaterialProblem::MovingElsewhere.into())
     }
 
-    /// Saves what a reading of the folder found, if the catalogue is still `old`: another
-    /// window may have sorted files meanwhile, and the old paths would undo that. `false` when
+    /// Saves what a reading of the folder found, if the material is still as `before`:
+    /// another window may have sorted files meanwhile, and the old paths would undo that. A run
+    /// that was open before, its files gone, is no change. `false` when
     /// the folder has to be read again.
     fn keep_scan(
         &self,
         id: &str,
-        old: &Catalog,
+        before: &Before,
         files: Vec<FileInfo>,
     ) -> Result<bool, ServiceError> {
         let _lock = self.lock()?;
-        if self.load(id)? != *old || !self.open_runs(id)?.is_empty() {
+        if self.load(id)? != before.catalog || self.open_runs(id)? != before.runs {
             return Ok(false);
         }
 
         // A clash of two random ids is as unlikely as with scenes: not checked.
-        let catalog = klappe_material::refresh(old, files, &mut random_id);
+        let catalog = klappe_material::refresh(&before.catalog, files, &mut random_id);
         self.save(&catalog)?;
 
         Ok(true)
@@ -389,6 +399,10 @@ mod tests {
         let id = materials.add_source("Karte", &root.join("card")).unwrap();
         materials.rescan(&id).unwrap();
 
+        let as_is = |catalog: &Catalog| Before {
+            catalog: catalog.clone(),
+            runs: Vec::new(),
+        };
         let old = materials.load(&id).unwrap();
         let (files, _) = read_folder(&root.join("card")).unwrap();
         let mut sorted = old.clone();
@@ -398,9 +412,11 @@ mod tests {
         }]);
         materials.save(&sorted).unwrap();
 
-        assert!(!materials.keep_scan(&id, &old, files.clone()).unwrap());
+        assert!(!materials
+            .keep_scan(&id, &as_is(&old), files.clone())
+            .unwrap());
         assert_eq!(materials.load(&id).unwrap(), sorted);
-        assert!(materials.keep_scan(&id, &sorted, files).unwrap());
+        assert!(materials.keep_scan(&id, &as_is(&sorted), files).unwrap());
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

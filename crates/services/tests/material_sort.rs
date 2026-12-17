@@ -378,6 +378,25 @@ fn a_run_cut_off_is_ended_by_the_next_reading() {
     assert_eq!(fixture.card(), before);
 }
 
+/// The files of a run cut off are gone, the source is there: it can be read and sorted again.
+#[test]
+fn a_run_whose_files_are_gone_is_no_obstacle() {
+    let fixture = Fixture::new("gone");
+    let project = fixture.root.join("project.klappe");
+    let device = klappe_store::this_device(&fixture.root.join("config")).unwrap();
+    let way = klappe_store::FileMove {
+        from: SOUND.into(),
+        to: "Ton/T001.WAV".into(),
+    };
+    let log = klappe_store::MoveLog::new(&fixture.source, &device, vec![way]);
+    klappe_store::write_move_log(&project, &log).unwrap();
+    fs::remove_file(fixture.root.join("card").join(SOUND)).unwrap();
+
+    fixture.materials.rescan(&fixture.source).unwrap();
+
+    assert_eq!(fixture.sort(&by_role()).unwrap(), 2);
+}
+
 /// Another machine's run is neither ended nor undone here: its files lie there.
 #[test]
 fn the_run_of_another_machine_is_left_alone() {
