@@ -49,16 +49,24 @@ pub fn follow_renames(
     }
 
     let mut entries = Vec::new();
+    let mut unread = Vec::new();
     for (done, step) in open.iter().enumerate() {
         on_file(done, open.len());
+        let Ok(hash) = hash_on_disk(&root.join(&step.to)) else {
+            // One bad file does not cost the others their place in the history.
+            unread.push(step.to.clone());
+            continue;
+        };
         entries.push(Entry {
             path: step.to.clone(),
-            hash: hash_on_disk(&root.join(&step.to))?,
+            hash,
             previous: Some(step.from.clone()),
         });
     }
 
     // Read again: reading the files takes long, and an offload may have written meanwhile.
     let history = read_history(root)?;
-    add_generation(&history, root, &entries, author, at).map(Some)
+    let written = add_generation(&history, root, &entries, author, at)?;
+
+    Ok(Some(Written { unread, ..written }))
 }

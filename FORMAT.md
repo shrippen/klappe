@@ -817,7 +817,8 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   nächste Generation an und ändert keine frühere. Ordner-Hashes (`directoryhash`, `roothash`)
   schreibt das Programm nicht. Sortiert Klappe die Dateien ein (D-68, E6), hängt es eine
   Generation an, die nur die verschobenen Dateien der Liste nennt: neuer Pfad, neu gelesener Hash
-  und `previousPath` mit dem alten Pfad; `action` gilt gegen den Hash des alten Pfads. Ein `failed` meldet der Lauf je Datei und Ziel als Problem (Stand
+  und `previousPath` mit dem alten Pfad; `action` gilt gegen den Hash des alten Pfads. Der
+  alte Pfad ist danach frei: Was später dort liegt, ist eine neue Datei (`original`). Ein `failed` meldet der Lauf je Datei und Ziel als Problem (Stand
   `failed`, Ausgang nicht null). Lässt sich die Kette oder eine Generation nicht lesen, fehlt sie
   oder weicht ihre C4-Id von der der Kette ab, wird für dieses Ziel nichts geschrieben und der Lauf
   meldet es als Problem; die anderen Ziele und die Listen bleiben. Eine Datei, deren Name sich in

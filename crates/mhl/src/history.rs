@@ -107,10 +107,30 @@ fn generations(chain: &str, path: &Path) -> Result<Vec<Listed>, MhlError> {
         .collect()
 }
 
+/// A `<hash>` element as read.
+struct Line {
+    path: String,
+    /// `None` when another program wrote it with another kind of hash.
+    hash: Option<u128>,
+    previous: Option<String>,
+}
+
+impl Line {
+    fn of(block: &str) -> Option<Self> {
+        let text = |tag| elements(block, tag).first().map(|(_, t)| unescape(t));
+
+        Some(Line {
+            path: text("path")?,
+            hash: text("xxh128").and_then(|h| u128::from_str_radix(h.trim(), 16).ok()),
+            previous: text("previousPath"),
+        })
+    }
+}
+
 /// What the generations say about the files.
 #[derive(Default)]
 pub(crate) struct Known {
-    /// Path to the earliest hash (the original) of every file that was ever there.
+    /// Path to the earliest hash (the original) of the file that was there last.
     original: HashMap<String, u128>,
     /// The paths files have by the last generation that names them.
     current: HashSet<String>,
@@ -123,27 +143,31 @@ impl Known {
 
     /// Takes the `<hash>` elements of a generation in.
     fn read(&mut self, text: &str) {
-        for (_, block) in elements(text, "hash") {
-            let text = |tag| elements(block, tag).first().map(|(_, t)| unescape(t));
-            let Some(path) = text("path") else {
+        let files: Vec<Line> = elements(text, "hash")
+            .into_iter()
+            .filter_map(|(_, block)| Line::of(block))
+            .collect();
+
+        // A renamed file takes its original hash along and frees its old path: what comes there
+        // later is another file. All leave before any arrives, as two can swap their names.
+        let brought: Vec<Option<u128>> = files
+            .iter()
+            .map(|file| {
+                let old = file.previous.as_ref()?;
+                self.current.remove(old);
+                self.original.remove(old)
+            })
+            .collect();
+        for (file, brought) in files.into_iter().zip(brought) {
+            self.current.insert(file.path.clone());
+            let Some(hash) = brought.or(file.hash) else {
                 continue;
             };
-            let hash = text("xxh128").and_then(|h| u128::from_str_radix(h.trim(), 16).ok());
-            match text("previousPath") {
-                // The file brings its original hash along, whatever was at the path before.
-                Some(old) => {
-                    self.current.remove(&old);
-                    if let Some(hash) = self.original.get(&old).copied().or(hash) {
-                        self.original.insert(path.clone(), hash);
-                    }
-                }
-                None => {
-                    if let Some(hash) = hash {
-                        self.original.entry(path.clone()).or_insert(hash);
-                    }
-                }
+            if file.previous.is_some() {
+                self.original.insert(file.path, hash);
+            } else {
+                self.original.entry(file.path).or_insert(hash);
             }
-            self.current.insert(path);
         }
     }
 
@@ -330,6 +354,8 @@ pub struct Written {
     pub failed: Vec<String>,
     /// Files left out because their name cannot be written in XML.
     pub left_out: Vec<String>,
+    /// Files left out because they could not be read (`follow_renames`).
+    pub unread: Vec<String>,
 }
 
 /// Adds a generation with `entries` to the history at `target`, made at `at`. An unreadable
@@ -366,6 +392,7 @@ pub(crate) fn add_generation(
         listed: fit.len(),
         failed,
         left_out: unfit.iter().map(|e| e.path.clone()).collect(),
+        unread: Vec::new(),
     };
     if fit.is_empty() {
         return Ok(written);

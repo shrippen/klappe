@@ -51,6 +51,8 @@ pub struct ListReport {
     pub changed: Vec<String>,
     /// Files whose name it cannot hold.
     pub left_out: Vec<String>,
+    /// Files that could not be read: it still names their old paths.
+    pub unread: Vec<String>,
     /// Why it was not continued.
     pub fault: Option<String>,
 }
@@ -60,6 +62,7 @@ impl ListReport {
         self.continued |= other.continued;
         self.changed.extend(other.changed);
         self.left_out.extend(other.left_out);
+        self.unread.extend(other.unread);
         self.fault = other.fault.or(self.fault.take());
     }
 }
@@ -442,6 +445,7 @@ fn continue_list(root: &Path, renamed: &[Renamed], on_file: OnFile) -> ListRepor
             continued: written.listed > 0,
             changed: written.failed,
             left_out: written.left_out,
+            unread: written.unread,
             fault: None,
         },
         Err(error) => ListReport {

@@ -299,6 +299,9 @@ pub fn list_warning(language: Language, list: &ListReport) -> String {
     if let Some(fault) = &list.fault {
         parts.push(named("material.sort.listFault", fault));
     }
+    if !list.unread.is_empty() {
+        parts.push(named("material.sort.listUnread", &some_of(&list.unread)));
+    }
     if !list.left_out.is_empty() {
         parts.push(named("material.sort.listLeftOut", &some_of(&list.left_out)));
     }

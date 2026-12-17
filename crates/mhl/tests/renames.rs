@@ -26,6 +26,7 @@ const ONE: Written = Written {
     listed: 1,
     failed: Vec::new(),
     left_out: Vec::new(),
+    unread: Vec::new(),
 };
 
 /// A folder with two files an offload wrote into its history.
@@ -199,6 +200,58 @@ fn a_generation_written_meanwhile_is_kept() {
     let chain = fs::read_to_string(root.join("ascmhl/ascmhl_chain.xml")).unwrap();
     assert_eq!(chain.matches("<path>").count(), 3);
     assert!(chain.contains("sequencenr=\"3\""));
+}
+
+/// A second card with the same names: its file is a new one, not the sorted one changed.
+#[test]
+fn a_new_file_at_a_freed_path_is_original() {
+    let root = folder("freed");
+    let away = rename(&root, CLIP, SORTED);
+    follow(&root, &away, 10).unwrap();
+    put(&root, CLIP, "of the second card");
+    let copied = [Entry {
+        path: CLIP.into(),
+        hash: hash_on_disk(&root.join(CLIP)).unwrap(),
+        previous: None,
+    }];
+
+    assert_eq!(write_generation(&root, &copied, COPY, at(11)).unwrap(), ONE);
+    let second = rename(&root, CLIP, "DT2/C1.NEV");
+    assert_eq!(follow(&root, &second, 12).unwrap(), Some(ONE));
+
+    assert!(generations(&root)[2].contains("action=\"original\""));
+}
+
+/// Two files change names in one run: each keeps its own hash.
+#[test]
+fn files_that_swap_names_keep_their_hashes() {
+    let root = folder("swap");
+    let (one, two) = (CLIP, "A001/C2.NEV");
+    rename(&root, one, "away");
+    rename(&root, two, one);
+    rename(&root, "away", two);
+    let swap = [way(one, two), way(two, one)];
+    let two_files = Written { listed: 2, ..ONE };
+
+    let swapped = follow_renames(&root, &swap, SORT, at(10), &mut |_, _| {}).unwrap();
+    assert_eq!(swapped, Some(two_files));
+
+    let next = rename(&root, one, SORTED);
+    assert_eq!(follow(&root, &next, 11).unwrap(), Some(ONE));
+}
+
+/// One file cannot be read: the others are in the list, it is named.
+#[test]
+fn a_file_that_cannot_be_read_is_named() {
+    let root = folder("unread");
+    let gone = way("A001/C2.NEV", "DT1/C2.NEV");
+    fs::remove_file(root.join("A001/C2.NEV")).unwrap();
+    let renamed = [rename(&root, CLIP, SORTED), gone];
+
+    let written = follow_renames(&root, &renamed, SORT, at(10), &mut |_, _| {}).unwrap();
+
+    let unread = vec!["DT1/C2.NEV".to_string()];
+    assert_eq!(written, Some(Written { unread, ..ONE }));
 }
 
 /// The bytes changed since the offload: said, and written as `failed`.
