@@ -20,7 +20,7 @@ use crate::files::{self, io_err};
 use crate::material::offload::{device_id, DEVICE_FILE};
 
 const DIR: &str = "unterwegs";
-const EXT: &str = "yaml";
+pub(crate) const EXT: &str = "yaml";
 const DEVICE_DIGITS: usize = 8;
 
 /// `(device, bytes)` of every `unterwegs/<module>/<device>.yaml` of the project `dir`, sorted
@@ -101,7 +101,7 @@ fn is_device_id(id: &str) -> bool {
     id.len() == DEVICE_DIGITS && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-fn module_dir(dir: &Path, module: &str) -> PathBuf {
+pub(crate) fn module_dir(dir: &Path, module: &str) -> PathBuf {
     dir.join(DIR).join(module)
 }
 

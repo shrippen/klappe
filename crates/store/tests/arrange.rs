@@ -5,8 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use klappe_store::{
-    file_place, move_file, read_move_logs, remove_move_log, write_move_log, FileMove, FilePlace,
-    MoveLog, MoveState, StoreError,
+    file_place, has_offload_lists, move_file, read_klecks_runs, read_move_logs, read_sort_settings,
+    remove_klecks_run, remove_move_log, write_move_log, write_sort_settings, FileMove, FilePlace,
+    MoveLog, MoveState, SortSettings, StoreError,
 };
 
 fn temp(name: &str) -> PathBuf {
@@ -101,7 +102,9 @@ fn a_linked_folder_is_no_target() {
     put(&root, "C1.NEV", "one");
     std::os::unix::fs::symlink(&other, root.join("DT1")).unwrap();
 
-    assert!(move_file(&root, &step("C1.NEV", "DT1/C1.NEV")).is_err());
+    let way = step("C1.NEV", "DT1/C1.NEV");
+    assert!(move_file(&root, &way).is_err());
+    assert_eq!(file_place(&root, &way).unwrap(), FilePlace::Old);
     assert!(root.join("C1.NEV").exists());
 }
 
@@ -126,4 +129,55 @@ fn logs_come_back_by_source_in_order_of_age() {
     write_move_log(&dir, &second).unwrap();
     remove_move_log(&dir, &first).unwrap();
     assert_eq!(read_move_logs(&dir, "s1").unwrap(), [second]);
+}
+
+/// The settings lie beside the logs and are none.
+#[test]
+fn the_sort_settings_round_trip() {
+    let dir = temp("settings");
+    assert_eq!(read_sort_settings(&dir).unwrap(), None);
+
+    let settings = SortSettings::new("{tag}/{rolle}", true);
+    write_sort_settings(&dir, &settings).unwrap();
+
+    assert_eq!(read_sort_settings(&dir).unwrap(), Some(settings));
+    assert!(read_move_logs(&dir, "vorlage").unwrap().is_empty());
+}
+
+#[test]
+fn the_lists_of_an_offload_are_seen() {
+    let root = temp("lists");
+    put(&root, "abzug.txt", "");
+    assert!(!has_offload_lists(&root));
+
+    put(&root, "abzug-20261217-100000.yaml", "");
+    assert!(has_offload_lists(&root));
+}
+
+/// A file that cannot be read may name any recording; only the user drops it.
+#[test]
+fn klecks_says_what_it_reads() {
+    let dir = temp("klecks");
+    assert!(read_klecks_runs(&dir).unwrap().is_empty());
+    put(
+        &dir,
+        "unterwegs/klecks/lauf-aaaaaaaa.yaml",
+        "geraet: x\nlebenszeichen: 2026-12-17T10:00:00Z\naufnahmen: [r1, r2]\n",
+    );
+    put(&dir, "unterwegs/klecks/lauf-bbbbbbbb.yaml", "{");
+    put(&dir, "unterwegs/klecks/cccccccc.yaml", "stand: 1");
+
+    let runs = read_klecks_runs(&dir).unwrap();
+
+    assert_eq!(runs.len(), 2);
+    assert_eq!(
+        runs[0].recordings,
+        Some(vec!["r1".to_string(), "r2".into()])
+    );
+    assert_eq!(runs[0].alive, "2026-12-17T10:00:00Z".parse().ok());
+    assert_eq!((runs[1].alive, &runs[1].recordings), (None, &None));
+
+    remove_klecks_run(&dir, "bbbbbbbb").unwrap();
+    assert_eq!(read_klecks_runs(&dir).unwrap().len(), 1);
+    assert!(remove_klecks_run(&dir, "../x").is_err());
 }

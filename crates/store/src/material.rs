@@ -10,6 +10,7 @@
 //! ```
 
 mod arrange;
+mod klecks;
 pub(crate) mod offload;
 mod probe;
 
@@ -24,9 +25,10 @@ use crate::error::StoreError;
 use crate::files::{self, io_err};
 
 pub use arrange::{
-    file_place, move_file, read_move_logs, remove_move_log, write_move_log, FileMove, FilePlace,
-    MoveLog, MoveState,
+    file_place, has_offload_lists, move_file, read_move_logs, read_sort_settings, remove_move_log,
+    write_move_log, write_sort_settings, FileMove, FilePlace, MoveLog, MoveState, SortSettings,
 };
+pub use klecks::{read_klecks_runs, remove_klecks_run, KlecksRun};
 pub use offload::{
     offload_stamp, read_offload_runs, read_taken_runs, write_taken_runs, OffloadRun, RunState,
 };

@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! <project>/material/einsortiert/<source>-<time>.yaml   one log per run: old path, new path
+//! <project>/material/einsortiert/vorlage.yaml            how the project sorts
 //! <source folder>                                       files renamed, never overwritten
 //! ```
 //!
@@ -27,6 +28,11 @@ const SCHEMA: u32 = 1;
 /// The time in a log's name: in order of age, and fine enough for two runs in a row.
 const NAME_TIME: &str = "%Y%m%dT%H%M%S%3f";
 const NAME_SEPARATOR: char = '-';
+const SETTINGS_FILE: &str = "vorlage.yaml";
+/// What `klappe-abzug` leaves in a target (`abzug/`): its manifests and the ASC MHL history.
+const MANIFEST_PREFIX: &str = "abzug-";
+const MANIFEST_SUFFIX: &str = ".yaml";
+const MHL_DIR: &str = "ascmhl";
 
 /// One file, by its old and its new path below the source folder (`/`-separated).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,17 +126,8 @@ pub fn read_move_logs(dir: &Path, source: &str) -> Result<Vec<MoveLog>, StoreErr
 
 fn read_log(path: &Path) -> Result<MoveLog, StoreError> {
     let text = fs::read_to_string(path).map_err(|e| io_err(path, e))?;
-    let log: MoveLog = serde_norway::from_str(&text).map_err(|e| StoreError::Parse {
-        path: path.to_path_buf(),
-        message: e.to_string(),
-    })?;
-    if log.schema > SCHEMA {
-        return Err(StoreError::NewerFormat {
-            path: path.to_path_buf(),
-            found: log.schema,
-            supported: SCHEMA,
-        });
-    }
+    let log: MoveLog = parse(path, &text)?;
+    newer(path, log.schema)?;
 
     Ok(log)
 }
@@ -139,12 +136,8 @@ fn read_log(path: &Path) -> Result<MoveLog, StoreError> {
 pub fn write_move_log(dir: &Path, log: &MoveLog) -> Result<(), StoreError> {
     let file = log.file(dir)?;
     files::require_dir(dir)?;
-    let text = serde_norway::to_string(log).map_err(|e| StoreError::Encode {
-        path: file.clone(),
-        message: e.to_string(),
-    })?;
 
-    files::write_atomic(&file, text.as_bytes())
+    write_yaml(&file, log)
 }
 
 /// Deletes the log; one that is not there is fine.
@@ -186,12 +179,102 @@ fn drop_empty_dirs(root: &Path, path: &str) {
 
 /// Where the file of `step` is now.
 pub fn file_place(root: &Path, step: &FileMove) -> Result<FilePlace, StoreError> {
-    let old = files::exists(&checked(root, &step.from)?)?;
-    let new = files::exists(&checked(root, &step.to)?)?;
-
-    Ok(match (old, new) {
+    Ok(match (is_at(root, &step.from)?, is_at(root, &step.to)?) {
         (true, false) => FilePlace::Old,
         (false, true) => FilePlace::New,
         _ => FilePlace::Unclear,
+    })
+}
+
+/// Whether a file is at `path`. Never one at a path `move_file` refuses, such as a link: it
+/// cannot have moved there.
+fn is_at(root: &Path, path: &str) -> Result<bool, StoreError> {
+    match checked(root, path) {
+        Ok(path) => files::exists(&path),
+        Err(StoreError::BadPath { .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// How the project sorts: the template as typed and whether proxies get their folder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SortSettings {
+    schema: u32,
+    pub template: String,
+    pub proxy_folder: bool,
+}
+
+impl SortSettings {
+    pub fn new(template: &str, proxy_folder: bool) -> Self {
+        SortSettings {
+            schema: SCHEMA,
+            template: template.to_string(),
+            proxy_folder,
+        }
+    }
+}
+
+/// The project's settings for sorting; `None` before the first run.
+pub fn read_sort_settings(dir: &Path) -> Result<Option<SortSettings>, StoreError> {
+    let file = settings_file(dir);
+    let Some(text) = files::read_optional(&file)? else {
+        return Ok(None);
+    };
+
+    let settings: SortSettings = parse(&file, &text)?;
+    newer(&file, settings.schema)?;
+    Ok(Some(settings))
+}
+
+pub fn write_sort_settings(dir: &Path, settings: &SortSettings) -> Result<(), StoreError> {
+    files::require_dir(dir)?;
+
+    write_yaml(&settings_file(dir), settings)
+}
+
+fn settings_file(dir: &Path) -> PathBuf {
+    dir.join(MATERIAL_DIR).join(LOG_DIR).join(SETTINGS_FILE)
+}
+
+fn parse<T: for<'de> Deserialize<'de>>(file: &Path, text: &str) -> Result<T, StoreError> {
+    serde_norway::from_str(text).map_err(|e| StoreError::Parse {
+        path: file.to_path_buf(),
+        message: e.to_string(),
+    })
+}
+
+/// Refuses a file a newer Klappe wrote.
+fn newer(file: &Path, found: u32) -> Result<(), StoreError> {
+    if found <= SCHEMA {
+        return Ok(());
+    }
+
+    Err(StoreError::NewerFormat {
+        path: file.to_path_buf(),
+        found,
+        supported: SCHEMA,
+    })
+}
+
+fn write_yaml<T: Serialize>(file: &Path, value: &T) -> Result<(), StoreError> {
+    let text = serde_norway::to_string(value).map_err(|e| StoreError::Encode {
+        path: file.to_path_buf(),
+        message: e.to_string(),
+    })?;
+
+    files::write_atomic(file, text.as_bytes())
+}
+
+/// Whether `klappe-abzug` left its lists in `root`: they name the files by their paths.
+pub fn has_offload_lists(root: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(root) else {
+        return false;
+    };
+
+    entries.flatten().any(|entry| {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let manifest = name.starts_with(MANIFEST_PREFIX) && name.ends_with(MANIFEST_SUFFIX);
+
+        manifest || name == MHL_DIR
     })
 }

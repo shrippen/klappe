@@ -24,10 +24,12 @@ pub const DEFAULT_SERIES_GAP_S: f64 = 10.0;
 const ORIGINAL_EXT: &[&str] = &["nev", "r3d", "braw", "ari", "osv", "crm"];
 const PROXY_EXT: &[&str] = &["lrf", "lrv"];
 /// Folder of the proxies beside their originals, as DaVinci Resolve links them.
-const PROXY_DIR: &str = "proxy";
+pub(crate) const PROXY_DIR: &str = "proxy";
+/// The same, as Resolve spells it.
+pub(crate) const PROXY_FOLDER: &str = "Proxy";
 const SIDECAR_EXT: &[&str] = &["srt", "xml", "thm", "xmp", "csv"];
 /// Originals when alone, proxies beside a camera original.
-const CONTAINER_EXT: &[&str] = &["mp4", "mov"];
+pub(crate) const CONTAINER_EXT: &[&str] = &["mp4", "mov"];
 const DNG_EXT: &str = "dng";
 
 /// GoPro names: `GX` + 2 digits of chapter + 4 digits of number.
