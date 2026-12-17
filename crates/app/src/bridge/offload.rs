@@ -20,6 +20,9 @@ const WAITING_SEPARATOR: &str = "\n";
 /// or the next opening) and the list of sources to read.
 #[derive(Default)]
 pub(super) struct Offloads {
+    /// What the last sorting found wrong with the checksum list: it stays in `material_notice`
+    /// through the reading of an offload that follows by itself.
+    pub(super) list_warning: String,
     stamp: Option<SystemTime>,
     waiting: Vec<Waiting>,
     busy: Vec<String>,
@@ -50,7 +53,22 @@ pub(super) struct Queued {
     runs: Vec<String>,
 }
 
+/// The texts that are not empty, each on a line of its own.
+fn join_lines(texts: &[&str]) -> String {
+    let said: Vec<&str> = texts.iter().copied().filter(|t| !t.is_empty()).collect();
+
+    said.join("\n")
+}
+
 impl Offloads {
+    /// Keeps the warning `found` about a checksum list and returns what to show: all such
+    /// warnings since the user last started something, then `notice`.
+    pub(super) fn warn(&mut self, found: &str, notice: &str) -> String {
+        self.list_warning = join_lines(&[&self.list_warning, found]);
+
+        join_lines(&[&self.list_warning, notice])
+    }
+
     /// Whether to ask the services: the report was written, or the folder of a waiting run is
     /// there now. Otherwise a look costs a `stat` per waiting folder, not a read of the report.
     fn look_needed(&self, stamp: Option<SystemTime>, is_dir: impl Fn(&Path) -> bool) -> bool {
@@ -234,6 +252,18 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
     use std::time::Duration;
+
+    /// An offload that came during the sorting is read right after it, with its own notice.
+    #[test]
+    fn a_warning_outlives_the_next_reading() {
+        let mut offloads = Offloads::default();
+
+        assert_eq!(offloads.warn("A.NEV changed", ""), "A.NEV changed");
+        assert_eq!(
+            offloads.warn("", "A001 read in"),
+            "A.NEV changed\nA001 read in"
+        );
+    }
 
     fn offload(run: &str, source: &str) -> Offload {
         Offload {

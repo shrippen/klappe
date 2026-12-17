@@ -24,8 +24,8 @@ pub enum AbzugError {
     BadSource(PathBuf),
     #[error("{path}: cannot use the report: {reason}")]
     Report { path: PathBuf, reason: String },
-    #[error("{path}: ASC MHL: {reason}")]
-    Mhl { path: PathBuf, reason: String },
+    #[error(transparent)]
+    Mhl(#[from] klappe_mhl::MhlError),
     #[error("no config folder: set XDG_CONFIG_HOME")]
     NoConfigDir,
 }

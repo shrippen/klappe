@@ -47,6 +47,8 @@ const MAC_CONFIG_DIR: &str = "Library/Application Support";
 /// What a copy in progress is called; it is not material yet.
 const PARTIAL_SUFFIX: &str = ".abzug-teil";
 const HIDDEN_PREFIX: char = '.';
+/// The folder of a checksum list (ASC MHL).
+const CHECKSUM_FOLDER: &str = "ascmhl";
 
 /// Where the sources lie on this machine: source id to absolute folder.
 pub type SourcePaths = BTreeMap<String, PathBuf>;
@@ -160,7 +162,8 @@ pub fn write_source_paths(file: &Path, paths: &SourcePaths) -> Result<(), StoreE
 }
 
 /// Every regular file below `root`, sorted by path. Symlinks are not followed, hidden files and
-/// folders and unfinished copies (`.abzug-teil`) are left out.
+/// folders, unfinished copies (`.abzug-teil`) and what an offload writes about the files
+/// (`ascmhl/`, `abzug-….yaml`) are left out.
 pub fn scan_folder(root: &Path) -> Result<Vec<Scanned>, StoreError> {
     let mut found = Vec::new();
     walk(root, "", &mut found)?;
@@ -169,12 +172,19 @@ pub fn scan_folder(root: &Path) -> Result<Vec<Scanned>, StoreError> {
     Ok(found)
 }
 
+/// Whether a file or folder of this name can be material, see `scan_folder`.
+fn is_material(name: &str) -> bool {
+    let is_list = name == CHECKSUM_FOLDER || arrange::is_offload_list(name);
+
+    !is_list && !name.starts_with(HIDDEN_PREFIX) && !name.ends_with(PARTIAL_SUFFIX)
+}
+
 /// Adds the files of `dir` (`prefix` is its path below the root) and of its folders.
 fn walk(dir: &Path, prefix: &str, found: &mut Vec<Scanned>) -> Result<(), StoreError> {
     for entry in fs::read_dir(dir).map_err(|e| io_err(dir, e))? {
         let entry = entry.map_err(|e| io_err(dir, e))?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with(HIDDEN_PREFIX) || name.ends_with(PARTIAL_SUFFIX) {
+        if !is_material(&name) {
             continue;
         }
         let path = entry.path();

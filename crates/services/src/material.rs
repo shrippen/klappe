@@ -20,14 +20,18 @@ mod scan;
 mod text;
 mod view;
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 use klappe_material::{Catalog, FileInfo, MaterialError, Source};
 use klappe_model::{random_id, Project};
 use klappe_store::{MoveLog, SourcePaths};
 
-pub use arrange::SortOptions;
-pub use arrange_view::{sorted_text, unsorted_text, SortLine, SortPreview, SortRun, SortTemplate};
+pub use arrange::{ListReport, OnFile, SortOptions};
+pub use arrange_view::{
+    list_progress_text, list_warning, sorted_text, unsorted_text, SortLine, SortPreview, SortRun,
+    SortTemplate,
+};
 pub use klappe_material::{Assignment, MediaKind, Part, Proposal, ProxyPlace, Reason, RoleList};
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
 pub use klappe_store::Tool as ProbeTool;
@@ -62,6 +66,8 @@ pub struct Materials {
     scenes: Vec<view::MaterialScene>,
     /// The data sheet names the shooting days.
     set: SetData,
+    /// What became of checksum lists, until `take_list_report`.
+    list: RefCell<ListReport>,
 }
 
 impl Materials {
@@ -77,6 +83,7 @@ impl Materials {
             names: Names::of(project),
             scenes: view::scenes_of(project),
             set: SetData::new(dir, config, project),
+            list: RefCell::default(),
         }
     }
 
@@ -186,7 +193,8 @@ impl Materials {
     }
 
     /// Reads the source's folder again and brings the catalogue up to date. Returns the
-    /// programs that are not installed, so the surface can say what gets thinner.
+    /// programs that are not installed, so the surface can say what gets thinner. A sorting that
+    /// was cut off ends first (`take_list_report`).
     pub fn rescan(&self, id: &str) -> Result<Vec<ProbeTool>, ServiceError> {
         self.load(id)?;
         let root = self.folder(id)?;

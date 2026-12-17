@@ -1,6 +1,8 @@
 //! What the sorting dialog shows (D-68, M4): the way of every file, what stays and why, and
 //! what to know before the files move. Words in the surface's language.
 
+use std::path::Path;
+
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use klappe_material::{
@@ -9,7 +11,7 @@ use klappe_material::{
 use klappe_store::{KlecksRun, MoveLog};
 use serde::Serialize;
 
-use super::arrange::{is_silent, plan_key, Planned, SortOptions, DEFAULT_TEMPLATE};
+use super::arrange::{is_silent, plan_key, ListReport, Planned, SortOptions, DEFAULT_TEMPLATE};
 use super::{MaterialProblem, Materials};
 use crate::catalog::Language;
 use crate::error::ServiceError;
@@ -27,6 +29,8 @@ const TEMPLATES: &[(&str, &str)] = &[
     ),
 ];
 const LIST_SEPARATOR: &str = ", ";
+/// How many names a warning lists.
+const NAMES_SHOWN: usize = 5;
 /// `2026-12-17 10:00`: when a sorting was done.
 const DONE_FORMAT: &str = "%Y-%m-%d %H:%M";
 
@@ -118,8 +122,8 @@ impl Materials {
         preview.summary = summary(language, &planned);
         preview.lines = lines(language, &planned);
         preview.runs = runs(language, &planned, Timestamp::now());
-        if klappe_store::has_offload_lists(&root) {
-            preview.notice = language.text("material.sort.lists");
+        if preview.moves > 0 {
+            preview.notice = list_notice(language, &root);
         }
 
         Ok(preview)
@@ -258,17 +262,73 @@ pub(super) fn undo_text(language: Language, log: &MoveLog) -> String {
 }
 
 /// What the status line says after a run.
-pub fn sorted_text(language: Language, files: usize) -> String {
-    language
-        .text("material.sort.done")
-        .replace("{n}", &files.to_string())
+pub fn sorted_text(language: Language, files: usize, list: &ListReport) -> String {
+    done_text(language, "material.sort.done", files, list)
 }
 
 /// What the status line says after an undo.
-pub fn unsorted_text(language: Language, files: usize) -> String {
+pub fn unsorted_text(language: Language, files: usize, list: &ListReport) -> String {
+    done_text(language, "material.sort.undone", files, list)
+}
+
+/// What the status line says while files are read for the checksum list.
+pub fn list_progress_text(language: Language, done: usize, all: usize) -> String {
     language
-        .text("material.sort.undone")
-        .replace("{n}", &files.to_string())
+        .text("material.sort.listProgress")
+        .replace("{n}", &(done + 1).to_string())
+        .replace("{all}", &all.to_string())
+}
+
+fn done_text(language: Language, key: &str, files: usize, list: &ListReport) -> String {
+    let mut parts = vec![language.text(key).replace("{n}", &files.to_string())];
+    if list.continued {
+        parts.push(language.text("material.sort.listDone"));
+    }
+
+    parts.join(" · ")
+}
+
+/// What went wrong with the checksum list, to stay in view after the status line moved on;
+/// empty for nothing.
+pub fn list_warning(language: Language, list: &ListReport) -> String {
+    let named = |key: &str, name: &str| language.text(key).replace("{name}", name);
+    let mut parts = Vec::new();
+    if !list.changed.is_empty() {
+        parts.push(named("material.sort.listChanged", &some_of(&list.changed)));
+    }
+    if let Some(fault) = &list.fault {
+        parts.push(named("material.sort.listFault", fault));
+    }
+    if !list.unread.is_empty() {
+        parts.push(named("material.sort.listUnread", &some_of(&list.unread)));
+    }
+    if !list.left_out.is_empty() {
+        parts.push(named("material.sort.listLeftOut", &some_of(&list.left_out)));
+    }
+
+    parts.join("\n")
+}
+
+/// The first names, and how many more: "A.NEV, B.NEV … +12".
+fn some_of(names: &[String]) -> String {
+    let shown = names[..names.len().min(NAMES_SHOWN)].join(LIST_SEPARATOR);
+    match names.len().saturating_sub(NAMES_SHOWN) {
+        0 => shown,
+        more => format!("{shown} … +{more}"),
+    }
+}
+
+/// What to know about the lists an offload left in `root`; empty when there are none.
+fn list_notice(language: Language, root: &Path) -> String {
+    let mut parts = Vec::new();
+    if klappe_mhl::has_history(root) {
+        parts.push(language.text("material.sort.continues"));
+    }
+    if klappe_store::has_offload_lists(root) {
+        parts.push(language.text("material.sort.lists"));
+    }
+
+    parts.join(" ")
 }
 
 impl MaterialProblem {
@@ -281,6 +341,7 @@ impl MaterialProblem {
             MaterialProblem::UndoChanged => language.text("error.undoChanged"),
             MaterialProblem::MovingElsewhere => language.text("error.movingElsewhere"),
             MaterialProblem::SortedGone => language.text("error.sortedGone"),
+            MaterialProblem::SortedDeleted => language.text("error.sortedDeleted"),
             MaterialProblem::PlaceTaken(path) => {
                 language.text("error.placeTaken").replace("{name}", path)
             }

@@ -7,14 +7,11 @@
 //! ```
 
 use crate::error::{io_at, AbzugError};
-use crate::verify::{hash_on_disk, new_hasher, CHUNK};
 use jiff::Timestamp;
+use klappe_mhl::{create_fresh, hash_on_disk, new_hasher, CHUNK, PART_SUFFIX};
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
-
-/// Suffix of a file that is still being written.
-const PART_SUFFIX: &str = ".abzug-teil";
 
 /// A regular file on the card.
 #[derive(Debug, Clone)]
@@ -116,19 +113,6 @@ fn part_path(dest: &Path) -> PathBuf {
     let mut name = dest.file_name().unwrap_or_default().to_os_string();
     name.push(PART_SUFFIX);
     dest.with_file_name(name)
-}
-
-/// A new, empty file at `path`. Whatever stands there (a part file left by a stopped run, or a
-/// link that would lead onto the card) is removed first, not followed: `create_new` never opens
-/// through a link.
-pub(crate) fn create_fresh(path: &Path) -> std::io::Result<File> {
-    if fs::symlink_metadata(path).is_ok() {
-        fs::remove_file(path)?;
-    }
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
 }
 
 fn open_slot(dest: PathBuf, size: u64) -> Slot {

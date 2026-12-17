@@ -76,6 +76,23 @@ fn a_scan_skips_hidden_partial_and_links() {
     assert!(found[0].modified.is_some());
 }
 
+/// What an offload writes about the files is no material: it would become a recording, and
+/// sorting would move the list away from the files it names.
+#[test]
+fn the_lists_of_an_offload_are_no_material() {
+    let root = temp("lists");
+    fs::create_dir_all(root.join("ascmhl")).unwrap();
+    fs::write(root.join("ascmhl/0001_x.mhl"), b"1").unwrap();
+    fs::write(root.join("ascmhl/ascmhl_chain.xml"), b"1").unwrap();
+    fs::write(root.join("abzug-20261217-130128.yaml"), b"1").unwrap();
+    fs::write(root.join("abzug-notes.txt"), b"1").unwrap();
+
+    let found = scan_folder(&root).unwrap();
+
+    let paths: Vec<&str> = found.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(paths, ["abzug-notes.txt"]);
+}
+
 /// Whether `program` can be started.
 fn installed(program: &str) -> bool {
     std::process::Command::new(program)

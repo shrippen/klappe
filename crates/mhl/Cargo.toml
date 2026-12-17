@@ -1,0 +1,21 @@
+[package]
+name = "klappe-mhl"
+description = "The ASC MHL history of a folder: checksums of its files, continued by each offload and each sorting."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Fast 128-bit checksum XXH3 (MIT); no random seeding needed.
+twox-hash = { version = "2", default-features = false, features = ["std", "xxhash3_128"] }
+jiff.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Drops a written copy from the page cache, so the check reads the disk (MIT/Apache-2.0).
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
+[lints]
+workspace = true

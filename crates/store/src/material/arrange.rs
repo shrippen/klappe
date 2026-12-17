@@ -38,10 +38,9 @@ const FORBIDDEN: &[char] = &['\\', ':'];
 #[cfg(not(windows))]
 const FORBIDDEN: &[char] = &[];
 const SETTINGS_FILE: &str = "vorlage.yaml";
-/// What `klappe-abzug` leaves in a target (`abzug/`): its manifests and the ASC MHL history.
+/// The report `klappe-abzug` leaves in a target (`abzug/`).
 const MANIFEST_PREFIX: &str = "abzug-";
 const MANIFEST_SUFFIX: &str = ".yaml";
-const MHL_DIR: &str = "ascmhl";
 
 /// One file, by its old and its new path below the source folder (`/`-separated).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -390,18 +389,20 @@ fn write_yaml<T: Serialize>(file: &Path, value: &T) -> Result<(), StoreError> {
     files::write_atomic(file, text.as_bytes())
 }
 
-/// Whether `klappe-abzug` left its lists in `root`: they name the files by their paths.
+/// Whether `klappe-abzug` left its reports in `root`: they name the files by their paths.
 pub fn has_offload_lists(root: &Path) -> bool {
     let Ok(entries) = fs::read_dir(root) else {
         return false;
     };
 
-    entries.flatten().any(|entry| {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let manifest = name.starts_with(MANIFEST_PREFIX) && name.ends_with(MANIFEST_SUFFIX);
+    entries
+        .flatten()
+        .any(|entry| is_offload_list(&entry.file_name().to_string_lossy()))
+}
 
-        manifest || name == MHL_DIR
-    })
+/// Whether `name` is a report of `klappe-abzug`, `abzug-<time>.yaml`.
+pub(super) fn is_offload_list(name: &str) -> bool {
+    name.starts_with(MANIFEST_PREFIX) && name.ends_with(MANIFEST_SUFFIX)
 }
 
 #[cfg(test)]

@@ -11,6 +11,9 @@ use klappe_services::{
     SortOptions, SortPreview,
 };
 
+#[path = "material_sort/list.rs"]
+mod list;
+
 fn copy_dir(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
     for entry in fs::read_dir(from).unwrap() {
@@ -103,15 +106,18 @@ impl Fixture {
 
     /// Runs after the preview `shown`.
     fn sort_as(&self, options: &SortOptions, shown: &SortPreview) -> Result<usize, ServiceError> {
+        let (id, language) = (&self.source, Language::German);
+
         self.materials
-            .sort_files(Language::German, &self.source, options, &shown.plan)
+            .sort_files(language, id, options, &shown.plan, &mut |_, _| {})
     }
 
     /// Takes the sorting back the view shows.
     fn undo(&self) -> Result<usize, ServiceError> {
         let shown = self.materials.view(Language::German, &self.source)?.undo_id;
 
-        self.materials.undo_sort(&self.source, &shown)
+        self.materials
+            .undo_sort(&self.source, &shown, &mut |_, _| {})
     }
 
     fn klecks(&self, device: &str, text: &str) {
@@ -422,6 +428,7 @@ fn a_source_that_changed_since_the_preview_is_refused() {
         &fixture.source,
         &by_role(),
         "another plan",
+        &mut |_, _| {},
     );
 
     assert!(matches!(
@@ -477,12 +484,33 @@ fn a_mistake_in_the_template_is_said() {
     assert!(fixture.sort(&options).is_err());
 }
 
+/// Another drive at the same place, with a file named as the source's: the undo is kept.
 #[test]
-fn the_lists_of_an_offload_are_pointed_out() {
-    let fixture = Fixture::new("lists");
-    fs::create_dir_all(fixture.root.join("card/ascmhl")).unwrap();
+fn another_drive_is_not_the_source() {
+    let fixture = Fixture::new("other-drive");
+    fixture.sort(&by_role()).unwrap();
+    let (card, away) = (fixture.root.join("card"), fixture.root.join("away"));
+    fs::rename(&card, &away).unwrap();
+    fs::create_dir_all(card.join("A001")).unwrap();
+    fs::write(card.join(LOOSE), "of another shoot").unwrap();
+    assert!(fixture.undo().is_err());
 
-    assert!(fixture.preview(&by_role()).notice.contains("ascmhl"));
+    fs::remove_dir_all(&card).unwrap();
+    fs::rename(&away, &card).unwrap();
+
+    assert_eq!(fixture.undo().unwrap(), 3);
+}
+
+/// Only the report of an offload: it keeps the old paths.
+#[test]
+fn the_report_of_an_offload_is_pointed_out() {
+    let fixture = Fixture::new("lists");
+    fs::write(fixture.root.join("card/abzug-20261217.yaml"), "schema: 1\n").unwrap();
+
+    let notice = fixture.preview(&by_role()).notice;
+
+    assert!(notice.contains("abzug-"));
+    assert!(!notice.contains("ASC MHL"));
 }
 
 /// With the drive out, an undo fails and can be done once the drive is back.
@@ -503,6 +531,29 @@ fn an_undo_waits_for_the_drive() {
     fs::rename(&away, &card).unwrap();
     assert_eq!(fixture.undo().unwrap(), 3);
     assert_eq!(fixture.card(), before);
+}
+
+/// The files of the last sorting were deleted, the drive is there: the one before is next.
+#[test]
+fn a_sorting_whose_files_are_deleted_gives_way() {
+    let fixture = Fixture::new("deleted");
+    fixture.sort(&by_role()).unwrap();
+    let loose = fixture.recording(LOOSE);
+    let materials = &fixture.materials;
+    materials
+        .set_role(&fixture.source, &loose, Some("main"))
+        .unwrap();
+    assert_eq!(fixture.sort(&by_role()).unwrap(), 1);
+    fs::remove_file(fixture.root.join("card/Hauptshot/C0002.NEV")).unwrap();
+    fixture.materials.rescan(&fixture.source).unwrap();
+
+    assert!(matches!(
+        fixture.undo(),
+        Err(ServiceError::Material(MaterialProblem::SortedDeleted))
+    ));
+
+    assert_eq!(fixture.undo().unwrap(), 3);
+    assert!(fixture.card().contains(&CLIP.to_string()));
 }
 
 /// Another file lies at the old place by now: the undo says so and can be done later.
@@ -554,7 +605,7 @@ fn only_the_sorting_shown_is_undone() {
     let sorted = fixture.card();
 
     assert!(matches!(
-        materials.undo_sort(&fixture.source, &shown.undo_id),
+        materials.undo_sort(&fixture.source, &shown.undo_id, &mut |_, _| {}),
         Err(ServiceError::Material(MaterialProblem::UndoChanged))
     ));
     assert_eq!(fixture.card(), sorted);

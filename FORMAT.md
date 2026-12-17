@@ -808,14 +808,17 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   Liste `abzug-<Zeit>.yaml` einen Ordner `ascmhl/` nach dem offenen Standard ASC MHL 2.0
   (Entscheidung D-70; Spezifikation und Schema: github.com/ascmitc/mhl-specification, github.com/ascmitc/mhl).
   Je Lauf eine Generation `ascmhl/NNNN_<Ordnername des Ziels>_<JJJJ-MM-TT>_<HHMMSS>Z.mhl` (UTC,
-  `processinfo/process` = `transfer`, `creatorinfo` mit Rechnername und Programm) und der Eintrag
+  `processinfo/process` = `transfer`, beim Einsortieren durch Klappe `in-place`, `creatorinfo` mit Rechnername und Programm) und der Eintrag
   in `ascmhl/ascmhl_chain.xml` (Nummer, Dateiname, C4-Id der Generation). Eine Generation führt je
   Datei, die an diesem Ziel stimmt (nicht Konflikte oder Fehler), ein `hash` mit Pfad unter dem
   Ziel (immer `/`), Größe, Änderungszeit der Datei im Ziel und `xxh128` (gleicher Wert wie in der
   Liste, 32 Hexziffern). `action` ist `original`, wenn keine frühere Generation den Pfad kennt,
   `verified` bei gleichem Hash, `failed` bei anderem. Ein späterer Lauf liest die Kette, hängt die
   nächste Generation an und ändert keine frühere. Ordner-Hashes (`directoryhash`, `roothash`)
-  schreibt das Programm nicht. Ein `failed` meldet der Lauf je Datei und Ziel als Problem (Stand
+  schreibt das Programm nicht. Sortiert Klappe die Dateien ein (D-68, E6), hängt es eine
+  Generation an, die nur die verschobenen Dateien der Liste nennt: neuer Pfad, neu gelesener Hash
+  und `previousPath` mit dem alten Pfad; `action` gilt gegen den Hash des alten Pfads. Der
+  alte Pfad ist danach frei: Was später dort liegt, ist eine neue Datei (`original`). Ein `failed` meldet der Lauf je Datei und Ziel als Problem (Stand
   `failed`, Ausgang nicht null). Lässt sich die Kette oder eine Generation nicht lesen, fehlt sie
   oder weicht ihre C4-Id von der der Kette ab, wird für dieses Ziel nichts geschrieben und der Lauf
   meldet es als Problem; die anderen Ziele und die Listen bleiben. Eine Datei, deren Name sich in
@@ -928,6 +931,8 @@ schreibt und räumt `material/` nicht auf, die Formatversion gilt dafür nicht (
   Kamera schrieb), Länge `duration_s`, Bildrate, Bildzahl, Start-Timecode, `camera` mit Marke,
   Modell und Seriennummer, Bildgröße, `colour_profile`). Fehlende Angaben stehen nicht in der
   Datei.
+- Nicht eingelesen werden versteckte Dateien, unfertige Kopien (`.abzug-teil`) und was ein Abzug
+  über die Dateien schreibt (`ascmhl/`, `abzug-….yaml`).
 - `missing`: Pfade von Dateien einer Aufnahme, die der letzte Scan nicht fand. Sie bleiben in ihrer
   Aufnahme, bis der Benutzer sie aufgibt.
 - `recordings`: eine Aufnahme ist, was einmal aufgenommen wurde, in einer oder mehreren Dateien.
@@ -997,7 +1002,8 @@ Alle mit eigenem `schema`, immer ganz geschrieben.
   geschieht nach einem Absturz vor dem nächsten Einlesen, Einsortieren oder Rückgängig.
 - Solange Klappe verschiebt oder das Ergebnis eines Einlesens speichert, hält es eine Sperre auf `einsortieren.lock` im Konfigurationsordner
   des Rechners (neben `quellen.yaml`): Ein zweites Fenster verschiebt dann nichts. Ist keine der
-  Dateien zu finden (Laufwerk nicht da), bleibt das Protokoll, wie es ist.
+  Dateien zu finden, bleibt das Protokoll, wie es ist, solange auch sonst keine Datei der Quelle
+  da ist (Laufwerk nicht da); sonst sind sie gelöscht, und es entfällt.
 - Während des Zurücknehmens steht `state: undoing` da.
 - Rückgängig nimmt das jüngste Protokoll dieses Rechners zurück und löscht es. Was am alten Ort keinen Platz hat, bleibt im Protokoll.
 

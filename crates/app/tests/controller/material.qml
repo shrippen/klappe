@@ -196,6 +196,10 @@ Item {
         if (material().undo === "" || !has(line.to) || has(line.from)) {
             return root.failed("the files were not sorted: " + ctl.status)
         }
+        // The source's checksum list has lost its chain (qml_tests.rs).
+        if (!ctl.materialNotice.includes("chain")) {
+            return root.failed("no word of the broken list: " + ctl.materialNotice)
+        }
         if (!ctl.materialSortUndo(root.source, material().undo_id)) {
             return root.failed("the undo did not start: " + ctl.status)
         }

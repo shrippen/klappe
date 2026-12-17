@@ -10,8 +10,16 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::{
-    error_text, sorted_text, unsorted_text, Materials, ProxyPlace, ServiceError, SortOptions,
+    error_text, list_progress_text, list_warning, sorted_text, unsorted_text, ListReport,
+    Materials, OnFile, ProxyPlace, ServiceError, SortOptions,
 };
+use std::time::{Duration, Instant};
+
+/// Between two lines of progress.
+const PROGRESS_PAUSE: Duration = Duration::from_millis(200);
+
+/// Words for how many files moved, and what became of the checksum list.
+type Done = fn(Language, usize, &ListReport) -> String;
 
 /// The options the dialog holds.
 fn options_of(folders: &QString, proxy_folder: bool) -> SortOptions {
@@ -58,11 +66,13 @@ impl qobject::Controller {
         let options = options_of(folders, proxy_folder);
         let shown = shown.to_string();
 
-        self.move_files(source, move |materials, language, id| {
-            materials
-                .sort_files(language, id, &options, &shown)
-                .map(|files| sorted_text(language, files))
-        })
+        self.move_files(
+            source,
+            sorted_text,
+            move |materials, language, id, on_file| {
+                materials.sort_files(language, id, &options, &shown, on_file)
+            },
+        )
     }
 
     pub(super) fn material_sort_undo(
@@ -72,10 +82,8 @@ impl qobject::Controller {
     ) -> bool {
         let shown = shown.to_string();
 
-        self.move_files(source, move |materials, language, id| {
-            materials
-                .undo_sort(id, &shown)
-                .map(|files| unsorted_text(language, files))
+        self.move_files(source, unsorted_text, move |materials, _, id, on_file| {
+            materials.undo_sort(id, &shown, on_file)
         })
     }
 
@@ -88,7 +96,10 @@ impl qobject::Controller {
     fn move_files(
         mut self: Pin<&mut Self>,
         source: &QString,
-        work: impl FnOnce(&Materials, Language, &str) -> Result<String, ServiceError> + Send + 'static,
+        done: Done,
+        work: impl FnOnce(&Materials, Language, &str, OnFile) -> Result<usize, ServiceError>
+            + Send
+            + 'static,
     ) -> bool {
         if !self.material_busy().is_empty() {
             return false;
@@ -103,19 +114,38 @@ impl qobject::Controller {
             None => return false,
         };
 
+        self.as_mut().forget_list_warning();
+        self.as_mut().set_material_notice(QString::default());
         self.as_mut().set_material_busy(source.clone());
         let qt = self.qt_thread();
         let id = source.to_string();
         std::thread::spawn(move || {
+            let mut shown = None;
+            let mut on_file = |done: usize, all: usize| {
+                // Small files come faster than anyone reads.
+                if shown.is_some_and(|at: Instant| at.elapsed() < PROGRESS_PAUSE) {
+                    return;
+                }
+                shown = Some(Instant::now());
+                let text = list_progress_text(language, done, all);
+                let _ = qt.queue(move |this| this.say(text));
+            };
             // Words are made here: the error type stays on this thread.
-            let said = work(&materials, language, &id).unwrap_or_else(|e| error_text(language, &e));
+            let moved = work(&materials, language, &id, &mut on_file);
+            let list = materials.take_list_report();
+            let warning = list_warning(language, &list);
+            let status = match moved {
+                Ok(files) => done(language, files, &list),
+                Err(e) => error_text(language, &e),
+            };
 
             // Fails only when the window is gone; then nobody reads the result.
             let _ = qt.queue(move |mut this| {
                 // The data first: whoever sees the source free reads the new paths.
                 this.as_mut().material_show(&QString::default());
+                this.as_mut().add_list_warning(&warning, "");
                 this.as_mut().set_material_busy(QString::default());
-                this.as_mut().say(said);
+                this.as_mut().say(status);
                 // An offload that came meanwhile waits for its turn.
                 this.rescan_next();
             });

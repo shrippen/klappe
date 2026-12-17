@@ -108,8 +108,8 @@ pub mod qobject {
         #[qproperty(QString, material_json, cxx_name = "materialJson")]
         /// The id of the source being read; empty when none (reading runs on a thread).
         #[qproperty(QString, material_busy, cxx_name = "materialBusy")]
-        /// What the last reading could not do for want of a program, already translated;
-        /// empty for nothing.
+        /// What the last reading could not do for want of a program, or what the last sorting
+        /// found wrong with the checksum list, already translated; empty for nothing.
         #[qproperty(QString, material_notice, cxx_name = "materialNotice")]
         /// The card offloads that wait for their target folder (a drive that is out), a line
         /// each, already translated; empty for none. `offloadGiveUp` ends the waiting.
