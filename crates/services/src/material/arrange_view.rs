@@ -9,7 +9,7 @@ use klappe_material::{
 use klappe_store::{KlecksRun, MoveLog};
 use serde::Serialize;
 
-use super::arrange::{is_silent, Planned, SortOptions, DEFAULT_TEMPLATE};
+use super::arrange::{is_silent, plan_key, Planned, SortOptions, DEFAULT_TEMPLATE};
 use super::{MaterialProblem, Materials};
 use crate::catalog::Language;
 use crate::error::ServiceError;
@@ -67,6 +67,8 @@ pub struct SortPreview {
     pub lines: Vec<SortLine>,
     /// How many files move.
     pub moves: usize,
+    /// Names the ways of the files, for `sort_files`.
+    pub plan: String,
     pub summary: String,
     /// What to know before; empty for none.
     pub notice: String,
@@ -100,6 +102,7 @@ impl Materials {
             fault: String::new(),
             lines: Vec::new(),
             moves: 0,
+            plan: String::new(),
             summary: String::new(),
             notice: String::new(),
             runs: Vec::new(),
@@ -111,6 +114,7 @@ impl Materials {
 
         let planned = self.plan_sort(language, id, &options)?;
         preview.moves = planned.plan.moves.len();
+        preview.plan = plan_key(&planned.plan.moves);
         preview.summary = summary(language, &planned);
         preview.lines = lines(language, &planned);
         preview.runs = runs(language, &planned, Timestamp::now());
@@ -274,6 +278,12 @@ impl MaterialProblem {
             MaterialProblem::Template(error) => template_text(language, error),
             MaterialProblem::PlanChanged => language.text("error.sortChanged"),
             MaterialProblem::NothingSorted => language.text("error.nothingSorted"),
+            MaterialProblem::UndoChanged => language.text("error.undoChanged"),
+            MaterialProblem::MovingElsewhere => language.text("error.movingElsewhere"),
+            MaterialProblem::SortedGone => language.text("error.sortedGone"),
+            MaterialProblem::PlaceTaken(path) => {
+                language.text("error.placeTaken").replace("{name}", path)
+            }
             MaterialProblem::InUse => language.text("error.sortInUse"),
             _ => return None,
         })

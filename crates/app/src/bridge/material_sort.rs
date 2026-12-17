@@ -53,23 +53,28 @@ impl qobject::Controller {
         source: &QString,
         folders: &QString,
         proxy_folder: bool,
-        shown: i32,
+        shown: &QString,
     ) -> bool {
         let options = options_of(folders, proxy_folder);
-        // A negative number is no preview: it matches none.
-        let shown = usize::try_from(shown).unwrap_or(usize::MAX);
+        let shown = shown.to_string();
 
         self.move_files(source, move |materials, language, id| {
             materials
-                .sort_files(language, id, &options, shown)
+                .sort_files(language, id, &options, &shown)
                 .map(|files| sorted_text(language, files))
         })
     }
 
-    pub(super) fn material_sort_undo(self: Pin<&mut Self>, source: &QString) -> bool {
-        self.move_files(source, |materials, language, id| {
+    pub(super) fn material_sort_undo(
+        self: Pin<&mut Self>,
+        source: &QString,
+        shown: &QString,
+    ) -> bool {
+        let shown = shown.to_string();
+
+        self.move_files(source, move |materials, language, id| {
             materials
-                .undo_sort(id)
+                .undo_sort(id, &shown)
                 .map(|files| unsorted_text(language, files))
         })
     }

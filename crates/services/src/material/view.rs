@@ -17,6 +17,7 @@ use klappe_model::Project;
 use klappe_store::MoveLog;
 use serde::Serialize;
 
+use super::arrange::undo_id;
 use super::arrange_view::undo_text;
 use super::rows::{self, RecordingRow, SourceRow, SuggestionRow};
 use super::text;
@@ -155,6 +156,8 @@ pub struct MaterialView {
     pub scenes: Vec<MaterialScene>,
     /// The last sorting of the source, which can be undone; empty when there is none.
     pub undo: String,
+    /// Names that sorting, for `undo_sort`.
+    pub undo_id: String,
 }
 
 /// The scenes of a project with their shots, for the boxes of the assignment.
@@ -218,6 +221,7 @@ pub(super) fn build(
             .collect(),
         scenes: context.scenes.to_vec(),
         undo: last_sort.map_or_else(String::new, |log| undo_text(language, log)),
+        undo_id: last_sort.map_or_else(String::new, undo_id),
     }
 }
 

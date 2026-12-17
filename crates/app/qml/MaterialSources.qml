@@ -38,8 +38,8 @@ ColumnLayout {
     signal rescanRequested(string id)
     /// "Sort into folders…" of a source (`{ id, name }`) was clicked.
     signal sortRequested(var source)
-    /// "Undo sorting" of a source was clicked.
-    signal sortUndoRequested(string id)
+    /// "Undo sorting" of a source was clicked; `shown` names the sorting.
+    signal sortUndoRequested(string id, string shown)
     /// "Add source…" was clicked.
     signal addRequested()
     /// A filter was clicked.
@@ -103,7 +103,7 @@ ColumnLayout {
             visible: (column.material.undo || "") !== ""
             text: column.texts.t("material.sort.undo")
             enabled: rescan.enabled
-            onClicked: column.sortUndoRequested(column.material.current)
+            onClicked: column.sortUndoRequested(column.material.current, column.material.undo_id)
         }
     }
     // Which sorting "undo" takes back.

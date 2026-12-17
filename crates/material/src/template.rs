@@ -181,11 +181,27 @@ fn plain(value: &str) -> String {
     let name: String = value.chars().filter(|c| !c.is_control()).collect();
 
     name.replace(FORBIDDEN, REPLACEMENT)
-        .trim_start_matches(HIDDEN_PREFIX)
+        .trim_start_matches([HIDDEN_PREFIX, ' '])
         .to_string()
 }
 
 /// Windows drops spaces and dots at the end of a name: so does the template, everywhere.
 fn trimmed(name: &str) -> &str {
     name.trim_start().trim_end_matches([' ', '.'])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A name that would hide the folder once its space is gone.
+    #[test]
+    fn a_value_never_hides_a_folder() {
+        let template = FolderTemplate::parse("{quelle}").unwrap();
+
+        for name in [" .git", ". .git", ".git"] {
+            let folder = template.folder(&|_| Some(name.to_string())).unwrap();
+            assert_eq!(folder, "git", "{name:?}");
+        }
+    }
 }

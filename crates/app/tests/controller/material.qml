@@ -174,15 +174,15 @@ Item {
     function checkSorted() {
         const folders = "{rolle}/{datei}"
         const preview = JSON.parse(ctl.materialSortPreview(root.source, folders, false))
-        if (preview.moves < 1 || ctl.materialSort(root.source, folders, false, preview.moves + 1) !== true) {
+        if (preview.moves < 1 || ctl.materialSort(root.source, folders, false, "another") !== true) {
             return root.failed("sorting did not start: " + JSON.stringify(preview))
         }
-        if (ctl.materialSort(root.source, folders, false, preview.moves) || ctl.materialSortUndo(root.source)) {
+        if (ctl.materialSort(root.source, folders, false, preview.plan) || ctl.materialSortUndo(root.source, material().undo_id)) {
             return root.failed("a second run while the files move must be refused")
         }
-        // Another number than shown: nothing moved.
+        // Another plan than shown: nothing moved.
         root.afterSort = () => {
-            if (material().undo !== "" || !ctl.materialSort(root.source, folders, false, preview.moves)) {
+            if (material().undo !== "" || !ctl.materialSort(root.source, folders, false, preview.plan)) {
                 return root.failed("a changed source was sorted: " + ctl.status)
             }
             root.afterSort = () => checkUndone(preview)
@@ -196,7 +196,7 @@ Item {
         if (material().undo === "" || !has(line.to) || has(line.from)) {
             return root.failed("the files were not sorted: " + ctl.status)
         }
-        if (!ctl.materialSortUndo(root.source)) {
+        if (!ctl.materialSortUndo(root.source, material().undo_id)) {
             return root.failed("the undo did not start: " + ctl.status)
         }
         root.afterSort = () => {

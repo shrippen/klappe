@@ -165,6 +165,44 @@ pub(crate) fn rename(from: &Path, to: &Path) -> Result<(), StoreError> {
     fs::rename(from, to).map_err(|e| io_err(to, e))
 }
 
+/// `rename`, but a file that is at `to` already stays and the call fails.
+pub(crate) fn rename_new(from: &Path, to: &Path) -> Result<(), StoreError> {
+    if exists(to)? {
+        return Err(io_err(to, io::ErrorKind::AlreadyExists.into()));
+    }
+
+    rename_free(from, to).map_err(|e| io_err(to, e))
+}
+
+/// The system looks and renames in one step: no file made in between is replaced.
+#[cfg(target_os = "linux")]
+fn rename_free(from: &Path, to: &Path) -> io::Result<()> {
+    use rustix::fs::{renameat_with, RenameFlags, CWD};
+    use rustix::io::Errno;
+
+    match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
+        // A file system that cannot do it (some network and FAT drives).
+        Err(Errno::INVAL | Errno::NOSYS | Errno::OPNOTSUPP) => fs::rename(from, to),
+        done => Ok(done?),
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn rename_free(from: &Path, to: &Path) -> io::Result<()> {
+    fs::rename(from, to)
+}
+
+/// Has the disk keep what was made, renamed or removed in `dir`, so a power cut does not undo
+/// it. As good as the system can: not every file system takes it, and Windows does not.
+pub(crate) fn sync_dir(dir: &Path) {
+    #[cfg(unix)]
+    if let Ok(folder) = fs::File::open(dir) {
+        let _ = folder.sync_all();
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
+}
+
 pub(crate) fn read_optional(path: &Path) -> Result<Option<String>, StoreError> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),

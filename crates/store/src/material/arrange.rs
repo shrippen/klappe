@@ -9,7 +9,8 @@
 //! The log is written before the first file moves. A crash leaves it `running`, and `place`
 //! tells for each of its moves where the file is, so the catalogue can follow the disk.
 
-use std::fs;
+use std::collections::BTreeSet;
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -17,7 +18,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::MATERIAL_DIR;
-use crate::abgleich::checked;
+use crate::abgleich::unlinked;
 use crate::error::StoreError;
 use crate::files::{self, io_err};
 
@@ -28,6 +29,14 @@ const SCHEMA: u32 = 1;
 /// The time in a log's name: in order of age, and fine enough for two runs in a row.
 const NAME_TIME: &str = "%Y%m%dT%H%M%S%3f";
 const NAME_SEPARATOR: char = '-';
+/// In the machine's config folder: held while files move.
+const LOCK_FILE: &str = "einsortieren.lock";
+const HIDDEN_PREFIX: char = '.';
+/// What splits or ends a path on Windows; elsewhere both are letters of a name.
+#[cfg(windows)]
+const FORBIDDEN: &[char] = &['\\', ':'];
+#[cfg(not(windows))]
+const FORBIDDEN: &[char] = &[];
 const SETTINGS_FILE: &str = "vorlage.yaml";
 /// What `klappe-abzug` leaves in a target (`abzug/`): its manifests and the ASC MHL history.
 const MANIFEST_PREFIX: &str = "abzug-";
@@ -67,8 +76,10 @@ pub struct MoveLog {
 pub enum FilePlace {
     Old,
     New,
-    /// At neither path, or at both.
-    Unclear,
+    /// A file is at both: one of them is another file.
+    Both,
+    /// At neither, e.g. because the drive is out.
+    Gone,
 }
 
 impl MoveLog {
@@ -132,12 +143,36 @@ fn read_log(path: &Path) -> Result<MoveLog, StoreError> {
     Ok(log)
 }
 
+/// Held while files move or their log is ended; let go when dropped.
+#[derive(Debug)]
+pub struct MoveLock(#[allow(dead_code)] File);
+
+/// Takes the lock of this machine (`config` is the `klappe/` folder of the config dir);
+/// `None` while another window or program holds it.
+pub fn lock_moves(config: &Path) -> Result<Option<MoveLock>, StoreError> {
+    fs::create_dir_all(config).map_err(|e| io_err(config, e))?;
+    let path = config.join(LOCK_FILE);
+    let file = File::create(&path).map_err(|e| io_err(&path, e))?;
+
+    match file.try_lock() {
+        Ok(()) => Ok(Some(MoveLock(file))),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(e)) => Err(io_err(&path, e)),
+    }
+}
+
 /// Writes the log whole; a log of the same source and time is replaced.
 pub fn write_move_log(dir: &Path, log: &MoveLog) -> Result<(), StoreError> {
     let file = log.file(dir)?;
     files::require_dir(dir)?;
+    write_yaml(&file, log)?;
 
-    write_yaml(&file, log)
+    // The files may lie on another disk: the log must not be the one thing a power cut takes.
+    let material = dir.join(MATERIAL_DIR);
+    for folder in [&material.join(LOG_DIR), &material, dir] {
+        files::sync_dir(folder);
+    }
+    Ok(())
 }
 
 /// Deletes the log; one that is not there is fine.
@@ -148,17 +183,17 @@ pub fn remove_move_log(dir: &Path, log: &MoveLog) -> Result<(), StoreError> {
 /// Renames the file below `root`. Refuses a new path that is taken, a path that is not plain
 /// or runs through a symbolic link, and another file system (`CrossesDevices`).
 pub fn move_file(root: &Path, step: &FileMove) -> Result<(), StoreError> {
-    let from = checked(root, &step.from)?;
-    let to = checked(root, &step.to)?;
-    // A rename replaces what is there, so it is asked first.
-    if files::exists(&to)? {
-        return Err(io_err(&to, io::ErrorKind::AlreadyExists.into()));
+    let from = plain(root, &step.from)?;
+    let to = plain(root, &step.to)?;
+    // Asked first: with the drive out, no folder is to be made where it was.
+    if !files::exists(&from)? {
+        return Err(io_err(&from, io::ErrorKind::NotFound.into()));
     }
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(|e| io_err(parent, e))?;
     }
 
-    let moved = files::rename(&from, &to);
+    let moved = files::rename_new(&from, &to);
     // The folder that is empty now: the old one, or after a refusal the one just made.
     let left = if moved.is_ok() { &step.from } else { &step.to };
     drop_empty_dirs(root, left);
@@ -182,14 +217,42 @@ pub fn file_place(root: &Path, step: &FileMove) -> Result<FilePlace, StoreError>
     Ok(match (is_at(root, &step.from)?, is_at(root, &step.to)?) {
         (true, false) => FilePlace::Old,
         (false, true) => FilePlace::New,
-        _ => FilePlace::Unclear,
+        (true, true) => FilePlace::Both,
+        (false, false) => FilePlace::Gone,
     })
+}
+
+/// Has the disk keep the moves before their log is ended: the folders they left and came to.
+pub fn sync_moves(root: &Path, moves: &[FileMove]) {
+    let folders: BTreeSet<&str> = moves
+        .iter()
+        .flat_map(|step| [step.from.as_str(), step.to.as_str()])
+        .flat_map(|path| path.match_indices('/').map(|(at, _)| &path[..at]))
+        .collect();
+
+    files::sync_dir(root);
+    for folder in folders {
+        files::sync_dir(&root.join(folder));
+    }
+}
+
+/// `root` joined with `path`, if every part is a plain name, none hidden (the scan passes
+/// those over), and none is a symbolic link.
+fn plain(root: &Path, path: &str) -> Result<PathBuf, StoreError> {
+    let fit = |part: &str| !part.is_empty() && !part.starts_with(HIDDEN_PREFIX);
+    if path.contains(FORBIDDEN) || !path.split('/').all(fit) {
+        return Err(StoreError::BadPath {
+            path: path.to_string(),
+        });
+    }
+
+    unlinked(root, path)
 }
 
 /// Whether a file is at `path`. Never one at a path `move_file` refuses, such as a link: it
 /// cannot have moved there.
 fn is_at(root: &Path, path: &str) -> Result<bool, StoreError> {
-    match checked(root, path) {
+    match plain(root, path) {
         Ok(path) => files::exists(&path),
         Err(StoreError::BadPath { .. }) => Ok(false),
         Err(error) => Err(error),

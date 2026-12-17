@@ -112,7 +112,7 @@ ColumnLayout {
             onSourcePicked: id => view.pickSource(id)
             onRescanRequested: id => view.controller.materialRescan(id)
             onSortRequested: source => sortDialog.openFor(source)
-            onSortUndoRequested: id => view.controller.materialSortUndo(id)
+            onSortUndoRequested: (id, shown) => view.controller.materialSortUndo(id, shown)
             onAddRequested: folderDialog.open()
             onFilterPicked: key => {
                 view.filterKey = key

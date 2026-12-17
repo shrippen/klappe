@@ -96,6 +96,31 @@ fn proxies_go_to_their_folder_on_request() {
     );
 }
 
+/// The chapters of a GoPro clip are one recording; each keeps the proxy of its own name.
+#[test]
+fn every_chapter_keeps_its_own_proxy() {
+    let paths = [
+        "A/GX010042.MP4",
+        "A/GX020042.MP4",
+        "A/Proxy/GX010042.MP4",
+        "A/Proxy/GX020042.MP4",
+    ];
+    let source = catalog(&paths);
+    assert_eq!(source.recordings.len(), 1);
+
+    let found = plan(&source, "{tag}", ProxyPlace::Subfolder);
+
+    assert_eq!(
+        ways(&found),
+        [
+            ("A/GX010042.MP4", "DT01/GX010042.MP4"),
+            ("A/Proxy/GX010042.MP4", "DT01/Proxy/GX010042.MP4"),
+            ("A/GX020042.MP4", "DT01/GX020042.MP4"),
+            ("A/Proxy/GX020042.MP4", "DT01/Proxy/GX020042.MP4"),
+        ]
+    );
+}
+
 #[test]
 fn a_proxy_folder_stays_one_without_the_request() {
     let found = plan(

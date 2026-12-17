@@ -41,7 +41,7 @@ TestCase {
             return sortJson
         }
         function materialSort(s, folders, proxies, shown) { return call("materialSort", [s, folders, proxies, shown]) }
-        function materialSortUndo(s) { return call("materialSortUndo", [s]) }
+        function materialSortUndo(s, shown) { return call("materialSortUndo", [s, shown]) }
         function materialDropRun(device) { return call("materialDropRun", [device]) }
         function materialForget(s, p) { return call("materialForget", [s, p]) }
     }
@@ -122,7 +122,7 @@ TestCase {
                 { from: "A/C0001.NEV", to: "DT01/Hauptshot/C0001.NEV", why: "" },
                 { from: "A/C0002.NEV", to: "", why: "bleibt liegen, es fehlt: Rolle" }
             ],
-            moves: 1, summary: "1 Datei(en) ziehen um", notice: "", runs: []
+            moves: 1, plan: "p1", summary: "1 Datei(en) ziehen um", notice: "", runs: []
         }, extra || {}))
     }
 
@@ -225,7 +225,7 @@ TestCase {
 
         dialog.standardButton(QQC2.Dialog.Ok).clicked()
 
-        compare(fake.calls[fake.calls.length - 1], ["materialSort", "src1", "{tag}/{rolle}/{datei}", true, 1])
+        compare(fake.calls[fake.calls.length - 1], ["materialSort", "src1", "{tag}/{rolle}/{datei}", true, "p1"])
     }
 
     // Until the preview follows the typing, nothing can be moved by the old one.
@@ -255,6 +255,19 @@ TestCase {
         dialog.refresh()
 
         compare(fake.calls.length, asked)
+        verify(!dialog.standardButton(QQC2.Dialog.Ok).enabled)
+        // The templates stay on offer.
+        compare(findChild(dialog, "sortPresets").count, 3)
+    }
+
+    // An offload began to be read in while the dialog was open.
+    function test_a_source_busy_by_now_cannot_be_moved() {
+        const v = view()
+        const dialog = sortDialog(v)
+        verify(dialog.standardButton(QQC2.Dialog.Ok).enabled)
+
+        fake.materialBusy = "src2"
+
         verify(!dialog.standardButton(QQC2.Dialog.Ok).enabled)
     }
 
@@ -287,12 +300,12 @@ TestCase {
         const v = view()
         verify(!findChild(v, "sortUndo").visible)
 
-        fake.materialJson = fixture({ undo: "Zuletzt einsortiert: 3 Datei(en)" })
+        fake.materialJson = fixture({ undo: "Zuletzt einsortiert: 3 Datei(en)", undo_id: "t1" })
 
         tryCompare(findChild(v, "sortUndo"), "visible", true)
         compare(findChild(v, "sortLast").text, "Zuletzt einsortiert: 3 Datei(en)")
         findChild(v, "sortUndo").clicked()
-        compare(fake.calls[fake.calls.length - 1], ["materialSortUndo", "src1"])
+        compare(fake.calls[fake.calls.length - 1], ["materialSortUndo", "src1", "t1"])
     }
 
     // While a source is read or sorted, or lies on another machine, nothing is sorted.

@@ -140,7 +140,8 @@ impl Materials {
             .find(|row| Some(&row.id) == current.as_ref().map(|c| &c.source.id))
             .is_some_and(|row| row.path.is_some());
         let last = match &current {
-            Some(catalog) if here => self.last_sort(&catalog.source.id)?,
+            // A log that cannot be read costs the undo, not the view; the undo says why.
+            Some(catalog) if here => self.last_sort(&catalog.source.id).ok().flatten(),
             _ => None,
         };
 

@@ -5,9 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use klappe_store::{
-    file_place, has_offload_lists, move_file, read_klecks_runs, read_move_logs, read_sort_settings,
-    remove_klecks_run, remove_move_log, write_move_log, write_sort_settings, FileMove, FilePlace,
-    MoveLog, MoveState, SortSettings, StoreError,
+    file_place, has_offload_lists, lock_moves, move_file, read_klecks_runs, read_move_logs,
+    read_sort_settings, remove_klecks_run, remove_move_log, write_move_log, write_sort_settings,
+    FileMove, FilePlace, MoveLog, MoveState, SortSettings, StoreError,
 };
 
 fn temp(name: &str) -> PathBuf {
@@ -63,7 +63,31 @@ fn a_taken_path_is_never_overwritten() {
 
     assert_eq!(fs::read_to_string(root.join("A/C1.NEV")).unwrap(), "one");
     assert_eq!(fs::read_to_string(root.join("B/C1.NEV")).unwrap(), "two");
-    assert_eq!(file_place(&root, &way).unwrap(), FilePlace::Unclear);
+    assert_eq!(file_place(&root, &way).unwrap(), FilePlace::Both);
+}
+
+#[test]
+fn only_one_moves_files_at_a_time() {
+    let config = temp("lock");
+
+    let first = lock_moves(&config).unwrap();
+    assert!(first.is_some());
+    assert!(lock_moves(&config).unwrap().is_none());
+
+    drop(first);
+    assert!(lock_moves(&config).unwrap().is_some());
+}
+
+/// With the drive out nothing is made in its place.
+#[test]
+fn a_missing_source_stays_missing() {
+    let root = temp("out").join("card");
+    let way = step("A/C1.NEV", "B/C1.NEV");
+
+    assert!(move_file(&root, &way).is_err());
+
+    assert!(!root.exists());
+    assert_eq!(file_place(&root, &way).unwrap(), FilePlace::Gone);
 }
 
 /// A move that fails leaves no new empty folder behind.
@@ -91,6 +115,18 @@ fn a_path_out_of_the_source_is_refused() {
         );
     }
     assert!(root.join("C1.NEV").exists());
+}
+
+/// Recorders write times into names; the scan lists them, so they move too.
+#[cfg(unix)]
+#[test]
+fn a_colon_in_a_name_is_no_obstacle() {
+    let root = temp("colon");
+    put(&root, "A/C1:01.wav", "one");
+
+    move_file(&root, &step("A/C1:01.wav", "DT1/C1:01.wav")).unwrap();
+
+    assert!(root.join("DT1/C1:01.wav").exists());
 }
 
 /// The scan does not follow links, so a file moved behind one would be lost to Klappe.

@@ -1674,6 +1674,7 @@ dependencies = [
  "klappe-imagehead",
  "klappe-model",
  "klappe-zip",
+ "rustix",
  "serde",
  "serde_json",
  "serde_norway",

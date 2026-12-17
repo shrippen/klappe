@@ -10,6 +10,7 @@
 //! `settle` also ends a run that a crash cut off, before anything else reads or moves files.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 use jiff::{SignedDuration, Timestamp};
@@ -17,7 +18,7 @@ use klappe_material::{
     arrange, ArrangeRules, Arrangement, Camera, Catalog, FileInfo, FolderTemplate, PathChange,
     Placeholder, ProxyPlace, Recording, RoleList,
 };
-use klappe_store::{FileMove, FilePlace, KlecksRun, MoveLog, MoveState, SortSettings};
+use klappe_store::{FileMove, FilePlace, KlecksRun, MoveLock, MoveLog, MoveState, SortSettings};
 
 use super::view::{clock, recorded_at, MaterialScene, DAY_FORMAT};
 use super::{roles, text, MaterialProblem, Materials};
@@ -112,20 +113,21 @@ impl Materials {
         })
     }
 
-    /// Sorts source `id` and returns how many files moved. `shown` is the number of files the
-    /// user saw; another one means the source changed since, and nothing moves. When a file
+    /// Sorts source `id` and returns how many files moved. `shown` is `SortPreview::plan`, what
+    /// the user agreed to: when the plan is another one by now, nothing moves. When a file
     /// cannot be moved, those before it go back and the error is returned.
     pub fn sort_files(
         &self,
         language: Language,
         id: &str,
         options: &SortOptions,
-        shown: usize,
+        shown: &str,
     ) -> Result<usize, ServiceError> {
         let root = self.folder(id)?;
-        self.settle(id)?;
+        let _lock = self.lock()?;
+        self.end_open_runs(id)?;
         let moves = self.plan_sort(language, id, options)?.plan.moves;
-        if moves.len() != shown {
+        if plan_key(&moves) != shown {
             return Err(MaterialProblem::PlanChanged.into());
         }
         if moves.is_empty() {
@@ -144,48 +146,87 @@ impl Materials {
         klappe_store::write_move_log(&self.dir, &log)?;
 
         let moved = move_all(&root, &log.moves);
-        self.settle(id)?;
+        self.end_open_runs(id)?;
         moved?;
 
         Ok(log.moves.len())
     }
 
     /// Takes the last sorting of source `id` on this machine back; returns how many files went
-    /// back. A file that is no longer where it was sorted to is passed over.
-    pub fn undo_sort(&self, id: &str) -> Result<usize, ServiceError> {
+    /// back. `shown` is `MaterialView::undo_id`: when another sorting is the last by now,
+    /// nothing moves. A file that is gone is passed over; one whose old place is taken stays,
+    /// as an error after the others went back, and can be taken back later.
+    pub fn undo_sort(&self, id: &str, shown: &str) -> Result<usize, ServiceError> {
         let root = self.folder(id)?;
-        self.settle(id)?;
-        let Some(mut log) = self.last_sort(id)? else {
+        let _lock = self.lock()?;
+        self.end_open_runs(id)?;
+        let Some(log) = self.last_sort(id)? else {
             return Err(MaterialProblem::NothingSorted.into());
         };
+        if undo_id(&log) != shown {
+            return Err(MaterialProblem::UndoChanged.into());
+        }
         let in_use = in_use(&klappe_store::read_klecks_runs(&self.dir)?, &self.load(id)?);
         if !in_use.is_empty() {
             return Err(MaterialProblem::InUse.into());
         }
 
-        log.state = MoveState::Running;
-        klappe_store::write_move_log(&self.dir, &log)?;
-        let mut back = 0;
-        let mut failed = Ok(());
-        for step in log.moves.iter().rev() {
-            if klappe_store::file_place(&root, step)? != FilePlace::New {
-                continue;
-            }
-            failed = klappe_store::move_file(&root, &reversed(step));
-            if failed.is_err() {
-                break;
-            }
-            back += 1;
-        }
-        self.settle(id)?;
-        failed?;
-
-        Ok(back)
+        self.take_back(id, &root, log)
     }
 
-    /// Gives up a run of Klecks that ended without saying so.
+    /// Moves the files of a finished run back, see `undo_sort`.
+    fn take_back(&self, id: &str, root: &Path, mut log: MoveLog) -> Result<usize, ServiceError> {
+        let places = log
+            .moves
+            .iter()
+            .map(|step| klappe_store::file_place(root, step))
+            .collect::<Result<Vec<_>, _>>()?;
+        if places.iter().all(|place| *place == FilePlace::Gone) {
+            return Err(MaterialProblem::SortedGone.into());
+        }
+        let with = |wanted| {
+            let here = log.moves.iter().zip(&places);
+            here.filter(move |(_, place)| **place == wanted)
+                .map(|(step, _)| step.clone())
+        };
+        let taken = with(FilePlace::Both).next().map(|step| step.from);
+        let back: Vec<FileMove> = with(FilePlace::New).collect();
+
+        log.state = MoveState::Running;
+        klappe_store::write_move_log(&self.dir, &log)?;
+        let moved = back
+            .iter()
+            .rev()
+            .try_for_each(|step| klappe_store::move_file(root, &reversed(step)));
+        self.end_open_runs(id)?;
+        moved?;
+
+        match taken {
+            Some(path) => Err(MaterialProblem::PlaceTaken(path).into()),
+            None => Ok(back.len()),
+        }
+    }
+
+    /// Gives up a run of Klecks that ended without saying so; one that gave a sign of life
+    /// since is kept.
     pub fn drop_klecks_run(&self, device: &str) -> Result<(), ServiceError> {
+        let runs = klappe_store::read_klecks_runs(&self.dir)?;
+        let now = Timestamp::now();
+        if runs
+            .iter()
+            .any(|r| r.device == device && !is_silent(r, now))
+        {
+            return Err(MaterialProblem::InUse.into());
+        }
+
         Ok(klappe_store::remove_klecks_run(&self.dir, device)?)
+    }
+
+    /// The lock against a second window that moves files.
+    fn lock(&self) -> Result<MoveLock, ServiceError> {
+        let lock = klappe_store::lock_moves(self.config())?;
+
+        Ok(lock.ok_or(MaterialProblem::MovingElsewhere)?)
     }
 
     /// The last sorting of source `id` this machine did; the others moved files elsewhere.
@@ -200,38 +241,64 @@ impl Materials {
         Ok(logs.pop())
     }
 
-    /// Ends the runs of this machine that are still open: the catalogue takes each file's path
-    /// from the disk, and the log keeps what is at its new place, to undo it.
+    /// Ends the runs of this machine that a crash left open; see `end_open_runs`.
     pub(super) fn settle(&self, id: &str) -> Result<(), ServiceError> {
-        let logs = klappe_store::read_move_logs(&self.dir, id)?;
-        if logs.iter().all(|log| log.state == MoveState::Done) {
+        if self.open_runs(id)?.is_empty() {
             return Ok(());
         }
-        let device = self.device()?;
-        let root = self.folder(id)?;
+        // Open and locked is a run that still moves files.
+        let _lock = self.lock()?;
 
-        let open = |log: &MoveLog| log.state == MoveState::Running && log.device == device;
-        for log in logs.into_iter().filter(open) {
-            self.settle_log(id, &root, log)?;
+        self.end_open_runs(id)
+    }
+
+    /// The catalogue takes each file's path from the disk, and the log keeps what is at its
+    /// new place, to undo it. Needs the lock.
+    fn end_open_runs(&self, id: &str) -> Result<(), ServiceError> {
+        for log in self.open_runs(id)? {
+            self.end_run(id, log)?;
         }
 
         Ok(())
     }
 
-    /// Ends one open run, see `settle`.
-    fn settle_log(&self, id: &str, root: &Path, mut log: MoveLog) -> Result<(), ServiceError> {
+    /// The runs of this machine that did not end.
+    fn open_runs(&self, id: &str) -> Result<Vec<MoveLog>, ServiceError> {
+        let mut logs = klappe_store::read_move_logs(&self.dir, id)?;
+        logs.retain(|log| log.state == MoveState::Running);
+        if logs.is_empty() {
+            return Ok(logs);
+        }
+        let device = self.device()?;
+        logs.retain(|log| log.device == device);
+
+        Ok(logs)
+    }
+
+    fn end_run(&self, id: &str, mut log: MoveLog) -> Result<(), ServiceError> {
+        let root = self.folder(id)?;
         let mut now = Vec::new();
         let mut kept = Vec::new();
-        for step in log.moves {
-            match klappe_store::file_place(root, &step)? {
+        let mut found = false;
+        for step in &log.moves {
+            let place = klappe_store::file_place(&root, step)?;
+            found |= place != FilePlace::Gone;
+            match place {
                 FilePlace::New => {
-                    now.push(change(&step));
-                    kept.push(step);
+                    now.push(change(step));
+                    kept.push(step.clone());
                 }
-                FilePlace::Old => now.push(change(&reversed(&step))),
-                FilePlace::Unclear => {}
+                FilePlace::Old => now.push(change(&reversed(step))),
+                // To undo once the old place is free.
+                FilePlace::Both => kept.push(step.clone()),
+                FilePlace::Gone => {}
             }
         }
+        if !found && !log.moves.is_empty() {
+            // The drive is out: the log stays open until it is back.
+            return Ok(());
+        }
+        klappe_store::sync_moves(&root, &log.moves);
 
         let mut catalog = self.load(id)?;
         catalog.relocate(&now);
@@ -248,12 +315,30 @@ impl Materials {
         Ok(())
     }
 
-    /// This machine's device id, which lies beside `quellen.yaml`.
+    /// This machine's device id.
     fn device(&self) -> Result<String, ServiceError> {
-        let config = self.sources_file.parent().unwrap_or(Path::new(""));
-
-        Ok(klappe_store::this_device(config)?)
+        Ok(klappe_store::this_device(self.config())?)
     }
+
+    /// The machine's config folder: `quellen.yaml` lies there.
+    fn config(&self) -> &Path {
+        self.sources_file.parent().unwrap_or(Path::new(""))
+    }
+}
+
+/// Names a plan by its paths, to tell whether it is still the one shown.
+pub(super) fn plan_key(moves: &[PathChange]) -> String {
+    let mut hasher = DefaultHasher::new();
+    for step in moves {
+        (&step.from, &step.to).hash(&mut hasher);
+    }
+
+    format!("{:016x}", hasher.finish())
+}
+
+/// Names the sorting an undo would take back.
+pub(super) fn undo_id(log: &MoveLog) -> String {
+    log.at.to_string()
 }
 
 /// Moves every file, or none: what moved before a failure goes back.

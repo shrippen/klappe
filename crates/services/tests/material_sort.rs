@@ -98,10 +98,20 @@ impl Fixture {
 
     /// Previews and runs.
     fn sort(&self, options: &SortOptions) -> Result<usize, ServiceError> {
-        let shown = self.preview(options).moves;
+        self.sort_as(options, &self.preview(options))
+    }
 
+    /// Runs after the preview `shown`.
+    fn sort_as(&self, options: &SortOptions, shown: &SortPreview) -> Result<usize, ServiceError> {
         self.materials
-            .sort_files(Language::German, &self.source, options, shown)
+            .sort_files(Language::German, &self.source, options, &shown.plan)
+    }
+
+    /// Takes the sorting back the view shows.
+    fn undo(&self) -> Result<usize, ServiceError> {
+        let shown = self.materials.view(Language::German, &self.source)?.undo_id;
+
+        self.materials.undo_sort(&self.source, &shown)
     }
 
     fn klecks(&self, device: &str, text: &str) {
@@ -232,13 +242,13 @@ fn files_move_keep_their_recording_and_go_back() {
     assert_eq!(fixture.preview(&by_role()).moves, 0);
     assert_eq!(fixture.materials.sort_options().unwrap(), by_role());
 
-    assert_eq!(fixture.materials.undo_sort(&fixture.source).unwrap(), 3);
+    assert_eq!(fixture.undo().unwrap(), 3);
 
     assert_eq!(fixture.card(), before);
     assert_eq!(fixture.recording(PROXY), clip);
     assert_eq!(undo(&fixture), "");
     assert!(matches!(
-        fixture.materials.undo_sort(&fixture.source),
+        fixture.undo(),
         Err(ServiceError::Material(MaterialProblem::NothingSorted))
     ));
 }
@@ -257,9 +267,9 @@ fn undo_goes_back_run_by_run() {
     fixture.sort(&second).unwrap();
     assert!(fixture.card().contains(&"B/Ton/T001.WAV".to_string()));
 
-    fixture.materials.undo_sort(&fixture.source).unwrap();
+    fixture.undo().unwrap();
     assert_eq!(fixture.card(), first);
-    fixture.materials.undo_sort(&fixture.source).unwrap();
+    fixture.undo().unwrap();
     assert_eq!(fixture.card(), before);
 }
 
@@ -279,7 +289,7 @@ fn a_failed_run_moves_nothing() {
     assert_eq!(fixture.card(), before);
     assert_eq!(fixture.recording(CLIP), clip);
     assert!(matches!(
-        fixture.materials.undo_sort(&fixture.source),
+        fixture.undo(),
         Err(ServiceError::Material(MaterialProblem::NothingSorted))
     ));
 }
@@ -291,7 +301,7 @@ fn a_run_cut_off_is_ended_by_the_next_reading() {
     let before = fixture.card();
     let (clip, sound) = (fixture.recording(CLIP), fixture.recording(SOUND));
     fixture.sort(&by_role()).unwrap();
-    fixture.materials.undo_sort(&fixture.source).unwrap();
+    fixture.undo().unwrap();
 
     // As the disk looks then: the log says running, one file is at its new place.
     let project = fixture.root.join("project.klappe");
@@ -312,7 +322,7 @@ fn a_run_cut_off_is_ended_by_the_next_reading() {
 
     assert_eq!(fixture.recording("Ton/T001.WAV"), sound);
     assert_eq!(fixture.recording(CLIP), clip);
-    assert_eq!(fixture.materials.undo_sort(&fixture.source).unwrap(), 1);
+    assert_eq!(fixture.undo().unwrap(), 1);
     assert_eq!(fixture.card(), before);
 }
 
@@ -328,7 +338,7 @@ fn the_run_of_another_machine_is_left_alone() {
 
     let logs = klappe_store::read_move_logs(&project, &fixture.source).unwrap();
     assert_eq!(logs, [log]);
-    assert!(fixture.materials.undo_sort(&fixture.source).is_err());
+    assert!(fixture.undo().is_err());
 }
 
 #[test]
@@ -336,7 +346,12 @@ fn a_source_that_changed_since_the_preview_is_refused() {
     let fixture = Fixture::new("changed");
     let before = fixture.card();
     let materials = &fixture.materials;
-    let result = materials.sort_files(Language::German, &fixture.source, &by_role(), 2);
+    let result = materials.sort_files(
+        Language::German,
+        &fixture.source,
+        &by_role(),
+        "another plan",
+    );
 
     assert!(matches!(
         result,
@@ -371,7 +386,7 @@ fn what_klecks_reads_stays() {
     fixture.sort(&by_role()).unwrap();
     fixture.klecks("bbbbbbbb", "{");
     assert!(matches!(
-        fixture.materials.undo_sort(&fixture.source),
+        fixture.undo(),
         Err(ServiceError::Material(MaterialProblem::InUse))
     ));
 }
@@ -397,4 +412,141 @@ fn the_lists_of_an_offload_are_pointed_out() {
     fs::create_dir_all(fixture.root.join("card/ascmhl")).unwrap();
 
     assert!(fixture.preview(&by_role()).notice.contains("ascmhl"));
+}
+
+/// With the drive out, an undo fails and can be done once the drive is back.
+#[test]
+fn an_undo_waits_for_the_drive() {
+    let fixture = Fixture::new("drive");
+    let before = fixture.card();
+    fixture.sort(&by_role()).unwrap();
+    let (card, away) = (fixture.root.join("card"), fixture.root.join("away"));
+    fs::rename(&card, &away).unwrap();
+
+    assert!(fixture.undo().is_err());
+    // The mount point can stay, empty.
+    fs::create_dir(&card).unwrap();
+    assert!(fixture.undo().is_err());
+
+    fs::remove_dir(&card).unwrap();
+    fs::rename(&away, &card).unwrap();
+    assert_eq!(fixture.undo().unwrap(), 3);
+    assert_eq!(fixture.card(), before);
+}
+
+/// Another file lies at the old place by now: the undo says so and can be done later.
+#[test]
+fn an_undo_keeps_what_it_cannot_take_back() {
+    let fixture = Fixture::new("blocked");
+    let before = fixture.card();
+    fixture.sort(&by_role()).unwrap();
+    let old = fixture.root.join("card").join(SOUND);
+    fs::create_dir_all(old.parent().unwrap()).unwrap();
+    fs::write(&old, "another").unwrap();
+
+    assert!(fixture.undo().is_err());
+    assert_eq!(fs::read_to_string(&old).unwrap(), "another");
+    assert!(fixture.root.join("card").join(CLIP).exists());
+
+    fs::remove_file(&old).unwrap();
+    assert_eq!(fixture.undo().unwrap(), 1);
+    assert_eq!(fixture.card(), before);
+}
+
+/// A log nobody can read costs the undo, not the view.
+#[test]
+fn a_broken_log_leaves_the_view() {
+    let fixture = Fixture::new("broken");
+    fixture.sort(&by_role()).unwrap();
+    let logs = fixture.root.join("project.klappe/material/einsortiert");
+    let name = format!("{}-20990101T000000000.yaml", fixture.source);
+    fs::write(logs.join(name), "{").unwrap();
+
+    let view = fixture.materials.view(Language::German, &fixture.source);
+
+    assert_eq!(view.unwrap().undo, "");
+    assert!(fixture.undo().is_err());
+}
+
+/// The window shows one sorting, another one was done since.
+#[test]
+fn only_the_sorting_shown_is_undone() {
+    let fixture = Fixture::new("shown");
+    fixture.sort(&by_role()).unwrap();
+    let materials = &fixture.materials;
+    let shown = materials.view(Language::German, &fixture.source).unwrap();
+    let second = SortOptions {
+        template: "B/{rolle}".into(),
+        ..by_role()
+    };
+    fixture.sort(&second).unwrap();
+    let sorted = fixture.card();
+
+    assert!(matches!(
+        materials.undo_sort(&fixture.source, &shown.undo_id),
+        Err(ServiceError::Material(MaterialProblem::UndoChanged))
+    ));
+    assert_eq!(fixture.card(), sorted);
+}
+
+/// While another window moves files, this one neither moves any nor ends the other's run.
+#[test]
+fn a_second_window_waits() {
+    let fixture = Fixture::new("second");
+    let before = fixture.card();
+    let project = fixture.root.join("project.klappe");
+    let config = fixture.root.join("config");
+    let lock = klappe_store::lock_moves(&config).unwrap();
+    let device = klappe_store::this_device(&config).unwrap();
+    let way = klappe_store::FileMove {
+        from: SOUND.into(),
+        to: "Ton/T001.WAV".into(),
+    };
+    let log = klappe_store::MoveLog::new(&fixture.source, &device, vec![way]);
+    klappe_store::write_move_log(&project, &log).unwrap();
+
+    assert!(matches!(
+        fixture.sort(&by_role()),
+        Err(ServiceError::Material(MaterialProblem::MovingElsewhere))
+    ));
+    assert!(fixture.materials.rescan(&fixture.source).is_err());
+    let logs = klappe_store::read_move_logs(&project, &fixture.source).unwrap();
+    assert_eq!(logs, [log]);
+    assert_eq!(fixture.card(), before);
+
+    drop(lock);
+    fixture.materials.rescan(&fixture.source).unwrap();
+}
+
+/// A role changed while the dialog was open: as many files, but another folder.
+#[test]
+fn only_the_ways_shown_are_gone() {
+    let fixture = Fixture::new("ways");
+    let before = fixture.card();
+    let shown = fixture.preview(&by_role());
+    let sound = fixture.recording(SOUND);
+    let materials = &fixture.materials;
+    materials
+        .set_role(&fixture.source, &sound, Some("main"))
+        .unwrap();
+
+    assert!(matches!(
+        fixture.sort_as(&by_role(), &shown),
+        Err(ServiceError::Material(MaterialProblem::PlanChanged))
+    ));
+    assert_eq!(fixture.card(), before);
+}
+
+/// A run that gave a sign of life since the dialog showed it is not dropped.
+#[test]
+fn only_a_silent_run_is_dropped() {
+    let fixture = Fixture::new("alive");
+    fixture.klecks("aaaaaaaa", "lebenszeichen: 2126-01-01T00:00:00Z\n");
+
+    assert!(fixture.materials.drop_klecks_run("aaaaaaaa").is_err());
+
+    let preview = fixture.preview(&by_role());
+    assert_eq!(preview.moves, 3);
+    let runs = klappe_store::read_klecks_runs(&fixture.root.join("project.klappe")).unwrap();
+    assert_eq!(runs.len(), 1);
 }

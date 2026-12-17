@@ -1510,8 +1510,8 @@ pub mod qobject {
         ) -> QString;
 
         /// Sorts the source into folders on a thread of its own (`materialBusy`, as for
-        /// `materialRescan`). `shown` is `moves` of the preview: with another number the
-        /// source changed and nothing moves. `true` if it started.
+        /// `materialRescan`). `shown` is `plan` of the preview: when the plan is
+        /// another one by now, nothing moves. `true` if it started.
         #[qinvokable]
         #[cxx_name = "materialSort"]
         fn material_sort(
@@ -1519,14 +1519,14 @@ pub mod qobject {
             source: &QString,
             folders: &QString,
             proxy_folder: bool,
-            shown: i32,
+            shown: &QString,
         ) -> bool;
 
-        /// Takes the last sorting of the source back (`materialJson.undo` names it), on a
-        /// thread of its own. `true` if it started.
+        /// Takes the last sorting of the source back, if it is still `shown`
+        /// (`materialJson.undo_id`), on a thread of its own. `true` if it started.
         #[qinvokable]
         #[cxx_name = "materialSortUndo"]
-        fn material_sort_undo(self: Pin<&mut Self>, source: &QString) -> bool;
+        fn material_sort_undo(self: Pin<&mut Self>, source: &QString, shown: &QString) -> bool;
 
         /// Gives up the run of Klecks on `device` that keeps recordings from being sorted.
         #[qinvokable]

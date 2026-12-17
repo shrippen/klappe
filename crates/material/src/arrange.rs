@@ -140,7 +140,7 @@ fn changes(
     let Some(main) = main else {
         return Ok(Vec::new());
     };
-    let (home, main_name) = split_path(&main.path);
+    let home = split_path(&main.path).0;
     let value = |placeholder| match placeholder {
         Placeholder::Folder => Some(home.to_string()),
         other => (rules.value)(recording, other).filter(|v| !v.trim().is_empty()),
@@ -154,8 +154,8 @@ fn changes(
         let is_clip = CONTAINER_EXT.contains(&ext.to_lowercase().as_str());
         let to = if rules.proxies == ProxyPlace::Subfolder && version.part == Part::Proxy && is_clip
         {
-            // Resolve compares names letter by letter: the proxy takes the original's.
-            let stem = split_name(main_name).0;
+            // Resolve compares names letter by letter: the proxy takes its original's.
+            let stem = original_stem(recording, split_name(name).0);
             join(&[&folder, PROXY_FOLDER, &format!("{stem}.{ext}")])
         } else {
             let sub = proxy_folder(dir).filter(|(above, _)| *above == home);
@@ -171,6 +171,18 @@ fn changes(
     }
 
     Ok(changes)
+}
+
+/// The stem of the original the proxy `stem` belongs to, spelled as there; a recording of
+/// several chapters has one for each. Without such an original the proxy keeps its own.
+fn original_stem<'a>(recording: &'a Recording, stem: &'a str) -> &'a str {
+    recording
+        .files
+        .iter()
+        .filter(|v| !matches!(v.part, Part::Proxy | Part::Sidecar))
+        .map(|v| split_name(split_path(&v.path).1).0)
+        .find(|original| original.to_lowercase() == stem.to_lowercase())
+        .unwrap_or(stem)
 }
 
 /// The path of the first change that leads to a name another recording has, or that two files

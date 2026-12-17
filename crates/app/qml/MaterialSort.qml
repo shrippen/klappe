@@ -29,11 +29,13 @@ KanteDialog {
     readonly property int typingPause: 250
     readonly property string placeholders: "{tag} {datum} {szene} {shot} {take} {rolle} {kamera} {quelle} {pfad}"
     readonly property var nothing: ({
-        template: "", proxyFolder: false, templates: [], fault: "", lines: [], moves: 0,
+        template: "", proxyFolder: false, templates: [], fault: "", lines: [], moves: 0, plan: "",
         summary: "", notice: "", runs: []
     })
     /// The preview as the services gave it last.
     property var preview: nothing
+    /// The templates on offer; they stay while a template has no preview.
+    property var templates: []
     /// The text field or the switch changed and the preview does not show it yet.
     property bool stale: false
 
@@ -44,6 +46,7 @@ KanteDialog {
         if (!load("", false)) {
             return
         }
+        templates = preview.templates
         folders.text = preview.template
         proxies.checked = preview.proxyFolder
         settled()
@@ -84,10 +87,10 @@ KanteDialog {
     title: source === null ? "" : texts.t("material.sort.title").replace("{name}", source.name)
     standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
     acceptText: texts.t("material.sort.go")
-    acceptEnabled: !stale && preview.fault === "" && preview.moves > 0
+    acceptEnabled: !stale && controller.materialBusy === "" && preview.fault === "" && preview.moves > 0
     rejectText: texts.t("form.cancel")
 
-    onAccepted: controller.materialSort(source.id, folders.text, proxies.checked, preview.moves)
+    onAccepted: controller.materialSort(source.id, folders.text, proxies.checked, preview.plan)
 
     Timer {
         id: pause
@@ -106,18 +109,18 @@ KanteDialog {
             KanteComboBox {
                 id: presets
                 objectName: "sortPresets"
-                readonly property int own: dialog.preview.templates.length
+                readonly property int own: dialog.templates.length
                 Accessible.name: dialog.texts.t("material.sort.presets")
-                model: dialog.preview.templates.map(t => t.label).concat(dialog.texts.t("material.sort.own"))
+                model: dialog.templates.map(t => t.label).concat(dialog.texts.t("material.sort.own"))
                 // The entry whose template stands in the field, else "Own".
                 function follow() {
-                    const at = dialog.preview.templates.findIndex(t => t.template === folders.text.trim())
+                    const at = dialog.templates.findIndex(t => t.template === folders.text.trim())
                     currentIndex = at < 0 ? own : at
                 }
                 onModelChanged: Qt.callLater(follow)
                 onActivated: index => {
                     if (index < own) {
-                        folders.text = dialog.preview.templates[index].template
+                        folders.text = dialog.templates[index].template
                         dialog.refresh()
                     }
                 }
@@ -191,7 +194,8 @@ KanteDialog {
             id: list
             objectName: "sortLines"
             Layout.fillWidth: true
-            implicitHeight: Kirigami.Units.gridUnit * 16
+            // Less in a low window, so the buttons stay in view.
+            implicitHeight: Math.min(Kirigami.Units.gridUnit * 16, dialog.parent ? dialog.parent.height * 0.35 : 0)
             clip: true
             model: dialog.preview.lines
             Accessible.role: Accessible.List
