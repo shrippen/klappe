@@ -16,6 +16,7 @@ klappe-export.workspace = true
 klappe-material.workspace = true
 klappe-datenblatt.workspace = true
 klappe-abgleich.workspace = true
+klappe-mhl.workspace = true
 klappe-remote = { workspace = true, features = ["system-roots"] }
 serde.workspace = true
 serde_norway.workspace = true

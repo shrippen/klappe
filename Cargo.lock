@@ -1491,7 +1491,7 @@ version = "0.0.1"
 dependencies = [
  "clap",
  "jiff",
- "rustix",
+ "klappe-mhl",
  "serde",
  "serde_norway",
  "thiserror 2.0.21",
@@ -1600,6 +1600,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "klappe-mhl"
+version = "0.0.1"
+dependencies = [
+ "jiff",
+ "rustix",
+ "thiserror 2.0.21",
+ "twox-hash",
+]
+
+[[package]]
 name = "klappe-model"
 version = "0.0.1"
 dependencies = [
@@ -1643,6 +1653,7 @@ dependencies = [
  "klappe-datenblatt",
  "klappe-export",
  "klappe-material",
+ "klappe-mhl",
  "klappe-model",
  "klappe-remote",
  "klappe-script",

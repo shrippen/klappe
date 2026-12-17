@@ -3,19 +3,23 @@
 use crate::copy::{copy_file, scan, FileOutcome, SourceFile, TargetState};
 use crate::device::device_id;
 use crate::error::{io_at, AbzugError};
-use crate::mhl::{write_generation, Entry};
 use crate::proxy::{place_proxies, ProxyPlace};
 use crate::report::{
     merge_project, report_dir, write_manifest, FileState, Manifest, ManifestFile, ProjectFile,
     ProjectRun, SCHEMA,
 };
 use crate::template::{FileFacts, Template};
-use crate::verify::{hex, verify_all, ALGORITHM};
+use crate::verify::{verify_all, ALGORITHM};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
+use klappe_mhl::{hex, history_dir, write_generation, Author, Entry, Process};
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
+const MHL_AUTHOR: Author = Author {
+    tool: "klappe-abzug",
+    process: Process::Transfer,
+};
 const FALLBACK_CARD: &str = "karte";
 const DATE_FORMAT: &str = "%Y-%m-%d";
 const STAMP_FORMAT: &str = "%Y%m%d-%H%M%S";
@@ -310,6 +314,7 @@ fn write_mhl(
             Some(Entry {
                 path: o.rel.to_string_lossy().replace('\\', "/"),
                 hash: o.hash?,
+                previous: None,
             })
         })
         .collect();
@@ -317,7 +322,7 @@ fn write_mhl(
         return;
     }
     let at_target = |path: &str| target.join(path).display().to_string();
-    match write_generation(target, &entries, at) {
+    match write_generation(target, &entries, MHL_AUTHOR, at) {
         Ok(written) => {
             for path in &written.failed {
                 let line = format!(
@@ -427,7 +432,7 @@ fn refuse_folders_on_card(cfg: &Config, rels: &[PathBuf]) -> Result<(), AbzugErr
         let places = folders
             .iter()
             .map(|folder| target.join(folder))
-            .chain(std::iter::once(crate::mhl::history_dir(target)));
+            .chain(std::iter::once(history_dir(target)));
         for place in places {
             if folded(&resolved(&place)?).starts_with(&card) {
                 return Err(AbzugError::LinkOntoCard(place));

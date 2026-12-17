@@ -26,8 +26,10 @@ use klappe_material::{Catalog, FileInfo, MaterialError, Source};
 use klappe_model::{random_id, Project};
 use klappe_store::{MoveLog, SourcePaths};
 
-pub use arrange::SortOptions;
-pub use arrange_view::{sorted_text, unsorted_text, SortLine, SortPreview, SortRun, SortTemplate};
+pub use arrange::{ListReport, OnFile, SortOptions, Sorted};
+pub use arrange_view::{
+    list_progress_text, sorted_text, unsorted_text, SortLine, SortPreview, SortRun, SortTemplate,
+};
 pub use klappe_material::{Assignment, MediaKind, Part, Proposal, ProxyPlace, Reason, RoleList};
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
 pub use klappe_store::Tool as ProbeTool;

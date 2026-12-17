@@ -1,0 +1,221 @@
+//! Files renamed below a folder with an ASC MHL history: the history follows them.
+#![allow(clippy::unwrap_used)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use klappe_mhl::{
+    follow_renames, hash_on_disk, write_generation, Author, Entry, MhlError, Process, Renamed,
+    Written,
+};
+
+const COPY: Author = Author {
+    tool: "klappe-abzug",
+    process: Process::Transfer,
+};
+const SORT: Author = Author {
+    tool: "klappe",
+    process: Process::InPlace,
+};
+const CLIP: &str = "A001/Tom & C1.NEV";
+const SORTED: &str = "DT1/Main/Tom & C1.NEV";
+
+/// A folder with two files an offload wrote into its history.
+fn folder(name: &str) -> PathBuf {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("mhl-renames-{name}"));
+    let _ = fs::remove_dir_all(&root);
+    for path in [CLIP, "A001/C2.NEV"] {
+        put(&root, path, path);
+    }
+    let entries: Vec<Entry> = [CLIP, "A001/C2.NEV"]
+        .into_iter()
+        .map(|path| Entry {
+            path: path.into(),
+            hash: hash_on_disk(&root.join(path)).unwrap(),
+            previous: None,
+        })
+        .collect();
+    write_generation(&root, &entries, COPY, at(9)).unwrap();
+
+    root
+}
+
+fn at(hour: u32) -> jiff::Timestamp {
+    format!("2026-12-17T{hour:02}:00:00Z").parse().unwrap()
+}
+
+fn put(root: &Path, path: &str, text: &str) {
+    let file = root.join(path);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, text).unwrap();
+}
+
+fn rename(root: &Path, from: &str, to: &str) -> Renamed {
+    let target = root.join(to);
+    fs::create_dir_all(target.parent().unwrap()).unwrap();
+    fs::rename(root.join(from), target).unwrap();
+
+    way(from, to)
+}
+
+fn way(from: &str, to: &str) -> Renamed {
+    Renamed {
+        from: from.into(),
+        to: to.into(),
+    }
+}
+
+fn follow(root: &Path, way: &Renamed, hour: u32) -> Result<Option<Written>, MhlError> {
+    let ways = std::slice::from_ref(way);
+
+    follow_renames(root, ways, SORT, at(hour), &mut |_, _| {})
+}
+
+/// The text of each generation, oldest first.
+fn generations(root: &Path) -> Vec<String> {
+    let mut files: Vec<PathBuf> = fs::read_dir(root.join("ascmhl"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "mhl"))
+        .collect();
+    files.sort();
+
+    files
+        .iter()
+        .map(|p| fs::read_to_string(p).unwrap())
+        .collect()
+}
+
+#[test]
+fn a_renamed_file_is_verified_under_its_new_path() {
+    let root = folder("verified");
+    let way = rename(&root, CLIP, SORTED);
+
+    assert_eq!(follow(&root, &way, 10).unwrap(), Some(Written::default()));
+
+    let found = generations(&root);
+    assert_eq!(found.len(), 2);
+    let text = &found[1];
+    assert!(text.contains("<process>in-place</process>"));
+    assert!(text.contains(">klappe</tool>"));
+    assert!(text.contains(">DT1/Main/Tom &amp; C1.NEV</path>"));
+    assert!(text.contains("<xxh128 action=\"verified\""));
+    assert!(text.contains("<previousPath>A001/Tom &amp; C1.NEV</previousPath>"));
+    assert_eq!(text.matches("<hash>").count(), 1);
+}
+
+/// Cut off and made again, and for a file no generation names: nothing to write.
+#[test]
+fn what_the_history_says_already_is_not_written_again() {
+    let root = folder("again");
+    let moved = rename(&root, CLIP, SORTED);
+    follow(&root, &moved, 10).unwrap();
+    put(&root, "later.wav", "not offloaded");
+    let later = rename(&root, "later.wav", "DT1/later.wav");
+
+    assert_eq!(follow(&root, &moved, 11).unwrap(), None);
+    assert_eq!(follow(&root, &later, 12).unwrap(), None);
+
+    assert_eq!(generations(&root).len(), 2);
+}
+
+#[test]
+fn a_file_can_go_there_and_back() {
+    let root = folder("back");
+    follow(&root, &rename(&root, CLIP, SORTED), 10).unwrap();
+
+    let back = follow(&root, &rename(&root, SORTED, CLIP), 11).unwrap();
+    let again = follow(&root, &rename(&root, CLIP, SORTED), 12).unwrap();
+
+    assert_eq!(
+        (back, again),
+        (Some(Written::default()), Some(Written::default()))
+    );
+    let found = generations(&root);
+    assert_eq!(found.len(), 4);
+    assert!(found[1..].iter().all(|t| t.contains("action=\"verified\"")));
+}
+
+/// The new name belonged to a file of the list that is gone by now.
+#[test]
+fn the_name_of_a_deleted_file_can_be_taken() {
+    let root = folder("taken");
+    fs::remove_file(root.join("A001/C2.NEV")).unwrap();
+    let way = rename(&root, CLIP, "A001/C2.NEV");
+
+    assert_eq!(follow(&root, &way, 10).unwrap(), Some(Written::default()));
+
+    assert!(generations(&root)[1].contains("<previousPath>A001/Tom &amp; C1.NEV</previousPath>"));
+}
+
+/// The bytes changed since the offload: said, and written as `failed`.
+#[test]
+fn a_changed_file_is_said() {
+    let root = folder("changed");
+    put(&root, CLIP, "other bytes");
+    let way = rename(&root, CLIP, SORTED);
+
+    let written = follow(&root, &way, 10).unwrap().unwrap();
+
+    assert_eq!(written.failed, [SORTED]);
+    assert!(generations(&root)[1].contains("action=\"failed\""));
+}
+
+#[test]
+fn without_a_history_none_is_made() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("mhl-renames-none");
+    let _ = fs::remove_dir_all(&root);
+    put(&root, "a.mov", "a");
+
+    assert_eq!(
+        follow(&root, &rename(&root, "a.mov", "b.mov"), 10).unwrap(),
+        None
+    );
+
+    assert!(!root.join("ascmhl").exists());
+}
+
+#[test]
+fn a_changed_history_is_not_continued() {
+    let root = folder("altered");
+    let first = fs::read_dir(root.join("ascmhl"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.extension().is_some_and(|e| e == "mhl"))
+        .unwrap();
+    fs::write(first, "altered").unwrap();
+    let way = rename(&root, CLIP, SORTED);
+
+    assert!(matches!(
+        follow(&root, &way, 10),
+        Err(MhlError::History { .. })
+    ));
+    assert_eq!(generations(&root).len(), 1);
+}
+
+/// The schema of the standard takes the new generation; skipped without `xmllint`.
+#[test]
+fn the_generation_validates_against_the_schema() {
+    let root = folder("schema");
+    follow(&root, &rename(&root, CLIP, SORTED), 10).unwrap();
+    let schema = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ASCMHL.xsd");
+    let file = root.join("second.xml");
+    fs::write(&file, &generations(&root)[1]).unwrap();
+
+    let Ok(out) = Command::new("xmllint")
+        .args(["--noout", "--nonet", "--schema"])
+        .arg(schema)
+        .arg(&file)
+        .output()
+    else {
+        eprintln!("xmllint not found, skipped");
+        return;
+    };
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

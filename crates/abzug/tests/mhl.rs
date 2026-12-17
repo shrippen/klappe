@@ -216,10 +216,10 @@ fn a_conflict_stays_out_of_the_mhl() {
 }
 
 /// Checks the generations and the chain against the schemas of the ASC MHL repository
-/// (`tests/fixtures`); skipped without `xmllint`.
+/// (`mhl/tests/fixtures`); skipped without `xmllint`.
 #[test]
 fn the_mhl_files_validate_against_the_schemas() {
-    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mhl/tests/fixtures");
     let valid = |schema: &str, file: &Path| {
         Command::new("xmllint")
             .arg("--noout")

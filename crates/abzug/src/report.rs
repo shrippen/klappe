@@ -5,8 +5,8 @@
 //! <project>/unterwegs/abzug/<geraet>.yaml                   runs of this device
 //! ```
 
-use crate::copy::create_fresh;
 use crate::error::{io_at, AbzugError};
+use klappe_mhl::write_atomic;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 /// Schema number of both file kinds.
 pub(crate) const SCHEMA: u32 = 1;
 
-const PART_SUFFIX: &str = ".abzug-teil";
 const PROJECT_DIR: &[&str] = &["unterwegs", "abzug"];
 const MAX_NAME_TRIES: u32 = 1000;
 
@@ -78,17 +77,6 @@ pub(crate) struct ProjectRun {
 pub(crate) struct ProjectReport {
     pub schema: u32,
     pub runs: Vec<ProjectRun>,
-}
-
-/// Writes `text` next to `path` first, then renames, so a reader never sees half a file.
-pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), AbzugError> {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(PART_SUFFIX);
-    let temp = path.with_file_name(name);
-    let mut file = create_fresh(&temp).map_err(io_at(&temp))?;
-    std::io::Write::write_all(&mut file, text.as_bytes()).map_err(io_at(&temp))?;
-    drop(file);
-    fs::rename(&temp, path).map_err(io_at(path))
 }
 
 fn yaml_error(path: &Path, err: impl std::fmt::Display) -> AbzugError {

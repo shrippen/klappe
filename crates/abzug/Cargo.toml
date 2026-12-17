@@ -18,17 +18,16 @@ path = "src/main.rs"
 [dependencies]
 # Argument parsing (MIT/Apache-2.0).
 clap = { version = "4.5", features = ["derive"] }
-# Fast 128-bit checksum XXH3 (MIT); no random seeding needed.
-twox-hash = { version = "2", default-features = false, features = ["std", "xxhash3_128"] }
+klappe-mhl.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 serde_norway.workspace = true
 # Local time for `{datum}` needs the system time zone.
 jiff = { workspace = true, features = ["tz-system"] }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-# Drops a written copy from the page cache, so the check reads the disk (MIT/Apache-2.0).
-rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+[dev-dependencies]
+# The tests hash the copies themselves.
+twox-hash = { version = "2", default-features = false, features = ["std", "xxhash3_128"] }
 
 [lints]
 workspace = true

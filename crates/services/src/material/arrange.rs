@@ -18,6 +18,7 @@ use klappe_material::{
     arrange, ArrangeRules, Arrangement, Camera, Catalog, FileInfo, FolderTemplate, Part,
     PathChange, Placeholder, ProxyPlace, Recording, RoleList, Version,
 };
+use klappe_mhl::{Author, Process, Renamed};
 use klappe_store::{
     FileMove, FilePlace, KlecksRun, MoveLock, MoveLog, MoveState, SortSettings, Spelling,
 };
@@ -31,6 +32,35 @@ use crate::error::ServiceError;
 pub(super) const DEFAULT_TEMPLATE: &str = "{tag}/{rolle}/{datei}";
 /// Klecks renews its sign of life every 30 s; after this long without it the run is over.
 const KLECKS_SILENCE: SignedDuration = SignedDuration::from_mins(2);
+
+/// Who continues the checksum list.
+const MHL_AUTHOR: Author = Author {
+    tool: "klappe",
+    process: Process::InPlace,
+};
+
+/// Called before each file that is read for the checksum list: files read, and all of them.
+pub type OnFile<'a> = &'a mut dyn FnMut(usize, usize);
+
+/// What became of files that moved.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Sorted {
+    pub files: usize,
+    pub list: ListReport,
+}
+
+/// What became of the checksum list (ASC MHL) an offload left in the source.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ListReport {
+    /// It names the new paths.
+    pub continued: bool,
+    /// Files whose bytes are not those of the offload any more.
+    pub changed: Vec<String>,
+    /// Files whose name it cannot hold.
+    pub left_out: Vec<String>,
+    /// Why it was not continued.
+    pub fault: Option<String>,
+}
 
 /// How to sort: the template as typed, and where proxies go.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,23 +147,26 @@ impl Materials {
 
     /// Sorts source `id` and returns how many files moved. `shown` is `SortPreview::plan`, what
     /// the user agreed to: when the plan is another one by now, nothing moves. When a file
-    /// cannot be moved, those before it go back and the error is returned.
+    /// cannot be moved, those before it go back and the error is returned. Where an offload left
+    /// its checksum list, each moved file is read whole to continue it (`on_file`); a list that
+    /// cannot be continued is part of the result, the files stay sorted.
     pub fn sort_files(
         &self,
         language: Language,
         id: &str,
         options: &SortOptions,
         shown: &str,
-    ) -> Result<usize, ServiceError> {
+        on_file: OnFile,
+    ) -> Result<Sorted, ServiceError> {
         let root = self.folder(id)?;
         let _lock = self.lock()?;
-        self.end_open_runs(id)?;
+        self.end_open_runs(id, on_file)?;
         let moves = self.plan_sort(language, id, options)?.plan.moves;
         if plan_key(&moves) != shown {
             return Err(MaterialProblem::PlanChanged.into());
         }
         if moves.is_empty() {
-            return Ok(0);
+            return Ok(Sorted::default());
         }
         klappe_store::write_sort_settings(&self.dir, &options.settings())?;
 
@@ -148,20 +181,28 @@ impl Materials {
         klappe_store::write_move_log(&self.dir, &log)?;
 
         let moved = move_all(&root, &log.moves);
-        self.end_open_runs(id)?;
+        let list = self.end_open_runs(id, on_file)?;
         moved?;
 
-        Ok(log.moves.len())
+        Ok(Sorted {
+            files: log.moves.len(),
+            list,
+        })
     }
 
-    /// Takes the last sorting of source `id` on this machine back; returns how many files went
-    /// back. `shown` is `MaterialView::undo_id`: when another sorting is the last by now,
+    /// Takes the last sorting of source `id` on this machine back; the result counts the files
+    /// that went back. `shown` is `MaterialView::undo_id`: when another sorting is the last by now,
     /// nothing moves. A file that is gone is passed over; one whose old place is taken stays,
     /// as an error after the others went back, and can be taken back later.
-    pub fn undo_sort(&self, id: &str, shown: &str) -> Result<usize, ServiceError> {
+    pub fn undo_sort(
+        &self,
+        id: &str,
+        shown: &str,
+        on_file: OnFile,
+    ) -> Result<Sorted, ServiceError> {
         let root = self.folder(id)?;
         let _lock = self.lock()?;
-        self.end_open_runs(id)?;
+        self.end_open_runs(id, on_file)?;
         let Some(log) = self.last_sort(id)? else {
             return Err(MaterialProblem::NothingSorted.into());
         };
@@ -173,11 +214,17 @@ impl Materials {
             return Err(MaterialProblem::InUse.into());
         }
 
-        self.take_back(id, &root, log)
+        self.take_back(id, &root, log, on_file)
     }
 
     /// Moves the files of a finished run back, see `undo_sort`.
-    fn take_back(&self, id: &str, root: &Path, mut log: MoveLog) -> Result<usize, ServiceError> {
+    fn take_back(
+        &self,
+        id: &str,
+        root: &Path,
+        mut log: MoveLog,
+        on_file: OnFile,
+    ) -> Result<Sorted, ServiceError> {
         let places = log
             .moves
             .iter()
@@ -200,12 +247,15 @@ impl Materials {
             .iter()
             .rev()
             .try_for_each(|step| klappe_store::move_file(root, &reversed(step)));
-        self.end_open_runs(id)?;
+        let list = self.end_open_runs(id, on_file)?;
         moved?;
 
         match taken {
             Some(path) => Err(MaterialProblem::PlaceTaken(path).into()),
-            None => Ok(back.len()),
+            None => Ok(Sorted {
+                files: back.len(),
+                list,
+            }),
         }
     }
 
@@ -250,18 +300,22 @@ impl Materials {
         }
         // Open and locked is a run that still moves files.
         let _lock = self.lock()?;
-
-        self.end_open_runs(id)
-    }
-
-    /// The catalogue takes each file's path from the disk, and the log keeps what is at its
-    /// new place, to undo it. Needs the lock.
-    fn end_open_runs(&self, id: &str) -> Result<(), ServiceError> {
-        for log in self.open_runs(id)? {
-            self.end_run(id, log)?;
-        }
+        // What became of the list stands in the list; here nobody asked for it.
+        self.end_open_runs(id, &mut |_, _| {})?;
 
         Ok(())
+    }
+
+    /// The catalogue takes each file's path from the disk, the checksum list is continued, and
+    /// the log keeps what is at its new place, to undo it. Needs the lock. The report is the
+    /// last run's.
+    fn end_open_runs(&self, id: &str, on_file: OnFile) -> Result<ListReport, ServiceError> {
+        let mut report = ListReport::default();
+        for log in self.open_runs(id)? {
+            report = self.end_run(id, log, on_file)?;
+        }
+
+        Ok(report)
     }
 
     /// The runs of this machine that did not end.
@@ -277,49 +331,27 @@ impl Materials {
         Ok(logs)
     }
 
-    fn end_run(&self, id: &str, mut log: MoveLog) -> Result<(), ServiceError> {
+    fn end_run(
+        &self,
+        id: &str,
+        mut log: MoveLog,
+        on_file: OnFile,
+    ) -> Result<ListReport, ServiceError> {
         let root = self.folder(id)?;
-        let mut now = Vec::new();
-        let mut kept = Vec::new();
-        let mut found = false;
-        let mut spelling = Spelling::new(&root);
-        for step in &log.moves {
-            let place = klappe_store::file_place(&root, step)?;
-            found |= place != FilePlace::Gone;
-            match (place, log.state) {
-                (FilePlace::New, _) => {
-                    let to = spelling.of(&step.to);
-                    now.push(PathChange {
-                        from: step.from.clone(),
-                        to: to.clone(),
-                    });
-                    kept.push(FileMove {
-                        from: step.from.clone(),
-                        to,
-                    });
-                }
-                // It was sorted; to undo once the old place is free.
-                (FilePlace::Both, MoveState::Undoing) => kept.push(step.clone()),
-                // On the way there a file at both is one that never moved: the other was in
-                // the way.
-                (FilePlace::Old | FilePlace::Both, _) => now.push(PathChange {
-                    from: step.to.clone(),
-                    to: spelling.of(&step.from),
-                }),
-                (FilePlace::Gone, _) => {}
-            }
-        }
-        if !found && !log.moves.is_empty() {
+        let places = places_of(&root, &log)?;
+        if places.gone == log.moves.len() && places.gone > 0 {
             // The drive is out: the log stays open until it is back.
-            return Ok(());
+            return Ok(ListReport::default());
         }
         klappe_store::sync_moves(&root, &log.moves);
 
         let mut catalog = self.load(id)?;
-        catalog.relocate(&now);
+        catalog.relocate(&places.now);
         self.save(&catalog)?;
+        // Before the log ends: a list cut off here is continued with it.
+        let report = continue_list(&root, &places.renamed, on_file);
 
-        log.moves = kept;
+        log.moves = places.kept;
         log.state = MoveState::Done;
         if log.moves.is_empty() {
             klappe_store::remove_move_log(&self.dir, &log)?;
@@ -327,7 +359,7 @@ impl Materials {
             klappe_store::write_move_log(&self.dir, &log)?;
         }
 
-        Ok(())
+        Ok(report)
     }
 
     /// This machine's device id.
@@ -338,6 +370,79 @@ impl Materials {
     /// The machine's config folder: `quellen.yaml` lies there.
     fn config(&self) -> &Path {
         self.sources_file.parent().unwrap_or(Path::new(""))
+    }
+}
+
+/// What the disk says about the files of an open run.
+#[derive(Default)]
+struct Places {
+    /// The paths the files have, for the catalogue.
+    now: Vec<PathChange>,
+    /// What the run renamed; a file that stayed, or went back at once, is no news.
+    renamed: Vec<Renamed>,
+    /// What an undo would take back.
+    kept: Vec<FileMove>,
+    /// How many files are at neither path.
+    gone: usize,
+}
+
+fn places_of(root: &Path, log: &MoveLog) -> Result<Places, ServiceError> {
+    let undoing = log.state == MoveState::Undoing;
+    let mut places = Places::default();
+    let mut spelling = Spelling::new(root);
+    for step in &log.moves {
+        match klappe_store::file_place(root, step)? {
+            FilePlace::New => {
+                let to = spelling.of(&step.to);
+                places.came(&step.from, &to, !undoing);
+                places.kept.push(FileMove {
+                    from: step.from.clone(),
+                    to,
+                });
+            }
+            // It was sorted; to undo once the old place is free.
+            FilePlace::Both if undoing => places.kept.push(step.clone()),
+            // On the way there a file at both is one that never moved: the other was in the way.
+            FilePlace::Old | FilePlace::Both => {
+                places.came(&step.to, &spelling.of(&step.from), undoing);
+            }
+            FilePlace::Gone => places.gone += 1,
+        }
+    }
+
+    Ok(places)
+}
+
+impl Places {
+    /// A file is at `to`; `by_run` when this run brought it there.
+    fn came(&mut self, from: &str, to: &str, by_run: bool) {
+        self.now.push(PathChange {
+            from: from.to_string(),
+            to: to.to_string(),
+        });
+        if by_run {
+            self.renamed.push(Renamed {
+                from: from.to_string(),
+                to: to.to_string(),
+            });
+        }
+    }
+}
+
+/// Continues the checksum list in `root`, if there is one, for the files that moved.
+fn continue_list(root: &Path, renamed: &[Renamed], on_file: OnFile) -> ListReport {
+    match klappe_mhl::follow_renames(root, renamed, MHL_AUTHOR, Timestamp::now(), on_file) {
+        Ok(None) => ListReport::default(),
+        Ok(Some(written)) => ListReport {
+            continued: true,
+            changed: written.failed,
+            left_out: written.left_out,
+            fault: None,
+        },
+        Err(error) => ListReport {
+            fault: Some(error.to_string()),
+            ..ListReport::default()
+        },
     }
 }
 

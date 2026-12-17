@@ -10,8 +10,13 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::{
-    error_text, sorted_text, unsorted_text, Materials, ProxyPlace, ServiceError, SortOptions,
+    error_text, list_progress_text, sorted_text, unsorted_text, Materials, OnFile, ProxyPlace,
+    ServiceError, SortOptions,
 };
+use std::time::{Duration, Instant};
+
+/// Between two lines of progress.
+const PROGRESS_PAUSE: Duration = Duration::from_millis(200);
 
 /// The options the dialog holds.
 fn options_of(folders: &QString, proxy_folder: bool) -> SortOptions {
@@ -58,10 +63,10 @@ impl qobject::Controller {
         let options = options_of(folders, proxy_folder);
         let shown = shown.to_string();
 
-        self.move_files(source, move |materials, language, id| {
+        self.move_files(source, move |materials, language, id, on_file| {
             materials
-                .sort_files(language, id, &options, &shown)
-                .map(|files| sorted_text(language, files))
+                .sort_files(language, id, &options, &shown, on_file)
+                .map(|sorted| sorted_text(language, &sorted))
         })
     }
 
@@ -72,10 +77,10 @@ impl qobject::Controller {
     ) -> bool {
         let shown = shown.to_string();
 
-        self.move_files(source, move |materials, language, id| {
+        self.move_files(source, move |materials, language, id, on_file| {
             materials
-                .undo_sort(id, &shown)
-                .map(|files| unsorted_text(language, files))
+                .undo_sort(id, &shown, on_file)
+                .map(|sorted| unsorted_text(language, &sorted))
         })
     }
 
@@ -88,7 +93,9 @@ impl qobject::Controller {
     fn move_files(
         mut self: Pin<&mut Self>,
         source: &QString,
-        work: impl FnOnce(&Materials, Language, &str) -> Result<String, ServiceError> + Send + 'static,
+        work: impl FnOnce(&Materials, Language, &str, OnFile) -> Result<String, ServiceError>
+            + Send
+            + 'static,
     ) -> bool {
         if !self.material_busy().is_empty() {
             return false;
@@ -107,8 +114,19 @@ impl qobject::Controller {
         let qt = self.qt_thread();
         let id = source.to_string();
         std::thread::spawn(move || {
+            let mut shown = None;
+            let mut on_file = |done: usize, all: usize| {
+                // Small files come faster than anyone reads.
+                if shown.is_some_and(|at: Instant| at.elapsed() < PROGRESS_PAUSE) {
+                    return;
+                }
+                shown = Some(Instant::now());
+                let text = list_progress_text(language, done, all);
+                let _ = qt.queue(move |this| this.say(text));
+            };
             // Words are made here: the error type stays on this thread.
-            let said = work(&materials, language, &id).unwrap_or_else(|e| error_text(language, &e));
+            let said = work(&materials, language, &id, &mut on_file)
+                .unwrap_or_else(|e| error_text(language, &e));
 
             // Fails only when the window is gone; then nobody reads the result.
             let _ = qt.queue(move |mut this| {

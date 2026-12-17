@@ -5,11 +5,9 @@
 //!                                                                    -> project report
 //! ```
 
-mod c4;
 mod copy;
 mod device;
 mod error;
-mod mhl;
 mod proxy;
 mod report;
 mod run;

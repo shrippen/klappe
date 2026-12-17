@@ -20,6 +20,7 @@ klappe-zip = { path = "crates/zip" }
 klappe-script = { path = "crates/script" }
 klappe-material = { path = "crates/material" }
 klappe-abzug = { path = "crates/abzug" }
+klappe-mhl = { path = "crates/mhl" }
 klappe-remote = { path = "crates/remote" }
 klappe-abgleich = { path = "crates/abgleich" }
 klappe-datenblatt = { path = "crates/datenblatt" }
