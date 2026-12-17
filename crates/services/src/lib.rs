@@ -82,8 +82,8 @@ pub use material::{
     role_name, sorted_text, task_name, unsorted_text, waiting_text, Assignment, CatalogueFault,
     FileRow, ListReport, MaterialProblem, MaterialRole, MaterialTask, MaterialView, Materials,
     MediaKind, Offload, OnFile, Part, Pending, ProbeTool, Proposal, ProxyPlace, Reason,
-    RecordingRow, RoleList, SortLine, SortOptions, SortPreview, SortRun, SortTemplate, Sorted,
-    SourceRow, SuggestionRow, Waiting,
+    RecordingRow, RoleList, SortLine, SortOptions, SortPreview, SortRun, SortTemplate, SourceRow,
+    SuggestionRow, Waiting,
 };
 pub use measure::measure_angle_deg;
 pub use number::{read_number, Range, Unit};

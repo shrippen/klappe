@@ -42,13 +42,6 @@ const MHL_AUTHOR: Author = Author {
 /// Called before each file that is read for the checksum list: files read, and all of them.
 pub type OnFile<'a> = &'a mut dyn FnMut(usize, usize);
 
-/// What became of files that moved.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Sorted {
-    pub files: usize,
-    pub list: ListReport,
-}
-
 /// What became of the checksum list (ASC MHL) an offload left in the source.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ListReport {
@@ -60,6 +53,15 @@ pub struct ListReport {
     pub left_out: Vec<String>,
     /// Why it was not continued.
     pub fault: Option<String>,
+}
+
+impl ListReport {
+    fn add(&mut self, other: ListReport) {
+        self.continued |= other.continued;
+        self.changed.extend(other.changed);
+        self.left_out.extend(other.left_out);
+        self.fault = other.fault.or(self.fault.take());
+    }
 }
 
 /// How to sort: the template as typed, and where proxies go.
@@ -148,8 +150,8 @@ impl Materials {
     /// Sorts source `id` and returns how many files moved. `shown` is `SortPreview::plan`, what
     /// the user agreed to: when the plan is another one by now, nothing moves. When a file
     /// cannot be moved, those before it go back and the error is returned. Where an offload left
-    /// its checksum list, each moved file is read whole to continue it (`on_file`); a list that
-    /// cannot be continued is part of the result, the files stay sorted.
+    /// its checksum list, each moved file is read whole to continue it (`on_file`); what became
+    /// of the list is in `take_list_report`, the files stay sorted either way.
     pub fn sort_files(
         &self,
         language: Language,
@@ -157,7 +159,7 @@ impl Materials {
         options: &SortOptions,
         shown: &str,
         on_file: OnFile,
-    ) -> Result<Sorted, ServiceError> {
+    ) -> Result<usize, ServiceError> {
         let root = self.folder(id)?;
         let _lock = self.lock()?;
         self.end_open_runs(id, on_file)?;
@@ -166,7 +168,7 @@ impl Materials {
             return Err(MaterialProblem::PlanChanged.into());
         }
         if moves.is_empty() {
-            return Ok(Sorted::default());
+            return Ok(0);
         }
         klappe_store::write_sort_settings(&self.dir, &options.settings())?;
 
@@ -181,25 +183,17 @@ impl Materials {
         klappe_store::write_move_log(&self.dir, &log)?;
 
         let moved = move_all(&root, &log.moves);
-        let list = self.end_open_runs(id, on_file)?;
+        self.end_open_runs(id, on_file)?;
         moved?;
 
-        Ok(Sorted {
-            files: log.moves.len(),
-            list,
-        })
+        Ok(log.moves.len())
     }
 
     /// Takes the last sorting of source `id` on this machine back; the result counts the files
     /// that went back. `shown` is `MaterialView::undo_id`: when another sorting is the last by now,
     /// nothing moves. A file that is gone is passed over; one whose old place is taken stays,
     /// as an error after the others went back, and can be taken back later.
-    pub fn undo_sort(
-        &self,
-        id: &str,
-        shown: &str,
-        on_file: OnFile,
-    ) -> Result<Sorted, ServiceError> {
+    pub fn undo_sort(&self, id: &str, shown: &str, on_file: OnFile) -> Result<usize, ServiceError> {
         let root = self.folder(id)?;
         let _lock = self.lock()?;
         self.end_open_runs(id, on_file)?;
@@ -224,7 +218,7 @@ impl Materials {
         root: &Path,
         mut log: MoveLog,
         on_file: OnFile,
-    ) -> Result<Sorted, ServiceError> {
+    ) -> Result<usize, ServiceError> {
         let places = log
             .moves
             .iter()
@@ -251,15 +245,12 @@ impl Materials {
             .iter()
             .rev()
             .try_for_each(|step| klappe_store::move_file(root, &reversed(step)));
-        let list = self.end_open_runs(id, on_file)?;
+        self.end_open_runs(id, on_file)?;
         moved?;
 
         match taken {
             Some(path) => Err(MaterialProblem::PlaceTaken(path).into()),
-            None => Ok(Sorted {
-                files: back.len(),
-                list,
-            }),
+            None => Ok(back.len()),
         }
     }
 
@@ -304,22 +295,25 @@ impl Materials {
         }
         // Open and locked is a run that still moves files.
         let _lock = self.lock()?;
-        // What became of the list stands in the list; here nobody asked for it.
-        self.end_open_runs(id, &mut |_, _| {})?;
+
+        self.end_open_runs(id, &mut |_, _| {})
+    }
+
+    /// The catalogue takes each file's path from the disk, the checksum list is continued, and
+    /// the log keeps what is at its new place, to undo it. Needs the lock.
+    fn end_open_runs(&self, id: &str, on_file: OnFile) -> Result<(), ServiceError> {
+        for log in self.open_runs(id)? {
+            self.end_run(id, log, on_file)?;
+        }
 
         Ok(())
     }
 
-    /// The catalogue takes each file's path from the disk, the checksum list is continued, and
-    /// the log keeps what is at its new place, to undo it. Needs the lock. The report is the
-    /// last run's.
-    fn end_open_runs(&self, id: &str, on_file: OnFile) -> Result<ListReport, ServiceError> {
-        let mut report = ListReport::default();
-        for log in self.open_runs(id)? {
-            report = self.end_run(id, log, on_file)?;
-        }
-
-        Ok(report)
+    /// What became of checksum lists in the calls on this handle since the last time asked.
+    /// Apart from their results: files moved, and a changed one was found, also where an undo
+    /// was refused for another file or a rescan ended a run that was cut off.
+    pub fn take_list_report(&self) -> ListReport {
+        self.list.take()
     }
 
     /// The runs of this machine that did not end.
@@ -335,19 +329,14 @@ impl Materials {
         Ok(logs)
     }
 
-    fn end_run(
-        &self,
-        id: &str,
-        mut log: MoveLog,
-        on_file: OnFile,
-    ) -> Result<ListReport, ServiceError> {
+    fn end_run(&self, id: &str, mut log: MoveLog, on_file: OnFile) -> Result<(), ServiceError> {
         let root = self.folder(id)?;
         let places = places_of(&root, &log)?;
         let mut catalog = self.load(id)?;
         let none_found = places.gone == log.moves.len() && places.gone > 0;
         if none_found && !is_here(&root, &catalog) {
             // The drive is out: the log stays open until it is back.
-            return Ok(ListReport::default());
+            return Ok(());
         }
         klappe_store::sync_moves(&root, &log.moves);
 
@@ -355,6 +344,7 @@ impl Materials {
         self.save(&catalog)?;
         // Before the log ends: a list cut off here is continued with it.
         let report = continue_list(&root, &places.renamed, on_file);
+        self.list.borrow_mut().add(report);
 
         log.moves = places.kept;
         log.state = MoveState::Done;
@@ -364,7 +354,7 @@ impl Materials {
             klappe_store::write_move_log(&self.dir, &log)?;
         }
 
-        Ok(report)
+        Ok(())
     }
 
     /// This machine's device id.
@@ -378,10 +368,14 @@ impl Materials {
     }
 }
 
-/// Whether the source is at `root`: one of its files is. The folder alone says nothing, a mount
-/// point stays when the drive is out.
+/// Whether the source is at `root`: one of its files is, with its size, as cards of other
+/// drives name theirs alike. The folder alone says nothing, a mount point stays when the drive
+/// is out.
 fn is_here(root: &Path, catalog: &Catalog) -> bool {
-    catalog.files.iter().any(|f| root.join(&f.path).is_file())
+    catalog.files.iter().any(|file| {
+        let found = std::fs::metadata(root.join(&file.path));
+        found.is_ok_and(|meta| meta.is_file() && meta.len() == file.size)
+    })
 }
 
 /// What the disk says about the files of an open run.
@@ -445,7 +439,7 @@ fn continue_list(root: &Path, renamed: &[Renamed], on_file: OnFile) -> ListRepor
     match klappe_mhl::follow_renames(root, renamed, MHL_AUTHOR, Timestamp::now(), on_file) {
         Ok(None) => ListReport::default(),
         Ok(Some(written)) => ListReport {
-            continued: true,
+            continued: written.listed > 0,
             changed: written.failed,
             left_out: written.left_out,
             fault: None,

@@ -21,6 +21,13 @@ const SORT: Author = Author {
 const CLIP: &str = "A001/Tom & C1.NEV";
 const SORTED: &str = "DT1/Main/Tom & C1.NEV";
 
+/// A generation with one file and nothing to say.
+const ONE: Written = Written {
+    listed: 1,
+    failed: Vec::new(),
+    left_out: Vec::new(),
+};
+
 /// A folder with two files an offload wrote into its history.
 fn folder(name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("mhl-renames-{name}"));
@@ -92,7 +99,7 @@ fn a_renamed_file_is_verified_under_its_new_path() {
     let root = folder("verified");
     let way = rename(&root, CLIP, SORTED);
 
-    assert_eq!(follow(&root, &way, 10).unwrap(), Some(Written::default()));
+    assert_eq!(follow(&root, &way, 10).unwrap(), Some(ONE));
 
     let found = generations(&root);
     assert_eq!(found.len(), 2);
@@ -128,10 +135,7 @@ fn a_file_can_go_there_and_back() {
     let back = follow(&root, &rename(&root, SORTED, CLIP), 11).unwrap();
     let again = follow(&root, &rename(&root, CLIP, SORTED), 12).unwrap();
 
-    assert_eq!(
-        (back, again),
-        (Some(Written::default()), Some(Written::default()))
-    );
+    assert_eq!((back, again), (Some(ONE), Some(ONE)));
     let found = generations(&root);
     assert_eq!(found.len(), 4);
     assert!(found[1..].iter().all(|t| t.contains("action=\"verified\"")));
@@ -144,9 +148,57 @@ fn the_name_of_a_deleted_file_can_be_taken() {
     fs::remove_file(root.join("A001/C2.NEV")).unwrap();
     let way = rename(&root, CLIP, "A001/C2.NEV");
 
-    assert_eq!(follow(&root, &way, 10).unwrap(), Some(Written::default()));
+    assert_eq!(follow(&root, &way, 10).unwrap(), Some(ONE));
 
     assert!(generations(&root)[1].contains("<previousPath>A001/Tom &amp; C1.NEV</previousPath>"));
+}
+
+/// Generations without their chain are no empty history: that would hide the break.
+#[test]
+fn a_missing_chain_is_said() {
+    let root = folder("chainless");
+    fs::remove_file(root.join("ascmhl/ascmhl_chain.xml")).unwrap();
+    let way = rename(&root, CLIP, SORTED);
+
+    assert!(follow(&root, &way, 10).is_err());
+}
+
+/// A chain cut off inside its last entry, with the end of the file intact.
+#[test]
+fn a_chain_with_half_an_entry_is_refused() {
+    let root = folder("half");
+    let chain = root.join("ascmhl/ascmhl_chain.xml");
+    let end = "</ascmhldirectory>";
+    let half = format!("  <hashlist sequencenr=\"2\">\n    <path>x.mhl</path>\n{end}");
+    let text = fs::read_to_string(&chain).unwrap().replace(end, &half);
+    fs::write(&chain, text).unwrap();
+    let way = rename(&root, CLIP, SORTED);
+
+    assert!(follow(&root, &way, 10).is_err());
+    assert_eq!(generations(&root).len(), 1);
+}
+
+/// The other program continued the history while the files were read.
+#[test]
+fn a_generation_written_meanwhile_is_kept() {
+    let root = folder("meanwhile");
+    let way = rename(&root, CLIP, SORTED);
+    put(&root, "A002/C9.NEV", "new");
+    let copied = [Entry {
+        path: "A002/C9.NEV".into(),
+        hash: hash_on_disk(&root.join("A002/C9.NEV")).unwrap(),
+        previous: None,
+    }];
+
+    let ways = std::slice::from_ref(&way);
+    follow_renames(&root, ways, SORT, at(11), &mut |_, _| {
+        write_generation(&root, &copied, COPY, at(10)).unwrap();
+    })
+    .unwrap();
+
+    let chain = fs::read_to_string(root.join("ascmhl/ascmhl_chain.xml")).unwrap();
+    assert_eq!(chain.matches("<path>").count(), 3);
+    assert!(chain.contains("sequencenr=\"3\""));
 }
 
 /// The bytes changed since the offload: said, and written as `failed`.

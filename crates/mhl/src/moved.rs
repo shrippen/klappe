@@ -2,7 +2,9 @@
 
 use crate::checksum::hash_on_disk;
 use crate::error::MhlError;
-use crate::history::{add_generation, history_dir, read_history, Author, Entry, Written};
+use crate::history::{
+    add_generation, history_dir, mhl_error, read_history, Author, Entry, Written,
+};
 use jiff::Timestamp;
 use std::path::Path;
 
@@ -21,8 +23,8 @@ pub fn has_history(root: &Path) -> bool {
 /// Continues the history of `root` after files were renamed there. Each is read whole: its
 /// hash is the proof that it is the file the history knows (`Written::failed` when not).
 ///
-/// Only a file the history still has at the old path is written, so a call
-/// that was cut off can be made again. `None` when there is none, or no history. `on_file`
+/// Only a file the history still has at the old path is written, so a call that was cut off can
+/// be made again. `None` when there is none, or no history. `on_file`
 /// gets the number of files read and of all before each.
 pub fn follow_renames(
     root: &Path,
@@ -35,6 +37,9 @@ pub fn follow_renames(
         return Ok(None);
     }
     let history = read_history(root)?;
+    if history.lacks_chain() {
+        return Err(mhl_error(&history_dir(root), "the chain file is missing"));
+    }
     let open: Vec<&Renamed> = renamed
         .iter()
         .filter(|r| history.known.is_current(&r.from))
@@ -53,5 +58,7 @@ pub fn follow_renames(
         });
     }
 
+    // Read again: reading the files takes long, and an offload may have written meanwhile.
+    let history = read_history(root)?;
     add_generation(&history, root, &entries, author, at).map(Some)
 }

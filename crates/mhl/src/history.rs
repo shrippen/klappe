@@ -5,7 +5,7 @@ use crate::checksum::hex;
 use crate::error::{io_at, MhlError};
 use crate::files::write_atomic;
 use crate::host::hostname;
-use crate::xml::{attribute, elements, escape, is_xml_text, unescape};
+use crate::xml::{attribute, elements, escape, is_closed, is_xml_text, unescape};
 use jiff::Timestamp;
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 const DIR: &str = "ascmhl";
 const CHAIN_FILE: &str = "ascmhl_chain.xml";
+const GENERATION_EXTENSION: &str = "mhl";
 const CHAIN_CLOSE: &str = "</ascmhldirectory>";
 const FALLBACK_ROOT: &str = "root";
 const DATE_TIME_FORMAT: &str = "%Y-%m-%dT%H:%M:%S+00:00";
@@ -65,7 +66,7 @@ pub struct Entry {
     pub previous: Option<String>,
 }
 
-fn mhl_error(path: &Path, reason: impl Into<String>) -> MhlError {
+pub(crate) fn mhl_error(path: &Path, reason: impl Into<String>) -> MhlError {
     MhlError::History {
         path: path.to_path_buf(),
         reason: reason.into(),
@@ -94,6 +95,10 @@ fn generations(chain: &str, path: &Path) -> Result<Vec<Listed>, MhlError> {
             c4: text("c4")?,
         })
     };
+    if !is_closed(chain, "hashlist") {
+        return Err(mhl_error(path, "a generation without its end"));
+    }
+
     elements(chain, "hashlist")
         .into_iter()
         .map(|item| {
@@ -158,6 +163,23 @@ pub(crate) struct History {
     chain: Option<String>,
     listed: Vec<Listed>,
     pub(crate) known: Known,
+}
+
+impl History {
+    /// Generations lie there, but the chain that lists them does not.
+    pub(crate) fn lacks_chain(&self) -> bool {
+        if self.chain.is_some() {
+            return false;
+        }
+        let Ok(files) = fs::read_dir(&self.dir) else {
+            return false;
+        };
+
+        files.flatten().any(|f| {
+            let path = f.path();
+            path.extension().is_some_and(|e| e == GENERATION_EXTENSION)
+        })
+    }
 }
 
 /// Reads the history of `target`. A generation that is gone, or whose C4 id is not the chain's,
@@ -302,6 +324,8 @@ fn root_name(target: &Path) -> String {
 /// What `write_generation` found wrong with the files; the generation is written unless none was fit.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Written {
+    /// How many files the generation lists; 0 when none was written.
+    pub listed: usize,
     /// Files whose hash differs from an earlier generation's (written as `failed`).
     pub failed: Vec<String>,
     /// Files left out because their name cannot be written in XML.
@@ -339,6 +363,7 @@ pub(crate) fn add_generation(
         .map(|e| e.path.clone())
         .collect();
     let written = Written {
+        listed: fit.len(),
         failed,
         left_out: unfit.iter().map(|e| e.path.clone()).collect(),
     };
@@ -349,7 +374,7 @@ pub(crate) fn add_generation(
 
     let text = render(target, &fit, &history.known, author, at)?;
     let name = format!(
-        "{number:04}_{}_{}Z.mhl",
+        "{number:04}_{}_{}Z.{GENERATION_EXTENSION}",
         root_name(target),
         at.strftime(NAME_STAMP_FORMAT)
     );

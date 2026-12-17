@@ -58,10 +58,12 @@ const UNREADABLE_LIST: &str = "[[fassung]]\nid = \"fehlt\"\nname = \"Drehfassung
 /// files, a clip with its sidecar and a sound file named by its slate.
 const MATERIAL_PROJECT: &str = "material-projekt";
 const MATERIAL_CARD: &str = "material-karte";
-const MATERIAL_FILES: [&str; 3] = [
+const MATERIAL_FILES: [&str; 4] = [
     "DT1/Main/C0001.MP4",
     "DT1/Main/C0001.NEV",
     "Ton/012-003_001.WAV",
+    // A checksum list that lost its chain: sorting warns of it.
+    "ascmhl/0001_karte_2026-12-17_090000Z.mhl",
 ];
 /// The copy of the example `abzug_read.qml` opens, with the report of a card offload of this
 /// machine (device id `ABZUG_DEVICE` in the config folder). `abzug-ziel` is the first target of

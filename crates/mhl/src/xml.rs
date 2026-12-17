@@ -96,6 +96,17 @@ pub(crate) fn elements<'a>(text: &'a str, tag: &str) -> Vec<(&'a str, &'a str)> 
     found
 }
 
+/// Whether every `<tag ...>` in `text` has its `</tag>`; `elements` passes over one that has not.
+pub(crate) fn is_closed(text: &str, tag: &str) -> bool {
+    let opened = text
+        .split(&format!("<{tag}"))
+        .skip(1)
+        .filter(|after| after.starts_with(|c: char| c == '>' || c.is_ascii_whitespace()))
+        .count();
+
+    opened == elements(text, tag).len() && opened == text.matches(&format!("</{tag}>")).count()
+}
+
 /// The value of attribute `name` in the attributes of an opening tag.
 pub(crate) fn attribute<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
     let after = attrs.split_once(&format!("{name}="))?.1;

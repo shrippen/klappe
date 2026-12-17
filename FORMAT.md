@@ -930,6 +930,8 @@ schreibt und räumt `material/` nicht auf, die Formatversion gilt dafür nicht (
   Kamera schrieb), Länge `duration_s`, Bildrate, Bildzahl, Start-Timecode, `camera` mit Marke,
   Modell und Seriennummer, Bildgröße, `colour_profile`). Fehlende Angaben stehen nicht in der
   Datei.
+- Nicht eingelesen werden versteckte Dateien, unfertige Kopien (`.abzug-teil`) und was ein Abzug
+  über die Dateien schreibt (`ascmhl/`, `abzug-….yaml`).
 - `missing`: Pfade von Dateien einer Aufnahme, die der letzte Scan nicht fand. Sie bleiben in ihrer
   Aufnahme, bis der Benutzer sie aufgibt.
 - `recordings`: eine Aufnahme ist, was einmal aufgenommen wurde, in einer oder mehreren Dateien.

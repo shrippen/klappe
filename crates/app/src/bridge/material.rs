@@ -10,7 +10,9 @@ use crate::fileurl;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use klappe_services::{error_text, missing_tool_text, Field, Materials, ProbeTool, ServiceError};
+use klappe_services::{
+    error_text, list_warning, missing_tool_text, Field, Materials, ProbeTool, ServiceError,
+};
 
 /// Between the hints of the programs that are missing.
 const NOTICE_SEPARATOR: &str = " ";
@@ -227,8 +229,24 @@ impl qobject::Controller {
 
     /// Reads the source's folder again on a thread of its own; the notice says which program is
     /// missing. `true` if it started.
-    pub(super) fn material_rescan(self: Pin<&mut Self>, source: &QString) -> bool {
+    pub(super) fn material_rescan(mut self: Pin<&mut Self>, source: &QString) -> bool {
+        if self.material_busy().is_empty() {
+            self.as_mut().forget_list_warning();
+        }
         self.rescan_with(source, String::new(), Vec::new())
+    }
+
+    /// The user started something new: the warning of the last sorting was seen.
+    pub(super) fn forget_list_warning(self: Pin<&mut Self>) {
+        self.rust_mut().get_mut().offload.list_warning.clear();
+    }
+
+    /// Shows `notice` below the warnings about the checksum list, see `Offloads::warn`.
+    pub(super) fn add_list_warning(mut self: Pin<&mut Self>, found: &str, notice: &str) {
+        let offload = &mut self.as_mut().rust_mut().get_mut().offload;
+        let shown = offload.warn(found, notice);
+
+        self.set_material_notice(q(&shown));
     }
 
     /// `material_rescan`, with `lead` (what an offload read in) before the notice when done and
@@ -253,7 +271,8 @@ impl qobject::Controller {
         };
 
         self.as_mut().set_material_busy(source.clone());
-        self.as_mut().set_material_notice(QString::default());
+        let warning = self.rust().offload.list_warning.clone();
+        self.as_mut().set_material_notice(q(&warning));
         let qt = self.qt_thread();
         let id = source.to_string();
         std::thread::spawn(move || {
@@ -268,18 +287,22 @@ impl qobject::Controller {
                 })
                 .map(|missing| notice_of(language, &missing, &lead))
                 .map_err(|e| error_text(language, &e));
+            let found = list_warning(language, &materials.take_list_report());
 
             // Fails only when the window is gone; then nobody reads the result.
             let _ = qt.queue(move |mut this| {
                 let result = super::offload::outcome_of(&outcome);
                 match outcome {
                     Ok(notice) => {
-                        this.as_mut().set_material_notice(q(&notice));
+                        this.as_mut().add_list_warning(&found, &notice);
                         if !lead.is_empty() {
                             this.as_mut().say(lead);
                         }
                     }
-                    Err(message) => this.as_mut().say(message),
+                    Err(message) => {
+                        this.as_mut().add_list_warning(&found, "");
+                        this.as_mut().say(message);
+                    }
                 }
                 // The data first: whoever sees the source free reads the new recordings.
                 this.as_mut().material_show(&QString::default());

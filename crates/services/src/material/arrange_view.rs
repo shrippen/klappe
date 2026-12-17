@@ -11,7 +11,7 @@ use klappe_material::{
 use klappe_store::{KlecksRun, MoveLog};
 use serde::Serialize;
 
-use super::arrange::{is_silent, plan_key, Planned, SortOptions, Sorted, DEFAULT_TEMPLATE};
+use super::arrange::{is_silent, plan_key, ListReport, Planned, SortOptions, DEFAULT_TEMPLATE};
 use super::{MaterialProblem, Materials};
 use crate::catalog::Language;
 use crate::error::ServiceError;
@@ -262,13 +262,13 @@ pub(super) fn undo_text(language: Language, log: &MoveLog) -> String {
 }
 
 /// What the status line says after a run.
-pub fn sorted_text(language: Language, sorted: &Sorted) -> String {
-    done_text(language, "material.sort.done", sorted)
+pub fn sorted_text(language: Language, files: usize, list: &ListReport) -> String {
+    done_text(language, "material.sort.done", files, list)
 }
 
 /// What the status line says after an undo.
-pub fn unsorted_text(language: Language, sorted: &Sorted) -> String {
-    done_text(language, "material.sort.undone", sorted)
+pub fn unsorted_text(language: Language, files: usize, list: &ListReport) -> String {
+    done_text(language, "material.sort.undone", files, list)
 }
 
 /// What the status line says while files are read for the checksum list.
@@ -279,9 +279,9 @@ pub fn list_progress_text(language: Language, done: usize, all: usize) -> String
         .replace("{all}", &all.to_string())
 }
 
-fn done_text(language: Language, key: &str, sorted: &Sorted) -> String {
-    let mut parts = vec![language.text(key).replace("{n}", &sorted.files.to_string())];
-    if sorted.list.continued {
+fn done_text(language: Language, key: &str, files: usize, list: &ListReport) -> String {
+    let mut parts = vec![language.text(key).replace("{n}", &files.to_string())];
+    if list.continued {
         parts.push(language.text("material.sort.listDone"));
     }
 
@@ -290,9 +290,8 @@ fn done_text(language: Language, key: &str, sorted: &Sorted) -> String {
 
 /// What went wrong with the checksum list, to stay in view after the status line moved on;
 /// empty for nothing.
-pub fn list_warning(language: Language, sorted: &Sorted) -> String {
+pub fn list_warning(language: Language, list: &ListReport) -> String {
     let named = |key: &str, name: &str| language.text(key).replace("{name}", name);
-    let list = &sorted.list;
     let mut parts = Vec::new();
     if !list.changed.is_empty() {
         parts.push(named("material.sort.listChanged", &some_of(&list.changed)));

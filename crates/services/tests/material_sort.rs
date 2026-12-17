@@ -7,9 +7,12 @@ use std::path::{Path, PathBuf};
 
 use klappe_datenblatt::{device_yaml, DeviceId, Mark, Now, Sheet};
 use klappe_services::{
-    list_warning, sorted_text, Assignment, Language, MaterialProblem, Materials, ProxyPlace,
-    ServiceError, Session, SortLine, SortOptions, SortPreview, Sorted,
+    Assignment, Language, MaterialProblem, Materials, ProxyPlace, ServiceError, Session, SortLine,
+    SortOptions, SortPreview,
 };
+
+#[path = "material_sort/list.rs"]
+mod list;
 
 fn copy_dir(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
@@ -103,12 +106,6 @@ impl Fixture {
 
     /// Runs after the preview `shown`.
     fn sort_as(&self, options: &SortOptions, shown: &SortPreview) -> Result<usize, ServiceError> {
-        let sorted = self.sorted(options, shown)?;
-
-        Ok(sorted.files)
-    }
-
-    fn sorted(&self, options: &SortOptions, shown: &SortPreview) -> Result<Sorted, ServiceError> {
         let (id, language) = (&self.source, Language::German);
 
         self.materials
@@ -119,11 +116,8 @@ impl Fixture {
     fn undo(&self) -> Result<usize, ServiceError> {
         let shown = self.materials.view(Language::German, &self.source)?.undo_id;
 
-        let sorted = self
-            .materials
-            .undo_sort(&self.source, &shown, &mut |_, _| {})?;
-
-        Ok(sorted.files)
+        self.materials
+            .undo_sort(&self.source, &shown, &mut |_, _| {})
     }
 
     fn klecks(&self, device: &str, text: &str) {
@@ -490,114 +484,20 @@ fn a_mistake_in_the_template_is_said() {
     assert!(fixture.sort(&options).is_err());
 }
 
-/// Writes the list an offload leaves, for the clip and the sound.
-fn offload_list(fixture: &Fixture) {
-    list_of(fixture, &[CLIP, SOUND]);
-}
-
-fn list_of(fixture: &Fixture, paths: &[&str]) {
-    let card = fixture.root.join("card");
-    let entries: Vec<klappe_mhl::Entry> = paths
-        .iter()
-        .map(|path| klappe_mhl::Entry {
-            path: path.to_string(),
-            hash: klappe_mhl::hash_on_disk(&card.join(path)).unwrap(),
-            previous: None,
-        })
-        .collect();
-    let author = klappe_mhl::Author {
-        tool: "klappe-abzug",
-        process: klappe_mhl::Process::Transfer,
-    };
-    let at = "2026-12-17T09:00:00Z".parse().unwrap();
-    klappe_mhl::write_generation(&card, &entries, author, at).unwrap();
-}
-
-/// The text of the newest generation, and how many there are.
-fn newest(fixture: &Fixture) -> (String, usize) {
-    let mut files: Vec<PathBuf> = fs::read_dir(fixture.root.join("card/ascmhl"))
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .filter(|p| p.extension().is_some_and(|e| e == "mhl"))
-        .collect();
-    files.sort();
-
-    (
-        fs::read_to_string(files.last().unwrap()).unwrap(),
-        files.len(),
-    )
-}
-
-/// The checksum list of an offload follows the files, there and back (E6).
+/// Another drive at the same place, with a file named as the source's: the undo is kept.
 #[test]
-fn the_list_of_an_offload_follows() {
-    let fixture = Fixture::new("list");
-    offload_list(&fixture);
-    let preview = fixture.preview(&by_role());
-    assert!(preview.notice.contains("ASC MHL"));
+fn another_drive_is_not_the_source() {
+    let fixture = Fixture::new("other-drive");
+    fixture.sort(&by_role()).unwrap();
+    let (card, away) = (fixture.root.join("card"), fixture.root.join("away"));
+    fs::rename(&card, &away).unwrap();
+    fs::create_dir_all(card.join("A001")).unwrap();
+    fs::write(card.join(LOOSE), "of another shoot").unwrap();
+    assert!(fixture.undo().is_err());
 
-    let sorted = fixture.sorted(&by_role(), &preview).unwrap();
+    fs::remove_dir_all(&card).unwrap();
+    fs::rename(&away, &card).unwrap();
 
-    assert_eq!(
-        sorted_text(Language::German, &sorted),
-        "3 Datei(en) einsortiert · Prüfliste fortgeschrieben"
-    );
-    let (text, count) = newest(&fixture);
-    assert_eq!(count, 2);
-    assert!(text.contains(">Ton/T001.WAV</path>"));
-    assert!(text.contains(&format!("<previousPath>{SOUND}</previousPath>")));
-    // The proxy was not in the list: it stays out.
-    assert_eq!(text.matches("action=\"verified\"").count(), 2);
-
-    fixture.undo().unwrap();
-    let (text, count) = newest(&fixture);
-    assert_eq!(count, 3);
-    assert!(text.contains(&format!(">{SOUND}</path>")));
-}
-
-/// Nothing moved, so the list says nothing, though a listed file once had the new name.
-#[test]
-fn a_failed_run_leaves_the_list() {
-    let fixture = Fixture::new("list-failed");
-    let card = fixture.root.join("card");
-    let way = card.join("Ton/T001.WAV");
-    fs::create_dir_all(way.parent().unwrap()).unwrap();
-    fs::write(&way, "another").unwrap();
-    list_of(&fixture, &["Ton/T001.WAV"]);
-
-    assert!(fixture.sort(&by_role()).is_err());
-
-    assert_eq!(newest(&fixture).1, 1);
-}
-
-/// A file that rotted on the disk is named, the others are sorted.
-#[test]
-fn a_file_changed_since_the_offload_is_named() {
-    let fixture = Fixture::new("rotten");
-    offload_list(&fixture);
-    fs::write(fixture.root.join("card").join(SOUND), "rotten").unwrap();
-
-    let preview = fixture.preview(&by_role());
-    let sorted = fixture.sorted(&by_role(), &preview).unwrap();
-
-    assert_eq!(sorted.files, 3);
-    assert_eq!(sorted.list.changed, ["Ton/T001.WAV"]);
-    assert!(list_warning(Language::German, &sorted).ends_with("verändert: Ton/T001.WAV"));
-}
-
-/// A list another program changed is left as it is; the files are sorted all the same.
-#[test]
-fn a_list_that_cannot_be_continued_is_said() {
-    let fixture = Fixture::new("altered");
-    offload_list(&fixture);
-    let chain = fixture.root.join("card/ascmhl/ascmhl_chain.xml");
-    fs::write(&chain, "<hashlist sequencenr=\"x\"></hashlist>").unwrap();
-
-    let preview = fixture.preview(&by_role());
-    let sorted = fixture.sorted(&by_role(), &preview).unwrap();
-
-    assert_eq!(sorted.files, 3);
-    assert!(!sorted.list.continued && sorted.list.fault.is_some());
     assert_eq!(fixture.undo().unwrap(), 3);
 }
 

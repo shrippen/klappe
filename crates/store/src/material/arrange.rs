@@ -395,11 +395,14 @@ pub fn has_offload_lists(root: &Path) -> bool {
         return false;
     };
 
-    entries.flatten().any(|entry| {
-        let name = entry.file_name().to_string_lossy().into_owned();
+    entries
+        .flatten()
+        .any(|entry| is_offload_list(&entry.file_name().to_string_lossy()))
+}
 
-        name.starts_with(MANIFEST_PREFIX) && name.ends_with(MANIFEST_SUFFIX)
-    })
+/// Whether `name` is a report of `klappe-abzug`, `abzug-<time>.yaml`.
+pub(super) fn is_offload_list(name: &str) -> bool {
+    name.starts_with(MANIFEST_PREFIX) && name.ends_with(MANIFEST_SUFFIX)
 }
 
 #[cfg(test)]
