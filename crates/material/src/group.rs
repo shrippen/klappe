@@ -6,7 +6,8 @@
 //!            |-- numbered images DSC_7839 DSC_7840 ...    -> one group per run, Frame
 //!            `-- the rest                                 -> one group per unit
 //!
-//! A video in a folder `Proxy` belongs to the unit of its stem one folder up.
+//! A video in a folder `Proxy`, with what lies beside it, belongs to the unit of its stem one
+//! folder up.
 //! ```
 
 use std::collections::{BTreeMap, HashSet};
@@ -156,15 +157,16 @@ fn key_of(file: &FileInfo) -> UnitKey<'_> {
     (dir, split_name(name).0.to_lowercase())
 }
 
-/// The unit a video in a proxy folder belongs to: `a/Proxy/C1.mov` goes with `a/C1.NEV`.
-/// `None` outside such a folder and when no video of that stem lies one folder up.
+/// The unit a file in a proxy folder belongs to: `a/Proxy/C1.mov` goes with `a/C1.NEV`, and
+/// `a/Proxy/C1.xml` with it. `None` outside such a folder, when no video of that stem lies one
+/// folder up and for a file without a proxy beside it.
 fn clip_of_proxy<'a>(file: &'a FileInfo, videos: &HashSet<UnitKey<'a>>) -> Option<UnitKey<'a>> {
-    let (dir, stem) = key_of(file);
-    let (parent, folder) = split_path(dir);
-    if file.meta.kind != MediaKind::Video || !folder.eq_ignore_ascii_case(PROXY_DIR) {
+    let own = key_of(file);
+    let (parent, folder) = split_path(own.0);
+    if !folder.eq_ignore_ascii_case(PROXY_DIR) || !videos.contains(&own) {
         return None;
     }
-    let clip = (parent, stem);
+    let clip = (parent, own.1);
 
     videos.contains(&clip).then_some(clip)
 }
@@ -179,9 +181,10 @@ fn is_original(file: &FileInfo) -> bool {
 
 /// Decide the part of each file of one stem; an MP4 is a proxy only beside a camera original,
 /// a still beside a video is its thumbnail (C0001.MP4 + C0001.JPG), never a frame of a series.
-/// A file from another folder than the unit's `dir` came from its proxy folder.
+/// A video from another folder than the unit's `dir` came from its proxy folder.
 fn classify<'a>(dir: &str, files: &[&'a FileInfo]) -> Vec<Member<'a>> {
-    let in_proxy_dir = |f: &FileInfo| split_path(&f.path).0 != dir;
+    let in_proxy_dir =
+        |f: &FileInfo| f.meta.kind == MediaKind::Video && split_path(&f.path).0 != dir;
     let has_original = files.iter().any(|f| is_original(f) && !in_proxy_dir(f));
     let has_video = files.iter().any(|f| f.meta.kind == MediaKind::Video);
 

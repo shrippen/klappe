@@ -97,6 +97,8 @@ fn place(recordings: &mut Vec<Recording>, groups: Vec<Group>, new_id: &mut dyn F
                 for version in std::mem::take(&mut recordings[other].files) {
                     index.remove(&version.path);
                 }
+                let (gone, kept) = (recordings[other].id.clone(), recordings[home].id.clone());
+                move_witnesses(recordings, &gone, &kept);
             }
         }
         let added = join(&mut recordings[home], group, &index);
@@ -105,6 +107,17 @@ fn place(recordings: &mut Vec<Recording>, groups: Vec<Group>, new_id: &mut dyn F
         }
     }
     recordings.retain(|r| !r.files.is_empty());
+}
+
+/// The witnesses of recording `gone` become witnesses of `kept`, which took its files in.
+fn move_witnesses(recordings: &mut [Recording], gone: &str, kept: &str) {
+    for recording in recordings {
+        if recording.witness_of.as_deref() != Some(gone) {
+            continue;
+        }
+        // No recording witnesses itself.
+        recording.witness_of = (recording.id != kept).then(|| kept.to_string());
+    }
 }
 
 /// Nothing set by the user: no role, assignment, witness or rejected suggestion.

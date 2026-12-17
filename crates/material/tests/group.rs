@@ -254,3 +254,23 @@ fn a_gopro_chapter_keeps_its_proxy_from_the_proxy_folder() {
     assert_eq!(groups.len(), 1);
     assert!(groups[0].contains(&("g/Proxy/GX020042.mov".to_string(), Part::Proxy)));
 }
+
+/// A still or sidecar beside the proxy goes with it; a lone one stays a unit of its own.
+#[test]
+fn what_lies_beside_a_proxy_goes_with_it() {
+    assert_eq!(
+        run(&[
+            "a/C1.NEV",
+            "a/Proxy/C1.JPG",
+            "a/Proxy/C1.MP4",
+            "a/Proxy/C1.XML"
+        ]),
+        vec![vec![
+            ("a/C1.NEV".to_string(), Part::Original),
+            ("a/Proxy/C1.JPG".to_string(), Part::Sidecar),
+            ("a/Proxy/C1.MP4".to_string(), Part::Proxy),
+            ("a/Proxy/C1.XML".to_string(), Part::Sidecar),
+        ]]
+    );
+    assert_eq!(run(&["a/C1.NEV", "a/Proxy/C1.JPG"]).len(), 2);
+}

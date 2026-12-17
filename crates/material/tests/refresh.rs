@@ -171,3 +171,20 @@ fn a_proxy_recorded_alone_joins_its_original() {
     old.recordings[0].role = Some("sound".into());
     assert_eq!(refresh(&old, scan, &mut ids()).recordings.len(), 2);
 }
+
+/// A witness of a recording that another takes in is then a witness of that one.
+#[test]
+fn a_witness_follows_the_recording_taken_in() {
+    let mut old = first(&["a/W1.NEV", "a/Z1.NEV"]);
+    let mut proxy = first(&["a/Proxy/Z1.MP4"]);
+    proxy.recordings[0].id = "p1".into();
+    old.recordings.append(&mut proxy.recordings);
+    old.files.append(&mut proxy.files);
+    old.recordings[0].witness_of = Some("p1".into());
+
+    let scan = files(&["a/Proxy/Z1.MP4", "a/W1.NEV", "a/Z1.NEV"]);
+    let joined = refresh(&old, scan, &mut ids());
+
+    assert_eq!(joined.recordings.len(), 2);
+    assert_eq!(joined.recordings[0].witness_of.as_deref(), Some("r2"));
+}
