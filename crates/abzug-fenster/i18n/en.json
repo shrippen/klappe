@@ -19,6 +19,8 @@
   "template.fault.syntax": "The template is invalid. Allowed are {datum}, {karte}, {pfad} and {datei}.",
   "template.fault.climbs": "The template must not leave the target with ..",
   "template.fault.absolute": "The template must not start with / or a drive.",
+  "proxy.folder": "Sort proxies for DaVinci Resolve",
+  "proxy.hint": "MP4 and MOV beside a camera original (NEV, R3D, BRAW, ARI, CRM) go to the subfolder “Proxy”.",
   "project.title": "Project (optional)",
   "project.pick": "Choose project folder …",
   "project.clear": "No project",

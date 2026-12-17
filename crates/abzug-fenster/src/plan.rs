@@ -1,6 +1,6 @@
 //! What the user has put together on the page, and whether it can start.
 
-use klappe_abzug::Template;
+use klappe_abzug::{ProxyPlace, Template};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -54,6 +54,7 @@ pub(crate) struct Plan {
     pub card_name: String,
     pub targets: Vec<PathBuf>,
     pub template: String,
+    pub proxies: ProxyPlace,
     pub project: Option<PathBuf>,
 }
 
@@ -170,6 +171,7 @@ mod tests {
             card_name: "A001".into(),
             targets: vec![dir("ssd1"), dir("ssd2")],
             template: "{datum}/{karte}/{pfad}".into(),
+            proxies: ProxyPlace::Beside,
             project: None,
         }
     }

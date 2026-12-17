@@ -27,6 +27,8 @@ pub mod qobject {
         /// `[{ path, free, missing }]`; `free` is bytes or `null`.
         #[qproperty(QString, targets_json, cxx_name = "targetsJson")]
         #[qproperty(QString, template_text, cxx_name = "templateText")]
+        /// Whether camera proxies go to a folder `Proxy` beside their original.
+        #[qproperty(bool, proxy_folder, cxx_name = "proxyFolder")]
         /// `{ example, fault }`; `fault` is `null`, `empty`, `syntax`, `climbs` or `absolute`.
         #[qproperty(QString, preview_json, cxx_name = "previewJson")]
         /// `{ path, valid }`, `null` for no project.
@@ -68,6 +70,11 @@ pub mod qobject {
         #[cxx_name = "setTemplate"]
         fn set_template(self: Pin<&mut Self>, text: &QString);
 
+        /// `sorted`: camera proxies go to a folder `Proxy`, otherwise they stay beside.
+        #[qinvokable]
+        #[cxx_name = "setProxies"]
+        fn set_proxies(self: Pin<&mut Self>, sorted: bool);
+
         /// An empty folder takes the project away.
         #[qinvokable]
         #[cxx_name = "setProject"]
@@ -92,6 +99,7 @@ use crate::texts::Language;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
+use klappe_abzug::ProxyPlace;
 use std::path::PathBuf;
 
 const STATE_IDLE: &str = "idle";
@@ -114,6 +122,7 @@ pub struct ControllerRust {
     card_json: QString,
     targets_json: QString,
     template_text: QString,
+    proxy_folder: bool,
     preview_json: QString,
     project_json: QString,
     gap: QString,
@@ -135,6 +144,7 @@ impl Default for ControllerRust {
             card_json: q(&view.card),
             targets_json: q(&view.targets),
             template_text: q(session.template()),
+            proxy_folder: session.proxies() == ProxyPlace::Subfolder,
             preview_json: q(&view.preview),
             project_json: q(&view.project),
             gap: q(&view.gap),
@@ -151,11 +161,13 @@ impl qobject::Controller {
     fn show(mut self: Pin<&mut Self>) {
         let view = self.rust().session.view();
         let template = q(self.rust().session.template());
+        let proxy_folder = self.rust().session.proxies() == ProxyPlace::Subfolder;
 
         self.as_mut().set_cards_json(q(&view.cards));
         self.as_mut().set_card_json(q(&view.card));
         self.as_mut().set_targets_json(q(&view.targets));
         self.as_mut().set_template_text(template);
+        self.as_mut().set_proxy_folder(proxy_folder);
         self.as_mut().set_preview_json(q(&view.preview));
         self.as_mut().set_project_json(q(&view.project));
         self.as_mut().set_gap(q(&view.gap));
@@ -234,6 +246,22 @@ impl qobject::Controller {
             .get_mut()
             .session
             .set_template(&text);
+        self.show();
+    }
+
+    pub(super) fn set_proxies(mut self: Pin<&mut Self>, sorted: bool) {
+        if self.running() {
+            return;
+        }
+        let place = match sorted {
+            true => ProxyPlace::Subfolder,
+            false => ProxyPlace::Beside,
+        };
+        self.as_mut()
+            .rust_mut()
+            .get_mut()
+            .session
+            .set_proxies(place);
         self.show();
     }
 

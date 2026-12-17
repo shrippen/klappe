@@ -5,9 +5,12 @@
 //!            |-- GoPro chapters  GX010042 + GX020042      -> one group, Piece(1), Piece(2)
 //!            |-- numbered images DSC_7839 DSC_7840 ...    -> one group per run, Frame
 //!            `-- the rest                                 -> one group per unit
+//!
+//! A video in a folder `Proxy`, with what lies beside it, belongs to the unit of its stem one
+//! folder up.
 //! ```
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use jiff::Timestamp;
 
@@ -20,6 +23,8 @@ pub const DEFAULT_SERIES_GAP_S: f64 = 10.0;
 /// Extensions of camera originals. DNG is one only when the metadata says video.
 const ORIGINAL_EXT: &[&str] = &["nev", "r3d", "braw", "ari", "osv", "crm"];
 const PROXY_EXT: &[&str] = &["lrf", "lrv"];
+/// Folder of the proxies beside their originals, as DaVinci Resolve links them.
+const PROXY_DIR: &str = "proxy";
 const SIDECAR_EXT: &[&str] = &["srt", "xml", "thm", "xmp", "csv"];
 /// Originals when alone, proxies beside a camera original.
 const CONTAINER_EXT: &[&str] = &["mp4", "mov"];
@@ -125,14 +130,15 @@ fn join_gopro_proxies<'a>(chapters: &mut BTreeMap<UnitKey<'a>, Vec<(u32, Unit<'a
 }
 
 fn build_units(files: &[FileInfo]) -> Vec<Unit<'_>> {
+    let videos: HashSet<UnitKey> = files
+        .iter()
+        .filter(|f| f.meta.kind == MediaKind::Video)
+        .map(key_of)
+        .collect();
     let mut stems: BTreeMap<UnitKey, Vec<&FileInfo>> = BTreeMap::new();
     for file in files {
-        let (dir, name) = split_path(&file.path);
-        let (stem, _) = split_name(name);
-        stems
-            .entry((dir, stem.to_lowercase()))
-            .or_default()
-            .push(file);
+        let key = clip_of_proxy(file, &videos).unwrap_or_else(|| key_of(file));
+        stems.entry(key).or_default().push(file);
     }
 
     stems
@@ -140,9 +146,29 @@ fn build_units(files: &[FileInfo]) -> Vec<Unit<'_>> {
         .map(|((dir, stem), files)| Unit {
             dir,
             stem,
-            members: classify(&files),
+            members: classify(dir, &files),
         })
         .collect()
+}
+
+fn key_of(file: &FileInfo) -> UnitKey<'_> {
+    let (dir, name) = split_path(&file.path);
+
+    (dir, split_name(name).0.to_lowercase())
+}
+
+/// The unit a file in a proxy folder belongs to: `a/Proxy/C1.mov` goes with `a/C1.NEV`, and
+/// `a/Proxy/C1.xml` with it. `None` outside such a folder, when no video of that stem lies one
+/// folder up and for a file without a proxy beside it.
+fn clip_of_proxy<'a>(file: &'a FileInfo, videos: &HashSet<UnitKey<'a>>) -> Option<UnitKey<'a>> {
+    let own = key_of(file);
+    let (parent, folder) = split_path(own.0);
+    if !folder.eq_ignore_ascii_case(PROXY_DIR) || !videos.contains(&own) {
+        return None;
+    }
+    let clip = (parent, own.1);
+
+    videos.contains(&clip).then_some(clip)
 }
 
 fn is_original(file: &FileInfo) -> bool {
@@ -155,8 +181,11 @@ fn is_original(file: &FileInfo) -> bool {
 
 /// Decide the part of each file of one stem; an MP4 is a proxy only beside a camera original,
 /// a still beside a video is its thumbnail (C0001.MP4 + C0001.JPG), never a frame of a series.
-fn classify<'a>(files: &[&'a FileInfo]) -> Vec<Member<'a>> {
-    let has_original = files.iter().any(|f| is_original(f));
+/// A video from another folder than the unit's `dir` came from its proxy folder.
+fn classify<'a>(dir: &str, files: &[&'a FileInfo]) -> Vec<Member<'a>> {
+    let in_proxy_dir =
+        |f: &FileInfo| f.meta.kind == MediaKind::Video && split_path(&f.path).0 != dir;
+    let has_original = files.iter().any(|f| is_original(f) && !in_proxy_dir(f));
     let has_video = files.iter().any(|f| f.meta.kind == MediaKind::Video);
 
     files
@@ -164,7 +193,9 @@ fn classify<'a>(files: &[&'a FileInfo]) -> Vec<Member<'a>> {
         .map(|&file| {
             let ext = file.ext();
             let ext = ext.as_str();
-            let part = if is_original(file) {
+            let part = if in_proxy_dir(file) {
+                Part::Proxy
+            } else if is_original(file) {
                 Part::Original
             } else if PROXY_EXT.contains(&ext) || (CONTAINER_EXT.contains(&ext) && has_original) {
                 Part::Proxy

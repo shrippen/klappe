@@ -47,6 +47,7 @@ TestCase {
         fake.outcomeJson = ""
         fake.settingsNotice = ""
         fake.previewJson = JSON.stringify({example: "2026-12-06/A001/…", fault: null})
+        fake.proxyFolder = false
         fake.calls = []
         de.language = "de"
     }
@@ -153,6 +154,26 @@ TestCase {
         compare(find(page, "templateField").invalid, true)
     }
 
+    function test_the_proxy_switch_is_off_and_tells_the_controller() {
+        ready()
+        const page = make()
+        const proxies = find(page, "proxyFolder")
+        compare(proxies.checked, false)
+
+        proxies.toggle()
+        proxies.toggled()
+
+        compare(fake.calls[0][0], "setProxies")
+        compare(fake.calls[0][1], true)
+    }
+
+    function test_the_proxy_switch_shows_what_is_kept() {
+        ready()
+        fake.proxyFolder = true
+
+        compare(find(make(), "proxyFolder").checked, true)
+    }
+
     function test_a_project_without_projekt_toml_is_flagged() {
         ready()
         fake.projectJson = JSON.stringify({path: "/film/leer", valid: false})
@@ -189,6 +210,7 @@ TestCase {
         compare(find(page, "targetAdd").enabled, false)
         compare(findAll(page, "targetRemove", [])[0].enabled, false)
         compare(find(page, "templateField").enabled, false)
+        compare(find(page, "proxyFolder").enabled, false)
         compare(find(page, "cardFolder").enabled, false)
         compare(find(page, "projectPick").enabled, false)
     }

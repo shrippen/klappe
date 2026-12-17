@@ -3,7 +3,8 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import Kante
 
-// F1: the folder template, with the path a file would get, and a fault shown at once.
+// F1: the folder template, with the path a file would get, and a fault shown at once; below it
+// whether camera proxies go to their own folder.
 ColumnLayout {
     id: section
 
@@ -56,6 +57,21 @@ ColumnLayout {
     QQC2.Label {
         Layout.fillWidth: true
         text: section.texts.t("template.hint")
+        wrapMode: Text.WordWrap
+        color: KanteStyle.mutedTextColor
+    }
+
+    KanteSwitch {
+        objectName: "proxyFolder"
+        enabled: !section.locked
+        text: section.texts.t("proxy.folder")
+        checked: section.controller.proxyFolder
+        onToggled: section.controller.setProxies(checked)
+    }
+
+    QQC2.Label {
+        Layout.fillWidth: true
+        text: section.texts.t("proxy.hint")
         wrapMode: Text.WordWrap
         color: KanteStyle.mutedTextColor
     }

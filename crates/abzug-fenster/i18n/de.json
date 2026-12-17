@@ -19,6 +19,8 @@
   "template.fault.syntax": "Die Vorlage ist ungültig. Erlaubt sind {datum}, {karte}, {pfad} und {datei}.",
   "template.fault.climbs": "Die Vorlage darf nicht mit .. aus dem Ziel hinausführen.",
   "template.fault.absolute": "Die Vorlage darf nicht mit / oder einem Laufwerk beginnen.",
+  "proxy.folder": "Proxys für DaVinci Resolve einsortieren",
+  "proxy.hint": "MP4 und MOV neben einem Kamera-Original (NEV, R3D, BRAW, ARI, CRM) kommen in den Unterordner „Proxy“.",
   "project.title": "Projekt (wahlweise)",
   "project.pick": "Projektordner wählen …",
   "project.clear": "Kein Projekt",

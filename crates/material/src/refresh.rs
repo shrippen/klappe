@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use crate::catalog::Catalog;
 use crate::file::FileInfo;
 use crate::group::{group, Group, GroupRules};
-use crate::recording::{Recording, Version};
+use crate::recording::{Part, Recording, Version};
 
 /// Merge a scan into `old`.
 ///
@@ -65,7 +65,16 @@ fn place(recordings: &mut Vec<Recording>, groups: Vec<Group>, new_id: &mut dyn F
 
     for group in groups {
         let mut holders: Vec<usize> = Vec::new();
-        for at in group.iter().filter_map(|v| index.get(&v.path)) {
+        // The original's recording is the home, not that of a proxy or sidecar whose path
+        // sorts first.
+        let (beside, originals): (Vec<_>, Vec<_>) = group
+            .iter()
+            .partition(|v| matches!(v.part, Part::Proxy | Part::Sidecar));
+        for at in originals
+            .iter()
+            .chain(&beside)
+            .filter_map(|v| index.get(&v.path))
+        {
             if !holders.contains(at) {
                 holders.push(*at);
             }
@@ -91,6 +100,8 @@ fn place(recordings: &mut Vec<Recording>, groups: Vec<Group>, new_id: &mut dyn F
                 for version in std::mem::take(&mut recordings[other].files) {
                     index.remove(&version.path);
                 }
+                let (gone, kept) = (recordings[other].id.clone(), recordings[home].id.clone());
+                move_witnesses(recordings, &gone, &kept);
             }
         }
         let added = join(&mut recordings[home], group, &index);
@@ -99,6 +110,17 @@ fn place(recordings: &mut Vec<Recording>, groups: Vec<Group>, new_id: &mut dyn F
         }
     }
     recordings.retain(|r| !r.files.is_empty());
+}
+
+/// The witnesses of recording `gone` become witnesses of `kept`, which took its files in.
+fn move_witnesses(recordings: &mut [Recording], gone: &str, kept: &str) {
+    for recording in recordings {
+        if recording.witness_of.as_deref() != Some(gone) {
+            continue;
+        }
+        // No recording witnesses itself.
+        recording.witness_of = (recording.id != kept).then(|| kept.to_string());
+    }
 }
 
 /// Nothing set by the user: no role, assignment, witness or rejected suggestion.

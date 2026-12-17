@@ -3,11 +3,12 @@
 //! ```text
 //! klappe-abzug --quelle <card folder> --ziel <folder> --ziel <folder> [--ziel …]
 //!              [--vorlage "{datum}/{karte}/{pfad}"] [--karte <name>]
+//!              [--proxys daneben|ordner]
 //!              [--projekt <Klappe project folder>] [--nur-ein-ziel ja|nein]
 //! ```
 
 use clap::{Parser, ValueEnum};
-use klappe_abzug::{run, Config, FileState, Progress, SingleTarget, Template};
+use klappe_abzug::{run, Config, FileState, Progress, ProxyPlace, SingleTarget, Template};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -18,6 +19,15 @@ const MIB: u64 = 1 << 20;
 enum OneTarget {
     Ja,
     Nein,
+}
+
+/// Where a camera's MP4 or MOV beside its raw clip lands.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Proxies {
+    /// Beside the raw clip, as on the card.
+    Daneben,
+    /// In a folder `Proxy` beside the raw clip, where DaVinci Resolve looks for it.
+    Ordner,
 }
 
 #[derive(Debug, Parser)]
@@ -36,6 +46,9 @@ struct Cli {
     /// Folder template below a target: {datum} {karte} {pfad} {datei}.
     #[arg(long, default_value = klappe_abzug::DEFAULT_TEMPLATE)]
     vorlage: String,
+    /// Where camera proxies land.
+    #[arg(long, value_enum, default_value = "daneben")]
+    proxys: Proxies,
     /// The card's label; the source folder's name by default.
     #[arg(long)]
     karte: Option<String>,
@@ -81,6 +94,10 @@ fn main() -> ExitCode {
         source: cli.quelle,
         targets: cli.ziel,
         template,
+        proxies: match cli.proxys {
+            Proxies::Daneben => ProxyPlace::Beside,
+            Proxies::Ordner => ProxyPlace::Subfolder,
+        },
         card: cli.karte,
         project: cli.projekt,
         single_target: match cli.nur_ein_ziel {

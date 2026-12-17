@@ -4,6 +4,7 @@ use crate::copy::{copy_file, scan, FileOutcome, SourceFile, TargetState};
 use crate::device::device_id;
 use crate::error::{io_at, AbzugError};
 use crate::mhl::{write_generation, Entry};
+use crate::proxy::{place_proxies, ProxyPlace};
 use crate::report::{
     merge_project, report_dir, write_manifest, FileState, Manifest, ManifestFile, ProjectFile,
     ProjectRun, SCHEMA,
@@ -33,6 +34,7 @@ pub struct Config {
     pub source: PathBuf,
     pub targets: Vec<PathBuf>,
     pub template: Template,
+    pub proxies: ProxyPlace,
     /// Card label; the source folder's name when `None`.
     pub card: Option<String>,
     /// A Klappe project folder to report to.
@@ -435,15 +437,16 @@ fn refuse_folders_on_card(cfg: &Config, rels: &[PathBuf]) -> Result<(), AbzugErr
     Ok(())
 }
 
-/// Refuses a template that puts two card files on one path (`{karte}/{datei}` with
-/// DCIM/100CANON/IMG_0001.JPG and DCIM/101CANON/IMG_0001.JPG).
-fn refuse_shared_paths(rels: &[PathBuf]) -> Result<(), AbzugError> {
+/// Refuses paths that put two card files on one: a template (`{karte}/{datei}` with
+/// DCIM/100CANON/IMG_0001.JPG and DCIM/101CANON/IMG_0001.JPG), or the sorting of the proxies
+/// when the card has the proxy folder already. `advice` says what helps.
+fn refuse_shared_paths(rels: &[PathBuf], advice: &str) -> Result<(), AbzugError> {
     let mut seen = std::collections::HashSet::new();
     for rel in rels {
         // `A.MOV` and `a.mov` are one file on a target that ignores case.
         if !seen.insert(folded(rel)) {
             return Err(AbzugError::Template(format!(
-                "two card files go to {} (upper and lower case count as one); add {{pfad}}",
+                "two card files go to {} (upper and lower case count as one); {advice}",
                 rel.display()
             )));
         }
@@ -458,11 +461,15 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
     let started = Zoned::now();
     let card = card_label(cfg);
     let files = scan(&cfg.source)?;
-    let rels = files
+    let mut rels = files
         .iter()
         .map(|f| cfg.template.render(&facts(f, &card)))
         .collect::<Result<Vec<_>, _>>()?;
-    refuse_shared_paths(&rels)?;
+    refuse_shared_paths(&rels, "add {pfad}")?;
+    if cfg.proxies == ProxyPlace::Subfolder {
+        place_proxies(&files, &mut rels);
+        refuse_shared_paths(&rels, "do not sort the proxies")?;
+    }
     refuse_folders_on_card(cfg, &rels)?;
     let outcomes = copy_and_verify(cfg, &files, &rels, progress);
 

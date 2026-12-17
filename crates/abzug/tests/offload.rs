@@ -196,6 +196,52 @@ fn template_sorts_by_date_and_label() {
     assert!(b.join(&day).join("Kamera-A/notes.txt").exists());
 }
 
+/// Beside as on the card by default; in `Proxy/`, where DaVinci Resolve looks, on request.
+#[test]
+fn proxies_are_sorted_only_on_request() {
+    let sb = Sandbox::new("proxies");
+    fs::write(sb.card().join("A001/clip1.nev"), b"camera original").expect("write");
+    let (a, b) = (sb.target("A"), sb.target("B"));
+    let (c, d) = (sb.target("C"), sb.target("D"));
+
+    let out = sb.abzug(&[&a, &b]);
+    assert!(out.status.success(), "{}", stdout(&out));
+    assert!(a.join("CARD01/A001/clip1.mov").is_file());
+    assert!(!a.join("CARD01/A001/Proxy").exists());
+
+    let out = sb.abzug_with(&["--proxys", "ordner"], &[&c, &d]);
+    assert!(out.status.success(), "{}", stdout(&out));
+    for target in [&c, &d] {
+        let clips = target.join("CARD01/A001");
+        assert_eq!(
+            fs::read(clips.join("Proxy/clip1.mov")).expect("proxy"),
+            CARD_FILES[0].1
+        );
+        assert!(clips.join("clip1.nev").is_file());
+        assert!(!clips.join("clip1.mov").exists());
+        // No original of that name: a clip of its own.
+        assert!(clips.join("clip2.mov").is_file());
+    }
+}
+
+/// The card has the proxy folder already: refused before copying, with the advice that helps.
+#[test]
+fn a_proxy_that_is_there_already_is_refused() {
+    let sb = Sandbox::new("proxies-there");
+    fs::write(sb.card().join("A001/clip1.nev"), b"camera original").expect("write");
+    fs::create_dir_all(sb.card().join("A001/Proxy")).expect("mkdir");
+    fs::write(sb.card().join("A001/Proxy/clip1.mov"), b"another proxy").expect("write");
+    let (a, b) = (sb.target("A"), sb.target("B"));
+
+    let out = sb.abzug_with(&["--proxys", "ordner"], &[&a, &b]);
+
+    assert!(!out.status.success());
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("do not sort the proxies"), "{text}");
+    assert!(!text.contains("{pfad}"), "{text}");
+    assert!(!a.join("CARD01").exists());
+}
+
 #[test]
 fn template_escaping_the_target_is_rejected() {
     let sb = Sandbox::new("escape");
