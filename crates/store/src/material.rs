@@ -4,9 +4,12 @@
 //! ```text
 //! <project>/material/<source-id>.yaml   one catalogue per source, bytes (services parses them)
 //! ~/.config/klappe/quellen.yaml         source id -> folder on this machine; not in the project
-//! <source folder>                       scanned and probed (probe.rs), never written
+//! <project>/material/einsortiert/       logs of files moved (arrange.rs)
+//! <source folder>                       scanned and probed (probe.rs); files in it are only moved,
+//!                                       on request (arrange.rs)
 //! ```
 
+mod arrange;
 pub(crate) mod offload;
 mod probe;
 
@@ -20,6 +23,10 @@ use jiff::Timestamp;
 use crate::error::StoreError;
 use crate::files::{self, io_err};
 
+pub use arrange::{
+    file_place, move_file, read_move_logs, remove_move_log, write_move_log, FileMove, FilePlace,
+    MoveLog, MoveState,
+};
 pub use offload::{
     offload_stamp, read_offload_runs, read_taken_runs, write_taken_runs, OffloadRun, RunState,
 };

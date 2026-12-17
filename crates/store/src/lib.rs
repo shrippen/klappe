@@ -11,6 +11,7 @@
 //! load_template_file, save_template_file ◄──► vorlagen.toml, or any template file to pass on
 //! read_tree, encode_tree, load_tree, write_changes   a folder as bytes, what a save writes, reading such bytes as a project, writing only what changed (disk.rs)
 //! read_catalogs, write_catalog, read_source_paths, scan_folder, probe_folder   the material sources (material.rs): the catalogues of `material/` as bytes, this machine's folders for them, the scan and the metadata of a source folder; read_offload_runs, read_taken_runs, write_taken_runs, offload_stamp: the report of klappe-abzug and the runs taken from it
+//! read_move_logs, write_move_log, remove_move_log, move_file, file_place   files of a source moved into other folders, with the log that undoes it (material/arrange.rs)
 //! sync_files, read_sync_file, write_sync_file, remove_sync_file, state_file, read_state, write_state, remove_state, konto_file, read_konto, write_konto, remove_konto, sync_key, move_sync_files, SyncFile   the WebDAV sync's files (abgleich.rs): the project's files with hashes, one file by its plain relative path, the sync state and the account outside the project
 //! read_device_files, write_device_file, this_device   the files of Klappe Companion's modules in `unterwegs/` as bytes, and this machine's device id (unterwegs.rs)
 //! write_atomic, write_tree, project_mtime, ..  whole-folder file operations (tree.rs)
@@ -79,9 +80,11 @@ pub use library::{builtin_forms, builtin_library, load_library, save_library};
 pub use light::builtin_lights;
 pub use lock::{load_lock, save_lock};
 pub use material::{
-    config_dir, offload_stamp, probe_folder, read_catalogs, read_offload_runs, read_source_paths,
-    read_taken_runs, scan_folder, sources_file, write_catalog, write_source_paths,
-    write_taken_runs, FileProbe, OffloadRun, Probe, RunState, Scanned, SourcePaths, Tool,
+    config_dir, file_place, move_file, offload_stamp, probe_folder, read_catalogs, read_move_logs,
+    read_offload_runs, read_source_paths, read_taken_runs, remove_move_log, scan_folder,
+    sources_file, write_catalog, write_move_log, write_source_paths, write_taken_runs, FileMove,
+    FilePlace, FileProbe, MoveLog, MoveState, OffloadRun, Probe, RunState, Scanned, SourcePaths,
+    Tool,
 };
 pub use partial::{save_contd, save_register, save_scene_numbering, save_script, save_settings};
 pub use places::{load_places, save_places};

@@ -207,7 +207,7 @@ fn is_simple(path: &str) -> bool {
 
 /// `dir` joined with `path`, if `path` is simple and no part of it that is there is a
 /// symbolic link: a write can then never land outside `dir`.
-fn checked(dir: &Path, path: &str) -> Result<PathBuf, StoreError> {
+pub(crate) fn checked(dir: &Path, path: &str) -> Result<PathBuf, StoreError> {
     let bad = || StoreError::BadPath {
         path: path.to_string(),
     };
