@@ -26,6 +26,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── unterwegs/<modul>/<gerät>.yaml  Daten vom Set aus Klappe Companion, eine Datei je Gerät (siehe unten)
 ├── unterwegs/geraete/<gerät>.yaml  Name des Geräts, eine Datei je Gerät, für alle Module (siehe unten)
 ├── unterwegs/material/<gerät>.yaml  gemeinsames Material des Projekts: LUTs, Rahmen, Falschfarben, Ziele (siehe unten)
+├── unterwegs/klecks/lauf-<gerät>.yaml  was ein Lauf von Klecks gerade liest (siehe unten)
 ├── unterwegs/sucher/<gerät>.yaml  Bilder des Suchers und sein Kameraformat (siehe unten)
 ├── .sicherung/          Sicherung ungespeicherter Änderungen (optional, siehe unten)
 └── .abgleich/           kurzlebige Kopie beim Übernehmen einer Änderung von außen (siehe unten)
@@ -973,6 +974,50 @@ recordings:
   role: main
   assigned: {scene: m4djbtj6, shot: s12-3, take: 1}
   rejected: ['role:sound']
+```
+
+### Einsortieren: `material/einsortiert/`
+
+Entscheidung D-68 (M4). Vorlage und Plan: `crates/material` (`template.rs`, `arrange.rs`);
+Verschieben und diese Dateien: `crates/store` (`material/arrange.rs`); Ablauf: `services/`.
+Alle mit eigenem `schema`, immer ganz geschrieben.
+
+- `vorlage.yaml`: wie das Projekt zuletzt einsortierte. `template` mit den Platzhaltern `{tag}`
+  (Name des Drehtags aus dem Datenblatt des Sets, sonst das Datum), `{datum}`, `{szene}`,
+  `{shot}`, `{take}`, `{rolle}`, `{kamera}`, `{quelle}`, `{pfad}` (bisheriger Ordner) und
+  `{datei}` (nur am Ende, darf fehlen); `proxy_folder: true` legt Kamera-Proxys in `Proxy/` neben
+  das Original. Rollennamen stehen in der Sprache der Oberfläche.
+- `<quellen-id>-<Zeit>.yaml`: das Protokoll eines Einsortierens, Zeit in UTC mit
+  Millisekunden. `device` ist der Rechner, der verschob (nur er führt es zu Ende oder nimmt es
+  zurück), `moves` sind alte und neue Pfade unter der Quelle.
+- Das Protokoll steht mit `state: running` da, bevor sich die erste Datei bewegt. Danach fragt
+  Klappe die Platte, wo jede Datei liegt, zieht den Katalog nach und schreibt `state: done` mit
+  den Dateien, die umgezogen sind; ohne eine solche löscht es das Protokoll. Dasselbe
+  geschieht nach einem Absturz vor dem nächsten Einlesen, Einsortieren oder Rückgängig.
+- Rückgängig nimmt das jüngste Protokoll dieses Rechners zurück und löscht es.
+
+```yaml
+schema: 1
+source: 26skhhvv
+device: e511f9c0
+at: 2026-12-17T10:17:53.071Z
+state: done
+moves:
+- from: A001/C0001.NEV
+  to: DT1/Hauptshot/C0001.NEV
+```
+
+### Ein Lauf von Klecks: `unterwegs/klecks/lauf-<gerät>.yaml`
+
+Klecks schreibt die Datei beim Start eines Laufs und löscht sie am Ende; Klappe liest sie und
+löscht sie nur, wenn der Benutzer die Sperre verwirft. `aufnahmen` sind die Ids der Aufnahmen,
+die der Lauf liest: Klappe verschiebt sie nicht. `lebenszeichen` erneuert Klecks alle 30 s; ist
+es älter als 2 Minuten, lässt sich die Sperre verwerfen. Eine unlesbare Datei sperrt alle
+Aufnahmen.
+
+```yaml
+lebenszeichen: 2026-12-17T10:17:30Z
+aufnahmen: [reyoda26]
 ```
 
 ### Wo die Quellen auf diesem Rechner liegen: `quellen.yaml`
