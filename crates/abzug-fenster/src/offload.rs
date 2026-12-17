@@ -120,6 +120,7 @@ pub(crate) fn offload(plan: &Plan, on_update: &mut dyn FnMut(Update)) -> Outcome
         source,
         targets: plan.targets.clone(),
         template,
+        proxies: plan.proxies,
         card,
         project: plan.project.clone(),
         single_target: SingleTarget::Refuse,
@@ -135,6 +136,7 @@ pub(crate) fn offload(plan: &Plan, on_update: &mut dyn FnMut(Update)) -> Outcome
 mod tests {
     use super::*;
     use crate::testdir::scratch;
+    use klappe_abzug::ProxyPlace;
     use std::fs;
     use std::path::Path;
 
@@ -159,6 +161,7 @@ mod tests {
             card_name: "A001".into(),
             targets,
             template: "{karte}/{pfad}".into(),
+            proxies: ProxyPlace::Beside,
             project: None,
         }
     }
@@ -184,6 +187,24 @@ mod tests {
         assert!(steps.iter().any(|u| u.phase == Phase::Verify));
         let last_copy = steps.iter().rfind(|u| u.phase == Phase::Copy).unwrap();
         assert_eq!(last_copy.files, 3);
+    }
+
+    #[test]
+    fn proxies_go_to_their_folder_when_chosen() {
+        let root = scratch("offload-proxies");
+        let mut plan = plan_in(&root);
+        write(&root.join("A001/DCIM/C0002.NEV"), &[1u8; 900]);
+        plan.proxies = ProxyPlace::Subfolder;
+
+        let outcome = offload(&plan, &mut |_| {});
+
+        assert_eq!(outcome.state, FileState::Ok, "{:?}", outcome.error);
+        for target in &plan.targets {
+            let clips = target.join("A001/DCIM");
+            assert!(clips.join("Proxy/C0002.MP4").is_file());
+            assert!(!clips.join("C0002.MP4").exists());
+            assert!(clips.join("100/C0001.MP4").is_file());
+        }
     }
 
     #[test]

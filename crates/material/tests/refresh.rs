@@ -149,3 +149,25 @@ fn a_filled_gap_joins_the_series() {
     kept.recordings[1].role = Some("scan".into());
     assert_eq!(refresh(&kept, all, &mut ids()).recordings.len(), 2);
 }
+
+/// A catalog from before the proxy folder was known holds the proxy as a recording of its own:
+/// the original's recording takes it in, unless the user set something on it.
+#[test]
+fn a_proxy_recorded_alone_joins_its_original() {
+    let mut old = first(&["a/Z1.NEV"]);
+    old.recordings[0].role = Some("main".into());
+    let mut proxy = first(&["a/Proxy/Z1.MP4"]);
+    proxy.recordings[0].id = "p1".into();
+    old.recordings.insert(0, proxy.recordings.remove(0));
+    old.files.append(&mut proxy.files);
+    let scan = files(&["a/Proxy/Z1.MP4", "a/Z1.NEV"]);
+
+    let joined = refresh(&old, scan.clone(), &mut ids());
+    assert_eq!(joined.recordings.len(), 1);
+    assert_eq!(joined.recordings[0].id, "r1");
+    assert_eq!(joined.recordings[0].role.as_deref(), Some("main"));
+    assert_eq!(joined.recordings[0].files.len(), 2);
+
+    old.recordings[0].role = Some("sound".into());
+    assert_eq!(refresh(&old, scan, &mut ids()).recordings.len(), 2);
+}

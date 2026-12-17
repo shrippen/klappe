@@ -15,6 +15,7 @@ pub(crate) use crate::offload::{Outcome, Update};
 use crate::plan::{self, Plan};
 use crate::settings::{config_dir, file_in, OldFile, Settings};
 use jiff::Zoned;
+use klappe_abzug::ProxyPlace;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -147,6 +148,11 @@ impl Session {
         self.save();
     }
 
+    pub(crate) fn set_proxies(&mut self, place: ProxyPlace) {
+        self.settings.proxies = place;
+        self.save();
+    }
+
     pub(crate) fn set_project(&mut self, path: Option<&Path>) {
         self.settings.project = path.map(text_of);
         self.save();
@@ -159,6 +165,7 @@ impl Session {
             card_name: self.card_name.clone(),
             targets: self.settings.targets.iter().map(PathBuf::from).collect(),
             template: self.settings.template.clone(),
+            proxies: self.settings.proxies,
             project: self.settings.project.as_ref().map(PathBuf::from),
         }
     }
@@ -189,6 +196,10 @@ impl Session {
 
     pub(crate) fn template(&self) -> &str {
         &self.settings.template
+    }
+
+    pub(crate) fn proxies(&self) -> ProxyPlace {
+        self.settings.proxies
     }
 
     fn save(&mut self) {
@@ -356,6 +367,18 @@ mod tests {
             Session::open(Some(config)).plan().targets,
             vec![root.join("b")]
         );
+    }
+
+    #[test]
+    fn the_proxy_choice_is_off_at_first_and_kept() {
+        let config = scratch("session-proxies").join("config");
+        let mut session = Session::open(Some(config.clone()));
+        assert_eq!(session.plan().proxies, ProxyPlace::Beside);
+
+        session.set_proxies(ProxyPlace::Subfolder);
+
+        let reopened = Session::open(Some(config));
+        assert_eq!(reopened.plan().proxies, ProxyPlace::Subfolder);
     }
 
     #[test]

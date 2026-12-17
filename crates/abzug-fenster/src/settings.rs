@@ -1,9 +1,9 @@
-//! What the window keeps per machine (F3): targets, template, project. No secrets.
+//! What the window keeps per machine (F3): targets, template, proxies, project. No secrets.
 //!
 //! `<config>/klappe/abzug-fenster.yaml`, the config folder as in the CLI's device id.
 
 use crate::error::FensterError;
-use klappe_abzug::DEFAULT_TEMPLATE;
+use klappe_abzug::{ProxyPlace, DEFAULT_TEMPLATE};
 use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs;
@@ -23,6 +23,8 @@ pub(crate) struct Settings {
     #[serde(default = "default_template")]
     pub template: String,
     #[serde(default)]
+    pub proxies: ProxyPlace,
+    #[serde(default)]
     pub project: Option<String>,
 }
 
@@ -35,6 +37,7 @@ impl Default for Settings {
         Self {
             targets: Vec::new(),
             template: default_template(),
+            proxies: ProxyPlace::default(),
             project: None,
         }
     }
@@ -177,6 +180,7 @@ mod tests {
         let settings = Settings {
             targets: vec!["/ssd/a".into(), "/ssd/b".into()],
             template: "{datum}/{karte}/{pfad}".into(),
+            proxies: ProxyPlace::Subfolder,
             project: Some("/film/projekt".into()),
         };
 
@@ -196,6 +200,7 @@ mod tests {
 
         assert_eq!(settings.targets, vec!["/x".to_string()]);
         assert_eq!(settings.template, DEFAULT_TEMPLATE);
+        assert_eq!(settings.proxies, ProxyPlace::Beside);
         assert_eq!(settings.project, None);
     }
 

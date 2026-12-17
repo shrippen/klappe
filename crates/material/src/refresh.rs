@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use crate::catalog::Catalog;
 use crate::file::FileInfo;
 use crate::group::{group, Group, GroupRules};
-use crate::recording::{Recording, Version};
+use crate::recording::{Part, Recording, Version};
 
 /// Merge a scan into `old`.
 ///
@@ -65,7 +65,13 @@ fn place(recordings: &mut Vec<Recording>, groups: Vec<Group>, new_id: &mut dyn F
 
     for group in groups {
         let mut holders: Vec<usize> = Vec::new();
-        for at in group.iter().filter_map(|v| index.get(&v.path)) {
+        // The original's recording is the home, not that of a proxy whose path sorts first.
+        let (proxies, rest): (Vec<_>, Vec<_>) = group.iter().partition(|v| v.part == Part::Proxy);
+        for at in rest
+            .iter()
+            .chain(&proxies)
+            .filter_map(|v| index.get(&v.path))
+        {
             if !holders.contains(at) {
                 holders.push(*at);
             }

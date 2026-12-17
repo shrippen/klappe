@@ -218,3 +218,39 @@ fn a_gopro_proxy_with_gl_joins_its_clip() {
     assert_eq!(groups.len(), 1);
     assert!(groups[0].contains(&("g/GL010042.LRV".to_string(), Part::Proxy)));
 }
+
+/// The folder DaVinci Resolve links proxies from, as `klappe-abzug` and Blackmagic's Proxy
+/// Generator fill it.
+#[test]
+fn a_video_in_the_proxy_folder_joins_its_clip() {
+    assert_eq!(
+        run(&["a/C1.NEV", "a/Proxy/C1.MP4", "a/C2.MP4", "a/Proxy/C2.mov"]),
+        vec![
+            vec![
+                ("a/C1.NEV".to_string(), Part::Original),
+                ("a/Proxy/C1.MP4".to_string(), Part::Proxy)
+            ],
+            vec![
+                ("a/C2.MP4".to_string(), Part::Original),
+                ("a/Proxy/C2.mov".to_string(), Part::Proxy)
+            ],
+        ]
+    );
+    assert_eq!(run(&["C1.NEV", "Proxy/C1.MP4"]).len(), 1);
+}
+
+#[test]
+fn a_video_in_the_proxy_folder_without_a_clip_stays_alone() {
+    let groups = run(&["a/C1.NEV", "a/Proxy/C2.MP4", "a/Other/C1.MP4"]);
+
+    assert_eq!(groups.len(), 3);
+    assert!(groups.iter().all(|g| g[0].1 == Part::Original));
+}
+
+#[test]
+fn a_gopro_chapter_keeps_its_proxy_from_the_proxy_folder() {
+    let groups = run(&["g/GX010042.MP4", "g/GX020042.MP4", "g/Proxy/GX020042.mov"]);
+
+    assert_eq!(groups.len(), 1);
+    assert!(groups[0].contains(&("g/Proxy/GX020042.mov".to_string(), Part::Proxy)));
+}

@@ -8,6 +8,7 @@ QtObject {
     property string cardJson: "null"
     property string targetsJson: "[]"
     property string templateText: "{datum}/{karte}/{pfad}"
+    property bool proxyFolder: false
     property string previewJson: JSON.stringify({example: "2026-12-06/A001/…", fault: null})
     property string projectJson: "null"
     property string gap: "gap.card"
@@ -21,6 +22,7 @@ QtObject {
     function addTarget(folder) { calls.push(["addTarget", folder]) }
     function removeTarget(index) { calls.push(["removeTarget", index]) }
     function setTemplate(text) { calls.push(["setTemplate", text]) }
+    function setProxies(sorted) { calls.push(["setProxies", sorted]) }
     function setProject(folder) { calls.push(["setProject", folder]) }
     function start() { calls.push(["start"]) }
     function again() { calls.push(["again"]) }

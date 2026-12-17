@@ -935,6 +935,9 @@ schreibt und räumt `material/` nicht auf, die Formatversion gilt dafür nicht (
   wahlweise), `witness_of` (Id der Hauptaufnahme) und `rejected` (Schlüssel abgelehnter
   Vorschläge, die nicht wiederkehren). Vorschläge selbst werden nicht gespeichert, nur berechnet.
 - `part` ist `original`, `proxy`, `sidecar`, `frame` oder `!piece n` (Kapitel n einer Aufnahme).
+  Ein Video in einem Ordner `Proxy` ist der Proxy der gleichnamigen Aufnahme eine Ebene höher
+  (`Main/Proxy/C0001.MP4` zu `Main/C0001.NEV`, so sucht ihn DaVinci Resolve); ohne eine solche ist
+  es eine eigene Aufnahme.
 - Eine Datei mit neuerem `schema`, als das Programm kennt, wird nicht gelesen und nicht
   überschrieben; das Programm meldet es.
 
