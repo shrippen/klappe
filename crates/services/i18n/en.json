@@ -1882,7 +1882,7 @@
  "error.slateNotFound": "The project has no scene {scene} with a shot {shot}; the suggestion stays.",
  "error.sortChanged": "Something changed since the preview. Nothing was moved; please open the preview again.",
  "error.undoChanged": "Files were sorted again since. Nothing was moved.",
- "error.movingElsewhere": "Another Klappe window is moving files. Try again when it is done.",
+ "error.movingElsewhere": "Another Klappe window is working on the material. Try again when it is done.",
  "error.sortedGone": "None of the sorted files is there. Is the drive connected?",
  "error.placeTaken": "Another file is at the old place: {name}. What has no room there stays sorted; undo works again later.",
  "error.nothingSorted": "There is no sorting here that can be undone.",

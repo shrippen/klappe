@@ -22,7 +22,7 @@ mod view;
 
 use std::path::{Path, PathBuf};
 
-use klappe_material::{Catalog, MaterialError, Source};
+use klappe_material::{Catalog, FileInfo, MaterialError, Source};
 use klappe_model::{random_id, Project};
 use klappe_store::SourcePaths;
 
@@ -42,6 +42,9 @@ use crate::error::ServiceError;
 use crate::set_data::SetData;
 use listing::{Loaded, Names};
 use resolve::Slates;
+
+/// How often a folder is read again because the material changed meanwhile.
+const RESCAN_TRIES: usize = 3;
 
 /// The material of one project folder on this machine.
 #[derive(Debug)]
@@ -181,22 +184,38 @@ impl Materials {
     pub fn rescan(&self, id: &str) -> Result<Vec<ProbeTool>, ServiceError> {
         self.load(id)?;
         let root = self.folder(id)?;
-        // A sorting that was cut off first: its files would read as gone and as new.
-        self.settle(id)?;
-        let old = self.load(id)?;
+        for _ in 0..RESCAN_TRIES {
+            // A sorting that was cut off first: its files would read as gone and as new.
+            self.settle(id)?;
+            let old = self.load(id)?;
+            let (files, missing) = read_folder(&root)?;
+            if self.keep_scan(id, &old, files)? {
+                return Ok(missing);
+            }
+        }
 
-        let scanned = klappe_store::scan_folder(&root)?;
-        let probe = klappe_store::probe_folder(&root, &scan::is_av);
-        let files = scanned
-            .iter()
-            .map(|s| scan::file_info(s, probe.files.get(&s.path)))
-            .collect();
+        Err(MaterialProblem::MovingElsewhere.into())
+    }
+
+    /// Saves what a reading of the folder found, if the catalogue is still `old`: another
+    /// window may have sorted files meanwhile, and the old paths would undo that. `false` when
+    /// the folder has to be read again.
+    fn keep_scan(
+        &self,
+        id: &str,
+        old: &Catalog,
+        files: Vec<FileInfo>,
+    ) -> Result<bool, ServiceError> {
+        let _lock = self.lock()?;
+        if self.load(id)? != *old || !self.open_runs(id)?.is_empty() {
+            return Ok(false);
+        }
 
         // A clash of two random ids is as unlikely as with scenes: not checked.
-        let catalog = klappe_material::refresh(&old, files, &mut random_id);
+        let catalog = klappe_material::refresh(old, files, &mut random_id);
         self.save(&catalog)?;
 
-        Ok(probe.missing)
+        Ok(true)
     }
 
     /// The recordings of a source with their files and current suggestions.
@@ -316,6 +335,18 @@ impl Materials {
     }
 }
 
+/// The files of a source's folder with their metadata, and the programs that are missing.
+fn read_folder(root: &Path) -> Result<(Vec<FileInfo>, Vec<ProbeTool>), ServiceError> {
+    let scanned = klappe_store::scan_folder(root)?;
+    let probe = klappe_store::probe_folder(root, &scan::is_av);
+    let files = scanned
+        .iter()
+        .map(|s| scan::file_info(s, probe.files.get(&s.path)))
+        .collect();
+
+    Ok((files, probe.missing))
+}
+
 /// The roles in use: the built-in list (a project's own list follows with D-68 M2).
 fn roles() -> RoleList {
     RoleList::standard()
@@ -339,4 +370,37 @@ fn empty_catalog(id: &str) -> Catalog {
 
 fn parse(bytes: &[u8]) -> Result<Catalog, ServiceError> {
     Ok(Catalog::from_yaml(&String::from_utf8_lossy(bytes))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Another window sorted while this one read the folder: the reading is of before.
+    #[test]
+    fn a_reading_of_before_is_not_kept() {
+        let root = std::env::temp_dir().join(format!("klappe-keep-scan-{}", random_id()));
+        std::fs::create_dir_all(root.join("project")).unwrap();
+        std::fs::create_dir_all(root.join("card/A")).unwrap();
+        std::fs::write(root.join("card/A/T1.WAV"), "one").unwrap();
+        let project = Project::new("Test");
+        let config = root.join("config/quellen.yaml");
+        let materials = Materials::new(&root.join("project"), &config, &project);
+        let id = materials.add_source("Karte", &root.join("card")).unwrap();
+        materials.rescan(&id).unwrap();
+
+        let old = materials.load(&id).unwrap();
+        let (files, _) = read_folder(&root.join("card")).unwrap();
+        let mut sorted = old.clone();
+        sorted.relocate(&[klappe_material::PathChange {
+            from: "A/T1.WAV".into(),
+            to: "B/T1.WAV".into(),
+        }]);
+        materials.save(&sorted).unwrap();
+
+        assert!(!materials.keep_scan(&id, &old, files.clone()).unwrap());
+        assert_eq!(materials.load(&id).unwrap(), sorted);
+        assert!(materials.keep_scan(&id, &sorted, files).unwrap());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }

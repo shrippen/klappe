@@ -15,10 +15,12 @@ use std::path::Path;
 
 use jiff::{SignedDuration, Timestamp};
 use klappe_material::{
-    arrange, ArrangeRules, Arrangement, Camera, Catalog, FileInfo, FolderTemplate, PathChange,
-    Placeholder, ProxyPlace, Recording, RoleList,
+    arrange, ArrangeRules, Arrangement, Camera, Catalog, FileInfo, FolderTemplate, Part,
+    PathChange, Placeholder, ProxyPlace, Recording, RoleList, Version,
 };
-use klappe_store::{FileMove, FilePlace, KlecksRun, MoveLock, MoveLog, MoveState, SortSettings};
+use klappe_store::{
+    FileMove, FilePlace, KlecksRun, MoveLock, MoveLog, MoveState, SortSettings, Spelling,
+};
 
 use super::view::{clock, recorded_at, MaterialScene, DAY_FORMAT};
 use super::{roles, text, MaterialProblem, Materials};
@@ -192,7 +194,7 @@ impl Materials {
         let taken = with(FilePlace::Both).next().map(|step| step.from);
         let back: Vec<FileMove> = with(FilePlace::New).collect();
 
-        log.state = MoveState::Running;
+        log.state = MoveState::Undoing;
         klappe_store::write_move_log(&self.dir, &log)?;
         let moved = back
             .iter()
@@ -223,7 +225,7 @@ impl Materials {
     }
 
     /// The lock against a second window that moves files.
-    fn lock(&self) -> Result<MoveLock, ServiceError> {
+    pub(super) fn lock(&self) -> Result<MoveLock, ServiceError> {
         let lock = klappe_store::lock_moves(self.config())?;
 
         Ok(lock.ok_or(MaterialProblem::MovingElsewhere)?)
@@ -263,9 +265,9 @@ impl Materials {
     }
 
     /// The runs of this machine that did not end.
-    fn open_runs(&self, id: &str) -> Result<Vec<MoveLog>, ServiceError> {
+    pub(super) fn open_runs(&self, id: &str) -> Result<Vec<MoveLog>, ServiceError> {
         let mut logs = klappe_store::read_move_logs(&self.dir, id)?;
-        logs.retain(|log| log.state == MoveState::Running);
+        logs.retain(|log| log.state != MoveState::Done);
         if logs.is_empty() {
             return Ok(logs);
         }
@@ -280,18 +282,31 @@ impl Materials {
         let mut now = Vec::new();
         let mut kept = Vec::new();
         let mut found = false;
+        let mut spelling = Spelling::new(&root);
         for step in &log.moves {
             let place = klappe_store::file_place(&root, step)?;
             found |= place != FilePlace::Gone;
-            match place {
-                FilePlace::New => {
-                    now.push(change(step));
-                    kept.push(step.clone());
+            match (place, log.state) {
+                (FilePlace::New, _) => {
+                    let to = spelling.of(&step.to);
+                    now.push(PathChange {
+                        from: step.from.clone(),
+                        to: to.clone(),
+                    });
+                    kept.push(FileMove {
+                        from: step.from.clone(),
+                        to,
+                    });
                 }
-                FilePlace::Old => now.push(change(&reversed(step))),
-                // To undo once the old place is free.
-                FilePlace::Both => kept.push(step.clone()),
-                FilePlace::Gone => {}
+                // It was sorted; to undo once the old place is free.
+                (FilePlace::Both, MoveState::Undoing) => kept.push(step.clone()),
+                // On the way there a file at both is one that never moved: the other was in
+                // the way.
+                (FilePlace::Old | FilePlace::Both, _) => now.push(PathChange {
+                    from: step.to.clone(),
+                    to: spelling.of(&step.from),
+                }),
+                (FilePlace::Gone, _) => {}
             }
         }
         if !found && !log.moves.is_empty() {
@@ -364,13 +379,6 @@ fn reversed(step: &FileMove) -> FileMove {
     }
 }
 
-fn change(step: &FileMove) -> PathChange {
-    PathChange {
-        from: step.from.clone(),
-        to: step.to.clone(),
-    }
-}
-
 /// The recordings of `catalog` a run of Klecks reads; all of them for a run that cannot be read.
 fn in_use(runs: &[KlecksRun], catalog: &Catalog) -> HashSet<String> {
     let reads = |id: &String| {
@@ -405,40 +413,54 @@ struct Values<'a> {
 
 impl Values<'_> {
     fn of(&self, recording: &Recording, placeholder: Placeholder) -> Option<String> {
-        let infos = || {
-            recording
-                .files
-                .iter()
-                .filter_map(|v| self.files.get(v.path.as_str()).copied())
-        };
-        let date = || recorded_at(infos()).map(|(at, offset)| clock(at, offset, DAY_FORMAT));
-        let scene = || {
-            let id = recording.assigned.scene.as_ref()?;
-            self.scenes.iter().find(|s| s.id == *id)
-        };
+        let assigned = &recording.assigned;
 
         match placeholder {
-            Placeholder::Day => date().map(|date| self.days.get(&date).cloned().unwrap_or(date)),
-            Placeholder::Date => date(),
-            Placeholder::Scene => scene().map(|s| s.number.clone()),
+            Placeholder::Day => {
+                let day = assigned.day.clone().or_else(|| self.date(recording))?;
+                Some(self.days.get(&day).cloned().unwrap_or(day))
+            }
+            Placeholder::Date => self.date(recording),
+            Placeholder::Scene => self.scene(recording).map(|s| s.number.clone()),
             Placeholder::Shot => {
-                let id = recording.assigned.shot.as_ref()?;
-                let shot = scene()?.shots.iter().find(|s| s.id == *id)?;
+                let id = assigned.shot.as_ref()?;
+                let shot = self.scene(recording)?.shots.iter().find(|s| s.id == *id)?;
                 Some(shot.label.clone())
             }
-            Placeholder::Take => recording.assigned.take.map(|take| take.to_string()),
+            Placeholder::Take => assigned.take.map(|take| take.to_string()),
             Placeholder::Role => {
                 let id = recording.role.as_ref()?;
                 let role = self.roles.roles.iter().find(|r| r.id == *id)?;
                 Some(text::role_name(self.language, role))
             }
-            Placeholder::Camera => infos()
-                .find_map(|f| f.meta.camera.as_ref())
+            Placeholder::Camera => self
+                .infos(recording)
+                .find_map(|(_, info)| info.meta.camera.as_ref())
                 .map(camera_name),
             Placeholder::Source => Some(self.source.to_string()),
             // The folder is the plan's own.
             Placeholder::Folder => None,
         }
+    }
+
+    /// The scanned files of a recording, each with the part it is.
+    fn infos<'a>(&'a self, recording: &'a Recording) -> impl Iterator<Item = (Part, &'a FileInfo)> {
+        let info = |v: &'a Version| Some((v.part, *self.files.get(v.path.as_str())?));
+
+        recording.files.iter().filter_map(info)
+    }
+
+    /// The day on the camera's clock.
+    fn date(&self, recording: &Recording) -> Option<String> {
+        let (at, offset) = recorded_at(self.infos(recording))?;
+
+        Some(clock(at, offset, DAY_FORMAT))
+    }
+
+    fn scene(&self, recording: &Recording) -> Option<&MaterialScene> {
+        let id = recording.assigned.scene.as_ref()?;
+
+        self.scenes.iter().find(|s| s.id == *id)
     }
 }
 

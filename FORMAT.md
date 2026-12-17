@@ -997,6 +997,7 @@ Alle mit eigenem `schema`, immer ganz geschrieben.
 - Solange Klappe verschiebt, hält es eine Sperre auf `einsortieren.lock` im Konfigurationsordner
   des Rechners (neben `quellen.yaml`): Ein zweites Fenster verschiebt dann nichts. Ist keine der
   Dateien zu finden (Laufwerk nicht da), bleibt das Protokoll, wie es ist.
+- Während des Zurücknehmens steht `state: undoing` da.
 - Rückgängig nimmt das jüngste Protokoll dieses Rechners zurück und löscht es. Was am alten Ort keinen Platz hat, bleibt im Protokoll.
 
 ```yaml

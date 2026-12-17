@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use klappe_datenblatt::{device_yaml, DeviceId, Mark, Now, Sheet};
 use klappe_services::{
-    Language, MaterialProblem, Materials, ProxyPlace, ServiceError, Session, SortLine, SortOptions,
-    SortPreview,
+    Assignment, Language, MaterialProblem, Materials, ProxyPlace, ServiceError, Session, SortLine,
+    SortOptions, SortPreview,
 };
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -179,10 +179,12 @@ fn a_day_is_named_by_the_data_sheet() {
     let file = project.join("unterwegs/vfx/0000000a.yaml");
     fs::write(file, device_yaml(&[sheet]).unwrap()).unwrap();
 
-    // The times exiftool would find: 00:30 on the 3rd by the camera, the 2nd in UTC.
+    // The times exiftool would find: 00:30 on the 3rd by the camera, the 2nd in UTC. The proxy
+    // was made days later; the original says when it was shot.
     let catalogue = project.join(format!("material/{}.yaml", fixture.source));
     let mut text = fs::read_to_string(&catalogue).unwrap();
     for (path, at) in [
+        (PROXY, "2026-12-20T09:00:00Z"),
         (CLIP, "2026-12-02T23:30:00Z"),
         (SOUND, "2026-12-05T09:00:00Z"),
     ] {
@@ -207,6 +209,30 @@ fn a_day_is_named_by_the_data_sheet() {
             line(SOUND, "2026-12-05/T001.WAV", ""),
         ]
     );
+}
+
+/// The day a recording is assigned to goes before the camera's clock, as in the window.
+#[test]
+fn an_assigned_day_names_the_folder() {
+    let fixture = Fixture::new("assigned");
+    let assigned = Assignment {
+        day: Some("2026-12-16".into()),
+        ..Assignment::default()
+    };
+    let id = fixture.recording(SOUND);
+    let materials = &fixture.materials;
+    materials
+        .set_assignment(&fixture.source, &id, assigned)
+        .unwrap();
+
+    let preview = fixture.preview(&SortOptions {
+        template: "{tag}".into(),
+        proxies: ProxyPlace::AsTheyLie,
+    });
+
+    assert!(preview
+        .lines
+        .contains(&line(SOUND, "2026-12-16/T001.WAV", "")));
 }
 
 #[test]
@@ -292,6 +318,32 @@ fn a_failed_run_moves_nothing() {
         fixture.undo(),
         Err(ServiceError::Material(MaterialProblem::NothingSorted))
     ));
+}
+
+/// A file that came after the last reading is in the way: the original stays what it is, and
+/// the sorting before this one is the one to undo.
+#[test]
+fn a_file_in_the_way_is_not_taken_for_the_sorted_one() {
+    let fixture = Fixture::new("way");
+    let before = fixture.card();
+    let other = SortOptions {
+        template: "B/{rolle}".into(),
+        ..by_role()
+    };
+    fixture.sort(&other).unwrap();
+    let sorted = fixture.card();
+    let sound = fixture.recording("B/Ton/T001.WAV");
+    let way = fixture.root.join("card/Ton/T001.WAV");
+    fs::create_dir_all(way.parent().unwrap()).unwrap();
+    fs::write(&way, "another").unwrap();
+
+    assert!(fixture.sort(&by_role()).is_err());
+
+    assert_eq!(fixture.recording("B/Ton/T001.WAV"), sound);
+    fs::remove_file(&way).unwrap();
+    assert_eq!(fixture.card(), sorted);
+    assert_eq!(fixture.undo().unwrap(), 3);
+    assert_eq!(fixture.card(), before);
 }
 
 /// The program died after one of three moves: the next reading finds the files, not new ones.

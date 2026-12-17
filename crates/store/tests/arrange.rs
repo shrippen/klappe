@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use klappe_store::{
     file_place, has_offload_lists, lock_moves, move_file, read_klecks_runs, read_move_logs,
     read_sort_settings, remove_klecks_run, remove_move_log, write_move_log, write_sort_settings,
-    FileMove, FilePlace, MoveLog, MoveState, SortSettings, StoreError,
+    FileMove, FilePlace, MoveLog, MoveState, SortSettings, Spelling, StoreError,
 };
 
 fn temp(name: &str) -> PathBuf {
@@ -64,6 +64,17 @@ fn a_taken_path_is_never_overwritten() {
     assert_eq!(fs::read_to_string(root.join("A/C1.NEV")).unwrap(), "one");
     assert_eq!(fs::read_to_string(root.join("B/C1.NEV")).unwrap(), "two");
     assert_eq!(file_place(&root, &way).unwrap(), FilePlace::Both);
+}
+
+/// Folders in another case, as a disk that does not tell them apart would have them.
+#[test]
+fn paths_take_the_spelling_of_the_disk() {
+    let root = temp("spelling");
+    put(&root, "ton/Tag/T1.WAV", "one");
+    let mut spelling = Spelling::new(&root);
+
+    assert_eq!(spelling.of("Ton/tag/T1.WAV"), "ton/Tag/T1.WAV");
+    assert_eq!(spelling.of("ton/Neu/T2.WAV"), "ton/Neu/T2.WAV");
 }
 
 #[test]

@@ -27,7 +27,7 @@ use crate::files::{self, io_err};
 pub use arrange::{
     file_place, has_offload_lists, lock_moves, move_file, read_move_logs, read_sort_settings,
     remove_move_log, sync_moves, write_move_log, write_sort_settings, FileMove, FilePlace,
-    MoveLock, MoveLog, MoveState, SortSettings,
+    MoveLock, MoveLog, MoveState, SortSettings, Spelling,
 };
 pub use klecks::{read_klecks_runs, remove_klecks_run, KlecksRun};
 pub use offload::{

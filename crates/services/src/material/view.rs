@@ -282,7 +282,12 @@ fn recording(
         .iter()
         .map(|file| catalog.files.iter().find(|info| info.path == file.path))
         .collect();
-    let started = recorded_at(metas.iter().flatten().copied());
+    let parts = row.files.iter().map(|file| file.part);
+    let started = recorded_at(
+        parts
+            .zip(&metas)
+            .filter_map(|(part, info)| Some((part, (*info)?))),
+    );
     let role = row
         .role
         .as_ref()
@@ -342,11 +347,16 @@ fn recording(
 }
 
 /// When a recording began: the time of the first of its files that has one, with the camera's
-/// offset.
+/// offset. A proxy or sidecar is asked last: it can be made days later.
 pub(super) fn recorded_at<'a>(
-    mut files: impl Iterator<Item = &'a FileInfo>,
+    files: impl Iterator<Item = (Part, &'a FileInfo)>,
 ) -> Option<(Timestamp, Option<i32>)> {
-    files.find_map(|info| info.meta.created.map(|at| (at, info.meta.created_offset_s)))
+    let mut files: Vec<_> = files.collect();
+    files.sort_by_key(|(part, _)| matches!(part, Part::Proxy | Part::Sidecar));
+
+    files
+        .iter()
+        .find_map(|(_, info)| info.meta.created.map(|at| (at, info.meta.created_offset_s)))
 }
 
 fn file_name(path: &str) -> String {

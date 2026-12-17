@@ -9,7 +9,7 @@
 //! The log is written before the first file moves. A crash leaves it `running`, and `place`
 //! tells for each of its moves where the file is, so the catalogue can follow the disk.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -56,6 +56,8 @@ pub struct FileMove {
 pub enum MoveState {
     /// Files move, or the program ended while they did.
     Running,
+    /// Files go back, or the program ended while they did.
+    Undoing,
     Done,
 }
 
@@ -249,6 +251,66 @@ fn plain(root: &Path, path: &str) -> Result<PathBuf, StoreError> {
     unlinked(root, path)
 }
 
+/// How the disk spells paths below the source. Where `Ton` and `ton` are one folder (exFAT,
+/// NTFS), a file moved to `Ton/T1.WAV` lies in the `ton` that was there.
+#[derive(Debug)]
+pub struct Spelling<'a> {
+    root: &'a Path,
+    /// The names in each folder asked for so far.
+    names: HashMap<String, Vec<String>>,
+}
+
+impl<'a> Spelling<'a> {
+    pub fn new(root: &'a Path) -> Self {
+        Spelling {
+            root,
+            names: HashMap::new(),
+        }
+    }
+
+    /// `path` as the disk spells it; a part that is not there stays as given.
+    pub fn of(&mut self, path: &str) -> String {
+        let mut spelled = String::new();
+        for part in path.split('/') {
+            let names = self
+                .names
+                .entry(spelled.clone())
+                .or_insert_with(|| names_in(&self.root.join(&spelled)));
+            let name = spelled_in(names, part);
+            if !spelled.is_empty() {
+                spelled.push('/');
+            }
+            spelled.push_str(name);
+        }
+
+        spelled
+    }
+}
+
+fn names_in(folder: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Vec::new();
+    };
+
+    entries
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
+/// The one of `names` that is `part`: as given, else in another case.
+fn spelled_in<'a>(names: &'a [String], part: &'a str) -> &'a str {
+    if names.iter().any(|name| name == part) {
+        return part;
+    }
+
+    let lower = part.to_lowercase();
+    names
+        .iter()
+        .find(|name| name.to_lowercase() == lower)
+        .map_or(part, String::as_str)
+}
+
 /// Whether a file is at `path`. Never one at a path `move_file` refuses, such as a link: it
 /// cannot have moved there.
 fn is_at(root: &Path, path: &str) -> Result<bool, StoreError> {
@@ -340,4 +402,20 @@ pub fn has_offload_lists(root: &Path) -> bool {
 
         manifest || name == MHL_DIR
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A disk that tells `Ton` from `ton` holds the folder as it was made; the other kind
+    /// holds only the spelling that was there.
+    #[test]
+    fn a_name_is_spelled_as_the_disk_does() {
+        let names = |found: &[&str]| found.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+
+        assert_eq!(spelled_in(&names(&["ton", "Ton"]), "Ton"), "Ton");
+        assert_eq!(spelled_in(&names(&["ton", "Bild"]), "Ton"), "ton");
+        assert_eq!(spelled_in(&names(&["Bild"]), "Ton"), "Ton");
+    }
 }

@@ -1882,7 +1882,7 @@
  "error.slateNotFound": "Das Projekt hat keine Szene {scene} mit Shot {shot}; der Vorschlag bleibt.",
  "error.sortChanged": "Seit der Vorschau hat sich etwas geändert. Nichts wurde verschoben; bitte die Vorschau neu öffnen.",
  "error.undoChanged": "Inzwischen wurde noch einmal einsortiert. Nichts wurde verschoben.",
- "error.movingElsewhere": "Ein anderes Klappe-Fenster verschiebt gerade Dateien. Danach geht es.",
+ "error.movingElsewhere": "Ein anderes Klappe-Fenster arbeitet gerade am Material. Danach geht es.",
  "error.sortedGone": "Keine der einsortierten Dateien ist da. Ist das Laufwerk angeschlossen?",
  "error.placeTaken": "Am alten Ort liegt schon eine andere Datei: {name}. Was dort keinen Platz hat, bleibt einsortiert; rückgängig geht noch einmal.",
  "error.nothingSorted": "Hier gibt es kein Einsortieren, das sich rückgängig machen lässt.",
