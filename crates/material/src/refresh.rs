@@ -65,11 +65,14 @@ fn place(recordings: &mut Vec<Recording>, groups: Vec<Group>, new_id: &mut dyn F
 
     for group in groups {
         let mut holders: Vec<usize> = Vec::new();
-        // The original's recording is the home, not that of a proxy whose path sorts first.
-        let (proxies, rest): (Vec<_>, Vec<_>) = group.iter().partition(|v| v.part == Part::Proxy);
-        for at in rest
+        // The original's recording is the home, not that of a proxy or sidecar whose path
+        // sorts first.
+        let (beside, originals): (Vec<_>, Vec<_>) = group
             .iter()
-            .chain(&proxies)
+            .partition(|v| matches!(v.part, Part::Proxy | Part::Sidecar));
+        for at in originals
+            .iter()
+            .chain(&beside)
             .filter_map(|v| index.get(&v.path))
         {
             if !holders.contains(at) {

@@ -224,6 +224,24 @@ fn proxies_are_sorted_only_on_request() {
     }
 }
 
+/// The card has the proxy folder already: refused before copying, with the advice that helps.
+#[test]
+fn a_proxy_that_is_there_already_is_refused() {
+    let sb = Sandbox::new("proxies-there");
+    fs::write(sb.card().join("A001/clip1.nev"), b"camera original").expect("write");
+    fs::create_dir_all(sb.card().join("A001/Proxy")).expect("mkdir");
+    fs::write(sb.card().join("A001/Proxy/clip1.mov"), b"another proxy").expect("write");
+    let (a, b) = (sb.target("A"), sb.target("B"));
+
+    let out = sb.abzug_with(&["--proxys", "ordner"], &[&a, &b]);
+
+    assert!(!out.status.success());
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("do not sort the proxies"), "{text}");
+    assert!(!text.contains("{pfad}"), "{text}");
+    assert!(!a.join("CARD01").exists());
+}
+
 #[test]
 fn template_escaping_the_target_is_rejected() {
     let sb = Sandbox::new("escape");

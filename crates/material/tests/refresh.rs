@@ -172,6 +172,25 @@ fn a_proxy_recorded_alone_joins_its_original() {
     assert_eq!(refresh(&old, scan, &mut ids()).recordings.len(), 2);
 }
 
+/// What lies beside the proxy joins too and never makes the proxy's recording the home, though
+/// its path sorts before the original's.
+#[test]
+fn a_proxy_with_a_sidecar_joins_its_original() {
+    let mut old = first(&["a/Z1.NEV"]);
+    old.recordings[0].role = Some("main".into());
+    let mut proxy = first(&["a/Proxy/Z1.JPG", "a/Proxy/Z1.MP4"]);
+    proxy.recordings[0].id = "p1".into();
+    old.recordings.append(&mut proxy.recordings);
+    old.files.append(&mut proxy.files);
+
+    let scan = files(&["a/Proxy/Z1.JPG", "a/Proxy/Z1.MP4", "a/Z1.NEV"]);
+    let joined = refresh(&old, scan, &mut ids());
+
+    assert_eq!(joined.recordings.len(), 1);
+    assert_eq!(joined.recordings[0].id, "r1");
+    assert_eq!(joined.recordings[0].files.len(), 3);
+}
+
 /// A witness of a recording that another takes in is then a witness of that one.
 #[test]
 fn a_witness_follows_the_recording_taken_in() {
