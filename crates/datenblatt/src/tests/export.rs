@@ -361,7 +361,11 @@ fn an_unticked_box_is_false_in_the_csv_too() {
     let lines: Vec<Vec<_>> = csv.lines().map(|l| l.split(',').collect()).collect();
     let cell = |name| lines[1][lines[0].iter().position(|c| *c == name).unwrap()];
     assert_eq!(cell("kamera.stativ"), "false", "{csv}");
-    assert_eq!(cell("einstellung_neu.hdri"), "", "a question nobody answered");
+    assert_eq!(
+        cell("einstellung_neu.hdri"),
+        "",
+        "a question nobody answered"
+    );
 }
 
 #[test]
