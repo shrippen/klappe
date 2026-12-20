@@ -359,8 +359,9 @@ fn an_unticked_box_is_false_in_the_csv_too() {
     let csv = takes_csv(&fx.sheet, fx.day).unwrap();
 
     let lines: Vec<Vec<_>> = csv.lines().map(|l| l.split(',').collect()).collect();
-    let column = lines[0].iter().position(|c| *c == "kamera.stativ").unwrap();
-    assert_eq!(lines[1][column], "false", "{csv}");
+    let cell = |name| lines[1][lines[0].iter().position(|c| *c == name).unwrap()];
+    assert_eq!(cell("kamera.stativ"), "false", "{csv}");
+    assert_eq!(cell("einstellung_neu.hdri"), "", "a question nobody answered");
 }
 
 #[test]
