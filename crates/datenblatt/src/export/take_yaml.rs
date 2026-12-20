@@ -321,11 +321,13 @@ pub fn splat_yaml(sheet: &Sheet, splat_id: Uuid) -> Result<String, VfxError> {
 
 /// What a CSV cell shows for a field value.
 pub(super) fn cell(sheet: &Sheet, field: &Field, values: &Values) -> String {
-    let value = sheet
-        .read(field, values)
-        .filter(|_| sheet.template.shown(field, values));
-    let Some(value) = value else {
+    if !sheet.template.shown(field, values) {
         return String::new();
+    }
+    let Some(value) = sheet.read(field, values) else {
+        // An unticked box is false, not unknown.
+        let unticked = field.kind == Kind::Check;
+        return if unticked { "false" } else { "" }.to_string();
     };
 
     match value {
