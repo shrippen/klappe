@@ -348,6 +348,26 @@ fn csv_has_a_column_per_enabled_take_field() {
     assert_eq!(lines.len(), 3, "header and two takes");
 }
 
+/// A box nobody ticked is false in `take.yaml`; the table left its cell empty, like "not asked".
+#[test]
+fn an_unticked_box_is_false_in_the_csv_too() {
+    let mut fx = fixture();
+    fx.sheet
+        .add_take(fx.day, slate("1", "1", 1), at(STAMP_A))
+        .unwrap();
+
+    let csv = takes_csv(&fx.sheet, fx.day).unwrap();
+
+    let lines: Vec<Vec<_>> = csv.lines().map(|l| l.split(',').collect()).collect();
+    let cell = |name| lines[1][lines[0].iter().position(|c| *c == name).unwrap()];
+    assert_eq!(cell("kamera.stativ"), "false", "{csv}");
+    assert_eq!(
+        cell("einstellung_neu.hdri"),
+        "",
+        "a question nobody answered"
+    );
+}
+
 #[test]
 fn json_holds_the_day_with_template_lenses_and_answers() {
     let (mut fx, _) = spec_sheet();
