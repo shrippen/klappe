@@ -18,7 +18,7 @@ welchem Tag gebraucht wird. Quelle für Dispo und Kalender (später).
 | DP-03 | Streifen je Drehtag in Drehreihenfolge: Szene, Umzug, Pause; Umzug und Pause mit Notiz. Eine Szene steht je Version höchstens einmal. | 1 |
 | DP-04 | Ungeplant: die Einträge des Registers (Szenen und Content Items), die in der Version auf keinem Tag stehen, in der Folge des Registers; Szenen, die nicht mehr im Buch stehen, gekennzeichnet. | 1 |
 | DP-05 | Tagessummen: Zahl der Szenen, Länge in Achtelseiten, Vorstopp, geplante Drehdauer. | 1 |
-| DP-06 | Day out of Days je Figur: Start (SW), Arbeit (W), Ende (WF), Start und Ende an einem Tag (SWF), Halten (H) zwischen zwei Arbeitstagen; dazu Arbeitstage, Haltetage, erster und letzter Tag. Figuren der Szene: sprechende aus dem Buch und die stummen des Szenenblatts. | 1 |
+| DP-06 | Day out of Days je Figur: Start (SW), Arbeit (W), Ende (WF), Start und Ende an einem Tag (SWF), Halten (H) zwischen zwei Arbeitstagen; dazu Arbeitstage, Haltetage, erster und letzter Tag. Gezählt werden Kalendertage: zwei Units am selben Datum sind ein Tag, die Daten stehen in ihrer Folge, ein Tag ohne Datum an seinem Platz im Plan. Figuren der Szene: sprechende aus dem Buch und die stummen des Szenenblatts. | 1 |
 | DP-07 | Stripboard im Fenster: Streifen ziehen, zwischen Tagen und in die Ungeplanten; Farbe nach Innen/Außen und Tag/Nacht; Cast-Nummern statt Namen. | 2 |
 | DP-08 | Versionen nebeneinander vergleichen (Yamdu: nicht aktive Pläne neben dem aktiven). | 2 |
 | DP-09 | Day out of Days auch je Drehort und je Element-Kategorie; Ausgabe als PDF, ODS, XLSX, CSV wie die Berichte (DB-61). | 2 |

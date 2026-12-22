@@ -72,6 +72,37 @@ fn a_location_comes_with_its_set() {
     assert!(text.contains("\"set\""), "{text}");
 }
 
+/// The assistant plans with what the tools give: the version's id from `overview`, the day's
+/// from `schedule`.
+#[test]
+fn a_schedule_is_planned_with_the_ids_the_tools_give() {
+    let mut session = example();
+    let mut edit = |edit: Value| {
+        let args = json!({ "edit": { "Schedule": edit } });
+        let (text, failed) = call_on(&mut session, "edit_project", args);
+        assert!(!failed, "{text}");
+        let (text, _) = call_on(&mut session, "overview", json!({}));
+        let overview: Value = serde_json::from_str(&text).unwrap_or_default();
+        assert_eq!(overview["schedules"][0]["active"], true);
+        let id = overview["schedules"][0]["id"].clone();
+        let (text, failed) = call_on(&mut session, "schedule", json!({ "schedule": id }));
+        assert!(!failed, "{text}");
+
+        serde_json::from_str::<Value>(&text).unwrap_or_default()
+    };
+
+    let view = edit(json!({ "AddSchedule": { "name": "A" } }));
+    let view = edit(json!({ "AddDay": { "schedule": view["id"], "date": null, "unit": 1 } }));
+    let view = edit(
+        json!({ "PlaceStrip": { "schedule": view["id"], "day": view["days"][0]["id"],
+        "at": 0, "strip": { "kind": "scene", "scene": "m4djbtj6" } } }),
+    );
+
+    assert_eq!(view["days"][0]["strips"][0]["scene"], "m4djbtj6");
+    let (text, failed) = call("schedule", json!({ "schedule": "none" }));
+    assert!(failed && text.contains("none"), "{text}");
+}
+
 #[test]
 fn wrong_calls_fail_with_a_reason() {
     assert_eq!(

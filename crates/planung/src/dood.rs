@@ -8,6 +8,14 @@
 //! ```
 //!
 //! Every day between two working days is a hold (DP-F2: no drop and pick-up yet).
+//!
+//! A day here is a calendar day: two units on one date are one, and dates are in order whatever
+//! the order of the schedule's days. A day without a date is a day of its own, at its place.
+//!
+//! ```text
+//! schedule   17.   15. unit 1   (none)   15. unit 2
+//! here       15. (units 1, 2)   17.   (none)
+//! ```
 
 use klappe_model::Schedule;
 
@@ -40,7 +48,22 @@ impl DayMark {
     }
 }
 
-/// One character's row; `days` has one entry per shooting day, `None` outside its first and
+/// The Day out of Days of a schedule.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Dood {
+    pub days: Vec<DoodDay>,
+    pub rows: Vec<DoodRow>,
+}
+
+/// A calendar day with the schedule's days on it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DoodDay {
+    pub date: Option<String>,
+    /// Indexes into the schedule's days, one per unit.
+    pub units: Vec<usize>,
+}
+
+/// One character's row; `days` has one entry per `Dood::days`, `None` outside its first and
 /// last day.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DoodRow {
@@ -48,27 +71,28 @@ pub struct DoodRow {
     pub days: Vec<Option<DayMark>>,
     pub work: usize,
     pub hold: usize,
-    /// Indexes into the schedule's days.
+    /// Indexes into `Dood::days`.
     pub first: usize,
     pub last: usize,
 }
 
 /// A row for each character who works on a day of `schedule`, in the order they first
 /// appear in shooting order. Scenes without facts are skipped.
-pub fn day_out_of_days(schedule: &Schedule, facts: &[SceneFacts]) -> Vec<DoodRow> {
-    let days = schedule.days.len();
+pub fn day_out_of_days(schedule: &Schedule, facts: &[SceneFacts]) -> Dood {
+    let days = calendar(schedule);
     let mut working: Vec<(String, Vec<bool>)> = Vec::new();
 
     // Who works on which day: the characters of each scene of the day.
-    for (index, day) in schedule.days.iter().enumerate() {
-        let scenes = day
-            .scenes()
+    for (index, day) in days.iter().enumerate() {
+        let units = day.units.iter().map(|at| &schedule.days[*at]);
+        let scenes = units
+            .flat_map(|unit| unit.scenes())
             .filter_map(|id| facts.iter().find(|f| f.id == id));
         for character in scenes.flat_map(|f| &f.characters) {
             let at = match working.iter().position(|(c, _)| c == character) {
                 Some(at) => at,
                 None => {
-                    working.push((character.clone(), vec![false; days]));
+                    working.push((character.clone(), vec![false; days.len()]));
                     working.len() - 1
                 }
             };
@@ -76,10 +100,38 @@ pub fn day_out_of_days(schedule: &Schedule, facts: &[SceneFacts]) -> Vec<DoodRow
         }
     }
 
-    working
+    let rows = working
         .into_iter()
         .filter_map(|(character, on)| row(character, &on))
-        .collect()
+        .collect();
+
+    Dood { days, rows }
+}
+
+/// The schedule's days as calendar days: one per date, the dates in order at the places of the
+/// dated days, e.g. `17., none, 15.` gives `15., none, 17.`.
+fn calendar(schedule: &Schedule) -> Vec<DoodDay> {
+    let mut days: Vec<DoodDay> = Vec::new();
+    for (at, day) in schedule.days.iter().enumerate() {
+        let same = |d: &&mut DoodDay| d.date.is_some() && d.date == day.date;
+        match days.iter_mut().find(same) {
+            Some(found) => found.units.push(at),
+            None => days.push(DoodDay {
+                date: day.date.clone(),
+                units: vec![at],
+            }),
+        }
+    }
+
+    // `YYYY-MM-DD` sorts as text.
+    let mut dated: Vec<DoodDay> = days.iter().filter(|d| d.date.is_some()).cloned().collect();
+    dated.sort_by(|a, b| a.date.cmp(&b.date));
+    let places = days.iter_mut().filter(|d| d.date.is_some());
+    for (place, day) in places.zip(dated) {
+        *place = day;
+    }
+
+    days
 }
 
 /// The row of a character working on the days `on`; `None` if it works on none.
@@ -166,7 +218,7 @@ mod tests {
         ];
         let schedule = schedule(&[&["1"], &["2"], &["3"], &["4"], &[]]);
 
-        let rows = day_out_of_days(&schedule, &facts);
+        let rows = day_out_of_days(&schedule, &facts).rows;
 
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].character, "anna");
@@ -186,11 +238,44 @@ mod tests {
         let facts = [facts("1", &["anna"]), facts("2", &["anna"])];
         let schedule = schedule(&[&["1", "2", "gone"]]);
 
-        let rows = day_out_of_days(&schedule, &facts);
+        let rows = day_out_of_days(&schedule, &facts).rows;
 
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].days, [Some(DayMark::StartFinish)]);
         assert_eq!(rows[0].work, 1);
+    }
+
+    /// The example of the module comment: one day per date, dates in order, a day without a
+    /// date where it stood.
+    #[test]
+    fn days_are_calendar_days() {
+        let mut schedule = schedule(&[&["3"], &["1"], &[], &["2"]]);
+        let dates = [
+            Some("2027-03-17"),
+            Some("2027-03-15"),
+            None,
+            Some("2027-03-15"),
+        ];
+        for (day, date) in schedule.days.iter_mut().zip(dates) {
+            day.date = date.map(str::to_owned);
+        }
+        let facts = [
+            facts("1", &["anna"]),
+            facts("2", &["anna"]),
+            facts("3", &["anna"]),
+        ];
+
+        let dood = day_out_of_days(&schedule, &facts);
+
+        let units: Vec<&[usize]> = dood.days.iter().map(|d| d.units.as_slice()).collect();
+        assert_eq!(units, [&[1, 3][..], &[0], &[2]]);
+        assert_eq!(dood.days[0].date.as_deref(), Some("2027-03-15"));
+        let anna = &dood.rows[0];
+        assert_eq!(
+            anna.days,
+            [Some(DayMark::Start), Some(DayMark::Finish), None]
+        );
+        assert_eq!((anna.work, anna.first, anna.last), (2, 0, 1));
     }
 
     #[test]

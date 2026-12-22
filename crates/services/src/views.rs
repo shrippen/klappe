@@ -25,7 +25,7 @@ pub use overview::{
     CastUse, CharacterRow, Elsewhere, LibraryEntry, LocationPlace, LocationRow, NotShot, Overview,
     PlaceRow, PlanRow, SceneCard, SceneRow, SceneUse, SunTexts, TemplateEntry,
 };
-pub use schedule::{DayView, DoodLine, ScheduleView, StripRow};
+pub use schedule::{DayView, DoodDayView, DoodLine, ScheduleView, StripRow};
 pub use script::ScriptRow;
 pub use set_data::{
     SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView,

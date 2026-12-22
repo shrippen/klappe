@@ -8,7 +8,7 @@ mod team_common;
 use std::num::NonZeroU8;
 
 use klappe_services::{
-    Language, OnOutside, ProjectEdit, Saved, ScheduleEdit, ScheduleView, Session, Strip,
+    DoodLine, Language, OnOutside, ProjectEdit, Saved, ScheduleEdit, ScheduleView, Session, Strip,
 };
 use team_common::open;
 
@@ -92,6 +92,57 @@ fn the_view_sums_the_days() {
     assert_eq!(marks("waerter"), ["SWF", ""]);
     assert_eq!(marks("bob"), ["", "SWF"]);
     assert_eq!(marks("crowd"), ["", "SWF"]);
+}
+
+/// A version with one day per entry: date, unit, scene.
+fn dated(name: &str, days: &[(&str, u8, &str)]) -> ScheduleView {
+    let mut s = open(name);
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+    let schedule = view(&s).id;
+    for (date, unit, scene) in days {
+        let add = ScheduleEdit::AddDay {
+            schedule: schedule.clone(),
+            date: Some((*date).into()),
+            unit: NonZeroU8::new(*unit).unwrap(),
+        };
+        edit(&mut s, add);
+        let place = ScheduleEdit::PlaceStrip {
+            schedule: schedule.clone(),
+            day: view(&s).days.last().unwrap().id.clone(),
+            at: 0,
+            strip: Strip::Scene {
+                scene: (*scene).into(),
+            },
+        };
+        edit(&mut s, place);
+    }
+
+    view(&s)
+}
+
+fn line<'a>(view: &'a ScheduleView, character: &str) -> &'a DoodLine {
+    view.dood.iter().find(|l| l.character == character).unwrap()
+}
+
+/// Two units on one date are one working day, and no hold for who works with one of them.
+#[test]
+fn two_units_share_a_working_day() {
+    let days = [
+        ("2027-03-15", 1, "aaaa"),
+        ("2027-03-15", 2, "cccc"),
+        ("2027-03-16", 1, "bbbb"),
+    ];
+
+    let view = dated("schedule-units", &days);
+
+    let (anna, waerter) = (line(&view, "anna"), line(&view, "waerter"));
+    assert_eq!((anna.work, anna.hold), (2, 0));
+    assert_eq!((waerter.work, waerter.hold), (2, 0));
+    assert_eq!(waerter.marks, ["SW", "WF"]);
+    assert_eq!((waerter.first, waerter.last), (0, 1));
+    assert_eq!(view.dood_days[0].date.as_deref(), Some("2027-03-15"));
+    let first = [view.days[0].id.clone(), view.days[1].id.clone()];
+    assert_eq!(view.dood_days[0].days, first);
 }
 
 /// Each edit is one undo step; the schedule is saved and opens again.
