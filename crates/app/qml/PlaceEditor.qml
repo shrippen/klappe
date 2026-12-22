@@ -24,6 +24,8 @@ EditorPane {
 
     // The other spellings as the form holds them until Apply.
     property var variants: []
+    /// What the box of locations stands for, kept while its list is made anew.
+    property string chosenLocation: ""
 
     title: texts.t("place.edit")
     applyText: texts.t("form.apply")
@@ -60,28 +62,29 @@ EditorPane {
         return item !== null && item.headings > 0 && nameField.text.trim() !== "" && !controller.samePlaceName(nameField.text, item.name)
     }
 
-    function load() {
+    values: function () {
+        return [item.name, item.variants, item.group, item.location]
+    }
+
+    load: function () {
         renameBook.checked = true
         variants = item ? item.variants.slice() : []
         variantField.text = ""
         nameField.text = item ? item.name : ""
         groupField.text = item ? item.group : ""
+        chosenLocation = item ? item.location : ""
         pick()
     }
 
-    // The box shows the place's location. Entry 0 is "no location yet".
+    // Shows the chosen location. Entry 0 is "no location yet".
     function pick() {
-        locationBox.currentIndex = item ? 1 + locations.findIndex(l => l.id === item.location) : 0
+        locationBox.currentIndex = 1 + locations.findIndex(l => l.id === chosenLocation)
     }
 
     // The id the box shows; "" for no location yet.
     function chosen() {
         return locationBox.currentIndex > 0 ? locations[locationBox.currentIndex - 1].id : ""
     }
-
-    onItemChanged: load()
-    // The locations arrive after the form is made, or change under it.
-    onLocationsChanged: load()
 
     submit: function () {
         if (renamed() && renameBook.checked) {
@@ -157,8 +160,9 @@ EditorPane {
         Layout.fillWidth: true
         Accessible.name: form.texts.t("place.location")
         model: [form.texts.t("place.noneYet")].concat(form.locations.map(l => l.name))
-        // A new model resets the choice.
+        // The locations arrive after the form is made, or change under it.
         onModelChanged: form.pick()
+        onActivated: index => form.chosenLocation = index > 0 ? form.locations[index - 1].id : ""
     }
     // Without a location the place can have one made from its name (D-57).
     KanteButton {

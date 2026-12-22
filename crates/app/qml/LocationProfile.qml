@@ -18,8 +18,6 @@ EditorPane {
     /// (another language, a person renamed), so the choice is kept here.
     property string chosenKind: ""
     property string chosenContact: ""
-    // What the fields were filled from: a change elsewhere (a photo) keeps what is typed.
-    property string loadedFrom: ""
 
     title: texts.t(item ? "locations.profile" : "locations.new")
     applyText: texts.t(item ? "form.apply" : "form.add")
@@ -31,16 +29,11 @@ EditorPane {
         return controller.removeLocationAsk(item.id)
     }
 
-    function stored() {
-        return item ? [item.id, item.name, item.kind || "", item.address, item.description, item.contact] : []
+    values: function () {
+        return [item.name, item.kind || "", item.address, item.description, item.contact]
     }
 
-    function load() {
-        const next = JSON.stringify(stored())
-        if (next === loadedFrom) {
-            return
-        }
-        loadedFrom = next
+    load: function () {
         nameField.text = item ? item.name : ""
         chosenKind = item && item.kind ? item.kind : ""
         addressField.text = item ? item.address : ""
@@ -54,8 +47,6 @@ EditorPane {
         kindBox.currentIndex = Math.max(0, kinds.indexOf(chosenKind))
         contactBox.currentIndex = 1 + persons.findIndex(p => p.id === chosenContact)
     }
-
-    onItemChanged: load()
 
     // One edit for the whole profile: one undo step.
     submit: function () {

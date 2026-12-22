@@ -25,7 +25,7 @@ KanteDialog {
 
     onAboutToShow: {
         form.reset()
-        form.load()
+        form.fill()
     }
     onOpened: form.forceActiveFocus()
 

@@ -24,6 +24,11 @@ EditorPane {
         return item ? JSON.parse(controller.personsFor(item.category)) : []
     }
 
+    /// What the two boxes stand for: a box whose list is made anew falls back to another entry,
+    /// so the choice is kept here.
+    property string chosenKind: ""
+    property string chosenPerson: ""
+
     /// The scene `id` is asked for.
     signal sceneRequested(string id)
 
@@ -37,18 +42,27 @@ EditorPane {
         return categories[categoryBox.currentIndex] || ""
     }
 
-    function load() {
+    values: function () {
+        return [item.name, item.description, item.category, item.status, item.responsible]
+    }
+
+    load: function () {
         nameField.text = item ? item.name : ""
         descriptionField.text = item ? item.description : ""
-        categoryBox.currentIndex = item ? categories.indexOf(item.category) : 0
+        chosenKind = item ? item.category : ""
         statusBox.currentIndex = item ? statuses.indexOf(item.status) : 0
-        loadResponsible()
+        chosenPerson = item && item.responsible ? item.responsible : ""
+        showCategory()
+        showResponsible()
+    }
+
+    function showCategory() {
+        categoryBox.currentIndex = Math.max(0, categories.indexOf(chosenKind))
     }
 
     // The box shows "none" first, then the persons.
-    function loadResponsible() {
-        const at = item && item.responsible ? people.findIndex(p => p.id === item.responsible) : -1
-        responsibleBox.currentIndex = at + 1
+    function showResponsible() {
+        responsibleBox.currentIndex = 1 + people.findIndex(p => p.id === chosenPerson)
     }
 
     // The id of the person the box shows; "" for none.
@@ -56,9 +70,6 @@ EditorPane {
         const person = people[responsibleBox.currentIndex - 1]
         return person ? person.id : ""
     }
-
-    onItemChanged: load()
-    onCategoriesChanged: load()
 
     submit: function () {
         if (!item) {
@@ -85,6 +96,8 @@ EditorPane {
         Layout.fillWidth: true
         Accessible.name: form.texts.t("elements.category")
         model: form.categories.map(c => form.texts.t("elementCategory." + c))
+        onModelChanged: form.showCategory()
+        onActivated: index => form.chosenKind = form.categories[index]
     }
 
     KanteSectionLabel {
@@ -121,8 +134,9 @@ EditorPane {
         Layout.fillWidth: true
         Accessible.name: form.texts.t("elements.responsible")
         model: [form.texts.t("elements.noResponsible")].concat(form.people.map(p => p.name))
-        // A new model resets the box: it shows the element's person again.
-        onModelChanged: form.loadResponsible()
+        // The persons may have moved in the list.
+        onModelChanged: form.showResponsible()
+        onActivated: index => form.chosenPerson = index > 0 ? form.people[index - 1].id : ""
     }
     QQC2.Label {
         objectName: "noPersons"

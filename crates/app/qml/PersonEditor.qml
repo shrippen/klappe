@@ -16,8 +16,6 @@ EditorPane {
     /// What the department box stands for: it falls back to its first entry when its model
     /// changes, so the choice is kept here.
     property string chosen: ""
-    // What the fields were filled from: a change elsewhere (a blocked time) keeps what is typed.
-    property string loadedFrom: ""
 
     title: texts.t(item ? "team.edit" : "team.new")
     applyText: texts.t(item ? "form.apply" : "form.add")
@@ -29,17 +27,11 @@ EditorPane {
         return departmentBox.currentIndex <= 0 ? "" : departments[departmentBox.currentIndex - 1]
     }
 
-    function stored() {
-        return item ? [item.id, item.name, item.department, item.function, item.agency,
-                       item.phone, item.mail, item.address] : []
+    values: function () {
+        return [item.name, item.department, item.function, item.agency, item.phone, item.mail, item.address]
     }
 
-    function load() {
-        const next = JSON.stringify(stored())
-        if (next === loadedFrom) {
-            return
-        }
-        loadedFrom = next
+    load: function () {
         nameField.text = item ? item.name : ""
         chosen = item && item.department ? item.department : ""
         functionField.text = item ? item.function : ""
@@ -54,7 +46,6 @@ EditorPane {
         departmentBox.currentIndex = departments.indexOf(chosen) + 1
     }
 
-    onItemChanged: load()
     onDepartmentsChanged: showDepartment()
 
     // One edit for the whole form, only when something changed: one undo step.
