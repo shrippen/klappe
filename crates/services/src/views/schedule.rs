@@ -19,6 +19,8 @@ pub struct ScheduleView {
     pub days: Vec<DayView>,
     /// Register entries on no day, in register order.
     pub unscheduled: Vec<StripRow>,
+    /// The calendar days the marks of `dood` stand for, e.g. two units on one date once.
+    pub dood_days: Vec<DoodDayView>,
     pub dood: Vec<DoodLine>,
 }
 
@@ -70,14 +72,25 @@ pub struct StripRow {
     pub note: String,
 }
 
+/// A column of the Day out of Days.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DoodDayView {
+    pub date: Option<String>,
+    /// The ids of the shooting days on it, one per unit.
+    pub days: Vec<String>,
+}
+
 /// A character's row of the Day out of Days.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DoodLine {
     pub character: String,
     pub name: String,
     pub cast_number: Option<u32>,
-    /// One code per day (`SW`, `W`, `WF`, `SWF`, `H`); empty outside its first and last day.
+    /// One code per `dood_days` (`SW`, `W`, `WF`, `SWF`, `H`); empty outside its first and last day.
     pub marks: Vec<&'static str>,
     pub work: usize,
     pub hold: usize,
+    /// Its first and last working day, as indexes into `dood_days`.
+    pub first: usize,
+    pub last: usize,
 }

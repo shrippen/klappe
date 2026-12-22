@@ -123,14 +123,15 @@ pub use klappe_datenblatt::{
 };
 pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};
 pub use views::{
-    AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, DayView, DoodLine,
-    ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow, LibraryEntry, LinkKind, LocationPlace,
-    LocationRow, LookElement, LookRow, Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow,
-    ReportRow, ReportTableView, SceneCard, SceneLinks, SceneRef, SceneRow, SceneUse, ScheduleName,
-    ScheduleView, ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone,
-    SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory,
-    SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow,
-    Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
+    AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, DayView,
+    DoodDayView, DoodLine, ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow, LibraryEntry,
+    LinkKind, LocationPlace, LocationRow, LookElement, LookRow, Marker, NotShot, Overview,
+    PersonRow, PlaceRow, PlanRow, ReportRow, ReportTableView, SceneCard, SceneLinks, SceneRef,
+    SceneRow, SceneUse, ScheduleName, ScheduleView, ScriptFormatRow, ScriptLine, ScriptRow,
+    Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot,
+    SetView, SetupOption, SheetCategory, SheetElement, SheetFigure, SheetLookElement, SheetView,
+    ShotFigure, ShotRow, StripRow, Suggestion, SunTexts, TemplateEntry, Track, TrackKind,
+    VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.

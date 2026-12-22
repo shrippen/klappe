@@ -10,12 +10,12 @@
 use std::collections::HashMap;
 
 use klappe_model::{BookState, Scene, Schedule, ShootDay, Strip};
-use klappe_planung::{day_out_of_days, day_totals, unscheduled, SceneFacts};
+use klappe_planung::{day_out_of_days, day_totals, unscheduled, DoodDay, DoodRow, SceneFacts};
 use klappe_script::{heading_place, heading_setting, heading_time, length_text, Setting};
 
 use super::Session;
 use crate::sheet_time::{show_planned, show_prestop};
-use crate::views::{DayView, DoodLine, ScheduleName, ScheduleView, StripRow};
+use crate::views::{DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow};
 
 /// Every register entry as its strip, by scene id.
 type Strips<'a> = HashMap<&'a str, StripRow>;
@@ -81,13 +81,24 @@ impl Session {
             .filter_map(|s| strips.get(s.id.as_str()).cloned())
             .collect();
 
+        let dood = day_out_of_days(schedule, facts);
+        let column = |d: &DoodDay| DoodDayView {
+            date: d.date.clone(),
+            days: d
+                .units
+                .iter()
+                .map(|at| schedule.days[*at].id.clone())
+                .collect(),
+        };
+
         ScheduleView {
             id: schedule.id.clone(),
             name: schedule.name.clone(),
             active: self.project.active_schedule.as_ref() == Some(&schedule.id),
             days: schedule.days.iter().map(day).collect(),
             unscheduled: open,
-            dood: self.dood_lines(schedule, facts, numbers),
+            dood_days: dood.days.iter().map(column).collect(),
+            dood: self.dood_lines(dood.rows, numbers),
         }
     }
 
@@ -118,14 +129,8 @@ impl Session {
             .collect()
     }
 
-    fn dood_lines(
-        &self,
-        schedule: &Schedule,
-        facts: &[SceneFacts],
-        numbers: &HashMap<String, u32>,
-    ) -> Vec<DoodLine> {
-        day_out_of_days(schedule, facts)
-            .into_iter()
+    fn dood_lines(&self, rows: Vec<DoodRow>, numbers: &HashMap<String, u32>) -> Vec<DoodLine> {
+        rows.into_iter()
             .map(|row| DoodLine {
                 name: self
                     .project
@@ -140,6 +145,8 @@ impl Session {
                     .collect(),
                 work: row.work,
                 hold: row.hold,
+                first: row.first,
+                last: row.last,
                 character: row.character,
             })
             .collect()

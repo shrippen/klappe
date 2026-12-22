@@ -14,7 +14,7 @@
 mod dood;
 mod totals;
 
-pub use dood::{day_out_of_days, DayMark, DoodRow};
+pub use dood::{day_out_of_days, DayMark, Dood, DoodDay, DoodRow};
 pub use totals::{day_totals, unscheduled, DayTotals};
 
 /// What the schedule needs to know of one scene.

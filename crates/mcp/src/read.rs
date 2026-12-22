@@ -5,7 +5,8 @@ use serde_json::{json, Value};
 
 use crate::tools::Outcome;
 
-/// Title, scenes with their plans, characters and locations, with ids for the other tools.
+/// Title, scenes with their plans, characters, locations and the versions of the shooting
+/// schedule, with ids for the other tools.
 pub(crate) fn overview(s: &Session, _: &Value) -> Outcome {
     let project = s.project();
     let scenes: Vec<Value> = project
@@ -36,12 +37,19 @@ pub(crate) fn overview(s: &Session, _: &Value) -> Outcome {
         .iter()
         .map(|l| json!({ "id": l.id, "name": l.name }))
         .collect();
+    let active = project.active_schedule.as_ref();
+    let schedules: Vec<Value> = project
+        .schedules
+        .iter()
+        .map(|v| json!({ "id": v.id, "name": v.name, "active": active == Some(&v.id) }))
+        .collect();
 
     pretty(&json!({
         "title": project.title,
         "scenes": scenes,
         "characters": characters,
         "locations": locations,
+        "schedules": schedules,
     }))
 }
 
@@ -71,6 +79,16 @@ pub(crate) fn plan_of<'a>(s: &'a Session, args: &Value) -> Result<&'a FloorPlan,
         .iter()
         .find(|plan| plan.id == plan_id)
         .ok_or_else(|| format!("No plan `{plan_id}` in scene `{scene_id}`."))
+}
+
+/// One version of the shooting schedule with its days, strips and sums.
+pub(crate) fn schedule(s: &Session, args: &Value) -> Outcome {
+    let id = arg(args, "schedule")?;
+    let view = s
+        .schedule(id)
+        .ok_or_else(|| format!("No schedule `{id}`."))?;
+
+    serde_json::to_string_pretty(&view).map_err(|e| e.to_string())
 }
 
 pub(crate) fn location(s: &Session, args: &Value) -> Outcome {
