@@ -171,6 +171,9 @@ impl Materials {
         if free.is_some_and(|free| free < bytes) {
             notices.push(language.text("material.copy.tight"));
         }
+        if holds_anything(target) {
+            notices.push(language.text("material.copy.notEmpty"));
+        }
         if !tree.left_out.is_empty() {
             notices.push(links_text(language, &tree.left_out));
         }
@@ -180,6 +183,11 @@ impl Materials {
 
         Ok(preview)
     }
+}
+
+/// Whether the folder has an entry: what lies there is read in with the copy.
+fn holds_anything(folder: &Path) -> bool {
+    std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_some())
 }
 
 /// `3 file(s) move · 12 file(s), 4.2 GB to copy · 120 GB free there`.
@@ -528,6 +536,7 @@ impl MaterialProblem {
             MaterialProblem::CopyFailed(misses) => misses_text(language, misses),
             MaterialProblem::CopyCancelled => language.text("error.copyCancelled"),
             MaterialProblem::TargetGone => language.text("error.copyTargetGone"),
+            MaterialProblem::TargetFull => language.text("error.copyTargetFull"),
             MaterialProblem::OldFolderGone(path) => named("error.oldFolderGone", path),
             _ => return None,
         })

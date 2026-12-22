@@ -409,6 +409,8 @@ impl Proof<'_> {
             return Err(MaterialProblem::CopyCancelled.into());
         }
         self.look_again(&tree, begun)?;
+        // Each new folder level up to the target, before the log relies on the files.
+        klappe_store::sync_moves(self.target, &steps(&tree, self.moves));
         let mut spelling = Spelling::new(self.target);
         let moves = as_spelled(&steps(&tree, self.moves), |path| spelling.of(path))?;
 
@@ -497,6 +499,7 @@ impl Proof<'_> {
                 }
                 Err(CopyFault::Cancelled) => return Err(MaterialProblem::CopyCancelled.into()),
                 Err(CopyFault::TargetGone) => return Err(MaterialProblem::TargetGone.into()),
+                Err(CopyFault::Full) => return Err(MaterialProblem::TargetFull.into()),
                 Err(CopyFault::Taken) => MissReason::Taken,
                 Err(CopyFault::Differs) => MissReason::Differs,
                 Err(CopyFault::Unlisted) => MissReason::Unlisted,

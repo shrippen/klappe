@@ -71,6 +71,8 @@ pub enum MaterialProblem {
     /// The target folder went away, or another is at its path.
     #[error("the target folder is gone or another one")]
     TargetGone,
+    #[error("no room left at the target")]
+    TargetFull,
     /// Klecks reads recordings of the source.
     #[error("Klecks is reading recordings of this source")]
     InUse,

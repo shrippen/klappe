@@ -526,6 +526,15 @@ fn the_preview_of_a_copy_says_size_and_target() {
     );
     assert!(shown.summary.contains("frei am Ziel"), "{}", shown.summary);
 
+    assert!(
+        !shown.notice.contains("liegt schon etwas"),
+        "{}",
+        shown.notice
+    );
+    fs::write(disk.join("old.txt"), "left here").unwrap();
+    let notice = preview(&disk).notice;
+    assert!(notice.contains("mit eingelesen"), "{notice}");
+
     assert_eq!(
         preview(&card(&fixture)).refusal,
         "Ziel und Quelle dürfen nicht ineinander liegen."

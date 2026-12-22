@@ -69,8 +69,20 @@ pub enum CopyFault {
     /// The source is not what the checksum list says.
     #[error("the source differs from its checksum list")]
     Unlisted,
+    /// No room left at the target, or a quota is reached: no other file fares better.
+    #[error("no room at the target")]
+    Full,
     #[error("{0}")]
-    Io(#[from] io::Error),
+    Io(io::Error),
+}
+
+impl From<io::Error> for CopyFault {
+    fn from(error: io::Error) -> Self {
+        match error.kind() {
+            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => CopyFault::Full,
+            _ => CopyFault::Io(error),
+        }
+    }
 }
 
 /// What one file is copied by.
@@ -219,7 +231,7 @@ fn copy_below(job: &CopyJob, on_bytes: &mut dyn FnMut(u64)) -> Result<(), CopyFa
     let from = job.source.join(&job.step.from);
     // No link in the target leads the copy elsewhere, least of all into the source.
     let to = unlinked(job.target, &job.step.to).map_err(|error| match error {
-        StoreError::Io { source, .. } => CopyFault::Io(source),
+        StoreError::Io { source, .. } => source.into(),
         _ => CopyFault::Taken,
     })?;
 
@@ -239,7 +251,12 @@ fn copy_below(job: &CopyJob, on_bytes: &mut dyn FnMut(u64)) -> Result<(), CopyFa
         name.finish_128()
     ));
     let done = write_part(job, &from, &part, on_bytes).and_then(|()| {
-        files::rename_new(&part, &to).map_err(|_| CopyFault::Taken)?;
+        files::rename_new(&part, &to).map_err(|error| match error {
+            StoreError::Io { source, .. } if source.kind() != io::ErrorKind::AlreadyExists => {
+                source.into()
+            }
+            _ => CopyFault::Taken,
+        })?;
         files::sync_dir(parent);
         Ok(())
     });
@@ -499,4 +516,21 @@ pub fn write_copy_log(dir: &Path, log: &CopyLog) -> Result<(), StoreError> {
 /// Deletes the log; one that is not there is fine.
 pub fn remove_copy_log(dir: &Path, log: &CopyLog) -> Result<(), StoreError> {
     files::remove_file(&log.file(dir)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_disk_and_a_quota_are_told_apart() {
+        for kind in [io::ErrorKind::StorageFull, io::ErrorKind::QuotaExceeded] {
+            assert!(matches!(
+                CopyFault::from(io::Error::from(kind)),
+                CopyFault::Full
+            ));
+        }
+        let denied = io::Error::from(io::ErrorKind::PermissionDenied);
+        assert!(matches!(CopyFault::from(denied), CopyFault::Io(_)));
+    }
 }
