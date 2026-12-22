@@ -58,6 +58,7 @@ TestCase {
         function editScene(id, n, h, l, sun) { return call("editScene", [id, l]) }
         function editPlace(id, n, v, l, g) { return call("editPlace", [id, n, v, l, g]) }
         function editPlaceInBook(id, n, l, g) { return call("editPlaceInBook", [id, n, l, g]) }
+        function placeEditOk(id, name, variants) { return true }
         function removePlace(id) { return call("removePlace", [id]) }
         function shootSceneAt(l) { return call("shootSceneAt", [l]) }
         // Makes the location, as the project then lists it.
@@ -87,6 +88,8 @@ TestCase {
     }
 
     function init() {
+        // A call the fake lacks shows up as a TypeError only.
+        failOnWarning(/placeEditOk/)
         fake.status = ""
         fake.accept = true
         fake.outside = false

@@ -183,6 +183,8 @@ Item {
         texts: area.texts
         controller: area.controller
         canvas: canvas
+        leftInset: area.leftInset
+        rightInset: area.rightInset
     }
 
     // The free 3D view (LH-94) fills the plan's place; its clicks and drags go through the same
