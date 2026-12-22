@@ -95,6 +95,7 @@ PDF, Rollenauszüge und Berichte zählen eine Szene ohne Nummer nach ihrem Platz
 Vorschlag: Überall gilt die gedruckte Nummer, roh bleibt sie nur in Eingabefeldern. Aufwand mittel. Risiko mittel, sichtbare Texte ändern sich. Datei- und Ordnernamen bleiben, wie sie sind.
 
 Beleg: Regel `crates/services/src/scene_number.rs:21`; roh `session/views.rs:42`, `session/uses.rs:32`, `session/breakdown.rs:43`, `session/shooting.rs:44`, `session/scene.rs:67`, `material/view.rs:170`; eigene Zählung `session/treatment.rs:91`, `session/goto.rs:81`, `:97`.
+- Behoben: #646
 
 ### 10. Datenblatt und Sucher führen Gerätedateien je selbst zusammen
 Jedes Handy schreibt eine eigene Datei, beim Lesen werden alle zusammengeführt. Dateiname, Prüfungen, Fehler und die Regel, welcher von zwei gleich alten Einträgen gewinnt, stehen in beiden Bausteinen. Geplant sind weitere solche Dateien für Material und Licht; jede bekäme die nächste Kopie.
