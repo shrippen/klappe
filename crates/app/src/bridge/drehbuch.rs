@@ -11,9 +11,9 @@ use klappe_services::{
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
     typed_caps, visible_entries, Align, Context, EnterStep, FormatCheck, FormatCheckRow, Gap,
     ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry, OutlineKind, PlacedBox,
-    PrintUnderline, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPages,
-    ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage, Slot, Switch, TextKind,
-    Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
+    PrintUnderline, RevisionStrip, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage,
+    ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage, Slot, Switch,
+    TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -488,6 +488,7 @@ impl qobject::Controller {
             revisions: Revisions::Off,
             watermark: None,
             highlight: Vec::new(),
+            revision_strip: RevisionStrip::Off,
         };
         let Some(s) = self.as_mut().session() else {
             return q(&print_json(&[]));

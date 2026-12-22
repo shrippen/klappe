@@ -11,6 +11,12 @@
 use klappe_model::{free_random_id, IdCase, PageStart, RevisionColor, SceneNumbering, Version};
 use klappe_script::{compare, unify_newlines, Comparison};
 
+// A child, to read the pages' texts; beside this file, as `session/` is read flat by a test.
+#[path = "revision_strip.rs"]
+mod strip;
+
+pub(crate) use strip::Strip;
+
 use super::revision_report::number_scenes;
 use super::{OnOutside, Saved, Session};
 use crate::catalog::Language;

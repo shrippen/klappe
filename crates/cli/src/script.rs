@@ -5,8 +5,8 @@ use std::process::ExitCode;
 
 use clap::Args;
 use klappe_services::{
-    error_text, lint_lines, treatment_missing_text, Existing, Language, PrintPart, Revisions,
-    SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint, Session,
+    error_text, lint_lines, treatment_missing_text, Existing, Language, PrintPart, RevisionStrip,
+    Revisions, SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint, Session,
 };
 
 use crate::open::open_project;
@@ -52,6 +52,10 @@ pub(crate) struct ScriptPdfArgs {
     /// Replace the PDFs of recipients that are in the folder already.
     #[arg(long, requires = "watermark")]
     overwrite: bool,
+    /// Print a strip down the right side of each page in the colour of the youngest revision
+    /// that changed it (K-52).
+    #[arg(long)]
+    revision_strip: bool,
     /// Lay a colour under the speeches of this character (K-15); repeat for more, each
     /// gets its own.
     #[arg(long, value_name = "NAME")]
@@ -120,6 +124,10 @@ impl ScriptPdfArgs {
             },
             watermark: None,
             highlight: self.highlight.clone(),
+            revision_strip: match self.revision_strip {
+                true => RevisionStrip::On,
+                false => RevisionStrip::Off,
+            },
         }
     }
 }
@@ -208,6 +216,7 @@ pub(crate) fn sides_pdf(
         language,
         revisions: Revisions::Off,
         watermark: None,
+        revision_strip: RevisionStrip::Off,
     };
     let written = open_project(project, language).and_then(|mut session| {
         session

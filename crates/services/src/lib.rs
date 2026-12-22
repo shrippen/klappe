@@ -107,7 +107,9 @@ pub use recipients::{Existing, Recipient, RecipientProblem};
 pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
 pub use script_format::{ScriptFormat, ScriptLoss};
-pub use script_pages::{PageBreak, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint};
+pub use script_pages::{
+    PageBreak, RevisionStrip, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint,
+};
 pub use script_part::PrintPart;
 pub use script_refs::{ChangeKind, ScriptChange};
 pub use session::track_of;

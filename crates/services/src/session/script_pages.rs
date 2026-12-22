@@ -8,10 +8,11 @@ use crate::catalog::Language;
 use crate::error::ServiceError;
 use crate::page_lines::Running;
 use crate::script_pages::{
-    lay_out, Layout, PageLock, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint, Source,
+    lay_out, Layout, PageLock, RevisionStrip, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint,
+    Source,
 };
 use crate::script_part::PrintPart;
-use crate::session::Revisions;
+use crate::session::{Revisions, Strip};
 use crate::sides::{sides, speakers, speech, Speech};
 use klappe_export::{ScriptSheet, SheetPage};
 use klappe_model::{
@@ -212,9 +213,10 @@ impl Session {
         let revision = self.revision_of(print, layout).unwrap_or_default();
         // Nor one for a name that does not speak.
         let speech = self.speech_of(layout, print).unwrap_or_default();
+        let strip = self.strip_of(print, layout).unwrap_or_default();
         let running = self.running_of(layout, &self.project.page_lines, print);
         let (setup, rev) = (&self.project.script, revision.as_ref());
-        let sheet = layout.sheet_of(setup, print, &running, rev, None, &speech);
+        let sheet = layout.sheet_of(setup, print, &running, rev, None, (&speech, &strip));
 
         klappe_export::script_sheet_pages(&sheet)
     }
@@ -269,6 +271,7 @@ impl Session {
         let layout = lay_out(&sides.text, &self.project.script, print.language, None);
         let plain = ScriptPrint {
             revisions: Revisions::Off,
+            revision_strip: RevisionStrip::Off,
             ..print.clone()
         };
         // Sides keep their own head: the figure's name, and the page number from page 2; not
@@ -277,7 +280,14 @@ impl Session {
         let lines = PageLines::default();
         let running = self.running_of(&layout, &lines, &plain);
         let setup = &self.project.script;
-        let mut sheet = layout.sheet_of(setup, &plain, &running, None, None, &speech);
+        let mut sheet = layout.sheet_of(
+            setup,
+            &plain,
+            &running,
+            None,
+            None,
+            (&speech, &Strip::default()),
+        );
         for page in &mut sheet.pages {
             page.head.left.clone_from(&sides.name);
         }
@@ -354,15 +364,16 @@ impl Session {
         let revision = self.revision_of(print, layout)?;
         let keep = layout.part_places(part)?;
         let speech = self.speech_of(layout, print)?;
+        let strip = self.strip_of(print, layout)?;
         let running = self.running_of(layout, &self.project.page_lines, print);
-        let rev = revision.as_ref();
-        let sheet = layout.sheet_of(setup, print, &running, rev, keep.as_ref(), &speech);
+        let (rev, marks) = (revision.as_ref(), (&speech, &strip));
+        let sheet = layout.sheet_of(setup, print, &running, rev, keep.as_ref(), marks);
         if print.revisions != Revisions::ChangedPages || !sheet.pages.is_empty() {
             return Ok(sheet);
         }
 
         // Is it the part that has none, or the book?
-        let book = layout.sheet_of(setup, print, &running, rev, None, &speech);
+        let book = layout.sheet_of(setup, print, &running, rev, None, marks);
         match book.pages.is_empty() {
             true => Err(ServiceError::NoChangedPages),
             false => Err(ServiceError::NoChangedPicked),
@@ -408,6 +419,7 @@ impl Session {
             revisions: Revisions::ChangedPages,
             watermark: None,
             highlight: Vec::new(),
+            revision_strip: RevisionStrip::Off,
         };
 
         self.part_sheet(&layout, &setup, &print, &PrintPart::Book)

@@ -158,6 +158,7 @@ fn close(pages: &mut Vec<ScriptPage>, lines: &mut Vec<ScriptLine>) {
     }
 
     pages.push(ScriptPage {
+        strip: None,
         lines: std::mem::take(lines),
         head,
         foot: PageLine::default(),

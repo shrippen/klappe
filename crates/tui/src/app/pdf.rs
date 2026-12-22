@@ -1,7 +1,7 @@
 //! The script as PDF (`Ctrl+E`): scene numbers and the (CONT'D) setting of the
 //! project, then the file next to the screenplay (DB-70, DB-31).
 
-use klappe_services::{error_text, Revisions, SceneNumbers, ScriptPrint};
+use klappe_services::{error_text, RevisionStrip, Revisions, SceneNumbers, ScriptPrint};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::{App, Flow, Mode, Notice};
@@ -107,6 +107,7 @@ impl App {
             revisions: Revisions::Off,
             watermark: None,
             highlight: Vec::new(),
+            revision_strip: RevisionStrip::Off,
         };
         let done = match changed {
             true => self.session.keep_contd(form.contd),

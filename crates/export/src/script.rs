@@ -15,10 +15,11 @@
 //! One column is 1/10 inch (7.2 pt, Courier 12 pt), one row 1/6 inch (12 pt).
 
 mod highlight;
+mod strip;
 
 use std::fmt::Write;
 
-use klappe_model::Paper;
+use klappe_model::{Paper, RevisionColor};
 
 use crate::canvas::num;
 use crate::layout::{paper_mm, PT_PER_MM};
@@ -141,6 +142,8 @@ pub struct ScriptPage {
     /// The texts above and below the rows, e.g. the page number `2.` top right.
     pub head: PageLine,
     pub foot: PageLine,
+    /// The revision the sheet belongs to (K-52): a strip down the right side.
+    pub strip: Option<RevisionColor>,
 }
 
 /// The title page, from the title page keys of the screenplay. Empty parts are left out.
@@ -234,7 +237,9 @@ pub(crate) fn sheet_pages(sheet: &ScriptSheet) -> Vec<SheetPage> {
         pages.push(page(texts, Vec::new()));
     }
     for one in &sheet.pages {
-        pages.push(page(page_texts(sheet, one), highlight::boxes(one)));
+        let mut boxes = highlight::boxes(one);
+        boxes.extend(strip::boxes(sheet, one));
+        pages.push(page(page_texts(sheet, one), boxes));
     }
     if pages.is_empty() {
         pages.push(page(Vec::new(), Vec::new()));
@@ -463,12 +468,12 @@ fn right_pt(columns: usize) -> f64 {
 }
 
 /// Where a revision mark stands: right of the text, and of the scene number if the line has
-/// one. Where that would end within 10 mm of the paper's edge, it stands left of the number
+/// one. Where that would end past `limit_pt` (10 mm from the paper's edge, or the revision
+/// strip), it stands left of the number
 /// (or of the text without one) on the left instead, so it is printed and covers nothing.
-fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, mark: &str) -> f64 {
+fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, (mark, limit_pt): (&str, f64)) -> f64 {
     let gap_pt = NUMBER_GAP_COLUMNS as f64 * COLUMN_PT;
     let beside_pt = right_pt(sheet.columns) + gap_pt + number.map_or(0.0, |n| width_pt(n) + gap_pt);
-    let limit_pt = size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT;
 
     if beside_pt + width_pt(mark) <= limit_pt {
         return beside_pt;
@@ -489,6 +494,10 @@ fn place_fields(out: &mut Vec<Placed>, line: &PageLine, columns: usize, at_pt: f
 
 fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
     let mut out = Vec::new();
+    let mark_limit_pt = match page.strip {
+        Some(_) => strip::limit_pt(sheet),
+        None => size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT,
+    };
 
     if let Some(revision) = &sheet.revision {
         let x_pt = right_pt(sheet.columns) - width_pt(revision);
@@ -509,7 +518,7 @@ fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
             .as_ref()
             .filter(|_| sheet.scene_numbers == SceneNumbers::Shown);
         if let Revised::Marked(mark) = line.revised {
-            let mark_pt = mark_x_pt(sheet, number, mark);
+            let mark_pt = mark_x_pt(sheet, number, (mark, mark_limit_pt));
             place(&mut out, Face::Regular, mark_pt, at_pt, mark);
         }
 

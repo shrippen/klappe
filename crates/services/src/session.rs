@@ -89,8 +89,8 @@ pub use speech::{Speech, SpokenLine};
 pub use statistics::DialogueFigure;
 pub use timeline::track_of;
 pub use treatment::treatment_missing_text;
-pub(crate) use versions::Revision;
 pub use versions::{Draft, Revisions};
+pub(crate) use versions::{Revision, Strip};
 pub use video::{frame_count as video_frame_count, VideoJob};
 
 /// Groups of the plan the timeline's layer switches show or hide.
