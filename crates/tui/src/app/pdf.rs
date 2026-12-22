@@ -105,6 +105,8 @@ impl App {
             scene_numbers: form.numbers,
             language: self.lang,
             revisions: Revisions::Off,
+            watermark: None,
+            highlight: Vec::new(),
         };
         let done = match changed {
             true => self.session.keep_contd(form.contd),

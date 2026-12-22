@@ -27,6 +27,7 @@ use crate::page_lines::{OnPage, Running};
 use crate::scene_number::printed_numbers;
 use crate::script_part::{select, PrintPart};
 use crate::session::{Revision, Revisions};
+use crate::sides::Speech;
 use crate::versions::text_language;
 
 /// The first line of a page after the first (DB-30).
@@ -90,13 +91,30 @@ impl ScriptPages {
 const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
 
 /// What a screenplay PDF is asked to be (DB-70).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptPrint {
     pub scene_numbers: SceneNumbers,
     /// Used for the words (MORE) and (CONT'D) when the project has no language (DN-05).
     pub language: Language,
     /// Mark what changed since the last locked version (DB-41).
     pub revisions: Revisions,
+    /// The recipient's name, across every page (K-16).
+    pub watermark: Option<String>,
+    /// Figures whose speeches get a colour each, in this order (K-15).
+    pub highlight: Vec<String>,
+}
+
+/// The book as it is, nothing added: the base of a print that names only what it changes.
+impl Default for ScriptPrint {
+    fn default() -> Self {
+        ScriptPrint {
+            scene_numbers: SceneNumbers::Hidden,
+            language: Language::English,
+            revisions: Revisions::Off,
+            watermark: None,
+            highlight: Vec::new(),
+        }
+    }
 }
 
 /// A laid-out screenplay, kept for the next export and for the editor.
@@ -283,11 +301,16 @@ impl Layout {
         (title, draft_date)
     }
 
+    /// The elements the pages are made of, with their text lines.
+    pub(crate) fn located(&self) -> &[Located] {
+        &self.located
+    }
+
     /// The sheet export prints: the rows of every page as columns, the head and foot of
     /// `running`, the title page from the title page keys of the text; with a `revision`, the
     /// marks of its lines and its header. With `keep` (K-12) only the pages of these places
     /// among the pages: loose sheets like those of a revision, under their own numbers,
-    /// without title page.
+    /// without title page. The speeches in `speech` are highlighted.
     pub(crate) fn sheet_of(
         &self,
         setup: &ScriptSetup,
@@ -295,11 +318,13 @@ impl Layout {
         running: &Running,
         revision: Option<&Revision>,
         keep: Option<&BTreeSet<usize>>,
+        speech: &Speech,
     ) -> ScriptSheet {
         let only_changed = print.revisions == Revisions::ChangedPages && revision.is_some();
         let loose = only_changed || keep.is_some();
         let (mut above, closing) = self.sections();
-        let pages = self.script_pages(revision, running, (only_changed, keep), &mut above);
+        let marks = (revision, speech);
+        let pages = self.script_pages(marks, running, (only_changed, keep), &mut above);
 
         // The fields in the order of `TITLE_KEYS`, so a new spelling there reaches the PDF.
         let [title, credit, author, source, draft_date, contact] =
@@ -330,6 +355,7 @@ impl Layout {
             title_page_mark: text_language(setup, print.language).text(TITLE_PAGE_KEY),
             // Loose sheets of a revision are not the script's outline.
             closing_sections: if loose { Vec::new() } else { closing },
+            watermark: print.watermark.clone(),
         }
     }
 
@@ -405,7 +431,7 @@ impl Layout {
     /// `keep` those at its places.
     fn script_pages(
         &self,
-        revision: Option<&Revision>,
+        (revision, speech): (Option<&Revision>, &Speech),
         running: &Running,
         (only_changed, keep): (bool, Option<&BTreeSet<usize>>),
         above: &mut HashMap<usize, Vec<ScriptSection>>,
@@ -459,6 +485,7 @@ impl Layout {
                             })
                             .collect(),
                         revised: self.revised(line, revision),
+                        highlight: highlight_of(line, speech),
                         sections: match (line.kind, line.offset) {
                             (PageKind::Heading, 0) => {
                                 above.remove(&line.element).unwrap_or_default()
@@ -527,6 +554,17 @@ impl Layout {
             false => Revised::No,
         }
     }
+}
+
+/// The highlighted speaker of a row: of the name (also the repeated one), parentheticals and
+/// dialogue; `(MORE)` stays plain.
+fn highlight_of(line: &klappe_script::Line, speech: &Speech) -> Option<usize> {
+    let spoken = matches!(
+        line.kind,
+        PageKind::Character | PageKind::Parenthetical | PageKind::Dialogue | PageKind::Lyrics
+    );
+
+    speech.get(&line.element).copied().filter(|_| spoken)
 }
 
 /// A printed row with a revision mark.

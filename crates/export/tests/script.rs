@@ -16,6 +16,7 @@ fn line(row: usize, col: usize, text: &str) -> ScriptLine {
         scene_number: None,
         sections: Vec::new(),
         revised: Revised::No,
+        highlight: None,
     }
 }
 
@@ -52,6 +53,7 @@ fn sheet() -> ScriptSheet {
         revision: None,
         title_page_mark: String::new(),
         closing_sections: Vec::new(),
+        watermark: None,
     }
 }
 
@@ -666,4 +668,48 @@ fn only_the_widest_mark_moves_left_on_a4() {
 
         assert_eq!(at > 108.0 + 60.0 * 7.2, i < 2, "{mark} at {at}");
     }
+}
+
+/// K-15: one field per highlighted line, as wide as its text and drawn before it.
+#[test]
+fn a_highlighted_line_has_a_field_under_its_text() {
+    let mut s = sheet();
+    s.pages[0].lines[1].highlight = Some(0);
+
+    let page = &script_sheet_pages(&s)[0];
+    assert_eq!(page.boxes.len(), 1);
+    let field = &page.boxes[0];
+    // `ANNA` at column 22, row 2.
+    assert_eq!(field.x_pt, 108.0 + 22.0 * 7.2);
+    assert_eq!(field.y_pt, 72.0 + 2.0 * 12.0);
+    assert_eq!((field.width_pt, field.height_pt), (4.0 * 7.2, 12.0));
+    assert!(field.holds(field.x_pt, field.y_pt + 10.0));
+
+    let pdf = text(&script_pdf(&s));
+    let fill = pdf.find("re f Q").unwrap();
+    assert!(fill < pdf.find("(ANNA) Tj").unwrap(), "{pdf}");
+}
+
+/// K-15: every figure has a colour of its own; after the last one they start over.
+#[test]
+fn the_colours_differ_and_start_over() {
+    let mut s = sheet();
+    s.pages[0].lines = (0..5)
+        .map(|i| {
+            let mut one = line(i, 10, "Hallo.");
+            one.highlight = Some(i);
+            one
+        })
+        .collect();
+
+    let colours: Vec<[u8; 3]> = script_sheet_pages(&s)[0]
+        .boxes
+        .iter()
+        .map(|b| b.color)
+        .collect();
+    assert_eq!(colours.len(), 5);
+    for (i, one) in colours[..4].iter().enumerate() {
+        assert!(!colours[..i].contains(one), "{colours:?}");
+    }
+    assert_eq!(colours[4], colours[0]);
 }

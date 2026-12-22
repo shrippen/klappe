@@ -14,6 +14,8 @@
 //!
 //! One column is 1/10 inch (7.2 pt, Courier 12 pt), one row 1/6 inch (12 pt).
 
+mod highlight;
+
 use std::fmt::Write;
 
 use klappe_model::Paper;
@@ -22,6 +24,9 @@ use crate::canvas::num;
 use crate::layout::{paper_mm, PT_PER_MM};
 use crate::page_lines::PageLine;
 use crate::pdf::{pdf_string, write_text, Bookmark, DocInfo, TextPage};
+use crate::watermark::Watermark;
+
+pub use highlight::PlacedBox;
 
 const COLUMN_PT: f64 = 7.2;
 pub(crate) const ROW_PT: f64 = 12.0;
@@ -126,6 +131,8 @@ pub struct ScriptLine {
     /// The sections that stand above the scene this heading starts, outermost first.
     pub sections: Vec<ScriptSection>,
     pub revised: Revised,
+    /// The place of its speaker among the highlighted figures (K-15): picks the colour.
+    pub highlight: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -174,6 +181,8 @@ pub struct ScriptSheet {
     pub title_page_mark: String,
     /// The sections after the last scene, at the end of the last page.
     pub closing_sections: Vec<ScriptSection>,
+    /// The recipient's name, across every page (K-16).
+    pub watermark: Option<String>,
 }
 
 /// A text on a page: `x_pt` from the left edge, its baseline `baseline_pt` below the top.
@@ -192,6 +201,10 @@ pub struct SheetPage {
     pub width_pt: f64,
     pub height_pt: f64,
     pub texts: Vec<Placed>,
+    /// Under the texts.
+    pub watermark: Option<Watermark>,
+    /// Coloured fields under the texts (K-15).
+    pub boxes: Vec<PlacedBox>,
 }
 
 /// The paper upright, in points.
@@ -205,25 +218,26 @@ pub(crate) fn size_pt(paper: Paper) -> (f64, f64) {
 /// least one page.
 pub(crate) fn sheet_pages(sheet: &ScriptSheet) -> Vec<SheetPage> {
     let (width_pt, height_pt) = size_pt(sheet.paper);
-    let page = |texts| SheetPage {
+    let name = sheet.watermark.as_deref().unwrap_or_default();
+    let watermark = Watermark::across(name, width_pt, height_pt);
+    let page = |texts, boxes| SheetPage {
         width_pt,
         height_pt,
         texts,
+        boxes,
+        watermark: watermark.clone(),
     };
     let mut pages = Vec::new();
 
     if !sheet.title_page.is_empty() {
-        pages.push(page(title_texts(
-            &sheet.title_page,
-            sheet.columns,
-            height_pt,
-        )));
+        let texts = title_texts(&sheet.title_page, sheet.columns, height_pt);
+        pages.push(page(texts, Vec::new()));
     }
     for one in &sheet.pages {
-        pages.push(page(page_texts(sheet, one)));
+        pages.push(page(page_texts(sheet, one), highlight::boxes(one)));
     }
     if pages.is_empty() {
-        pages.push(page(Vec::new()));
+        pages.push(page(Vec::new(), Vec::new()));
     }
 
     pages
@@ -345,9 +359,14 @@ fn section_mark(
     open.push(one.depth);
 }
 
-/// The texts of a page as PDF operators.
+/// A page as PDF operators, from the bottom up: watermark, highlight fields, texts.
 fn content(page: &SheetPage) -> String {
-    let mut out = String::new();
+    let mark = page.watermark.as_ref();
+    let mut out = mark.map(|m| m.ops(page.height_pt)).unwrap_or_default();
+    // The fields over it, the text over both.
+    for field in &page.boxes {
+        highlight::ops(&mut out, field, page.height_pt);
+    }
     for placed in &page.texts {
         text_ops(&mut out, placed, page.height_pt);
     }

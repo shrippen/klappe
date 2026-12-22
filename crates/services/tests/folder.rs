@@ -659,9 +659,8 @@ fn a_pdf_into_the_project_does_not_make_the_folder_again() {
     let (mut session, dir) = gone("gone-pdf");
     session.set_script_text("INT. KELLER - TAG\n\nEin Text.\n");
     let print = klappe_services::ScriptPrint {
-        scene_numbers: klappe_services::SceneNumbers::Hidden,
         language: klappe_services::Language::German,
-        revisions: klappe_services::Revisions::Off,
+        ..Default::default()
     };
     rename_away(&dir);
 

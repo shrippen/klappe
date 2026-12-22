@@ -5,14 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    Language, OnOutside, PageLines, PrintPart, ProjectEdit, Revisions, SceneNumbers, ScriptPrint,
-    Session, SheetPage, Venue,
-};
-
-const PRINT: ScriptPrint = ScriptPrint {
-    scene_numbers: SceneNumbers::Hidden,
-    language: Language::English,
-    revisions: Revisions::Off,
+    Existing, Language, OnOutside, PageLines, PrintPart, ProjectEdit, ScriptPrint, Session,
+    SheetPage, Venue,
 };
 
 /// The head's baseline, and the foot's on A4, in points from the top.
@@ -62,7 +56,7 @@ fn margins(s: &mut Session, print: &ScriptPrint) -> Vec<Vec<String>> {
 fn the_default_is_the_page_number_from_page_two() {
     let (_, mut s) = session("lines-default");
 
-    let pages = s.print_pages(&PRINT);
+    let pages = s.print_pages(&ScriptPrint::default());
 
     assert_eq!(
         pages.iter().map(lines_of).collect::<Vec<_>>(),
@@ -87,7 +81,7 @@ fn every_placeholder_is_filled_for_its_page() {
         },
     );
 
-    let got = margins(&mut s, &PRINT);
+    let got = margins(&mut s, &ScriptPrint::default());
 
     let want =
         |page: &str, scene: &str| ["Nachtwache {x}", page, scene].map(str::to_owned).to_vec();
@@ -117,7 +111,8 @@ fn a_part_keeps_the_numbers_of_the_book_and_sides_their_own_head() {
     );
     let out = dir.join("part.pdf");
     let pdf = |s: &mut Session, part: &PrintPart| {
-        s.export_part_pdf(&out, &PRINT, part).unwrap();
+        s.export_part_pdf(&out, &ScriptPrint::default(), part)
+            .unwrap();
         String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned()
     };
 
@@ -148,7 +143,7 @@ fn the_version_is_the_locked_one_else_the_draft_date() {
         },
     );
 
-    let page = |s: &mut Session| margins(s, &PRINT)[1][0].clone();
+    let page = |s: &mut Session| margins(s, &ScriptPrint::default())[1][0].clone();
     assert_eq!(page(&mut s), "Turm, Entwurf 3");
 
     s.save(OnOutside::Ask).unwrap();
@@ -168,7 +163,7 @@ fn the_date_is_the_day_of_the_print() {
         },
     );
 
-    let date = margins(&mut s, &PRINT)[1][1].clone();
+    let date = margins(&mut s, &ScriptPrint::default())[1][1].clone();
 
     assert_eq!(date.len(), "2026-12-22".len(), "{date}");
     assert!(date.starts_with("20"), "{date}");
@@ -200,6 +195,54 @@ fn the_project_keeps_the_lines_in_the_words_of_the_file() {
         again.page_lines(Language::English).top_left,
         "{title} {scene}"
     );
+}
+
+/// Watermark (K-16), highlight field (K-15), head and foot stand on one page together, also in
+/// each recipient's PDF.
+#[test]
+fn watermark_field_head_and_foot_share_a_page() {
+    let dir = folder("lines-together");
+    let mut s = Session::create(&dir, "Nachtwache", Language::English).unwrap();
+    s.set_script_text("INT. SAAL - DAY\n\nANNA\nHallo.\n");
+    s.set_page_lines(
+        Language::English,
+        PageLines {
+            top_left: "CONFIDENTIAL".into(),
+            bottom_right: "END {page}".into(),
+            first_page: true,
+            ..PageLines::default()
+        },
+    );
+    let print = ScriptPrint {
+        watermark: Some("Alma Ostwald".into()),
+        highlight: vec!["ANNA".into()],
+        ..ScriptPrint::default()
+    };
+
+    let pages = s.print_pages(&print);
+
+    assert_eq!(pages.len(), 1);
+    let mark = pages[0].watermark.as_ref().map(|w| w.text.as_str());
+    assert_eq!(mark, Some("Alma Ostwald"));
+    assert!(!pages[0].boxes.is_empty());
+    assert_eq!(lines_of(&pages[0]), ["CONFIDENTIAL", "1.", "END 1"]);
+
+    let out = dir.join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    let names = ["Alma Ostwald", "Zora Quandt"].map(str::to_owned);
+    let job = (&print, &PrintPart::Book);
+    let written = s
+        .export_recipient_pdfs(&out, &names, job, Existing::Keep)
+        .unwrap();
+
+    assert_eq!(written.len(), names.len());
+    for (path, name) in written.iter().zip(&names) {
+        let pdf = String::from_utf8_lossy(&std::fs::read(path).unwrap()).into_owned();
+        for want in [name.as_str(), "CONFIDENTIAL", "END 1"] {
+            assert!(pdf.contains(&format!("({want}) Tj")), "{want}: {pdf}");
+        }
+        assert!(pdf.contains(" re f Q"), "{pdf}");
+    }
 }
 
 /// A setting, as the paper: undoing an edit keeps the lines.

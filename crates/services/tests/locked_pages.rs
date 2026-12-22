@@ -4,13 +4,14 @@
 
 use std::path::Path;
 
-use klappe_services::{Language, OnOutside, Revisions, SceneNumbers, ScriptPrint, Session};
+use klappe_services::{Language, OnOutside, SceneNumbers, ScriptPrint, Session};
 
-const PRINT: ScriptPrint = ScriptPrint {
-    scene_numbers: SceneNumbers::Shown,
-    language: Language::English,
-    revisions: Revisions::Off,
-};
+fn base_print() -> ScriptPrint {
+    ScriptPrint {
+        scene_numbers: SceneNumbers::Shown,
+        ..Default::default()
+    }
+}
 
 /// Rows of action in a scene; one A4 page holds 59 rows.
 const ROWS: usize = 40;
@@ -84,7 +85,7 @@ fn line_of(s: &mut Session, label: &str) -> usize {
 /// What the PDF prints on page `index` (from 0, no title page without title fields): the
 /// texts of its rows.
 fn printed(s: &mut Session, index: usize) -> Vec<String> {
-    let pages = s.print_pages(&PRINT);
+    let pages = s.print_pages(&base_print());
 
     pages[index].texts.iter().map(|t| t.text.clone()).collect()
 }
@@ -191,7 +192,7 @@ fn the_pdf_pages_are_the_pages_of_the_editor() {
     grow(&mut s);
 
     let labels = labels(&mut s);
-    let pages = s.print_pages(&PRINT);
+    let pages = s.print_pages(&base_print());
 
     assert_eq!(pages.len(), labels.len());
     // From page 2 the label stands at the top right: `2A.`.

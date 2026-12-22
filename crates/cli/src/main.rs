@@ -12,12 +12,17 @@
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //!                       [--scene-numbers] [--revisions] [--changed-pages]
+//!                       [--scenes <list> | --pages <list>] [--highlight <name>]...
+//! klappe-cli script-pdf … --watermark <name>                       (the name across every page)
+//! klappe-cli script-pdf … --out <folder> --watermark <name>… [--overwrite]
+//!                                                       (one `<title> - <name>.pdf` per name)
 //! klappe-cli treatment-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
 //! klappe-cli script-fadein --project <folder> --out <file> [--language de|en]
 //! klappe-cli script-osf --project <folder> --out <file> [--language de|en]
 //! klappe-cli sides --project <folder> --figure <name> --out <file> [--language de|en]
+//!                  [--highlight <name>]...
 //! klappe-cli rename-figure --project <folder> --from <name> --to <name> [--language de|en]
 //! klappe-cli lock-version --project <folder> --name <name> [--language de|en]
 //! klappe-cli remove-version --project <folder> --id <version id> [--language de|en]
@@ -45,9 +50,7 @@ use klappe_services::{
     ScriptPaper, Sensor, ShotOrder, Size, Unit,
 };
 use open::open_project;
-use script::{
-    part_of, print_of, script_check, script_file, script_pdf, sides_pdf, treatment_pdf, PrintFlags,
-};
+use script::{script_check, script_file, sides_pdf, treatment_pdf, ScriptPdfArgs};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -136,38 +139,7 @@ enum Command {
     },
     /// The screenplay as PDF in Courier on A4 or US Letter, with a title page from the title
     /// page keys (DB-70).
-    ScriptPdf {
-        /// The project folder.
-        #[arg(long)]
-        project: PathBuf,
-        /// The PDF to write.
-        #[arg(long)]
-        out: PathBuf,
-        /// Paper of the pages; the project's own (A4 if never chosen) if left out.
-        #[arg(long, value_parser = script_paper_arg)]
-        paper: Option<ScriptPaper>,
-        /// Language of (MORE) and (CONT'D) when the project has none; the system's if left out.
-        #[arg(long, value_enum)]
-        language: Option<LanguageArg>,
-        /// Print the scene numbers at both sides of the headings.
-        #[arg(long)]
-        scene_numbers: bool,
-        /// Mark what changed since the last locked version: `*` in the margin and the next
-        /// revision's colour above the page number.
-        #[arg(long)]
-        revisions: bool,
-        /// Print only the pages that carry a revision mark (DB-43), under their locked
-        /// numbers, without a title page; implies --revisions.
-        #[arg(long)]
-        changed_pages: bool,
-        /// Print only the pages of these scenes by their printed numbers, as `12, 14, 20-23`,
-        /// under their page numbers (K-12).
-        #[arg(long, conflicts_with = "pages")]
-        scenes: Option<String>,
-        /// Print only these pages by their numbers, as `3-7, 9, 12A` (K-12).
-        #[arg(long)]
-        pages: Option<String>,
-    },
+    ScriptPdf(ScriptPdfArgs),
     /// The treatment as PDF in Courier (K-18): title and author, the sections as headings and
     /// the synopses of the scenes as paragraphs; names the scenes without a synopsis on stderr.
     TreatmentPdf {
@@ -193,6 +165,9 @@ enum Command {
         /// The character's name or an alias, or a cue of the book.
         #[arg(long)]
         figure: String,
+        /// Lay a colour under the speeches of this character (K-15); repeat for more.
+        #[arg(long, value_name = "NAME")]
+        highlight: Vec<String>,
         /// The PDF to write.
         #[arg(long)]
         out: PathBuf,
@@ -313,26 +288,7 @@ fn main() -> ExitCode {
             &out,
             language_of(language),
         ),
-        Command::ScriptPdf {
-            project,
-            out,
-            paper,
-            language,
-            scene_numbers,
-            revisions,
-            changed_pages,
-            scenes,
-            pages,
-        } => {
-            let flags = PrintFlags {
-                scene_numbers,
-                revisions,
-                changed_pages,
-            };
-            let print = print_of(language_of(language), flags);
-
-            script_pdf(&project, &out, paper, (&print, &part_of(scenes, pages)))
-        }
+        Command::ScriptPdf(args) => args.run(),
         Command::TreatmentPdf {
             project,
             out,
@@ -364,9 +320,10 @@ fn main() -> ExitCode {
         Command::Sides {
             project,
             figure,
+            highlight,
             out,
             language,
-        } => sides_pdf(&project, &figure, &out, language_of(language)),
+        } => sides_pdf(&project, (&figure, highlight), &out, language_of(language)),
         Command::Versions(command) => command.run(),
         Command::Settings(args) => args.run(),
         Command::Material(args) => args.run(),

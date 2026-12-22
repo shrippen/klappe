@@ -43,6 +43,7 @@ mod table;
 mod treatment;
 mod vfx_sheet;
 mod video;
+mod watermark;
 mod xlsx;
 
 use klappe_model::FloorPlan;
@@ -61,12 +62,13 @@ pub use report::{
     tables_pdf, tables_xlsx, ExtractBox, ExtractPage, ReportTable,
 };
 pub use script::{
-    Face, Placed, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptRun, ScriptSection,
-    ScriptSheet, SheetPage, TitlePage, Underline, ASCENT_PT as SCRIPT_ASCENT_PT,
+    Face, Placed, PlacedBox, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptRun,
+    ScriptSection, ScriptSheet, SheetPage, TitlePage, Underline, ASCENT_PT as SCRIPT_ASCENT_PT,
     FONT_PT as SCRIPT_FONT_PT,
 };
 pub use treatment::{Treatment, TreatmentPart};
 pub use video::{video_program_found, VideoSpec, VideoWriter, FFMPEG};
+pub use watermark::Watermark;
 
 /// The plan on one page as SVG.
 pub fn svg(list: &DisplayList, page: &Page, theme: Theme) -> Result<String, ExportError> {

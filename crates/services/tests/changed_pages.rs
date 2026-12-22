@@ -3,20 +3,21 @@
 
 use std::path::Path;
 
-use klappe_services::{
-    Language, OnOutside, Revisions, SceneNumbers, ScriptPrint, ServiceError, Session,
-};
+use klappe_services::{Language, OnOutside, Revisions, ScriptPrint, ServiceError, Session};
 
-const PRINT: ScriptPrint = ScriptPrint {
-    scene_numbers: SceneNumbers::Hidden,
-    language: Language::English,
-    revisions: Revisions::On,
-};
+fn base_print() -> ScriptPrint {
+    ScriptPrint {
+        revisions: Revisions::On,
+        ..Default::default()
+    }
+}
 
-const CHANGED: ScriptPrint = ScriptPrint {
-    revisions: Revisions::ChangedPages,
-    ..PRINT
-};
+fn changed_print() -> ScriptPrint {
+    ScriptPrint {
+        revisions: Revisions::ChangedPages,
+        ..Default::default()
+    }
+}
 
 /// Rows of action in a scene; one A4 page holds 59 rows.
 const ROWS: usize = 40;
@@ -75,15 +76,15 @@ fn only_pages_with_a_mark_are_printed_under_their_numbers() {
     lock(&mut s);
     change(&mut s);
 
-    let all = labels(&mut s, &PRINT);
+    let all = labels(&mut s, &base_print());
     let marked: Vec<Vec<String>> = s
-        .print_pages(&PRINT)
+        .print_pages(&base_print())
         .iter()
         .zip(&all)
         .filter(|(page, _)| page.texts.iter().any(|t| t.text == "**"))
         .map(|(_, label)| label.clone())
         .collect();
-    let changed = labels(&mut s, &CHANGED);
+    let changed = labels(&mut s, &changed_print());
 
     assert!(
         changed.len() >= 2 && changed.len() < all.len(),
@@ -107,9 +108,9 @@ fn the_pdf_has_the_changed_pages_and_the_revision_header() {
     lock(&mut s);
     change(&mut s);
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("changed-pdf.pdf");
-    let count = s.print_pages(&CHANGED).len();
+    let count = s.print_pages(&changed_print()).len();
 
-    s.export_script_pdf(&path, &CHANGED).unwrap();
+    s.export_script_pdf(&path, &changed_print()).unwrap();
 
     let pdf = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
     assert!(pdf.contains(&format!("/Count {count}")), "{pdf}");
@@ -129,7 +130,7 @@ fn the_title_page_stays_out() {
     );
 
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("changed-title.pdf");
-    s.export_script_pdf(&path, &CHANGED).unwrap();
+    s.export_script_pdf(&path, &changed_print()).unwrap();
     let pdf = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
 
     assert!(!pdf.contains("(NACHTWACHE) Tj"), "{pdf}");
@@ -142,7 +143,7 @@ fn without_a_locked_version_nothing_is_written() {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("changed-none.pdf");
     let _ = std::fs::remove_file(&path);
 
-    let result = s.export_script_pdf(&path, &CHANGED);
+    let result = s.export_script_pdf(&path, &changed_print());
 
     assert!(matches!(result, Err(ServiceError::NoVersions)));
     assert!(!path.exists());
@@ -155,7 +156,7 @@ fn without_a_change_nothing_is_written() {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("changed-same.pdf");
     let _ = std::fs::remove_file(&path);
 
-    let result = s.export_script_pdf(&path, &CHANGED);
+    let result = s.export_script_pdf(&path, &changed_print());
 
     assert!(matches!(result, Err(ServiceError::NoChangedPages)));
     assert!(!path.exists());
@@ -185,8 +186,8 @@ fn a_new_page_without_a_mark_is_printed() {
     );
     s.set_script_text(&text);
 
-    let all = texts(&mut s, &PRINT);
-    let changed = texts(&mut s, &CHANGED);
+    let all = texts(&mut s, &base_print());
+    let changed = texts(&mut s, &changed_print());
 
     let carried = all.iter().find(|p| has(p, "Scene 2 line 8.")).unwrap();
     assert!(has(carried, "1A."), "{all:?}");
@@ -216,8 +217,8 @@ fn struck_pages_and_the_page_that_lost_text_are_printed() {
     );
     s.set_script_text(&format!("{}{}", &text[..from], &text[to..]));
 
-    let all = texts(&mut s, &PRINT);
-    let changed = texts(&mut s, &CHANGED);
+    let all = texts(&mut s, &base_print());
+    let changed = texts(&mut s, &changed_print());
 
     assert!(
         all.iter().any(|p| p.iter().any(|t| t.contains("OMITTED"))),
@@ -245,7 +246,7 @@ fn a_book_of_a_title_page_still_prints_without_revisions() {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("changed-title-only.pdf");
     let off = ScriptPrint {
         revisions: Revisions::Off,
-        ..PRINT
+        ..base_print()
     };
 
     s.export_script_pdf(&path, &off).unwrap();
@@ -283,7 +284,7 @@ fn a_moved_scene_prints_the_pages_it_left_and_came_to() {
         &text[roof..]
     ));
 
-    let changed = labels(&mut s, &CHANGED);
+    let changed = labels(&mut s, &changed_print());
 
     let want: Vec<Vec<String>> = ["2.", "2A.", "2B.", "5.", "6."]
         .iter()
@@ -309,7 +310,7 @@ fn a_version_without_pages_cannot_print_changed_pages() {
     );
     let path = dir.join("old.pdf");
 
-    let result = s.export_script_pdf(&path, &CHANGED);
+    let result = s.export_script_pdf(&path, &changed_print());
 
     assert!(matches!(result, Err(ServiceError::NoLockedPages)));
     assert!(!path.exists());
