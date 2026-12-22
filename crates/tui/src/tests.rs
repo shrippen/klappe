@@ -97,7 +97,7 @@ fn frame_shows_scene_list_text_and_status() {
     let frame = screen(&mut app, 120, 20);
 
     assert!(frame.contains("Scenes"), "{frame}");
-    assert!(frame.contains("Scene 1/1"), "{frame}");
+    assert!(frame.contains("Scene 12 · 1/1"), "{frame}");
     assert!(frame.contains("12  INT. SÄNGERSAAL – TAG"), "{frame}");
     assert!(frame.contains("Elisabeth tritt an den Tisch."), "{frame}");
     assert!(frame.contains("beispiel.klappe"), "{frame}");
@@ -145,7 +145,7 @@ fn german_frame_has_german_texts() {
     let frame = screen(&mut app, 100, 20);
 
     assert!(frame.contains("Szenen"), "{frame}");
-    assert!(frame.contains("Szene 1/1"), "{frame}");
+    assert!(frame.contains("Szene 12 · 1/1"), "{frame}");
     assert!(frame.contains("Figuren: 2"), "{frame}");
     assert!(frame.contains("Speichern"), "{frame}");
     assert!(!frame.contains("Scene"), "{frame}");

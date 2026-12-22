@@ -90,7 +90,7 @@ pub(crate) fn draw_goto(frame: &mut Frame, app: &App) {
             let scene = &app.analysis.scenes[i];
             ListItem::new(Line::from(vec![
                 Span::styled(
-                    format!("{}  ", scene.display_number(i)),
+                    format!("{}  ", app.scene_number(i)),
                     Style::new().fg(theme::MUTED),
                 ),
                 Span::styled(scene.heading.as_str(), Style::new().fg(theme::TEXT)),

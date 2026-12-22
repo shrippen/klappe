@@ -1,5 +1,6 @@
 //! The object library: save to, import and export.
 
+use super::export::saved_text;
 use super::qobject;
 use crate::fileurl;
 use crate::object;
@@ -7,7 +8,8 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::error_text;
-use klappe_services::{Field, ServiceError};
+use klappe_services::{Field, Language, ServiceError};
+use std::path::Path;
 
 /// What `importLibrary` and `exportLibrary` pass on: the `kind` the window sends.
 #[derive(Clone, Copy)]
@@ -129,10 +131,34 @@ impl qobject::Controller {
         };
 
         self.say_export(&path, result, |count| {
-            let text = language.text(&kind.key("exported"));
-            let text = text.replace("{count}", &count.to_string());
-
-            text.replace("{path}", &path.to_string_lossy())
+            exported_text(language, kind, count, &path)
         })
+    }
+}
+
+/// "2 object(s) saved: …" for `count` of `kind` written to `path`.
+fn exported_text(language: Language, kind: Passed, count: usize, path: &Path) -> String {
+    let text = saved_text(language, &kind.key("exported"), path);
+
+    text.replace("{count}", &count.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The header elides the folder alone, so the file name stands before it.
+    #[test]
+    fn exported_names_file_then_folder() {
+        let path = Path::new("/home/a/filme/sehr-langer-ordner/objekte.toml");
+
+        assert_eq!(
+            exported_text(Language::German, Passed::Objects, 2, path),
+            "2 Objekt(e) gespeichert: objekte.toml in /home/a/filme/sehr-langer-ordner"
+        );
+        assert_eq!(
+            exported_text(Language::English, Passed::Templates, 3, path),
+            "3 template(s) saved: objekte.toml in /home/a/filme/sehr-langer-ordner"
+        );
     }
 }

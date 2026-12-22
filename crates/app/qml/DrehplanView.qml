@@ -263,10 +263,11 @@ Item {
                 Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Menu, Qt.Key_Escape].includes(key)
     }
 
-    // Delete takes the strip off its day.
+    // Delete and the menu take the strip off its day; the focus stays in the board.
     function removeKeyed(source) {
         remove(source)
-        if (openFolded && source.day !== "") {
+        // A scene shows again among those on no day, if they are in view; a move or break is gone.
+        if (source.day !== "" && (openFolded || source.kind !== "scene")) {
             focusPlace(source.day, source.at)
             return
         }

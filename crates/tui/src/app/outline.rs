@@ -75,6 +75,15 @@ impl App {
             .position(|e| e.scene == Some(scene))
     }
 
+    /// The number scene `scene` is printed with, as the outline lists it.
+    pub(crate) fn scene_number(&self, scene: usize) -> &str {
+        let entry = self.entry_of_scene(scene);
+
+        entry
+            .and_then(|e| self.outline_info.get(e)?.number.as_deref())
+            .unwrap_or_default()
+    }
+
     /// The list's pane for the mouse, as the last frame drew it.
     pub(crate) fn set_list_area(&mut self, area: Rect) {
         self.list_area = area;
