@@ -131,6 +131,21 @@ impl qobject::Controller {
         )))
     }
 
+    pub(super) fn set_element_use(
+        self: Pin<&mut Self>,
+        scene: &QString,
+        element: &QString,
+        count: &QString,
+        note: &QString,
+    ) -> bool {
+        self.commit_project(Ok(ProjectEdit::Breakdown(BreakdownEdit::SetElementUse {
+            scene: scene.to_string(),
+            element: element.to_string(),
+            count: count.to_string(),
+            note: note.to_string(),
+        })))
+    }
+
     pub(super) fn take_suggestion(
         self: Pin<&mut Self>,
         scene: &QString,

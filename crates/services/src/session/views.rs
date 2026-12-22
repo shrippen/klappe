@@ -286,6 +286,7 @@ impl Session {
                     id: c.id.clone(),
                     x_m: place.at.x_m,
                     y_m: place.at.y_m,
+                    facing_deg: place.facing_deg,
                     aspect: c.aspect,
                     label: c.label.clone(),
                     reach_m: CAMERA_REACH_M,

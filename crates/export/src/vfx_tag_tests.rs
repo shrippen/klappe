@@ -12,6 +12,8 @@ const BODY_M: f64 = 0.5;
 /// The plan is this wide, so that it is drawn at a small scale.
 const WIDE_M: f64 = 100.0;
 const SMALL_SCALE_PT_PER_M: f64 = 15.0;
+/// How far a caption centred on the body may be off.
+const CENTRED_PT: f64 = 1.0;
 
 fn page() -> Page {
     let texts = Texts {
@@ -94,7 +96,7 @@ fn the_tag_stands_above_the_body_at_a_small_scale() {
         "{text:?} is not above {cy} - {radius_pt}"
     );
     assert!(
-        (text.0 - cx).abs() < radius_pt + 1.0 * WIDE_M,
-        "centred on the body"
+        (text.0 - cx).abs() < CENTRED_PT,
+        "{text:?} is not centred on {cx}"
     );
 }

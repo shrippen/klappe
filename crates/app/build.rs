@@ -154,6 +154,7 @@ const PAGES: &[&str] = &[
     "qml/ElementList.qml",
     "qml/ElementEditor.qml",
     "qml/ElementChip.qml",
+    "qml/ElementUseForm.qml",
     "qml/LookEditor.qml",
     "qml/FigureDialog.qml",
     "qml/HeaderStatus.qml",

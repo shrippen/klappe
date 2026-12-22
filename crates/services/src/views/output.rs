@@ -154,6 +154,8 @@ pub struct CameraSpot {
     pub id: String,
     pub x_m: f64,
     pub y_m: f64,
+    /// Where the camera looks: 0° right, clockwise; the picture lies on the other side.
+    pub facing_deg: f64,
     /// Width to height of the camera's frame, for the picture beside it.
     pub aspect: f64,
     pub label: String,

@@ -2066,6 +2066,16 @@ pub mod qobject {
         fn remove_scene_element(self: Pin<&mut Self>, scene: &QString, element: &QString) -> bool;
 
         #[qinvokable]
+        #[cxx_name = "setElementUse"]
+        fn set_element_use(
+            self: Pin<&mut Self>,
+            scene: &QString,
+            element: &QString,
+            count: &QString,
+            note: &QString,
+        ) -> bool;
+
+        #[qinvokable]
         #[cxx_name = "takeSuggestion"]
         fn take_suggestion(self: Pin<&mut Self>, scene: &QString, element: &QString) -> bool;
 
