@@ -1,7 +1,7 @@
 import QtQuick
 
 // A controller for the schedule module: `board` is what `scheduleJson` answers, `edits` what
-// was sent.
+// was sent. `apply(edit)`, if set, changes the board as the edit would.
 QtObject {
     id: fake
 
@@ -10,6 +10,7 @@ QtObject {
     property string sceneId: ""
     property int sessionRevision: 0
     property var edits: []
+    property var apply: null
     property var picked: []
     property var board: fake.example()
 
@@ -53,7 +54,11 @@ QtObject {
     }
 
     function editSchedule(edit) {
-        edits = edits.concat([JSON.parse(edit)])
+        const parsed = JSON.parse(edit)
+        edits = edits.concat([parsed])
+        if (apply) {
+            apply(parsed)
+        }
         return true
     }
 

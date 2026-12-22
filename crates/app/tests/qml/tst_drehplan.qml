@@ -27,6 +27,7 @@ TestCase {
         fake.edits = []
         fake.picked = []
         fake.sceneId = ""
+        fake.apply = null
         const view = createTemporaryObject(viewComponent, tc, { controller: fake, width: width, tierWidth: width })
         verify(view)
         waitForRendering(view)
@@ -197,6 +198,21 @@ TestCase {
         keyClick(Qt.Key_Up, Qt.AltModifier)
 
         compare(edits(), JSON.stringify([{ MoveDay: { schedule: "a", day: "d1", at: 1 } }]))
+    }
+
+    function test_a_break_sent_to_a_day_keeps_the_focus() {
+        const view = makeView(1500)
+        const pause = { kind: "break", note: "Mittag" }
+        fake.board.shown.days[0].strips = [pause]
+        fake.sessionRevision++
+        fake.apply = () => {
+            const days = fake.board.shown.days
+            days[1].strips.push(days[0].strips.pop())
+        }
+
+        view.sendTo({ kind: "break", day: "d1", at: 0, scene: "", note: "Mittag" }, 1)
+
+        tryVerify(() => strip(view, "note.d2.1").activeFocus)
     }
 
     function test_no_plan_offers_one() {

@@ -191,7 +191,8 @@ Item {
         const day = days[index]
         if (day && day.id !== source.day) {
             move(source, day.id, day.strips.length)
-            focusStrip(source, day.id, day.strips.length - 1)
+            // `day` is from before the move: the strip is behind its strips.
+            focusStrip(source, day.id, day.strips.length)
         }
     }
 
