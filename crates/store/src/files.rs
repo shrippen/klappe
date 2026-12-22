@@ -355,8 +355,8 @@ pub(crate) fn check_schema(path: &Path, found: u32, supported: u32) -> Result<()
 }
 
 /// Ids are not empty and used once; `empty` says what is wrong with an empty one, e.g.
-/// `a look has no id`.
-pub(crate) fn check_ids<'a>(
+/// `a look has no id`. For ids inside one file; ids that become file names: `crate::check_ids`.
+pub(crate) fn check_entry_ids<'a>(
     ids: impl IntoIterator<Item = &'a str>,
     empty: &str,
 ) -> Result<(), String> {

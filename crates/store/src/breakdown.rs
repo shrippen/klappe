@@ -70,13 +70,13 @@ pub(crate) fn load(
 fn check(elements: &[Element]) -> Result<(), String> {
     let ids = elements.iter().map(|e| e.id.as_str());
 
-    files::check_ids(ids, "an element has no id")
+    files::check_entry_ids(ids, "an element has no id")
 }
 
 fn check_looks(looks: &[Look]) -> Result<(), String> {
     let ids = looks.iter().map(|l| l.id.as_str());
 
-    files::check_ids(ids, "a look has no id")
+    files::check_entry_ids(ids, "a look has no id")
 }
 
 /// Each use names an element the sheet lists, once, and says a count from 1, a note or both.

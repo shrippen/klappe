@@ -68,7 +68,7 @@ pub(crate) fn validate(dir: &Path, places: &[Place]) -> Result<(), StoreError> {
 /// must name one place (compared as headings are, in capitals).
 pub(crate) fn check(places: &[Place]) -> Result<(), String> {
     let ids = places.iter().map(|p| p.id.as_str());
-    files::check_ids(ids, "a place has no id")?;
+    files::check_entry_ids(ids, "a place has no id")?;
 
     for (index, place) in places.iter().enumerate() {
         let rest = &places[index + 1..];

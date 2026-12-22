@@ -58,7 +58,8 @@ pub(crate) fn load(dir: &Path) -> Result<Team, StoreError> {
     if files::exists(&path)? {
         let contacts: Contacts = files::read_toml(&path)?;
         let entries: Vec<&str> = contacts.kontakt.iter().map(|e| e.person.as_str()).collect();
-        files::check_ids(entries, NO_ID).map_err(|message| StoreError::Parse { path, message })?;
+        files::check_entry_ids(entries, NO_ID)
+            .map_err(|message| StoreError::Parse { path, message })?;
         team.contacts = contacts
             .kontakt
             .into_iter()
@@ -73,10 +74,10 @@ pub(crate) fn load(dir: &Path) -> Result<Team, StoreError> {
 /// belongs to one character.
 fn check_people(persons: &[Person], castings: &[Casting]) -> Result<(), String> {
     let ids = persons.iter().map(|p| p.id.as_str());
-    files::check_ids(ids, NO_ID)?;
+    files::check_entry_ids(ids, NO_ID)?;
 
     let characters = castings.iter().map(|c| c.character.as_str());
-    files::check_ids(characters, NO_ID)?;
+    files::check_entry_ids(characters, NO_ID)?;
     if castings.iter().any(|c| c.cast_number == Some(0)) {
         return Err("a cast number is 1 or more".into());
     }
