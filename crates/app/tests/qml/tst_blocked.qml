@@ -118,6 +118,16 @@ TestCase {
         compare(day(findChild(form, "toField")), "2027-03-18")
     }
 
+    function type(form, name, text) {
+        const field = findChild(form, name)
+        field.forceActiveFocus()
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        for (const letter of text) {
+            keyClick(letter)
+        }
+        keyClick(Qt.Key_Return)
+    }
+
     // The keyboard's way to a span: the button, then the fields.
     function test_a_span_is_typed_into_the_fields() {
         const pane = make()
@@ -125,25 +135,49 @@ TestCase {
         add.forceActiveFocus()
         keyClick(Qt.Key_Space)
         const form = dialog(pane)
-        const type = (name, text) => {
-            const field = findChild(form, name)
-            field.forceActiveFocus()
-            keyClick(Qt.Key_A, Qt.ControlModifier)
-            for (const letter of text) {
-                keyClick(letter)
-            }
-            keyClick(Qt.Key_Return)
-        }
 
-        type("fromField", "12.03.2027")
-        type("toField", "18.03.2027")
-        type("startField", "9:00")
-        type("endField", "13:30")
+        type(form, "fromField", "12.03.2027")
+        type(form, "toField", "18.03.2027")
+        type(form, "startField", "9:00")
+        type(form, "endField", "13:30")
         form.accept()
 
         compare(fake.edits.length, 1)
         compare(fake.edits[0].AddBlocked.blocked, {
             from: "2027-03-12", to: "2027-03-18", start: "09:00", end: "13:30", title: "" })
+    }
+
+    // 31 February, 24 o'clock: the field keeps its old value, so nothing may be sent.
+    function test_an_unreadable_field_sends_nothing_data() {
+        return [{ tag: "day", field: "toField", text: "31.02.2027" },
+                { tag: "hour", field: "endField", text: "24:00" },
+                { tag: "first hour", field: "startField", text: "10-12" }]
+    }
+
+    function test_an_unreadable_field_sends_nothing(row) {
+        const pane = make()
+        pane.begin("2027-03-12", "2027-03-12")
+        const form = dialog(pane)
+
+        type(form, row.field, row.text)
+        form.accept()
+
+        compare(fake.edits, [])
+        tryCompare(form, "opened", true)
+        verify(findChild(form, "error").visible)
+        compare(findChild(form, "error").text, de.t("form.unreadable"))
+
+        // The next entry starts clean.
+        form.reject()
+        tryCompare(form, "visible", false)
+        pane.begin("2027-05-01", "2027-05-01")
+        tryCompare(form, "opened", true)
+        verify(!findChild(form, "error").visible)
+        verify(!findChild(form, row.field).invalid)
+        form.accept()
+        compare(fake.edits.length, 1)
+        compare(fake.edits[0].AddBlocked.blocked, {
+            from: "2027-05-01", to: "2027-05-01", start: null, end: null, title: "" })
     }
 
     function test_change_and_remove_name_the_entry() {

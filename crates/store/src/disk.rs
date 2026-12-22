@@ -46,7 +46,7 @@ pub enum FileKind {
     Breakdown,
     /// `personen.toml`: persons and casting.
     Team,
-    /// `kontakte.toml`: phone, mail and address, apart from the team.
+    /// `kontakte.toml`: phone, mail, address and blocked times, apart from the team.
     Contacts,
     /// `drehplan/<id>.toml`: a version of the shooting schedule.
     Schedule,

@@ -21,6 +21,10 @@ TestCase {
         id: viewComponent
         DrehplanView { texts: de; width: tc.width; height: tc.height }
     }
+    Component {
+        id: dialogsComponent
+        ScheduleDialogs { texts: de; controller: fake }
+    }
 
     function makeView(width) {
         fake.board = fake.example()
@@ -267,6 +271,29 @@ TestCase {
 
     // N-51: red, a sign and a word; the reason in the tip and for a screen reader, the day names
     // who is blocked. A person comes without a title.
+    // 31 February: the field keeps the old date, so the day must not be sent with it.
+    function test_an_unreadable_date_keeps_the_dialog() {
+        const dialogs = createTemporaryObject(dialogsComponent, tc)
+        const sent = []
+        dialogs.askDay({ date: "2027-03-15", unit: 1 }, (date, unit) => {
+            sent.push(date)
+            return true
+        })
+        const form = findChild(dialogs, "dayDialog")
+        tryCompare(form, "opened", true)
+        const field = findChild(form, "dateField")
+        field.forceActiveFocus()
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        for (const letter of "31.02.2027") {
+            keyClick(letter)
+        }
+        form.accept()
+
+        compare(sent, [])
+        tryCompare(form, "opened", true)
+        verify(findChild(form, "error").visible)
+    }
+
     function test_a_blocked_strip_and_day_say_who_and_why() {
         const view = makeView(1500)
         const rows = [{ kind: "location", name: "Villa", title: "Führung", start: "10:00", end: "12:00" },

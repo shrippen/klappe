@@ -824,6 +824,7 @@
  "project.noCharacters": "Noch keine Figuren.",
  "form.add": "Anlegen",
  "form.apply": "Übernehmen",
+ "form.unreadable": "Ein Datum oder eine Uhrzeit ist nicht lesbar.",
  "scene.new": "Neue Szene",
  "scene.edit": "Szene bearbeiten",
  "scene.number": "Nummer",
