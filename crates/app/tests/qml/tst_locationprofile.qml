@@ -72,6 +72,20 @@ TestCase {
         compare(fake.sent.slice(2), ["motive", "Weg 1", "Groß.", "jo"])
     }
 
+    // A chosen person who left the team meanwhile is not sent.
+    function test_a_removed_person_is_nobody() {
+        const form = make()
+        const box = findChild(form, "contactBox")
+        box.currentIndex = 1
+        box.activated(1)
+
+        form.persons = [{ id: "jo", name: "Jo" }]
+
+        compare(box.currentIndex, 0)
+        form.submit()
+        compare(fake.sent[5], "")
+    }
+
     // A choice not applied yet stays when a name changes meanwhile.
     function test_an_open_choice_stays() {
         const form = make()

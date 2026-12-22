@@ -62,9 +62,9 @@ EditorPane {
         if (!item) {
             return controller.addNamedLocation(nameField.text)
         }
-        return controller.editLocationProfile(item.id, nameField.text, chosenKind,
+        return controller.editLocationProfile(item.id, nameField.text, kinds[kindBox.currentIndex],
                                               addressField.text, descriptionField.text,
-                                              chosenContact)
+                                              contacts[contactBox.currentIndex])
     }
     remove: function () { return controller.removeLocation(item.id) }
 
