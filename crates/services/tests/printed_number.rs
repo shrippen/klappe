@@ -32,6 +32,7 @@ fn open(name: &str) -> Session {
         group: None,
         size_m: None,
         aliases: Vec::new(),
+        profile: Default::default(),
     }];
     klappe_store::save(&dir, &project, Some(BOOK)).unwrap();
     let saal = Place {

@@ -19,6 +19,7 @@ fn aliases_and_not_figures_round_trip() {
         group: None,
         size_m: None,
         aliases: vec!["LIESL".into()],
+        profile: Default::default(),
     });
     project.not_figures = vec!["ALLE".into(), "STIMME".into()];
 

@@ -1,5 +1,6 @@
 //! The lists of the project view and what a scene shows.
 
+use klappe_model::RoleProfile;
 use klappe_model::{FormatChecks, LibraryItem, ObjectShape, SunTime, Template, Venue};
 use serde::Serialize;
 
@@ -252,6 +253,8 @@ pub struct CharacterRow {
     pub size_m: Option<f64>,
     /// The other names the book calls the character by (DB-50).
     pub aliases: Vec<String>,
+    /// The role's profile (K-60); empty fields are left out.
+    pub profile: RoleProfile,
 }
 
 /// One plan variant of the scene on view (LH-04).

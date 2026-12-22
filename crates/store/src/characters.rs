@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    is_figure_size_m, Character, Project, MAX_FIGURE_M, MAX_GROUP, MIN_FIGURE_M, MIN_GROUP,
+    is_figure_size_m, Character, Project, MAX_FIGURE_M, MAX_GROUP, MAX_PLAYING_AGE, MIN_FIGURE_M,
+    MIN_GROUP,
 };
 use serde::{Deserialize, Serialize};
 
@@ -67,7 +68,7 @@ pub fn save_characters(dir: &Path, project: &Project) -> Result<(), StoreError> 
 }
 
 /// A group has between `MIN_GROUP` and `MAX_GROUP` people (LH-23); a size is between
-/// `MIN_FIGURE_M` and `MAX_FIGURE_M` (LH-25).
+/// `MIN_FIGURE_M` and `MAX_FIGURE_M` (LH-25); playing ages fit (K-60).
 fn check_characters(characters: &[Character]) -> Result<(), String> {
     for (index, character) in characters.iter().enumerate() {
         // A name or alias belongs to one figure: a cue must not name two.
@@ -91,6 +92,12 @@ fn check_characters(characters: &[Character]) -> Result<(), String> {
         }
         if character.aliases.iter().any(|a| a.trim().is_empty()) {
             return Err(format!("{}: an alias is empty", character.id));
+        }
+        if !character.profile.has_usable_ages() {
+            return Err(format!(
+                "{}: playing age is not usable (0 to {MAX_PLAYING_AGE}, from not after to)",
+                character.id
+            ));
         }
         if let Some(size_m) = character.size_m {
             if !is_figure_size_m(size_m) {

@@ -66,6 +66,7 @@ fn character(id: &str, name: &str, aliases: &[&str]) -> Character {
         group: None,
         size_m: None,
         aliases: aliases.iter().map(|a| (*a).into()).collect(),
+        profile: Default::default(),
     }
 }
 

@@ -4,7 +4,8 @@ use std::collections::HashSet;
 
 use klappe_model::{
     free_random_id, is_figure_size_m, same_character_name, BookState, Character, FigureColor,
-    FloorPlan, IdCase, Kind, Numbering, Project, Scene, Site, SunTime, Venue, MAX_GROUP, MIN_GROUP,
+    FloorPlan, IdCase, Kind, Numbering, Project, RoleProfile, Scene, Site, SunTime, Venue,
+    MAX_GROUP, MIN_GROUP,
 };
 
 use klappe_script::same_number;
@@ -19,6 +20,7 @@ mod location_profile;
 mod locations;
 mod names;
 mod plans;
+mod profile;
 mod schedule;
 mod team;
 pub(crate) mod templates;
@@ -114,6 +116,11 @@ pub enum ProjectEdit {
     RemoveCharacter {
         id: String,
     },
+    /// Replaces the whole profile of the role (K-60); an empty one clears it.
+    SetRoleProfile {
+        id: String,
+        profile: RoleProfile,
+    },
     /// Chooses how the project numbers new shots (LH-76). Numbers that exist stay until
     /// "Renumber".
     SetNumbering {
@@ -208,7 +215,9 @@ pub(crate) fn apply(project: &mut Project, edit: &ProjectEdit) -> Result<(), Ser
             group,
             size_m,
         } => add_character(project, name, short, *color, (*group, *size_m)),
-        ProjectEdit::EditCharacter { .. } => edit_figure(project, edit),
+        ProjectEdit::EditCharacter { .. } | ProjectEdit::SetRoleProfile { .. } => {
+            edit_figure(project, edit)
+        }
         ProjectEdit::RemoveCharacter { id } => remove_character(project, id),
         ProjectEdit::Names(_)
         | ProjectEdit::Library(_)
@@ -369,12 +378,17 @@ fn add_character(
         group,
         size_m,
         aliases: Vec::new(),
+        profile: RoleProfile::default(),
     });
     Ok(())
 }
 
 /// `EditCharacter`: the character, then its other names (DB-50) when the edit gives them.
+/// `SetRoleProfile`: its profile (K-60).
 fn edit_figure(project: &mut Project, edit: &ProjectEdit) -> Result<(), ServiceError> {
+    if let ProjectEdit::SetRoleProfile { id, profile } = edit {
+        return profile::set(project, id, profile);
+    }
     let ProjectEdit::EditCharacter {
         id,
         name,
