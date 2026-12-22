@@ -80,7 +80,11 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   von Vorschlägen aus dem Set, die der Nutzer ausgeschlossen hat) und `characters` (Figuren-Ids
   ohne Dialog in der Szene: stumme Figuren und Komparsen, eine Figur mit `group` mit ihrer Kopfzahl) und `marks` (im Text der Szene markierte Stellen, D-23: je Eintrag `element`, die Element-Id, `text`, die markierten Wörter, und `occurrence`, das wievielte Vorkommen dieser Wörter im Text der Szene ab 0, Zeile für Zeile in Lesefolge gezählt; der Fountain-Text bleibt unverändert) und `looks` (Tabelle Figuren-Id → Look-Id: der Look, den die Figur in der Szene trägt); jeder Schlüssel nur
   geschrieben, wenn nicht leer. Die sprechenden Figuren stehen nicht darin, sie folgen aus den
-  Figurenzeilen des Buchs. `breakdown/looks.toml` hat je Look ein `[[look]]` mit `id` (zufällig,
+  Figurenzeilen des Buchs. `uses` (K-66) hat je `[[uses]]` ein `element` (Element-Id, die in
+  `elements` steht), `count` (ganze Zahl ab 1; fehlt: nicht genannt, nicht 1) und `note` (Hinweis
+  zur Verwendung in dieser Szene), beide optional und nur geschrieben, wenn gesetzt; einen Eintrag
+  gibt es nur für Elemente mit Angabe. Ein `element`, das nicht in `elements` steht, `count = 0`,
+  ein Eintrag ohne `count` und `note` und dasselbe `element` zweimal laden nicht. `breakdown/looks.toml` hat je Look ein `[[look]]` mit `id` (zufällig,
   stabil), `character` (Figuren-Id), `name` und `elements` (Element-Ids, nur Kostüm und
   Maskenbild; nur geschrieben, wenn nicht leer). Jede `id` kommt einmal vor und ist nicht leer,
   sonst lädt die Datei nicht; der Name ist je Figur einmalig (Groß- und Kleinschreibung zählt
