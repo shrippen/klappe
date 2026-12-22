@@ -105,12 +105,15 @@ impl Session {
     /// The strip of every register entry, made once: a scene stands on one day at most.
     fn strips(&self, facts: &[SceneFacts], numbers: &HashMap<String, u32>) -> Strips<'_> {
         let book = self.script.scenes();
+        // A scene the book does not number counts by its place, as it prints.
+        let printed = self.printed_numbers();
         let entries = self.project.scenes.iter().zip(facts);
 
         entries
             .enumerate()
             .map(|(entry, (scene, fact))| {
                 let mut row = scene_strip(scene);
+                row.number = printed.of(scene);
                 row.synopsis = self.synopsis_of(&book, entry);
                 if fact.eighths > 0 {
                     row.eighths = fact.eighths;
@@ -180,7 +183,6 @@ fn scene_strip(scene: &Scene) -> StripRow {
 
     StripRow {
         scene: scene.id.clone(),
-        number: scene.number.clone(),
         heading: scene.heading.clone(),
         place: heading_place(&scene.heading).to_owned(),
         setting: match setting {

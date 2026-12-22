@@ -116,6 +116,25 @@ fn a_strip_reads_its_heading() {
     assert!(!rows[0].length.is_empty());
 }
 
+/// A book without scene numbers: the strips count the scenes, as the PDF does.
+#[test]
+fn a_strip_of_an_unnumbered_book_counts() {
+    let book = BOOK
+        .replace(" #1#", "")
+        .replace(" #2#", "")
+        .replace(" #3#", "");
+    let mut unnumbered = project();
+    for scene in &mut unnumbered.scenes {
+        scene.number.clear();
+    }
+    let mut s = open_with("schedule-unnumbered", &unnumbered, &book);
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+
+    let numbers: Vec<String> = view(&s).unscheduled.into_iter().map(|r| r.number).collect();
+
+    assert_eq!(numbers, ["1", "2", "3"]);
+}
+
 /// A version with one day per entry: date, unit, scene.
 fn dated(name: &str, days: &[(&str, u8, &str)]) -> ScheduleView {
     let mut s = open(name);
