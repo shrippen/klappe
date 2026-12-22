@@ -58,6 +58,22 @@ ColumnLayout {
         text: view.controller.materialNotice
     }
 
+    // A copy to another folder (D-80): how far it is, and the way out.
+    KanteCallout {
+        objectName: "materialCopying"
+        visible: view.controller.materialCopying !== ""
+        Layout.fillWidth: true
+        Layout.margins: Kirigami.Units.smallSpacing
+        kind: KanteCallout.Kind.Info
+        text: view.controller.materialCopying
+
+        KanteButton {
+            objectName: "materialCopyCancel"
+            text: view.texts.t("material.copy.cancel")
+            onClicked: view.controller.materialCopyCancel()
+        }
+    }
+
     // A card offload whose target folder is not there (a drive that is out): the way out.
     KanteCallout {
         objectName: "offloadWaiting"

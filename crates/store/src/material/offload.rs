@@ -17,8 +17,8 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{io_err, StoreError};
-use crate::files;
+use crate::error::StoreError;
+use crate::files::{self, io_err};
 
 pub(crate) const DEVICE_FILE: &str = "geraet";
 const REPORT_DIR: [&str; 2] = ["unterwegs", "abzug"];

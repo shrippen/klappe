@@ -8,10 +8,13 @@
 //! ```
 //!
 //! `settle` also ends a run that a crash cut off, before anything else reads or moves files.
+//! Sorting onto another drive copies instead (copy.rs).
+
+mod copy;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use jiff::{SignedDuration, Timestamp};
 use klappe_material::{
@@ -20,7 +23,11 @@ use klappe_material::{
 };
 use klappe_mhl::{Author, Process, Renamed};
 use klappe_store::{
-    FileMove, FilePlace, KlecksRun, MoveLock, MoveLog, MoveState, SortSettings, Spelling,
+    CopyLog, FileMove, FilePlace, KlecksRun, MoveLock, MoveLog, MoveState, SortSettings, Spelling,
+};
+
+pub use copy::{
+    CopyCount, CopyMiss, CopyReport, CopyRequest, CopyWatch, MissReason, WaitingChange,
 };
 
 use super::view::{clock, recorded_at, MaterialScene, DAY_FORMAT};
@@ -55,6 +62,8 @@ pub struct ListReport {
     pub unread: Vec<String>,
     /// Why it was not continued.
     pub fault: Option<String>,
+    /// A copy that was cut off and lacks files: the source went back to its old folder.
+    pub taken_back: Option<PathBuf>,
 }
 
 impl ListReport {
@@ -64,6 +73,7 @@ impl ListReport {
         self.left_out.extend(other.left_out);
         self.unread.extend(other.unread);
         self.fault = other.fault.or(self.fault.take());
+        self.taken_back = other.taken_back.or(self.taken_back.take());
     }
 }
 
@@ -94,6 +104,21 @@ impl SortOptions {
 
     fn settings(&self) -> SortSettings {
         SortSettings::new(&self.template, self.proxies == ProxyPlace::Subfolder)
+    }
+}
+
+/// What an undo would take back.
+pub(super) enum Sorting {
+    Moved(MoveLog),
+    Copied(CopyLog),
+}
+
+impl Sorting {
+    pub(super) fn at(&self) -> Timestamp {
+        match self {
+            Sorting::Moved(log) => log.at,
+            Sorting::Copied(log) => log.at,
+        }
     }
 }
 
@@ -163,9 +188,10 @@ impl Materials {
         shown: &str,
         on_file: OnFile,
     ) -> Result<usize, ServiceError> {
-        let root = self.folder(id)?;
         let _lock = self.lock()?;
         self.end_open_runs(id, on_file)?;
+        self.check_waiting(id)?;
+        let root = self.folder(id)?;
         let moves = self.plan_sort(language, id, options)?.plan.moves;
         if plan_key(&moves) != shown {
             return Err(MaterialProblem::PlanChanged.into());
@@ -193,17 +219,16 @@ impl Materials {
     }
 
     /// Takes the last sorting of source `id` on this machine back; the result counts the files
-    /// that went back. `shown` is `MaterialView::undo_id`: when another sorting is the last by now,
+    /// that went back. A copy is left where it is (`take_copy_left`). `shown` is `MaterialView::undo_id`: when another sorting is the last by now,
     /// nothing moves. A file that is gone is passed over; one whose old place is taken stays,
     /// as an error after the others went back, and can be taken back later.
     pub fn undo_sort(&self, id: &str, shown: &str, on_file: OnFile) -> Result<usize, ServiceError> {
-        let root = self.folder(id)?;
         let _lock = self.lock()?;
         self.end_open_runs(id, on_file)?;
-        let Some(log) = self.last_sort(id)? else {
+        let Some(last) = self.last_sort(id)? else {
             return Err(MaterialProblem::NothingSorted.into());
         };
-        if undo_id(&log) != shown {
+        if undo_id(&last) != shown {
             return Err(MaterialProblem::UndoChanged.into());
         }
         let in_use = in_use(&klappe_store::read_klecks_runs(&self.dir)?, &self.load(id)?);
@@ -211,7 +236,10 @@ impl Materials {
             return Err(MaterialProblem::InUse.into());
         }
 
-        self.take_back(id, &root, log, on_file)
+        match last {
+            Sorting::Moved(log) => self.take_back(id, &self.folder(id)?, log, on_file),
+            Sorting::Copied(log) => self.leave_copy(log),
+        }
     }
 
     /// Moves the files of a finished run back, see `undo_sort`.
@@ -280,26 +308,34 @@ impl Materials {
     }
 
     /// The last sorting of source `id` this machine did; the others moved files elsewhere.
-    pub(super) fn last_sort(&self, id: &str) -> Result<Option<MoveLog>, ServiceError> {
-        let mut logs = klappe_store::read_move_logs(&self.dir, id)?;
-        if logs.is_empty() {
+    pub(super) fn last_sort(&self, id: &str) -> Result<Option<Sorting>, ServiceError> {
+        let moves = klappe_store::read_move_logs(&self.dir, id)?;
+        let copies = klappe_store::read_copy_logs(&self.dir, id)?;
+        if moves.is_empty() && copies.is_empty() {
             return Ok(None);
         }
         let device = self.device()?;
-        logs.retain(|log| log.device == device);
+        let moved = moves.into_iter().filter(|log| log.device == device);
+        let copied = copies.into_iter().filter(|log| log.device == device);
 
-        Ok(logs.pop())
+        Ok(moved
+            .map(Sorting::Moved)
+            .chain(copied.map(Sorting::Copied))
+            .max_by_key(Sorting::at))
     }
 
-    /// Ends the runs of this machine that a crash left open; see `end_open_runs`.
+    /// Ends the runs of this machine that a crash left open; see `end_open_runs`. Refuses to
+    /// read while a change waits: with the catalogue of the other folder, every file is new.
     pub(super) fn settle(&self, id: &str) -> Result<(), ServiceError> {
-        if self.open_runs(id)?.is_empty() {
+        if self.open_runs(id)?.is_empty() && self.open_copies(id)?.is_empty() {
             return Ok(());
         }
         // Open and locked is a run that still moves files.
         let _lock = self.lock()?;
 
-        self.end_open_runs(id, &mut |_, _| {})
+        self.end_open_runs(id, &mut |_, _| {})?;
+
+        self.check_waiting(id)
     }
 
     /// The catalogue takes each file's path from the disk, the checksum list is continued, and
@@ -307,6 +343,9 @@ impl Materials {
     fn end_open_runs(&self, id: &str, on_file: OnFile) -> Result<(), ServiceError> {
         for log in self.open_runs(id)? {
             self.end_run(id, log, on_file)?;
+        }
+        for log in self.open_copies(id)? {
+            self.end_open_copy(log, on_file)?;
         }
 
         Ok(())
@@ -447,6 +486,7 @@ fn continue_list(root: &Path, renamed: &[Renamed], on_file: OnFile) -> ListRepor
             left_out: written.left_out,
             unread: written.unread,
             fault: None,
+            taken_back: None,
         },
         Err(error) => ListReport {
             fault: Some(error.to_string()),
@@ -466,8 +506,8 @@ pub(super) fn plan_key(moves: &[PathChange]) -> String {
 }
 
 /// Names the sorting an undo would take back.
-pub(super) fn undo_id(log: &MoveLog) -> String {
-    log.at.to_string()
+pub(super) fn undo_id(last: &Sorting) -> String {
+    last.at().to_string()
 }
 
 /// Moves every file, or none: what moved before a failure goes back.

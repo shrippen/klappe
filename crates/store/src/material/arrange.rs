@@ -9,6 +9,8 @@
 //! The log is written before the first file moves. A crash leaves it `running`, and `place`
 //! tells for each of its moves where the file is, so the catalogue can follow the disk.
 
+mod copy;
+
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File, TryLockError};
 use std::io;
@@ -16,6 +18,12 @@ use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+
+pub use copy::{
+    copy_checked, folder_id, folders_overlap, free_bytes, holds_file, read_copy_logs,
+    read_source_tree, remove_copy_log, write_copy_log, CopiedFile, CopyFault, CopyJob, CopyLog,
+    CopyPlan, CopyState, FolderId, SourceTree, TreeFile,
+};
 
 use super::MATERIAL_DIR;
 use crate::abgleich::unlinked;

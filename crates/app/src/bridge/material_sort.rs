@@ -1,18 +1,22 @@
-//! Sorting the files of a source into folders (D-68, M4): the preview at once, the moving and
-//! its undo on a thread, like the reading of a source.
+//! Sorting the files of a source into folders (D-68, M4): the preview at once, the moving, its
+//! undo and the copy to another folder (D-80) on a thread, like the reading of a source.
 
 use super::material::id_of;
 use super::q;
 use super::qobject;
 use super::view::to_json;
 use crate::catalog::Language;
+use crate::fileurl;
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::{
-    error_text, list_progress_text, list_warning, sorted_text, unsorted_text, ListReport,
-    Materials, OnFile, ProxyPlace, ServiceError, SortOptions,
+    copied_text, copy_progress_text, error_text, list_progress_text, list_warning, sorted_text,
+    undone_copy_text, unsorted_text, CopyCount, CopyRequest, CopyWatch, ListReport, Materials,
+    OnFile, ProxyPlace, ServiceError, SortOptions, SortPreview,
 };
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Between two lines of progress.
@@ -34,18 +38,44 @@ fn options_of(folders: &QString, proxy_folder: bool) -> SortOptions {
 
 impl qobject::Controller {
     pub(super) fn material_sort_preview(
-        mut self: Pin<&mut Self>,
+        self: Pin<&mut Self>,
         source: &QString,
         folders: &QString,
         proxy_folder: bool,
     ) -> QString {
         let language = self.rust().language;
         let options = id_of(folders).map(|_| options_of(folders, proxy_folder));
+        let source = source.to_string();
+
+        self.preview_json(move |m| m.sort_preview(language, &source, options))
+    }
+
+    pub(super) fn material_copy_preview(
+        self: Pin<&mut Self>,
+        source: &QString,
+        folders: &QString,
+        proxy_folder: bool,
+        target: &QString,
+    ) -> QString {
+        let language = self.rust().language;
+        let options = id_of(folders).map(|_| options_of(folders, proxy_folder));
+        let source = source.to_string();
+        let target = fileurl::to_path(&target.to_string());
+
+        self.preview_json(move |m| m.copy_preview(language, &source, options, &target))
+    }
+
+    /// The preview as JSON; empty when refused (the status line says why).
+    fn preview_json(
+        mut self: Pin<&mut Self>,
+        make: impl FnOnce(&Materials) -> Result<SortPreview, ServiceError>,
+    ) -> QString {
+        let language = self.rust().language;
         let Some(materials) = self.as_mut().materials_or_say() else {
             return QString::default();
         };
 
-        match materials.sort_preview(language, &source.to_string(), options) {
+        match make(&materials) {
             Ok(preview) => q(&to_json(&preview)),
             Err(e) => {
                 self.say(error_text(language, &e));
@@ -85,6 +115,90 @@ impl qobject::Controller {
         })
     }
 
+    pub(super) fn material_copy(
+        mut self: Pin<&mut Self>,
+        source: &QString,
+        folders: &QString,
+        proxy_folder: bool,
+        shown: &QString,
+        target: &QString,
+    ) -> bool {
+        let request = CopyRequest {
+            source: source.to_string(),
+            options: options_of(folders, proxy_folder),
+            shown: shown.to_string(),
+            target: fileurl::to_path(&target.to_string()),
+        };
+        let Some(materials) = self.as_mut().start_files(source) else {
+            return false;
+        };
+        let language = self.rust().language;
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.as_mut().rust_mut().get_mut().copy_cancel = cancel.clone();
+        let none = CopyCount::default();
+        self.as_mut()
+            .set_material_copying(q(&copy_progress_text(language, &none)));
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let mut shown = None;
+            let mut on_count = |count: CopyCount| {
+                if shown.is_some_and(|at: Instant| at.elapsed() < PROGRESS_PAUSE) {
+                    return;
+                }
+                shown = Some(Instant::now());
+                let text = copy_progress_text(language, &count);
+                let _ = qt.queue(move |this| this.set_material_copying(q(&text)));
+            };
+            let watch = CopyWatch {
+                cancel: &cancel,
+                on_count: &mut on_count,
+                on_file: &mut |done, all| {
+                    let text = list_progress_text(language, done, all);
+                    let _ = qt.queue(move |this| this.say(text));
+                },
+            };
+            // Words are made here: the error type stays on this thread.
+            let text = match materials.copy_source(language, &request, watch) {
+                Ok(report) => copied_text(language, &report),
+                Err(e) => error_text(language, &e),
+            };
+            let warning = list_warning(language, &materials.take_list_report());
+
+            // Fails only when the window is gone; then nobody reads the result.
+            let _ = qt.queue(move |mut this| {
+                this.as_mut().material_show(&QString::default());
+                this.as_mut().add_list_warning(&warning, &text);
+                this.as_mut().set_material_copying(QString::default());
+                this.as_mut().set_material_busy(QString::default());
+                // The notice holds the list; the status line its first line.
+                let first = text.lines().next().unwrap_or_default().to_string();
+                this.as_mut().say(first);
+                this.rescan_next();
+            });
+        });
+
+        true
+    }
+
+    pub(super) fn material_copy_cancel(self: Pin<&mut Self>) {
+        self.rust().copy_cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// Marks the source busy for a thread that moves or copies its files; `None` while a
+    /// source is busy, without a project or when refused.
+    fn start_files(mut self: Pin<&mut Self>, source: &QString) -> Option<Materials> {
+        if !self.material_busy().is_empty() {
+            return None;
+        }
+        let materials = self.as_mut().materials_or_say()?;
+
+        self.as_mut().forget_list_warning();
+        self.as_mut().set_material_notice(QString::default());
+        self.as_mut().set_material_busy(source.clone());
+
+        Some(materials)
+    }
+
     pub(super) fn material_drop_run(self: Pin<&mut Self>, device: &QString) -> bool {
         self.material_edit(|m| m.drop_klecks_run(&device.to_string()))
     }
@@ -99,17 +213,10 @@ impl qobject::Controller {
             + Send
             + 'static,
     ) -> bool {
-        if !self.material_busy().is_empty() {
-            return false;
-        }
-        let language = self.rust().language;
-        let Some(materials) = self.as_mut().materials_or_say() else {
+        let Some(materials) = self.as_mut().start_files(source) else {
             return false;
         };
-
-        self.as_mut().forget_list_warning();
-        self.as_mut().set_material_notice(QString::default());
-        self.as_mut().set_material_busy(source.clone());
+        let language = self.rust().language;
         let qt = self.qt_thread();
         let id = source.to_string();
         std::thread::spawn(move || {
@@ -127,9 +234,10 @@ impl qobject::Controller {
             let moved = work(&materials, language, &id, &mut on_file);
             let list = materials.take_list_report();
             let warning = list_warning(language, &list);
-            let status = match moved {
-                Ok(files) => done(language, files, &list),
-                Err(e) => error_text(language, &e),
+            let status = match (moved, materials.take_copy_left()) {
+                (Ok(_), Some(left)) => undone_copy_text(language, &left),
+                (Ok(files), None) => done(language, files, &list),
+                (Err(e), _) => error_text(language, &e),
             };
 
             // Fails only when the window is gone; then nobody reads the result.

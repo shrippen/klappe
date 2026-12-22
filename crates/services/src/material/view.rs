@@ -14,10 +14,9 @@ use jiff::tz::{Offset, TimeZone};
 use jiff::Timestamp;
 use klappe_material::{Catalog, FileInfo, Part, Proposal, RoleList};
 use klappe_model::Project;
-use klappe_store::MoveLog;
 use serde::Serialize;
 
-use super::arrange::undo_id;
+use super::arrange::{undo_id, Sorting};
 use super::arrange_view::undo_text;
 use super::rows::{self, RecordingRow, SourceRow, SuggestionRow};
 use super::text;
@@ -203,7 +202,7 @@ pub(super) fn build(
     context: &Context,
     sources: &[SourceRow],
     current: Option<&Catalog>,
-    last_sort: Option<&MoveLog>,
+    last_sort: Option<&Sorting>,
 ) -> MaterialView {
     let language = context.language;
     let recordings = match current {

@@ -171,6 +171,13 @@ impl Known {
         }
     }
 
+    /// The original hash of each file that has one, by its current path.
+    pub(crate) fn current_hashes(&self) -> HashMap<String, u128> {
+        let listed = |path: &String| Some((path.clone(), *self.original.get(path)?));
+
+        self.current.iter().filter_map(listed).collect()
+    }
+
     fn action(&self, entry: &Entry) -> &'static str {
         let before = entry.previous.as_ref().unwrap_or(&entry.path);
         match self.original.get(before) {

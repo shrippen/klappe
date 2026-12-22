@@ -867,7 +867,7 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   `verified` bei gleichem Hash, `failed` bei anderem. Ein späterer Lauf liest die Kette, hängt die
   nächste Generation an und ändert keine frühere. Ordner-Hashes (`directoryhash`, `roothash`)
   schreibt das Programm nicht. Sortiert Klappe die Dateien ein (D-68, E6), hängt es eine
-  Generation an, die nur die verschobenen Dateien der Liste nennt: neuer Pfad, neu gelesener Hash
+  Generation an (beim Kopieren auf einen anderen Ordner, D-80, an die mitkopierte Liste im Ziel), die nur die verschobenen Dateien der Liste nennt: neuer Pfad, neu gelesener Hash
   und `previousPath` mit dem alten Pfad; `action` gilt gegen den Hash des alten Pfads. Der
   alte Pfad ist danach frei: Was später dort liegt, ist eine neue Datei (`original`). Ein `failed` meldet der Lauf je Datei und Ziel als Problem (Stand
   `failed`, Ausgang nicht null). Lässt sich die Kette oder eine Generation nicht lesen, fehlt sie
@@ -1067,6 +1067,54 @@ state: done
 moves:
 - from: A001/C0001.NEV
   to: DT1/Hauptshot/C0001.NEV
+```
+
+### Auf einen anderen Ordner kopieren: `material/einsortiert/kopie-<quelle>-<Zeit>.yaml`
+
+Entscheidung D-80 (6). Alle Dateien der Quelle (auch versteckte, `ascmhl/`, `abzug-….yaml`;
+Verknüpfungen nicht) werden in den Zielordner kopiert, die der Aufnahmen nach der Vorlage, die
+übrigen am bisherigen Pfad. Die Quelle wird nur gelesen. Je Datei: Nebendatei
+`.klappe-<XXH3 des Zielpfads>.teil`, sync, neu gelesen, XXH3-128 mit der Quelle (und dem der
+Prüfliste) verglichen, dann ohne Überschreiben an ihren Platz; die Änderungszeit bleibt. Eine
+dort liegende Datei mit gleichem Inhalt gilt als kopiert. Ziel und Ordner aller Quellen dieses
+Rechners dürfen nicht ineinander liegen.
+
+Erst wenn jede Datei geprüft ist, wird in dieser Reihenfolge geschrieben: Protokoll
+(`state: switching`), `quellen.yaml`, Katalog, Protokoll (`state: listing`), Prüfliste im Ziel,
+Protokoll (`state: done`).
+`moves` und Katalog nennen die Pfade so, wie die Dateien im Ziel heißen (auf exFAT/NTFS kommt
+`Ton/…` in ein vorhandenes `ton/`). `files` nennt jede kopierte Datei mit altem Pfad und Größe. Rückgängig verlangt jede davon mit
+Namen und Größe im alten Ordner (eine andere Karte dort wird abgelehnt), dann: `state: undoing`,
+`quellen.yaml`, Katalog, Protokoll löschen; die Kopie bleibt.
+Einen abgebrochenen Wechsel führt derselbe Rechner vor dem nächsten Einlesen, Einsortieren,
+Kopieren oder Rückgängig zu Ende:
+
+- `switching`: Hält der neue Ordner jede Datei aus `files` (Name und Größe), geht es weiter; sonst,
+  wenn der alte jede hält, geht die Quelle zurück; sonst wartet das Protokoll.
+- `listing` (Quelle und Katalog zeigen auf den neuen Ordner, nur die Prüfliste fehlt): Wird nie
+  zurückgenommen. Ist der neue Ordner da, wird die Prüfliste fortgeschrieben, dann `done`; sonst
+  wartet das Protokoll. Rückgängig von Hand geht wie bei `done`.
+- `undoing`: wird zu Ende zurückgenommen.
+
+Solange ein Protokoll wartet, wird die Quelle weder eingelesen noch einsortiert oder kopiert:
+Ordner und Katalog gehören dann vielleicht nicht zusammen. Systemdateien (`.DS_Store`, `Thumbs.db`, `._*`) zählen bei keiner dieser Prüfungen
+und nicht beim Rückgängig. Der Dateiname beginnt mit `kopie-`, ein Klappe ohne Kopieren
+überliest ihn.
+
+```yaml
+schema: 1
+source: 26skhhvv
+device: e511f9c0
+at: 2026-12-22T21:02:11.140Z
+state: done
+old_folder: /media/karten/A
+new_folder: /media/platte/A
+moves:
+- from: A001/C0001.NEV
+  to: DT1/Hauptshot/C0001.NEV
+files:
+- path: A001/C0001.NEV
+  size: 812345678
 ```
 
 ### Ein Lauf von Klecks: `unterwegs/klecks/lauf-<gerät>.yaml`

@@ -6,9 +6,12 @@ import Kante
 
 // D-68 (M4): sorting the files of a source into folders. The template above, below it every
 // file with its new path, or why it stays. Nothing moves before "Move"; the services make the
-// preview (`controller.materialSortPreview`), this dialog only shows it.
+// preview (`controller.materialSortPreview`), this dialog only shows it. Instead of moving in
+// the source, everything can be copied into another folder, which then is the source (D-80).
 //
 //  ┌ EINSORTIEREN: KARTE A ──────────────────────────────┐
+//  │ [In der Quelle|In einen anderen Ordner kopieren]    │
+//  │ [Ordner wählen …] /media/platte/dreh   (copy only)  │
 //  │ [Tag und Rolle ▾] [{tag}/{rolle}/{datei}          ] │
 //  │ (o ) Kamera-Proxys in „Proxy“ …                      │
 //  │ JETZT                 DANACH                        │
@@ -30,8 +33,14 @@ KanteDialog {
     readonly property string placeholders: "{tag} {datum} {szene} {shot} {take} {rolle} {kamera} {quelle} {pfad}"
     readonly property var nothing: ({
         template: "", proxyFolder: false, templates: [], fault: "", lines: [], moves: 0, plan: "",
-        summary: "", notice: "", runs: []
+        summary: "", notice: "", runs: [], files: 0, refusal: ""
     })
+    /// The segments of where the files go.
+    readonly property int inSource: 0
+    readonly property int toFolder: 1
+    readonly property bool copies: where.currentIndex === toFolder
+    /// The folder of the copy as a file URL; empty until chosen.
+    property string target: ""
     /// The preview as the services gave it last.
     property var preview: nothing
     /// The templates on offer; they stay while a template has no preview.
@@ -42,6 +51,8 @@ KanteDialog {
     function openFor(source) {
         dialog.source = source
         controller.clearStatus()
+        where.currentIndex = inSource
+        target = ""
         // The project's own template and choice.
         if (!load("", false)) {
             return
@@ -55,7 +66,9 @@ KanteDialog {
 
     // Asks for the preview; false when it was refused (the status line says why).
     function load(template, proxyFolder) {
-        const json = controller.materialSortPreview(source.id, template, proxyFolder)
+        const json = copies && target !== ""
+            ? controller.materialCopyPreview(source.id, template, proxyFolder, target)
+            : controller.materialSortPreview(source.id, template, proxyFolder)
         preview = json === "" ? nothing : JSON.parse(json)
         return json !== ""
     }
@@ -86,11 +99,28 @@ KanteDialog {
     size: KanteDialog.Size.Large
     title: source === null ? "" : texts.t("material.sort.title").replace("{name}", source.name)
     standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
-    acceptText: texts.t("material.sort.go")
-    acceptEnabled: !stale && controller.materialBusy === "" && preview.fault === "" && preview.moves > 0
+    acceptText: texts.t(copies ? "material.copy.go" : "material.sort.go")
+    acceptEnabled: !stale && controller.materialBusy === "" && preview.fault === ""
+        && (copies ? target !== "" && preview.refusal === "" && preview.files > 0 : preview.moves > 0)
     rejectText: texts.t("form.cancel")
 
-    onAccepted: controller.materialSort(source.id, folders.text, proxies.checked, preview.plan)
+    onAccepted: {
+        if (copies) {
+            controller.materialCopy(source.id, folders.text, proxies.checked, preview.plan, target)
+            return
+        }
+        controller.materialSort(source.id, folders.text, proxies.checked, preview.plan)
+    }
+
+    AppFolderDialog {
+        id: targetDialog
+        returnTo: dialog.contentItem.Window.window
+        title: dialog.texts.t("material.copy.chooseTitle")
+        onAccepted: {
+            dialog.target = selectedFolder.toString()
+            dialog.refresh()
+        }
+    }
 
     Timer {
         id: pause
@@ -101,6 +131,40 @@ KanteDialog {
     ColumnLayout {
         width: parent ? parent.width : implicitWidth
         spacing: Kirigami.Units.smallSpacing
+
+        KanteSegmented {
+            id: where
+            objectName: "sortWhere"
+            Accessible.name: dialog.texts.t("material.copy.mode")
+            model: [dialog.texts.t("material.copy.inSource"), dialog.texts.t("material.copy.toFolder")]
+            onActivated: dialog.refresh()
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: dialog.copies
+            spacing: Kirigami.Units.smallSpacing
+
+            KanteButton {
+                objectName: "sortChooseTarget"
+                text: dialog.texts.t("material.copy.choose")
+                onClicked: targetDialog.open()
+            }
+            QQC2.Label {
+                objectName: "sortTarget"
+                Layout.fillWidth: true
+                elide: Text.ElideMiddle
+                color: dialog.target === "" ? KanteStyle.mutedTextColor : KanteStyle.textColor
+                text: dialog.target === "" ? dialog.texts.t("material.copy.noTarget")
+                    : decodeURIComponent(dialog.target.replace(/^file:\/\//, ""))
+            }
+        }
+        KanteCallout {
+            objectName: "sortRefusal"
+            Layout.fillWidth: true
+            visible: dialog.copies && dialog.preview.refusal !== ""
+            kind: KanteCallout.Kind.Warn
+            text: dialog.preview.refusal
+        }
 
         RowLayout {
             Layout.fillWidth: true
@@ -242,7 +306,7 @@ KanteDialog {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: KanteStyle.mutedTextColor
-            text: dialog.texts.t("material.sort.relink")
+            text: dialog.texts.t(dialog.copies ? "material.copy.stays" : "material.sort.relink")
         }
     }
 }
