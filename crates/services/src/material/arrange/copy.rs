@@ -105,16 +105,24 @@ pub struct CopyReport {
 pub struct WaitingChange {
     pub old_folder: PathBuf,
     pub new_folder: PathBuf,
-    /// One file the new folder lacks.
+    /// One file the new folder lacks, or that folder when it is not there.
     pub missing: PathBuf,
+    /// The same of the old folder, while its return would still take the change back.
+    pub lost: Option<PathBuf>,
 }
 
 impl WaitingChange {
     fn of(log: CopyLog) -> Self {
-        let missing = first_missing(&log).unwrap_or_default();
+        let missing = lacking(&log.new_folder, first_missing(&log));
+        // Once switched, only the new folder counts.
+        let lost = (log.state == CopyState::Switching).then(|| {
+            let file = first_lost(&log.old_folder, &log.files);
+            lacking(&log.old_folder, file.map(|f| f.path.as_str()))
+        });
 
         WaitingChange {
-            missing: log.new_folder.join(missing),
+            missing,
+            lost,
             old_folder: log.old_folder,
             new_folder: log.new_folder,
         }
@@ -655,6 +663,14 @@ fn changed(before: &SourceTree, after: &SourceTree) -> Vec<CopyMiss> {
 /// Whether the new folder of `log` holds every copied file under its new name.
 fn all_arrived(log: &CopyLog) -> bool {
     first_missing(log).is_none()
+}
+
+/// What to bring back to `folder`: the folder itself when it is gone, else `file` in it.
+fn lacking(folder: &Path, file: Option<&str>) -> PathBuf {
+    match file {
+        Some(file) if folder.is_dir() => folder.join(file),
+        _ => folder.to_path_buf(),
+    }
 }
 
 /// The new name of the first copied file that the new folder of `log` lacks.
