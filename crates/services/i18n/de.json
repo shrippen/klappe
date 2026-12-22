@@ -1809,7 +1809,7 @@
  "team.phone": "Telefon",
  "team.mail": "Mail",
  "team.address": "Adresse",
- "remove.person": "Person {name} löschen? Besetzungen und Verantwortlichkeiten gehen mit; Rückgängig bringt sie zurück.",
+ "remove.person": "Person {name} löschen? Besetzungen, Verantwortlichkeiten und Ansprechpartner bei Drehorten gehen mit; Rückgängig bringt sie zurück.",
  "elements.responsible": "Verantwortlich",
  "elements.noResponsible": "keine",
  "elements.noPersons": "Noch keine Personen; sie entstehen im Modul Team.",

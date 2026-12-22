@@ -99,3 +99,37 @@ fn a_photo_is_upright_small_and_without_metadata() {
     assert_eq!(shrink(&write("kaputt.jpg", b"no picture")), None);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A grey JPEG of `width` by `height` without content: each block is two bits, "no change" and
+/// "end of block", so the file stays small.
+fn grey_jpeg(width: u16, height: u16) -> Vec<u8> {
+    let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0];
+    jpeg.extend([1; 64]);
+    jpeg.extend([0xFF, 0xC0, 0, 11, 8]);
+    jpeg.extend(height.to_be_bytes());
+    jpeg.extend(width.to_be_bytes());
+    jpeg.extend([1, 1, 0x11, 0]);
+    // One code of one bit in each table: it stands for 0.
+    for table in [0x00, 0x10] {
+        jpeg.extend([0xFF, 0xC4, 0, 20, table, 1]);
+        jpeg.extend([0; 16]);
+    }
+    jpeg.extend([0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0]);
+    let blocks = usize::from(width).div_ceil(8) * usize::from(height).div_ceil(8);
+    jpeg.extend(vec![0; blocks.div_ceil(4)]);
+    jpeg.extend([0xFF, 0xD9]);
+
+    jpeg
+}
+
+/// 108 megapixels, as some phones take them: more than Qt reads whole.
+#[test]
+fn a_very_large_photo_is_read() {
+    let file = std::env::temp_dir().join(format!("klappe-large-{}.jpg", std::process::id()));
+    std::fs::write(&file, grey_jpeg(12_000, 9_000)).unwrap();
+
+    let kept = shrink(&file);
+    std::fs::remove_file(&file).unwrap();
+
+    assert_eq!(size_of(&kept.unwrap()), (2000, 1500));
+}

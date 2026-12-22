@@ -118,6 +118,7 @@ UnlockCastNumbers
 
 Location:
 SetProfile { id, name, kind: location kind or null, address, description, contact: person id or null }
+    (replaces the whole profile: a field left out is cleared; `location` shows it)
 AddPhotos { location, files: ["fotos/<name>.jpg" already in the project] }
 MovePhoto { location, file, index }
 RemovePhoto { location, file }
