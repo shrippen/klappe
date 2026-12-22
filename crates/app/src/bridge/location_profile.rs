@@ -1,33 +1,17 @@
 //! The locations module (K-61): a new location, its profile and its photos.
 
+use super::form::choice_of;
 use super::qobject;
 use crate::{fileurl, photo};
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use klappe_services::{Field, LocationEdit, LocationKind, ProjectEdit, ServiceError};
+use klappe_services::{LocationEdit, LocationKind, ProjectEdit};
 
 /// The set a location made in the module starts with, in metres; the project dialog changes
 /// it.
 const NEW_SIZE_M: (f64, f64) = (10.0, 8.0);
 const NEW_ROOM_HEIGHT_M: f64 = 2.6;
-
-/// A kind's name as the form sends it; empty is none.
-fn kind_of(name: &QString) -> Result<Option<LocationKind>, ServiceError> {
-    let name = name.to_string();
-    if name.is_empty() {
-        return Ok(None);
-    }
-
-    LocationKind::ALL
-        .into_iter()
-        .find(|k| k.name() == name)
-        .map(Some)
-        .ok_or(ServiceError::BadValue {
-            field: Field::Kind,
-            value: name,
-        })
-}
 
 impl qobject::Controller {
     pub(super) fn edit_location_profile(
@@ -39,7 +23,8 @@ impl qobject::Controller {
         description: &QString,
         contact: &QString,
     ) -> bool {
-        let edit = kind_of(kind).map(|kind| {
+        let found = |name: &str| LocationKind::ALL.into_iter().find(|k| k.name() == name);
+        let edit = choice_of(kind, found).map(|kind| {
             ProjectEdit::Location(LocationEdit::SetProfile {
                 id: id.to_string(),
                 name: name.to_string(),

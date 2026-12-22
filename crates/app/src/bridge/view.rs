@@ -571,6 +571,25 @@ impl qobject::Controller {
         self.set_status_path(q(&path.to_string_lossy()));
     }
 
+    /// The end of a file export to `path`: says what `saved` words for its `result`, else why
+    /// it failed, and keeps the folder of a written file. Whether it was written.
+    pub(super) fn say_export<T>(
+        self: Pin<&mut Self>,
+        path: &Path,
+        result: Result<T, ServiceError>,
+        saved: impl FnOnce(T) -> String,
+    ) -> bool {
+        let language = self.rust().language;
+        let ok = result.is_ok();
+        let message = match result {
+            Ok(value) => saved(value),
+            Err(e) => error_text(language, &e),
+        };
+        self.say_saved(message, ok.then_some(path));
+
+        ok
+    }
+
     /// The project changed: a "saved" or error message no longer fits.
     pub(super) fn changed(mut self: Pin<&mut Self>) {
         if self.as_mut().rust_mut().get_mut().notice.project_changed() {
