@@ -86,8 +86,8 @@ TestCase {
           a: { id: "s1", name: "Saal", group: "", derived_group: "Saal", variants: [], location: "saal", headings: 1, scenes: [] },
           b: { id: "s2", name: "Burg", group: "", derived_group: "Burg", variants: [], location: "", headings: 0, scenes: [] } },
         { tag: "scene", form: scene, field: "headingField", key: "heading",
-          a: { id: "m1", number: "12", heading: "INT. SAAL", place: "", location: "", ownLocation: false },
-          b: { id: "m2", number: "13", heading: "EXT. HOF", place: "", location: "", ownLocation: false } }
+          a: { id: "m1", number: "12", ownNumber: "12", heading: "INT. SAAL", place: "", location: "", ownLocation: false },
+          b: { id: "m2", number: "13", ownNumber: "13", heading: "EXT. HOF", place: "", location: "", ownLocation: false } }
     ]
 
     // A copy of each case: a test adds its own fields.
@@ -136,6 +136,20 @@ TestCase {
         type(form, data)
 
         changeElsewhere(form, data)
+
+        compare(shown(form, data), "getippt")
+    }
+
+    // A scene put before one without a number: the shown number moves on, the entry is the same.
+    function test_typed_stays_when_a_counted_number_moves() {
+        const data = forms().find(f => f.tag === "scene")
+        data.a = Object.assign({}, data.a, { ownNumber: "" })
+        const form = make(data)
+        type(form, data)
+        const moved = copy(data.a)
+        moved.number = "14"
+
+        form.item = moved
 
         compare(shown(form, data), "getippt")
     }
