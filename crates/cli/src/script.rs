@@ -42,6 +42,7 @@ pub(crate) fn print_of(language: Language, flags: PrintFlags) -> ScriptPrint {
         },
     }
 }
+
 /// What `--scenes` or `--pages` ask for (K-12); the whole book without them.
 pub(crate) fn part_of(scenes: Option<String>, pages: Option<String>) -> PrintPart {
     match (scenes, pages) {

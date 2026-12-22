@@ -362,7 +362,7 @@ impl Layout {
             PrintPart::Pages(list) => {
                 let labels: Vec<String> = pages.iter().map(|p| p.label.clone()).collect();
 
-                Ok(Some(select(list, &labels)?.into_iter().collect()))
+                Ok(Some(select(list, &labels)?))
             }
             PrintPart::Scenes(list) => {
                 let printed = printed_numbers(&self.located);

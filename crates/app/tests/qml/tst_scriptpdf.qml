@@ -176,6 +176,40 @@ TestCase {
         compare(dialog.acceptEnabled, true)
     }
 
+    // Back to the sides after another scope: the box shows the character that is printed.
+    function test_the_box_shows_the_character_printed() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        const scope = findChild(dialog.contentItem, "scope")
+        const figure = findChild(dialog.contentItem, "figure")
+
+        scope.activated(3)
+        figure.currentIndex = 1
+        figure.activated(1)
+        compare(dialog.selection, "Bert")
+        scope.activated(2)
+        scope.activated(3)
+
+        compare(dialog.figures[figure.currentIndex].name, dialog.selection)
+    }
+
+    // Sides print neither the header line nor the revision marks, so they are not asked.
+    function test_sides_ask_only_what_they_print() {
+        const dialog = make()
+        dialog.versions = 1
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        const shown = name => findChild(dialog.contentItem, name).visible
+        verify(shown("header") && shown("revisions"))
+
+        findChild(dialog.contentItem, "scope").activated(3)
+
+        verify(shown("numbers"))
+        verify(!shown("header"))
+        verify(!shown("revisions"))
+    }
+
     // Without a locked version the changed pages are refused with the reason.
     function test_changed_pages_need_a_locked_version() {
         const dialog = make()

@@ -61,6 +61,8 @@ FormDialog {
         if (scope === "sides") {
             figures = JSON.parse(controller.dialogueFigures())
             selection = figures.length > 0 ? figures[0].name : ""
+            // The box keeps its index when the list is the same as last time.
+            figureBox.currentIndex = figures.length > 0 ? 0 : -1
         }
     }
 
@@ -121,14 +123,15 @@ FormDialog {
     }
     KanteSwitch {
         objectName: "header"
-        visible: !dialog.treatment
+        // Sides print neither this line nor the revision marks.
+        visible: !dialog.treatment && dialog.scope !== "sides"
         text: dialog.texts.t("script.header")
         checked: dialog.headerLine
         onToggled: dialog.headerLine = checked
     }
     KanteSwitch {
         objectName: "revisions"
-        visible: !dialog.treatment && dialog.versions > 0
+        visible: !dialog.treatment && dialog.versions > 0 && dialog.scope !== "sides" && dialog.scope !== "changed"
         text: dialog.texts.t("script.revisions")
         checked: dialog.revisions
         onToggled: dialog.revisions = checked
@@ -156,6 +159,7 @@ FormDialog {
         onTextEdited: dialog.selection = text
     }
     KanteComboBox {
+        id: figureBox
         objectName: "figure"
         Layout.fillWidth: true
         visible: dialog.scope === "sides" && dialog.figures.length > 0

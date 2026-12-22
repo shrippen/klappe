@@ -3,10 +3,11 @@
 //! anew.
 //!
 //! ```text
-//! "12, 14, 20-23"  ─► parse ─► [One 12, One 14, Span 20..23] ─► resolve ─► indices in the book
+//! "12, 14, 20-23"  ─► items ─► each found among the book's numbers ─► places in the book
 //! ```
 
 use std::collections::BTreeSet;
+use std::ops::RangeInclusive;
 
 use klappe_script::same_number;
 
@@ -24,73 +25,60 @@ pub enum PrintPart {
     Sides(String),
 }
 
-/// An item of a list: one number, or all from the first to the second.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Pick {
-    One(String),
-    Span(String, String),
-}
-
 /// The dashes that join a range; the report writes the long one.
 const DASHES: [char; 2] = ['-', '–'];
 
-fn is_number(text: &str) -> bool {
-    !text.is_empty() && text.chars().all(char::is_alphanumeric)
+fn place(labels: &[String], number: &str) -> Option<usize> {
+    labels.iter().position(|label| same_number(label, number))
 }
 
-fn parse_item(item: &str) -> Result<Pick, ServiceError> {
-    let bad = || ServiceError::BadPick(item.to_owned());
-    let Some((from, to)) = item.split_once(DASHES) else {
-        return is_number(item)
-            .then(|| Pick::One(item.to_owned()))
-            .ok_or_else(bad);
+/// The two sides of every dash in `item`: `1-A-3` is `1` and `A-3`, then `1-A` and `3`.
+fn splits(item: &str) -> impl Iterator<Item = (&str, &str)> {
+    item.match_indices(DASHES)
+        .map(|(at, dash)| (item[..at].trim(), item[at + dash.len()..].trim()))
+}
+
+/// The places `item` names. A number of the book may hold a dash itself, so the book decides:
+/// the item as a number first, then the dash between two numbers.
+fn places_of(item: &str, labels: &[String]) -> Result<RangeInclusive<usize>, ServiceError> {
+    if let Some(one) = place(labels, item) {
+        return Ok(one..=one);
+    }
+
+    let span = splits(item).find_map(|(from, to)| place(labels, from).zip(place(labels, to)));
+    match span {
+        Some((first, last)) if first <= last => Ok(first..=last),
+        Some(_) => Err(ServiceError::BadPick(item.to_owned())),
+        None => Err(why_not(item, labels)),
+    }
+}
+
+/// Why `item` names nothing: it is no number or range, or the book lacks the number.
+fn why_not(item: &str, labels: &[String]) -> ServiceError {
+    let is_number =
+        |text: &str| !text.is_empty() && text.chars().all(|c| c.is_alphanumeric() || c == '.');
+    let ends = match item.split_once(DASHES) {
+        Some((from, to)) => vec![from.trim(), to.trim()],
+        None => vec![item],
     };
-    let (from, to) = (from.trim(), to.trim());
-
-    match is_number(from) && is_number(to) {
-        true => Ok(Pick::Span(from.to_owned(), to.to_owned())),
-        false => Err(bad()),
-    }
-}
-
-/// The items of `list`, comma separated; blanks around them do not matter.
-fn parse(list: &str) -> Result<Vec<Pick>, ServiceError> {
-    if list.trim().is_empty() {
-        return Err(ServiceError::BadPick(String::new()));
+    if !ends.iter().all(|end| is_number(end)) {
+        return ServiceError::BadPick(item.to_owned());
     }
 
-    list.split(',')
-        .map(|item| parse_item(item.trim()))
-        .collect()
+    let unknown = ends.iter().find(|end| place(labels, end).is_none());
+    ServiceError::UnknownPick(unknown.unwrap_or(&item).to_string())
 }
 
-fn place(labels: &[String], number: &str) -> Result<usize, ServiceError> {
-    labels
-        .iter()
-        .position(|label| same_number(label, number))
-        .ok_or_else(|| ServiceError::UnknownPick(number.to_owned()))
-}
-
-/// The places in `labels` (the numbers in book order) that `list` names, ascending.
-pub(crate) fn select(list: &str, labels: &[String]) -> Result<Vec<usize>, ServiceError> {
+/// The places in `labels` (the numbers in book order) that `list` names, ascending; the items
+/// are comma separated, blanks around them do not matter.
+pub(crate) fn select(list: &str, labels: &[String]) -> Result<BTreeSet<usize>, ServiceError> {
     let mut places = BTreeSet::new();
 
-    for pick in parse(list)? {
-        match pick {
-            Pick::One(number) => {
-                places.insert(place(labels, &number)?);
-            }
-            Pick::Span(from, to) => {
-                let (first, last) = (place(labels, &from)?, place(labels, &to)?);
-                if first > last {
-                    return Err(ServiceError::BadPick(format!("{from}-{to}")));
-                }
-                places.extend(first..=last);
-            }
-        }
+    for item in list.split(',') {
+        places.extend(places_of(item.trim(), labels)?);
     }
 
-    Ok(places.into_iter().collect())
+    Ok(places)
 }
 
 #[cfg(test)]
@@ -98,7 +86,9 @@ mod tests {
     use super::*;
 
     fn pick(list: &str, book: &[String]) -> Result<Vec<usize>, String> {
-        select(list, book).map_err(|e| e.to_string())
+        select(list, book)
+            .map(|places| places.into_iter().collect())
+            .map_err(|e| e.to_string())
     }
 
     fn labels(numbers: &[&str]) -> Vec<String> {
@@ -136,6 +126,17 @@ mod tests {
         assert_eq!(pick("x?", &book), bad("x?"));
         assert_eq!(pick("1-", &book), bad("1-"));
         assert_eq!(pick("1-2-3", &book), bad("1-2-3"));
+    }
+
+    /// Fountain allows points and dashes in a scene number (`#110.A#`, `#1-A#`).
+    #[test]
+    fn a_number_with_a_point_or_a_dash_is_found() {
+        let book = labels(&["1", "1-A", "110.A", "111"]);
+
+        assert_eq!(pick("110.A", &book), Ok(vec![2]));
+        assert_eq!(pick("1-A", &book), Ok(vec![1]));
+        assert_eq!(pick("1-A-110.A", &book), Ok(vec![1, 2]));
+        assert_eq!(pick("1-111", &book), Ok(vec![0, 1, 2, 3]));
     }
 
     #[test]
