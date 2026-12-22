@@ -156,6 +156,9 @@ pub enum ServiceError {
     /// No page carries a revision mark, so a print of the changed pages would be empty (DB-43).
     #[error("no page has changed")]
     NoChangedPages,
+    /// The book has changed pages, but none among the scenes or pages asked for (K-12).
+    #[error("no selected page has changed since the locked version")]
+    NoChangedPicked,
     /// The last version was locked before pages were kept, so its pages cannot be told apart
     /// (DB-43).
     #[error("the version has no locked pages")]

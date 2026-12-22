@@ -22,6 +22,7 @@ QtObject {
     property bool viewFree: false
     property int freeRevision: 0
     property int sessionRevision: 0
+    property int editRevision: 0
     // Not a property: reading one would bind the header to it, as the real call does not.
     readonly property var state: ({ look: "" })
     property int missingHeights: 0

@@ -37,33 +37,53 @@ FormDialog {
     /// of numbers or the character's name.
     property string scope: "book"
     property string selection: ""
-    /// The characters with a reply, `{ id, name, replies }` each, read when sides are chosen.
+    /// The characters with a reply, `{ name, replies }` each, read when sides are chosen.
     property var figures: []
-    /// Why the scope cannot be printed, empty if it can.
+    /// A typed list waits for a pause before it is checked: a check lays out the whole book.
+    property bool typing: false
+    readonly property int typingPause: 300
+    /// Why the scope cannot be printed, empty if it can or is not checked yet.
     readonly property string partError: {
-        if (treatment || scope === "book") {
+        if (!visible || treatment || scope === "book" || typing) {
             return ""
         }
-        if (scope === "changed") {
-            return versions > 0 ? "" : texts.t("error.noVersions")
+        if (scope === "changed" && versions === 0) {
+            return texts.t("error.noVersions")
         }
+        if (scope === "sides" && figures.length === 0) {
+            return texts.t("error.noReplies")
+        }
+        // A changed book is checked again; `sessionRevision` would count each step of playing.
+        controller.editRevision
         return controller.printPartError(scope, selection, paper)
     }
     readonly property var scopes: ["book", "scenes", "pages", "sides", "changed"]
 
     title: texts.t(treatment ? "script.treatmentTitle" : "script.pdfTitle")
     acceptText: texts.t("export.next")
-    acceptEnabled: partError === ""
+    acceptEnabled: partError === "" && !typing
+
+    function stopTyping() {
+        pause.stop()
+        typing = false
+    }
 
     function pickScope(index) {
+        stopTyping()
         scope = scopes[index]
         selection = ""
         if (scope === "sides") {
-            figures = JSON.parse(controller.dialogueFigures())
-            selection = figures.length > 0 ? figures[0].name : ""
-            // The box keeps its index when the list is the same as last time.
-            figureBox.currentIndex = figures.length > 0 ? 0 : -1
+            readFigures()
         }
+    }
+
+    // The figure chosen stays while the book has it, else the first is.
+    function readFigures() {
+        figures = JSON.parse(controller.sidesFigures())
+        const at = Math.max(0, figures.findIndex(f => f.name === selection))
+        selection = figures.length > 0 ? figures[at].name : ""
+        // The box keeps its index when the list is the same as last time.
+        figureBox.currentIndex = figures.length > 0 ? at : -1
     }
 
     function request() {
@@ -72,6 +92,7 @@ FormDialog {
         }
         scope = "book"
         selection = ""
+        stopTyping()
         open()
     }
 
@@ -156,7 +177,24 @@ FormDialog {
         placeholderText: dialog.texts.t(dialog.scope === "scenes" ? "script.scenesHint" : "script.pagesHint")
         Accessible.name: placeholderText
         text: dialog.selection
-        onTextEdited: dialog.selection = text
+        onTextEdited: {
+            // Set first: the new list must not be checked at once.
+            dialog.typing = true
+            pause.restart()
+            dialog.selection = text
+        }
+    }
+    Connections {
+        target: dialog.controller
+        enabled: dialog.visible && dialog.scope === "sides"
+        function onEditRevisionChanged() {
+            dialog.readFigures()
+        }
+    }
+    Timer {
+        id: pause
+        interval: dialog.typingPause
+        onTriggered: dialog.typing = false
     }
     KanteComboBox {
         id: figureBox
@@ -170,7 +208,8 @@ FormDialog {
     KanteCallout {
         objectName: "partError"
         Layout.fillWidth: true
-        visible: dialog.partError !== "" && (dialog.scope === "changed" || dialog.selection !== "")
+        // An empty list is not told as an error before anything is typed.
+        visible: dialog.partError !== "" && (dialog.selection !== "" || dialog.scope === "changed" || dialog.scope === "sides")
         kind: KanteCallout.Kind.Danger
         text: dialog.partError
     }

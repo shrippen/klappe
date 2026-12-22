@@ -291,6 +291,22 @@ impl qobject::Controller {
         QString::from(serde_json::json!(figures).to_string())
     }
 
+    /// The characters that have sides (K-12), most replies first, as `[{ name, replies }]`;
+    /// also those typed but not saved.
+    pub(super) fn sides_figures(mut self: Pin<&mut Self>) -> QString {
+        let figures = self
+            .as_mut()
+            .session()
+            .map(|s| s.sides_figures())
+            .unwrap_or_default();
+        let rows: Vec<_> = figures
+            .into_iter()
+            .map(|(name, replies)| serde_json::json!({ "name": name, "replies": replies }))
+            .collect();
+
+        QString::from(serde_json::json!(rows).to_string())
+    }
+
     /// The tables of the report as `{ tables: [{ title, head, rows }] }`, the cells the file
     /// holds; or `{ error }` with the session's text (a book without scenes) when there is
     /// none to show.
@@ -494,7 +510,12 @@ impl qobject::Controller {
 
         // An unknown paper is the project's.
         let paper = ScriptPaper::from_name(&paper.to_string()).unwrap_or(s.project().script.paper);
-        match s.check_part(&part, paper, language) {
+        // The changed pages are no `PrintPart`: the export asks for them as a revision.
+        let checked = match scope.to_string().as_str() {
+            "changed" => s.check_changed_pages(paper, language),
+            _ => s.check_part(&part, paper, language),
+        };
+        match checked {
             Ok(()) => QString::default(),
             Err(e) => QString::from(error_text(language, &e)),
         }
