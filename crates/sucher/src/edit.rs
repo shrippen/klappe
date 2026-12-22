@@ -1,6 +1,6 @@
 //! Changes, each with the mark of the edit, and what is shown of the stills.
 
-use klappe_unterwegs::{Now, Reg, Stamp};
+use klappe_unterwegs::{Deleted, Now, Reg, Stamp};
 use uuid::Uuid;
 
 use crate::error::SucherError;
@@ -89,13 +89,13 @@ impl Sheet {
 
     /// Hides the still; nothing is removed.
     pub fn delete_still(&mut self, id: Uuid, now: Now) -> Result<(), SucherError> {
-        self.still_mut(id)?.deleted = Reg::new(Some(now.mark), now.mark);
+        self.still_mut(id)?.deleted = Deleted::deleted_at(now.mark);
 
         Ok(())
     }
 
     pub fn restore_still(&mut self, id: Uuid, now: Now) -> Result<(), SucherError> {
-        self.still_mut(id)?.deleted = Reg::new(None, now.mark);
+        self.still_mut(id)?.deleted = Deleted::restored_at(now.mark);
 
         Ok(())
     }

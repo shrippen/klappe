@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use klappe_unterwegs::Reg;
+use klappe_unterwegs::{base_first, union_into, Entity, Reg};
 use uuid::Uuid;
 
 use crate::model::{Sheet, Still, SCHEMA};
@@ -18,13 +18,7 @@ pub fn merge(sheets: &[Sheet]) -> Sheet {
             (Some(a), Some(b)) => Some(a.join(b)),
             (a, b) => a.or_else(|| b.clone()),
         };
-        for still in &sheet.stills {
-            let joined = match stills.remove(&still.id) {
-                Some(old) => join_still(old, still),
-                None => still.clone(),
-            };
-            stills.insert(still.id, joined);
-        }
+        union_into(&mut stills, &sheet.stills, Still::id, join_still);
     }
 
     Sheet {
@@ -35,19 +29,15 @@ pub fn merge(sheets: &[Sheet]) -> Sheet {
 }
 
 /// Two copies of one still. What it was taken with never changes; if the copies differ
-/// anyway (a bug), the earlier birth wins, then the smaller text, so both devices agree.
-fn join_still(a: Still, b: &Still) -> Still {
-    let key = |s: &Still| (s.born, serde_norway::to_string(s).unwrap_or_default());
-    let mut base = if key(&a) <= key(b) {
-        a.clone()
-    } else {
-        b.clone()
-    };
+/// anyway (a bug), `base_first` picks by their YAML.
+fn join_still(a: &Still, b: &Still) -> Still {
+    let (base, _) = base_first(a, b, |s| serde_norway::to_string(s).unwrap_or_default());
 
-    base.deleted = a.deleted.join(&b.deleted);
-    base.place = a.place.join(&b.place);
-    base.name = a.name.join(&b.name);
-    base.note = a.note.join(&b.note);
-
-    base
+    Still {
+        deleted: a.deleted.join(&b.deleted),
+        place: a.place.join(&b.place),
+        name: a.name.join(&b.name),
+        note: a.note.join(&b.note),
+        ..base.clone()
+    }
 }

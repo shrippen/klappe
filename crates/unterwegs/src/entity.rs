@@ -28,6 +28,18 @@ pub trait Entity {
 /// are changes with a mark like any other, the later wins.
 pub type Deleted = Reg<Option<Mark>>;
 
+impl Deleted {
+    /// Deleted by the edit of `at`.
+    pub fn deleted_at(at: Mark) -> Self {
+        Self::new(Some(at), at)
+    }
+
+    /// Restored by the edit of `at`.
+    pub fn restored_at(at: Mark) -> Self {
+        Self::new(None, at)
+    }
+}
+
 /// The entries this one was joined into (LF-05): a set of edges, each with the mark of the
 /// join. It only grows, never shrinks: joining cannot be undone, and two devices that joined
 /// different entries both count (union on merge, so the join is commutative, idempotent and

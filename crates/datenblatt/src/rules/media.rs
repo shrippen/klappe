@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use klappe_unterwegs::{Entity, Mark, Now, Reg};
+use klappe_unterwegs::{Deleted, Entity, Mark, Now, Reg};
 use uuid::Uuid;
 
 use crate::error::VfxError;
@@ -68,7 +68,7 @@ impl Sheet {
             .iter_mut()
             .find(|m| m.id == id && !m.is_deleted());
         let media = found.ok_or(gone(id))?;
-        media.deleted = Reg::new(Some(now.mark), now.mark);
+        media.deleted = Deleted::deleted_at(now.mark);
 
         Ok(())
     }
@@ -77,7 +77,7 @@ impl Sheet {
     pub fn restore_media(&mut self, id: Uuid, now: Now) -> Result<(), VfxError> {
         let found = self.media.iter_mut().find(|m| m.id == id && m.is_deleted());
         let media = found.ok_or(gone(id))?;
-        media.deleted = Reg::new(None, now.mark);
+        media.deleted = Deleted::restored_at(now.mark);
 
         Ok(())
     }

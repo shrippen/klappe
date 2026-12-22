@@ -10,6 +10,7 @@ use crate::*;
 
 mod days;
 mod device_file;
+mod device_pins;
 mod devices;
 mod edit;
 mod export;

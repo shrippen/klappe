@@ -1,5 +1,6 @@
 //! The one error type of the crate.
 
+use klappe_unterwegs::FileError;
 use uuid::Uuid;
 
 /// What can go wrong in the sheet's rules, exports and device file.
@@ -7,7 +8,7 @@ use uuid::Uuid;
 pub enum VfxError {
     #[error("{kind} {id} not found")]
     NotFound { kind: &'static str, id: Uuid },
-    #[error("schema {found} is newer than this app reads ({max})")]
+    #[error("{}", FileError::SchemaTooNew { found: *found, max: *max })]
     SchemaTooNew { found: u64, max: u32 },
     #[error("schema {found} is older than this app reads ({min})")]
     SchemaTooOld { found: u64, min: u32 },
@@ -15,9 +16,9 @@ pub enum VfxError {
     BadSpan,
     #[error("the first day's name must end in a digit")]
     BadDayName,
-    #[error("device file has no schema number")]
+    #[error("{}", FileError::NoSchema)]
     NoSchema,
-    #[error("Git conflict markers at line {line}")]
+    #[error("{}", FileError::Conflict { line: *line })]
     Conflict { line: usize },
     #[error("{0:?} is no id")]
     BadId(String),
@@ -60,5 +61,15 @@ pub enum VfxError {
 impl From<klappe_zip::ZipTooBig> for VfxError {
     fn from(_: klappe_zip::ZipTooBig) -> Self {
         Self::ZipTooBig
+    }
+}
+
+impl From<FileError> for VfxError {
+    fn from(error: FileError) -> Self {
+        match error {
+            FileError::NoSchema => Self::NoSchema,
+            FileError::SchemaTooNew { found, max } => Self::SchemaTooNew { found, max },
+            FileError::Conflict { line } => Self::Conflict { line },
+        }
     }
 }

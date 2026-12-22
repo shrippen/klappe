@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use klappe_unterwegs::Entity;
+use klappe_unterwegs::{base_first, union_into, Entity};
 use uuid::Uuid;
 
 use crate::model::{Day, Filter, Lens, Media, SetupAnswers, Sheet, Splat, Take, SCHEMA};
@@ -24,12 +24,9 @@ pub(crate) trait Join: Entity + Clone + serde::Serialize {
     fn join_with(&self, other: &Self) -> Self;
 }
 
-/// `a` is the copy the unchangeable parts are taken from: the earlier born, and on a tie
-/// (not in valid data) the smaller JSON, so both devices still agree.
-fn is_first<T: Join>(a: &T, b: &T) -> bool {
-    let key = |e: &T| (e.born(), serde_json::to_string(e).unwrap_or_default());
-
-    key(a) <= key(b)
+/// The text two copies born at once are ordered by.
+fn json<T: Join>(entry: &T) -> String {
+    serde_json::to_string(entry).unwrap_or_default()
 }
 
 impl Join for Day {
@@ -113,14 +110,10 @@ impl Join for Filter {
 /// The union of two lists by id, in the order of `born`, then id.
 pub(crate) fn join_list<T: Join>(a: &[T], b: &[T]) -> Vec<T> {
     let mut by_id: BTreeMap<Uuid, T> = a.iter().map(|e| (e.id(), e.clone())).collect();
-    for other in b {
-        let joined = match by_id.get(&other.id()) {
-            Some(mine) if is_first(mine, other) => mine.join_with(other),
-            Some(mine) => other.join_with(mine),
-            None => other.clone(),
-        };
-        by_id.insert(other.id(), joined);
-    }
+    union_into(&mut by_id, b, T::id, |mine, other| {
+        let (base, more) = base_first(mine, other, json);
+        base.join_with(more)
+    });
 
     let mut out: Vec<T> = by_id.into_values().collect();
     out.sort_by_key(|e| (e.born(), e.id()));
@@ -131,15 +124,9 @@ pub(crate) fn join_list<T: Join>(a: &[T], b: &[T]) -> Vec<T> {
 /// The union of two templates by field id; of a field both have, the later edit as a whole,
 /// born at the earlier of the two.
 fn join_template(a: &Template, b: &Template) -> Template {
-    let mut by_id: BTreeMap<&FieldId, Field> =
-        a.fields.iter().map(|f| (&f.id, f.clone())).collect();
-    for other in &b.fields {
-        let joined = match by_id.get(&other.id) {
-            Some(mine) => join_field(mine, other),
-            None => other.clone(),
-        };
-        by_id.insert(&other.id, joined);
-    }
+    let mut by_id: BTreeMap<FieldId, Field> =
+        a.fields.iter().map(|f| (f.id.clone(), f.clone())).collect();
+    union_into(&mut by_id, &b.fields, |f| f.id.clone(), join_field);
 
     let mut template = Template {
         fields: by_id.into_values().collect(),
@@ -187,13 +174,7 @@ pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
 /// other is kept. Same laws as `merge`; the result is in the order of `born`, then id.
 pub fn merge_sheets(a: &[Sheet], b: &[Sheet]) -> Vec<Sheet> {
     let mut by_id: BTreeMap<Uuid, Sheet> = a.iter().map(|s| (s.id, s.clone())).collect();
-    for other in b {
-        let joined = match by_id.get(&other.id) {
-            Some(mine) => merge(mine, other),
-            None => other.clone(),
-        };
-        by_id.insert(other.id, joined);
-    }
+    union_into(&mut by_id, b, |s| s.id, merge);
 
     let mut out: Vec<Sheet> = by_id.into_values().collect();
     out.sort_by_key(|s| (s.born, s.id));
