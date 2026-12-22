@@ -44,15 +44,6 @@ pub(crate) struct ElementPos {
     pub index: usize,
 }
 
-impl Scene {
-    /// The number in the script, else the position in the list (1-based).
-    pub(crate) fn display_number(&self, index: usize) -> String {
-        self.number
-            .clone()
-            .unwrap_or_else(|| (index + 1).to_string())
-    }
-}
-
 #[derive(Debug, Default)]
 pub(crate) struct Analysis {
     pub kinds: Vec<TextKind>,

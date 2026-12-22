@@ -72,7 +72,7 @@ Item {
             text: menus.texts.t(menus.isScene ? "schedule.unschedule" : "schedule.removeStrip")
             shortcutText: menus.texts.t("schedule.delKey")
             enabled: menus.placed
-            onTriggered: menus.board.remove(menus.source)
+            onTriggered: menus.board.removeKeyed(menus.source)
         }
         QQC2.MenuSeparator {}
         KanteMenuItem {

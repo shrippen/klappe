@@ -610,7 +610,7 @@ fn offered_url(path: &Path, folder: Option<&Path>) -> QString {
 
 /// The message of the catalogue key `key` for a file written to `path`: file name, then the
 /// folder ("szene.pdf in /home/…/plaene"), so the header can elide the folder alone.
-fn saved_text(language: Language, key: &str, path: &Path) -> String {
+pub(super) fn saved_text(language: Language, key: &str, path: &Path) -> String {
     let name = path
         .file_name()
         .map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy());

@@ -194,6 +194,15 @@ impl Texts {
             .map_or(name, |(_, label)| label.as_str())
     }
 
+    /// "Scene 9A · 2/5".
+    pub(crate) fn scene_numbered(&self, number: &str, current: usize, total: usize) -> String {
+        self.lang
+            .text("tui.sceneNumbered")
+            .replace("{number}", number)
+            .replace("{current}", &current.to_string())
+            .replace("{total}", &total.to_string())
+    }
+
     /// "Scene 2/5".
     pub(crate) fn scene_of(&self, current: usize, total: usize) -> String {
         self.lang
@@ -350,6 +359,7 @@ mod tests {
                 &t.pdf_done("a.pdf"),
                 &t.page("3"),
                 &t.scene_of(1, 2),
+                &t.scene_numbered("9A", 1, 2),
                 &t.shots(1),
                 &t.figures(1),
             ];
