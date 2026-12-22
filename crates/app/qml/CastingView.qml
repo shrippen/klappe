@@ -5,7 +5,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
 
-// D-26 (planung/DESIGN.md): the casting module (the module bar, Ctrl+4). On the left the roles,
+// D-26 (planung/DESIGN.md): the casting module (the module bar, Ctrl+5). On the left the roles,
 // on the right the form of the role chosen.
 //
 //  ┌ ROLLEN ───────────┬───────────────────────────────┐

@@ -26,7 +26,7 @@ welchem Tag gebraucht wird. Quelle für Dispo und Kalender (später).
 | DP-11 | Kalender mit Drehtagen und ICS-Ausgabe. | 3 |
 
 Stufe 1 ist der Kern ohne Oberfläche: Datei, Prüfung, Rechnung, Bearbeitung in der Sitzung
-(`ScheduleEdit`, je ein Rückgängig-Schritt) und die Ansicht `Session::schedules`. Länge der Szenen
+(`ScheduleEdit`, je ein Rückgängig-Schritt) und die Ansichten `Session::schedule_list` und `schedule`. Länge der Szenen
 aus dem letzten Seitenumbruch. Zu Stufe 2 und 3 siehe Abschnitt 4.
 
 ## 3. Ablage und Bausteine
