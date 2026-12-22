@@ -183,6 +183,19 @@ impl qobject::Controller {
         )))
     }
 
+    pub(super) fn exclude_scene_character(
+        self: Pin<&mut Self>,
+        scene: &QString,
+        character: &QString,
+    ) -> bool {
+        self.commit_project(Ok(ProjectEdit::Breakdown(
+            BreakdownEdit::ExcludeSceneCharacter {
+                scene: scene.to_string(),
+                character: character.to_string(),
+            },
+        )))
+    }
+
     pub(super) fn remove_scene_character(
         self: Pin<&mut Self>,
         scene: &QString,

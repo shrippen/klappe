@@ -69,6 +69,7 @@ fn project() -> Project {
                 }],
                 excluded: vec!["e3".into()],
                 characters: vec!["bob".into()],
+                excluded_characters: vec!["cara".into()],
                 marks: vec![TextMark {
                     element: "e1".into(),
                     text: "Kronleuchter".into(),
