@@ -93,7 +93,8 @@ pub use plan::{
 };
 pub use project::{
     character_key, is_figure_size_m, same_character_name, Character, FigureColor, Location,
-    Project, Scene, MAX_FIGURE_M, MAX_GROUP, MIN_FIGURE_M, MIN_GROUP,
+    LocationKind, LocationProfile, Project, Scene, MAX_FIGURE_M, MAX_GROUP, MIN_FIGURE_M,
+    MIN_GROUP,
 };
 pub use register::{
     free_random_id, id_from_seed, random_id, BookState, IdCase, Kind, LockedNumber, Print, SceneKey,

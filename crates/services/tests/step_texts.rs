@@ -8,7 +8,14 @@ use std::fs;
 use std::path::Path;
 
 /// The variants of `ProjectEdit` that hold the edits of one area.
-const AREAS: [&str; 5] = ["Names", "Library", "Template", "Breakdown", "Team"];
+const AREAS: [&str; 6] = [
+    "Names",
+    "Library",
+    "Template",
+    "Breakdown",
+    "Team",
+    "Location",
+];
 
 /// The calls that take a step's name; the name is the first text in quotes on the call's line,
 /// as `shot_step(field.edit_kind(), "EditShot", |plan| {`. A call that passes the name on in
@@ -74,7 +81,7 @@ fn session_steps() -> Vec<String> {
 #[test]
 fn every_step_has_a_text_in_both_languages() {
     // A scan that finds nothing, or misses a name known to be there, must not pass vacuously.
-    let scans: [(Vec<String>, &[&str]); 8] = [
+    let scans: [(Vec<String>, &[&str]); 9] = [
         (
             variants("src/plan_edit/edit.rs", "PlanEdit"),
             &["Remove", "AddObject", "SetLens"],
@@ -106,6 +113,10 @@ fn every_step_has_a_text_in_both_languages() {
         (
             variants("src/project_edit/team.rs", "TeamEdit"),
             &["AddPerson", "FixCast", "LockCastNumbers"],
+        ),
+        (
+            variants("src/project_edit/location_profile.rs", "LocationEdit"),
+            &["SetProfile"],
         ),
         (
             session_steps()

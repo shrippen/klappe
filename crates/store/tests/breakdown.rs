@@ -270,6 +270,7 @@ fn a_set_object_keeps_its_element() {
     project.locations = vec![Location {
         id: "saal".into(),
         name: "Saal".into(),
+        profile: Default::default(),
         site: None,
         set,
     }];

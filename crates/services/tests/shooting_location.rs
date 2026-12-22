@@ -15,6 +15,7 @@ fn location(id: &str, name: &str) -> Location {
     Location {
         id: id.into(),
         name: name.into(),
+        profile: Default::default(),
         site: None,
         set: SetPlan::default(),
     }

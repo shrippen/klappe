@@ -682,6 +682,10 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   (Git-Konfliktmarken, ein Wert falschen Typs, unbekannte Farbe oder Schlüssel, ein Datum, das
   es nicht gibt, eine unsichere oder doppelte Id) lässt das Projekt nicht laden, wie bei
   `nummern.toml`; die Meldung nennt Pfad und Zeile.
+- **Steckbrief eines Drehorts (K-61, D-80):** `drehorte/<id>.toml` hat neben `name` freiwillig
+  `kind` (`studio` oder `motive`), `address`, `description` und `contact` (die Id der Person aus
+  `personen.toml`; Telefon und Mail bleiben in `kontakte.toml`); leere Werte werden nicht
+  geschrieben. Entfernt Klappe die Person, entfernt es `contact` mit.
 - **Bilder:** `bilder/` gehört dem Nutzer. `save` löscht dort nie etwas, auch nicht, wenn kein
   Drehort das Bild mehr nutzt. Beim Hinzufügen wird nicht doppelt kopiert (gleicher Name und
   gleicher Inhalt); anderer Inhalt unter demselben Namen bekommt `-2`, `-3` … vor der Endung.

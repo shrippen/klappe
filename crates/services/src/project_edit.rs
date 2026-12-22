@@ -15,6 +15,7 @@ use crate::field::Field;
 mod breakdown;
 mod copy;
 mod library;
+mod location_profile;
 mod locations;
 mod names;
 mod plans;
@@ -26,6 +27,7 @@ mod views;
 pub use breakdown::{BreakdownEdit, MarkTarget};
 pub(crate) use copy::{copy_character, free_short};
 pub use library::LibraryEdit;
+pub use location_profile::LocationEdit;
 use locations::{add_location, edit_location, remove_location};
 pub use names::NameEdit;
 pub(crate) use plans::{add_plan, copy_plan, move_plan, remove_plan, rename_plan, seat_speakers};
@@ -125,6 +127,8 @@ pub enum ProjectEdit {
     Breakdown(BreakdownEdit),
     /// Edits of the persons, the contacts and the casting (Besetzung/Team).
     Team(TeamEdit),
+    /// Edits of a shooting location's profile (K-61).
+    Location(LocationEdit),
 }
 
 /// The label in a figure's circle has room for this many letters.
@@ -202,11 +206,25 @@ pub(crate) fn apply(project: &mut Project, edit: &ProjectEdit) -> Result<(), Ser
         } => add_character(project, name, short, *color, (*group, *size_m)),
         ProjectEdit::EditCharacter { .. } => edit_figure(project, edit),
         ProjectEdit::RemoveCharacter { id } => remove_character(project, id),
+        ProjectEdit::Names(_)
+        | ProjectEdit::Library(_)
+        | ProjectEdit::Template(_)
+        | ProjectEdit::Breakdown(_)
+        | ProjectEdit::Team(_)
+        | ProjectEdit::Location(_) => apply_area(project, edit),
+    }
+}
+
+/// The edits of an area, nested in the edit.
+fn apply_area(project: &mut Project, edit: &ProjectEdit) -> Result<(), ServiceError> {
+    match edit {
         ProjectEdit::Names(edit) => names::apply(project, edit),
         ProjectEdit::Library(edit) => library::apply(project, edit),
         ProjectEdit::Template(edit) => templates::apply(project, edit),
         ProjectEdit::Breakdown(edit) => breakdown::apply(project, edit),
         ProjectEdit::Team(edit) => team::apply(project, edit),
+        ProjectEdit::Location(edit) => location_profile::apply(project, edit),
+        _ => Ok(()),
     }
 }
 

@@ -93,8 +93,8 @@ pub use plan_edit::{
     can_label, layer_of_source, Grid, MarkInfo, ObjectChange, Pace, PlanEdit, Snapping,
 };
 pub use project_edit::{
-    BreakdownEdit, LibraryEdit, MarkTarget, NameEdit, PlanShift, ProjectEdit, ShotsGo, TeamEdit,
-    TemplateEdit,
+    BreakdownEdit, LibraryEdit, LocationEdit, MarkTarget, NameEdit, PlanShift, ProjectEdit,
+    ShotsGo, TeamEdit, TemplateEdit,
 };
 pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
@@ -146,10 +146,10 @@ pub use klappe_model::{
     same_character_name, same_place_name, Angle, Arrival, CameraBody, CameraPresets, Contact,
     Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory, ElementStatus,
     FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Hinge, LensSet, LightKind,
-    LightPreset, LineSlack, Movement, Numbering, ObjectShape, OpeningKind, Orientation, Paper,
-    PaperSetup, Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup,
-    ScriptWords, Sensor, ShotSize, Site, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
-    MIN_OBJECT_HEIGHT_M,
+    LightPreset, LineSlack, LocationKind, Movement, Numbering, ObjectShape, OpeningKind,
+    Orientation, Paper, PaperSetup, Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptPaper,
+    ScriptSetup, ScriptWords, Sensor, ShotSize, Site, SunTime, Switch, Venue, VfxPoint,
+    MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,

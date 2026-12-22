@@ -218,6 +218,12 @@ pub struct LocationRow {
     pub north: f64,
     /// How many scenes play here.
     pub scenes: usize,
+    /// The profile (K-61): `studio` or `motive`, `None` for neither.
+    pub kind: Option<&'static str>,
+    pub address: String,
+    pub description: String,
+    /// The id of the person to ask; empty for none.
+    pub contact: String,
     /// The scripted locations that are shot here (D-57).
     pub places: Vec<LocationPlace>,
 }

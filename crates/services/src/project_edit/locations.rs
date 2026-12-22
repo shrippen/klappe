@@ -29,6 +29,7 @@ pub(super) fn add_location(
     project.locations.push(Location {
         id,
         name,
+        profile: Default::default(),
         site,
         set: SetPlan {
             venue,

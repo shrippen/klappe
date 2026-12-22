@@ -51,6 +51,7 @@ fn open(name: &str) -> Session {
     project.locations = vec![Location {
         id: "leuchtturm".into(),
         name: "Leuchtturm".into(),
+        profile: Default::default(),
         site: None,
         set: SetPlan::default(),
     }];

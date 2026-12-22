@@ -283,6 +283,7 @@ fn big_project() -> Project {
     project.locations = vec![Location {
         id: "l1".into(),
         name: "Halle".into(),
+        profile: Default::default(),
         set,
         site: None,
     }];

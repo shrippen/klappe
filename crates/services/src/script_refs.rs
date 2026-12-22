@@ -454,6 +454,7 @@ mod tests {
         p.locations.push(Location {
             id: "saal".into(),
             name: "Saal".into(),
+            profile: Default::default(),
             set: Default::default(),
             site: None,
         });
