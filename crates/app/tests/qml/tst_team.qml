@@ -195,4 +195,21 @@ TestCase {
         compare(v.personId, "p9")
         verify(!v.creating)
     }
+
+    // A blocked time added below changes the person's row; what is typed above stays.
+    function test_a_blocked_time_keeps_what_is_typed() {
+        const v = view()
+        const form = pick(v, "p1")
+        findChild(form, "nameField").text = "Jo Berger"
+        findChild(form, "departmentBox").currentIndex = 4
+        findChild(form, "departmentBox").activated(4)
+
+        const changed = JSON.parse(fake.projectJson)
+        changed.persons[1].blocked = [{ from: "2027-03-15", to: "2027-03-15" }]
+        fake.projectJson = JSON.stringify(changed)
+
+        compare(findChild(form, "nameField").text, "Jo Berger")
+        compare(findChild(form, "departmentBox").currentText, "Darsteller")
+        verify(findChild(v, "personBlocked").visible)
+    }
 }

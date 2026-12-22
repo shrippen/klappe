@@ -11,7 +11,8 @@ import "ProjectData.js" as ProjectData
 //  │ Burghof            │ Name, Art, Adresse,        │
 //  │                    │ Beschreibung, Ansprechp.   │
 //  │                    │ [Übernehmen] [Löschen …]   │
-//  │                    │ Fotos · Szenen · Spielorte │
+//  │                    │ Sperrzeiten · Fotos ·      │
+//  │                    │ Szenen · Spielorte         │
 //  │ [ Neu… ]           │                            │
 //  └────────────────────┴────────────────────────────┘
 RowLayout {
@@ -91,6 +92,17 @@ RowLayout {
                         view.pick(result)
                     }
                 }
+            }
+
+            BlockedPane {
+                objectName: "locationBlocked"
+                visible: view.location !== null && !view.creating
+                Layout.fillWidth: true
+                texts: view.texts
+                controller: view.controller
+                kind: "Location"
+                ownerId: view.locationId
+                times: view.location ? view.location.blocked || [] : []
             }
 
             LocationPhotos {
