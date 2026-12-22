@@ -5,7 +5,8 @@ use std::borrow::Cow;
 
 use klappe_model::{
     BookState, CameraPresets, Character, Department, DrawingShape, ElementCategory, ElementStatus,
-    FloorPlan, Location, Numbering, Orientation, Paper, Place, Scene, ScriptPaper, SetPlan,
+    FloorPlan, Location, LocationKind, Numbering, Orientation, Paper, Place, Scene, ScriptPaper,
+    SetPlan,
 };
 use klappe_script::{Element, SceneView};
 use klappe_stellprobe::{
@@ -140,6 +141,11 @@ impl Session {
             longitude: l.site.map(|s| s.longitude_deg),
             north: l.site.map_or(0.0, |s| s.north_deg),
             scenes: scene_location::scenes_using(self.project(), shot, &l.id),
+            kind: l.profile.kind.map(LocationKind::name),
+            address: l.profile.address.clone(),
+            description: l.profile.description.clone(),
+            contact: l.profile.contact.clone().unwrap_or_default(),
+            photos: l.photos.clone(),
             places: self
                 .places
                 .iter()

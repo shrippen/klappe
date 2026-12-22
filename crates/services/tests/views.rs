@@ -84,6 +84,11 @@ fn the_overview_lists_scenes_locations_and_plans() {
             longitude: None,
             north: 0.0,
             scenes: s.project().scenes.len(),
+            kind: None,
+            address: String::new(),
+            description: String::new(),
+            contact: String::new(),
+            photos: Vec::new(),
             places: vec![LocationPlace {
                 id: o.places[0].id.clone(),
                 name: "SÄNGERSAAL".into(),

@@ -99,6 +99,8 @@ const PLACE_NAME: &str = "SÄNGERSAAL";
 const PLACE_OLD_NAME: &str = "FESTSAAL";
 /// The id of the renamed scripted location in the example project; a rename keeps it.
 const PLACE_ID: &str = "k3m9q2xa";
+/// The copy of the example `locations.qml` writes to.
+const PHOTO_PROJECT: &str = "drehort-foto-projekt";
 /// Where the width sits in a PNG file; the height follows.
 const PNG_WIDTH_AT: usize = 16;
 
@@ -157,6 +159,7 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(VERSIONS_UNREADABLE_PROJECT));
     copy_dir(&example, &base.join(MATERIAL_PROJECT));
     copy_dir(&example, &base.join(ABZUG_PROJECT));
+    copy_dir(&example, &base.join(PHOTO_PROJECT));
 
     let unreadable = base.join(VERSIONS_UNREADABLE_PROJECT).join("drehbuch");
     std::fs::create_dir_all(&unreadable).unwrap();

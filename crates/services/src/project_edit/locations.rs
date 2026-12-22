@@ -29,6 +29,8 @@ pub(super) fn add_location(
     project.locations.push(Location {
         id,
         name,
+        profile: Default::default(),
+        photos: Vec::new(),
         site,
         set: SetPlan {
             venue,

@@ -33,6 +33,7 @@ mod numbering;
 mod objects;
 mod outside;
 mod pages;
+mod photos;
 mod pick;
 mod places;
 mod plan_view;

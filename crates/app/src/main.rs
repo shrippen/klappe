@@ -20,6 +20,7 @@ mod mark;
 mod notice;
 mod object;
 mod overview;
+mod photo;
 mod plan;
 mod recent;
 mod selection;

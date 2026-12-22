@@ -16,6 +16,7 @@ use crate::field::Field;
 mod breakdown;
 mod copy;
 mod library;
+mod location_profile;
 mod locations;
 mod names;
 mod plans;
@@ -29,6 +30,7 @@ mod views;
 pub use breakdown::{BreakdownEdit, MarkTarget};
 pub(crate) use copy::{copy_character, free_short};
 pub use library::LibraryEdit;
+pub use location_profile::LocationEdit;
 use locations::{add_location, edit_location, remove_location};
 pub use names::NameEdit;
 pub(crate) use plans::{add_plan, copy_plan, move_plan, remove_plan, rename_plan, seat_speakers};
@@ -134,6 +136,8 @@ pub enum ProjectEdit {
     Breakdown(BreakdownEdit),
     /// Edits of the persons, the contacts and the casting (Besetzung/Team).
     Team(TeamEdit),
+    /// Edits of a shooting location's profile (K-61).
+    Location(LocationEdit),
     /// Edits of the shooting schedule: versions, days, strips.
     Schedule(ScheduleEdit),
 }
@@ -220,6 +224,7 @@ pub(crate) fn apply(project: &mut Project, edit: &ProjectEdit) -> Result<(), Ser
         | ProjectEdit::Template(_)
         | ProjectEdit::Breakdown(_)
         | ProjectEdit::Team(_)
+        | ProjectEdit::Location(_)
         | ProjectEdit::Schedule(_) => apply_area(project, edit),
     }
 }
@@ -232,6 +237,7 @@ fn apply_area(project: &mut Project, edit: &ProjectEdit) -> Result<(), ServiceEr
         ProjectEdit::Template(edit) => templates::apply(project, edit),
         ProjectEdit::Breakdown(edit) => breakdown::apply(project, edit),
         ProjectEdit::Team(edit) => team::apply(project, edit),
+        ProjectEdit::Location(edit) => location_profile::apply(project, edit),
         ProjectEdit::Schedule(edit) => schedule::apply(project, edit),
         _ => Ok(()),
     }

@@ -20,6 +20,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── kontakte.toml        Telefon, Mail, Adresse je Person, getrennt von den Personen (optional)
 ├── drehplan/<id>.toml   eine Version des Drehplans: Drehtage und Streifen (optional)
 ├── bilder/<name>.png    Bilder für Hintergründe (PNG, JPEG), vom Nutzer hinzugefügt
+├── fotos/<hash>.jpg     Fotos der Drehorte, von Klappe geschrieben (optional)
 ├── drehbuch.fountain    Drehbuch als Text (optional)
 ├── nummern.toml         Sperrstand der Szenennummern (optional, DB-33)
 ├── drehbuch/fassungen.toml  gesperrte Fassungen des Drehbuchs, je ein [[fassung]] (optional, DB-40)
@@ -706,6 +707,19 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   (Git-Konfliktmarken, ein Wert falschen Typs, unbekannte Farbe oder Schlüssel, ein Datum, das
   es nicht gibt, eine unsichere oder doppelte Id) lässt das Projekt nicht laden, wie bei
   `nummern.toml`; die Meldung nennt Pfad und Zeile.
+- **Steckbrief eines Drehorts (K-61, D-80):** `drehorte/<id>.toml` hat neben `name` freiwillig
+  `kind` (`studio` oder `motive`), `address`, `description` und `contact` (die Id der Person aus
+  `personen.toml`; Telefon und Mail bleiben in `kontakte.toml`); leere Werte werden nicht
+  geschrieben. Entfernt Klappe die Person, entfernt es `contact` mit.
+- **Fotos (K-61, D-80):** Klappe legt jedes Foto als neu geschriebenes JPEG in `fotos/` ab
+  (längste Kante höchstens 2000 px, sRGB, nach den Metadaten gedreht, ohne Metadaten, also ohne
+  Aufnahmeort und Kameradaten), Name `<hash>.jpg` (XXH3-128 des Inhalts, 32 Hex-Ziffern), so
+  dass gleiche Fotos eine Datei sind und zwei Geräte sich nicht in die Quere kommen. Wem ein Foto
+  gehört, steht beim Besitzer: `drehorte/<id>.toml` mit `photos = ["fotos/<hash>.jpg"]` in der
+  Reihenfolge der Anzeige (später ebenso Rollenfotos, K-60); ein anderer Pfad lädt nicht. Wie in
+  `bilder/` löscht Klappe hier nie eine Datei, auch nicht, wenn kein Drehort das Foto mehr nutzt:
+  Rückgängig, ein anderes Fenster oder ein wartender Abgleich kann es noch nennen. Abgleich und
+  Git nehmen den Ordner mit.
 - **Bilder:** `bilder/` gehört dem Nutzer. `save` löscht dort nie etwas, auch nicht, wenn kein
   Drehort das Bild mehr nutzt. Beim Hinzufügen wird nicht doppelt kopiert (gleicher Name und
   gleicher Inhalt); anderer Inhalt unter demselben Namen bekommt `-2`, `-3` … vor der Endung.
