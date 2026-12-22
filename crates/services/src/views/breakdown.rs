@@ -65,6 +65,9 @@ pub struct SheetView {
     /// Elements the sheet neither lists nor turned down that the set offers or whose name
     /// stands in the scene's text (D-23).
     pub suggestions: Vec<Suggestion>,
+    /// Characters an action line names in capitals that could be in the scene without a line
+    /// (K-68).
+    pub silent_suggestions: Vec<SheetFigure>,
     /// The scene's text to mark elements in (D-23), one entry per line.
     pub text: Vec<TextLine>,
 }

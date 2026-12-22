@@ -167,6 +167,9 @@ pub struct Sheet {
     /// character with a head count, LH-23). The speaking ones follow from the book.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub characters: Vec<String>,
+    /// Ids of the characters suggested as silent ones, named in the text, and turned down.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub excluded_characters: Vec<String>,
     /// Where elements were marked in the scene's text (D-23).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<TextMark>,

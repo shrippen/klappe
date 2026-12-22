@@ -51,7 +51,8 @@ TestCase {
                 suggestions: [
                     { element: "e2", name: "Kerze", category: "prop", object: "Kerzenleuchter" },
                     { element: "e3", name: "Ballkleid", category: "costume", object: null }
-                ]
+                ],
+                silent_suggestions: [{ id: "bert", name: "Bert", color: "blue", group: 0 }]
             }
         })
         property string projectJson: fixture
@@ -80,6 +81,7 @@ TestCase {
         function excludeSuggestion(s, e) { return call("excludeSuggestion", [s, e]) }
         function addSceneCharacter(s, c) { return call("addSceneCharacter", [s, c]) }
         function removeSceneCharacter(s, c) { return call("removeSceneCharacter", [s, c]) }
+        function excludeSceneCharacter(s, c) { return call("excludeSceneCharacter", [s, c]) }
         // The page's columns as the bridge gives them (`scriptLooks`), for the kinds used here.
         function scriptLooks() {
             return JSON.stringify({ columns: 60,
@@ -357,6 +359,43 @@ TestCase {
         findChild(row, "suggestionChip").removeRequested()
 
         compare(fake.calls, [["takeSuggestion", "s1", "e2"], ["excludeSuggestion", "s1", "e2"]])
+    }
+
+    // Tab reaches the chip (Delete turns it down) and its ✓ (Space takes it).
+    function test_a_suggestion_answers_the_keyboard() {
+        const row = findChild(sheet(), "suggestion.e2")
+        const chip = findChild(row, "suggestionChip")
+
+        chip.forceActiveFocus()
+        keyClick(Qt.Key_Delete)
+        keyClick(Qt.Key_Tab)
+        verify(findChild(row, "take").activeFocus)
+        keyClick(Qt.Key_Space)
+
+        compare(fake.calls, [["excludeSuggestion", "s1", "e2"], ["takeSuggestion", "s1", "e2"]])
+    }
+
+    // K-68: a figure the text names is offered under the figures, taken or turned down.
+    function test_a_silent_figure_is_taken_or_turned_down_by_mouse() {
+        const row = findChild(sheet(), "silent.bert")
+        const chip = findChild(row, "suggestionChip")
+        compare(chip.text, "Bert")
+
+        mouseClick(findChild(row, "take"))
+        mouseClick(findChild(chip, "crossTarget"))
+
+        compare(fake.calls, [["addSceneCharacter", "s1", "bert"], ["excludeSceneCharacter", "s1", "bert"]])
+    }
+
+    function test_a_silent_figure_answers_the_keyboard() {
+        const row = findChild(sheet(), "silent.bert")
+
+        findChild(row, "suggestionChip").forceActiveFocus()
+        keyClick(Qt.Key_Delete)
+        keyClick(Qt.Key_Tab)
+        keyClick(Qt.Key_Space)
+
+        compare(fake.calls, [["excludeSceneCharacter", "s1", "bert"], ["addSceneCharacter", "s1", "bert"]])
     }
 
     // D-23: an element whose spot the text lost says so; × drops the hint, not the element.

@@ -476,6 +476,7 @@ fn remove_character(project: &mut Project, id: &str) -> Result<(), ServiceError>
     project.looks.retain(|l| l.character != id);
     for scene in &mut project.scenes {
         scene.sheet.characters.retain(|c| c != id);
+        scene.sheet.excluded_characters.retain(|c| c != id);
         scene.sheet.looks.remove(id);
     }
     project.team.castings.retain(|c| c.character != id);
