@@ -40,6 +40,7 @@ mod places;
 mod plan_view;
 mod playback;
 mod questions;
+mod recipients;
 mod report;
 mod retime;
 mod revision_report;

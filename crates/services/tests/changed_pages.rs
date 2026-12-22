@@ -12,6 +12,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::On,
+    watermark: None,
 };
 
 const CHANGED: ScriptPrint = ScriptPrint {

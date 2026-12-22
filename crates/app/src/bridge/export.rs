@@ -469,6 +469,7 @@ impl qobject::Controller {
                 (_, "on") => Revisions::On,
                 _ => Revisions::Off,
             },
+            watermark: None,
         };
         let part = print_part(&scope.to_string(), &selection.to_string());
         let result = s.export_script_on(&path, &print, &part, paper);

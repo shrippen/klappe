@@ -79,6 +79,40 @@ TestCase {
         compare(flips, 0)
     }
 
+    readonly property var marked: ({
+        fontPt: 12, ascentPt: 10,
+        pages: [{ width: 595, height: 842, texts: [],
+            watermark: { x: 100, y: 700, size: 40, angle: 54.7, text: "Alma Ostwald" } }]
+    })
+
+    QtObject {
+        id: markedFake
+        function scriptPrintJson() { return JSON.stringify(tc.marked) }
+    }
+
+    Component {
+        id: markedComponent
+        PrintView { width: 700; height: 500; texts: de; controller: markedFake }
+    }
+
+    // K-16: the recipient's name stands where the PDF has it, its baseline rising from x, y.
+    function test_the_watermark_stands_as_in_the_pdf() {
+        const view = createTemporaryObject(markedComponent, tc)
+        view.reload()
+        wait(50)
+
+        const page = view.itemAtIndex(0)
+        verify(page)
+        const mark = findChild(page, "watermark")
+        verify(mark)
+        compare(mark.text, "Alma Ostwald")
+        compare(mark.font.pixelSize, 40)
+        const start = mark.mapToItem(mark.parent, 0, mark.baselineOffset)
+        fuzzyCompare(start.x, 100, 0.5)
+        fuzzyCompare(start.y, 700, 0.5)
+        verify(mark.mapToItem(mark.parent, mark.width, mark.baselineOffset).y < 700)
+    }
+
     readonly property var threePages: ({
         fontPt: 12, ascentPt: 10,
         pages: [0, 1, 2].map(() => ({ width: 595, height: 842, texts: [] }))

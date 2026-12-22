@@ -43,6 +43,7 @@ fn sheet() -> ScriptSheet {
         revision: None,
         title_page_mark: String::new(),
         closing_sections: Vec::new(),
+        watermark: None,
     }
 }
 

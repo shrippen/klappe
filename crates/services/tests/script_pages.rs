@@ -15,6 +15,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     header: HeaderLine::Title,
     language: Language::English,
     revisions: Revisions::Off,
+    watermark: None,
 };
 
 fn session(name: &str, text: &str) -> Session {

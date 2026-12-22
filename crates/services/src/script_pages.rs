@@ -97,7 +97,7 @@ pub enum HeaderLine {
 }
 
 /// What a screenplay PDF is asked to be (DB-70).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptPrint {
     pub scene_numbers: SceneNumbers,
     pub header: HeaderLine,
@@ -105,6 +105,8 @@ pub struct ScriptPrint {
     pub language: Language,
     /// Mark what changed since the last locked version (DB-41).
     pub revisions: Revisions,
+    /// The recipient's name, across every page (K-16).
+    pub watermark: Option<String>,
 }
 
 /// A laid-out screenplay, kept for the next export and for the editor.
@@ -346,6 +348,7 @@ impl Layout {
             title_page_mark: text_language(setup, print.language).text(TITLE_PAGE_KEY),
             // Loose sheets of a revision are not the script's outline.
             closing_sections: if loose { Vec::new() } else { closing },
+            watermark: print.watermark.clone(),
         }
     }
 

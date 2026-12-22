@@ -18,7 +18,8 @@ KanteListView {
 
     required property var controller
     required property var texts
-    /// `{ fontPt, ascentPt, pages: [{ width, height, texts: [{ x, y, bold, italic, underline, text }] }] }`.
+    /// `{ fontPt, ascentPt, pages: [{ width, height, texts: [{ x, y, bold, italic, underline, text }],
+    /// watermark: null | { x, y, size, angle, text } }] }`.
     property var sheet: ({ fontPt: 0, ascentPt: 0, pages: [] })
     /// Pixels per point: a 96 dpi screen shows the paper at its size; a narrower view less.
     readonly property real fullScale: 96 / 72
@@ -80,6 +81,28 @@ KanteListView {
             width: page.modelData.width
             height: page.modelData.height
             transform: Scale { xScale: sheetList.zoom; yScale: sheetList.zoom }
+
+            // The recipient's name (K-16), under the lines: it rises from its baseline's start.
+            Repeater {
+                model: page.modelData.watermark ? [page.modelData.watermark] : []
+                delegate: Text {
+                    id: mark
+                    required property var modelData
+                    objectName: "watermark"
+                    x: modelData.x
+                    y: modelData.y - baselineOffset
+                    text: modelData.text
+                    textFormat: Text.PlainText
+                    font.family: KanteStyle.monoFamily
+                    font.pixelSize: Math.max(1, Math.round(modelData.size))
+                    font.bold: true
+                    color: KanteStyle.frameColor
+                    transform: Rotation {
+                        origin.y: mark.baselineOffset
+                        angle: -mark.modelData.angle
+                    }
+                }
+            }
 
             Repeater {
                 model: page.modelData.texts

@@ -192,7 +192,21 @@ pub(super) fn print_json(pages: &[SheetPage]) -> String {
                     })
                 })
                 .collect();
-            json!({ "width": page.width_pt, "height": page.height_pt, "texts": texts })
+            let watermark = page.watermark.as_ref().map(|w| {
+                json!({
+                    "x": w.x_pt,
+                    "y": w.baseline_pt,
+                    "size": w.size_pt,
+                    "angle": w.angle_deg,
+                    "text": w.text,
+                })
+            });
+            json!({
+                "width": page.width_pt,
+                "height": page.height_pt,
+                "texts": texts,
+                "watermark": watermark,
+            })
         })
         .collect();
 
@@ -456,6 +470,7 @@ impl qobject::Controller {
             header: HeaderLine::Off,
             language: self.rust().language,
             revisions: Revisions::Off,
+            watermark: None,
         };
         let Some(s) = self.as_mut().session() else {
             return q(&print_json(&[]));

@@ -42,6 +42,7 @@ mod table;
 mod treatment;
 mod vfx_sheet;
 mod video;
+mod watermark;
 mod xlsx;
 
 use klappe_model::FloorPlan;
@@ -65,6 +66,7 @@ pub use script::{
 };
 pub use treatment::{Treatment, TreatmentPart};
 pub use video::{video_program_found, VideoSpec, VideoWriter, FFMPEG};
+pub use watermark::Watermark;
 
 /// The plan on one page as SVG.
 pub fn svg(list: &DisplayList, page: &Page, theme: Theme) -> Result<String, ExportError> {

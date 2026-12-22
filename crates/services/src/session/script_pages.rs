@@ -248,15 +248,20 @@ impl Session {
         result
     }
 
-    /// Writes the sides of `figure` as PDF (DB-62): the scenes it speaks in, whole, laid out
-    /// as a screenplay of its own (fresh page breaks, the page numbers of the sides), headed
-    /// with its name. No marks of a revision, no title page.
+    /// Writes the sides of `figure` as PDF (DB-62).
     pub fn export_sides_pdf(
         &mut self,
         path: &Path,
         figure: &str,
         print: &ScriptPrint,
     ) -> Result<(), ServiceError> {
+        self.export_part_pdf(path, print, &PrintPart::Sides(figure.to_owned()))
+    }
+
+    /// The sides of `figure`: the scenes it speaks in, whole, laid out as a screenplay of
+    /// its own (fresh page breaks, the page numbers of the sides), headed with its name. No
+    /// marks of a revision, no title page.
+    fn sides_sheet(&self, figure: &str, print: &ScriptPrint) -> Result<ScriptSheet, ServiceError> {
         if self.script_text().trim().is_empty() {
             return Err(ServiceError::NoScript);
         }
@@ -266,7 +271,7 @@ impl Session {
         let plain = ScriptPrint {
             header: HeaderLine::Off,
             revisions: Revisions::Off,
-            ..*print
+            ..print.clone()
         };
         let mut sheet = layout.sheet(&self.project.script, &plain, &self.project.title, None);
         sheet.header = Some(sides.name);
@@ -277,7 +282,7 @@ impl Session {
         }
         sheet.closing_sections.clear();
 
-        write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
+        Ok(sheet)
     }
 
     /// Writes the screenplay as PDF (DB-70) after laying it out again, so the pages are the
@@ -298,8 +303,19 @@ impl Session {
         print: &ScriptPrint,
         part: &PrintPart,
     ) -> Result<(), ServiceError> {
+        let sheet = self.print_sheet(print, part)?;
+
+        write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
+    }
+
+    /// What a PDF of `part` holds, laid out from the text now.
+    pub(super) fn print_sheet(
+        &mut self,
+        print: &ScriptPrint,
+        part: &PrintPart,
+    ) -> Result<ScriptSheet, ServiceError> {
         if let PrintPart::Sides(figure) = part {
-            return self.export_sides_pdf(path, figure, print);
+            return self.sides_sheet(figure, print);
         }
         if self.script_text().trim().is_empty() {
             return Err(ServiceError::NoScript);
@@ -309,9 +325,8 @@ impl Session {
         let Some(layout) = &self.layout else {
             return Err(ServiceError::NoScript);
         };
-        let sheet = self.part_sheet(layout, &self.project.script, print, part)?;
 
-        write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
+        self.part_sheet(layout, &self.project.script, print, part)
     }
 
     /// What `PrintPart::Sides` can print, `(name, replies)`, most replies first. Unlike
@@ -377,6 +392,7 @@ impl Session {
             header: HeaderLine::Off,
             language,
             revisions: Revisions::ChangedPages,
+            watermark: None,
         };
 
         self.part_sheet(&layout, &setup, &print, &PrintPart::Book)

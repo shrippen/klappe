@@ -13,6 +13,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::Off,
+    watermark: None,
 };
 
 /// Rows of action in a scene; one A4 page holds 59 rows.
