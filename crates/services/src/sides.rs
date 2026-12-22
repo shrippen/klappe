@@ -52,6 +52,34 @@ pub(crate) fn sides(text: &str, project: &Project, figure: &str) -> Result<Sides
     })
 }
 
+/// Every figure with sides and its number of cues, most first, then by name: read from the
+/// text, so a speaker typed but not saved is one too.
+pub(crate) fn speakers(text: &str, project: &Project) -> Vec<(String, usize)> {
+    let mut speakers: Vec<(String, usize)> = Vec::new();
+
+    for located in parse_located(&unify_newlines(text)) {
+        let Element::Character { name: cue, .. } = &located.element else {
+            continue;
+        };
+        let name = project
+            .characters
+            .iter()
+            .find(|c| c.is_called(cue))
+            .map_or(cue, |c| &c.name);
+
+        match speakers
+            .iter_mut()
+            .find(|(n, _)| same_character_name(n, name))
+        {
+            Some((_, cues)) => *cues += 1,
+            None => speakers.push((name.clone(), 1)),
+        }
+    }
+    speakers.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+
+    speakers
+}
+
 /// The name to show and the cue names the figure answers to; `None` if the project has no
 /// such character and the book no such cue.
 fn figure_cues(

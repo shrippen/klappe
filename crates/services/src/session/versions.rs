@@ -14,7 +14,7 @@ use klappe_script::{compare, unify_newlines, Comparison};
 use super::{OnOutside, Saved, Session};
 use crate::catalog::Language;
 use crate::error::ServiceError;
-use crate::script_pages::ScriptPrint;
+use crate::script_pages::{Layout, ScriptPrint};
 use crate::versions::{check_name, header_text, next_color, text_language, today};
 
 /// A state of the book to compare.
@@ -164,6 +164,7 @@ impl Session {
     pub(super) fn revision_of(
         &self,
         print: &ScriptPrint,
+        layout: &Layout,
     ) -> Result<Option<Revision>, ServiceError> {
         if print.revisions == Revisions::Off {
             return Ok(None);
@@ -188,24 +189,22 @@ impl Session {
             mark: next.mark(),
             header: header_text(language, next, &today()),
             old_pages: last.pages.iter().map(|p| p.label.clone()).collect(),
-            changed: self.changed_pages(print, last)?,
+            changed: self.changed_pages(print, layout, last)?,
         }))
     }
 
-    /// The numbers of the pages of the layout now whose text differs from the page of that
+    /// The numbers of the pages of `layout` whose text differs from the page of that
     /// number in `last` (DB-43); only a print of the changed pages asks.
     fn changed_pages(
         &self,
         print: &ScriptPrint,
+        layout: &Layout,
         last: &Version,
     ) -> Result<Vec<String>, ServiceError> {
-        let Some(layout) = self
-            .layout
-            .as_ref()
-            .filter(|_| print.revisions == Revisions::ChangedPages)
-        else {
+        if print.revisions != Revisions::ChangedPages {
             return Ok(Vec::new());
-        };
+        }
+
         let before = self.draft_text(&Draft::Version(last.id.clone()))?;
         let before = page_texts(&before, &last.pages);
         let now = page_texts(self.script_text(), &layout.page_starts(self.script_text()));

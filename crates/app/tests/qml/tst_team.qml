@@ -172,7 +172,7 @@ TestCase {
         findChild(form, "remove").clicked()
         compare(fake.calls.length, 0)
         verify(findChild(form, "removeAsk").visible)
-        verify(findChild(form, "removeAsk").text.includes("Besetzungen und Verantwortlichkeiten"))
+        verify(findChild(form, "removeAsk").text.includes("Besetzungen, Verantwortlichkeiten und Ansprechpartner"))
         findChild(form, "confirmRemove").clicked()
 
         compare(fake.calls, [["removePerson", "p2"]])
