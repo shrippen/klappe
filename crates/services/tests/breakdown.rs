@@ -597,3 +597,86 @@ fn adding_a_location_returns_its_id() {
     let found = s.project().locations.iter().find(|l| l.id == id).unwrap();
     assert_eq!(found.name, "Halle");
 }
+
+fn set_use(s: &mut Session, element: &str, count: &str, note: &str) -> Result<(), ServiceError> {
+    s.edit_project(ProjectEdit::Breakdown(BreakdownEdit::SetElementUse {
+        scene: "aaaa".into(),
+        element: element.into(),
+        count: count.into(),
+        note: note.into(),
+    }))
+}
+
+#[test]
+fn a_use_is_set_cleared_and_undone() {
+    let mut s = open("breakdown-use");
+    let id = add(&mut s, ElementCategory::Prop, "Weinglas");
+    to_scene(&mut s, "aaaa", &id);
+
+    set_use(&mut s, &id, " 6 ", " eins zerbricht ").unwrap();
+    let used = sheet(&s, "aaaa").use_of(&id).cloned().unwrap();
+    assert_eq!(used.count, Some(6));
+    assert_eq!(used.note, "eins zerbricht");
+    assert_eq!(s.undo_step(), Some("SetElementUse"));
+    let shown = s.overview().sheet.unwrap().categories[0].elements[0].clone();
+    assert_eq!(
+        (shown.count, shown.note.as_str()),
+        (Some(6), "eins zerbricht")
+    );
+
+    set_use(&mut s, &id, "", "").unwrap();
+    assert!(sheet(&s, "aaaa").uses.is_empty());
+    s.undo();
+    assert_eq!(sheet(&s, "aaaa").uses, [used]);
+}
+
+#[test]
+fn a_count_is_a_number_from_one() {
+    let mut s = open("breakdown-use-count");
+    let id = add(&mut s, ElementCategory::Prop, "Weinglas");
+    let stray = add(&mut s, ElementCategory::Prop, "Kerze");
+    to_scene(&mut s, "aaaa", &id);
+
+    for typed in ["0", "-1", "sechs"] {
+        assert!(matches!(
+            set_use(&mut s, &id, typed, ""),
+            Err(ServiceError::BadValue {
+                field: Field::Count,
+                ..
+            })
+        ));
+    }
+    assert!(matches!(
+        set_use(&mut s, &stray, "2", ""),
+        Err(ServiceError::NoElement(_))
+    ));
+    assert!(sheet(&s, "aaaa").uses.is_empty());
+}
+
+/// Leaving the scene, being turned down and being deleted take the use along; undo brings
+/// element and use back together.
+#[test]
+fn a_use_leaves_with_its_element() {
+    let mut s = open("breakdown-use-leave");
+    let id = add(&mut s, ElementCategory::Prop, "Weinglas");
+    to_scene(&mut s, "aaaa", &id);
+    set_use(&mut s, &id, "6", "").unwrap();
+    let before = sheet(&s, "aaaa");
+
+    for edit in [
+        BreakdownEdit::RemoveSceneElement {
+            scene: "aaaa".into(),
+            element: id.clone(),
+        },
+        BreakdownEdit::ExcludeSuggestion {
+            scene: "aaaa".into(),
+            element: id.clone(),
+        },
+        BreakdownEdit::RemoveElement { id: id.clone() },
+    ] {
+        s.edit_project(ProjectEdit::Breakdown(edit)).unwrap();
+        assert!(sheet(&s, "aaaa").uses.is_empty());
+        s.undo();
+        assert_eq!(sheet(&s, "aaaa"), before);
+    }
+}

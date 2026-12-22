@@ -18,6 +18,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── breakdown/szenen/<id>.toml  Szenenblatt der Szene <id> (optional)
 ├── personen.toml        Personen, Besetzung, Cast-Nummern gesperrt (optional)
 ├── kontakte.toml        Telefon, Mail, Adresse je Person, getrennt von den Personen (optional)
+├── drehplan/<id>.toml   eine Version des Drehplans: Drehtage und Streifen (optional)
 ├── bilder/<name>.png    Bilder für Hintergründe (PNG, JPEG), vom Nutzer hinzugefügt
 ├── drehbuch.fountain    Drehbuch als Text (optional)
 ├── nummern.toml         Sperrstand der Szenennummern (optional, DB-33)
@@ -79,7 +80,11 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   von Vorschlägen aus dem Set, die der Nutzer ausgeschlossen hat) und `characters` (Figuren-Ids
   ohne Dialog in der Szene: stumme Figuren und Komparsen, eine Figur mit `group` mit ihrer Kopfzahl) und `marks` (im Text der Szene markierte Stellen, D-23: je Eintrag `element`, die Element-Id, `text`, die markierten Wörter, und `occurrence`, das wievielte Vorkommen dieser Wörter im Text der Szene ab 0, Zeile für Zeile in Lesefolge gezählt; der Fountain-Text bleibt unverändert) und `looks` (Tabelle Figuren-Id → Look-Id: der Look, den die Figur in der Szene trägt); jeder Schlüssel nur
   geschrieben, wenn nicht leer. Die sprechenden Figuren stehen nicht darin, sie folgen aus den
-  Figurenzeilen des Buchs. `breakdown/looks.toml` hat je Look ein `[[look]]` mit `id` (zufällig,
+  Figurenzeilen des Buchs. `uses` (K-66) hat je `[[uses]]` ein `element` (Element-Id, die in
+  `elements` steht), `count` (ganze Zahl ab 1; fehlt: nicht genannt, nicht 1) und `note` (Hinweis
+  zur Verwendung in dieser Szene), beide optional und nur geschrieben, wenn gesetzt; einen Eintrag
+  gibt es nur für Elemente mit Angabe. Ein `element`, das nicht in `elements` steht, `count = 0`,
+  ein Eintrag ohne `count` und `note` und dasselbe `element` zweimal laden nicht. `breakdown/looks.toml` hat je Look ein `[[look]]` mit `id` (zufällig,
   stabil), `character` (Figuren-Id), `name` und `elements` (Element-Ids, nur Kostüm und
   Maskenbild; nur geschrieben, wenn nicht leer). Jede `id` kommt einmal vor und ist nicht leer,
   sonst lädt die Datei nicht; der Name ist je Figur einmalig (Groß- und Kleinschreibung zählt
@@ -671,6 +676,17 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   keine Person oder Figur nennt (Besetzung einer gelöschten Figur, Vorschlag einer fehlenden
   Person), lädt und bleibt beim Speichern; angeboten wird sie nicht. `breakdown/elemente.toml` kennt je
   Element `responsible`, die Id der verantwortlichen Person (nur geschrieben, wenn gesetzt).
+- **Drehplan (planung/drehplan/LASTENHEFT.md):** `drehplan/<id>.toml` je Version, mit `id`
+  (zufällig, zugleich Dateiname), `name` (nicht leer) und je Drehtag in Drehfolge ein `[[tag]]` mit `id` (zufällig, je Version
+  einmal), `date` (`JJJJ-MM-TT`, ein Tag, den es gibt; nur geschrieben, wenn gesetzt), `unit` (1
+  bis 255, nur geschrieben, wenn nicht 1) und je Streifen in Drehfolge ein `[[tag.streifen]]` mit
+  `kind`: `scene` mit `scene` (die Id im Register; je Version einmal), `move` (Umzug) oder
+  `break` (Pause), diese mit `note` (nur geschrieben, wenn nicht leer). Eine Szenen-Id, die keine
+  Szene nennt, lädt und bleibt. Eine Szene zweimal, ein Datum, das es nicht
+  gibt, oder Unit 0 laden nicht. Fehlt der Ordner, gibt es keinen Drehplan. Die aktive Version
+  nennt allein `projekt.toml` mit `aktiver_drehplan = "<id>"` (nur geschrieben, wenn eine aktiv
+  ist); eine Id, zu der es keine Version gibt, lädt als „keine aktiv“ und entfällt beim nächsten
+  Speichern.
 - **Fassungen (DB-40, DB-41):** `drehbuch/fassungen.toml` hat je gesperrter Fassung ein
   `[[fassung]]` in der Reihenfolge des Sperrens, mit `id` (zufällig wie die Ids des Registers,
   zugleich Dateiname), `name`, `datum` (Zeichenkette `JJJJ-MM-TT`, ein Tag, den es gibt) und
@@ -693,12 +709,12 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 - **Bilder:** `bilder/` gehört dem Nutzer. `save` löscht dort nie etwas, auch nicht, wenn kein
   Drehort das Bild mehr nutzt. Beim Hinzufügen wird nicht doppelt kopiert (gleicher Name und
   gleicher Inhalt); anderer Inhalt unter demselben Namen bekommt `-2`, `-3` … vor der Endung.
-- Fehlende `figuren.toml`, `orte.toml`, `breakdown/`, `personen.toml`, `kontakte.toml`, fehlende Ordner und fehlendes Drehbuch gelten als leer.
+- Fehlende `figuren.toml`, `orte.toml`, `breakdown/`, `personen.toml`, `kontakte.toml`, `drehplan/`, fehlende Ordner und fehlendes Drehbuch gelten als leer.
 - **Speichern und Änderungen von außen:** Eine Sitzung merkt sich je Datei, was sie zuletzt gelesen
   oder geschrieben hat, und was sie selbst daraus kodiert. Einheiten sind `projekt.toml`,
   `figuren.toml`, `bibliothek.toml`, `vorlagen.toml`, `drehorte/<id>.toml`, `szenen.toml`,
   `szenen/<id>.json`, `breakdown/elemente.toml`, `breakdown/looks.toml`, `breakdown/szenen/<id>.toml`,
-  `personen.toml`, `kontakte.toml` und `drehbuch.fountain`;
+  `personen.toml`, `kontakte.toml`, `drehplan/<id>.toml` und `drehbuch.fountain`;
   `orte.toml` und `nummern.toml` liest sie mit, sie
   ändert sie nie als eigene Änderung. `bilder/` und versteckte Ordner gehören nicht dazu.
   Speichern schreibt nur Dateien, deren Kodierung von der Datei auf der Platte abweicht, die

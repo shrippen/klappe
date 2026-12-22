@@ -19,7 +19,7 @@ use crate::files::{self, io_err, Dir, Kind};
 use crate::{
     encode_project, load, write_tree, Loaded, StoreError, CHARACTERS_FILE, CONTACTS_FILE,
     ELEMENTS_FILE, LIBRARY_FILE, LOCATIONS_DIR, LOOKS_FILE, PEOPLE_FILE, PROJECT_FILE, SCENES_DIR,
-    SCENES_FILE, SCRIPT_FILE, SHEETS_DIR, TEMPLATES_FILE,
+    SCENES_FILE, SCHEDULES_DIR, SCRIPT_FILE, SHEETS_DIR, TEMPLATES_FILE,
 };
 
 /// Where `load_tree` builds the folder it reads; hidden, so listings and `project_mtime`
@@ -48,6 +48,8 @@ pub enum FileKind {
     Team,
     /// `kontakte.toml`: phone, mail and address, apart from the team.
     Contacts,
+    /// `drehplan/<id>.toml`: a version of the shooting schedule.
+    Schedule,
     Script,
 }
 
@@ -61,6 +63,7 @@ pub fn kind_of(name: &str) -> Option<FileKind> {
         _ if is_in(name, LOCATIONS_DIR) => FileKind::Location,
         _ if is_in(name, SCENES_DIR) => FileKind::Scene,
         _ if is_in(name, SHEETS_DIR) => FileKind::Breakdown,
+        _ if is_in(name, SCHEDULES_DIR) => FileKind::Schedule,
         _ => return None,
     };
 
@@ -92,7 +95,7 @@ pub const fn file_name(kind: FileKind) -> Option<&'static str> {
         FileKind::Team => Some(PEOPLE_FILE),
         FileKind::Contacts => Some(CONTACTS_FILE),
         FileKind::Script => Some(SCRIPT_FILE),
-        FileKind::Location | FileKind::Scene | FileKind::Breakdown => None,
+        FileKind::Location | FileKind::Scene | FileKind::Breakdown | FileKind::Schedule => None,
     }
 }
 
@@ -104,7 +107,7 @@ fn is_in(name: &str, folder: &str) -> bool {
 }
 
 /// The files of the project folder `dir` as they are on disk: the single files, the location
-/// files, the scene files, the breakdown files and the team files. Images, hidden folders (backups) and `orte.toml`, `nummern.toml`
+/// files, the scene files, the breakdown files, the team files and the schedule files. Images, hidden folders (backups) and `orte.toml`, `nummern.toml`
 /// are not part of it.
 pub fn read_tree(dir: &Path) -> Result<Tree, StoreError> {
     let mut tree = Tree::new();
@@ -127,6 +130,7 @@ pub fn read_tree(dir: &Path) -> Result<Tree, StoreError> {
         (LOCATIONS_DIR, Kind::Toml),
         (SCENES_DIR, Kind::Json),
         (SHEETS_DIR, Kind::Toml),
+        (SCHEDULES_DIR, Kind::Toml),
     ] {
         for (_, path) in Dir::new(dir.join(folder), kind).list()? {
             let Some(file) = path.file_name().and_then(|n| n.to_str()) else {

@@ -4,6 +4,7 @@ mod breakdown;
 mod hint;
 mod output;
 mod overview;
+mod schedule;
 mod script;
 mod set_data;
 mod shots;
@@ -24,6 +25,7 @@ pub use overview::{
     CastUse, CharacterRow, Elsewhere, LibraryEntry, LocationPlace, LocationRow, NotShot, Overview,
     PlaceRow, PlanRow, SceneCard, SceneRow, SceneUse, SunTexts, TemplateEntry,
 };
+pub use schedule::{DayView, DoodDayView, DoodLine, ScheduleView, StripRow};
 pub use script::ScriptRow;
 pub use set_data::{
     SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView,

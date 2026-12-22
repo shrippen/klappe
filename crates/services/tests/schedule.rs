@@ -1,0 +1,247 @@
+//! Drehplan: versions, days and strips through the session; the view's sums, unscheduled
+//! scenes and Day out of Days; each edit is one undo step and the schedule survives a save.
+#![allow(clippy::unwrap_used)]
+
+#[allow(dead_code)]
+mod team_common;
+
+use std::num::NonZeroU8;
+
+use klappe_services::{
+    DoodLine, Language, OnOutside, ProjectEdit, Saved, ScheduleEdit, ScheduleView, Session, Strip,
+};
+use team_common::open;
+
+fn edit(s: &mut Session, edit: ScheduleEdit) {
+    s.edit_project(ProjectEdit::Schedule(edit)).unwrap();
+}
+
+fn view(s: &Session) -> ScheduleView {
+    s.schedules().into_iter().next().unwrap()
+}
+
+/// A version with two days: scene 1 on day 1, scene 3 and a break on day 2.
+fn planned(name: &str) -> Session {
+    let mut s = open(name);
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+    let schedule = view(&s).id;
+    for _ in 0..2 {
+        let day = ScheduleEdit::AddDay {
+            schedule: schedule.clone(),
+            date: None,
+            unit: NonZeroU8::MIN,
+        };
+        edit(&mut s, day);
+    }
+
+    let days: Vec<String> = view(&s).days.into_iter().map(|d| d.id).collect();
+    let strips = [
+        (
+            &days[0],
+            Strip::Scene {
+                scene: "aaaa".into(),
+            },
+        ),
+        (
+            &days[1],
+            Strip::Scene {
+                scene: "cccc".into(),
+            },
+        ),
+        (
+            &days[1],
+            Strip::Break {
+                note: "Mittag".into(),
+            },
+        ),
+    ];
+    for (day, strip) in strips {
+        let place = ScheduleEdit::PlaceStrip {
+            schedule: schedule.clone(),
+            day: day.clone(),
+            at: usize::MAX,
+            strip,
+        };
+        edit(&mut s, place);
+    }
+
+    s
+}
+
+/// Scene 2 is unscheduled; the days carry their scenes and lengths; ANNA works both days,
+/// WÄRTER only day 1, BOB and the extras only day 2. Lengths come from the last layout.
+#[test]
+fn the_view_sums_the_days() {
+    let mut s = planned("schedule-view");
+    s.paginate(Language::English);
+    let view = view(&s);
+
+    assert!(view.active);
+    let open: Vec<&str> = view.unscheduled.iter().map(|r| r.number.as_str()).collect();
+    assert_eq!(open, ["2"]);
+    assert_eq!(view.days[0].scenes, 1);
+    assert!(view.days[0].eighths > 0);
+    let kinds: Vec<&str> = view.days[1].strips.iter().map(|r| r.kind).collect();
+    assert_eq!(kinds, ["scene", "break"]);
+
+    let marks = |id: &str| {
+        let line = view.dood.iter().find(|l| l.character == id).unwrap();
+        line.marks.clone()
+    };
+    assert_eq!(marks("anna"), ["SW", "WF"]);
+    assert_eq!(marks("waerter"), ["SWF", ""]);
+    assert_eq!(marks("bob"), ["", "SWF"]);
+    assert_eq!(marks("crowd"), ["", "SWF"]);
+}
+
+/// A version with one day per entry: date, unit, scene.
+fn dated(name: &str, days: &[(&str, u8, &str)]) -> ScheduleView {
+    let mut s = open(name);
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+    let schedule = view(&s).id;
+    for (date, unit, scene) in days {
+        let add = ScheduleEdit::AddDay {
+            schedule: schedule.clone(),
+            date: Some((*date).into()),
+            unit: NonZeroU8::new(*unit).unwrap(),
+        };
+        edit(&mut s, add);
+        let place = ScheduleEdit::PlaceStrip {
+            schedule: schedule.clone(),
+            day: view(&s).days.last().unwrap().id.clone(),
+            at: 0,
+            strip: Strip::Scene {
+                scene: (*scene).into(),
+            },
+        };
+        edit(&mut s, place);
+    }
+
+    view(&s)
+}
+
+fn line<'a>(view: &'a ScheduleView, character: &str) -> &'a DoodLine {
+    view.dood.iter().find(|l| l.character == character).unwrap()
+}
+
+/// Two units on one date are one working day, and no hold for who works with one of them.
+#[test]
+fn two_units_share_a_working_day() {
+    let days = [
+        ("2027-03-15", 1, "aaaa"),
+        ("2027-03-15", 2, "cccc"),
+        ("2027-03-16", 1, "bbbb"),
+    ];
+
+    let view = dated("schedule-units", &days);
+
+    let (anna, waerter) = (line(&view, "anna"), line(&view, "waerter"));
+    assert_eq!((anna.work, anna.hold), (2, 0));
+    assert_eq!((waerter.work, waerter.hold), (2, 0));
+    assert_eq!(waerter.marks, ["SW", "WF"]);
+    assert_eq!((waerter.first, waerter.last), (0, 1));
+    assert_eq!(view.dood_days[0].date.as_deref(), Some("2027-03-15"));
+    let first = [view.days[0].id.clone(), view.days[1].id.clone()];
+    assert_eq!(view.dood_days[0].days, first);
+}
+
+/// Each edit is one undo step; the schedule is saved and opens again.
+#[test]
+fn edits_undo_and_save() {
+    let mut s = planned("schedule-save");
+    let before = view(&s);
+
+    s.undo();
+    assert_eq!(view(&s).days[1].strips.len(), 1);
+    s.redo();
+    assert_eq!(view(&s), before);
+
+    s.save(OnOutside::Ask).unwrap();
+    let again = Session::open(s.dir()).unwrap();
+    assert_eq!(view(&again), before);
+}
+
+fn add_version(s: &mut Session, name: &str) {
+    edit(s, ScheduleEdit::AddSchedule { name: name.into() });
+}
+
+/// Two sessions each add the first version: the later save asks, and both versions stay.
+#[test]
+fn two_first_versions_load() {
+    let mut a = open("schedule-two-first");
+    let mut b = Session::open(a.dir()).unwrap();
+    add_version(&mut a, "A");
+    add_version(&mut b, "B");
+
+    a.save(OnOutside::Ask).unwrap();
+    assert_eq!(b.save(OnOutside::Ask).unwrap(), Saved::Conflict);
+    b.save(OnOutside::Overwrite).unwrap();
+
+    let again = Session::open(a.dir()).unwrap();
+    let active: Vec<(String, bool)> = again
+        .schedules()
+        .into_iter()
+        .map(|v| (v.name, v.active))
+        .collect();
+    assert_eq!(active.len(), 2);
+    assert!(active.contains(&("A".into(), false)));
+    assert!(active.contains(&("B".into(), true)));
+}
+
+/// A blank line before the book moves every heading; the days keep the lengths of the last
+/// layout.
+#[test]
+fn lengths_stay_until_the_next_layout() {
+    let mut s = planned("schedule-blank-line");
+    s.paginate(Language::English);
+    let before = view(&s).days;
+
+    let text = format!("\n{}", s.script_text());
+    s.set_script_text(&text);
+
+    assert_eq!(view(&s).days, before);
+}
+
+/// Two activations from the same state meet as a conflict of `projekt.toml` alone.
+#[test]
+fn two_activations_are_a_conflict() {
+    let mut a = open("schedule-two-activations");
+    for name in ["A", "B", "C"] {
+        add_version(&mut a, name);
+    }
+    a.save(OnOutside::Ask).unwrap();
+    let mut b = Session::open(a.dir()).unwrap();
+
+    let id = |s: &Session, name: &str| {
+        s.schedules()
+            .into_iter()
+            .find(|v| v.name == name)
+            .unwrap()
+            .id
+    };
+    let second = id(&a, "B");
+    edit(&mut a, ScheduleEdit::ActivateSchedule { schedule: second });
+    let third = id(&b, "C");
+    edit(&mut b, ScheduleEdit::ActivateSchedule { schedule: third });
+    a.save(OnOutside::Ask).unwrap();
+
+    assert_eq!(b.save(OnOutside::Ask).unwrap(), Saved::Conflict);
+    let files: Vec<&str> = b.outside().iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(files, ["projekt.toml"]);
+}
+
+/// Removing the active version leaves none; undo brings the version and the choice back.
+#[test]
+fn undo_restores_the_active_version() {
+    let mut s = planned("schedule-remove-active");
+    let before = view(&s);
+
+    let remove = ScheduleEdit::RemoveSchedule {
+        schedule: before.id.clone(),
+    };
+    edit(&mut s, remove);
+    assert!(s.schedules().is_empty());
+
+    s.undo();
+    assert_eq!(view(&s), before);
+}

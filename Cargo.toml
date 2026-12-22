@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 klappe-model = { path = "crates/model" }
 klappe-stellprobe = { path = "crates/stellprobe" }
+klappe-planung = { path = "crates/planung" }
 klappe-services = { path = "crates/services" }
 klappe-mcp = { path = "crates/mcp" }
 klappe-export = { path = "crates/export" }

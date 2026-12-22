@@ -37,6 +37,7 @@ Shapes:
   Contact: {"phone": "", "mail": "", "address": ""}
   TextMark: {"element": "id", "text": "the marked words", "occurrence": 0}
   MarkTarget: {"Element": "id"} | {"New": category}
+  Strip: {"kind": "scene", "scene": "id"} | {"kind": "move", "note": ""} | {"kind": "break", "note": ""}
   LibraryItem, Template: as in the project files (FORMAT.md)
   RoleProfile: {"role_size": role_size or null, "age_from": years or null, "age_to": years or null,
     "gender": gender or null, "summary": "one line", "description": ""}
@@ -59,6 +60,7 @@ Library { see Library }
 Template { see Template }
 Breakdown { see Breakdown }
 Team { see Team }
+Schedule { see Schedule }
 
 Names:
 AddNotFigure { name }
@@ -84,6 +86,7 @@ RemoveElement { id }
 SetSheet { scene, story_day, prestop: "m:ss" or "", planned: "h:mm" or "", continuity, note }
 AddSceneElement { scene, element }
 RemoveSceneElement { scene, element }
+SetElementUse { scene, element, count: "6" (from 1) or "", note }
 AddElementToScene { scene, category, name }
 ExcludeSuggestion { scene, element }
 TakeSuggestion { scene, element }
@@ -110,6 +113,18 @@ DropProposal { character, person }
 SetCastNumber { character, number: number or null }
 LockCastNumbers
 UnlockCastNumbers
+
+Schedule:
+AddSchedule { name }
+RenameSchedule { schedule, name }
+CopySchedule { schedule, name }
+RemoveSchedule { schedule }
+ActivateSchedule { schedule }
+AddDay { schedule, date: "YYYY-MM-DD" or null, unit: 1 to 255 }
+EditDay { schedule, day, date: "YYYY-MM-DD" or null, unit: 1 to 255 }
+RemoveDay { schedule, day }
+PlaceStrip { schedule, day, at: index (a scene on a day moves), strip: Strip }
+RemoveStrip { schedule, day, at }
 "#;
 
 static TEXT: LazyLock<String> = LazyLock::new(|| {

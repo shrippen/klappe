@@ -10,6 +10,7 @@
 //! ├── elements     Element          (the breakdown's things: costumes, props …, DB-60)
 //! ├── team         Team             (persons, casting of the characters, contacts)
 //! ├── looks        Look             (a character's named costume and make-up)
+//! ├── schedules    Schedule → ShootDay → Strip (versions of the shooting schedule)
 //! └── scenes       Scene → FloorPlan   (the register of what is shot: a scene or a content item,
 //!                           by `kind`; its order is the project's order)
 //!                           ├── sheet    Sheet       (the scene sheet: story day, elements, extras)
@@ -50,6 +51,7 @@ mod project;
 mod register;
 mod role_profile;
 mod saved_view;
+mod schedule;
 mod script_setup;
 mod set;
 mod shot;
@@ -61,7 +63,7 @@ mod version;
 mod vfx;
 
 pub use binding::Binding;
-pub use breakdown::{Element, ElementCategory, ElementStatus, Look, Sheet, TextMark};
+pub use breakdown::{Element, ElementCategory, ElementStatus, ElementUse, Look, Sheet, TextMark};
 pub use camera::{Camera, CameraMark, Rig, Sensor};
 pub use camera_preset::{CameraBody, CameraPresets, LensSet};
 pub use curve::Curve;
@@ -101,6 +103,7 @@ pub use register::{
 };
 pub use role_profile::{Gender, RoleProfile, RoleSize, MAX_PLAYING_AGE};
 pub use saved_view::SavedView;
+pub use schedule::{Schedule, ShootDay, Strip, FIRST_UNIT};
 pub use script_setup::{
     LineSlack, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
 };

@@ -44,6 +44,7 @@ mod revision_report;
 mod saved;
 mod scene;
 mod scene_book;
+mod schedule;
 mod script_export;
 mod script_pages;
 mod set_data;
@@ -237,7 +238,7 @@ pub struct Session {
     layout: Option<crate::script_pages::Layout>,
     /// Each scene's length in the last `paginate`, by scene id: it stays the scene's while
     /// typing moves its heading to another line (DN-02: the last calculation until the next).
-    lengths: std::collections::HashMap<String, String>,
+    lengths: std::collections::HashMap<String, crate::script_pages::SceneSpan>,
     /// Entries the book could not place (`pending_scenes`).
     pending: Vec<crate::book::PendingScene>,
     /// Cues of the book no character answers to (`pending_figures`).

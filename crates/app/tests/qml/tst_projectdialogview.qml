@@ -315,10 +315,10 @@ TestCase {
     // wraps and the sun's hint with it, nothing is cut at the right (#431).
     function test_the_scene_form_keeps_its_width_in_a_narrow_window() {
         const form = createTemporaryObject(sceneFormComponent, tc, { width: 300 })
-        wait(50)
-
         for (const name of ["sunOffsetLabel", "sunHint"]) {
             const part = findChild(form, name)
+            // Laid out: at width 0 the check below holds for any text.
+            tryVerify(() => part.width > 0)
             const right = part.mapToItem(form, part.width, 0).x
             verify(right <= form.width, name + " ends at " + right + " of " + form.width)
         }

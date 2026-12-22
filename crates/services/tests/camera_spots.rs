@@ -53,6 +53,18 @@ fn a_spot_names_the_camera_its_colour_and_its_shot_at_the_playhead() {
     assert_eq!(spot(&s, "a").shot, number_of("s12-5"));
 }
 
+/// The plan puts the picture opposite the view (#437): the way each camera looks at its first
+/// mark, as the example's file has it.
+#[test]
+fn a_spot_says_which_way_the_camera_looks() {
+    let mut s = open("spots-facing");
+
+    s.set_time(0.0);
+
+    assert_eq!(spot(&s, "a").facing_deg, 330.0);
+    assert_eq!(spot(&s, "b").facing_deg, 200.0);
+}
+
 #[test]
 fn a_camera_without_a_shot_now_has_no_number() {
     let mut s = open("spots-none");
