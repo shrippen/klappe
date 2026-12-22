@@ -62,8 +62,13 @@ ColumnLayout {
         }
     }
 
+    // The project keeps texts without the blanks at their ends, so those are no change.
+    function same(a, b) {
+        return a.trim() === b.trim()
+    }
+
     function differs(values, keys) {
-        return keys.some(key => values[key] !== shown[key])
+        return keys.some(key => !same(values[key], shown[key]))
     }
 
     function show(values) {
@@ -86,7 +91,8 @@ ColumnLayout {
         if (id === before) {
             const kept = {}
             for (const key in next) {
-                kept[key] = values[key] === shown[key] ? next[key] : values[key]
+                const sent = same(values[key], shown[key]) || same(values[key], next[key])
+                kept[key] = sent ? next[key] : values[key]
             }
             shown = next
             show(kept)

@@ -385,4 +385,25 @@ TestCase {
         compare(fake.calls, [["setRoleProfile", "clara", "", "", "", "Neu."]])
         compare(description.text, "")
     }
+
+    // The project keeps a text without the blanks at its end: what was typed is sent then, and
+    // the field follows an undo.
+    function test_a_text_kept_without_its_last_blanks_is_sent() {
+        const v = view()
+        const form = profile(v, "clara")
+        const description = findChild(form, "descriptionField")
+        const before = fake.projectJson
+
+        description.area.forceActiveFocus()
+        description.text = "Neu.\n"
+        findChild(form, "summaryField").forceActiveFocus()
+        const project = JSON.parse(before)
+        project.characters[3].profile = { description: "Neu." }
+        fake.projectJson = JSON.stringify(project)
+        compare(description.text, "Neu.")
+
+        fake.projectJson = before
+        compare(description.text, "")
+        compare(fake.calls, [["setRoleProfile", "clara", "", "", "", "Neu.\n"]])
+    }
 }
