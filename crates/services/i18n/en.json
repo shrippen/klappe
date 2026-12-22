@@ -2071,7 +2071,7 @@
  "error.copyIsSource": "The target overlaps another source: {name}",
  "error.copyNothing": "The source holds no file.",
  "error.copyCancelled": "Copy cancelled. Nothing was changed; a new run goes on from here.",
- "error.oldFolderGone": "The old folder is not complete any more, {name} is missing. The source stays where it is.",
+ "error.oldFolderGone": "The old folder is not as it was: {name} is missing or another file. The source stays where it is.",
  "material.copy.mode": "Where to",
  "material.copy.inSource": "In the source",
  "material.copy.toFolder": "Copy to another folder",

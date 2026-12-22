@@ -1068,7 +1068,9 @@ Rechners dürfen nicht ineinander liegen.
 
 Erst wenn jede Datei geprüft ist, wird in dieser Reihenfolge geschrieben: Protokoll
 (`state: switching`), `quellen.yaml`, Katalog, Prüfliste im Ziel, Protokoll (`state: done`).
-Rückgängig: `state: undoing`, `quellen.yaml`, Katalog, Protokoll löschen; die Kopie bleibt.
+`files` nennt jede kopierte Datei mit altem Pfad und Größe. Rückgängig verlangt jede davon mit
+Namen und Größe im alten Ordner (eine andere Karte dort wird abgelehnt), dann: `state: undoing`,
+`quellen.yaml`, Katalog, Protokoll löschen; die Kopie bleibt.
 Einen abgebrochenen Wechsel führt derselbe Rechner vor dem nächsten Einlesen, Einsortieren oder
 Rückgängig zu Ende; ist der neue Ordner nicht da, bleibt `switching` stehen, bis die Prüfliste
 fortgeschrieben werden kann. Der Dateiname beginnt mit `kopie-`, ein Klappe ohne Kopieren
@@ -1086,7 +1088,8 @@ moves:
 - from: A001/C0001.NEV
   to: DT1/Hauptshot/C0001.NEV
 files:
-- A001/C0001.NEV
+- path: A001/C0001.NEV
+  size: 812345678
 ```
 
 ### Ein Lauf von Klecks: `unterwegs/klecks/lauf-<gerät>.yaml`

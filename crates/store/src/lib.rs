@@ -84,14 +84,14 @@ pub use light::builtin_lights;
 pub use lock::{load_lock, save_lock};
 pub use material::{
     config_dir, copy_checked, file_place, folders_overlap, free_bytes, has_offload_lists,
-    lock_moves, move_file, offload_stamp, probe_folder, read_catalogs, read_copy_logs,
+    holds_file, lock_moves, move_file, offload_stamp, probe_folder, read_catalogs, read_copy_logs,
     read_klecks_runs, read_move_logs, read_offload_runs, read_sort_settings, read_source_paths,
     read_source_tree, read_taken_runs, remove_copy_log, remove_klecks_run, remove_move_log,
     scan_folder, sources_file, sync_moves, write_catalog, write_copy_log, write_move_log,
-    write_sort_settings, write_source_paths, write_taken_runs, CopyFault, CopyJob, CopyLog,
-    CopyPlan, CopyState, FileMove, FilePlace, FileProbe, KlecksRun, MoveLock, MoveLog, MoveState,
-    OffloadRun, Probe, RunState, Scanned, SortSettings, SourcePaths, SourceTree, Spelling, Tool,
-    TreeFile,
+    write_sort_settings, write_source_paths, write_taken_runs, CopiedFile, CopyFault, CopyJob,
+    CopyLog, CopyPlan, CopyState, FileMove, FilePlace, FileProbe, KlecksRun, MoveLock, MoveLog,
+    MoveState, OffloadRun, Probe, RunState, Scanned, SortSettings, SourcePaths, SourceTree,
+    Spelling, Tool, TreeFile,
 };
 pub use partial::{save_contd, save_register, save_scene_numbering, save_script, save_settings};
 pub use photos::{add_photo, is_photo_path};

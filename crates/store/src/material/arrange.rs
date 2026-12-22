@@ -20,8 +20,9 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 pub use copy::{
-    copy_checked, folders_overlap, free_bytes, read_copy_logs, read_source_tree, remove_copy_log,
-    write_copy_log, CopyFault, CopyJob, CopyLog, CopyPlan, CopyState, SourceTree, TreeFile,
+    copy_checked, folders_overlap, free_bytes, holds_file, read_copy_logs, read_source_tree,
+    remove_copy_log, write_copy_log, CopiedFile, CopyFault, CopyJob, CopyLog, CopyPlan, CopyState,
+    SourceTree, TreeFile,
 };
 
 use super::MATERIAL_DIR;

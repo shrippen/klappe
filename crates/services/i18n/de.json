@@ -2071,7 +2071,7 @@
  "error.copyIsSource": "Das Ziel überschneidet sich mit einer anderen Quelle: {name}",
  "error.copyNothing": "In der Quelle liegt keine Datei.",
  "error.copyCancelled": "Kopieren abgebrochen. Nichts wurde umgestellt; ein neuer Lauf setzt fort.",
- "error.oldFolderGone": "Der alte Ordner ist nicht mehr vollständig, es fehlt {name}. Die Quelle bleibt, wo sie ist.",
+ "error.oldFolderGone": "Der alte Ordner ist nicht mehr, wie er war: {name} fehlt oder ist eine andere Datei. Die Quelle bleibt, wo sie ist.",
  "material.copy.mode": "Wohin",
  "material.copy.inSource": "In der Quelle",
  "material.copy.toFolder": "In einen anderen Ordner kopieren",

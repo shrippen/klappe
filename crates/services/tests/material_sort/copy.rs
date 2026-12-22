@@ -529,3 +529,27 @@ fn the_preview_of_a_copy_says_size_and_target() {
         "Ziel und Quelle dürfen nicht ineinander liegen."
     );
 }
+
+/// Another card in the old folder's place has the names, not the files.
+#[test]
+fn another_card_with_the_same_names_is_no_way_back() {
+    let fixture = Fixture::new("copy-other-card");
+    let disk = target(&fixture);
+    copy(&fixture, &disk).unwrap();
+    for name in snapshot(&card(&fixture)).keys() {
+        fs::write(card(&fixture).join(name), "another card's footage").unwrap();
+    }
+    let kept = state(&fixture);
+
+    let refused = fixture.undo();
+
+    assert!(
+        matches!(
+            refused,
+            Err(ServiceError::Material(MaterialProblem::OldFolderGone(_)))
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(state(&fixture), kept);
+    assert_eq!(logs(&fixture)[0].state, klappe_store::CopyState::Done);
+}

@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use klappe_material::{Catalog, PathChange};
 use klappe_mhl::Renamed;
 use klappe_store::{
-    CopyFault, CopyJob, CopyLog, CopyPlan, CopyState, FileMove, SourceTree, TreeFile,
+    CopiedFile, CopyFault, CopyJob, CopyLog, CopyPlan, CopyState, FileMove, SourceTree, TreeFile,
 };
 
 use super::{continue_list, is_here, plan_key, ListReport, OnFile, SortOptions};
@@ -277,8 +277,8 @@ impl Materials {
     pub(super) fn leave_copy(&self, mut log: CopyLog) -> Result<usize, ServiceError> {
         let id = log.source.clone();
         let old = log.old_folder.clone();
-        if let Some(path) = log.files.iter().find(|path| !old.join(path).is_file()) {
-            let lost = old.join(path).display().to_string();
+        if let Some(file) = first_lost(&old, &log.files) {
+            let lost = old.join(&file.path).display().to_string();
             return Err(MaterialProblem::OldFolderGone(lost).into());
         }
         // It may have become another source meanwhile.
@@ -388,7 +388,14 @@ impl Proof<'_> {
                     to: c.to.clone(),
                 })
                 .collect(),
-            files: tree.files.iter().map(|f| f.path.clone()).collect(),
+            files: tree
+                .files
+                .iter()
+                .map(|f| CopiedFile {
+                    path: f.path.clone(),
+                    size: f.size,
+                })
+                .collect(),
         }
     }
 
@@ -492,6 +499,13 @@ fn changed(before: &SourceTree, after: &SourceTree) -> Vec<CopyMiss> {
         .into_iter()
         .map(|path| CopyMiss::new(path, MissReason::Changed))
         .collect()
+}
+
+/// The first of the copied files that the folder they came from does not hold any more.
+fn first_lost<'a>(old: &Path, files: &'a [CopiedFile]) -> Option<&'a CopiedFile> {
+    files
+        .iter()
+        .find(|file| !klappe_store::holds_file(old, &file.path, file.size))
 }
 
 /// An old path of the undo that another file of the catalogue has by now.

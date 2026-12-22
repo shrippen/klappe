@@ -153,6 +153,15 @@ fn same_folder(_a: &Path, _b: &Path) -> bool {
     false
 }
 
+/// Whether a plain file of `size` bytes is at `path` below `root`, with no link on the way.
+pub fn holds_file(root: &Path, path: &str, size: u64) -> bool {
+    let found = unlinked(root, path)
+        .ok()
+        .and_then(|file| fs::symlink_metadata(file).ok());
+
+    found.is_some_and(|meta| meta.is_file() && meta.len() == size)
+}
+
 /// Free bytes on the volume of `path`; `None` where this cannot be told without `unsafe`.
 #[cfg(target_os = "linux")]
 pub fn free_bytes(path: &Path) -> Option<u64> {
@@ -336,8 +345,15 @@ pub struct CopyLog {
     pub new_folder: PathBuf,
     /// The files that have another path in the new folder.
     pub moves: Vec<FileMove>,
-    /// Every file that was copied, by its old path.
-    pub files: Vec<String>,
+    /// Every file that was copied.
+    pub files: Vec<CopiedFile>,
+}
+
+/// A copied file by its old path, with what tells it from another of that name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CopiedFile {
+    pub path: String,
+    pub size: u64,
 }
 
 /// What a copy log is made of.
@@ -346,7 +362,7 @@ pub struct CopyPlan {
     pub old_folder: PathBuf,
     pub new_folder: PathBuf,
     pub moves: Vec<FileMove>,
-    pub files: Vec<String>,
+    pub files: Vec<CopiedFile>,
 }
 
 impl CopyLog {
