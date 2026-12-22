@@ -125,7 +125,7 @@ pub use klappe_datenblatt::{
 };
 pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};
 pub use views::{
-    AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow,
+    AxisChoice, BlockedKind, BlockedRow, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow,
     Chip, DayView, DoodDayView, DoodLine, ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow,
     LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow, Marker, NotShot,
     Overview, PersonRow, PlaceRow, PlanRow, ReportRow, ReportTableView, SceneCard, SceneLinks,

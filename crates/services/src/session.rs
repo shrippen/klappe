@@ -13,6 +13,7 @@ use plan_view::PlanView;
 use undo::Snapshot;
 
 mod blank;
+mod blocked;
 mod book;
 mod book_links;
 mod breakdown;

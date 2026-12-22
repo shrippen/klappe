@@ -70,6 +70,8 @@ const MATERIAL_FILES: [&str; 4] = [
     // A checksum list that lost its chain: sorting warns of it.
     "ascmhl/0001_karte_2026-12-17_090000Z.mhl",
 ];
+/// The copy of the example `blocked.qml` enters blocked times in.
+const BLOCKED_PROJECT: &str = "sperr-projekt";
 /// The copy of the example `abzug_read.qml` opens, with the report of a card offload of this
 /// machine (device id `ABZUG_DEVICE` in the config folder). `abzug-ziel` is the first target of
 /// the run `eins`. The scenario marks (a file it exports) that the project is open and read;
@@ -146,6 +148,7 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(LOOKS_PROJECT));
     copy_dir(&example, &base.join(VFX_PROJECT));
     copy_dir(&example, &base.join(USE_PROJECT));
+    copy_dir(&example, &base.join(BLOCKED_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_PROJECT));
     copy_dir(&example, &base.join(SET_PROJECT));
     let phone = base.join(SET_PROJECT).join(SET_PHONE_FILE);
