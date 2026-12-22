@@ -75,6 +75,7 @@ Die Projektdateien stehen dreimal untereinander, zweimal alle zehn, einmal acht 
 Vorschlag: eine Liste der Dateien, eine der Ordner, und gemeinsame Funktionen neben den vorhandenen. Aufwand klein. Risiko gering, Tests vorhanden.
 
 Beleg: `crates/store/src/disk.rs:57`, `:74`, `:88`, `:115`, `:129`; Hilfe `files.rs:206`; Kopien `material.rs:66`, `:142`, `:155`, `material/offload.rs:73`, `:102`, `:129`, `material/arrange.rs:380`, `:392`; Kennungen `breakdown.rs:71`, `:87`, `team.rs:91`, `places.rs:69`.
+- Behoben: #639
 
 ### 7. „Dieser Name ist schon vergeben“ ist mehrfach gebaut, der Drehplan prüft gar nicht
 Bei Plan und Fassung liest der Benutzer „Name vergeben“, bei Element und Look nur, dass der Wert ungültig ist. Zwei Versionen des Drehplans dürfen gleich heißen und sind dann in der Liste nicht zu unterscheiden.

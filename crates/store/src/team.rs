@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 use crate::files;
 use crate::{OptionalFile, StoreError, CONTACTS_FILE, PEOPLE_FILE};
 
+/// An entry of `personen.toml` or `kontakte.toml` without an id.
+const NO_ID: &str = "an entry has no id";
+
 /// `personen.toml`.
 #[derive(Serialize, Deserialize)]
 struct People {
@@ -57,7 +60,8 @@ pub(crate) fn load(dir: &Path) -> Result<Team, StoreError> {
     if files::exists(&path)? {
         let contacts: Contacts = files::read_toml(&path)?;
         let entries: Vec<&str> = contacts.kontakt.iter().map(|e| e.person.as_str()).collect();
-        let checked = check_ids(&entries).and_then(|()| check_entries(&contacts.kontakt));
+        let checked =
+            files::check_entry_ids(entries, NO_ID).and_then(|()| check_entries(&contacts.kontakt));
         checked.map_err(|message| StoreError::Parse { path, message })?;
 
         for entry in contacts.kontakt {
@@ -77,11 +81,11 @@ pub(crate) fn load(dir: &Path) -> Result<Team, StoreError> {
 /// Ids are not empty and used once; one casting per character; a stored number is above 0 and
 /// belongs to one character.
 fn check_people(persons: &[Person], castings: &[Casting]) -> Result<(), String> {
-    let ids: Vec<&str> = persons.iter().map(|p| p.id.as_str()).collect();
-    check_ids(&ids)?;
+    let ids = persons.iter().map(|p| p.id.as_str());
+    files::check_entry_ids(ids, NO_ID)?;
 
-    let characters: Vec<&str> = castings.iter().map(|c| c.character.as_str()).collect();
-    check_ids(&characters)?;
+    let characters = castings.iter().map(|c| c.character.as_str());
+    files::check_entry_ids(characters, NO_ID)?;
     if castings.iter().any(|c| c.cast_number == Some(0)) {
         return Err("a cast number is 1 or more".into());
     }
@@ -114,21 +118,6 @@ pub(crate) fn check_blocked(owner: &str, blocked: &[Blocked]) -> Result<(), Stri
         )),
         None => Ok(()),
     }
-}
-
-fn check_ids(ids: &[&str]) -> Result<(), String> {
-    let mut seen = HashSet::new();
-
-    for id in ids {
-        if id.trim().is_empty() {
-            return Err("an entry has no id".into());
-        }
-        if !seen.insert(*id) {
-            return Err(format!("{id}: the id is used twice"));
-        }
-    }
-
-    Ok(())
 }
 
 /// `personen.toml` and `kontakte.toml`, each `None` when there is nothing for it.
