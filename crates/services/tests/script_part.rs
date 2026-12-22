@@ -4,8 +4,8 @@
 use std::path::Path;
 
 use klappe_services::{
-    HeaderLine, Laid, Language, OnOutside, PrintPart, Revisions, SceneNumbers, ScriptPaper,
-    ScriptPrint, ServiceError, Session,
+    error_text, HeaderLine, Laid, Language, OnOutside, PrintPart, Revisions, SceneNumbers,
+    ScriptPaper, ScriptPrint, ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
@@ -29,7 +29,7 @@ fn scene(number: usize) -> String {
     )
 }
 
-/// A book of six scenes on four pages, with a title page.
+/// A book of six scenes on five pages, with a title page.
 fn session(name: &str) -> Session {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);
@@ -199,4 +199,47 @@ fn struck_pages_go_with_no_scene() {
 
     assert!(pdf.contains("Scene 1 line 5."), "{pdf}");
     assert!(!pdf.contains("OMITTED"), "{pdf}");
+}
+
+/// A speaker typed but not saved has sides, so the dialog offers it.
+#[test]
+fn sides_offer_a_figure_typed_but_not_saved() {
+    let mut s = session("part-typed");
+    let text = s.script_text().replace(
+        "Scene 2 line 0.",
+        "ANNA\nHallo.\n\nBERT\nJa.\n\nANNA (V.O.)\nNein.",
+    );
+    s.set_script_text(&text);
+
+    let offered = s.sides_figures();
+
+    assert_eq!(
+        offered,
+        [("ANNA".to_owned(), 2), ("BERT".to_owned(), 1)],
+        "{offered:?}"
+    );
+}
+
+/// Pages changed outside the part asked for: the book has changed pages, the part has none.
+#[test]
+fn a_part_without_a_changed_page_says_so() {
+    let mut s = session("part-unchanged");
+    s.lock_version("Drehfassung", Language::English, OnOutside::Ask)
+        .unwrap();
+    let text = s.script_text().replace("Scene 6 line 30.", "Changed.");
+    s.set_script_text(&text);
+    let print = ScriptPrint {
+        revisions: Revisions::ChangedPages,
+        ..PRINT
+    };
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("part-unchanged.pdf");
+
+    let refused = s
+        .export_part_pdf(&path, &print, &PrintPart::Scenes("1".into()))
+        .unwrap_err();
+
+    assert_eq!(
+        error_text(Language::English, &refused),
+        "No selected page has changed since the locked version."
+    );
 }
