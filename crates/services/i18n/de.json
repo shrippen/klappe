@@ -1772,6 +1772,7 @@
  "error.noVersion": "Fassung nicht gefunden: {detail}",
  "error.noVersions": "Es gibt noch keine gesperrte Fassung.",
  "error.noChangedPages": "Keine Seite ist geändert seit der gesperrten Fassung.",
+ "error.noChangedPicked": "Keine Seite der Auswahl ist geändert seit der gesperrten Fassung.",
  "error.noLockedPages": "Die Fassung hat keine festen Seiten; bitte das ganze Buch drucken.",
  "error.noDialogue": "Figur ohne Dialog: {detail}",
  "error.badPick": "Keine Nummer oder Spanne: {detail}",
