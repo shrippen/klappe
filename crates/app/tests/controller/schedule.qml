@@ -17,6 +17,9 @@ Item {
 
     // The drags need the view laid out, so it stands in a window.
     Window {
+        // Without this the window waits for one around `root`, which has none: never shown, so
+        // nothing in it gets a size.
+        transientParent: null
         visible: true
         width: 1500
         height: 800
