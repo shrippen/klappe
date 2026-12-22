@@ -717,3 +717,40 @@ fn the_view_gives_a_sort_key_for_every_cell() {
     assert!(table.keys[0][0] < table.keys[1][0], "{:?}", table.keys);
     assert_eq!(table.keys[0][1], table.rows[0][1].to_lowercase());
 }
+
+/// K-66: the extract and the elements report name quantity and note per scene, with no sum.
+#[test]
+fn reports_name_quantity_and_note_per_scene() {
+    let mut s = open("report-use");
+    let brief = s.project().elements[2].id.clone();
+    for (scene, count, note) in [("aaaa", "6", "eins zerreißt"), ("bbbb", "2", "")] {
+        s.edit_project(ProjectEdit::Breakdown(BreakdownEdit::SetElementUse {
+            scene: scene.into(),
+            element: brief.clone(),
+            count: count.into(),
+            note: note.into(),
+        }))
+        .unwrap();
+    }
+
+    let extract = rows(&mut s, Report::Extract, "report-use-extract-csv");
+    assert_eq!(extract[0][4..], ["Menge", "Hinweis"]);
+    assert_eq!(
+        extract[3],
+        ["14", "Requisite", "Brief", "offen", "6", "eins zerreißt"]
+    );
+    let elements = rows(&mut s, Report::Elements, "report-use-elements-csv");
+    let brief = elements.iter().find(|r| r[1] == "Brief").unwrap();
+    // `rows` splits at every comma, those inside quoted cells too: compare the line's end.
+    let line = brief.join(",");
+    assert!(
+        line.ends_with(",2,\"14: × 6, eins zerreißt; 23: × 2\""),
+        "{line}"
+    );
+
+    let pages = s
+        .report_tables(Report::Extract, "", Language::German)
+        .unwrap();
+    let lines: Vec<&str> = pages[0].rows.iter().map(|r| r[1].as_str()).collect();
+    assert!(lines.contains(&"Brief × 6 (offen), eins zerreißt"));
+}

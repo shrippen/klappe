@@ -77,6 +77,7 @@ RemoveElement { id }
 SetSheet { scene, story_day, prestop: "m:ss" or "", planned: "h:mm" or "", continuity, note }
 AddSceneElement { scene, element }
 RemoveSceneElement { scene, element }
+SetElementUse { scene, element, count: "6" (from 1) or "", note }
 AddElementToScene { scene, category, name }
 ExcludeSuggestion { scene, element }
 TakeSuggestion { scene, element }

@@ -10,9 +10,12 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use klappe_export::{ExtractBox, ExtractPage, ReportTable, Theme};
-use klappe_model::{same_place_name, BookState, Character, Element, ElementCategory, Kind, Scene};
+use klappe_model::{
+    same_place_name, BookState, Character, Element, ElementCategory, ElementUse, Kind, Scene,
+};
 use klappe_script::plain_text;
 
+use super::element_report::TIMES;
 use super::export::write_file;
 use super::statistics::SCENE_TABLE;
 use super::treatment::synopses_of;
@@ -83,6 +86,16 @@ fn extract_tables(pages: &[ExtractPage], head: [String; 2]) -> Vec<ReportTable> 
             }
         })
         .collect()
+}
+
+/// An element's line of the extract, e.g. `Weinglas × 6 (offen), eins zerbricht`.
+fn extract_line(element: &Element, status: &str, used: Option<&ElementUse>) -> String {
+    let count = used.and_then(|u| u.count);
+    let count = count.map(|c| format!(" {TIMES} {c}")).unwrap_or_default();
+    let note = used.map(|u| u.note.as_str()).filter(|n| !n.is_empty());
+    let note = note.map(|n| format!(", {n}")).unwrap_or_default();
+
+    format!("{}{count} ({status}){note}", element.name)
 }
 
 impl Session {
@@ -285,15 +298,7 @@ impl Session {
                 self.place_report_rows(),
             ),
             Report::Cast => self.cast_table(&t("report.scene")),
-            Report::Extract => (
-                vec![
-                    t("report.scene"),
-                    t("report.category"),
-                    t("report.element"),
-                    t("report.status"),
-                ],
-                self.element_rows_of_scenes(language),
-            ),
+            Report::Extract => self.extract_table(language),
             // These have tables of their own (`statistics.rs`, `notes.rs`, `revision_report.rs`,
             // `element_report.rs`).
             Report::Statistics
@@ -501,7 +506,28 @@ impl Session {
             .collect()
     }
 
-    /// Scene, category, element and status: a row per element of a scene.
+    /// Head and rows of the extract as a table: a row per element of a scene. Quantity and
+    /// note are columns only when a scene of the book says one (K-66).
+    fn extract_table(&self, language: Language) -> (Vec<String>, Vec<Vec<String>>) {
+        let said = self.book_scenes().any(|(_, s)| !s.sheet.uses.is_empty());
+        let mut head = vec![
+            language.text("report.scene"),
+            language.text("report.category"),
+            language.text("report.element"),
+            language.text("report.status"),
+        ];
+        let mut rows = self.element_rows_of_scenes(language);
+        if said {
+            head.push(language.text("report.quantity"));
+            head.push(language.text("report.hint"));
+        } else {
+            rows.iter_mut().for_each(|r| r.truncate(head.len()));
+        }
+
+        (head, rows)
+    }
+
+    /// Scene, category, element, status, quantity and note: a row per element of a scene.
     fn element_rows_of_scenes(&self, language: Language) -> Vec<Vec<String>> {
         let mut rows = Vec::new();
         let numbers = self.printed_numbers();
@@ -509,11 +535,15 @@ impl Session {
         for (i, scene) in self.book_scenes() {
             for (category, elements) in self.extract_categories(i, scene) {
                 for element in elements {
+                    let used = scene.sheet.use_of(&element.id);
+                    let count = used.and_then(|u| u.count);
                     rows.push(vec![
                         numbers.of(scene),
                         language.text(&format!("elementCategory.{}", category.name())),
                         element.name.clone(),
                         language.text(&format!("elementStatus.{}", element.status.name())),
+                        count.map(|c| c.to_string()).unwrap_or_default(),
+                        used.map(|u| u.note.clone()).unwrap_or_default(),
                     ]);
                 }
             }
@@ -565,7 +595,7 @@ impl Session {
                             .map(|e| {
                                 let status = format!("elementStatus.{}", e.status.name());
 
-                                format!("{} ({})", e.name, language.text(&status))
+                                extract_line(e, &language.text(&status), sheet.use_of(&e.id))
                             })
                             .collect(),
                     })

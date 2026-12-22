@@ -2,6 +2,7 @@
 //! characters of a scene, and the element a set object stands for.
 
 mod looks;
+mod uses;
 
 use klappe_model::{
     free_random_id, Element, ElementCategory, ElementStatus, IdCase, Project, Sheet, TextMark,
@@ -55,6 +56,15 @@ pub enum BreakdownEdit {
     RemoveSceneElement {
         scene: String,
         element: String,
+    },
+    /// How many of an element of the scene it needs and what to know about them (K-66).
+    /// Refused: an element the scene does not list, a count that is no number from 1.
+    SetElementUse {
+        scene: String,
+        element: String,
+        /// As typed, empty for not said.
+        count: String,
+        note: String,
     },
     /// The field with suggestions: the element of that name and category, made if there is
     /// none, goes into the scene.
@@ -186,6 +196,12 @@ pub(super) fn apply(project: &mut Project, edit: &BreakdownEdit) -> Result<(), S
         BreakdownEdit::AddSceneElement { scene, element }
         | BreakdownEdit::TakeSuggestion { scene, element } => take(project, scene, element),
         BreakdownEdit::RemoveSceneElement { scene, element } => leave(project, scene, element),
+        BreakdownEdit::SetElementUse {
+            scene,
+            element,
+            count,
+            note,
+        } => uses::set(sheet_mut(project, scene)?, element, (count, note)),
         BreakdownEdit::AddElementToScene {
             scene,
             category,
@@ -338,6 +354,7 @@ fn remove_element(project: &mut Project, id: &str) -> Result<(), ServiceError> {
         scene.sheet.elements.retain(|e| e != id);
         scene.sheet.excluded.retain(|e| e != id);
         scene.sheet.marks.retain(|m| m.element != id);
+        scene.sheet.uses.retain(|u| u.element != id);
     }
     let objects = project
         .locations
@@ -412,13 +429,18 @@ fn found_or_new(
     }
 }
 
-/// The element leaves the scene's list, its marks there with it.
+/// The element leaves the scene's list, its marks and use there with it.
 fn leave(project: &mut Project, scene: &str, element: &str) -> Result<(), ServiceError> {
-    let sheet = sheet_mut(project, scene)?;
-    sheet.elements.retain(|e| e != element);
-    sheet.marks.retain(|m| m.element != element);
+    drop_element(sheet_mut(project, scene)?, element);
 
     Ok(())
+}
+
+/// The sheet no longer lists the element, nor says anything about it.
+fn drop_element(sheet: &mut Sheet, element: &str) {
+    sheet.elements.retain(|e| e != element);
+    sheet.marks.retain(|m| m.element != element);
+    sheet.uses.retain(|u| u.element != element);
 }
 
 fn forget(project: &mut Project, scene: &str, marks: &[TextMark]) -> Result<(), ServiceError> {
@@ -460,8 +482,7 @@ fn exclude(project: &mut Project, scene: &str, element: &str) -> Result<(), Serv
     check_element(project, element)?;
     let sheet = sheet_mut(project, scene)?;
 
-    sheet.elements.retain(|e| e != element);
-    sheet.marks.retain(|m| m.element != element);
+    drop_element(sheet, element);
     if !sheet.excluded.iter().any(|e| e == element) {
         sheet.excluded.push(element.to_owned());
     }
