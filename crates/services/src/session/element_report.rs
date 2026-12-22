@@ -110,7 +110,7 @@ impl Session {
             t("report.status"),
             t("report.scenes"),
             t("report.pages"),
-            t("report.count"),
+            t("report.sceneCount"),
         ];
         if said {
             head.push(t("report.amounts"));

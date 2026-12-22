@@ -1665,6 +1665,7 @@
  "report.change": "Change",
  "report.elemente": "Elements",
  "report.count": "Count",
+ "report.sceneCount": "Scene count",
  "report.quantity": "Quantity",
  "report.hint": "Note",
  "report.amounts": "Quantity and note per scene",

@@ -128,7 +128,7 @@ impl Field {
         Self::Width,
     ];
 
-    /// The names in the order of the variants; a test holds `ALL` to it.
+    /// The names in the order of the variants; tests hold it to them.
     const NAMES: [&'static str; 58] = [
         "alias",
         "angle",
@@ -212,6 +212,17 @@ mod tests {
     fn all_is_in_the_order_of_the_variants() {
         for (place, field) in Field::ALL.into_iter().enumerate() {
             assert_eq!(field as usize, place);
+        }
+    }
+
+    /// Each name is its variant's, so two swapped lines of the table show: `RoomHeight` is
+    /// "room height", `HoldS` "hold_s".
+    #[test]
+    fn each_variant_has_its_own_name() {
+        for field in Field::ALL {
+            let letters = field.name().replace([' ', '_'], "");
+            let variant = format!("{field:?}").to_lowercase();
+            assert!(variant.starts_with(&letters), "{variant}: {letters}");
         }
     }
 }
