@@ -464,11 +464,7 @@ mod tests {
         p.locations.push(Location {
             id: "saal".into(),
             name: "Saal".into(),
-            profile: Default::default(),
-            photos: Vec::new(),
-            blocked: Vec::new(),
-            set: Default::default(),
-            site: None,
+            ..Default::default()
         });
         for (id, name) in [("elisabeth", "Elisabeth"), ("burgvogt", "Burgvogt")] {
             p.characters.push(Character {
@@ -476,10 +472,7 @@ mod tests {
                 name: name.into(),
                 short: "X".into(),
                 color: FigureColor::Red,
-                group: None,
-                size_m: None,
-                aliases: Vec::new(),
-                profile: Default::default(),
+                ..Default::default()
             });
         }
         for (id, number, heading) in [

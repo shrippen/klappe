@@ -24,21 +24,14 @@ fn project() -> Project {
             id: "e".into(),
             name: "Elisabeth".into(),
             short: "E".into(),
-            color: FigureColor::Purple,
-            group: None,
-            size_m: None,
-            aliases: Vec::new(),
-            profile: Default::default(),
+            ..Default::default()
         },
         Character {
             id: "v".into(),
             name: "Burgvogt".into(),
             short: "B".into(),
             color: FigureColor::Blue,
-            group: None,
-            size_m: None,
-            aliases: Vec::new(),
-            profile: Default::default(),
+            ..Default::default()
         },
     ];
     p
@@ -94,9 +87,6 @@ fn plan() -> FloorPlan {
     p.cameras = vec![Camera {
         id: "a".into(),
         label: "A".into(),
-        sensor: Sensor::Super35,
-        lens_mm: 35.0,
-        aspect: 2.39,
         marks: vec![CameraMark {
             at_s: 0.0,
             at: Point::new(8.0, 12.0),
@@ -109,8 +99,7 @@ fn plan() -> FloorPlan {
             rig: Default::default(),
             lens_mm: None,
         }],
-        follows: None,
-        color: None,
+        ..Default::default()
     }];
     p.lights = vec![Light {
         id: "l1".into(),

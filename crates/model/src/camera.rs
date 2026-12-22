@@ -3,7 +3,16 @@ use crate::geometry::Point;
 use crate::project::FigureColor;
 use serde::{Deserialize, Serialize};
 
+/// The lens of a plan's first camera, a moderate wide angle.
+pub const DEFAULT_LENS_MM: f64 = 35.0;
+
+/// The frame of a plan's first camera: CinemaScope.
+pub const DEFAULT_ASPECT: f64 = 2.39;
+
 /// A camera body with its lens (LH-30 – LH-34).
+///
+/// The default is for tests; code that makes one names every field, so that a new one is not
+/// forgotten.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Camera {
     pub id: String,
@@ -21,6 +30,22 @@ pub struct Camera {
     /// the plan gives (`FloorPlan::camera_color`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<FigureColor>,
+}
+
+impl Default for Camera {
+    /// Not all zeros: a lens and a frame of 0 are none (`limits`).
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            label: String::new(),
+            sensor: Sensor::default(),
+            lens_mm: DEFAULT_LENS_MM,
+            aspect: DEFAULT_ASPECT,
+            marks: Vec::new(),
+            follows: None,
+            color: None,
+        }
+    }
 }
 
 /// Camera position at a moment.
@@ -135,10 +160,11 @@ impl Rig {
 }
 
 /// Sensor formats with their active width; the frame's aspect crops the height (LH-32).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Sensor {
     /// Super 35, 24.89 mm wide.
+    #[default]
     Super35,
     /// Full frame, 36 mm wide.
     FullFrame,

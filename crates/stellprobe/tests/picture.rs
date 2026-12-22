@@ -4,7 +4,7 @@
 
 use klappe_model::{
     Arrival, Camera, CameraMark, Character, Departure, FigureColor, FigureTrack, FloorPlan,
-    FormBox, Mark, ObjectShape, Point, Pose, Project, Sensor, SetObject, SetPlan, Wall,
+    FormBox, Mark, ObjectShape, Point, Pose, Project, SetObject, SetPlan, Wall,
 };
 use klappe_stellprobe::{
     floor_at, grab_at, picture, source_at, vector_view, Cut, Eye, Forms, Orbit, Picture, SceneRole,
@@ -23,10 +23,7 @@ fn project() -> Project {
             name: id.to_uppercase(),
             short: id.to_uppercase(),
             color,
-            group: None,
-            size_m: None,
-            aliases: Vec::new(),
-            profile: Default::default(),
+            ..Default::default()
         })
         .collect();
     p
@@ -38,7 +35,6 @@ fn plan(lens_mm: f64, figures: &[(&str, f64, f64)]) -> FloorPlan {
     plan.cameras = vec![Camera {
         id: "a".into(),
         label: "A".into(),
-        sensor: Sensor::Super35,
         lens_mm,
         aspect: 16.0 / 9.0,
         marks: vec![CameraMark {
@@ -53,8 +49,7 @@ fn plan(lens_mm: f64, figures: &[(&str, f64, f64)]) -> FloorPlan {
             rig: Default::default(),
             lens_mm: None,
         }],
-        follows: None,
-        color: None,
+        ..Default::default()
     }];
     plan.figures = figures
         .iter()

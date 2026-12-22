@@ -103,7 +103,10 @@ impl Project {
 }
 
 /// A role in the script, project-wide (LH-03).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+///
+/// The default is for tests; code that makes one names every field, so that a new one is not
+/// forgotten.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Character {
     /// Stable id, e.g. `elisabeth`; names may change, ids do not.
     pub id: String,
@@ -172,9 +175,10 @@ impl Character {
 
 /// The colour a figure is drawn in. A role, not a hex value: one of Kante's label colours
 /// (`KanteStyle.labels`), so both themes stay readable.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum FigureColor {
+    #[default]
     Purple,
     Blue,
     Green,
@@ -216,7 +220,10 @@ impl FigureColor {
 }
 
 /// A place with a set: the Sängersaal, the castle yard (LH-02).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+///
+/// The default is for tests; code that makes one names every field, so that a new one is not
+/// forgotten.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Location {
     pub id: String,
     pub name: String,

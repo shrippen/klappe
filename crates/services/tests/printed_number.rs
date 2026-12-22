@@ -29,10 +29,7 @@ fn open(name: &str) -> Session {
         name: "ANNA".into(),
         short: "A".into(),
         color: FigureColor::ALL[0],
-        group: None,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }];
     klappe_store::save(&dir, &project, Some(BOOK)).unwrap();
     let saal = Place {

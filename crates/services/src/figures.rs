@@ -211,10 +211,8 @@ mod tests {
             name: name.into(),
             short: id.to_uppercase(),
             color: FigureColor::Red,
-            group: None,
-            size_m: None,
             aliases: aliases.iter().map(|a| (*a).into()).collect(),
-            profile: Default::default(),
+            ..Default::default()
         }
     }
 

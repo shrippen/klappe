@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klappe_model::{FloorPlan, Location, Project, Scene, SetPlan, Site, SunTime};
+use klappe_model::{FloorPlan, Location, Project, Scene, Site, SunTime};
 use klappe_store::{load, save, StoreError};
 
 fn test_dir(name: &str) -> PathBuf {
@@ -19,11 +19,8 @@ fn project(site: Option<Site>, sun: Option<SunTime>) -> Project {
     project.locations.push(Location {
         id: "saal".into(),
         name: "Saal".into(),
-        profile: Default::default(),
-        photos: Vec::new(),
-        blocked: Vec::new(),
         site,
-        set: SetPlan::default(),
+        ..Default::default()
     });
     project.scenes = vec![Scene {
         id: "szene-001".into(),

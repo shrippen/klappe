@@ -96,12 +96,10 @@ fn camera(id: &str, lens_mm: f64, follows: Option<&str>, marks: Vec<CameraMark>)
     Camera {
         id: id.into(),
         label: id.to_uppercase(),
-        sensor: Sensor::Super35,
         lens_mm,
-        aspect: 2.39,
         marks,
         follows: follows.map(Into::into),
-        color: None,
+        ..Default::default()
     }
 }
 
@@ -236,10 +234,7 @@ fn figure(id: &str, name: &str, short: &str, color: FigureColor) -> Character {
         name: name.into(),
         short: short.into(),
         color,
-        group: None,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }
 }
 
@@ -253,9 +248,6 @@ fn example() -> Project {
     project.locations = vec![Location {
         id: "saengersaal".into(),
         name: "Sängersaal".into(),
-        profile: Default::default(),
-        photos: Vec::new(),
-        blocked: Vec::new(),
         set: SetPlan {
             width_m: 20.0,
             depth_m: 13.0,
@@ -295,7 +287,7 @@ fn example() -> Project {
             }],
             ..Default::default()
         },
-        site: None,
+        ..Default::default()
     }];
 
     project.scenes = vec![Scene {

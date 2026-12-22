@@ -99,8 +99,7 @@ mod tests {
             color: FigureColor::ALL[0],
             group: Some(4),
             size_m: Some(1.5),
-            aliases: Vec::new(),
-            profile: Default::default(),
+            ..Default::default()
         }
     }
 

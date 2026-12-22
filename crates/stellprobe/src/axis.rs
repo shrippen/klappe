@@ -129,7 +129,7 @@ fn shot_side(plan: &FloorPlan, shot: &Shot) -> Option<Side> {
 mod tests {
     use super::*;
     use klappe_model::{
-        Arrival, AxisPair, Camera, CameraMark, Departure, FigureTrack, Mark, Pose, Sensor, Shot,
+        Arrival, AxisPair, Camera, CameraMark, Departure, FigureTrack, Mark, Pose, Shot,
     };
 
     fn figure(id: &str, x: f64) -> FigureTrack {
@@ -159,9 +159,6 @@ mod tests {
         Camera {
             id: id.into(),
             label: id.to_uppercase(),
-            sensor: Sensor::Super35,
-            lens_mm: 35.0,
-            aspect: 2.39,
             marks: vec![CameraMark {
                 at_s: 0.0,
                 at,
@@ -174,8 +171,7 @@ mod tests {
                 rig: Default::default(),
                 lens_mm: None,
             }],
-            follows: None,
-            color: None,
+            ..Default::default()
         }
     }
 

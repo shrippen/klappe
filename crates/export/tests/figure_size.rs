@@ -3,8 +3,7 @@
 
 use klappe_export::{svg, Orientation, Page, Paper, Texts, Theme};
 use klappe_model::{
-    Arrival, Character, Departure, FigureColor, FigureTrack, FloorPlan, Mark, Point, Pose, Project,
-    SetPlan,
+    Arrival, Character, Departure, FigureTrack, FloorPlan, Mark, Point, Pose, Project, SetPlan,
 };
 use klappe_stellprobe::{render, FIGURE_RADIUS_M};
 
@@ -15,11 +14,8 @@ fn printed_radius(size_m: Option<f64>) -> f64 {
         id: "e".into(),
         name: "Elisabeth".into(),
         short: "E".into(),
-        color: FigureColor::Purple,
-        group: None,
         size_m,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }];
     let mut plan = FloorPlan::new("a", "Plan A");
     plan.figures = vec![FigureTrack {

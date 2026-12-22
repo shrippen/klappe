@@ -14,10 +14,7 @@ fn session(name: &str) -> Session {
         name: "Anna".into(),
         short: "A".into(),
         color: FigureColor::Red,
-        group: None,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }];
     std::fs::create_dir_all(&dir).unwrap();
     klappe_store::save(&dir, &project, None).unwrap();

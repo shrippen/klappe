@@ -66,7 +66,7 @@ mod vfx;
 pub use binding::Binding;
 pub use blocked::Blocked;
 pub use breakdown::{Element, ElementCategory, ElementStatus, ElementUse, Look, Sheet, TextMark};
-pub use camera::{Camera, CameraMark, Rig, Sensor};
+pub use camera::{Camera, CameraMark, Rig, Sensor, DEFAULT_ASPECT, DEFAULT_LENS_MM};
 pub use camera_preset::{CameraBody, CameraPresets, LensSet};
 pub use curve::Curve;
 pub use drawing_style::{Dash, Fill};

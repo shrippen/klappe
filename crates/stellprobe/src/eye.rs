@@ -347,7 +347,7 @@ pub(crate) fn clip<const N: usize>(
 
 #[cfg(test)]
 mod tests {
-    use klappe_model::{CameraMark, Point, Sensor};
+    use klappe_model::{CameraMark, Point};
 
     use super::*;
 
@@ -388,8 +388,6 @@ mod tests {
         plan.cameras = vec![Camera {
             id: "a".into(),
             label: "A".into(),
-            sensor: Sensor::Super35,
-            lens_mm: 35.0,
             aspect,
             marks: vec![CameraMark {
                 at_s: 0.0,
@@ -403,8 +401,7 @@ mod tests {
                 rig: Default::default(),
                 lens_mm: None,
             }],
-            follows: None,
-            color: None,
+            ..Default::default()
         }];
         plan
     }

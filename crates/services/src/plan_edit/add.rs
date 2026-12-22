@@ -4,7 +4,7 @@
 use klappe_model::{
     is_outline, outline_box, Arrival, Camera, CameraMark, Departure, Drawing, DrawingShape,
     FigureTrack, Light, Mark, Note, ObjectShape, Point, Pose, Sensor, SetObject, Wall,
-    FREE_FORM_KIND, NOTE_WIDTH_M,
+    DEFAULT_ASPECT, DEFAULT_LENS_MM, FREE_FORM_KIND, NOTE_WIDTH_M,
 };
 
 use super::bound::note_mut;
@@ -20,10 +20,6 @@ const DEFAULT_CAMERA_HEIGHT_M: f64 = 1.6;
 
 /// A dolly rolls at walking pace.
 const DOLLY_SPEED_M_S: f64 = WALK_SPEED_M_S;
-
-const DEFAULT_SENSOR: Sensor = Sensor::Super35;
-const DEFAULT_LENS_MM: f64 = 35.0;
-const DEFAULT_ASPECT: f64 = 2.39;
 
 /// An area has an inside from three points on.
 const MIN_AREA_POINTS: usize = 3;
@@ -112,7 +108,7 @@ pub(super) fn add_camera(
     let letter = free_letter(cameras)?;
     let (sensor, lens_mm, aspect) = match cameras.first() {
         Some(first) => (first.sensor, first.lens_mm, first.aspect),
-        None => (DEFAULT_SENSOR, DEFAULT_LENS_MM, DEFAULT_ASPECT),
+        None => (Sensor::default(), DEFAULT_LENS_MM, DEFAULT_ASPECT),
     };
 
     let camera = Camera {

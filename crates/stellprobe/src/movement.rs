@@ -119,7 +119,7 @@ fn turn_deg(from: &CameraMark, to: &CameraMark) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use klappe_model::{Point, Sensor, ShotSize};
+    use klappe_model::{Point, ShotSize};
 
     fn mark(at_s: f64, x_m: f64) -> CameraMark {
         CameraMark {
@@ -140,12 +140,8 @@ mod tests {
         Camera {
             id: "a".into(),
             label: "A".into(),
-            sensor: Sensor::Super35,
-            lens_mm: 35.0,
-            aspect: 2.39,
             marks,
-            follows: None,
-            color: None,
+            ..Default::default()
         }
     }
 
