@@ -3,7 +3,7 @@
 //! (`ELISABETH`). Action and dialogue text is not searched: a name in a sentence may be
 //! meant differently.
 
-use klappe_model::{same_character_name, Character, Place, Project, Scene};
+use klappe_model::{same_character_name, Character, Place, Project};
 use klappe_script::{
     heading_place, is_omitted, number_token, parse, parse_located, same_number, scene_spans,
     Element, Located, SceneSpan, FORCE_CHARACTER,
@@ -45,15 +45,17 @@ struct LineChange {
     new_line: String,
 }
 
-/// The changes the new `number` and `heading` of the scene `id` make to the text.
+/// The changes the new `number` and `heading` of the scene `id` make to the text. `line` is
+/// the text line of the scene's heading; `None` (no heading known) changes nothing.
 pub(crate) fn scene_changes(
     project: &Project,
     text: &str,
+    line: Option<usize>,
     id: &str,
     number: &str,
     heading: &str,
 ) -> Vec<ScriptChange> {
-    group(&scene_lines(project, text, id, number, heading))
+    group(&scene_lines(project, text, line, id, number, heading))
 }
 
 /// The changes the new `name` of the character `id` makes to the text.
@@ -99,11 +101,12 @@ pub(crate) fn lost_cues(
 pub(crate) fn scene_text(
     project: &Project,
     text: &str,
+    line: Option<usize>,
     id: &str,
     number: &str,
     heading: &str,
 ) -> Option<String> {
-    rewrite(text, &scene_lines(project, text, id, number, heading))
+    rewrite(text, &scene_lines(project, text, line, id, number, heading))
 }
 
 /// The text with the new `name` of the character `id`; `None` when nothing changes.
@@ -155,10 +158,10 @@ pub(crate) fn place_text(text: &str, place: &Place, name: &str) -> Option<String
     rewrite(text, &changes)
 }
 
-/// How often the character's cue stands in the script of `scene`.
-pub(crate) fn cue_count(text: &str, scene: &Scene, character: &Character) -> usize {
+/// How often the character's cue stands in the scene whose heading is on text line `line`.
+pub(crate) fn cue_count(text: &str, line: Option<usize>, character: &Character) -> usize {
     let located = parse_located(text);
-    let Some(range) = scene_range(&located, &scene.number) else {
+    let Some(range) = scene_range(&located, line) else {
         return 0;
     };
 
@@ -168,11 +171,12 @@ pub(crate) fn cue_count(text: &str, scene: &Scene, character: &Character) -> usi
         .count()
 }
 
-/// The ids of the project's characters whose cue stands in the script of `scene`, in the order
-/// of their first cue. A cue that no character of the project has (by name) is left out.
-pub(crate) fn speakers(text: &str, scene: &Scene, project: &Project) -> Vec<String> {
+/// The ids of the project's characters whose cue stands in the scene whose heading is on text
+/// line `line`, in the order of their first cue. A cue that no character of the project has
+/// (by name) is left out.
+pub(crate) fn speakers(text: &str, line: Option<usize>, project: &Project) -> Vec<String> {
     let located = parse_located(text);
-    let Some(range) = scene_range(&located, &scene.number) else {
+    let Some(range) = scene_range(&located, line) else {
         return Vec::new();
     };
 
@@ -193,9 +197,14 @@ pub(crate) fn speakers(text: &str, scene: &Scene, project: &Project) -> Vec<Stri
 /// Whether a scene heading of the script carries `number` (the case of a number is style).
 pub(crate) fn has_number(text: &str, number: &str) -> bool {
     let number = number.trim();
-    let located = parse_located(text);
 
-    scene_span(&located, number).is_some()
+    parse_located(text).iter().any(|l| {
+        let Element::SceneHeading { number: n, .. } = &l.element else {
+            return false;
+        };
+
+        n.as_deref().is_some_and(|n| same_number(n, number))
+    })
 }
 
 /// Whether the element is a cue the character answers to: its name or an alias (DB-50).
@@ -228,26 +237,22 @@ pub(crate) fn names(element: &Element, name: &str) -> bool {
     same_character_name(cue, name)
 }
 
-/// The elements after the heading numbered `number`, up to the next heading.
-fn scene_range(located: &[Located], number: &str) -> Option<std::ops::Range<usize>> {
-    scene_span(located, number).map(|span| span.body)
+/// The elements after the heading on text line `line`, up to the next heading.
+fn scene_range(located: &[Located], line: Option<usize>) -> Option<std::ops::Range<usize>> {
+    scene_span(located, line?).map(|span| span.body)
 }
 
-/// The first scene whose heading carries `number`.
-fn scene_span(located: &[Located], number: &str) -> Option<SceneSpan> {
-    scene_spans(located).into_iter().find(|span| {
-        let Some(Element::SceneHeading { number: n, .. }) = span.head.map(|h| &located[h].element)
-        else {
-            return false;
-        };
-
-        n.as_deref().is_some_and(|n| same_number(n, number))
-    })
+/// The scene whose heading starts on text line `line`.
+fn scene_span(located: &[Located], line: usize) -> Option<SceneSpan> {
+    scene_spans(located)
+        .into_iter()
+        .find(|span| span.head.and_then(|h| located[h].lines.first()) == Some(&line))
 }
 
 fn scene_lines(
     project: &Project,
     text: &str,
+    line: Option<usize>,
     id: &str,
     number: &str,
     heading: &str,
@@ -258,7 +263,9 @@ fn scene_lines(
     let (number, heading) = (number.trim(), heading.trim());
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     let located = parse_located(text);
-    let head = scene_span(&located, &scene.number).and_then(|span| located.get(span.head?));
+    let head = line
+        .and_then(|line| scene_span(&located, line))
+        .and_then(|span| located.get(span.head?));
     let Some((
         Element::SceneHeading {
             text: old,
@@ -445,7 +452,10 @@ fn rewrite(text: &str, changes: &[LineChange]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use klappe_model::{FigureColor, Location};
+    use klappe_model::{FigureColor, Location, Scene};
+
+    /// The heading line of the first scene.
+    const HALL: Option<usize> = Some(0);
 
     const SCRIPT: &str = "INT. SAAL – TAG #12#\n\nElisabeth tritt ein.\n\nELISABETH\nGuten Tag.\n\nBURGVOGT\nHerrin.\n\nELISABETH (V.O.)\nWeiter.\n\nINT. HOF – NACHT #13#\n\nELISABETH\nHier.\n";
 
@@ -492,13 +502,12 @@ mod tests {
     fn an_alias_cue_counts_for_the_character() {
         let mut p = project();
         let text = "INT. SAAL – TAG #12#\n\nLIESL (V.O.)\nHallo.\n\n";
-        let scene = p.scenes[0].clone();
-        assert!(speakers(text, &scene, &p).is_empty());
+        assert!(speakers(text, Some(0), &p).is_empty());
 
         p.characters[0].aliases.push("liesl".into());
 
-        assert_eq!(speakers(text, &scene, &p), ["elisabeth"]);
-        assert_eq!(cue_count(text, &scene, &p.characters[0]), 1);
+        assert_eq!(speakers(text, Some(0), &p), ["elisabeth"]);
+        assert_eq!(cue_count(text, Some(0), &p.characters[0]), 1);
     }
 
     /// Every cue of the character changes, in all scenes, in its own case.
@@ -540,7 +549,7 @@ mod tests {
         p.scenes[0].heading = String::new();
         let script = ".#12#\n\nA.\n";
 
-        let text = scene_text(&p, script, "m4djbtj6", "12", "INT. NEU").unwrap();
+        let text = scene_text(&p, script, HALL, "m4djbtj6", "12", "INT. NEU").unwrap();
         assert!(text.starts_with("INT. NEU #12#\n"), "{text:?}");
     }
 
@@ -557,7 +566,7 @@ mod tests {
     fn a_new_heading_and_number_change_one_line() {
         let p = project();
 
-        let changes = scene_changes(&p, SCRIPT, "m4djbtj6", "12A", "INT. SAAL – NACHT");
+        let changes = scene_changes(&p, SCRIPT, HALL, "m4djbtj6", "12A", "INT. SAAL – NACHT");
         assert_eq!(changes.len(), 2);
         assert_eq!(changes[0].kind, ChangeKind::Heading);
         assert_eq!(changes[0].to, "INT. SAAL – NACHT");
@@ -567,7 +576,7 @@ mod tests {
             ("#12#", "#12A#")
         );
 
-        let text = scene_text(&p, SCRIPT, "m4djbtj6", "12A", "INT. SAAL – NACHT").unwrap();
+        let text = scene_text(&p, SCRIPT, HALL, "m4djbtj6", "12A", "INT. SAAL – NACHT").unwrap();
         assert!(text.starts_with("INT. SAAL – NACHT #12A#\n"));
         assert!(text.contains("INT. HOF – NACHT #13#\n"));
     }
@@ -578,7 +587,7 @@ mod tests {
         let p = project();
 
         assert_eq!(
-            scene_text(&p, SCRIPT, "m4djbtj6", "12", "INT. SAAL – TAG"),
+            scene_text(&p, SCRIPT, HALL, "m4djbtj6", "12", "INT. SAAL – TAG"),
             None
         );
     }
@@ -589,7 +598,7 @@ mod tests {
         let p = project();
         let script = SCRIPT.replace("INT. SAAL – TAG", "INT. GROSSER SAAL – TAG");
 
-        let text = scene_text(&p, &script, "m4djbtj6", "14", "INT. SAAL – NACHT").unwrap();
+        let text = scene_text(&p, &script, HALL, "m4djbtj6", "14", "INT. SAAL – NACHT").unwrap();
         assert!(text.starts_with("INT. GROSSER SAAL – TAG #14#\n"));
     }
 
@@ -598,7 +607,7 @@ mod tests {
     fn a_heading_without_a_prefix_is_forced() {
         let p = project();
 
-        let text = scene_text(&p, SCRIPT, "m4djbtj6", "12", "Der Saal").unwrap();
+        let text = scene_text(&p, SCRIPT, HALL, "m4djbtj6", "12", "Der Saal").unwrap();
         assert!(text.starts_with(".Der Saal #12#\n"));
         assert!(matches!(
             parse(&text).elements.first(),
@@ -611,15 +620,11 @@ mod tests {
         let p = project();
         let elisabeth = p.character("elisabeth").unwrap();
 
-        assert_eq!(
-            cue_count(SCRIPT, p.scene("m4djbtj6").unwrap(), elisabeth),
-            2
-        );
-        assert_eq!(
-            cue_count(SCRIPT, p.scene("szene-013").unwrap(), elisabeth),
-            1
-        );
-        assert_eq!(cue_count("", p.scene("szene-013").unwrap(), elisabeth), 0);
+        assert_eq!(cue_count(SCRIPT, HALL, elisabeth), 2);
+        let yard = SCRIPT.lines().position(|l| l.ends_with("#13#"));
+        assert_eq!(cue_count(SCRIPT, yard, elisabeth), 1);
+        assert_eq!(cue_count("", yard, elisabeth), 0);
+        assert_eq!(cue_count(SCRIPT, None, elisabeth), 0);
     }
 
     /// The case of a scene number is style: every lookup by number treats "12a" as "12A".
@@ -631,10 +636,10 @@ mod tests {
         p.scenes[0].number = "12A".into();
 
         assert!(has_number(text, "12A"));
-        assert_eq!(cue_count(text, &p.scenes[0], &elisabeth), 1);
-        assert_eq!(speakers(text, &p.scenes[0], &p), ["elisabeth"]);
+        assert_eq!(cue_count(text, HALL, &elisabeth), 1);
+        assert_eq!(speakers(text, HALL, &p), ["elisabeth"]);
         assert_eq!(
-            scene_changes(&p, text, "m4djbtj6", "12A", "INT. SAAL – NACHT").len(),
+            scene_changes(&p, text, HALL, "m4djbtj6", "12A", "INT. SAAL – NACHT").len(),
             1
         );
     }
@@ -647,7 +652,7 @@ mod tests {
         let text = "INT. SAAL – TAG #12a#\n\nELISABETH\nGuten Tag.\n";
         p.scenes[0].number = "12A".into();
 
-        let changes = scene_changes(&p, text, "m4djbtj6", "13", "INT. SAAL – NACHT");
+        let changes = scene_changes(&p, text, HALL, "m4djbtj6", "13", "INT. SAAL – NACHT");
 
         let kinds: Vec<ChangeKind> = changes.iter().map(|c| c.kind).collect();
         assert_eq!(kinds, [ChangeKind::Heading, ChangeKind::Number]);
@@ -661,7 +666,7 @@ mod tests {
         let text = "INT. SAAL – TAG #12a#\n\nELISABETH\nGuten Tag.\n";
         p.scenes[0].number = "12A".into();
 
-        let changes = scene_changes(&p, text, "m4djbtj6", "12a", "INT. SAAL – TAG");
+        let changes = scene_changes(&p, text, HALL, "m4djbtj6", "12a", "INT. SAAL – TAG");
 
         assert!(changes.is_empty(), "{changes:?}");
     }

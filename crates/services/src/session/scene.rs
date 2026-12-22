@@ -360,7 +360,10 @@ impl Session {
                 number,
                 heading,
                 ..
-            } => script_refs::scene_text(&self.project, text, id, number, heading),
+            } => {
+                let line = self.edit_line_of(id);
+                script_refs::scene_text(&self.project, text, line, id, number, heading)
+            }
             ProjectEdit::EditCharacter { id, name, .. } => {
                 script_refs::character_text(&self.project, text, id, name)
             }
@@ -445,13 +448,9 @@ impl Session {
     /// its new plan at `plan` (LH-09). Without a screenplay, or for a cue no character
     /// answers to, nobody is put.
     fn seat_speakers(&self, next: &mut Project, scene: usize, plan: usize) {
-        let Some(speakers) = next
-            .scenes
-            .get(scene)
-            .map(|s| script_refs::speakers(self.script_text(), s, next))
-        else {
-            return;
-        };
+        // `next` may hold a scene the session does not: the book is asked for its heading.
+        let line = self.scene_map(next, None).1.get(scene).copied().flatten();
+        let speakers = script_refs::speakers(self.script_text(), line, next);
 
         project_edit::seat_speakers(next, scene, plan, &speakers);
     }
