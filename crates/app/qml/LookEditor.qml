@@ -17,8 +17,6 @@ EditorPane {
     /// The project's characters and elements, as in `projectJson`.
     property var characters: []
     property var elements: []
-    /// The id of the look in the name field: a refresh of the same look keeps what is typed.
-    property string loaded: ""
 
     /// The scene `id` is asked for.
     signal sceneRequested(string id)
@@ -30,8 +28,11 @@ EditorPane {
     canApply: nameField.text.trim() !== ""
     removeQuestion: item ? texts.t("remove.look", { name: item.name }) : ""
 
-    function load() {
-        loaded = item ? item.id : ""
+    values: function () {
+        return [item.name]
+    }
+
+    load: function () {
         nameField.text = item ? item.name : ""
     }
 
@@ -53,12 +54,6 @@ EditorPane {
             return
         }
         controller.addElementToLook(item.id, category, text)
-    }
-
-    onItemChanged: {
-        if ((item ? item.id : "") !== loaded) {
-            load()
-        }
     }
 
     submit: function () { return controller.editLook(item.id, nameField.text) }

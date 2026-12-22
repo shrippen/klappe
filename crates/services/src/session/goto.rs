@@ -43,6 +43,8 @@ pub struct Spot {
 /// A scene of the book as "go to" counts it.
 struct Stop {
     number: String,
+    /// The book or the entry holds the number; else it is the heading's place.
+    written: bool,
     heading: String,
     line: usize,
     page: usize,
@@ -57,18 +59,6 @@ fn clock(seconds: u32) -> String {
     }
 }
 
-/// The text of `key` with the scene filled in: its number, or its heading with the text of
-/// `<key>Head` when the book gave it no number.
-fn with_scene(language: Language, key: &str, stop: &Stop) -> String {
-    if stop.number.is_empty() {
-        return language
-            .text(&format!("{key}Head"))
-            .replace("{scene}", &stop.heading);
-    }
-
-    language.text(key).replace("{scene}", &stop.number)
-}
-
 impl Session {
     /// The scenes with a heading in the text, in order, with their length in seconds: the
     /// pre-stop of their sheet, else their length in the last layout.
@@ -78,7 +68,7 @@ impl Session {
             .iter()
             .filter(|e| e.kind == EntryKind::Scene)
             .collect();
-        let numbered = scenes.iter().any(|e| e.number.is_some());
+        let numbers = self.heading_numbers();
         let pages = self.script_pages();
         let prestops: Vec<_> = self
             .heading_lines()
@@ -89,20 +79,15 @@ impl Session {
 
         scenes
             .iter()
-            .enumerate()
-            .map(|(at, e)| {
+            .map(|e| {
                 let span = pages.and_then(|p| p.scenes.iter().find(|s| s.line == e.line));
                 let layout = span.map_or(0.0, |s| s.eighths as f64 * EIGHTH_SECONDS);
                 let prestop = prestops.iter().find(|(line, _)| *line == e.line);
-                // A book that was never numbered has its scenes counted.
-                let number = match (&e.number, numbered) {
-                    (Some(number), _) => number.clone(),
-                    (None, false) => (at + 1).to_string(),
-                    (None, true) => String::new(),
-                };
+                let heading = numbers.iter().find(|h| h.line == e.line);
 
                 Stop {
-                    number,
+                    number: heading.map(|h| h.number.clone()).unwrap_or_default(),
+                    written: heading.is_some_and(|h| h.written),
                     heading: e.text.clone(),
                     line: e.line,
                     page: span.map_or(0, |s| s.page),
@@ -179,7 +164,7 @@ impl Session {
             );
         };
         let text = match stops.iter().rev().find(|s| s.line <= *line) {
-            Some(stop) => with_scene(language, "goto.pageScene", stop),
+            Some(stop) => t("goto.pageScene").replace("{scene}", &stop.number),
             None => t("goto.page"),
         };
 
@@ -193,7 +178,10 @@ impl Session {
 
 fn scene_aim(stops: &[Stop], number: &str, language: Language) -> Goto {
     let t = |key: &str| language.text(key);
-    let Some(stop) = stops.iter().find(|s| same_number(&s.number, number)) else {
+    // A written number wins over another scene's place.
+    let matches = |s: &&Stop| same_number(&s.number, number);
+    let written = stops.iter().filter(|s| s.written).find(matches);
+    let Some(stop) = written.or_else(|| stops.iter().find(matches)) else {
         return Goto::Refused(t("goto.noScene").replace("{scene}", number));
     };
 
@@ -229,6 +217,8 @@ fn minute_aim(stops: &[Stop], seconds: u32, language: Language) -> Goto {
     Goto::Found(Spot {
         line: stop.line,
         page: stop.page,
-        text: with_scene(language, "goto.minute", stop).replace("{minute}", &clock(seconds)),
+        text: t("goto.minute")
+            .replace("{scene}", &stop.number)
+            .replace("{minute}", &clock(seconds)),
     })
 }

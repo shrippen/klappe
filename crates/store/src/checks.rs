@@ -11,7 +11,7 @@ use klappe_model::{
 };
 
 use crate::photos::is_photo_path;
-use crate::{is_image_path, sun, StoreError, IMAGES_DIR};
+use crate::{is_image_path, sun, team, StoreError, IMAGES_DIR};
 
 /// The sets of `locations`: their openings and heights.
 pub(super) fn check_sets(path: &Path, locations: &[Location]) -> Result<(), StoreError> {
@@ -21,6 +21,7 @@ pub(super) fn check_sets(path: &Path, locations: &[Location]) -> Result<(), Stor
     check_images(path, locations)?;
     sun::check_sites(path, locations)?;
     check_photos(path, locations)?;
+    check_times(path, locations)?;
     check_heights(path, locations)
 }
 
@@ -33,6 +34,20 @@ fn check_photos(path: &Path, locations: &[Location]) -> Result<(), StoreError> {
                 message: format!("{}: {file} is no photo of fotos/", location.id),
             });
         }
+    }
+
+    Ok(())
+}
+
+/// A location's blocked times are spans of days and hours.
+fn check_times(path: &Path, locations: &[Location]) -> Result<(), StoreError> {
+    for location in locations {
+        team::check_blocked(&location.id, &location.blocked).map_err(|message| {
+            StoreError::Parse {
+                path: path.to_path_buf(),
+                message,
+            }
+        })?;
     }
 
     Ok(())

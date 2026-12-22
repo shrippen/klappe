@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 /// The variants of `ProjectEdit` that hold the edits of one area.
-const AREAS: [&str; 7] = [
+const AREAS: [&str; 8] = [
     "Names",
     "Library",
     "Template",
@@ -16,6 +16,7 @@ const AREAS: [&str; 7] = [
     "Team",
     "Location",
     "Schedule",
+    "Blocked",
 ];
 
 /// The calls that take a step's name; the name is the first text in quotes on the call's line,

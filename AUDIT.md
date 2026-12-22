@@ -32,6 +32,7 @@ Betroffen sind Bücher, die noch nicht in Klappe gespeichert wurden, und Projekt
 Vorschlag: Der ältere Weg entfällt, alle Stellen fragen den neueren. Aufwand mittel. Risiko gering bis mittel; Tests gibt es, die Fälle ohne Nummern kommen zuerst dazu.
 
 Beleg: alter Weg `crates/services/src/script_refs.rs:159`, `:173`, `:232`, `:248`, `:261`, benutzt in `session/uses.rs:20`, `:49`, `:70`, `session/scene.rs:363`, `:451`; neuer Weg `session/scene_book.rs:81`.
+- Behoben: #645
 
 ### 2. In sechs Formularen geht Getipptes verloren, wenn sich das Projekt ändert
 Person, Figur, Element, Drehort im Projektdialog, Spielort und Szene füllen ihre Felder neu, sobald sich irgendwo im Projekt etwas ändert: durch Rückgängig, den Assistenten oder den Abgleich. Was noch nicht übernommen ist, ist dann weg. Nachgestellt bei der Person: Eine getippte Telefonnummer wurde durch die alte ersetzt, als sich eine andere Person änderte. Die übrigen fünf sind gleich gebaut.
@@ -41,6 +42,7 @@ Look, Drehort-Steckbrief und Rollenprofil behalten Getipptes, jedes nach einer e
 Vorschlag: Der gemeinsame Rahmen der Formulare entscheidet, wann neu gefüllt wird, nach der Regel des Drehort-Steckbriefs. Aufwand mittel. Risiko mittel; jedes Formular bekommt zuerst einen Test.
 
 Beleg: Rahmen `crates/app/qml/EditorPane.qml:91`; `PersonEditor.qml:37`, `CharacterEditor.qml:70`, `ElementEditor.qml:60`, `LocationEditor.qml:64`, `PlaceEditor.qml:82`, `SceneEditor.qml:61`; eigene Regeln `LookEditor.qml:58`, `LocationProfile.qml:38`, `RoleProfileEditor.qml:86`.
+- Behoben: #635
 
 ### 3. Sechs Auswahllisten sind im Fenster von Hand getippt
 Rollengröße, Geschlecht, Art des Drehorts, Optik eines Objektivs sowie Ebene und Art eines Set-Feldes stehen im Fenster noch einmal, obwohl die Datentypen diese Listen haben. Ein neuer Wert fehlt dann still. Trägt ein Projekt ihn schon, zeigt der Drehort „Keine Angabe“; bei Rollengröße, Geschlecht und Optik bleibt das Feld leer. Eine Liste weicht schon ab: Eigene Set-Felder dürfen auch „Auswahl“ sein, das Fenster bietet das nicht an.
@@ -48,6 +50,7 @@ Rollengröße, Geschlecht, Art des Drehorts, Optik eines Objektivs sowie Ebene u
 Vorschlag: Das Fenster bekommt die Listen geliefert, wie bei Berichten und Formatprüfungen. Aufwand klein. Risiko gering, Tests vorhanden.
 
 Beleg: `crates/app/qml/RoleProfileEditor.qml:27`, `:28`, `LocationProfile.qml:14`, `SetLenses.qml:18`, `SetTemplate.qml:26`, `:27`; vorhanden in `crates/model/src/role_profile.rs:20`, `:48`, `crates/model/src/project.rs:260`, `crates/datenblatt/src/model.rs:315`, `template.rs:56`, `:106`.
+- Behoben: #637
 
 ### 4. Ein neues Feld an Figur oder Drehort ändert bis zu 28 Dateien
 Für eine Szene gibt es einen leeren Ausgangswert; wer eine anlegt, nennt nur, was zählt. Für Figur, Drehort und Kamera fehlt er. Das Rollenprofil brauchte deshalb 30 gleiche Zeilen „kein Profil“ in 28 Dateien, fast alle in Tests. Im Review verschwindet darin die eigentliche Änderung.
@@ -66,6 +69,7 @@ Die Brücke ist der Teil, der Klicks im Fenster an die Programmlogik weitergibt.
 Jede neue Funktion bringt die nächste Kopie mit. Vorschlag: je eine gemeinsame Funktion. Aufwand klein. Risiko gering, Tests vorhanden.
 
 Beleg: Export `crates/app/src/bridge/export.rs:73`, `:415`, `:483`, `:540`, `:583`, abweichend `bridge/library.rs:126`; Lesen `bridge/material.rs:21`, `bridge/team.rs:15`, `:30`, `:44`, `:58`, `bridge/location_profile.rs:16`; Material `bridge/material.rs:69`, `:99`, `:264`, `bridge/material_sort.rs:44`, `:108`, `bridge/offload.rs:153`, `:209`.
+- Behoben: #640
 
 ### 6. Welche Dateien ein Projekt hat und wie kleine gelesen werden, steht in der Ablage mehrfach
 Die Projektdateien stehen dreimal untereinander, zweimal alle zehn, einmal acht (Elemente und Looks haben mehrere Dateien und stehen dort gesondert). Fehlt eine neue Datei in der Liste zum Einlesen, bemerkt Klappe Änderungen von außen daran nicht, und kein Test meldet es. Dazu lesen, schreiben und prüfen die Materialdateien je selbst, und die Regel „keine Kennung doppelt“ steht viermal.
@@ -73,6 +77,7 @@ Die Projektdateien stehen dreimal untereinander, zweimal alle zehn, einmal acht 
 Vorschlag: eine Liste der Dateien, eine der Ordner, und gemeinsame Funktionen neben den vorhandenen. Aufwand klein. Risiko gering, Tests vorhanden.
 
 Beleg: `crates/store/src/disk.rs:57`, `:74`, `:88`, `:115`, `:129`; Hilfe `files.rs:206`; Kopien `material.rs:66`, `:142`, `:155`, `material/offload.rs:73`, `:102`, `:129`, `material/arrange.rs:380`, `:392`; Kennungen `breakdown.rs:71`, `:87`, `team.rs:91`, `places.rs:69`.
+- Behoben: #639
 
 ### 7. „Dieser Name ist schon vergeben“ ist mehrfach gebaut, der Drehplan prüft gar nicht
 Bei Plan und Fassung liest der Benutzer „Name vergeben“, bei Element und Look nur, dass der Wert ungültig ist. Zwei Versionen des Drehplans dürfen gleich heißen und sind dann in der Liste nicht zu unterscheiden.
@@ -80,6 +85,7 @@ Bei Plan und Fassung liest der Benutzer „Name vergeben“, bei Element und Loo
 Vorschlag: eine Prüfung mit einer Meldung. Gespeicherte Ansichten bleiben, wie sie sind: Dort ersetzt ein gleicher Name die alte Ansicht, und das ist gewollt. Aufwand klein. Risiko gering, Tests vorhanden.
 
 Beleg: `crates/services/src/versions.rs:20`; `project_edit/plans.rs:227`, `project_edit/breakdown.rs:297`, `:328`, `project_edit/breakdown/looks.rs:42`; Ansichten `project_edit/views.rs:15`; ohne Prüfung `project_edit/schedule.rs:152`, `:285`.
+- Behoben: #638
 
 ### 8. Listen ruhig nachführen ist dreimal gebaut
 Ändert sich das Projekt, sollen Zeilen auf dem Schirm dieselben bleiben, damit ein Klick nicht verloren geht. VFX-Liste, Set-Daten und Drehplan haben dafür je eine eigene Fassung. Eine Korrektur erreicht nur eine davon.
@@ -87,6 +93,7 @@ Beleg: `crates/services/src/versions.rs:20`; `project_edit/plans.rs:227`, `proje
 Vorschlag: eine gemeinsame Funktion mit eigenem Test. Aufwand klein. Risiko gering.
 
 Beleg: `crates/app/qml/VfxRows.js:10`, `SetData.js:44`, `ScheduleData.js:42`.
+- Behoben: #636
 
 ### 9. Dieselbe Szene ohne Nummer heißt je nach Ansicht anders
 PDF, Rollenauszüge und Berichte zählen eine Szene ohne Nummer nach ihrem Platz im Buch. Szenenliste, Auszug, Drehansicht, Plantitel und Material zeigen dort nichts. Zwei Ansichten haben eine eigene Regel: Das Treatment überspringt gestrichene Szenen und nennt danach eine kleinere Zahl. „Gehe zu“ zählt nur, wenn im ganzen Buch keine Nummer steht; sonst zeigt es statt der Zahl den Szenenkopf.
@@ -94,6 +101,7 @@ PDF, Rollenauszüge und Berichte zählen eine Szene ohne Nummer nach ihrem Platz
 Vorschlag: Überall gilt die gedruckte Nummer, roh bleibt sie nur in Eingabefeldern. Aufwand mittel. Risiko mittel, sichtbare Texte ändern sich. Datei- und Ordnernamen bleiben, wie sie sind.
 
 Beleg: Regel `crates/services/src/scene_number.rs:21`; roh `session/views.rs:42`, `session/uses.rs:32`, `session/breakdown.rs:43`, `session/shooting.rs:44`, `session/scene.rs:67`, `material/view.rs:170`; eigene Zählung `session/treatment.rs:91`, `session/goto.rs:81`, `:97`.
+- Behoben: #646
 
 ### 10. Datenblatt und Sucher führen Gerätedateien je selbst zusammen
 Jedes Handy schreibt eine eigene Datei, beim Lesen werden alle zusammengeführt. Dateiname, Prüfungen, Fehler und die Regel, welcher von zwei gleich alten Einträgen gewinnt, stehen in beiden Bausteinen. Geplant sind weitere solche Dateien für Material und Licht; jede bekäme die nächste Kopie.
@@ -101,6 +109,7 @@ Jedes Handy schreibt eine eigene Datei, beim Lesen werden alle zusammengeführt.
 Vorschlag: Das Gemeinsame kommt in den vorhandenen Baustein `unterwegs/`, am besten vor dem nächsten Modul. Aufwand mittel. Risiko gering bis mittel; beide Seiten haben Tests, Klappe Companion muss die neue Fassung übernehmen.
 
 Beleg: `crates/datenblatt/src/export/device.rs:20`, `:30`, `:64`, `merge.rs:21`, `:114`, `rules/trash.rs:73`; `crates/sucher/src/io.rs:9`, `:24`, `merge.rs:12`, `:39`, `edit.rs:91`.
+- Behoben: #641
 
 ## Beobachtungen ohne Platz unter den zehn
 - **Geräte-Kennung:** Ist die Datei mit der Kennung des Rechners unbrauchbar, bricht der Kartenabzug ab, Klappe legt still eine neue an (`crates/abzug/src/device.rs:38`, `crates/store/src/unterwegs.rs:75`). Ordner, Endung und Berichtsname kennen beide Programme je selbst.

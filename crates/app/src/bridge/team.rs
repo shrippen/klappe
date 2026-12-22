@@ -1,6 +1,7 @@
 //! The team (Besetzung/Team): persons, their contacts, the casting of characters and the
 //! person who answers for an element. A refusal goes to the status line like every other edit.
 
+use super::form::{choice_of, number_of};
 use super::q;
 use super::qobject;
 use super::view::to_json;
@@ -10,65 +11,6 @@ use klappe_services::{
     Contact, Department, ElementCategory, Field, Gender, ProjectEdit, RoleProfile, RoleSize,
     ServiceError, TeamEdit,
 };
-
-/// A department's name as the catalogue has it; empty is none.
-fn department_of(name: &QString) -> Result<Option<Department>, ServiceError> {
-    let name = name.to_string();
-    if name.is_empty() {
-        return Ok(None);
-    }
-
-    Department::from_name(&name)
-        .map(Some)
-        .ok_or(ServiceError::BadValue {
-            field: Field::Kind,
-            value: name,
-        })
-}
-
-/// The number as typed; empty gives the character back to the book.
-fn number_of(text: &QString) -> Result<Option<u32>, ServiceError> {
-    let text = text.to_string();
-    let text = text.trim();
-    if text.is_empty() {
-        return Ok(None);
-    }
-
-    text.parse().map(Some).map_err(|_| ServiceError::BadValue {
-        field: Field::Number,
-        value: text.to_owned(),
-    })
-}
-
-/// A playing age as typed; empty is none.
-fn age_of(text: &QString) -> Result<Option<u32>, ServiceError> {
-    let text = text.to_string();
-    let text = text.trim();
-    if text.is_empty() {
-        return Ok(None);
-    }
-
-    text.parse().map(Some).map_err(|_| ServiceError::BadValue {
-        field: Field::Age,
-        value: text.to_owned(),
-    })
-}
-
-/// The value `name` names; empty is none.
-fn choice_of<T>(
-    name: &QString,
-    from_name: fn(&str) -> Option<T>,
-) -> Result<Option<T>, ServiceError> {
-    let name = name.to_string();
-    if name.is_empty() {
-        return Ok(None);
-    }
-
-    from_name(&name).map(Some).ok_or(ServiceError::BadValue {
-        field: Field::Kind,
-        value: name,
-    })
-}
 
 /// An id; empty is nobody.
 fn person_of(id: &QString) -> Option<String> {
@@ -82,7 +24,7 @@ impl qobject::Controller {
         name: &QString,
         department: &QString,
     ) -> QString {
-        let department = match department_of(department) {
+        let department = match choice_of(department, Department::from_name) {
             Ok(department) => department,
             Err(e) => return self.made(Some(Err(e))),
         };
@@ -105,7 +47,7 @@ impl qobject::Controller {
         mail: &QString,
         address: &QString,
     ) -> bool {
-        let edit = department_of(department).map(|department| {
+        let edit = choice_of(department, Department::from_name).map(|department| {
             ProjectEdit::Team(TeamEdit::EditPerson {
                 id: id.to_string(),
                 name: name.to_string(),
@@ -169,7 +111,7 @@ impl qobject::Controller {
         character: &QString,
         number: &QString,
     ) -> bool {
-        let edit = number_of(number).map(|number| {
+        let edit = number_of(number, Field::Number).map(|number| {
             ProjectEdit::Team(TeamEdit::SetCastNumber {
                 character: character.to_string(),
                 number,
@@ -203,7 +145,8 @@ impl qobject::Controller {
         from: &QString,
         to: &QString,
     ) -> bool {
-        let ages = age_of(from).and_then(|from| Ok((from, age_of(to)?)));
+        let ages =
+            number_of(from, Field::Age).and_then(|from| Ok((from, number_of(to, Field::Age)?)));
 
         self.change_profile(character, |profile| {
             (profile.age_from, profile.age_to) = ages?;

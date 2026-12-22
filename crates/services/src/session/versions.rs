@@ -11,6 +11,7 @@
 use klappe_model::{free_random_id, IdCase, PageStart, RevisionColor, SceneNumbering, Version};
 use klappe_script::{compare, unify_newlines, Comparison};
 
+use super::revision_report::number_scenes;
 use super::{OnOutside, Saved, Session};
 use crate::catalog::Language;
 use crate::error::ServiceError;
@@ -138,7 +139,11 @@ impl Session {
     pub fn compare_drafts(&self, from: &Draft, to: &Draft) -> Result<Comparison, ServiceError> {
         let (old, new) = (self.draft_text(from)?, self.draft_text(to)?);
 
-        Ok(compare(&old, &new))
+        // Each scene of the book is named by the number it prints with.
+        let mut compared = compare(&old, &new);
+        number_scenes(&mut compared.scenes, &old, &new);
+
+        Ok(compared)
     }
 
     /// The revision: the book now against the last locked version (DB-41).

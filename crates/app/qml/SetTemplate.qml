@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
-import "SetData.js" as SetData
+import "ListRows.js" as ListRows
 
 // The field template the phones ask on set (LF-45): per level the fields, each one switched on
 // or off, required, carried over from the previous take; a field of the project's own can be
@@ -22,16 +22,20 @@ ColumnLayout {
     /// A change of the template: `{ action: …, … }` for the controller's `editSet`.
     signal edit(var action)
 
-    // The levels a field is added to, and the kinds a field of one's own can have.
-    readonly property var levels: ["day", "take", "new_setup", "splat"]
-    readonly property var kinds: ["check", "yes_no", "text", "number", "lens", "filter", "time"]
+    /// The levels a field is added to, and the kinds a field of one's own can have.
+    property var levels: []
+    property var kinds: []
+    /// What the two boxes stand for. A box falls back to its first entry when its list comes
+    /// anew (a project opened after the window), so the choice is kept here.
+    property string chosenLevel: "take"
+    property string chosenKind: "check"
 
     // The rows follow `fields` in place: a click on a switch changes the list, and a row built
     // anew would drop the click's release.
     ListModel { id: rows }
 
     function follow() {
-        SetData.follow(rows, fields.map((f, i) => ({
+        ListRows.follow(rows, fields.map((f, i) => ({
             key: f.id,
             level: f.level,
             label: f.label,
@@ -170,7 +174,8 @@ ColumnLayout {
             textRole: "text"
             valueRole: "value"
             model: section.levels.map(l => ({ value: l, text: section.texts.t("vfx.level." + l) }))
-            currentIndex: 1
+            onModelChanged: currentIndex = section.levels.indexOf(section.chosenLevel)
+            onActivated: index => section.chosenLevel = section.levels[index]
         }
         KanteComboBox {
             id: kindBox
@@ -179,6 +184,8 @@ ColumnLayout {
             textRole: "text"
             valueRole: "value"
             model: section.kinds.map(k => ({ value: k, text: section.texts.t("vfx.kind." + k) }))
+            onModelChanged: currentIndex = section.kinds.indexOf(section.chosenKind)
+            onActivated: index => section.chosenKind = section.kinds[index]
         }
         KanteButton {
             objectName: "setFieldAdd"

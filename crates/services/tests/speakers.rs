@@ -152,3 +152,45 @@ fn a_narrow_set_closes_the_row_up() {
         assert!((x - want).abs() < 1e-9, "{xs:?}");
     }
 }
+
+/// The example's script with every `#number#` taken off its scene headings.
+fn without_numbers(text: &str) -> String {
+    text.lines()
+        .map(|l| {
+            match l
+                .trim_end()
+                .strip_suffix('#')
+                .and_then(|h| h.rsplit_once(" #"))
+            {
+                Some((heading, _)) => heading.to_owned(),
+                None => l.to_owned(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn a_book_without_numbers_still_has_speakers() {
+    let mut s = example();
+    let numbered = s
+        .character_uses("elisabeth")
+        .iter()
+        .map(|u| u.cues)
+        .sum::<usize>();
+    let text = without_numbers(s.script_text());
+    assert_ne!(text.trim_end(), s.script_text().trim_end());
+    s.set_script_text(&text);
+
+    let uses = s
+        .character_uses("elisabeth")
+        .iter()
+        .map(|u| u.cues)
+        .sum::<usize>();
+    s.add_plan("").unwrap();
+
+    assert_eq!(uses, numbered);
+    let places = standing(&s);
+    let names: Vec<_> = places.iter().map(|p| p.0.as_str()).collect();
+    assert_eq!(names, ["elisabeth", "burgvogt"]);
+}

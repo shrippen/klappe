@@ -9,6 +9,8 @@
 //! The log is written before the first file moves. A crash leaves it `running`, and `place`
 //! tells for each of its moves where the file is, so the catalogue can follow the disk.
 
+mod copy;
+
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File, TryLockError};
 use std::io;
@@ -16,6 +18,12 @@ use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+
+pub use copy::{
+    copy_checked, folder_id, folders_overlap, free_bytes, holds_file, read_copy_logs,
+    read_source_tree, remove_copy_log, write_copy_log, CopiedFile, CopyFault, CopyJob, CopyLog,
+    CopyPlan, CopyState, FolderId, SourceTree, TreeFile,
+};
 
 use super::MATERIAL_DIR;
 use crate::abgleich::unlinked;
@@ -138,8 +146,8 @@ pub fn read_move_logs(dir: &Path, source: &str) -> Result<Vec<MoveLog>, StoreErr
 
 fn read_log(path: &Path) -> Result<MoveLog, StoreError> {
     let text = fs::read_to_string(path).map_err(|e| io_err(path, e))?;
-    let log: MoveLog = parse(path, &text)?;
-    newer(path, log.schema)?;
+    let log: MoveLog = files::parse_yaml(path, &text)?;
+    files::check_schema(path, log.schema, SCHEMA)?;
 
     Ok(log)
 }
@@ -175,7 +183,7 @@ pub fn lock_moves(config: &Path) -> Result<Option<MoveLock>, StoreError> {
 pub fn write_move_log(dir: &Path, log: &MoveLog) -> Result<(), StoreError> {
     let file = log.file(dir)?;
     files::require_dir(dir)?;
-    write_yaml(&file, log)?;
+    files::write_yaml(&file, log)?;
 
     // The files may lie on another disk: the log must not be the one thing a power cut takes.
     let material = dir.join(MATERIAL_DIR);
@@ -350,52 +358,22 @@ impl SortSettings {
 /// The project's settings for sorting; `None` before the first run.
 pub fn read_sort_settings(dir: &Path) -> Result<Option<SortSettings>, StoreError> {
     let file = settings_file(dir);
-    let Some(text) = files::read_optional(&file)? else {
+    let Some(settings) = files::read_yaml::<SortSettings>(&file)? else {
         return Ok(None);
     };
+    files::check_schema(&file, settings.schema, SCHEMA)?;
 
-    let settings: SortSettings = parse(&file, &text)?;
-    newer(&file, settings.schema)?;
     Ok(Some(settings))
 }
 
 pub fn write_sort_settings(dir: &Path, settings: &SortSettings) -> Result<(), StoreError> {
     files::require_dir(dir)?;
 
-    write_yaml(&settings_file(dir), settings)
+    files::write_yaml(&settings_file(dir), settings)
 }
 
 fn settings_file(dir: &Path) -> PathBuf {
     dir.join(MATERIAL_DIR).join(LOG_DIR).join(SETTINGS_FILE)
-}
-
-fn parse<T: for<'de> Deserialize<'de>>(file: &Path, text: &str) -> Result<T, StoreError> {
-    serde_norway::from_str(text).map_err(|e| StoreError::Parse {
-        path: file.to_path_buf(),
-        message: e.to_string(),
-    })
-}
-
-/// Refuses a file a newer Klappe wrote.
-fn newer(file: &Path, found: u32) -> Result<(), StoreError> {
-    if found <= SCHEMA {
-        return Ok(());
-    }
-
-    Err(StoreError::NewerFormat {
-        path: file.to_path_buf(),
-        found,
-        supported: SCHEMA,
-    })
-}
-
-fn write_yaml<T: Serialize>(file: &Path, value: &T) -> Result<(), StoreError> {
-    let text = serde_norway::to_string(value).map_err(|e| StoreError::Encode {
-        path: file.to_path_buf(),
-        message: e.to_string(),
-    })?;
-
-    files::write_atomic(file, text.as_bytes())
 }
 
 /// Whether `klappe-abzug` left its reports in `root`: they name the files by their paths.

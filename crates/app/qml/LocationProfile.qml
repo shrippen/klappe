@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // K-61: the profile of one shooting location. Without an `item` the form makes a new one from
 // its name; the rest is changed afterwards. Size and room height are the project dialog's.
@@ -11,15 +12,13 @@ EditorPane {
     property var persons: []
 
     // The kinds the model names; "" is not set.
-    readonly property var kinds: ["", "studio", "motive"]
+    readonly property var kinds: [""].concat(ChoiceData.of(controller.choicesJson).locationKind)
     /// The person ids of the contact box, "" for nobody first.
     readonly property var contacts: [""].concat(persons.map(p => p.id))
     /// What the two boxes stand for. A box falls back to its first entry when its texts change
     /// (another language, a person renamed), so the choice is kept here.
     property string chosenKind: ""
     property string chosenContact: ""
-    // What the fields were filled from: a change elsewhere (a photo) keeps what is typed.
-    property string loadedFrom: ""
 
     title: texts.t(item ? "locations.profile" : "locations.new")
     applyText: texts.t(item ? "form.apply" : "form.add")
@@ -31,16 +30,11 @@ EditorPane {
         return controller.removeLocationAsk(item.id)
     }
 
-    function stored() {
-        return item ? [item.id, item.name, item.kind || "", item.address, item.description, item.contact] : []
+    values: function () {
+        return [item.name, item.kind || "", item.address, item.description, item.contact]
     }
 
-    function load() {
-        const next = JSON.stringify(stored())
-        if (next === loadedFrom) {
-            return
-        }
-        loadedFrom = next
+    load: function () {
         nameField.text = item ? item.name : ""
         chosenKind = item && item.kind ? item.kind : ""
         addressField.text = item ? item.address : ""
@@ -54,8 +48,6 @@ EditorPane {
         kindBox.currentIndex = Math.max(0, kinds.indexOf(chosenKind))
         contactBox.currentIndex = 1 + persons.findIndex(p => p.id === chosenContact)
     }
-
-    onItemChanged: load()
 
     // One edit for the whole profile: one undo step.
     submit: function () {

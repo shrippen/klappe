@@ -3,25 +3,32 @@
 //! ```text
 //! <project>/unterwegs/<module>/<device>.yaml   one file per device; Klappe writes only its own
 //! <config>/klappe/geraet                       this machine's device id (8 hex digits)
+//! <config>/klappe/geraet.unbrauchbar           the copy of an unusable one that was replaced
 //! ```
 //!
 //! Never parsed here (`datenblatt/` does that, through `services/`). The media files in
 //! `unterwegs/<module>/medien/` are not read.
 
 use std::collections::hash_map::RandomState;
+use std::collections::BTreeSet;
 use std::fs;
 use std::hash::{BuildHasher, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::error::StoreError;
 use crate::files::{self, io_err};
-use crate::material::offload::{device_id, DEVICE_FILE};
+use crate::material::offload::DEVICE_FILE;
 
 const DIR: &str = "unterwegs";
 pub(crate) const EXT: &str = "yaml";
 const DEVICE_DIGITS: usize = 8;
+const KEPT_FILE: &str = "geraet.unbrauchbar";
+
+/// Config folders whose unusable device id was replaced and nobody was told of yet.
+static REPLACED: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 
 /// `(device, bytes)` of every `unterwegs/<module>/<device>.yaml` of the project `dir`, sorted
 /// by device. No folder means no files. Hidden files, other types and sub folders are left out.
@@ -70,17 +77,39 @@ pub fn write_device_file(
 
 /// This machine's device id from `<config>/geraet` (`config` is the `klappe/` folder of the
 /// config dir, see `config_dir`); made once, in the Companion's format, when it is not there.
+/// An unusable file is replaced, kept beside and remembered for `take_replaced_device`; one
+/// that cannot be read is an error, as the id in it may be good. `klappe-abzug` does the same.
 pub fn this_device(config: &Path) -> Result<String, StoreError> {
     let file = config.join(DEVICE_FILE);
-    // klappe-abzug keeps the same file: an id it would not take is made anew, as it does.
-    if let Some(id) = device_id(&file)?.filter(|id| is_device_id(id)) {
-        return Ok(id);
+    let found = match fs::read(&file) {
+        Ok(bytes) => Some(bytes),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(e) => return Err(io_err(&file, e)),
+    };
+    let text = found.as_deref().and_then(|b| std::str::from_utf8(b).ok());
+    if let Some(id) = text.map(str::trim).filter(|id| is_device_id(id)) {
+        return Ok(id.to_string());
     }
 
+    if let Some(bytes) = &found {
+        files::write_atomic(&config.join(KEPT_FILE), bytes)?;
+    }
     let id = new_device_id();
     files::write_atomic(&file, id.as_bytes())?;
+    if found.is_some() {
+        replaced().insert(config.to_path_buf());
+    }
 
     Ok(id)
+}
+
+/// Where the copy of the unusable device file is, once after `this_device` replaced it.
+pub fn take_replaced_device(config: &Path) -> Option<PathBuf> {
+    replaced().remove(config).then(|| config.join(KEPT_FILE))
+}
+
+fn replaced() -> std::sync::MutexGuard<'static, BTreeSet<PathBuf>> {
+    REPLACED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// 8 hex digits from the system's random hash seed and the clock; never all zeros, which is

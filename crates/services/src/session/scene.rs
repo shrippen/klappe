@@ -18,12 +18,16 @@ impl Session {
         self.project.scenes.get(self.scene)
     }
 
-    /// The scene with this number; the case of a number does not count ("12a" is "12A").
+    /// The scene with this number, its own before the one it is only shown with; the case of
+    /// a number does not count ("12a" is "12A").
     pub fn scene_by_number(&self, number: &str) -> Option<&Scene> {
-        self.project
-            .scenes
+        let scenes = &self.project.scenes;
+        let shown = self.printed_numbers();
+
+        scenes
             .iter()
             .find(|s| same_number(&s.number, number))
+            .or_else(|| scenes.iter().find(|s| same_number(&shown.of(s), number)))
     }
 
     /// The plan on view in the current scene.
@@ -360,7 +364,10 @@ impl Session {
                 number,
                 heading,
                 ..
-            } => script_refs::scene_text(&self.project, text, id, number, heading),
+            } => {
+                let line = self.edit_line_of(id);
+                script_refs::scene_text(&self.project, text, line, id, number, heading)
+            }
             ProjectEdit::EditCharacter { id, name, .. } => {
                 script_refs::character_text(&self.project, text, id, name)
             }
@@ -445,13 +452,9 @@ impl Session {
     /// its new plan at `plan` (LH-09). Without a screenplay, or for a cue no character
     /// answers to, nobody is put.
     fn seat_speakers(&self, next: &mut Project, scene: usize, plan: usize) {
-        let Some(speakers) = next
-            .scenes
-            .get(scene)
-            .map(|s| script_refs::speakers(self.script_text(), s, next))
-        else {
-            return;
-        };
+        // `next` may hold a scene the session does not: the book is asked for its heading.
+        let line = self.scene_map(next, None).1.get(scene).copied().flatten();
+        let speakers = script_refs::speakers(self.script_text(), line, next);
 
         project_edit::seat_speakers(next, scene, plan, &speakers);
     }
@@ -469,10 +472,22 @@ impl Session {
 
     /// "Szene 12 · INT. SÄNGERSAAL – TAG · Plan A" without the word "Szene": the surface adds it.
     pub fn plan_title(&self) -> String {
+        let shown = self.scene().map(|s| self.shown_number(s));
+
+        self.title_with(&shown.unwrap_or_default())
+    }
+
+    /// `plan_title` with the stored number: what a file of the plan is named by, as the
+    /// counted number moves with the book.
+    pub(super) fn file_title(&self) -> String {
+        self.title_with(&self.scene_number())
+    }
+
+    fn title_with(&self, number: &str) -> String {
         let (Some(scene), Some(plan)) = (self.scene(), self.plan()) else {
             return String::new();
         };
-        format!("{} · {} · {}", scene.number, scene.heading, plan.name)
+        format!("{number} · {} · {}", scene.heading, plan.name)
     }
 }
 
@@ -487,6 +502,7 @@ fn project_step(edit: &ProjectEdit) -> String {
         ProjectEdit::Team(inner) => step_name(inner),
         ProjectEdit::Location(inner) => step_name(inner),
         ProjectEdit::Schedule(inner) => step_name(inner),
+        ProjectEdit::Blocked(inner) => step_name(inner),
         other => step_name(other),
     }
 }

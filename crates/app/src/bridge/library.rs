@@ -127,15 +127,12 @@ impl qobject::Controller {
             Passed::Objects => s.export_library(&path),
             Passed::Templates => s.export_templates(&path),
         };
-        let (message, ok) = match result {
-            Ok(count) => {
-                let text = language.text(&kind.key("exported"));
-                let text = text.replace("{count}", &count.to_string());
-                (text.replace("{path}", &path.to_string_lossy()), true)
-            }
-            Err(e) => (error_text(language, &e), false),
-        };
-        self.as_mut().say(message);
-        ok
+
+        self.say_export(&path, result, |count| {
+            let text = language.text(&kind.key("exported"));
+            let text = text.replace("{count}", &count.to_string());
+
+            text.replace("{path}", &path.to_string_lossy())
+        })
     }
 }

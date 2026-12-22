@@ -114,9 +114,7 @@ fn item(app: &App, i: usize, current: Option<usize>, width: usize) -> ListItem<'
             (fold.to_string(), entry.text.as_str(), style, style)
         }
         OutlineKind::Scene => {
-            let number = entry.scene.map_or_else(String::new, |n| {
-                entry.number.clone().unwrap_or_else(|| (n + 1).to_string())
-            });
+            let number = app.outline_info[i].number.as_deref().unwrap_or_default();
             let (lead, text) = match here {
                 true => (
                     Style::new().fg(theme::STRONG).add_modifier(Modifier::BOLD),

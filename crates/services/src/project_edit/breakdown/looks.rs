@@ -3,8 +3,9 @@
 
 use klappe_model::{free_random_id, ElementCategory, IdCase, Look, Project};
 
-use super::{bad_name, found_or_new, name_of, sheet_mut, BreakdownEdit};
+use super::{found_or_new, name_of, sheet_mut, BreakdownEdit};
 use crate::error::ServiceError;
+use crate::unique_name::check_unused;
 
 /// What the look edits do; the other edits of the breakdown are `super::apply`'s.
 pub(super) fn apply(project: &mut Project, edit: &BreakdownEdit) -> Result<(), ServiceError> {
@@ -37,16 +38,20 @@ fn look_mut<'a>(project: &'a mut Project, id: &str) -> Result<&'a mut Look, Serv
         .ok_or_else(|| ServiceError::NoLook(id.to_owned()))
 }
 
-/// Whether `character` has a look called `name`, the case aside; `own` is a look being
-/// renamed, which does not count.
-fn name_taken(project: &Project, character: &str, name: &str, own: Option<&str>) -> bool {
-    let name = name.to_lowercase();
-
-    project
+/// Refused: `character` has a look called `name`; `own` is a look being renamed, which does
+/// not count.
+fn check_look_name(
+    project: &Project,
+    character: &str,
+    name: &str,
+    own: Option<&str>,
+) -> Result<(), ServiceError> {
+    let others = project
         .looks
         .iter()
-        .filter(|l| Some(l.id.as_str()) != own)
-        .any(|l| l.character == character && l.name.to_lowercase() == name)
+        .filter(|l| l.character == character && Some(l.id.as_str()) != own);
+
+    check_unused(name, others.map(|l| l.name.as_str()))
 }
 
 /// A new look without elements; refused when the character has one of that name.
@@ -55,9 +60,7 @@ fn add_look(project: &mut Project, character: &str, name: &str) -> Result<(), Se
         return Err(ServiceError::NoCharacter(character.to_owned()));
     }
     let name = name_of(name)?;
-    if name_taken(project, character, &name, None) {
-        return Err(bad_name(&name));
-    }
+    check_look_name(project, character, &name, None)?;
 
     let id = free_random_id(project.looks.iter().map(|l| l.id.as_str()), IdCase::Exact);
     project.looks.push(Look {
@@ -73,9 +76,7 @@ fn add_look(project: &mut Project, character: &str, name: &str) -> Result<(), Se
 fn edit_look(project: &mut Project, id: &str, name: &str) -> Result<(), ServiceError> {
     let character = look_mut(project, id)?.character.clone();
     let name = name_of(name)?;
-    if name_taken(project, &character, &name, Some(id)) {
-        return Err(bad_name(&name));
-    }
+    check_look_name(project, &character, &name, Some(id))?;
 
     look_mut(project, id)?.name = name;
 

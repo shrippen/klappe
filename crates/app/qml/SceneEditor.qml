@@ -19,6 +19,8 @@ EditorPane {
     // The scripted location of the scene, as its row names it: { name, location, location_name }
     // or null.
     readonly property var place: item ? places.find(p => p.name === item.place) || null : null
+    /// What the box of locations stands for, kept while its list is made anew.
+    property string chosenLocation: ""
     // Asks to show the scene on view.
     signal showRequested(string id)
 
@@ -29,20 +31,25 @@ EditorPane {
         ? texts.t("remove.scene", { name: (item.number + " " + item.heading).trim() })
         : ""
 
-    function load() {
-        numberField.text = item ? item.number : ""
+    // The location counts only as the scene's own; else it follows the scripted location.
+    values: function () {
+        return [item.ownNumber, item.heading, item.sunDate, item.sunTime, item.sunOffset,
+                item.ownLocation ? item.location : ""]
+    }
+
+    load: function () {
+        numberField.text = item ? item.ownNumber : ""
         headingField.text = item ? item.heading : ""
         sunDateField.text = item && item.sunDate ? item.sunDate : ""
         sunTimeField.text = item && item.sunTime ? item.sunTime : ""
         sunOffsetField.text = item && item.sunOffset ? item.sunOffset : ""
+        chosenLocation = item && item.ownLocation ? item.location : ""
         pick()
     }
 
-    // The box shows the scene's own location. Entry 0 is "as its scripted location".
+    // Shows the chosen own location. Entry 0 is "as its scripted location".
     function pick() {
-        locationBox.currentIndex = item && item.ownLocation
-            ? 1 + locations.findIndex(l => l.id === item.location)
-            : 0
+        locationBox.currentIndex = 1 + locations.findIndex(l => l.id === chosenLocation)
     }
 
     // The id of the scene's own location; "" for the scripted location's.
@@ -57,10 +64,6 @@ EditorPane {
             ? texts.t("scene.sameAsNone")
             : texts.t("scene.sameAs", { location: name })
     }
-
-    onItemChanged: load()
-    // The locations arrive after the form is made, or change under it.
-    onLocationsChanged: load()
 
     preview: function () {
         if (!item) {
@@ -110,8 +113,9 @@ EditorPane {
         Layout.fillWidth: true
         Accessible.name: form.texts.t("scene.location")
         model: [form.sameAs()].concat(form.locations.map(l => l.name))
-        // A new model (the scripted location's name changed) resets the choice.
+        // The locations arrive after the form is made, or change under it.
         onModelChanged: form.pick()
+        onActivated: index => form.chosenLocation = index > 0 ? form.locations[index - 1].id : ""
     }
     // The sun of the scene (LH-52): the plan shows it once the location has a place.
     RowLayout {

@@ -9,6 +9,7 @@ pub(super) fn empty() -> Project {
         name: "L".into(),
         profile: Default::default(),
         photos: Vec::new(),
+        blocked: Vec::new(),
         set: SetPlan::default(),
         site: None,
     }];

@@ -50,8 +50,15 @@ impl Session {
         let Some(pending) = self.pending.iter().find(|p| p.id == id) else {
             return Vec::new();
         };
+        let headings = self.heading_numbers();
+        // The number a candidate is printed with, by its place among the headings.
+        let number = |scene: usize| {
+            let heading = headings.get(self.headings_before(scene));
+
+            heading.map(|h| h.number.clone())
+        };
         let scenes = pending.candidates.iter().map(|c| Answer {
-            number: c.number.clone(),
+            number: number(c.index).unwrap_or_default(),
             heading: c.heading.clone(),
             choice: Choice::Scene(c.clone()),
         });

@@ -111,6 +111,8 @@ pub mod qobject {
         /// What the last reading could not do for want of a program, or what the last sorting
         /// found wrong with the checksum list, already translated; empty for nothing.
         #[qproperty(QString, material_notice, cxx_name = "materialNotice")]
+        /// How far a copy to another folder is, already translated; empty when none runs.
+        #[qproperty(QString, material_copying, cxx_name = "materialCopying")]
         /// The card offloads that wait for their target folder (a drive that is out), a line
         /// each, already translated; empty for none. `offloadGiveUp` ends the waiting.
         #[qproperty(QString, offload_waiting, cxx_name = "offloadWaiting")]
@@ -120,6 +122,9 @@ pub mod qobject {
         /// Where the example's old copy went, already translated; empty for none. Kept until
         /// the user closes it or another project opens (`AsideNotice`).
         #[qproperty(QString, example_aside, cxx_name = "exampleAside")]
+        /// This machine's device id was unusable and made anew, already translated; empty for
+        /// no news. Kept until the user closes it (`DeviceNotice`), beside the status line.
+        #[qproperty(QString, device_notice, cxx_name = "deviceNotice")]
         /// Backup found at open: `none`, `found` or `unreadable`; answer with `restoreBackup`
         /// or `discardBackup`.
         #[qproperty(QString, backup_state, cxx_name = "backupState")]
@@ -1528,6 +1533,36 @@ pub mod qobject {
         #[cxx_name = "materialSortUndo"]
         fn material_sort_undo(self: Pin<&mut Self>, source: &QString, shown: &QString) -> bool;
 
+        /// `materialSortPreview` for copying the source into the folder `target` (a file URL):
+        /// also size, free room and why the target does not do (D-80).
+        #[qinvokable]
+        #[cxx_name = "materialCopyPreview"]
+        fn material_copy_preview(
+            self: Pin<&mut Self>,
+            source: &QString,
+            folders: &QString,
+            proxy_folder: bool,
+            target: &QString,
+        ) -> QString;
+
+        /// Copies the source into `target` and makes the copy the source, on a thread of its
+        /// own (`materialBusy`, `materialCopying`). The end stands in `materialNotice`.
+        #[qinvokable]
+        #[cxx_name = "materialCopy"]
+        fn material_copy(
+            self: Pin<&mut Self>,
+            source: &QString,
+            folders: &QString,
+            proxy_folder: bool,
+            shown: &QString,
+            target: &QString,
+        ) -> bool;
+
+        /// Stops the copy that runs; nothing of the source changes.
+        #[qinvokable]
+        #[cxx_name = "materialCopyCancel"]
+        fn material_copy_cancel(self: Pin<&mut Self>);
+
         /// Gives up the run of Klecks on `device` that keeps recordings from being sorted.
         #[qinvokable]
         #[cxx_name = "materialDropRun"]
@@ -1996,6 +2031,12 @@ pub mod qobject {
         #[cxx_name = "editSchedule"]
         fn edit_schedule(self: Pin<&mut Self>, edit: &QString) -> bool;
 
+        /// Makes one change of the blocked times of a person or location (N-51), a
+        /// `BlockedEdit` as JSON; one undo step.
+        #[qinvokable]
+        #[cxx_name = "editBlocked"]
+        fn edit_blocked(self: Pin<&mut Self>, edit: &QString) -> bool;
+
         /// A new element of the breakdown (D-22); `category` is a name as `prop`. Returns its id,
         /// empty when refused.
         #[qinvokable]
@@ -2350,11 +2391,13 @@ pub use state::ControllerRust;
 mod abgleich;
 mod arm;
 mod assistant;
+mod blocked;
 mod book;
 mod breakdown;
 mod draw;
 mod drehbuch;
 mod export;
+mod form;
 mod free;
 mod grid;
 mod hints;

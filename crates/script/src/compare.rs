@@ -65,6 +65,10 @@ pub struct SceneDiff {
     /// or number changed; none for a new scene.
     pub old_number: Option<String>,
     pub old_heading: Option<String>,
+    /// The text line (from 0) of the heading in the new state, none for a removed scene.
+    pub line: Option<usize>,
+    /// The same in the old state, none for a new scene.
+    pub old_line: Option<usize>,
     pub status: SceneStatus,
     pub place: ScenePlace,
     /// In text order, a removed line above the added line that replaces it. A new scene has all its
@@ -127,6 +131,8 @@ impl Row {
 struct Scene {
     number: Option<String>,
     heading: Option<String>,
+    /// The text line of the heading.
+    at: Option<usize>,
     lines: Vec<Row>,
 }
 
@@ -205,6 +211,8 @@ fn lone(scene: &Scene, status: SceneStatus) -> SceneDiff {
         heading: scene.heading.clone(),
         old_number: scene.number.clone().filter(|_| old),
         old_heading: scene.heading.clone().filter(|_| old),
+        line: scene.at.filter(|_| !old),
+        old_line: scene.at.filter(|_| old),
         status,
         place: ScenePlace::Kept,
         lines: scene
@@ -252,6 +260,8 @@ fn both(old: &Scene, new: &Scene, moved: bool) -> SceneDiff {
         heading: new.heading.clone(),
         old_number: old.number.clone(),
         old_heading: old.heading.clone(),
+        line: new.at,
+        old_line: old.at,
         status: if lines.is_empty() {
             SceneStatus::Same
         } else {
@@ -276,12 +286,14 @@ fn read(text: &str) -> Book {
         let mut scene = Scene {
             number: None,
             heading: None,
+            at: None,
             lines: Vec::new(),
         };
         if let Some(Element::SceneHeading { text, number }) = span.head.map(|i| &located[i].element)
         {
             scene.number = number.clone();
             scene.heading = Some(text.clone());
+            scene.at = span.head.and_then(|i| located[i].lines.first().copied());
         }
 
         for l in span

@@ -54,6 +54,7 @@ mod start;
 mod sun_input;
 mod templates;
 mod typed_plan;
+mod unique_name;
 mod versions;
 mod vfx;
 mod video_options;
@@ -67,7 +68,9 @@ pub use book::{BookReport, Candidate, Choice, ImportReport, PendingScene};
 pub use catalog::Language;
 pub use edit::ShotField;
 pub use error::ServiceError;
-pub use error_text::{book_report_text, error_text, load_notes_text, outside_files_text};
+pub use error_text::{
+    book_report_text, device_notice, error_text, load_notes_text, outside_files_text,
+};
 pub use example::{copy_example, ensure_example};
 pub use export_format::ExportFormat;
 pub use field::Field;
@@ -79,12 +82,13 @@ pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
 pub use lint_text::{lint_fix, lint_lines, lint_rows, FixReach, LintRow};
 pub use material::{
-    list_progress_text, list_warning, missing_tool_text, offload_text, part_text, reason_text,
-    role_name, sorted_text, task_name, unsorted_text, waiting_text, Assignment, CatalogueFault,
-    FileRow, ListReport, MaterialProblem, MaterialRole, MaterialTask, MaterialView, Materials,
-    MediaKind, Offload, OnFile, Part, Pending, ProbeTool, Proposal, ProxyPlace, Reason,
-    RecordingRow, RoleList, SortLine, SortOptions, SortPreview, SortRun, SortTemplate, SourceRow,
-    SuggestionRow, Waiting,
+    copied_text, copy_progress_text, list_progress_text, list_warning, missing_tool_text,
+    offload_text, part_text, reason_text, role_name, sorted_text, task_name, undone_copy_text,
+    unsorted_text, waiting_text, Assignment, CatalogueFault, CopyCount, CopyMiss, CopyReport,
+    CopyRequest, CopyWatch, FileRow, ListReport, MaterialProblem, MaterialRole, MaterialTask,
+    MaterialView, Materials, MediaKind, MissReason, Offload, OnFile, Part, Pending, ProbeTool,
+    Proposal, ProxyPlace, Reason, RecordingRow, RoleList, SortLine, SortOptions, SortPreview,
+    SortRun, SortTemplate, SourceRow, SuggestionRow, Waiting, WaitingChange,
 };
 pub use measure::measure_angle_deg;
 pub use number::{read_number, Range, Unit};
@@ -94,8 +98,8 @@ pub use plan_edit::{
     can_label, layer_of_source, Grid, MarkInfo, ObjectChange, Pace, PlanEdit, Snapping,
 };
 pub use project_edit::{
-    BreakdownEdit, LibraryEdit, LocationEdit, MarkTarget, NameEdit, PlanShift, ProjectEdit,
-    ScheduleEdit, ShotsGo, TeamEdit, TemplateEdit,
+    BlockedEdit, BlockedOwner, BreakdownEdit, LibraryEdit, LocationEdit, MarkTarget, NameEdit,
+    PlanShift, ProjectEdit, ScheduleEdit, ShotsGo, TeamEdit, TemplateEdit,
 };
 pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
@@ -125,15 +129,15 @@ pub use klappe_datenblatt::{
 };
 pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};
 pub use views::{
-    AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, DayView,
-    DoodDayView, DoodLine, ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow, LibraryEntry,
-    LinkKind, LocationPlace, LocationRow, LookElement, LookRow, Marker, NotShot, Overview,
-    PersonRow, PlaceRow, PlanRow, ReportRow, ReportTableView, SceneCard, SceneLinks, SceneRef,
-    SceneRow, SceneUse, ScheduleName, ScheduleView, ScriptFormatRow, ScriptLine, ScriptRow,
-    Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot,
-    SetView, SetupOption, SheetCategory, SheetElement, SheetFigure, SheetLookElement, SheetView,
-    ShotFigure, ShotRow, StripRow, Suggestion, SunTexts, TemplateEntry, Track, TrackKind,
-    VideoChoices, VideoSizeRow, ViewRow,
+    AxisChoice, BlockedKind, BlockedRow, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow,
+    Chip, DayView, DoodDayView, DoodLine, ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow,
+    LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow, Marker, NotShot,
+    Overview, PersonRow, PlaceRow, PlanRow, ReportRow, ReportTableView, SceneCard, SceneLinks,
+    SceneRef, SceneRow, SceneUse, ScheduleName, ScheduleView, ScriptFormatRow, ScriptLine,
+    ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone,
+    SetLens, SetShot, SetView, SetupOption, SheetCategory, SheetElement, SheetFigure,
+    SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow, Suggestion, SunTexts,
+    TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.
@@ -146,13 +150,14 @@ pub use klappe_export::{
     SCRIPT_FONT_PT,
 };
 pub use klappe_model::{
-    same_character_name, same_place_name, Angle, Arrival, CameraBody, CameraPresets, Contact,
-    Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory, ElementStatus,
-    FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Gender, Hinge, LensSet,
-    LightKind, LightPreset, LineSlack, LocationKind, Movement, Numbering, ObjectShape, OpeningKind,
-    Orientation, Paper, PaperSetup, Point, Pose, Rig, RoleProfile, RoleSize, SceneNumbering,
-    ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor, ShotSize, Site, Strip, SunTime,
-    Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
+    same_character_name, same_place_name, Angle, Arrival, Blocked, CameraBody, CameraPresets,
+    Contact, Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory,
+    ElementStatus, FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Gender,
+    Hinge, LensSet, LightKind, LightPreset, LineSlack, LocationKind, Movement, Numbering,
+    ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, Point, Pose, Rig, RoleProfile,
+    RoleSize, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor,
+    ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
+    MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,

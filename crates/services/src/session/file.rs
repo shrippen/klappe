@@ -55,6 +55,7 @@ impl Session {
             file_figures: Default::default(),
             book_scene: Vec::new(),
             heading_line: Vec::new(),
+            heading_number: Vec::new(),
             places: Vec::new(),
             pending_places: Vec::new(),
             lock: None,

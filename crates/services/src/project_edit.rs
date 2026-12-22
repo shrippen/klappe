@@ -13,6 +13,7 @@ use klappe_script::same_number;
 use crate::error::ServiceError;
 use crate::field::Field;
 
+mod blocked;
 mod breakdown;
 mod copy;
 mod library;
@@ -27,6 +28,7 @@ pub(crate) mod templates;
 mod vfx;
 mod views;
 
+pub use blocked::{BlockedEdit, BlockedOwner};
 pub use breakdown::{BreakdownEdit, MarkTarget};
 pub(crate) use copy::{copy_character, free_short};
 pub use library::LibraryEdit;
@@ -147,6 +149,8 @@ pub enum ProjectEdit {
     Location(LocationEdit),
     /// Edits of the shooting schedule: versions, days, strips.
     Schedule(ScheduleEdit),
+    /// Edits of the blocked times of persons and shooting locations (N-51).
+    Blocked(BlockedEdit),
 }
 
 /// The label in a figure's circle has room for this many letters.
@@ -232,7 +236,8 @@ pub(crate) fn apply(project: &mut Project, edit: &ProjectEdit) -> Result<(), Ser
         | ProjectEdit::Breakdown(_)
         | ProjectEdit::Team(_)
         | ProjectEdit::Location(_)
-        | ProjectEdit::Schedule(_) => apply_area(project, edit),
+        | ProjectEdit::Schedule(_)
+        | ProjectEdit::Blocked(_) => apply_area(project, edit),
     }
 }
 
@@ -246,6 +251,7 @@ fn apply_area(project: &mut Project, edit: &ProjectEdit) -> Result<(), ServiceEr
         ProjectEdit::Team(edit) => team::apply(project, edit),
         ProjectEdit::Location(edit) => location_profile::apply(project, edit),
         ProjectEdit::Schedule(edit) => schedule::apply(project, edit),
+        ProjectEdit::Blocked(edit) => blocked::apply(project, edit),
         _ => Ok(()),
     }
 }

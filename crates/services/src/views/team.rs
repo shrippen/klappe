@@ -1,5 +1,6 @@
 //! The rows of the cast and the team (Besetzung/Team).
 
+use klappe_model::Blocked;
 use serde::Serialize;
 
 /// A person with their contact.
@@ -14,6 +15,8 @@ pub struct PersonRow {
     pub phone: String,
     pub mail: String,
     pub address: String,
+    /// When they cannot be had (N-51), by first day.
+    pub blocked: Vec<Blocked>,
 }
 
 /// Who plays a character and under which number.

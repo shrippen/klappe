@@ -161,6 +161,7 @@ fn remove_person(project: &mut Project, id: &str) -> Result<(), ServiceError> {
     let team = &mut project.team;
     team.persons.retain(|p| p.id != id);
     team.contacts.remove(id);
+    team.blocked.remove(id);
     for casting in &mut team.castings {
         casting.proposed.retain(|p| p != id);
         if casting.fixed.as_deref() == Some(id) {

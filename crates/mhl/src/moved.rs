@@ -6,6 +6,7 @@ use crate::history::{
     add_generation, history_dir, mhl_error, read_history, Author, Entry, Written,
 };
 use jiff::Timestamp;
+use std::collections::HashMap;
 use std::path::Path;
 
 /// A file that was renamed, by its paths below the folder, with `/`.
@@ -18,6 +19,11 @@ pub struct Renamed {
 /// Whether `root` has a history.
 pub fn has_history(root: &Path) -> bool {
     history_dir(root).is_dir()
+}
+
+/// The hash the history of `root` has for each file, by its current path; empty without one.
+pub fn listed_hashes(root: &Path) -> Result<HashMap<String, u128>, MhlError> {
+    Ok(read_history(root)?.known.current_hashes())
 }
 
 /// Continues the history of `root` after files were renamed there. Each is read whole: its

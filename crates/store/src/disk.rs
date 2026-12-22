@@ -46,7 +46,7 @@ pub enum FileKind {
     Breakdown,
     /// `personen.toml`: persons and casting.
     Team,
-    /// `kontakte.toml`: phone, mail and address, apart from the team.
+    /// `kontakte.toml`: phone, mail, address and blocked times, apart from the team.
     Contacts,
     /// `drehplan/<id>.toml`: a version of the shooting schedule.
     Schedule,
@@ -59,15 +59,10 @@ pub fn kind_of(name: &str) -> Option<FileKind> {
         return Some(*kind);
     }
 
-    let kind = match name {
-        _ if is_in(name, LOCATIONS_DIR) => FileKind::Location,
-        _ if is_in(name, SCENES_DIR) => FileKind::Scene,
-        _ if is_in(name, SHEETS_DIR) => FileKind::Breakdown,
-        _ if is_in(name, SCHEDULES_DIR) => FileKind::Schedule,
-        _ => return None,
-    };
-
-    Some(kind)
+    FOLDERS
+        .iter()
+        .find(|(folder, ..)| is_in(name, folder))
+        .map(|(_, _, kind)| *kind)
 }
 
 /// The project's files that stand alone, not in a folder, with their kind.
@@ -79,24 +74,38 @@ const SINGLE_FILES: [(&str, FileKind); 10] = [
     (SCENES_FILE, FileKind::Register),
     (SCRIPT_FILE, FileKind::Script),
     (ELEMENTS_FILE, FileKind::Breakdown),
-    (LOOKS_FILE, FileKind::Breakdown),
     (PEOPLE_FILE, FileKind::Team),
     (CONTACTS_FILE, FileKind::Contacts),
+    (LOOKS_FILE, FileKind::Breakdown),
 ];
 
-/// The name of the one file of the kind `kind`; `None` for a kind with many files (a folder).
+/// The project's folders of one file per id, with the files' format and kind.
+const FOLDERS: [(&str, Kind, FileKind); 4] = [
+    (LOCATIONS_DIR, Kind::Toml, FileKind::Location),
+    (SCENES_DIR, Kind::Json, FileKind::Scene),
+    (SHEETS_DIR, Kind::Toml, FileKind::Breakdown),
+    (SCHEDULES_DIR, Kind::Toml, FileKind::Schedule),
+];
+
+/// The name of the one file of the kind `kind`; `None` for a kind with many files: a folder,
+/// or several single files (`elemente.toml` and `looks.toml` are both the breakdown).
 pub const fn file_name(kind: FileKind) -> Option<&'static str> {
-    match kind {
-        FileKind::Project => Some(PROJECT_FILE),
-        FileKind::Figures => Some(CHARACTERS_FILE),
-        FileKind::Library => Some(LIBRARY_FILE),
-        FileKind::Templates => Some(TEMPLATES_FILE),
-        FileKind::Register => Some(SCENES_FILE),
-        FileKind::Team => Some(PEOPLE_FILE),
-        FileKind::Contacts => Some(CONTACTS_FILE),
-        FileKind::Script => Some(SCRIPT_FILE),
-        FileKind::Location | FileKind::Scene | FileKind::Breakdown | FileKind::Schedule => None,
+    let mut found = None;
+    let mut at = 0;
+    while at < SINGLE_FILES.len() {
+        let (name, of) = SINGLE_FILES[at];
+        at += 1;
+        // `==` is not allowed in a const function.
+        if of as u8 != kind as u8 {
+            continue;
+        }
+        if found.is_some() {
+            return None;
+        }
+        found = Some(name);
     }
+
+    found
 }
 
 /// Whether `name` is `<folder>/<file>`.
@@ -106,33 +115,17 @@ fn is_in(name: &str, folder: &str) -> bool {
         .is_some_and(|file| !file.is_empty() && !file.contains('/'))
 }
 
-/// The files of the project folder `dir` as they are on disk: the single files, the location
-/// files, the scene files, the breakdown files, the team files and the schedule files. Images, hidden folders (backups) and `orte.toml`, `nummern.toml`
-/// are not part of it.
+/// The files of the project folder `dir` as they are on disk: `SINGLE_FILES` and the files of
+/// `FOLDERS`. Images, hidden folders (backups) and `orte.toml`, `nummern.toml` are not part of
+/// it.
 pub fn read_tree(dir: &Path) -> Result<Tree, StoreError> {
     let mut tree = Tree::new();
 
-    for name in [
-        PROJECT_FILE,
-        CHARACTERS_FILE,
-        LIBRARY_FILE,
-        TEMPLATES_FILE,
-        SCENES_FILE,
-        SCRIPT_FILE,
-        ELEMENTS_FILE,
-        PEOPLE_FILE,
-        CONTACTS_FILE,
-        LOOKS_FILE,
-    ] {
+    for (name, _) in SINGLE_FILES {
         read_into(&mut tree, dir, name)?;
     }
-    for (folder, kind) in [
-        (LOCATIONS_DIR, Kind::Toml),
-        (SCENES_DIR, Kind::Json),
-        (SHEETS_DIR, Kind::Toml),
-        (SCHEDULES_DIR, Kind::Toml),
-    ] {
-        for (_, path) in Dir::new(dir.join(folder), kind).list()? {
+    for (folder, format, _) in FOLDERS {
+        for (_, path) in Dir::new(dir.join(folder), format).list()? {
             let Some(file) = path.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };

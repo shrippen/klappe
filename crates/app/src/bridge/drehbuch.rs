@@ -276,7 +276,7 @@ pub(super) fn outline_json(text: &str, pages: Option<&ScriptPages>, folded: &[St
                 "line": e.line,
                 "end": e.end,
                 "text": e.text,
-                "number": e.number,
+                "number": info[i].number,
                 "length": info[i].length,
                 "key": info[i].key,
                 "folded": is_folded(e),

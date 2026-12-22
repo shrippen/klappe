@@ -57,6 +57,7 @@ fn the_overview_lists_scenes_locations_and_plans() {
         SceneRow {
             id: "m4djbtj6".into(),
             number: "12".into(),
+            own_number: "12".into(),
             heading: s.project().scenes[0].heading.clone(),
             in_book: true,
             plans: 2,
@@ -89,6 +90,7 @@ fn the_overview_lists_scenes_locations_and_plans() {
             description: String::new(),
             contact: String::new(),
             photos: Vec::new(),
+            blocked: Vec::new(),
             places: vec![LocationPlace {
                 id: o.places[0].id.clone(),
                 name: "SÄNGERSAAL".into(),

@@ -67,16 +67,11 @@ pub(crate) fn validate(dir: &Path, places: &[Place]) -> Result<(), StoreError> {
 /// Ids are used once and no name or variant is empty or belongs to two places: a heading
 /// must name one place (compared as headings are, in capitals).
 pub(crate) fn check(places: &[Place]) -> Result<(), String> {
+    let ids = places.iter().map(|p| p.id.as_str());
+    files::check_entry_ids(ids, "a place has no id")?;
+
     for (index, place) in places.iter().enumerate() {
-        if place.id.trim().is_empty() {
-            return Err("a place has no id".into());
-        }
-
         let rest = &places[index + 1..];
-        if rest.iter().any(|o| o.id == place.id) {
-            return Err(format!("{}: the id is used twice", place.id));
-        }
-
         let names = std::iter::once(&place.name).chain(&place.variants);
         for name in names {
             if name.trim().is_empty() {

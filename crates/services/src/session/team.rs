@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use klappe_model::{Character, Department, ElementCategory, Person, Project};
+use klappe_model::{Character, Department, ElementCategory, Person, Project, Team};
 use klappe_script::Element as Line;
 
 use super::Session;
@@ -17,10 +17,7 @@ impl Session {
     pub(super) fn person_rows(&self) -> Vec<PersonRow> {
         let team = &self.project.team;
 
-        team.persons
-            .iter()
-            .map(|p| person_row(p, team.contacts.get(&p.id).cloned().unwrap_or_default()))
-            .collect()
+        team.persons.iter().map(|p| person_row(p, team)).collect()
     }
 
     /// The persons as a list shows them: by department in the catalogue's order (those without
@@ -38,7 +35,7 @@ impl Session {
 
         self.listed_persons()
             .into_iter()
-            .map(|p| person_row(p, team.contacts.get(&p.id).cloned().unwrap_or_default()))
+            .map(|p| person_row(p, team))
             .collect()
     }
 
@@ -241,7 +238,9 @@ pub(super) fn fold_name(name: &str) -> String {
         .collect()
 }
 
-fn person_row(person: &Person, contact: klappe_model::Contact) -> PersonRow {
+fn person_row(person: &Person, team: &Team) -> PersonRow {
+    let contact = team.contacts.get(&person.id).cloned().unwrap_or_default();
+
     PersonRow {
         id: person.id.clone(),
         name: person.name.clone(),
@@ -251,5 +250,6 @@ fn person_row(person: &Person, contact: klappe_model::Contact) -> PersonRow {
         phone: contact.phone,
         mail: contact.mail,
         address: contact.address,
+        blocked: team.blocked.get(&person.id).cloned().unwrap_or_default(),
     }
 }

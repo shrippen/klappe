@@ -61,6 +61,7 @@ const PAGES: &[&str] = &[
     "qml/PlanKeys.qml",
     "qml/PlanMeasure.qml",
     "qml/CameraCard.qml",
+    "qml/DeviceNotice.qml",
     "qml/DrawingCard.qml",
     "qml/ImageCard.qml",
     "qml/LightCard.qml",
@@ -158,6 +159,7 @@ const PAGES: &[&str] = &[
     "qml/ReportsView.qml",
     "qml/ReportTables.qml",
     "qml/PersonEditor.qml",
+    "qml/BlockedPane.qml",
     "qml/SceneSheet.qml",
     "qml/SceneText.qml",
     "qml/ElementList.qml",
@@ -197,6 +199,7 @@ fn main() {
         .qrc_resources([
             "qml/ChoiceData.js",
             "qml/LayerData.js",
+            "qml/ListRows.js",
             "qml/MaterialData.js",
             "qml/ProjectData.js",
             "qml/SetData.js",
@@ -205,7 +208,6 @@ fn main() {
             "qml/SelectionData.js",
             "qml/ShotData.js",
             "qml/TrackData.js",
-            "qml/VfxRows.js",
             "qml/PlanData.js",
             "qml/ScheduleData.js",
         ])

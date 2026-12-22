@@ -71,15 +71,11 @@ impl qobject::Controller {
         };
 
         let result = s.export(format, &path, options);
-        let ok = result.is_ok();
-        let message = match result {
-            // The catalogue key of the message is `menu.<format>Saved`.
-            Ok(()) => saved_text(language, &format!("menu.{}Saved", format.name()), &path),
-            Err(e) => error_text(language, &e),
-        };
-        self.as_mut()
-            .say_saved(message, ok.then_some(path.as_path()));
-        ok
+
+        // The catalogue key of the message is `menu.<format>Saved`.
+        self.say_export(&path, result, |()| {
+            saved_text(language, &format!("menu.{}Saved", format.name()), &path)
+        })
     }
 
     pub(super) fn export_video(
@@ -413,18 +409,13 @@ impl qobject::Controller {
 
         let laid = s.paginate_if_changed(language);
         let result = write(s, format, &path);
-        let ok = result.is_ok();
-        let message = match result {
-            Ok(()) => saved_text(language, "menu.reportSaved", &path),
-            Err(e) => error_text(language, &e),
-        };
         if laid == Laid::Anew {
             self.as_mut().refresh();
         }
-        self.as_mut()
-            .say_saved(message, ok.then_some(path.as_path()));
 
-        ok
+        self.say_export(&path, result, |()| {
+            saved_text(language, "menu.reportSaved", &path)
+        })
     }
 
     /// The file the export dialog offers for a report: next to the project folder, named by
@@ -481,18 +472,12 @@ impl qobject::Controller {
         };
         let part = print_part(&scope.to_string(), &selection.to_string());
         let result = s.export_script_on(&path, &print, &part, paper);
-        let ok = result.is_ok();
-        let message = match result {
-            Ok(()) => saved_text(language, "script.pdfSaved", &path),
-            Err(e) => error_text(language, &e),
-        };
 
         // The sheet was set and the screenplay laid out again; the project view shows both.
         self.as_mut().refresh();
-        self.as_mut()
-            .say_saved(message, ok.then_some(path.as_path()));
-
-        ok
+        self.say_export(&path, result, |()| {
+            saved_text(language, "script.pdfSaved", &path)
+        })
     }
 
     /// The words for what is wrong with `selection` as the `scope` of a PDF, empty if nothing.
@@ -538,18 +523,13 @@ impl qobject::Controller {
         // An unknown paper is the project's.
         let paper = ScriptPaper::from_name(&paper.to_string()).unwrap_or(s.project().script.paper);
         let result = s.export_treatment_pdf(&path, paper);
-        let ok = result.is_ok();
-        let message = match result {
-            Ok(missing) => with_lost(
+
+        self.say_export(&path, result, |missing| {
+            with_lost(
                 saved_text(language, "script.treatmentSaved", &path),
                 treatment_missing_text(language, &missing),
-            ),
-            Err(e) => error_text(language, &e),
-        };
-        self.as_mut()
-            .say_saved(message, ok.then_some(path.as_path()));
-
-        ok
+            )
+        })
     }
 
     pub(super) fn script_formats(&self) -> QString {
@@ -581,15 +561,10 @@ impl qobject::Controller {
         };
 
         let result = s.write_script(format, &path);
-        let ok = result.is_ok();
-        let message = match result {
-            Ok(loss) => script_saved_text(language, &path, format.saved_key(), loss.text(language)),
-            Err(e) => error_text(language, &e),
-        };
-        self.as_mut()
-            .say_saved(message, ok.then_some(path.as_path()));
 
-        ok
+        self.say_export(&path, result, |loss| {
+            script_saved_text(language, &path, format.saved_key(), loss.text(language))
+        })
     }
 
     /// The file the screenplay is offered under as `extension` says (`pdf`, `fdx`, `fadein`): next to

@@ -9,8 +9,8 @@ use klappe_model::{
 };
 
 use crate::error::ServiceError;
-use crate::field::Field;
 use crate::sheet_time::{read_planned, read_prestop};
+use crate::unique_name::{check_unused, same_name};
 
 use super::name_of;
 use super::team::check_person;
@@ -247,13 +247,6 @@ fn scene_character(project: &mut Project, edit: &BreakdownEdit) -> Result<(), Se
     }
 }
 
-fn bad_name(name: &str) -> ServiceError {
-    ServiceError::BadValue {
-        field: Field::Name,
-        value: name.to_owned(),
-    }
-}
-
 fn sheet_mut<'a>(project: &'a mut Project, scene: &str) -> Result<&'a mut Sheet, ServiceError> {
     project
         .scenes
@@ -277,14 +270,26 @@ fn find_element(
     (category, name): (ElementCategory, &str),
     own: Option<&str>,
 ) -> Option<String> {
-    let name = name.to_lowercase();
-
     project
         .elements
         .iter()
         .filter(|e| Some(e.id.as_str()) != own)
-        .find(|e| e.category == category && e.name.to_lowercase() == name)
+        .find(|e| e.category == category && same_name(&e.name, name))
         .map(|e| e.id.clone())
+}
+
+/// Refused: another element of `category` than `own` is called `name`.
+fn check_element_name(
+    project: &Project,
+    (category, name): (ElementCategory, &str),
+    own: Option<&str>,
+) -> Result<(), ServiceError> {
+    let others = project
+        .elements
+        .iter()
+        .filter(|e| e.category == category && Some(e.id.as_str()) != own);
+
+    check_unused(name, others.map(|e| e.name.as_str()))
 }
 
 /// A new element; refused when the category has one of that name. Returns its id.
@@ -294,9 +299,7 @@ fn add_element(
     name: &str,
 ) -> Result<String, ServiceError> {
     let name = name_of(name)?;
-    if find_element(project, (category, &name), None).is_some() {
-        return Err(bad_name(&name));
-    }
+    check_element_name(project, (category, &name), None)?;
 
     let id = free_random_id(
         project.elements.iter().map(|e| e.id.as_str()),
@@ -325,9 +328,7 @@ fn edit_element(
         check_person(project, person)?;
     }
     let name = name_of(name)?;
-    if find_element(project, (category, &name), Some(id)).is_some() {
-        return Err(bad_name(&name));
-    }
+    check_element_name(project, (category, &name), Some(id))?;
 
     let Some(element) = project.elements.iter_mut().find(|e| e.id == id) else {
         return Ok(());

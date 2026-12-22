@@ -50,6 +50,10 @@ const SET_PROJECT: &str = "set-projekt";
 const SET_SWITCH_PROJECT: &str = "set-wechsel-projekt";
 const SET_PHONE_FILE: &str = "unterwegs/vfx/0000000a.yaml";
 const SET_PHONE: &str = include_str!("../../tests/controller/data/set-phone.yaml");
+/// The copy the `DEVICE_SCENARIOS` change, each with the machine's device id broken.
+const DEVICE_PROJECT: &str = "geraet-projekt";
+const DEVICE_CARD: &str = "geraet-karte";
+const DEVICE_SCENARIOS: [&str; 2] = ["device_replaced.qml", "device_sorted.qml"];
 /// The copy of the example `versions_window.qml` locks versions of.
 const VERSIONS_PROJECT: &str = "versionen-projekt";
 /// The copy of the example `versions_outside.qml` changes from two controllers.
@@ -63,6 +67,8 @@ const UNREADABLE_LIST: &str = "[[fassung]]\nid = \"fehlt\"\nname = \"Drehfassung
 /// files, a clip with its sidecar and a sound file named by its slate.
 const MATERIAL_PROJECT: &str = "material-projekt";
 const MATERIAL_CARD: &str = "material-karte";
+/// The empty folder `material.qml` copies the source to.
+const MATERIAL_DISK: &str = "material-platte";
 const MATERIAL_FILES: [&str; 4] = [
     "DT1/Main/C0001.MP4",
     "DT1/Main/C0001.NEV",
@@ -70,6 +76,8 @@ const MATERIAL_FILES: [&str; 4] = [
     // A checksum list that lost its chain: sorting warns of it.
     "ascmhl/0001_karte_2026-12-17_090000Z.mhl",
 ];
+/// The copy of the example `blocked.qml` enters blocked times in.
+const BLOCKED_PROJECT: &str = "sperr-projekt";
 /// The copy of the example `abzug_read.qml` opens, with the report of a card offload of this
 /// machine (device id `ABZUG_DEVICE` in the config folder). `abzug-ziel` is the first target of
 /// the run `eins`. The scenario marks (a file it exports) that the project is open and read;
@@ -148,6 +156,7 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(LOOKS_PROJECT));
     copy_dir(&example, &base.join(VFX_PROJECT));
     copy_dir(&example, &base.join(USE_PROJECT));
+    copy_dir(&example, &base.join(BLOCKED_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_PROJECT));
     copy_dir(&example, &base.join(SET_PROJECT));
     let phone = base.join(SET_PROJECT).join(SET_PHONE_FILE);
@@ -159,6 +168,7 @@ fn copy_example(base: &Path) {
     std::fs::write(phone, SET_PHONE).unwrap();
     copy_dir(&example, &base.join(VERSIONS_OUTSIDE_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_UNREADABLE_PROJECT));
+    copy_dir(&example, &base.join(DEVICE_PROJECT));
     copy_dir(&example, &base.join(MATERIAL_PROJECT));
     copy_dir(&example, &base.join(ABZUG_PROJECT));
     copy_dir(&example, &base.join(PHOTO_PROJECT));
@@ -177,6 +187,7 @@ fn copy_example(base: &Path) {
 
 /// The card of `material.qml`: files with invented content, never real footage.
 fn write_material_card(base: &Path) {
+    std::fs::create_dir_all(base.join(MATERIAL_DISK)).unwrap();
     for file in MATERIAL_FILES {
         let path = base.join(MATERIAL_CARD).join(file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -467,6 +478,22 @@ fn the_editor_of_120_pages_is_quick() {
     assert_eq!(run_scenario(&mut app, &file), 0);
 }
 
+/// `run_scenario`; only the `DEVICE_SCENARIOS` find a broken device id, the others the made-up one.
+fn run_on_device(app: &mut UniquePtr<QGuiApplication>, base: &Path, file: &Path) -> i32 {
+    if !DEVICE_SCENARIOS.iter().any(|name| file.ends_with(name)) {
+        return run_scenario(app, file);
+    }
+
+    // Sorting moves files: not on the card the other scenarios read.
+    copy_dir(&base.join(MATERIAL_CARD), &base.join(DEVICE_CARD));
+    let geraet = base.join("config/klappe/geraet");
+    std::fs::write(&geraet, "kaputt").unwrap();
+    let code = run_scenario(app, file);
+    std::fs::write(&geraet, ABZUG_DEVICE).unwrap();
+
+    code
+}
+
 #[test]
 fn controller_scenarios_hold() {
     std::env::set_var("QT_QPA_PLATFORM", "offscreen");
@@ -520,7 +547,7 @@ fn controller_scenarios_hold() {
             eprintln!("skipped {LOCKED_SCENARIO}: locks need a non-root user");
             continue;
         }
-        if run_scenario(&mut app, &file) != 0 {
+        if run_on_device(&mut app, &base, &file) != 0 {
             failed.push(file);
         }
     }

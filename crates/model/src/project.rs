@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::blocked::Blocked;
 use crate::breakdown::{Element, Look, Sheet};
 use crate::format_checks::FormatChecks;
 use crate::library::LibraryItem;
@@ -225,6 +226,9 @@ pub struct Location {
     /// Its photos in the order shown: files of the project's `fotos/`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub photos: Vec<String>,
+    /// When it cannot be had (N-51).
+    #[serde(default, rename = "sperrzeit", skip_serializing_if = "Vec::is_empty")]
+    pub blocked: Vec<Blocked>,
     /// Where it lies and how the plan is turned to the compass (LH-52); `None` without sun.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site: Option<Site>,

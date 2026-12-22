@@ -54,6 +54,7 @@ fn open(name: &str) -> Session {
         name: "Leuchtturm".into(),
         profile: Default::default(),
         photos: Vec::new(),
+        blocked: Vec::new(),
         site: None,
         set: SetPlan::default(),
     }];

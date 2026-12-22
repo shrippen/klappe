@@ -34,6 +34,18 @@ ProjectDialogCase {
         tryCompare(dialog, "opened", false)
     }
 
+    // A scene without a number is listed with its place; the form must not save that back.
+    function test_a_counted_number_is_not_in_the_form() {
+        const pd = make()
+        const project = JSON.parse(fake.projectJson)
+        project.scenes[0].number = "3"
+        project.scenes[0].ownNumber = ""
+        fake.projectJson = JSON.stringify(project)
+        opened(pd)
+
+        compare(findChild(findChild(pd, "sceneForm"), "numberField").text, "")
+    }
+
     function test_the_form_waits_for_a_selection() {
         const pd = make()
         opened(pd)
@@ -274,5 +286,51 @@ ProjectDialogCase {
         findChild(form, "sunTimeField").text = "09:15"
         press(form, "apply")
         compare(fake.calls, [["editScene", "m4djbtj6", "12", "INT. SÄNGERSAAL – TAG", "", '["2026-06-21","09:15","+02:00"]']])
+    }
+    // The dialog closed without Apply: what was typed is dropped, whatever changed meanwhile.
+    function test_an_opened_dialog_shows_the_stored_scene_data() {
+        return [{ tag: "nothing changed", change: false }, { tag: "changed elsewhere", change: true }]
+    }
+
+    function test_an_opened_dialog_shows_the_stored_scene(data) {
+        const pd = make()
+        const dialog = opened(pd)
+        const form = findChild(pd, "sceneForm")
+        findChild(form, "sunDateField").text = "2026-12-24"
+        dialog.close()
+        tryCompare(dialog, "visible", false)
+        if (data.change) {
+            const project = JSON.parse(fake.fixture)
+            project.characters.pop()
+            fake.projectJson = JSON.stringify(project)
+        }
+
+        opened(pd)
+
+        compare(findChild(form, "sunDateField").text, "")
+    }
+
+    // A warning or a question still open belongs to what was typed, and goes with it.
+    function test_an_opened_dialog_asks_nothing_data() {
+        return [{ tag: "warning", ask: false }, { tag: "delete", ask: true }]
+    }
+
+    function test_an_opened_dialog_asks_nothing(data) {
+        fake.changes = [{ kind: "heading", from: "INT. A", to: "INT. B", count: 1 }]
+        const pd = make()
+        const dialog = opened(pd)
+        const form = findChild(pd, "sceneForm")
+        if (data.ask) {
+            form.ask()
+        } else {
+            form.apply()
+        }
+        verify(form.busy)
+        dialog.close()
+        tryCompare(dialog, "visible", false)
+
+        opened(pd)
+
+        verify(!form.busy)
     }
 }

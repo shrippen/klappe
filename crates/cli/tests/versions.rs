@@ -108,7 +108,7 @@ fn the_name_must_be_new_and_not_empty() {
     let empty = cli(&["lock-version", "--name", " "], &dir);
 
     assert!(!used.status.success());
-    assert!(String::from_utf8_lossy(&used.stderr).contains("already a version"));
+    assert!(String::from_utf8_lossy(&used.stderr).contains("already taken"));
     assert!(!empty.status.success());
 }
 

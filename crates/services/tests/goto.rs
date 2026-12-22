@@ -305,21 +305,18 @@ fn page_one_starts_below_the_title_page() {
 }
 
 #[test]
-fn a_scene_without_a_number_shows_its_heading_only() {
+fn a_scene_without_a_number_shows_its_place() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("goto-nonumber");
     let _ = std::fs::remove_dir_all(&dir);
     let mut s = Session::create(&dir, "Frei", LANGUAGE).unwrap();
     s.set_script_text("INT. SAAL - TAG\n\nEins.\n\nEXT. HOF - NACHT #2#\n\nZwei.\n");
     s.paginate(LANGUAGE);
 
-    // The first scene has no number in a book that has one: the heading stands for it.
+    // The first scene has no number in a book that has one: its place stands for it.
     let minute = found(s.goto("0:01", LANGUAGE));
 
     assert_eq!(
         minute.text,
-        say(
-            "goto.minuteHead",
-            &[("minute", "0:01"), ("scene", "INT. SAAL - TAG")]
-        )
+        say("goto.minute", &[("minute", "0:01"), ("scene", "1")])
     );
 }

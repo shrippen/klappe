@@ -72,6 +72,7 @@ fn make(name: &str) -> PathBuf {
         name: "Leuchtturm".into(),
         profile: Default::default(),
         photos: Vec::new(),
+        blocked: Vec::new(),
         site: None,
         set,
     }];
@@ -173,7 +174,7 @@ fn a_name_is_not_empty_and_not_used_twice_in_a_category() {
 
     assert!(matches!(
         again(&mut s, ElementCategory::Prop, " öllampe "),
-        Err(ServiceError::BadValue { .. })
+        Err(ServiceError::NameTaken(_))
     ));
     assert!(matches!(
         again(&mut s, ElementCategory::Prop, "  "),
@@ -214,7 +215,7 @@ fn an_element_is_edited_and_undone() {
         status: ElementStatus::Open,
         responsible: None,
     }));
-    assert!(matches!(clash, Err(ServiceError::BadValue { .. })));
+    assert!(matches!(clash, Err(ServiceError::NameTaken(_))));
 
     s.undo();
     assert_eq!(s.project().elements[0].name, "Lampe");

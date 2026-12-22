@@ -266,6 +266,8 @@ mod tests {
                 heading: Some("EXT. HOF".into()),
                 old_number: Some("2".into()),
                 old_heading: Some("EXT. GARTEN".into()),
+                line: Some(5),
+                old_line: Some(4),
                 status: SceneStatus::Changed,
                 place: ScenePlace::Moved,
                 lines: vec![

@@ -562,3 +562,65 @@ fn a_relative_target_lands_absolute_in_the_project_report() {
         [root.join("rel-a"), root.join("rel-b")].map(|p| p.display().to_string())
     );
 }
+
+/// Runs `klappe-abzug` on the card of `sb` into the project, with the sandbox's config folder.
+fn run_into_project(sb: &Sandbox, project: &std::path::Path) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_klappe-abzug"))
+        .current_dir(&sb.root)
+        .env("XDG_CONFIG_HOME", sb.root.join("config"))
+        .args(["--quelle", "CARD01", "--ziel", "a", "--ziel", "b"])
+        .arg("--projekt")
+        .arg(project)
+        .output()
+        .expect("run klappe-abzug")
+}
+
+#[test]
+fn an_unusable_device_id_is_replaced_said_and_kept() {
+    let sb = Sandbox::new("bad-device");
+    let project = sb.project();
+    let config = sb.root.join("config").join("klappe");
+    fs::create_dir_all(&config).expect("mkdir config");
+    fs::write(config.join("geraet"), "laptop\n").expect("device");
+
+    let out = run_into_project(&sb, &project);
+
+    let errors = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{} {errors}", stdout(&out));
+    let kept = config.join("geraet.unbrauchbar");
+    assert_eq!(fs::read(&kept).expect("kept"), b"laptop\n");
+    // The progress goes to stderr too.
+    let said = format!(
+        "klappe-abzug: the device id was unusable; made a new one, the old file is kept as {}\n",
+        kept.display()
+    );
+    assert!(errors.contains(&said), "{errors}");
+}
+
+/// A file that cannot be read may still hold a good id: the report is refused, nothing made.
+#[test]
+fn an_unreadable_device_id_is_left_alone() {
+    let sb = Sandbox::new("unread-device");
+    let project = sb.project();
+    let file = sb.root.join("config/klappe/geraet");
+    fs::create_dir_all(&file).expect("a folder cannot be read as a file");
+
+    let out = run_into_project(&sb, &project);
+
+    assert!(!out.status.success());
+    assert!(file.is_dir());
+    assert!(!sb.root.join("config/klappe/geraet.unbrauchbar").exists());
+}
+
+/// The first run on a machine makes an id and says nothing.
+#[test]
+fn a_missing_device_id_is_made_silently() {
+    let sb = Sandbox::new("no-device");
+    let project = sb.project();
+
+    let out = run_into_project(&sb, &project);
+
+    assert!(out.status.success(), "{}", stdout(&out));
+    let errors = String::from_utf8_lossy(&out.stderr);
+    assert!(!errors.contains("device id"), "{errors}");
+}

@@ -6,7 +6,8 @@ import "lib"
 // Templates (LH-07) through the real controller: placing is one undo step and adds characters
 // when the plan has none free, a locked layer refuses it, filing lists the plan as an own
 // template; an own template is renamed and deleted (one undo step each, a built-in one is
-// refused), and a template file goes out and comes back in.
+// refused), and a template file goes out and comes back in; the next file is offered in its
+// folder.
 Item {
     id: root
 
@@ -76,9 +77,13 @@ Item {
                 return root.fail("a blank name and a built-in template must be refused")
             }
 
-            const file = StandardPaths.writableLocation(StandardPaths.TempLocation) + "/klappe-export-test/klappe-templates-test.toml"
+            const file = StandardPaths.writableLocation(StandardPaths.TempLocation) + "/klappe-export-test/templates-out/klappe-templates-test.toml"
             if (!ctl.exportLibrary(file, "templates") || ctl.status.indexOf("1") < 0) {
                 return root.fail("export failed: " + ctl.status)
+            }
+            const folder = file.slice(0, file.lastIndexOf("/") + 1)
+            if (!ctl.reportFile("figuren").startsWith(folder)) {
+                return root.fail("the report is not offered beside the templates: " + ctl.reportFile("figuren"))
             }
             if (!ctl.removeTemplate(id) || choices().template.length !== 3) {
                 return root.fail("delete failed: " + ctl.status)

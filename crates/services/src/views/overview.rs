@@ -108,7 +108,9 @@ impl TemplateEntry {
 #[serde(rename_all = "camelCase")]
 pub struct SceneRow {
     pub id: String,
+    /// As shown and printed; `ownNumber` is what the form edits.
     pub number: String,
+    pub own_number: String,
     pub heading: String,
     /// False for a scene the screenplay does not hold; its row shows a placeholder when the
     /// heading is empty.
@@ -227,6 +229,8 @@ pub struct LocationRow {
     pub contact: String,
     /// Its photos, as `fotos/<hash>.jpg` below the project folder.
     pub photos: Vec<String>,
+    /// When it cannot be had (N-51), by first day.
+    pub blocked: Vec<klappe_model::Blocked>,
     /// The scripted locations that are shot here (D-57).
     pub places: Vec<LocationPlace>,
 }

@@ -3,7 +3,7 @@
 
 use super::layers::{fades_json, layers_json, locks_json};
 use super::qobject;
-use super::set_data::Reread;
+use super::set_data::{optics_names, own_field_kinds, Reread};
 use super::{q, ControllerRust};
 use crate::arm::Armed;
 use crate::camera;
@@ -19,10 +19,11 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    error_text, track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList, DoorSide,
-    ElementCategory, Fade, FigureColor, Fill, Grid, Hinge, Language, Layer, LightKind, Movement,
-    Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptWords, ServiceError, Session,
-    ShotOrder, ShotSize, Snapping, Source, Venue,
+    device_notice, error_text, track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList,
+    DoorSide, ElementCategory, Fade, FieldLevel, FigureColor, Fill, Gender, Grid, Hinge, Language,
+    Layer, LightKind, LocationKind, Movement, Point, Pose, Rig, RoleSize, SceneNumbering,
+    ScriptLanguage, ScriptWords, ServiceError, Session, ShotOrder, ShotSize, Snapping, Source,
+    Venue,
 };
 use serde_json::json;
 use std::path::Path;
@@ -395,6 +396,12 @@ pub(super) fn choices_json(s: &Session) -> String {
         "words": ScriptWords::ALL.map(ScriptWords::name),
         "numbering": SceneNumbering::ALL.map(SceneNumbering::name),
         "lookCategory": ElementCategory::LOOK.map(ElementCategory::name),
+        "roleSize": RoleSize::ALL.map(RoleSize::name),
+        "gender": Gender::ALL.map(Gender::name),
+        "locationKind": LocationKind::ALL.map(LocationKind::name),
+        "optics": optics_names(),
+        "fieldLevel": FieldLevel::ALL,
+        "fieldKind": own_field_kinds(),
     })
     .to_string()
 }
@@ -461,7 +468,16 @@ impl qobject::Controller {
         // The plan set here is the project's: a preview is gone.
         self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
         self.as_mut().show(values);
-        self.show_set(Reread::IfEdited);
+        self.as_mut().show_set(Reread::IfEdited);
+        self.show_device();
+    }
+
+    /// Tells that the device id was made anew, if what ran before needed it and it was
+    /// unusable. Not on the status line: there, one message replaces the other.
+    pub(super) fn show_device(self: Pin<&mut Self>) {
+        if let Some(text) = device_notice(self.rust().language) {
+            self.set_device_notice(q(&text));
+        }
     }
 
     /// Sets the properties from `v`; each signals only when its value changed.
@@ -569,6 +585,25 @@ impl qobject::Controller {
 
         self.as_mut().rust_mut().get_mut().output_folder = path.parent().map(Path::to_path_buf);
         self.set_status_path(q(&path.to_string_lossy()));
+    }
+
+    /// The end of a file export to `path`: says what `saved` words for its `result`, else why
+    /// it failed, and keeps the folder of a written file. Whether it was written.
+    pub(super) fn say_export<T>(
+        self: Pin<&mut Self>,
+        path: &Path,
+        result: Result<T, ServiceError>,
+        saved: impl FnOnce(T) -> String,
+    ) -> bool {
+        let language = self.rust().language;
+        let ok = result.is_ok();
+        let message = match result {
+            Ok(value) => saved(value),
+            Err(e) => error_text(language, &e),
+        };
+        self.say_saved(message, ok.then_some(path));
+
+        ok
     }
 
     /// The project changed: a "saved" or error message no longer fits.

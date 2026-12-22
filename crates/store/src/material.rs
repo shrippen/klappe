@@ -6,7 +6,8 @@
 //! ~/.config/klappe/quellen.yaml         source id -> folder on this machine; not in the project
 //! <project>/material/einsortiert/       logs of files moved (arrange.rs)
 //! <source folder>                       scanned and probed (probe.rs); files in it are only moved,
-//!                                       on request (arrange.rs)
+//!                                       on request (arrange.rs), or copied to another folder
+//!                                       (arrange/copy.rs)
 //! ```
 
 mod arrange;
@@ -25,9 +26,12 @@ use crate::error::StoreError;
 use crate::files::{self, io_err};
 
 pub use arrange::{
-    file_place, has_offload_lists, lock_moves, move_file, read_move_logs, read_sort_settings,
-    remove_move_log, sync_moves, write_move_log, write_sort_settings, FileMove, FilePlace,
-    MoveLock, MoveLog, MoveState, SortSettings, Spelling,
+    copy_checked, file_place, folder_id, folders_overlap, free_bytes, has_offload_lists,
+    holds_file, lock_moves, move_file, read_copy_logs, read_move_logs, read_sort_settings,
+    read_source_tree, remove_copy_log, remove_move_log, sync_moves, write_copy_log, write_move_log,
+    write_sort_settings, CopiedFile, CopyFault, CopyJob, CopyLog, CopyPlan, CopyState, FileMove,
+    FilePlace, FolderId, MoveLock, MoveLog, MoveState, SortSettings, SourceTree, Spelling,
+    TreeFile,
 };
 pub use klecks::{read_klecks_runs, remove_klecks_run, KlecksRun};
 pub use offload::{
@@ -140,25 +144,11 @@ pub fn config_dir() -> Result<PathBuf, StoreError> {
 
 /// The folders of the sources on this machine; a missing file is an empty map.
 pub fn read_source_paths(file: &Path) -> Result<SourcePaths, StoreError> {
-    let text = match fs::read_to_string(file) {
-        Ok(text) => text,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(SourcePaths::new()),
-        Err(e) => return Err(io_err(file, e)),
-    };
-
-    serde_norway::from_str(&text).map_err(|e| StoreError::Parse {
-        path: file.to_path_buf(),
-        message: e.to_string(),
-    })
+    Ok(files::read_yaml(file)?.unwrap_or_default())
 }
 
 pub fn write_source_paths(file: &Path, paths: &SourcePaths) -> Result<(), StoreError> {
-    let text = serde_norway::to_string(paths).map_err(|e| StoreError::Encode {
-        path: file.to_path_buf(),
-        message: e.to_string(),
-    })?;
-
-    files::write_atomic(file, text.as_bytes())
+    files::write_yaml(file, paths)
 }
 
 /// Every regular file below `root`, sorted by path. Symlinks are not followed, hidden files and

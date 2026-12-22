@@ -66,16 +66,10 @@ pub fn read_offload_runs(dir: &Path, sources_file: &Path) -> Result<Vec<OffloadR
     let Some(file) = file_of(dir, sources_file, REPORT_EXT)? else {
         return Ok(Vec::new());
     };
-    let Some(report) = read_yaml::<Report>(&file)? else {
+    let Some(report) = files::read_yaml::<Report>(&file)? else {
         return Ok(Vec::new());
     };
-    if report.schema > SCHEMA {
-        return Err(StoreError::NewerFormat {
-            path: file,
-            found: report.schema,
-            supported: SCHEMA,
-        });
-    }
+    files::check_schema(&file, report.schema, SCHEMA)?;
 
     Ok(report.runs)
 }
@@ -93,7 +87,7 @@ pub fn read_taken_runs(dir: &Path, sources_file: &Path) -> Result<Vec<String>, S
         return Ok(Vec::new());
     };
 
-    Ok(read_yaml::<Taken>(&file)?
+    Ok(files::read_yaml::<Taken>(&file)?
         .map(|t| t.runs)
         .unwrap_or_default())
 }
@@ -107,12 +101,7 @@ pub fn write_taken_runs(dir: &Path, sources_file: &Path, ids: &[String]) -> Resu
         schema: SCHEMA,
         runs: ids.to_vec(),
     };
-    let text = serde_norway::to_string(&taken).map_err(|e| StoreError::Encode {
-        path: file.clone(),
-        message: e.to_string(),
-    })?;
-
-    files::write_atomic(&file, text.as_bytes())
+    files::write_yaml(&file, &taken)
 }
 
 /// `unterwegs/abzug/<device>.<ext>` of the project; `None` while this machine has no device id.
@@ -130,25 +119,11 @@ pub(crate) fn device_id(file: &Path) -> Result<Option<String>, StoreError> {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        // Not text is a bad id too; `this_device` replaces it.
+        Err(e) if e.kind() == io::ErrorKind::InvalidData => return Ok(None),
         Err(e) => return Err(io_err(file, e)),
     };
     let id = text.trim();
 
     Ok(files::safe_name(id).then(|| id.to_string()))
-}
-
-/// The file parsed; `None` when it is not there.
-fn read_yaml<T: for<'de> Deserialize<'de>>(file: &Path) -> Result<Option<T>, StoreError> {
-    let text = match fs::read_to_string(file) {
-        Ok(text) => text,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(io_err(file, e)),
-    };
-
-    serde_norway::from_str(&text)
-        .map(Some)
-        .map_err(|e| StoreError::Parse {
-            path: file.to_path_buf(),
-            message: e.to_string(),
-        })
 }

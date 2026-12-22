@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
-import "SetData.js" as SetData
+import "ListRows.js" as ListRows
 
 // The lenses the phones offer (LF-44, LF-45): name, focal length, optics and, for an own
 // squeeze, the factor. A name or number is taken when it loses the keyboard, a choice at once.
@@ -15,7 +15,7 @@ ColumnLayout {
     /// The lenses of `fromSetConfigJson`.
     property var lenses: []
     /// The optics a lens can have, in the order offered.
-    readonly property var optics: ["spherical", "anamorphic_133", "anamorphic_2", "custom_squeeze"]
+    property var optics: []
     /// Counts refused entries, so a field snaps back to the lens.
     property int snaps: 0
 
@@ -29,7 +29,7 @@ ColumnLayout {
     }
 
     function follow() {
-        SetData.follow(rows, lenses.map(l => ({
+        ListRows.follow(rows, lenses.map(l => ({
             key: l.id,
             name: l.name,
             focal: numberText(l.focal_mm),

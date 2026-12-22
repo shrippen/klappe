@@ -310,6 +310,70 @@ fn endless(value: &toml::Value, key: &str) -> Option<String> {
     }
 }
 
+/// A YAML file parsed; `None` when it is not there.
+pub(crate) fn read_yaml<T: for<'de> Deserialize<'de>>(
+    path: &Path,
+) -> Result<Option<T>, StoreError> {
+    let Some(text) = read_optional(path)? else {
+        return Ok(None);
+    };
+
+    parse_yaml(path, &text).map(Some)
+}
+
+pub(crate) fn parse_yaml<T: for<'de> Deserialize<'de>>(
+    path: &Path,
+    text: &str,
+) -> Result<T, StoreError> {
+    serde_norway::from_str(text).map_err(|e| StoreError::Parse {
+        path: path.to_path_buf(),
+        message: e.to_string(),
+    })
+}
+
+/// Writes `value` as the YAML file `path`, as `write_atomic` does.
+pub(crate) fn write_yaml<T: Serialize>(path: &Path, value: &T) -> Result<(), StoreError> {
+    let text = serde_norway::to_string(value).map_err(|e| StoreError::Encode {
+        path: path.to_path_buf(),
+        message: e.to_string(),
+    })?;
+
+    write_atomic(path, text.as_bytes())
+}
+
+/// Refuses a file a newer Klappe wrote: `found` is its schema, `supported` the newest read.
+pub(crate) fn check_schema(path: &Path, found: u32, supported: u32) -> Result<(), StoreError> {
+    if found <= supported {
+        return Ok(());
+    }
+
+    Err(StoreError::NewerFormat {
+        path: path.to_path_buf(),
+        found,
+        supported,
+    })
+}
+
+/// Ids are not empty and used once; `empty` says what is wrong with an empty one, e.g.
+/// `a look has no id`. For ids inside one file; ids that become file names: `crate::check_ids`.
+pub(crate) fn check_entry_ids<'a>(
+    ids: impl IntoIterator<Item = &'a str>,
+    empty: &str,
+) -> Result<(), String> {
+    let mut seen = HashSet::new();
+
+    for id in ids {
+        if id.trim().is_empty() {
+            return Err(empty.into());
+        }
+        if !seen.insert(id) {
+            return Err(format!("{id}: the id is used twice"));
+        }
+    }
+
+    Ok(())
+}
+
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, StoreError> {
     let text = fs::read_to_string(path).map_err(|e| io_err(path, e))?;
 

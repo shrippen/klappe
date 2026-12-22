@@ -8,7 +8,7 @@ use klappe_services::{
 use super::*;
 
 /// Each enum the text lists: its source, its name and the heading it is listed under.
-const ENUMS: [(&str, &str, &str); 8] = [
+const ENUMS: [(&str, &str, &str); 9] = [
     (
         include_str!("../../../services/src/project_edit.rs"),
         "ProjectEdit",
@@ -48,6 +48,11 @@ const ENUMS: [(&str, &str, &str); 8] = [
         include_str!("../../../services/src/project_edit/schedule.rs"),
         "ScheduleEdit",
         "Schedule:",
+    ),
+    (
+        include_str!("../../../services/src/project_edit/blocked.rs"),
+        "BlockedEdit",
+        "Blocked:",
     ),
 ];
 
@@ -284,6 +289,13 @@ fn the_values_and_shapes_parse() {
     );
     parses(&json!({ "Breakdown": { "MarkText": {
         "scene": "s", "mark": mark, "target": { "Element": "id" } } } }));
+    for owner in ["Person", "Location"] {
+        parses(
+            &json!({ "Blocked": { "AddBlocked": { "owner": { owner: "id" }, "blocked": {
+            "from": "2027-03-15", "to": "2027-03-16", "start": null, "end": null,
+            "title": "" } } } }),
+        );
+    }
     parses(&json!({ "Template": { "PlaceTemplate": {
         "scene": "s", "plan": "p", "template": "t", "at": { "x_m": 1.5, "y_m": 2.0 } } } }));
     parses(&json!({ "Team": { "LockCastNumbers": null } }));

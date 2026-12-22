@@ -13,9 +13,12 @@ use klappe_model::{BookState, Scene, Schedule, ShootDay, Strip};
 use klappe_planung::{day_out_of_days, day_totals, unscheduled, DoodDay, DoodRow, SceneFacts};
 use klappe_script::{heading_place, heading_setting, heading_time, length_text, Setting};
 
+use super::blocked::{add_once, blocked_on, Needs};
 use super::Session;
 use crate::sheet_time::{show_planned, show_prestop};
-use crate::views::{DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow};
+use crate::views::{
+    BlockedRow, DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow,
+};
 
 /// Every register entry as its strip, by scene id.
 type Strips<'a> = HashMap<&'a str, StripRow>;
@@ -75,7 +78,8 @@ impl Session {
         (facts, numbers): (&[SceneFacts], &HashMap<String, u32>),
         strips: &Strips,
     ) -> ScheduleView {
-        let day = |d: &ShootDay| day_view(d, facts, strips);
+        let needs = self.needs(facts);
+        let day = |d: &ShootDay| day_view(d, facts, (strips, &needs));
         let open = unscheduled(schedule, &self.project.scenes)
             .into_iter()
             .filter_map(|s| strips.get(s.id.as_str()).cloned())
@@ -173,6 +177,7 @@ fn blank_strip(kind: &'static str) -> StripRow {
         eighths: 0,
         cast: Vec::new(),
         note: String::new(),
+        blocked: Vec::new(),
     }
 }
 
@@ -216,7 +221,7 @@ fn tone(setting: Option<Setting>, time: &str) -> &'static str {
 }
 
 /// A day's strips and sums; a scene gone from the register keeps only its id.
-fn day_view(day: &ShootDay, facts: &[SceneFacts], strips: &Strips) -> DayView {
+fn day_view(day: &ShootDay, facts: &[SceneFacts], (strips, needs): (&Strips, &Needs)) -> DayView {
     let row = |s: &Strip| match s {
         Strip::Scene { scene } => strips
             .get(scene.as_str())
@@ -234,13 +239,16 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], strips: &Strips) -> DayView {
             ..blank_strip("break")
         },
     };
+    let mut rows: Vec<StripRow> = day.strips.iter().map(row).collect();
+    let blocked = mark_blocked(day.date.as_deref(), &mut rows, needs);
     let totals = day_totals(day, facts);
 
     DayView {
         id: day.id.clone(),
         date: day.date.clone(),
         unit: day.unit,
-        strips: day.strips.iter().map(row).collect(),
+        strips: rows,
+        blocked,
         scenes: totals.scenes,
         eighths: totals.eighths,
         prestop_s: totals.prestop_s,
@@ -252,6 +260,26 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], strips: &Strips) -> DayView {
         prestop: show_prestop(printable(totals.prestop_s)),
         planned: show_planned(printable(totals.planned_min)),
     }
+}
+
+/// Marks the scene strips of a day with a date and gives the day's list; none without a date.
+fn mark_blocked(date: Option<&str>, rows: &mut [StripRow], needs: &Needs) -> Vec<BlockedRow> {
+    let mut all = Vec::new();
+    let Some(date) = date else {
+        return all;
+    };
+
+    for row in rows {
+        let Some(needed) = needs.get(row.scene.as_str()) else {
+            continue;
+        };
+        row.blocked = blocked_on(needed, date);
+        for blocked in &row.blocked {
+            add_once(&mut all, blocked.clone());
+        }
+    }
+
+    all
 }
 
 /// A sum as the sheet's times are printed; none for 0.

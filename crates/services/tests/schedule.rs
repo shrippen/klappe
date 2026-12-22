@@ -7,9 +7,10 @@ mod team_common;
 
 use std::num::NonZeroU8;
 
+use klappe_model::Schedule;
 use klappe_services::{
     BreakdownEdit, DoodLine, Language, OnOutside, ProjectEdit, Saved, ScheduleEdit, ScheduleView,
-    Session, Strip,
+    ServiceError, Session, Strip,
 };
 use team_common::{open, open_with, project, BOOK};
 
@@ -249,6 +250,89 @@ fn edits_undo_and_save() {
 
 fn add_version(s: &mut Session, name: &str) {
     edit(s, ScheduleEdit::AddSchedule { name: name.into() });
+}
+
+fn names(s: &Session) -> Vec<String> {
+    s.schedule_list().into_iter().map(|v| v.name).collect()
+}
+
+fn id_of(s: &Session, name: &str) -> String {
+    s.schedule_list()
+        .into_iter()
+        .find(|v| v.name == name)
+        .unwrap()
+        .id
+}
+
+/// No two versions share a name, blanks and case aside; a copy takes the next free one.
+#[test]
+fn version_names_are_unique() {
+    let mut s = open("schedule-names");
+    add_version(&mut s, "Sommer");
+    add_version(&mut s, "Winter");
+    let winter = id_of(&s, "Winter");
+
+    let added = ScheduleEdit::AddSchedule {
+        name: " sommer ".into(),
+    };
+    let renamed = ScheduleEdit::RenameSchedule {
+        schedule: winter.clone(),
+        name: "SOMMER".into(),
+    };
+    for refused in [added, renamed] {
+        let result = s.edit_project(ProjectEdit::Schedule(refused));
+        assert!(
+            matches!(result, Err(ServiceError::NameTaken(_))),
+            "{result:?}"
+        );
+    }
+    edit(
+        &mut s,
+        ScheduleEdit::RenameSchedule {
+            schedule: winter.clone(),
+            name: "winter".into(),
+        },
+    );
+    for _ in 0..2 {
+        let copy = ScheduleEdit::CopySchedule {
+            schedule: winter.clone(),
+            name: "Sommer".into(),
+        };
+        edit(&mut s, copy);
+    }
+
+    let mut all = names(&s);
+    all.sort();
+    assert_eq!(all, ["Sommer", "Sommer (2)", "Sommer (3)", "winter"]);
+}
+
+/// A project that already holds two versions of one name opens, saves and can be edited.
+#[test]
+fn two_versions_of_one_name_load() {
+    let mut twins = project();
+    for id in ["1111", "2222"] {
+        twins.schedules.push(Schedule {
+            id: id.into(),
+            name: "A".into(),
+            days: Vec::new(),
+        });
+    }
+    let mut s = open_with("schedule-twins", &twins, BOOK);
+
+    let day = ScheduleEdit::AddDay {
+        schedule: "1111".into(),
+        date: None,
+        unit: NonZeroU8::MIN,
+    };
+    edit(&mut s, day);
+    let kept = ScheduleEdit::RenameSchedule {
+        schedule: "1111".into(),
+        name: "A".into(),
+    };
+    edit(&mut s, kept);
+    s.save(OnOutside::Ask).unwrap();
+
+    assert_eq!(names(&Session::open(s.dir()).unwrap()), ["A", "A"]);
 }
 
 /// Two sessions each add the first version: the later save asks, and both versions stay.

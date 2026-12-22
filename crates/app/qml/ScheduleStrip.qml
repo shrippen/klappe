@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
+import "ScheduleData.js" as ScheduleData
 
 // D-79: one strip of the board. A scene in its stripboard colour (int/ext, day/night), the words
 // always on it, its synopsis as a second line; a scene without either word, a move and a break on
@@ -27,6 +28,8 @@ Rectangle {
     readonly property string title: !scene ? texts.t("schedule." + info.kind)
         : (info.place || info.heading || texts.t("scene.notInBook"))
     readonly property string second: scene ? (info.synopsis || "") : (info.note || "")
+    /// Who or where cannot be had on the strip's day (N-51); empty for nothing.
+    readonly property string warning: ScheduleData.blockedText(texts, info.blocked)
     /// What a screen reader says of the strip.
     readonly property string description: {
         if (!scene) {
@@ -42,15 +45,21 @@ Rectangle {
         if (info.not_in_book) {
             parts.push(texts.t("schedule.cut"))
         }
-        parts.push(second)
+        parts.push(second, warning)
         return parts.filter(s => s !== "").join(", ")
     }
 
     implicitHeight: lines.implicitHeight + Kirigami.Units.smallSpacing * 2
     color: coloured ? KanteStyle.stripColor(info.tone) : KanteStyle.cardColor
     // The white strip hardly stands out on the light ground: every strip has a line around it.
-    border.width: 1
-    border.color: KanteStyle.frameColor
+    // Red, with a sign and word below, when something is blocked (N-51).
+    border.width: warning !== "" ? 2 : 1
+    border.color: warning !== "" ? KanteStyle.negativeTextColor : KanteStyle.frameColor
+
+    KanteHoverTip {
+        objectName: "blockedTip"
+        text: strip.warning
+    }
 
     // The scene on view, marked by a bar, not by the colour of the strip.
     Rectangle {
@@ -121,6 +130,20 @@ Rectangle {
                 textFormat: Text.PlainText
                 visible: strip.info.not_in_book === true
                 text: strip.texts.t("schedule.cut")
+            }
+            // On the card's ground: the pill reads on every strip colour.
+            Rectangle {
+                objectName: "blocked"
+                visible: strip.warning !== ""
+                implicitWidth: pill.implicitWidth
+                implicitHeight: pill.implicitHeight
+                color: KanteStyle.cardColor
+
+                KantePill {
+                    id: pill
+                    status: KantePill.State.Failed
+                    text: strip.texts.t("schedule.blocked")
+                }
             }
             Text {
                 objectName: "length"

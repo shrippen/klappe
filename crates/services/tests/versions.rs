@@ -118,7 +118,7 @@ fn an_empty_or_used_name_is_refused_and_nothing_is_written() {
 
     lock(&mut s, "Drehfassung");
     let used = s.lock_version("drehfassung", Language::English, OnOutside::Ask);
-    assert!(matches!(used, Err(ServiceError::VersionNameTaken(_))));
+    assert!(matches!(used, Err(ServiceError::NameTaken(_))));
     assert_eq!(s.versions().len(), 1);
 }
 

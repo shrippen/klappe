@@ -17,7 +17,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── breakdown/looks.toml  Looks der Figuren, je ein [[look]] (optional)
 ├── breakdown/szenen/<id>.toml  Szenenblatt der Szene <id> (optional)
 ├── personen.toml        Personen, Besetzung, Cast-Nummern gesperrt (optional)
-├── kontakte.toml        Telefon, Mail, Adresse je Person, getrennt von den Personen (optional)
+├── kontakte.toml        Telefon, Mail, Adresse und Sperrzeiten je Person, getrennt von den Personen (optional)
 ├── drehplan/<id>.toml   eine Version des Drehplans: Drehtage und Streifen (optional)
 ├── bilder/<name>.png    Bilder für Hintergründe (PNG, JPEG), vom Nutzer hinzugefügt
 ├── fotos/<hash>.jpg     Fotos der Drehorte, von Klappe geschrieben (optional)
@@ -712,6 +712,15 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `kind` (`studio` oder `motive`), `address`, `description` und `contact` (die Id der Person aus
   `personen.toml`; Telefon und Mail bleiben in `kontakte.toml`); leere Werte werden nicht
   geschrieben. Entfernt Klappe die Person, entfernt es `contact` mit.
+- **Sperrzeiten (N-51, D-80):** wann eine Person oder ein Drehort nicht zu haben ist. Bei der
+  Person im Eintrag von `kontakte.toml` je ein `[[kontakt.sperrzeit]]` (vertraulich, D-74; eine
+  Person nur mit Sperrzeiten hat einen Eintrag ohne Telefon, Mail und Adresse), beim Drehort in
+  `drehorte/<id>.toml` je ein `[[sperrzeit]]`: `from` und `to` (erster und letzter Tag,
+  `JJJJ-MM-TT`, bei einem Tag gleich), freiwillig `start` und `end` (`HH:MM`, nur beide, `end`
+  nach `start`; die Stunden gelten an jedem Tag der Spanne) und `title` (nur geschrieben, wenn
+  nicht leer). Ein Tag, den es nicht gibt, `to` vor `from` oder eine halbe oder verkehrte
+  Uhrzeit lädt nicht. Ohne Sperrzeiten sind die Dateien wie zuvor; keine neue Formatversion,
+  ältere Fassungen verlieren sie beim Speichern.
 - **Fotos (K-61, D-80):** Klappe legt jedes Foto als neu geschriebenes JPEG in `fotos/` ab
   (längste Kante höchstens 2000 px, sRGB, nach den Metadaten gedreht, ohne Metadaten, also ohne
   Aufnahmeort und Kameradaten), Name `<hash>.jpg` (XXH3-128 des Inhalts, 32 Hex-Ziffern), so
@@ -783,7 +792,9 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   und hat seine eigene Datei.
 - Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im
   Konfigurationsordner; fehlt die Datei dort, legt Klappe sie einmal an: 8 Hexziffern,
-  kleingeschrieben) enthält nur, was Klappe einstellt: Feldvorlage, Objektive und Filter, je als
+  kleingeschrieben; ist sie unbrauchbar, legen Klappe und `klappe-abzug` eine neue an, behalten
+  die alte als `klappe/geraet.unbrauchbar` und sagen es; lässt sie sich nicht lesen, ist das ein
+  Fehler) enthält nur, was Klappe einstellt: Feldvorlage, Objektive und Filter, je als
   geänderte Einträge mit Marken von Klappes Gerät, im Blatt mit der Id des ältesten gelesenen
   Blatts (so sehen die Handys dasselbe Blatt); gibt es noch kein Blatt, legt Klappe eines mit der
   Standardvorlage an. Jede Änderung wird sofort geschrieben, nach neuem Lesen der Datei, ohne
@@ -856,7 +867,7 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   `verified` bei gleichem Hash, `failed` bei anderem. Ein späterer Lauf liest die Kette, hängt die
   nächste Generation an und ändert keine frühere. Ordner-Hashes (`directoryhash`, `roothash`)
   schreibt das Programm nicht. Sortiert Klappe die Dateien ein (D-68, E6), hängt es eine
-  Generation an, die nur die verschobenen Dateien der Liste nennt: neuer Pfad, neu gelesener Hash
+  Generation an (beim Kopieren auf einen anderen Ordner, D-80, an die mitkopierte Liste im Ziel), die nur die verschobenen Dateien der Liste nennt: neuer Pfad, neu gelesener Hash
   und `previousPath` mit dem alten Pfad; `action` gilt gegen den Hash des alten Pfads. Der
   alte Pfad ist danach frei: Was später dort liegt, ist eine neue Datei (`original`). Ein `failed` meldet der Lauf je Datei und Ziel als Problem (Stand
   `failed`, Ausgang nicht null). Lässt sich die Kette oder eine Generation nicht lesen, fehlt sie
@@ -1056,6 +1067,54 @@ state: done
 moves:
 - from: A001/C0001.NEV
   to: DT1/Hauptshot/C0001.NEV
+```
+
+### Auf einen anderen Ordner kopieren: `material/einsortiert/kopie-<quelle>-<Zeit>.yaml`
+
+Entscheidung D-80 (6). Alle Dateien der Quelle (auch versteckte, `ascmhl/`, `abzug-….yaml`;
+Verknüpfungen nicht) werden in den Zielordner kopiert, die der Aufnahmen nach der Vorlage, die
+übrigen am bisherigen Pfad. Die Quelle wird nur gelesen. Je Datei: Nebendatei
+`.klappe-<XXH3 des Zielpfads>.teil`, sync, neu gelesen, XXH3-128 mit der Quelle (und dem der
+Prüfliste) verglichen, dann ohne Überschreiben an ihren Platz; die Änderungszeit bleibt. Eine
+dort liegende Datei mit gleichem Inhalt gilt als kopiert. Ziel und Ordner aller Quellen dieses
+Rechners dürfen nicht ineinander liegen.
+
+Erst wenn jede Datei geprüft ist, wird in dieser Reihenfolge geschrieben: Protokoll
+(`state: switching`), `quellen.yaml`, Katalog, Protokoll (`state: listing`), Prüfliste im Ziel,
+Protokoll (`state: done`).
+`moves` und Katalog nennen die Pfade so, wie die Dateien im Ziel heißen (auf exFAT/NTFS kommt
+`Ton/…` in ein vorhandenes `ton/`). `files` nennt jede kopierte Datei mit altem Pfad und Größe. Rückgängig verlangt jede davon mit
+Namen und Größe im alten Ordner (eine andere Karte dort wird abgelehnt), dann: `state: undoing`,
+`quellen.yaml`, Katalog, Protokoll löschen; die Kopie bleibt.
+Einen abgebrochenen Wechsel führt derselbe Rechner vor dem nächsten Einlesen, Einsortieren,
+Kopieren oder Rückgängig zu Ende:
+
+- `switching`: Hält der neue Ordner jede Datei aus `files` (Name und Größe), geht es weiter; sonst,
+  wenn der alte jede hält, geht die Quelle zurück; sonst wartet das Protokoll.
+- `listing` (Quelle und Katalog zeigen auf den neuen Ordner, nur die Prüfliste fehlt): Wird nie
+  zurückgenommen. Ist der neue Ordner da, wird die Prüfliste fortgeschrieben, dann `done`; sonst
+  wartet das Protokoll. Rückgängig von Hand geht wie bei `done`.
+- `undoing`: wird zu Ende zurückgenommen.
+
+Solange ein Protokoll wartet, wird die Quelle weder eingelesen noch einsortiert oder kopiert:
+Ordner und Katalog gehören dann vielleicht nicht zusammen. Systemdateien (`.DS_Store`, `Thumbs.db`, `._*`) zählen bei keiner dieser Prüfungen
+und nicht beim Rückgängig. Der Dateiname beginnt mit `kopie-`, ein Klappe ohne Kopieren
+überliest ihn.
+
+```yaml
+schema: 1
+source: 26skhhvv
+device: e511f9c0
+at: 2026-12-22T21:02:11.140Z
+state: done
+old_folder: /media/karten/A
+new_folder: /media/platte/A
+moves:
+- from: A001/C0001.NEV
+  to: DT1/Hauptshot/C0001.NEV
+files:
+- path: A001/C0001.NEV
+  size: 812345678
 ```
 
 ### Ein Lauf von Klecks: `unterwegs/klecks/lauf-<gerät>.yaml`

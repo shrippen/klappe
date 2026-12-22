@@ -32,4 +32,4 @@ pub use checksum::{hash_on_disk, hex, new_hasher, CHUNK};
 pub use error::MhlError;
 pub use files::{create_fresh, write_atomic, PART_SUFFIX};
 pub use history::{history_dir, write_generation, Author, Entry, Process, Written};
-pub use moved::{follow_renames, has_history, Renamed};
+pub use moved::{follow_renames, has_history, listed_hashes, Renamed};

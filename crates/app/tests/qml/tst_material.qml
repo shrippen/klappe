@@ -20,6 +20,8 @@ TestCase {
         property string materialJson: ""
         property string materialBusy: ""
         property string materialNotice: ""
+        property string materialCopying: ""
+        property string copyJson: ""
         property string offloadWaiting: ""
 
         function call(name, args) {
@@ -41,6 +43,14 @@ TestCase {
             return sortJson
         }
         function materialSort(s, folders, proxies, shown) { return call("materialSort", [s, folders, proxies, shown]) }
+        function materialCopyPreview(s, folders, proxies, target) {
+            call("materialCopyPreview", [s, folders, proxies, target])
+            return copyJson
+        }
+        function materialCopy(s, folders, proxies, shown, target) {
+            return call("materialCopy", [s, folders, proxies, shown, target])
+        }
+        function materialCopyCancel() { call("materialCopyCancel", []) }
         function materialSortUndo(s, shown) { return call("materialSortUndo", [s, shown]) }
         function materialDropRun(device) { return call("materialDropRun", [device]) }
         function materialForget(s, p) { return call("materialForget", [s, p]) }
@@ -107,6 +117,8 @@ TestCase {
         fake.materialNotice = ""
         fake.offloadWaiting = ""
         fake.sortJson = sorting()
+        fake.materialCopying = ""
+        fake.copyJson = sorting({ moves: 0, files: 7, refusal: "" })
     }
 
     // What the services say about sorting: one file moves, one recording stays.
@@ -122,7 +134,7 @@ TestCase {
                 { from: "A/C0001.NEV", to: "DT01/Hauptshot/C0001.NEV", why: "" },
                 { from: "A/C0002.NEV", to: "", why: "bleibt liegen, es fehlt: Rolle" }
             ],
-            moves: 1, plan: "p1", summary: "1 Datei(en) ziehen um", notice: "", runs: []
+            moves: 1, plan: "p1", summary: "1 Datei(en) ziehen um", notice: "", runs: [], files: 0, refusal: ""
         }, extra || {}))
     }
 
@@ -226,6 +238,57 @@ TestCase {
         dialog.standardButton(QQC2.Dialog.Ok).clicked()
 
         compare(fake.calls[fake.calls.length - 1], ["materialSort", "src1", "{tag}/{rolle}/{datei}", true, "p1"])
+    }
+
+    function test_copying_needs_a_folder_and_asks_for_its_preview() {
+        const v = view()
+        const dialog = sortDialog(v)
+
+        findChild(dialog, "sortWhere").select(1)
+
+        const accept = dialog.standardButton(QQC2.Dialog.Ok)
+        compare(accept.text, "Kopieren")
+        verify(!accept.enabled)
+        verify(findChild(dialog, "sortChooseTarget").visible)
+
+        dialog.target = "file:///media/disk/Dreh%201"
+        dialog.refresh()
+
+        compare(findChild(dialog, "sortTarget").text, "/media/disk/Dreh 1")
+        compare(fake.calls[fake.calls.length - 1], ["materialCopyPreview", "src1", "{tag}/{rolle}/{datei}", true, "file:///media/disk/Dreh%201"])
+        // Nothing moves by the template, the files are copied all the same.
+        tryCompare(accept, "enabled", true)
+        accept.clicked()
+        compare(fake.calls[fake.calls.length - 1], ["materialCopy", "src1", "{tag}/{rolle}/{datei}", true, "p1", "file:///media/disk/Dreh%201"])
+    }
+
+    function test_a_target_that_does_not_do_is_said() {
+        fake.copyJson = sorting({ files: 0, refusal: "Ziel und Quelle dürfen nicht ineinander liegen." })
+        const v = view()
+        const dialog = sortDialog(v)
+        findChild(dialog, "sortWhere").select(1)
+        dialog.target = "file:///media/card"
+        dialog.refresh()
+
+        const refusal = findChild(dialog, "sortRefusal")
+        verify(refusal.visible)
+        compare(refusal.text, "Ziel und Quelle dürfen nicht ineinander liegen.")
+        verify(!dialog.standardButton(QQC2.Dialog.Ok).enabled)
+    }
+
+    function test_a_running_copy_shows_how_far_and_can_be_cancelled() {
+        const v = view()
+        verify(!findChild(v, "materialCopying").visible)
+
+        fake.materialCopying = "Kopiert und geprüft: 1 von 3 Dateien"
+        waitForRendering(v)
+
+        const callout = findChild(v, "materialCopying")
+        verify(callout.visible)
+        compare(callout.text, "Kopiert und geprüft: 1 von 3 Dateien")
+        const button = findChild(v, "materialCopyCancel")
+        mouseClick(button, button.width / 2, button.height / 2)
+        compare(fake.calls[fake.calls.length - 1], ["materialCopyCancel"])
     }
 
     // Until the preview follows the typing, nothing can be moved by the old one.

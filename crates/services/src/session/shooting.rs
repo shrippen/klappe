@@ -31,6 +31,7 @@ impl Session {
     /// the scenes whose heading names it; `of_scenes` is the place of each scene.
     pub(super) fn place_rows(&self, of_scenes: &[Option<&Place>]) -> Vec<PlaceRow> {
         let project = &self.project;
+        let numbers = self.printed_numbers();
 
         self.places
             .iter()
@@ -41,7 +42,7 @@ impl Session {
                     .iter()
                     .zip(of_scenes)
                     .filter(|(_, o)| o.is_some_and(|o| o.id == p.id))
-                    .map(|(s, _)| s.number.clone())
+                    .map(|(s, _)| numbers.of(s))
                     .collect();
 
                 PlaceRow {
@@ -105,6 +106,7 @@ impl Session {
 
         let (_, shot) = self.shot_scenes();
         let scenes = self.project.scenes.iter().zip(&shot);
+        let numbers = self.printed_numbers();
         let plans = scenes
             .clone()
             .flat_map(|(s, _)| {
@@ -114,7 +116,7 @@ impl Session {
                     .map(move |p| (s, p))
             })
             .map(|(s, p)| RemovedPlan {
-                scene: s.number.clone(),
+                scene: numbers.of(s),
                 plan: p.name.clone(),
             })
             .collect();

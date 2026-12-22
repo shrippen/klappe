@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "FormChoices.js" as FormChoices
 import "../../qml"
 
 // The profile of a shooting location (K-61): what "Apply" sends is what the form shows, also
@@ -16,6 +17,7 @@ TestCase {
         id: fake
         property string status: ""
         property var sent: []
+        property string choicesJson: FormChoices.json
 
         function clearStatus() {}
         function removeLocationAsk(id) { return "" }

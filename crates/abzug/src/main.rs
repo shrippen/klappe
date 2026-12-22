@@ -125,6 +125,12 @@ fn main() -> ExitCode {
         sum.conflicts,
         sum.failures
     );
+    if let Some(kept) = &sum.replaced_device {
+        eprintln!(
+            "klappe-abzug: the device id was unusable; made a new one, the old file is kept as {}",
+            kept.display()
+        );
+    }
     for problem in &sum.problems {
         println!("{problem}");
     }

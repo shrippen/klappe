@@ -67,36 +67,16 @@ pub(crate) fn load(
     Ok((elements, looks))
 }
 
-/// Ids are not empty and used once.
 fn check(elements: &[Element]) -> Result<(), String> {
-    let mut seen = HashSet::new();
+    let ids = elements.iter().map(|e| e.id.as_str());
 
-    for element in elements {
-        if element.id.trim().is_empty() {
-            return Err("an element has no id".into());
-        }
-        if !seen.insert(element.id.as_str()) {
-            return Err(format!("{}: the id is used twice", element.id));
-        }
-    }
-
-    Ok(())
+    files::check_entry_ids(ids, "an element has no id")
 }
 
-/// Ids are not empty and used once.
 fn check_looks(looks: &[Look]) -> Result<(), String> {
-    let mut seen = HashSet::new();
+    let ids = looks.iter().map(|l| l.id.as_str());
 
-    for look in looks {
-        if look.id.trim().is_empty() {
-            return Err("a look has no id".into());
-        }
-        if !seen.insert(look.id.as_str()) {
-            return Err(format!("{}: the id is used twice", look.id));
-        }
-    }
-
-    Ok(())
+    files::check_entry_ids(ids, "a look has no id")
 }
 
 /// Each use names an element the sheet lists, once, and says a count from 1, a note or both.

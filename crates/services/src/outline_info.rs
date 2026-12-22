@@ -1,6 +1,6 @@
 //! What the screenplay outline shows beside each entry (DB-20, DB-21): its length from the
-//! last page layout and the key a folded section is remembered by. The window and the
-//! terminal take both from here and only show and fold.
+//! last page layout, its printed number and the key a folded section is remembered by. The
+//! window and the terminal take them from here and only show and fold.
 
 use klappe_script::{length_text, Entry, EntryKind};
 
@@ -12,6 +12,9 @@ pub struct OutlineInfo {
     /// A scene's own length, a section's total of its scenes; empty without a layout, for
     /// a scene the layout does not know yet and for a synopsis.
     pub length: String,
+    /// The number a scene is printed with: its own, else its place among the headings; `None`
+    /// for sections and synopses.
+    pub number: Option<String>,
     /// What a folded section is remembered by: its level and title. Typing above it does
     /// not move it; renaming it opens it. Empty for scenes and synopses.
     pub key: String,
@@ -34,13 +37,15 @@ fn key_of(entry: &Entry) -> String {
     }
 }
 
-/// The length and the fold key of every entry of `entries`, by index.
+/// The length, the number and the fold key of every entry of `entries`, by index.
 pub fn outline_info(entries: &[Entry], pages: Option<&ScriptPages>) -> Vec<OutlineInfo> {
     let scenes = entries.iter().filter(|e| e.scene.is_some()).count();
     let spans: Vec<Option<&SceneSpan>> = entries
         .iter()
         .map(|e| pages.and_then(|p| span_of(p, scenes, e)))
         .collect();
+
+    let mut headings = 0;
 
     entries
         .iter()
@@ -52,8 +57,14 @@ pub fn outline_info(entries: &[Entry], pages: Option<&ScriptPages>) -> Vec<Outli
                 EntryKind::Synopsis => String::new(),
             };
 
+            let number = (e.kind == EntryKind::Scene).then(|| {
+                headings += 1;
+                e.number.clone().unwrap_or_else(|| headings.to_string())
+            });
+
             OutlineInfo {
                 length,
+                number,
                 key: key_of(e),
             }
         })
