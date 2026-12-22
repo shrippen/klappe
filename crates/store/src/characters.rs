@@ -9,6 +9,7 @@ use klappe_model::{
 use serde::{Deserialize, Serialize};
 
 use crate::files;
+use crate::photos::is_photo_path;
 use crate::{StoreError, CHARACTERS_FILE};
 
 /// `figuren.toml`.
@@ -98,6 +99,15 @@ fn check_characters(characters: &[Character]) -> Result<(), String> {
                 "{}: playing age is not usable (0 to {MAX_PLAYING_AGE}, from not after to)",
                 character.id
             ));
+        }
+        // A photo is a JPEG of `fotos/`, never a path out of the project.
+        if let Some(file) = character
+            .profile
+            .photo
+            .as_deref()
+            .filter(|f| !is_photo_path(f))
+        {
+            return Err(format!("{}: {file} is no photo of fotos/", character.id));
         }
         if let Some(size_m) = character.size_m {
             if !is_figure_size_m(size_m) {

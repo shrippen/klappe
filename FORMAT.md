@@ -621,7 +621,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `[figur.profile]`, nach ihren übrigen Schlüsseln: `role_size` (`lead` Haupt-, `supporting`
   Neben-, `minor` Kleindarsteller, `extra` Komparse), `age_from` und `age_to` (Spielalter in
   Jahren, 0 bis 120, `age_from` nicht über `age_to`), `gender` (`female`, `male`, `diverse`;
-  fehlt: keine Angabe), `summary` (ein Satz) und `description` (mehrzeilig). Jeder Schlüssel ist
+  fehlt: keine Angabe), `summary` (ein Satz), `description` (mehrzeilig) und `photo` (das eine
+  Foto der Rolle, `"fotos/<hash>.jpg"`, siehe Fotos; ein anderer Pfad lädt nicht). Jeder Schlüssel ist
   optional; leere werden nicht geschrieben, ohne Inhalt fehlt die Tabelle. Ein Alter außerhalb
   der Grenzen lädt nicht. Keine neue Formatversion: ältere Fassungen verlieren das Profil beim
   Speichern.
@@ -716,7 +717,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Aufnahmeort und Kameradaten), Name `<hash>.jpg` (XXH3-128 des Inhalts, 32 Hex-Ziffern), so
   dass gleiche Fotos eine Datei sind und zwei Geräte sich nicht in die Quere kommen. Wem ein Foto
   gehört, steht beim Besitzer: `drehorte/<id>.toml` mit `photos = ["fotos/<hash>.jpg"]` in der
-  Reihenfolge der Anzeige (später ebenso Rollenfotos, K-60); ein anderer Pfad lädt nicht. Wie in
+  Reihenfolge der Anzeige, `figuren.toml` mit `photo` im Rollenprofil (K-60); ein anderer Pfad
+  lädt nicht. Wie in
   `bilder/` löscht Klappe hier nie eine Datei, auch nicht, wenn kein Drehort das Foto mehr nutzt:
   Rückgängig, ein anderes Fenster oder ein wartender Abgleich kann es noch nennen. Abgleich und
   Git nehmen den Ordner mit.

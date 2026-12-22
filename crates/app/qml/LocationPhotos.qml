@@ -54,36 +54,13 @@ ColumnLayout {
 
                 objectName: "photo." + index
 
-                QQC2.AbstractButton {
-                    id: show
+                PhotoThumb {
                     objectName: "show"
-                    implicitWidth: section.thumbSize
-                    implicitHeight: section.thumbSize
+                    size: section.thumbSize
+                    source: section.url(tile.modelData)
+                    gone: section.texts.t("locations.photoGone")
                     Accessible.name: section.texts.t("locations.photo", { number: tile.index + 1 })
                     onClicked: viewer.show(tile.index)
-
-                    contentItem: Image {
-                        id: thumb
-                        source: section.url(tile.modelData)
-                        sourceSize.width: section.thumbSize * 2
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                    }
-                    background: Rectangle {
-                        color: KanteStyle.backgroundColor
-                        border.width: show.visualFocus ? 2 : 1
-                        border.color: show.visualFocus ? KanteStyle.focusColor : KanteStyle.mutedTextColor
-                    }
-
-                    // A file that is gone or damaged says so.
-                    QQC2.Label {
-                        anchors.fill: parent
-                        visible: thumb.status === Image.Error
-                        wrapMode: Text.Wrap
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: section.texts.t("locations.photoGone")
-                    }
                 }
                 RowLayout {
                     KanteToolButton {
@@ -120,22 +97,11 @@ ColumnLayout {
         onClicked: picker.open()
     }
     // Where files are dropped.
-    DropArea {
+    PhotoDrop {
         Layout.fillWidth: true
         Layout.preferredHeight: Kirigami.Units.gridUnit * 3
+        hint: section.texts.t("locations.photoDrop")
         onDropped: drop => section.add(drop.urls)
-
-        Rectangle {
-            anchors.fill: parent
-            color: "transparent"
-            border.width: parent.containsDrag ? 2 : 1
-            border.color: parent.containsDrag ? KanteStyle.focusColor : KanteStyle.mutedTextColor
-        }
-        QQC2.Label {
-            anchors.centerIn: parent
-            color: KanteStyle.mutedTextColor
-            text: section.texts.t("locations.photoDrop")
-        }
     }
 
     AppFileDialog {

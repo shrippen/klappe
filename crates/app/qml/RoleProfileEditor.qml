@@ -9,8 +9,8 @@ import Kante
 // typed to the role it was typed for.
 //
 //  ┌ Anna ───────────────────────────────────┐
-//  │ ROLLENGRÖSSE [Hauptdarsteller ▾]        │
-//  │ SPIELALTER   [von] [bis]                │
+//  │ ROLLENGRÖSSE [Hauptdarsteller ▾] [Foto] │
+//  │ SPIELALTER   [von] [bis]         [    ] │
 //  │ GESCHLECHT   [keine Angabe ▾]           │
 //  │ IN EINEM SATZ [                       ] │
 //  │ BESCHREIBUNG  [                       ] │
@@ -22,6 +22,8 @@ ColumnLayout {
     required property var controller
     /// The role, `{ id, name, group, profile }`.
     property var role: null
+    /// The project folder as a `file://` URL.
+    property string folderUrl: ""
 
     // The names the project file uses; "" is not stated.
     readonly property var sizes: ["", "lead", "supporting", "minor", "extra"]
@@ -140,52 +142,72 @@ ColumnLayout {
         text: form.role ? (form.role.group > 0 ? form.role.name + " ×" + form.role.group : form.role.name) : ""
     }
 
-    KanteSectionLabel { text: form.texts.t("role.size") }
-    KanteComboBox {
-        id: sizeBox
-        objectName: "sizeBox"
-        Layout.fillWidth: true
-        Accessible.name: form.texts.t("role.size")
-        model: form.sizes.map(s => form.texts.t(s === "" ? "role.unstated" : "role.size." + s))
-        onModelChanged: currentIndex = form.sizes.indexOf(form.shown.size)
-        onActivated: form.commitTexts()
-    }
-
-    KanteSectionLabel { text: form.texts.t("role.age") }
+    // The choices and the photo beside each other, so the photo takes no height of its own.
     RowLayout {
-        spacing: Kirigami.Units.smallSpacing
-
-        KanteTextField {
-            id: fromField
-            objectName: "ageFromField"
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-            placeholderText: form.texts.t("role.ageFrom")
-            Accessible.name: form.texts.t("role.age") + " " + form.texts.t("role.ageFrom")
-            inputMethodHints: Qt.ImhDigitsOnly
-            onTextEdited: invalid = false
-            onEditingFinished: form.commitAges()
-        }
-        KanteTextField {
-            id: toField
-            objectName: "ageToField"
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-            placeholderText: form.texts.t("role.ageTo")
-            Accessible.name: form.texts.t("role.age") + " " + form.texts.t("role.ageTo")
-            inputMethodHints: Qt.ImhDigitsOnly
-            onTextEdited: invalid = false
-            onEditingFinished: form.commitAges()
-        }
-    }
-
-    KanteSectionLabel { text: form.texts.t("role.gender") }
-    KanteComboBox {
-        id: genderBox
-        objectName: "genderBox"
         Layout.fillWidth: true
-        Accessible.name: form.texts.t("role.gender")
-        model: form.genders.map(g => form.texts.t(g === "" ? "role.unstated" : "role.gender." + g))
-        onModelChanged: currentIndex = form.genders.indexOf(form.shown.gender)
-        onActivated: form.commitTexts()
+        spacing: Kirigami.Units.largeSpacing
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            spacing: form.spacing
+
+                KanteSectionLabel { text: form.texts.t("role.size") }
+                KanteComboBox {
+                    id: sizeBox
+                    objectName: "sizeBox"
+                    Layout.fillWidth: true
+                    Accessible.name: form.texts.t("role.size")
+                    model: form.sizes.map(s => form.texts.t(s === "" ? "role.unstated" : "role.size." + s))
+                    onModelChanged: currentIndex = form.sizes.indexOf(form.shown.size)
+                    onActivated: form.commitTexts()
+                }
+
+                KanteSectionLabel { text: form.texts.t("role.age") }
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    KanteTextField {
+                        id: fromField
+                        objectName: "ageFromField"
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                        placeholderText: form.texts.t("role.ageFrom")
+                        Accessible.name: form.texts.t("role.age") + " " + form.texts.t("role.ageFrom")
+                        inputMethodHints: Qt.ImhDigitsOnly
+                        onTextEdited: invalid = false
+                        onEditingFinished: form.commitAges()
+                    }
+                    KanteTextField {
+                        id: toField
+                        objectName: "ageToField"
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                        placeholderText: form.texts.t("role.ageTo")
+                        Accessible.name: form.texts.t("role.age") + " " + form.texts.t("role.ageTo")
+                        inputMethodHints: Qt.ImhDigitsOnly
+                        onTextEdited: invalid = false
+                        onEditingFinished: form.commitAges()
+                    }
+                }
+
+                KanteSectionLabel { text: form.texts.t("role.gender") }
+                KanteComboBox {
+                    id: genderBox
+                    objectName: "genderBox"
+                    Layout.fillWidth: true
+                    Accessible.name: form.texts.t("role.gender")
+                    model: form.genders.map(g => form.texts.t(g === "" ? "role.unstated" : "role.gender." + g))
+                    onModelChanged: currentIndex = form.genders.indexOf(form.shown.gender)
+                    onActivated: form.commitTexts()
+                }
+        }
+        RolePhoto {
+            objectName: "rolePhoto"
+            Layout.alignment: Qt.AlignTop
+            texts: form.texts
+            controller: form.controller
+            role: form.role
+            folderUrl: form.folderUrl
+        }
     }
 
     KanteSectionLabel { text: form.texts.t("role.summary") }

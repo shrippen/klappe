@@ -245,6 +245,8 @@ fn the_values_and_shapes_parse() {
     for gender in values("gender") {
         parses(&json!({ "SetRoleProfile": { "id": "a", "profile": { "gender": gender } } }));
     }
+    parses(&json!({ "SetRolePhoto": { "id": "a", "file": "fotos/a.jpg" } }));
+    parses(&json!({ "SetRolePhoto": { "id": "a", "file": null } }));
     for venue in values("venue") {
         parses(
             &json!({ "AddLocation": { "name": "A", "venue": venue, "width_m": 5.0,

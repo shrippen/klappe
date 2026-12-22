@@ -2239,6 +2239,16 @@ pub mod qobject {
             description: &QString,
         ) -> bool;
 
+        /// Makes the image `file` (a path or `file://` URL) the role's photo (K-60), as a small
+        /// JPEG without metadata; the status line names one that is no readable image.
+        #[qinvokable]
+        #[cxx_name = "setRolePhoto"]
+        fn set_role_photo(self: Pin<&mut Self>, character: &QString, file: &QString) -> bool;
+
+        #[qinvokable]
+        #[cxx_name = "removeRolePhoto"]
+        fn remove_role_photo(self: Pin<&mut Self>, character: &QString) -> bool;
+
         /// The playing ages as typed, empty for none. False when they are no ages or from
         /// is after to.
         #[qinvokable]

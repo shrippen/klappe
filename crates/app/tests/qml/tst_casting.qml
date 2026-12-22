@@ -57,6 +57,8 @@ TestCase {
         function dropProposal(c, p) { return call("dropProposal", [c, p]) }
         function proposeNew(c, n) { return call("proposeNew", [c, n]) }
         function setRoleProfile(c, s, g, m, d) { return call("setRoleProfile", [c, s, g, m, d]) }
+        function setRolePhoto(c, f) { return call("setRolePhoto", [c, f]) }
+        function removeRolePhoto(c) { return call("removeRolePhoto", [c]) }
         function setRoleAges(c, f, t) { call("setRoleAges", [c, f, t]); return accepts }
     }
 
@@ -418,5 +420,68 @@ TestCase {
         profile(v, "bert")
 
         compare(fake.calls, [["setRoleProfile", "clara", "", "", "Erste Zeile zweite Zeile", "Lang."]])
+    }
+
+    // Anna with a photo of `testdata`, Bert with a file that is gone.
+    function withPhotos() {
+        const project = JSON.parse(fake.fixture)
+        project.folder = { url: Qt.resolvedUrl("../../../../testdata").toString() }
+        project.characters[1].profile = { photo: "skizze.png" }
+        project.characters[2].profile = { photo: "gone.jpg" }
+        fake.projectJson = JSON.stringify(project)
+    }
+
+    function test_the_photo_is_of_the_role_shown() {
+        withPhotos()
+        const v = view()
+        const photo = findChild(profile(v, "anna"), "rolePhoto")
+        const show = findChild(photo, "show")
+        const picture = findChild(show, "picture")
+
+        verify(show.visible)
+        verify(show.source.endsWith("/skizze.png"))
+        tryCompare(picture, "status", Image.Ready)
+        verify(findChild(photo, "delete").visible)
+
+        profile(v, "clara")
+
+        verify(!show.visible)
+        compare(show.source, "")
+        compare(picture.status, Image.Null)
+        verify(!findChild(photo, "delete").visible)
+        compare(findChild(photo, "choose").text, "Foto hinzufügen …")
+
+        profile(v, "bert")
+
+        verify(show.source.endsWith("/gone.jpg"))
+        tryCompare(picture, "status", Image.Error)
+    }
+
+    function test_a_click_shows_the_photo_large_until_the_role_changes() {
+        withPhotos()
+        const v = view()
+        const photo = findChild(profile(v, "anna"), "rolePhoto")
+        const viewer = findChild(photo, "viewer")
+
+        findChild(photo, "show").clicked()
+        tryCompare(viewer, "opened", true)
+        compare(viewer.urls.length, 1)
+
+        v.roleId = "bert"
+
+        tryCompare(viewer, "visible", false)
+    }
+
+    // The file chosen is for the role the dialog was opened for; of dropped files the first.
+    function test_the_photo_is_added_and_removed_for_the_right_role() {
+        withPhotos()
+        const v = view()
+        const photo = findChild(profile(v, "anna"), "rolePhoto")
+
+        findChild(photo, "delete").clicked()
+        photo.set("anna", ["file:///a.png", "file:///b.png"])
+        photo.set("anna", [])
+
+        compare(fake.calls, [["removeRolePhoto", "anna"], ["setRolePhoto", "anna", "file:///a.png"]])
     }
 }
