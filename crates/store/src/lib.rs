@@ -1,7 +1,7 @@
 //! Reads and writes a Klappe project folder (FORMAT.md).
 //!
 //! ```text
-//! save(dir, project, script) ──► store ──► projekt.toml, figuren.toml, drehorte/, szenen.toml, szenen/, breakdown/, personen.toml, kontakte.toml
+//! save(dir, project, script) ──► store ──► projekt.toml, figuren.toml, drehorte/, szenen.toml, szenen/, breakdown/, personen.toml, kontakte.toml, drehplan/
 //! load(dir)                  ◄──         drehbuch.fountain
 //! add_image(dir, file)       ───►         bilder/ (the user's images; `save` never deletes them)
 //! save_backup(dir, ..)       ──► store ──► .sicherung/ (the same files; load_backup, drop_backup)
@@ -37,6 +37,7 @@ mod material;
 mod partial;
 mod places;
 mod register;
+mod schedule;
 mod sun;
 mod team;
 mod template;
@@ -130,6 +131,8 @@ const SHEETS_DIR: &str = "breakdown/szenen";
 /// The team (Besetzung/Team): persons and casting, and the contacts apart from them.
 const PEOPLE_FILE: &str = "personen.toml";
 const CONTACTS_FILE: &str = "kontakte.toml";
+/// The shooting schedule: a file per version, named by its id.
+const SCHEDULES_DIR: &str = "drehplan";
 const IMAGES_DIR: &str = "bilder";
 /// Folder of the unsaved-changes backup inside a project folder (FORMAT.md).
 const BACKUP_DIR: &str = ".sicherung";
@@ -165,6 +168,9 @@ pub enum LoadNote {
 struct Header {
     format_version: u32,
     title: String,
+    /// The id of the active version of the shooting schedule; left out while none is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    aktiver_drehplan: Option<String>,
     /// Left out while it is the default, so older projects save unchanged.
     #[serde(default, skip_serializing_if = "is_default_paper")]
     paper: PaperSetup,
@@ -277,6 +283,8 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             elements,
             team,
             looks,
+            schedules: schedule::load(dir)?,
+            active_schedule: header.aktiver_drehplan,
             characters: characters.figur,
             not_figures: characters.not_figures,
             locations,
@@ -322,6 +330,7 @@ pub fn save(dir: &Path, project: &Project, script: Option<&str>) -> Result<(), S
     let keep: HashSet<&str> = project.scenes.iter().map(|s| s.id.as_str()).collect();
     Dir::new(dir.join(SCENES_DIR), Kind::Json).remove_except(&keep)?;
     Dir::new(dir.join(SHEETS_DIR), Kind::Toml).remove_except(&breakdown::kept(project))?;
+    Dir::new(dir.join(SCHEDULES_DIR), Kind::Toml).remove_except(&schedule::kept(project))?;
 
     if let Some(text) = script {
         files::write_atomic(&dir.join(SCRIPT_FILE), text.as_bytes())?;
@@ -357,6 +366,7 @@ fn encode_project(
     }
 
     writes.extend(register::encode(dir, &project.scenes)?);
+    writes.extend(schedule::encode(dir, project)?);
 
     Ok((writes, optional))
 }
@@ -366,6 +376,7 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
     let header = Header {
         format_version: FORMAT_VERSION,
         title: project.title.clone(),
+        aktiver_drehplan: schedule::active(project).map(str::to_owned),
         paper: project.paper,
         numbering: project.numbering,
         script: project.script,
