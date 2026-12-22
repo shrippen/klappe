@@ -62,6 +62,10 @@ TestCase {
 
     // Two entries per form and the field typed into; `key` is what the field shows.
     function forms() {
+        return bookForms().concat(placeForms())
+    }
+
+    function bookForms() {
         return [
             { tag: "person", form: person, field: "phoneField", key: "phone",
               a: { id: "p1", name: "Jo", department: "camera", function: "", agency: "", phone: "0301", mail: "", address: "" },
@@ -72,6 +76,14 @@ TestCase {
             { tag: "element", form: element, field: "descriptionField", key: "description",
               a: { id: "e1", category: "prop", name: "Brief", description: "alt", status: "open", responsible: null, scenes: [] },
               b: { id: "e2", category: "costume", name: "Kleid", description: "", status: "ready", responsible: null, scenes: [] } },
+            { tag: "look", form: look, field: "nameField", key: "name",
+              a: { id: "l1", name: "Nass", character: "c1", elements: [], scenes: [] },
+              b: { id: "l2", name: "Trocken", character: "c1", elements: [], scenes: [] } }
+        ]
+    }
+
+    function placeForms() {
+        return [
             { tag: "location", form: location, field: "nameField", key: "name",
               a: { id: "hof", name: "Burghof", width: 30, depth: 20, height: 3, places: [] },
               b: { id: "saal", name: "Saal", width: 20, depth: 13, height: 2.6, places: [] } },
@@ -83,10 +95,7 @@ TestCase {
               b: { id: "s2", name: "Burg", group: "", derived_group: "Burg", variants: [], location: "", headings: 0, scenes: [] } },
             { tag: "scene", form: scene, field: "headingField", key: "heading",
               a: { id: "m1", number: "12", heading: "INT. SAAL", place: "", location: "", ownLocation: false },
-              b: { id: "m2", number: "13", heading: "EXT. HOF", place: "", location: "", ownLocation: false } },
-            { tag: "look", form: look, field: "nameField", key: "name",
-              a: { id: "l1", name: "Nass", character: "c1", elements: [], scenes: [] },
-              b: { id: "l2", name: "Trocken", character: "c1", elements: [], scenes: [] } }
+              b: { id: "m2", number: "13", heading: "EXT. HOF", place: "", location: "", ownLocation: false } }
         ]
     }
 
