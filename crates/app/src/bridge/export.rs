@@ -11,9 +11,9 @@ use klappe_services::{
     error_text, treatment_missing_text, ReportRow, ScriptFormat, ScriptFormatRow,
 };
 use klappe_services::{
-    ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, Report, ReportFormat, Revisions,
-    SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, Session, ShotOrder, Texts, VideoOptions,
-    VideoRange, VideoSize, FFMPEG,
+    ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, PrintPart, Report, ReportFormat,
+    Revisions, SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, Session, ShotOrder, Texts,
+    VideoOptions, VideoRange, VideoSize, FFMPEG,
 };
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -432,6 +432,8 @@ impl qobject::Controller {
         numbers: &QString,
         header: &QString,
         revisions: &QString,
+        scope: &QString,
+        selection: &QString,
         path: &QString,
     ) -> bool {
         let language = self.rust().language;
@@ -455,12 +457,14 @@ impl qobject::Controller {
                 _ => HeaderLine::Off,
             },
             language,
-            revisions: match revisions.to_string().as_str() {
-                "on" => Revisions::On,
+            revisions: match (scope.to_string().as_str(), revisions.to_string().as_str()) {
+                ("changed", _) => Revisions::ChangedPages,
+                (_, "on") => Revisions::On,
                 _ => Revisions::Off,
             },
         };
-        let result = s.export_script_on(&path, &print, paper);
+        let part = print_part(&scope.to_string(), &selection.to_string());
+        let result = s.export_script_on(&path, &print, &part, paper);
         let ok = result.is_ok();
         let message = match result {
             Ok(()) => saved_text(language, "script.pdfSaved", &path),
@@ -473,6 +477,27 @@ impl qobject::Controller {
             .say_saved(message, ok.then_some(path.as_path()));
 
         ok
+    }
+
+    /// The words for what is wrong with `selection` as the `scope` of a PDF, empty if nothing.
+    pub(super) fn print_part_error(
+        mut self: Pin<&mut Self>,
+        scope: &QString,
+        selection: &QString,
+        paper: &QString,
+    ) -> QString {
+        let language = self.rust().language;
+        let part = print_part(&scope.to_string(), &selection.to_string());
+        let Some(s) = self.as_mut().session() else {
+            return QString::default();
+        };
+
+        // An unknown paper is the project's.
+        let paper = ScriptPaper::from_name(&paper.to_string()).unwrap_or(s.project().script.paper);
+        match s.check_part(&part, paper, language) {
+            Ok(()) => QString::default(),
+            Err(e) => QString::from(error_text(language, &e)),
+        }
     }
 
     pub(super) fn export_treatment(
@@ -621,6 +646,16 @@ fn with_lost(saved: String, lost: String) -> String {
     }
 
     format!("{saved}{STATUS_SEPARATOR}{lost}")
+}
+
+/// What the dialog's `scope` and `selection` ask for; anything else is the whole book.
+fn print_part(scope: &str, selection: &str) -> PrintPart {
+    match scope {
+        "scenes" => PrintPart::Scenes(selection.to_owned()),
+        "pages" => PrintPart::Pages(selection.to_owned()),
+        "sides" => PrintPart::Sides(selection.to_owned()),
+        _ => PrintPart::Book,
+    }
 }
 
 #[cfg(test)]
