@@ -10,8 +10,8 @@ use klappe_model::Paper;
 
 use crate::error::ExportError;
 use crate::script::{
-    pdf, size_pt, Face, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptSheet, TitlePage,
-    BOTTOM_PT, ROW_PT, TOP_PT,
+    pdf, size_pt, Bookmarked, Face, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptSheet,
+    TitlePage, BOTTOM_PT, ROW_PT, TOP_PT,
 };
 
 /// Columns of the text, as in the screenplay.
@@ -134,6 +134,7 @@ fn pages_of(rows: Vec<Row>, height: usize) -> Vec<ScriptPage> {
             face: row.face,
             runs: Vec::new(),
             scene_number: None,
+            bookmarked: Bookmarked::Yes,
             sections: Vec::new(),
             revised: Revised::No,
         });

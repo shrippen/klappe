@@ -104,6 +104,15 @@ pub struct ScriptSection {
     pub title: String,
 }
 
+/// Whether a line with a scene number gets a bookmark in the PDF.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bookmarked {
+    #[default]
+    Yes,
+    /// It repeats the number: the scene started on an earlier page (K-40).
+    No,
+}
+
 /// Text at a column and row of a page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptLine {
@@ -116,11 +125,13 @@ pub struct ScriptLine {
     pub face: Face,
     /// Sections of the text in a face of their own, ascending; text between them has `face`.
     pub runs: Vec<ScriptRun>,
-    /// The number of the scene a heading starts: printed at both sides if asked for.
+    /// The number of the line's scene, on its heading and on `CONTINUED:`: printed at both
+    /// sides if asked for.
     pub scene_number: Option<String>,
     /// The sections that stand above the scene this heading starts, outermost first.
     pub sections: Vec<ScriptSection>,
     pub revised: Revised,
+    pub bookmarked: Bookmarked,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -287,7 +298,11 @@ fn bookmarks(sheet: &ScriptSheet) -> Vec<Bookmark> {
     }
 
     for (i, page) in sheet.pages.iter().enumerate() {
-        for line in page.lines.iter().filter(|l| l.scene_number.is_some()) {
+        let starts = page
+            .lines
+            .iter()
+            .filter(|l| l.bookmarked == Bookmarked::Yes);
+        for line in starts.filter(|l| l.scene_number.is_some()) {
             let y_pt = height_pt - (TOP_PT + line.row as f64 * ROW_PT);
             for one in &line.sections {
                 section_mark(&mut marks, &mut open, one, first + i, y_pt);

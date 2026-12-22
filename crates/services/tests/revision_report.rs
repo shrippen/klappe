@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    error_text, HeaderLine, Language, OnOutside, Report, ReportFormat, Revisions, SceneNumbers,
-    ScriptPrint, ServiceError, Session,
+    error_text, HeaderLine, Language, OnOutside, Report, ReportFormat, Revisions, SceneContinued,
+    SceneNumbers, ScriptPrint, ScriptSetup, ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
@@ -41,6 +41,11 @@ fn session(name: &str, count: usize) -> Session {
     let _ = std::fs::remove_dir_all(&dir);
     let mut s = Session::create(&dir, "Nachtwache", Language::English).unwrap();
     s.set_script_text(&(1..=count).map(scene).collect::<String>());
+    // The pages here are counted without the lines of K-40.
+    s.set_script_setup(ScriptSetup {
+        scene_continued: SceneContinued::Off,
+        ..s.project().script
+    });
 
     s
 }

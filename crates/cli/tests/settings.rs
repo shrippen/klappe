@@ -53,6 +53,7 @@ fn settings_are_shown() {
          script-paper\ta4\n\
          contd-after-action\toff\n\
          line-slack\toff\n\
+         scene-continued\ton\n\
          scene-numbering\tautomatic\n\
          first-scene\t1\n\
          shot-numbering\tscene\n"

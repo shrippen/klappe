@@ -17,6 +17,10 @@ pub struct ScriptRow {
     /// `automatic` or `locked`.
     pub scene_numbering: &'static str,
     pub first_scene: u32,
+    /// `on` or `off`.
+    pub scene_continued: &'static str,
+    /// The pages are locked: `scene_continued` counts from the next version on.
+    pub locked_pages: bool,
 }
 
 impl From<&ScriptSetup> for ScriptRow {
@@ -29,6 +33,8 @@ impl From<&ScriptSetup> for ScriptRow {
             line_slack: setup.line_slack.name(),
             scene_numbering: setup.scene_numbering.name(),
             first_scene: setup.first_scene,
+            scene_continued: setup.scene_continued.name(),
+            locked_pages: false,
         }
     }
 }

@@ -1,7 +1,9 @@
-//! The script as PDF (`Ctrl+E`): scene numbers, header and the (CONT'D) setting of the
-//! project, then the file next to the screenplay (DB-70, DB-31).
+//! The script as PDF (`Ctrl+E`): scene numbers, header and the (CONT'D) and scene
+//! continuation settings of the project, then the file next to the screenplay (DB-70, DB-31).
 
-use klappe_services::{error_text, HeaderLine, Revisions, SceneNumbers, ScriptPrint};
+use klappe_services::{
+    error_text, HeaderLine, Revisions, SceneContinued, SceneNumbers, ScriptPrint,
+};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::{App, Flow, Mode, Notice};
@@ -15,9 +17,15 @@ pub(crate) enum PdfRow {
     Numbers,
     Header,
     Contd,
+    Continued,
 }
 
-pub(crate) const PDF_ROWS: [PdfRow; 3] = [PdfRow::Numbers, PdfRow::Header, PdfRow::Contd];
+pub(crate) const PDF_ROWS: [PdfRow; 4] = [
+    PdfRow::Numbers,
+    PdfRow::Header,
+    PdfRow::Contd,
+    PdfRow::Continued,
+];
 
 #[derive(Debug)]
 pub(crate) struct PdfForm {
@@ -26,6 +34,8 @@ pub(crate) struct PdfForm {
     pub header: HeaderLine,
     /// A project setting: written to the project when the PDF is.
     pub contd: bool,
+    /// A project setting, like `contd`.
+    pub continued: SceneContinued,
 }
 
 impl PdfForm {
@@ -34,6 +44,7 @@ impl PdfForm {
             PdfRow::Numbers => self.numbers == SceneNumbers::Shown,
             PdfRow::Header => self.header == HeaderLine::Title,
             PdfRow::Contd => self.contd,
+            PdfRow::Continued => self.continued == SceneContinued::On,
         }
     }
 
@@ -52,6 +63,12 @@ impl PdfForm {
                 }
             }
             PdfRow::Contd => self.contd = !self.contd,
+            PdfRow::Continued => {
+                self.continued = match self.continued {
+                    SceneContinued::On => SceneContinued::Off,
+                    SceneContinued::Off => SceneContinued::On,
+                }
+            }
         }
     }
 }
@@ -69,6 +86,7 @@ impl App {
             numbers: SceneNumbers::Shown,
             header: HeaderLine::Off,
             contd: self.session.project().script.contd_after_action,
+            continued: self.session.project().script.scene_continued,
         });
         self.mode = Mode::Pdf;
         self.suggest = None;
@@ -100,7 +118,7 @@ impl App {
         self.mode = Mode::Normal;
     }
 
-    /// Keeps a changed (CONT'D) setting in the project, then writes the PDF.
+    /// Keeps changed settings in the project, then writes the PDF.
     fn write_pdf(&mut self) {
         let Some(form) = self.pdf.take() else {
             return;
@@ -108,7 +126,7 @@ impl App {
         self.mode = Mode::Normal;
 
         self.hand_over();
-        let changed = form.contd != self.session.project().script.contd_after_action;
+        let script = self.session.project().script;
 
         let path = self.session.dir().join(PDF_FILE);
         let print = ScriptPrint {
@@ -117,10 +135,14 @@ impl App {
             language: self.lang,
             revisions: Revisions::Off,
         };
-        let done = match changed {
+        let done = match form.contd != script.contd_after_action {
             true => self.session.keep_contd(form.contd),
             false => Ok(()),
         }
+        .and_then(|()| match form.continued != script.scene_continued {
+            true => self.session.keep_continued(form.continued),
+            false => Ok(()),
+        })
         .and_then(|()| self.session.export_script_pdf(&path, &print));
 
         self.notice = Some(Notice::Pdf(match done {

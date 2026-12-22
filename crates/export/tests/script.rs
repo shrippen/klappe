@@ -14,6 +14,7 @@ fn line(row: usize, col: usize, text: &str) -> ScriptLine {
         face: Face::Regular,
         runs: Vec::new(),
         scene_number: None,
+        bookmarked: Default::default(),
         sections: Vec::new(),
         revised: Revised::No,
     }

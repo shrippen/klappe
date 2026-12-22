@@ -1703,7 +1703,8 @@ pub mod qobject {
         /// Sets how the screenplay is paged and numbered (`[script]` of the project; `Overview.script`
         /// shows it): `language` (`de`, `en`, empty for not chosen), `words` (`local`,
         /// `international`), `paper`, `contd` ("(CONT'D) after action"; `on`, `off`), `numbering` (`automatic`,
-        /// `locked`) and the number of the `first` scene. The paper and the rest are no undo step.
+        /// `locked`), the number of the `first` scene and `continued` (scenes over a page break
+        /// are marked; `on`, `off`). The paper and the rest are no undo step.
         /// False if refused.
         #[qinvokable]
         #[cxx_name = "setScriptSetup"]
@@ -1716,6 +1717,7 @@ pub mod qobject {
             slack: &QString,
             numbering: &QString,
             first: i32,
+            continued: &QString,
         ) -> bool;
 
         /// What a tooltip says about a plan element (`camera:a` …), as JSON.

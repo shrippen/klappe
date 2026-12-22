@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use klappe_services::{
     HeaderLine, Language, LineSlack, Numbering, PrintFace, PrintPart, PrintUnderline, ProjectEdit,
-    Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper, ScriptPrint, ScriptSetup,
-    ScriptWords, ServiceError, Session,
+    Revisions, SceneContinued, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper,
+    ScriptPrint, ScriptSetup, ScriptWords, ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
@@ -28,6 +28,14 @@ fn session(name: &str, text: &str) -> Session {
 
 fn out(name: &str) -> PathBuf {
     Path::new(env!("CARGO_TARGET_TMPDIR")).join(name)
+}
+
+/// Without the lines of K-40, for tests that count rows or texts.
+fn unmarked(s: &mut Session) {
+    s.set_script_setup(ScriptSetup {
+        scene_continued: SceneContinued::Off,
+        ..s.project().script
+    });
 }
 
 /// A scene of `rows` rows of action, one per line, under a heading.
@@ -61,6 +69,7 @@ fn page_breaks_and_lengths_point_at_text_lines() {
     // lines 0 to 42; scene 2 follows after 2 blank rows and takes the rest.
     let text = format!("{}{}", scene(1, 40), scene(2, 40));
     let mut s = session("pages-breaks", &text);
+    unmarked(&mut s);
     s.paginate(Language::English);
     let pages = s.script_pages().unwrap();
 
@@ -131,6 +140,7 @@ fn the_pdf_has_the_pages_of_the_text_and_the_title_page() {
         scene(12, 100)
     );
     let mut s = session("pages-pdf", &text);
+    unmarked(&mut s);
     let path = out("pages-pdf.pdf");
     s.export_script_pdf(&path, &PRINT).unwrap();
     let bytes = std::fs::read(&path).unwrap();
@@ -302,6 +312,7 @@ fn keeping_settings_writes_only_the_project_file() {
             line_slack: LineSlack::On,
             scene_numbering: SceneNumbering::Automatic,
             first_scene: 3,
+            scene_continued: Default::default(),
         },
         Numbering::Group,
     )
@@ -405,6 +416,7 @@ fn the_form_chooses_the_whole_setup() {
         line_slack: LineSlack::On,
         scene_numbering: SceneNumbering::Locked,
         first_scene: 7,
+        scene_continued: Default::default(),
     })
     .unwrap();
 

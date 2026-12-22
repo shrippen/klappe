@@ -15,7 +15,8 @@ use crate::session::Revisions;
 use crate::sides::{sides, speakers};
 use klappe_export::{ScriptSheet, SheetPage};
 use klappe_model::{
-    FormatChecks, Numbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    FormatChecks, Numbering, PageStart, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup,
+    ScriptWords,
 };
 
 /// Whether `paginate_if_changed` laid the screenplay out.
@@ -119,11 +120,28 @@ impl Session {
         let text = klappe_store::load_version_text(&self.dir, id).ok()?;
         let starts = self.versions.last()?.pages.clone();
 
+        let continued = self.versions.last()?.continued;
+
         Some(PageLock {
             id: id.to_owned(),
             text,
             starts,
+            continued,
         })
+    }
+
+    /// Where the pages of a version locked now start: on the locked pages before, if any,
+    /// with scene continuations as the project asks for now (K-40), not as the version
+    /// before had them.
+    pub(super) fn starts_to_lock(&self, fallback: Language) -> Vec<PageStart> {
+        let setup = &self.project.script;
+        let lock = self.page_lock().map(|lock| PageLock {
+            continued: setup.scene_continued,
+            ..lock
+        });
+        let text = self.script_text();
+
+        lay_out(text, setup, fallback, lock.as_ref()).page_starts(text)
     }
 
     /// The result of the last `paginate`: page breaks, scene lengths, total length. `None`
@@ -196,6 +214,16 @@ impl Session {
         let before = self.before(PROJECT_FILE)?;
         klappe_store::save_contd(&self.dir, on)?;
         self.project.script.contd_after_action = on;
+        self.rebase(PROJECT_FILE, before)?;
+
+        Ok(())
+    }
+
+    /// `keep_contd` for the scene continuations (K-40).
+    pub fn keep_continued(&mut self, continued: SceneContinued) -> Result<(), ServiceError> {
+        let before = self.before(PROJECT_FILE)?;
+        klappe_store::save_continued(&self.dir, continued)?;
+        self.project.script.scene_continued = continued;
         self.rebase(PROJECT_FILE, before)?;
 
         Ok(())

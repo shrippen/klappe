@@ -32,6 +32,7 @@ fn the_setup_is_written_and_read_back() {
         line_slack: LineSlack::On,
         scene_numbering: SceneNumbering::Automatic,
         first_scene: 10,
+        scene_continued: Default::default(),
     };
 
     save(&dir, &project, None).unwrap();

@@ -98,15 +98,16 @@ Item {
             }
 
             // The form: the setup is kept whole, English words are never international.
-            if (!ctl.setScriptSetup("de", "international", "a4", "on", "on", "automatic", 5)) {
+            if (!ctl.setScriptSetup("de", "international", "a4", "on", "on", "automatic", 5, "off")) {
                 return root.fail("the setup was refused: " + ctl.status)
             }
             let kept = script()
             if (kept.words !== "international" || kept.paper !== "a4" || !kept.contd_after_action || kept.line_slack !== "on"
-                    || kept.scene_numbering !== "automatic" || kept.first_scene !== 5) {
+                    || kept.scene_numbering !== "automatic" || kept.first_scene !== 5 || kept.scene_continued !== "off"
+                    || !kept.locked_pages) {
                 return root.fail("the setup is not kept: " + JSON.stringify(kept))
             }
-            if (!ctl.setScriptSetup("en", "international", "a4", "on", "off", "automatic", 5)) {
+            if (!ctl.setScriptSetup("en", "international", "a4", "on", "off", "automatic", 5, "off")) {
                 return root.fail("the english setup was refused: " + ctl.status)
             }
             if (script().words !== "local" || script().language !== "en") {

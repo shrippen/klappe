@@ -246,6 +246,7 @@ pub(crate) fn draw_pdf(frame: &mut Frame, app: &App) {
             PdfRow::Numbers => &app.texts.pdf_numbers,
             PdfRow::Header => &app.texts.pdf_header,
             PdfRow::Contd => &app.texts.pdf_contd,
+            PdfRow::Continued => &app.texts.pdf_continued,
         };
         let value = match form.is_on(kind) {
             true => &app.texts.pdf_on,

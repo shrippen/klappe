@@ -24,7 +24,7 @@
 //! klappe-cli versions --project <folder> [--language de|en]
 //! klappe-cli compare --project <folder> [--from <version id>] [--to <version id>] [--language de|en]
 //! klappe-cli settings --project <folder> [--script-language de|en] [--words local|international]
-//!                     [--script-paper a4|letter] [--contd-after-action on|off]
+//!                     [--script-paper a4|letter] [--contd-after-action on|off] [--scene-continued on|off]
 //!                     [--scene-numbering automatic|locked] [--first-scene <n>]
 //!                     [--shot-numbering scene|camera|group] [--language de|en]
 //! klappe-cli material --project <folder> [--language de|en]      (YAML on stdout, read-only)

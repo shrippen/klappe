@@ -25,6 +25,7 @@ fn version(id: &str, name: &str, date: &str, color: RevisionColor) -> Version {
         date: date.into(),
         color,
         pages: Vec::new(),
+        continued: klappe_model::SceneContinued::Off,
     }
 }
 
