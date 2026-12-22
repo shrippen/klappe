@@ -70,7 +70,7 @@ pub enum MaterialProblem {
     OldFolderGone(String),
     /// A change of the source's folder waits: it is not read, sorted or copied meanwhile.
     #[error("a change to {} waits", .0.new_folder.display())]
-    ChangeWaits(WaitingChange),
+    ChangeWaits(Box<WaitingChange>),
     /// The target folder went away, or another is at its path.
     #[error("the target folder is gone or another one")]
     TargetGone,

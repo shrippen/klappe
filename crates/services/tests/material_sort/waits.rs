@@ -209,3 +209,44 @@ fn without_the_new_folder_the_list_waits() {
     assert_eq!(paths(&fixture), old_paths);
     assert!(logs(&fixture).is_empty());
 }
+
+/// Neither folder is whole: whichever comes back ends the wait, so both are named.
+#[test]
+fn a_wait_names_what_both_folders_lack() {
+    let fixture = Fixture::new("waits-names-both");
+    with_junk(&fixture);
+    let disk = target(&fixture);
+    cut_off_copy(&fixture, &disk, Written::Catalogue);
+    fs::remove_file(disk.join(JUNK)).unwrap();
+    fs::remove_file(card(&fixture).join(JUNK)).unwrap();
+
+    let said = refusal(fixture.materials.rescan(&fixture.source));
+
+    for folder in [card(&fixture), disk] {
+        let lacking = folder.join(JUNK).display().to_string();
+        assert!(said.contains(&lacking), "{lacking} in {said}");
+    }
+}
+
+/// A folder that is not there at all is named itself, not one of its files.
+#[test]
+fn a_wait_names_a_folder_that_is_gone() {
+    let fixture = Fixture::new("waits-names-folder");
+    with_junk(&fixture);
+    let disk = target(&fixture);
+    cut_off_copy(&fixture, &disk, Written::Catalogue);
+    fs::rename(card(&fixture), fixture.root.join("card-away")).unwrap();
+    fs::rename(&disk, fixture.root.join("disk-away")).unwrap();
+
+    let said = refusal(fixture.materials.rescan(&fixture.source));
+
+    let gone = format!("{} und {} fehlen", card(&fixture).display(), disk.display());
+    assert!(said.contains(&gone), "{gone} in {said}");
+}
+
+fn refusal<T>(result: Result<T, ServiceError>) -> String {
+    result
+        .err()
+        .map(|e| error_text(Language::German, &e))
+        .unwrap_or_default()
+}
