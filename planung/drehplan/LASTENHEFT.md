@@ -46,7 +46,7 @@ Beantwortet durch D-74 (`DESIGN.md`, `AUSBAU.md` Teil 2).
 | DP-F2 | Day out of Days: zwischen zwei Arbeitstagen immer „Halten“, oder ab einer Zahl freier Tage „Drop“ und „Pickup“? | Immer Halten (N-24), mit den Standardzeichen SW, W, WF, SWF, H und Legende. |
 | DP-F3 | Drehphasen mit Namen (Yamdu), oder reicht die Unit? | Phasen ja (N-12). |
 | DP-F4 | Datum je Drehtag von Hand, oder aus erstem Drehtag, Arbeitstagen der Woche und Feiertagen gerechnet? | Gerechnet aus dem Kalender (N-12, N-17), von Hand änderbar. |
-| DP-F5 | Stripboard waagrecht (Streifen als Spalten, klassisch) oder senkrecht als Liste? | Offen; Vorschlag senkrecht als Liste, passt zur Szenenleiste. |
+| DP-F5 | Stripboard waagrecht (Streifen als Spalten, klassisch) oder senkrecht als Liste? | Senkrecht als Liste von oben nach unten (D-79). |
 | DP-F6 | Sperrzeiten der Darsteller in der Besetzung erfassen (DP-10)? | Ja, in `kontakte.toml`; der Plan zeigt nur „nicht verfügbar“ (N-51). |
 
 ## 5. Abgleich mit Yamdu
