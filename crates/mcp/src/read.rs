@@ -85,9 +85,7 @@ pub(crate) fn plan_of<'a>(s: &'a Session, args: &Value) -> Result<&'a FloorPlan,
 pub(crate) fn schedule(s: &Session, args: &Value) -> Outcome {
     let id = arg(args, "schedule")?;
     let view = s
-        .schedules()
-        .into_iter()
-        .find(|v| v.id == id)
+        .schedule(id)
         .ok_or_else(|| format!("No schedule `{id}`."))?;
 
     serde_json::to_string_pretty(&view).map_err(|e| e.to_string())

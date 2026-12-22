@@ -122,6 +122,27 @@ pub fn heading_place(heading: &str) -> &str {
     split_heading(heading).0
 }
 
+/// Where a heading says the scene is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Setting {
+    Interior,
+    Exterior,
+    /// `INT./EXT.`, `I/E`.
+    Both,
+}
+
+/// The setting of a heading's prefix; `None` without a prefix and for `EST.`.
+pub fn heading_setting(heading: &str) -> Option<Setting> {
+    let setting = match heading_prefix(heading.trim())? {
+        "int" | "innen" => Setting::Interior,
+        "ext" | "aussen" | "außen" => Setting::Exterior,
+        "est" => return None,
+        _ => Setting::Both,
+    };
+
+    Some(setting)
+}
+
 /// Whether the heading says the scene is outdoors only: `EXT.`, `AUSSEN`; `INT./EXT.` is both.
 pub fn heading_outdoor(heading: &str) -> bool {
     matches!(
@@ -433,6 +454,30 @@ fn cue_stage(vocab: &Vocabulary, line: &str, skip: usize, line_no: usize) -> Opt
         from: chars_before(line, name_from),
         options,
     })
+}
+
+#[cfg(test)]
+mod setting_tests {
+    use super::*;
+
+    #[test]
+    fn prefixes_name_the_setting() {
+        let cases = [
+            ("INT. SAAL - TAG", Some(Setting::Interior)),
+            ("INNEN KÜCHE - TAG", Some(Setting::Interior)),
+            ("EXT. HOF - NACHT", Some(Setting::Exterior)),
+            ("AUSSEN. HOF", Some(Setting::Exterior)),
+            ("INT./EXT. WAGEN - TAG", Some(Setting::Both)),
+            ("I/E WAGEN", Some(Setting::Both)),
+            ("INNEN/AUSSEN BAD", Some(Setting::Both)),
+            ("EST. BURG - TAG", None),
+            ("GARTEN - TAG", None),
+        ];
+
+        for (heading, setting) in cases {
+            assert_eq!(heading_setting(heading), setting, "{heading}");
+        }
+    }
 }
 
 #[cfg(test)]

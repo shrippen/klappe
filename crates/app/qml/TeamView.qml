@@ -5,7 +5,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
 
-// D-26 (planung/DESIGN.md): the team module (the module bar, Ctrl+5). On the left the persons by
+// D-26 (planung/DESIGN.md): the team module (the module bar, Ctrl+6). On the left the persons by
 // department, on the right the form of the person chosen or of a new one.
 //
 //  ┌ Department [Alle] ┬────────────────────────────┐

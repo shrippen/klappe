@@ -5,7 +5,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
 
-// D-26, D-80 (planung/DESIGN.md): the casting module (the module bar, Ctrl+4). On the left the
+// D-26, D-80 (planung/DESIGN.md): the casting module (the module bar, Ctrl+5). On the left the
 // roles, on the right the role chosen: its profile and its casting as two tabs. The tab stays when
 // another role is chosen.
 //

@@ -64,6 +64,29 @@ pub enum ScheduleEdit {
         day: String,
         at: usize,
     },
+    /// Moves the strip at `from` of `day` to `to_day`, where it stands at `at` afterwards (at
+    /// the end when past it): `at` counts without the moved strip. In `[a, b, c]`, `a` to 2
+    /// gives `[b, c, a]`. Nothing without a strip at `from`.
+    MoveStrip {
+        schedule: String,
+        day: String,
+        from: usize,
+        to_day: String,
+        at: usize,
+    },
+    /// The day stands at `at` of the days afterwards (at the end when past it).
+    MoveDay {
+        schedule: String,
+        day: String,
+        at: usize,
+    },
+    /// The note of the move or break at `at`; nothing for another strip.
+    EditStripNote {
+        schedule: String,
+        day: String,
+        at: usize,
+        note: String,
+    },
 }
 
 /// What the schedule edits do: those of the versions here, those of the days in `apply_day`.
@@ -79,6 +102,22 @@ pub(super) fn apply(project: &mut Project, edit: &ScheduleEdit) -> Result<(), Se
         | ScheduleEdit::RemoveDay { .. }
         | ScheduleEdit::PlaceStrip { .. }
         | ScheduleEdit::RemoveStrip { .. } => apply_day(project, edit),
+        ScheduleEdit::MoveStrip {
+            schedule,
+            day,
+            from,
+            to_day,
+            at,
+        } => move_strip(version(project, schedule)?, (day, *from), (to_day, *at)),
+        ScheduleEdit::MoveDay { schedule, day, at } => {
+            move_day(version(project, schedule)?, day, *at)
+        }
+        ScheduleEdit::EditStripNote {
+            schedule,
+            day,
+            at,
+            note,
+        } => edit_note(version(project, schedule)?, (day, *at), note),
     }
 }
 
@@ -160,6 +199,51 @@ fn remove_strip(schedule: &mut Schedule, day: &str, at: usize) -> Result<(), Ser
     let strips = &mut day_of(schedule, day)?.strips;
     if at < strips.len() {
         strips.remove(at);
+    }
+
+    Ok(())
+}
+
+/// `MoveStrip`: both days are checked before the strip is taken.
+fn move_strip(
+    schedule: &mut Schedule,
+    (day, from): (&str, usize),
+    (to_day, at): (&str, usize),
+) -> Result<(), ServiceError> {
+    day_of(schedule, to_day)?;
+    let strips = &mut day_of(schedule, day)?.strips;
+    if from >= strips.len() {
+        return Ok(());
+    }
+    let strip = strips.remove(from);
+
+    let strips = &mut day_of(schedule, to_day)?.strips;
+    strips.insert(at.min(strips.len()), strip);
+
+    Ok(())
+}
+
+fn move_day(schedule: &mut Schedule, id: &str, at: usize) -> Result<(), ServiceError> {
+    let from = schedule
+        .days
+        .iter()
+        .position(|d| d.id == id)
+        .ok_or_else(|| ServiceError::NoDay(id.to_owned()))?;
+
+    let day = schedule.days.remove(from);
+    schedule.days.insert(at.min(schedule.days.len()), day);
+
+    Ok(())
+}
+
+fn edit_note(
+    schedule: &mut Schedule,
+    (day, at): (&str, usize),
+    text: &str,
+) -> Result<(), ServiceError> {
+    let strips = &mut day_of(schedule, day)?.strips;
+    if let Some(Strip::Move { note } | Strip::Break { note }) = strips.get_mut(at) {
+        *note = text.trim().to_owned();
     }
 
     Ok(())
@@ -423,6 +507,91 @@ mod tests {
             Err(ServiceError::BadValue { .. })
         ));
         assert!(project.schedules[0].days[0].strips.is_empty());
+    }
+
+    fn move_strip(project: &mut Project, (day, from): (&str, usize), (to_day, at): (&str, usize)) {
+        let (schedule, _, _) = ids(project);
+        let edit = ScheduleEdit::MoveStrip {
+            schedule,
+            day: day.into(),
+            from,
+            to_day: to_day.into(),
+            at,
+        };
+        apply(project, &edit).unwrap();
+    }
+
+    /// The index is the strip's place afterwards, down a day too; a break moves like a scene.
+    #[test]
+    fn a_strip_moves_in_one_edit() {
+        let mut project = project();
+        let (schedule, d1, d2) = ids(&project);
+        for (at, scene) in ["s1", "s2", "s3"].into_iter().enumerate() {
+            place(&mut project, &d1, at, scene);
+        }
+
+        move_strip(&mut project, (&d1, 0), (&d1, 2));
+        assert_eq!(scenes(&project, 0), ["s2", "s3", "s1"]);
+        move_strip(&mut project, (&d1, 2), (&d1, 0));
+        assert_eq!(scenes(&project, 0), ["s1", "s2", "s3"]);
+        move_strip(&mut project, (&d1, 1), (&d2, 9));
+        assert_eq!(scenes(&project, 1), ["s2"]);
+        move_strip(&mut project, (&d1, 9), (&d2, 0));
+        assert_eq!(scenes(&project, 1), ["s2"]);
+
+        let pause = ScheduleEdit::PlaceStrip {
+            schedule: schedule.clone(),
+            day: d1.clone(),
+            at: 0,
+            strip: Strip::Break {
+                note: String::new(),
+            },
+        };
+        apply(&mut project, &pause).unwrap();
+        move_strip(&mut project, (&d1, 0), (&d2, 0));
+        let note = ScheduleEdit::EditStripNote {
+            schedule: schedule.clone(),
+            day: d2.clone(),
+            at: 0,
+            note: " Mittag ".into(),
+        };
+        apply(&mut project, &note).unwrap();
+
+        assert_eq!(
+            project.schedules[0].days[1].strips[0],
+            Strip::Break {
+                note: "Mittag".into()
+            }
+        );
+        let lost = ScheduleEdit::MoveStrip {
+            schedule,
+            day: d1,
+            from: 0,
+            to_day: "nope".into(),
+            at: 0,
+        };
+        assert!(matches!(
+            apply(&mut project, &lost),
+            Err(ServiceError::NoDay(_))
+        ));
+        assert_eq!(scenes(&project, 0), ["s1", "s3"]);
+    }
+
+    /// A day takes its strips to its new place.
+    #[test]
+    fn days_change_their_order() {
+        let mut project = project();
+        let (schedule, d1, d2) = ids(&project);
+        let edit = ScheduleEdit::MoveDay {
+            schedule,
+            day: d1.clone(),
+            at: 1,
+        };
+
+        apply(&mut project, &edit).unwrap();
+
+        let days: Vec<&String> = project.schedules[0].days.iter().map(|d| &d.id).collect();
+        assert_eq!(days, [&d2, &d1]);
     }
 
     /// Removing a strip or a day leaves its scenes unscheduled; units are kept.

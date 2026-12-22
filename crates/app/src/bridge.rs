@@ -1979,6 +1979,18 @@ pub mod qobject {
         #[cxx_name = "shootSceneAt"]
         fn shoot_scene_at(self: Pin<&mut Self>, location: &QString) -> bool;
 
+        /// The shooting schedule (D-79) as JSON: `{ versions: [{ id, name, active }], shown }`,
+        /// `shown` the version `id`, else the active one (null without any); empty without a
+        /// project. Ask again when `sessionRevision` changes.
+        #[qinvokable]
+        #[cxx_name = "scheduleJson"]
+        fn schedule_json(self: &Self, id: &QString) -> QString;
+
+        /// Makes one change of the schedule, a `ScheduleEdit` as JSON; one undo step.
+        #[qinvokable]
+        #[cxx_name = "editSchedule"]
+        fn edit_schedule(self: Pin<&mut Self>, edit: &QString) -> bool;
+
         /// A new element of the breakdown (D-22); `category` is a name as `prop`. Returns its id,
         /// empty when refused.
         #[qinvokable]
@@ -2353,6 +2365,7 @@ mod project;
 mod qml_tests;
 mod retime;
 mod saved;
+mod schedule;
 mod script;
 mod search;
 mod selection;

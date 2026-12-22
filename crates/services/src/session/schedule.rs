@@ -9,23 +9,43 @@
 
 use std::collections::HashMap;
 
-use klappe_model::{BookState, Schedule, ShootDay, Strip};
+use klappe_model::{BookState, Scene, Schedule, ShootDay, Strip};
 use klappe_planung::{day_out_of_days, day_totals, unscheduled, DoodDay, DoodRow, SceneFacts};
+use klappe_script::{heading_place, heading_setting, heading_time, length_text, Setting};
 
 use super::Session;
-use crate::views::{DayView, DoodDayView, DoodLine, ScheduleView, StripRow};
+use crate::sheet_time::{show_planned, show_prestop};
+use crate::views::{DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow};
+
+/// Every register entry as its strip, by scene id.
+type Strips<'a> = HashMap<&'a str, StripRow>;
+
+/// The words of a heading's time of day that have a strip colour, in capitals.
+const DAY_WORDS: [&str; 2] = ["TAG", "DAY"];
+const NIGHT_WORDS: [&str; 2] = ["NACHT", "NIGHT"];
 
 impl Session {
-    /// Every version of the shooting schedule, in the project's order.
-    pub fn schedules(&self) -> Vec<ScheduleView> {
-        let facts = self.scene_facts();
-        let numbers = self.cast_numbers();
-
+    /// The versions of the shooting schedule, in the project's order.
+    pub fn schedule_list(&self) -> Vec<ScheduleName> {
         self.project
             .schedules
             .iter()
-            .map(|s| self.schedule_view(s, &facts, &numbers))
+            .map(|s| ScheduleName {
+                id: s.id.clone(),
+                name: s.name.clone(),
+                active: self.project.active_schedule.as_ref() == Some(&s.id),
+            })
             .collect()
+    }
+
+    /// The version `id` with its days, the scenes on no day and the Day out of Days.
+    pub fn schedule(&self, id: &str) -> Option<ScheduleView> {
+        let schedule = self.project.schedules.iter().find(|s| s.id == id)?;
+        let facts = self.scene_facts();
+        let numbers = self.cast_numbers();
+        let strips = self.strips(&facts, &numbers);
+
+        Some(self.schedule_view(schedule, (&facts, &numbers), &strips))
     }
 
     /// What the schedule needs of each register entry: its length in the book, the sheet's
@@ -52,30 +72,13 @@ impl Session {
     fn schedule_view(
         &self,
         schedule: &Schedule,
-        facts: &[SceneFacts],
-        numbers: &HashMap<String, u32>,
+        (facts, numbers): (&[SceneFacts], &HashMap<String, u32>),
+        strips: &Strips,
     ) -> ScheduleView {
-        let strip = |s: &Strip| self.strip_row(s, facts, numbers);
-        let day = |d: &ShootDay| {
-            let totals = day_totals(d, facts);
-            DayView {
-                id: d.id.clone(),
-                date: d.date.clone(),
-                unit: d.unit,
-                strips: d.strips.iter().map(strip).collect(),
-                scenes: totals.scenes,
-                eighths: totals.eighths,
-                prestop_s: totals.prestop_s,
-                planned_min: totals.planned_min,
-            }
-        };
+        let day = |d: &ShootDay| day_view(d, facts, strips);
         let open = unscheduled(schedule, &self.project.scenes)
             .into_iter()
-            .map(|s| {
-                strip(&Strip::Scene {
-                    scene: s.id.clone(),
-                })
-            })
+            .filter_map(|s| strips.get(s.id.as_str()).cloned())
             .collect();
 
         let dood = day_out_of_days(schedule, facts);
@@ -99,55 +102,34 @@ impl Session {
         }
     }
 
-    /// A strip as the board prints it; a scene gone from the register keeps only its id.
-    fn strip_row(
-        &self,
-        strip: &Strip,
-        facts: &[SceneFacts],
-        numbers: &HashMap<String, u32>,
-    ) -> StripRow {
-        let mut row = StripRow {
-            kind: "scene",
-            scene: String::new(),
-            number: String::new(),
-            heading: String::new(),
-            not_in_book: false,
-            eighths: 0,
-            cast: Vec::new(),
-            note: String::new(),
-        };
+    /// The strip of every register entry, made once: a scene stands on one day at most.
+    fn strips(&self, facts: &[SceneFacts], numbers: &HashMap<String, u32>) -> Strips<'_> {
+        let book = self.script.scenes();
+        // A scene the book does not number counts by its place, as it prints.
+        let printed = self.printed_numbers();
+        let entries = self.project.scenes.iter().zip(facts);
 
-        let id = match strip {
-            Strip::Scene { scene } => scene,
-            Strip::Move { note } | Strip::Break { note } => {
-                row.kind = if matches!(strip, Strip::Move { .. }) {
-                    "move"
-                } else {
-                    "break"
-                };
-                row.note = note.clone();
-                return row;
-            }
-        };
+        entries
+            .enumerate()
+            .map(|(entry, (scene, fact))| {
+                let mut row = scene_strip(scene);
+                row.number = printed.of(scene);
+                row.synopsis = self.synopsis_of(&book, entry);
+                if fact.eighths > 0 {
+                    row.eighths = fact.eighths;
+                    row.length = length_text(fact.eighths as usize);
+                }
+                row.cast = fact
+                    .characters
+                    .iter()
+                    .filter_map(|c| numbers.get(c))
+                    .copied()
+                    .collect();
+                row.cast.sort_unstable();
 
-        row.scene = id.clone();
-        if let Some(scene) = self.project.scene(id) {
-            row.number = scene.number.clone();
-            row.heading = scene.heading.clone();
-            row.not_in_book = scene.state == BookState::NotInBook;
-        }
-        if let Some(f) = facts.iter().find(|f| f.id == *id) {
-            row.eighths = f.eighths;
-            row.cast = f
-                .characters
-                .iter()
-                .filter_map(|c| numbers.get(c))
-                .copied()
-                .collect();
-            row.cast.sort_unstable();
-        }
-
-        row
+                (scene.id.as_str(), row)
+            })
+            .collect()
     }
 
     fn dood_lines(&self, rows: Vec<DoodRow>, numbers: &HashMap<String, u32>) -> Vec<DoodLine> {
@@ -172,4 +154,109 @@ impl Session {
             })
             .collect()
     }
+}
+
+/// A strip without anything on it, of `kind`.
+fn blank_strip(kind: &'static str) -> StripRow {
+    StripRow {
+        kind,
+        scene: String::new(),
+        number: String::new(),
+        heading: String::new(),
+        place: String::new(),
+        setting: "",
+        time: String::new(),
+        tone: "",
+        synopsis: String::new(),
+        length: String::new(),
+        not_in_book: false,
+        eighths: 0,
+        cast: Vec::new(),
+        note: String::new(),
+    }
+}
+
+/// What a scene's strip takes from its heading.
+fn scene_strip(scene: &Scene) -> StripRow {
+    let setting = heading_setting(&scene.heading);
+    let time = heading_time(&scene.heading).unwrap_or_default();
+
+    StripRow {
+        scene: scene.id.clone(),
+        heading: scene.heading.clone(),
+        place: heading_place(&scene.heading).to_owned(),
+        setting: match setting {
+            Some(Setting::Interior) => "INT",
+            Some(Setting::Exterior) => "EXT",
+            Some(Setting::Both) => "INT/EXT",
+            None => "",
+        },
+        time: time.to_owned(),
+        tone: tone(setting, time),
+        not_in_book: scene.state == BookState::NotInBook,
+        ..blank_strip("scene")
+    }
+}
+
+/// The strip colour of a setting and a time of day; both must be one of the two.
+fn tone(setting: Option<Setting>, time: &str) -> &'static str {
+    let time = time.to_uppercase();
+    let day = DAY_WORDS.contains(&time.as_str());
+    if !day && !NIGHT_WORDS.contains(&time.as_str()) {
+        return "";
+    }
+
+    match (setting, day) {
+        (Some(Setting::Interior), true) => "int-day",
+        (Some(Setting::Exterior), true) => "ext-day",
+        (Some(Setting::Interior), false) => "int-night",
+        (Some(Setting::Exterior), false) => "ext-night",
+        _ => "",
+    }
+}
+
+/// A day's strips and sums; a scene gone from the register keeps only its id.
+fn day_view(day: &ShootDay, facts: &[SceneFacts], strips: &Strips) -> DayView {
+    let row = |s: &Strip| match s {
+        Strip::Scene { scene } => strips
+            .get(scene.as_str())
+            .cloned()
+            .unwrap_or_else(|| StripRow {
+                scene: scene.clone(),
+                ..blank_strip("scene")
+            }),
+        Strip::Move { note } => StripRow {
+            note: note.clone(),
+            ..blank_strip("move")
+        },
+        Strip::Break { note } => StripRow {
+            note: note.clone(),
+            ..blank_strip("break")
+        },
+    };
+    let totals = day_totals(day, facts);
+
+    DayView {
+        id: day.id.clone(),
+        date: day.date.clone(),
+        unit: day.unit,
+        strips: day.strips.iter().map(row).collect(),
+        scenes: totals.scenes,
+        eighths: totals.eighths,
+        prestop_s: totals.prestop_s,
+        planned_min: totals.planned_min,
+        pages: match totals.eighths {
+            0 => String::new(),
+            eighths => length_text(usize::try_from(eighths).unwrap_or(usize::MAX)),
+        },
+        prestop: show_prestop(printable(totals.prestop_s)),
+        planned: show_planned(printable(totals.planned_min)),
+    }
+}
+
+/// A sum as the sheet's times are printed; none for 0.
+fn printable(sum: u64) -> Option<u32> {
+    let sum = u32::try_from(sum).unwrap_or(u32::MAX);
+
+    (sum > 0).then_some(sum)
 }

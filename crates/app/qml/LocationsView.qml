@@ -4,7 +4,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
 
-// K-61 (D-80): the locations module (the module bar, Ctrl+6). On the left the shooting
+// K-61 (D-80): the locations module (the module bar, Ctrl+7). On the left the shooting
 // locations, on the right the profile of the one chosen, its photos and what is shot there.
 //
 //  ┌ Sängersaal ────────┬────────────────────────────┐

@@ -1,0 +1,155 @@
+import QtQuick
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import Kante
+
+// D-79: one strip of the board. A scene in its stripboard colour (int/ext, day/night), the words
+// always on it, its synopsis as a second line; a scene without either word, a move and a break on
+// the theme's neutral surface.
+//
+//  ┌ 12  INT  TAG   SÄNGERSAAL                        1 3/8   1, 2, 5 ┐
+//  │     Anna findet den Brief.                                       │
+//  └──────────────────────────────────────────────────────────────────┘
+Rectangle {
+    id: strip
+
+    required property var texts
+    /// The strip as `scheduleJson` has it (`kind` "scene", "move" or "break").
+    required property var info
+    /// The scene on view.
+    property bool current: false
+
+    readonly property bool scene: info.kind === "scene"
+    readonly property bool coloured: scene && (info.tone || "") !== ""
+    readonly property color ink: coloured ? KanteStyle.stripInk : KanteStyle.textColor
+    readonly property color dimInk: coloured ? KanteStyle.stripInkDim : KanteStyle.mutedTextColor
+    readonly property font figureFont: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
+    readonly property string title: !scene ? texts.t("schedule." + info.kind)
+        : (info.place || info.heading || texts.t("scene.notInBook"))
+    readonly property string second: scene ? (info.synopsis || "") : (info.note || "")
+    /// What a screen reader says of the strip.
+    readonly property string description: {
+        if (!scene) {
+            return [title, second].filter(s => s !== "").join(", ")
+        }
+        const parts = [info.number, info.setting, info.time, title]
+        if (info.length) {
+            parts.push(texts.t("scenelist.length", { length: info.length }))
+        }
+        if (info.cast.length > 0) {
+            parts.push(texts.t("schedule.cast", { numbers: info.cast.join(", ") }))
+        }
+        if (info.not_in_book) {
+            parts.push(texts.t("schedule.cut"))
+        }
+        parts.push(second)
+        return parts.filter(s => s !== "").join(", ")
+    }
+
+    implicitHeight: lines.implicitHeight + Kirigami.Units.smallSpacing * 2
+    color: coloured ? KanteStyle.stripColor(info.tone) : KanteStyle.cardColor
+    // The white strip hardly stands out on the light ground: every strip has a line around it.
+    border.width: 1
+    border.color: KanteStyle.frameColor
+
+    // The scene on view, marked by a bar, not by the colour of the strip.
+    Rectangle {
+        objectName: "currentMark"
+        visible: strip.current
+        width: Kirigami.Units.smallSpacing
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        color: KanteStyle.focusColor
+    }
+
+    ColumnLayout {
+        id: lines
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.leftMargin: Kirigami.Units.largeSpacing
+        anchors.rightMargin: Kirigami.Units.largeSpacing
+        spacing: 0
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.largeSpacing
+
+            Text {
+                objectName: "number"
+                color: strip.ink
+                textFormat: Text.PlainText
+                font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, true)
+                visible: strip.scene
+                Layout.minimumWidth: Kirigami.Units.gridUnit * 1.5
+                text: strip.info.number || ""
+            }
+            Text {
+                objectName: "setting"
+                color: strip.ink
+                font: strip.figureFont
+                textFormat: Text.PlainText
+                visible: text !== ""
+                text: strip.info.setting || ""
+            }
+            Text {
+                objectName: "time"
+                color: strip.ink
+                font: strip.figureFont
+                textFormat: Text.PlainText
+                visible: text !== ""
+                text: strip.info.time || ""
+            }
+            Text {
+                objectName: "title"
+                Layout.fillWidth: true
+                // The place gives way first: the figures stay readable.
+                Layout.minimumWidth: Kirigami.Units.gridUnit * 3
+                text: strip.title
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: strip.ink
+                font.family: KanteStyle.defaultFont.family
+                font.pointSize: KanteStyle.defaultFont.pointSize
+                font.strikeout: strip.info.not_in_book === true
+            }
+            Text {
+                objectName: "cut"
+                color: strip.ink
+                font: strip.figureFont
+                textFormat: Text.PlainText
+                visible: strip.info.not_in_book === true
+                text: strip.texts.t("schedule.cut")
+            }
+            Text {
+                objectName: "length"
+                color: strip.ink
+                font: strip.figureFont
+                textFormat: Text.PlainText
+                visible: text !== ""
+                text: strip.info.length || ""
+            }
+            Text {
+                objectName: "cast"
+                color: strip.ink
+                font: strip.figureFont
+                textFormat: Text.PlainText
+                visible: text !== ""
+                Layout.maximumWidth: strip.width / 4
+                elide: Text.ElideRight
+                text: (strip.info.cast || []).join(", ")
+            }
+        }
+        Text {
+            objectName: "second"
+            visible: text !== ""
+            Layout.fillWidth: true
+            text: strip.second
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: strip.dimInk
+            font: KanteStyle.smallFont
+        }
+    }
+}

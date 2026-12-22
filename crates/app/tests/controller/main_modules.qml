@@ -43,7 +43,7 @@ Item {
         if (window.module !== "stellprobe" || header.module !== "stellprobe") {
             return fail("not Stellprobe: " + window.module)
         }
-        if (window.modules.map(m => m.id).join() !== "screenplay,stellprobe,breakdown,casting,team,locations,material,reports") {
+        if (window.modules.map(m => m.id).join() !== "screenplay,stellprobe,breakdown,schedule,casting,team,locations,material,reports") {
             return fail("modules: " + JSON.stringify(window.modules))
         }
 
@@ -67,8 +67,15 @@ Item {
         }
         header.moduleRequested("screenplay")
 
-        // Casting, team (D-26), material (D-68) and the reports (D-78) are the fourth to the seventh.
-        for (const id of ["casting", "team", "material", "reports"]) {
+        // The shooting schedule (D-79) is the fourth.
+        header.moduleRequested("schedule")
+        if (window.module !== "schedule" || header.module !== "schedule") {
+            return fail("schedule: " + window.module)
+        }
+        header.moduleRequested("screenplay")
+
+        // Casting, team (D-26), locations (D-80), material (D-68), reports (D-78): the fifth to the ninth.
+        for (const id of ["casting", "team", "locations", "material", "reports"]) {
             header.moduleRequested(id)
             if (window.module !== id || header.module !== id) {
                 return fail(id + ": " + window.module)
