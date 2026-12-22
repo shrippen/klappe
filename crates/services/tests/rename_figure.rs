@@ -16,10 +16,8 @@ fn character(id: &str, name: &str, aliases: &[&str]) -> Character {
         name: name.into(),
         short: "AN".into(),
         color: FigureColor::Green,
-        group: None,
-        size_m: None,
         aliases: aliases.iter().map(|a| (*a).into()).collect(),
-        profile: Default::default(),
+        ..Default::default()
     }
 }
 

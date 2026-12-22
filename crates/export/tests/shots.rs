@@ -48,8 +48,8 @@ fn camera(id: &str, label: &str, lens_mm: f64) -> Camera {
     Camera {
         id: id.into(),
         label: label.into(),
-        sensor: Sensor::Super35,
         lens_mm,
+        sensor: Sensor::Super35,
         aspect: 2.39,
         marks: vec![CameraMark {
             at_s: 0.0,
@@ -63,8 +63,7 @@ fn camera(id: &str, label: &str, lens_mm: f64) -> Camera {
             rig: Default::default(),
             lens_mm: None,
         }],
-        follows: None,
-        color: None,
+        ..Default::default()
     }
 }
 

@@ -49,11 +49,7 @@ fn project() -> Project {
     project.locations = vec![Location {
         id: "villa".into(),
         name: "Villa".into(),
-        profile: Default::default(),
-        photos: Vec::new(),
-        blocked: Vec::new(),
-        site: None,
-        set: Default::default(),
+        ..Default::default()
     }];
 
     project

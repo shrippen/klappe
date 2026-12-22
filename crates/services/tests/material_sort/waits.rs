@@ -111,7 +111,7 @@ fn a_copy_that_worked_reports_no_take_back() {
 }
 
 /// A drive unmounted leaves its mount point: nothing is to be written there.
-/// On Windows the drive goes with its letter.
+/// Other systems do not tell the two folders apart (`folder_id`).
 #[cfg(unix)]
 #[test]
 fn an_empty_folder_at_the_target_gets_no_file() {

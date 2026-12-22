@@ -124,6 +124,16 @@ mod tests {
         assert_eq!(leg_rig(&alone, 0), Rig::Drone);
     }
 
+    /// The camera a test starts from must pass the bounds an edit keeps.
+    #[test]
+    fn the_default_camera_is_within_bounds() {
+        let camera = crate::Camera::default();
+
+        assert!(is_camera_lens_mm(camera.lens_mm));
+        assert!(is_aspect(camera.aspect));
+        assert!(is_sensor_width_mm(camera.sensor.width_mm()));
+    }
+
     /// A new way goes on by the rig of the last, but a tripod does not move.
     #[test]
     fn a_way_goes_on_by_its_rig() {

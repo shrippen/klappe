@@ -98,7 +98,7 @@ TestCase {
                 return "Eine Fassung braucht einen Namen."
             }
             if (versions.some(v => v.name.toLowerCase() === name.trim().toLowerCase())) {
-                return "Eine Fassung „" + name.trim() + "“ gibt es schon."
+                return "Den Namen „" + name.trim() + "“ gibt es schon"
             }
             const color = order[versions.length % order.length]
             versions = versions.concat([{ id: "v" + versions.length, name: name.trim(), date: "2026-11-25",

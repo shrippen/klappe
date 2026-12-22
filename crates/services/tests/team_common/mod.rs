@@ -19,9 +19,7 @@ pub fn character(id: &str, name: &str, group: Option<u32>) -> Character {
         short: name[..1].into(),
         color: FigureColor::ALL[0],
         group,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }
 }
 

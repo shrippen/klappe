@@ -403,8 +403,7 @@ mod tests {
                 rig: Default::default(),
                 lens_mm: None,
             }],
-            follows: None,
-            color: None,
+            ..Default::default()
         }];
         plan
     }

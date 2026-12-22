@@ -15,11 +15,9 @@ fn printed_radius(size_m: Option<f64>) -> f64 {
         id: "e".into(),
         name: "Elisabeth".into(),
         short: "E".into(),
-        color: FigureColor::Purple,
-        group: None,
         size_m,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        color: FigureColor::Purple,
+        ..Default::default()
     }];
     let mut plan = FloorPlan::new("a", "Plan A");
     plan.figures = vec![FigureTrack {

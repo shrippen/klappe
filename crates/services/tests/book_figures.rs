@@ -18,10 +18,7 @@ fn character(id: &str, name: &str, short: &str, color: FigureColor) -> Character
         name: name.into(),
         short: short.into(),
         color,
-        group: None,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }
 }
 

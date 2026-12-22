@@ -165,12 +165,8 @@ mod tests {
         Camera {
             id: "a".into(),
             label: "A".into(),
-            sensor: Sensor::Super35,
             lens_mm,
-            aspect: 2.39,
-            marks: vec![],
-            follows: None,
-            color: None,
+            ..Default::default()
         }
     }
 

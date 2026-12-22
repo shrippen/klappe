@@ -2,7 +2,7 @@
 //! has one: the plan, the shot list and the camera pages.
 #![allow(clippy::unwrap_used)]
 
-use klappe_model::{Camera, CameraMark, FloorPlan, Movement, Point, Rig, Sensor, Shot, ShotSize};
+use klappe_model::{Camera, CameraMark, FloorPlan, Movement, Point, Rig, Shot, ShotSize};
 use klappe_stellprobe::{DisplayList, ShotOrder, VectorView};
 
 use crate::canvas::Prim;
@@ -42,9 +42,6 @@ fn plan() -> FloorPlan {
     plan.cameras = vec![Camera {
         id: "a".into(),
         label: "A".into(),
-        sensor: Sensor::Super35,
-        lens_mm: 35.0,
-        aspect: 2.39,
         marks: vec![CameraMark {
             at_s: 0.0,
             at: Point::new(8.0, 12.0),
@@ -57,8 +54,7 @@ fn plan() -> FloorPlan {
             rig: Rig::default(),
             lens_mm: None,
         }],
-        follows: None,
-        color: None,
+        ..Default::default()
     }];
     plan.shots = vec![Shot {
         size: ShotSize::Wide,

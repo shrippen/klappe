@@ -44,11 +44,8 @@ fn height_and_tilt_run_between_marks() {
         id: "a".into(),
         label: "A".into(),
         sensor: klappe_model::Sensor::Super35,
-        lens_mm: 35.0,
-        aspect: 2.39,
         marks: vec![aimed(2.0, 2.0, 1.0, 0.0), aimed(10.0, 0.0, 3.0, -20.0)],
-        follows: None,
-        color: None,
+        ..Default::default()
     };
 
     assert_eq!(aim_at(&camera, 0.0), Some((1.0, 0.0)));

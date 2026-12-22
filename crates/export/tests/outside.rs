@@ -5,7 +5,7 @@
 #![allow(clippy::unwrap_used)]
 
 use klappe_export::{svg, LampTexts, Orientation, Page, Paper, ShotTexts, Texts, Theme};
-use klappe_model::{Camera, CameraMark, FloorPlan, Note, Point, Project, Sensor, SetPlan};
+use klappe_model::{Camera, CameraMark, FloorPlan, Note, Point, Project, SetPlan};
 use klappe_stellprobe::render;
 
 fn page() -> Page {
@@ -174,9 +174,6 @@ fn the_view_cone_stays_in_the_room_beside_an_outside_note() {
     plan.cameras = vec![Camera {
         id: "c".into(),
         label: "A".into(),
-        sensor: Sensor::Super35,
-        lens_mm: 35.0,
-        aspect: 2.39,
         marks: vec![CameraMark {
             at_s: 0.0,
             at: Point::new(2.0, 6.5),
@@ -189,8 +186,7 @@ fn the_view_cone_stays_in_the_room_beside_an_outside_note() {
             rig: Default::default(),
             lens_mm: None,
         }],
-        follows: None,
-        color: None,
+        ..Default::default()
     }];
     let list = render(&project, &room, &plan, 0.0, &|_| None);
     let out = svg(&list, &page(), Theme::Light).unwrap();

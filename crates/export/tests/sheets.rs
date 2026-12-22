@@ -63,8 +63,7 @@ fn plan(shots: usize) -> FloorPlan {
             rig: Rig::default(),
             lens_mm: None,
         }],
-        follows: None,
-        color: None,
+        ..Default::default()
     }];
     plan.shots = (1..=shots)
         .map(|n| Shot {

@@ -18,11 +18,10 @@ fn list(size_m: Option<f64>, group: Option<u32>) -> DisplayList {
         id: "e".into(),
         name: "Elisabeth".into(),
         short: "E".into(),
-        color: FigureColor::Purple,
         group,
         size_m,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        color: FigureColor::Purple,
+        ..Default::default()
     }];
     let mut plan = FloorPlan::new("a", "Plan A");
     plan.figures = vec![FigureTrack {

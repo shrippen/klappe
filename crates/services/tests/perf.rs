@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use klappe_model::{
     Arrival, Camera, CameraMark, Character, Dash, Departure, Drawing, DrawingShape, FigureColor,
     FigureTrack, Fill, FloorPlan, Light, LightKind, Location, Mark, Place, Pose, Project, Rig,
-    Scene, Sensor, SetObject, SetPlan, Shot, Wall,
+    Scene, SetObject, SetPlan, Shot, Wall,
 };
 use klappe_services::{Looping, PlanEdit, PlanMode, Point, Session, Source};
 
@@ -73,10 +73,7 @@ fn character(i: usize) -> Character {
         name: format!("Figur {i}"),
         short: format!("F{i}"),
         color: FigureColor::ALL[i % FigureColor::ALL.len()],
-        group: None,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }
 }
 
@@ -114,12 +111,8 @@ fn camera(i: usize) -> Camera {
     Camera {
         id: format!("cam{i}"),
         label: format!("{}", (b'A' + i as u8) as char),
-        sensor: Sensor::Super35,
-        lens_mm: 35.0,
-        aspect: 2.39,
         marks,
-        follows: None,
-        color: None,
+        ..Default::default()
     }
 }
 
@@ -284,11 +277,8 @@ fn big_project() -> Project {
     project.locations = vec![Location {
         id: "l1".into(),
         name: "Halle".into(),
-        profile: Default::default(),
-        photos: Vec::new(),
-        blocked: Vec::new(),
         set,
-        site: None,
+        ..Default::default()
     }];
     project.scenes = vec![Scene {
         id: "s1".into(),

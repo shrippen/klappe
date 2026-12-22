@@ -1,7 +1,7 @@
 use super::*;
 use klappe_model::{
     Arrival, Camera, CameraMark, Curve, Departure, Mark, ObjectMark, ObjectShape, ObjectTrack,
-    Pose, Sensor, SetObject,
+    Pose, SetObject,
 };
 
 const NEAR_DEG: f64 = 1e-6;
@@ -232,9 +232,6 @@ fn a_camera_target_is_its_place() {
     let camera = Camera {
         id: "k".into(),
         label: "K".into(),
-        sensor: Sensor::Super35,
-        lens_mm: 35.0,
-        aspect: 2.39,
         marks: vec![CameraMark {
             at_s: 0.0,
             at: Point::new(0.0, -10.0),
@@ -247,8 +244,7 @@ fn a_camera_target_is_its_place() {
             rig: Default::default(),
             lens_mm: None,
         }],
-        follows: None,
-        color: None,
+        ..Default::default()
     };
     let mut plan = plan_of(vec![figure(
         "a",

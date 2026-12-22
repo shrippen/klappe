@@ -174,15 +174,13 @@ pub fn ordered_shots(plan: &FloorPlan, order: ShotOrder) -> Vec<(usize, &Shot)> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use klappe_model::{Camera, CameraMark, Sensor, ShotSize};
+    use klappe_model::{Camera, CameraMark, ShotSize};
 
     fn camera(id: &str, lens_mm: f64, places: &[(f64, f64, f64)]) -> Camera {
         Camera {
             id: id.into(),
             label: id.to_uppercase(),
-            sensor: Sensor::Super35,
             lens_mm,
-            aspect: 2.39,
             marks: places
                 .iter()
                 .map(|&(at_s, x_m, y_m)| CameraMark {
@@ -198,8 +196,7 @@ mod tests {
                     lens_mm: None,
                 })
                 .collect(),
-            follows: None,
-            color: None,
+            ..Default::default()
         }
     }
 

@@ -22,9 +22,7 @@ fn character(id: &str, group: Option<u32>) -> Character {
         short: id[..1].to_uppercase(),
         color: FigureColor::ALL[0],
         group,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }
 }
 
@@ -70,11 +68,8 @@ fn make(name: &str) -> PathBuf {
     project.locations = vec![Location {
         id: "leuchtturm".into(),
         name: "Leuchtturm".into(),
-        profile: Default::default(),
-        photos: Vec::new(),
-        blocked: Vec::new(),
-        site: None,
         set,
+        ..Default::default()
     }];
     project.characters = vec![
         character("anna", None),

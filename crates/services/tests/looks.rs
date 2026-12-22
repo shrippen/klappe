@@ -20,10 +20,7 @@ fn character(id: &str) -> Character {
         name: id.to_uppercase(),
         short: id[..1].to_uppercase(),
         color: FigureColor::ALL[0],
-        group: None,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }
 }
 

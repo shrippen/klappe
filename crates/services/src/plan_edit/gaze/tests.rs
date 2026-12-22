@@ -31,10 +31,7 @@ pub(super) fn walker() -> Project {
             name: id.to_uppercase(),
             short: id.to_uppercase(),
             color: FigureColor::Red,
-            group: None,
-            size_m: None,
-            aliases: Vec::new(),
-            profile: Default::default(),
+            ..Default::default()
         })
         .to_vec();
     project.scenes[0].plans[0].figures = vec![FigureTrack {

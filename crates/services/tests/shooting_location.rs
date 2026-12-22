@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_model::{BookState, FloorPlan, Location, Place, Project, Scene, SetPlan};
+use klappe_model::{BookState, FloorPlan, Location, Place, Project, Scene};
 use klappe_services::{Language, LocationPlace, PlaceEdit, ProjectEdit, ServiceError, Session};
 
 const BOOK: &str = "INT. WACHRAUM – NACHT #14#\n\nNebel.\n\n\
@@ -15,11 +15,7 @@ fn location(id: &str, name: &str) -> Location {
     Location {
         id: id.into(),
         name: name.into(),
-        profile: Default::default(),
-        photos: Vec::new(),
-        blocked: Vec::new(),
-        site: None,
-        set: SetPlan::default(),
+        ..Default::default()
     }
 }
 

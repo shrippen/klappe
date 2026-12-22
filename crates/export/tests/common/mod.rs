@@ -19,10 +19,7 @@ pub fn project() -> Project {
         name: "Elisabeth".into(),
         short: "E".into(),
         color: FigureColor::Purple,
-        group: None,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }];
     p
 }
@@ -97,8 +94,7 @@ pub fn plan() -> FloorPlan {
             rig: Default::default(),
             lens_mm: None,
         }],
-        follows: None,
-        color: None,
+        ..Default::default()
     }];
     p.lights = vec![Light {
         id: "l1".into(),

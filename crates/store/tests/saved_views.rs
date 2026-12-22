@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klappe_model::{FloorPlan, Location, Point, Project, SavedView, Scene, SetPlan, Sketch};
+use klappe_model::{FloorPlan, Location, Point, Project, SavedView, Scene, Sketch};
 use klappe_store::{load, save, StoreError};
 
 const PROJECT_FILE: &str = "projekt.toml";
@@ -79,11 +79,7 @@ fn sketches_are_part_of_the_plan_and_optional() {
     project.locations.push(Location {
         id: "saal".into(),
         name: "Saal".into(),
-        profile: Default::default(),
-        photos: Vec::new(),
-        blocked: Vec::new(),
-        site: None,
-        set: SetPlan::default(),
+        ..Default::default()
     });
     let mut plan = FloorPlan::new("plan-a", "Plan A");
     save(&dir, &scene_with(&project, plan.clone()), None).unwrap();

@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_model::{BookState, Character, FigureColor, Location, Place, Project, Scene, SetPlan};
+use klappe_model::{BookState, Character, FigureColor, Location, Place, Project, Scene};
 use klappe_services::{
     error_text, BreakdownEdit, ElementCategory, Language, ProjectEdit, Report, ReportFormat,
     ReportRow, Session,
@@ -20,10 +20,7 @@ fn character(id: &str) -> Character {
         name: id.to_uppercase(),
         short: id[..1].to_uppercase(),
         color: FigureColor::ALL[0],
-        group: None,
-        size_m: None,
-        aliases: Vec::new(),
-        profile: Default::default(),
+        ..Default::default()
     }
 }
 
@@ -52,11 +49,7 @@ fn open(name: &str) -> Session {
     project.locations = vec![Location {
         id: "leuchtturm".into(),
         name: "Leuchtturm".into(),
-        profile: Default::default(),
-        photos: Vec::new(),
-        blocked: Vec::new(),
-        site: None,
-        set: SetPlan::default(),
+        ..Default::default()
     }];
     project.characters = vec![character("anna"), character("bob"), character("carl")];
     project.scenes = vec![
