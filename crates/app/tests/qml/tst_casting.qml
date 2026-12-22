@@ -472,7 +472,7 @@ TestCase {
         tryCompare(viewer, "visible", false)
     }
 
-    // The file chosen is for the role the dialog was opened for; of dropped files the first.
+    // Of dropped files the first; none changes nothing.
     function test_the_photo_is_added_and_removed_for_the_right_role() {
         withPhotos()
         const v = view()
@@ -483,5 +483,27 @@ TestCase {
         photo.set("anna", [])
 
         compare(fake.calls, [["removeRolePhoto", "anna"], ["setRolePhoto", "anna", "file:///a.png"]])
+    }
+
+    // The file is for the role the dialog was opened for, also when another is shown by then.
+    function test_a_chosen_photo_is_for_the_first_role() {
+        withPhotos()
+        const v = view()
+        const photo = findChild(profile(v, "anna"), "rolePhoto")
+        const picker = findChild(photo, "picker")
+        verify(picker)
+        compare(picker.title, de.t("role.photoReplace"))
+
+        findChild(photo, "choose").clicked()
+        v.roleId = "bert"
+        picker.accepted()
+
+        compare(fake.calls.length, 1)
+        compare(fake.calls[0].slice(0, 2), ["setRolePhoto", "anna"])
+
+        // The dialog is a window of its own and hands the keyboard back.
+        compare(picker.returnTo, v.Window.window)
+        picker.close()
+        tryCompare(v.Window.window, "active", true)
     }
 }

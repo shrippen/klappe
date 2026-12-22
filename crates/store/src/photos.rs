@@ -1,4 +1,4 @@
-//! Photos of the project folder (`fotos/`, FORMAT.md), of a location and later of a role. The
+//! Photos of the project folder (`fotos/`, FORMAT.md), of a location or a role. The
 //! caller hands in a JPEG it wrote anew, the name is the hash of the content. Like `bilder/`,
 //! nothing here is ever removed.
 

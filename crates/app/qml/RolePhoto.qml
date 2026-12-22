@@ -26,6 +26,7 @@ ColumnLayout {
     readonly property string roleId: role ? role.id : ""
     readonly property string file: role && role.profile ? role.profile.photo || "" : ""
     readonly property string url: file === "" ? "" : folderUrl + "/" + file
+    readonly property string chooseText: texts.t(file === "" ? "role.photoAdd" : "role.photoReplace")
     readonly property real thumbSize: Kirigami.Units.gridUnit * 9
 
     // The large view is of the role before.
@@ -69,7 +70,7 @@ ColumnLayout {
     RowLayout {
         KanteButton {
             objectName: "choose"
-            text: section.texts.t(section.file === "" ? "role.photoAdd" : "role.photoReplace")
+            text: section.chooseText
             onClicked: {
                 // The file is for the role shown now, also when another is shown on accept.
                 picker.roleId = section.roleId
@@ -89,10 +90,11 @@ ColumnLayout {
     AppFileDialog {
         id: picker
         objectName: "picker"
+        returnTo: section.Window.window
 
         property string roleId: ""
 
-        title: section.texts.t("role.photoAdd")
+        title: section.chooseText
         fileMode: FileDialog.OpenFile
         nameFilters: [section.texts.t("locations.photoFilter")]
         onAccepted: section.set(roleId, [selectedFile])
