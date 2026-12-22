@@ -38,6 +38,7 @@ Kirigami.ApplicationWindow {
         { id: "screenplay", name: "module.screenplay", icon: "document-edit" },
         { id: "stellprobe", name: "module.stellprobe", icon: "view-split-left-right" },
         { id: "breakdown", name: "module.breakdown", icon: "view-list-details" },
+        { id: "schedule", name: "module.schedule", icon: "view-calendar-list" },
         { id: "casting", name: "module.casting", icon: "view-media-artist" },
         { id: "team", name: "module.team", icon: "system-users" },
         { id: "material", name: "module.material", icon: "folder-video" },
@@ -295,6 +296,17 @@ Kirigami.ApplicationWindow {
                         enabled: !backupNotice.blocking
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        texts: texts
+                        controller: ctl
+                    }
+
+                    DrehplanView {
+                        objectName: "schedule"
+                        visible: ctl.loaded && root.module === "schedule"
+                        enabled: !backupNotice.blocking
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        tierWidth: root.width
                         texts: texts
                         controller: ctl
                     }

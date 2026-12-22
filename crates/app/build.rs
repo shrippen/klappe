@@ -129,6 +129,13 @@ const PAGES: &[&str] = &[
     "qml/CharacterEditor.qml",
     "qml/PlaceEditor.qml",
     "qml/BreakdownView.qml",
+    "qml/DrehplanView.qml",
+    "qml/ScheduleDayHead.qml",
+    "qml/ScheduleDialogs.qml",
+    "qml/ScheduleList.qml",
+    "qml/ScheduleMenus.qml",
+    "qml/ScheduleStrip.qml",
+    "qml/ScheduleVersions.qml",
     "qml/CastingView.qml",
     "qml/CastingList.qml",
     "qml/CastingEditor.qml",
@@ -190,6 +197,7 @@ fn main() {
             "qml/TrackData.js",
             "qml/VfxRows.js",
             "qml/PlanData.js",
+            "qml/ScheduleData.js",
         ])
         .qt_module("Quick")
         .qt_module("Widgets")

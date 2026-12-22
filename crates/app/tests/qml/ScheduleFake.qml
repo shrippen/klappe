@@ -1,0 +1,54 @@
+import QtQuick
+
+// A controller for the schedule module: `board` is what `scheduleJson` answers, `edits` what
+// was sent.
+QtObject {
+    id: fake
+
+    property bool loaded: true
+    property string status: ""
+    property string sceneId: ""
+    property int sessionRevision: 0
+    property var edits: []
+    property var picked: []
+    property var board: fake.example()
+
+    function scene(id, number, synopsis, tone) {
+        return { kind: "scene", scene: id, number: number, heading: "INT. SAAL " + number, place: "SAAL " + number,
+                 setting: "INT", time: "TAG", tone: tone === undefined ? "int-day" : tone, synopsis: synopsis,
+                 length: "1 3/8", not_in_book: false, eighths: 11, cast: [1, 2], note: "" }
+    }
+
+    function day(id, strips) {
+        return { id: id, date: "2027-03-15", unit: 1, strips: strips, scenes: strips.length, eighths: 11,
+                 prestop_s: 0, planned_min: 0, pages: "1 3/8", prestop: "", planned: "" }
+    }
+
+    function example() {
+        return {
+            versions: [{ id: "a", name: "A", active: true }],
+            shown: { id: "a", name: "A", active: true,
+                     days: [day("d1", [scene("s1", "1", "Die Wache schläft."), scene("s2", "2", "")]),
+                            day("d2", [scene("s3", "3", "", "")])],
+                     unscheduled: [scene("s4", "4", "")] }
+        }
+    }
+
+    function scheduleJson(id) {
+        return JSON.stringify(board)
+    }
+
+    function editSchedule(edit) {
+        edits = edits.concat([JSON.parse(edit)])
+        return true
+    }
+
+    function selectScene(id) {
+        picked = picked.concat([id])
+        sceneId = id
+    }
+
+    function clearStatus() {
+        status = ""
+    }
+}

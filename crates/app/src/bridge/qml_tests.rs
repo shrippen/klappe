@@ -14,6 +14,9 @@ const IMAGE_PROJECT: &str = "bild-projekt";
 /// The project `script_untouched.qml` opens: its screenplay has CRLF line ends and a no-break
 /// space, which the editor's text area does not give back as it got them.
 const CRLF_PROJECT: &str = "crlf-projekt";
+/// The project `schedule.qml` plans the shooting days of: four scenes, one with a synopsis.
+const SCHEDULE_PROJECT: &str = "drehplan-projekt";
+const SCHEDULE_SCRIPT: &str = "INT. SAAL - TAG\n\n= Die Wache schläft.\n\nStille.\n\nEXT. HOF - NACHT\n\nRegen.\n\nINT. TURM - NACHT\n\nWind.\n\nEXT. TOR - TAG\n\nSonne.\n";
 const LOCKED_DIR: &str = "gesperrt";
 const LOCKED_SCENARIO: &str = "project_folder_unsaved.qml";
 const LOCKED_PROJECTS: [&str; 2] = ["liste.klappe", "offen.klappe"];
@@ -260,6 +263,15 @@ fn write_crlf_project(base: &Path) {
     std::fs::write(dir.join("drehbuch.fountain"), CRLF_SCRIPT).unwrap();
 }
 
+fn write_schedule_project(base: &Path) {
+    let dir = base.join(SCHEDULE_PROJECT);
+    let session =
+        klappe_services::Session::create(&dir, "Drehplan", klappe_services::Language::German);
+
+    assert!(session.is_ok());
+    std::fs::write(dir.join("drehbuch.fountain"), SCHEDULE_SCRIPT).unwrap();
+}
+
 /// Whether a folder without write rights keeps a file out: not so for root, as in the CI
 /// container, where the scenario of `write_locked_projects` cannot run.
 fn folder_lock_works(base: &Path) -> bool {
@@ -466,6 +478,7 @@ fn controller_scenarios_hold() {
     copy_example(&base);
     write_crlf_project(&base);
     write_hervor_project(&base);
+    write_schedule_project(&base);
     write_material_card(&base);
     let (report, later) = write_abzug_reports(&base);
     play_offloads_when_marked(&base, report, later);
