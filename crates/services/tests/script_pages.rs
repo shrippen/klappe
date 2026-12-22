@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    HeaderLine, Language, LineSlack, Numbering, PrintFace, PrintUnderline, ProjectEdit, Revisions,
-    SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper, ScriptPrint, ScriptSetup,
+    HeaderLine, Language, LineSlack, Numbering, PrintFace, PrintPart, PrintUnderline, ProjectEdit,
+    Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper, ScriptPrint, ScriptSetup,
     ScriptWords, ServiceError, Session,
 };
 
@@ -480,12 +480,12 @@ fn a_refused_output_keeps_the_papers_of_the_project() {
     let mut s = session("pages-paper-refused", "");
     let path = out("pages-paper-refused.pdf");
 
-    let none = s.export_script_on(&path, &PRINT, ScriptPaper::Letter);
+    let none = s.export_script_on(&path, &PRINT, &PrintPart::Book, ScriptPaper::Letter);
     assert!(matches!(none, Err(ServiceError::NoScript)));
     assert_eq!(s.project().script.paper, ScriptPaper::A4);
 
     s.set_script_text(&scene(1, 3));
-    s.export_script_on(&path, &PRINT, ScriptPaper::Letter)
+    s.export_script_on(&path, &PRINT, &PrintPart::Book, ScriptPaper::Letter)
         .unwrap();
     assert_eq!(s.project().script.paper, ScriptPaper::Letter);
 }
@@ -497,7 +497,12 @@ fn a_refused_output_leaves_a_saved_project_clean() {
     s.save(klappe_services::OnOutside::Overwrite).unwrap();
     assert!(!s.is_dirty());
 
-    let none = s.export_script_on(&out("pages-paper-clean.pdf"), &PRINT, ScriptPaper::Letter);
+    let none = s.export_script_on(
+        &out("pages-paper-clean.pdf"),
+        &PRINT,
+        &PrintPart::Book,
+        ScriptPaper::Letter,
+    );
 
     assert!(matches!(none, Err(ServiceError::NoScript)));
     assert!(!s.is_dirty());
@@ -512,7 +517,7 @@ fn a_refused_output_keeps_the_layout() {
     let before = s.script_pages().cloned();
     let folder = out("pages-paper-layout");
 
-    let refused = s.export_script_on(&folder, &PRINT, ScriptPaper::Letter);
+    let refused = s.export_script_on(&folder, &PRINT, &PrintPart::Book, ScriptPaper::Letter);
 
     assert!(refused.is_err());
     assert_eq!(s.project().script.paper, ScriptPaper::A4);

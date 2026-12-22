@@ -45,7 +45,7 @@ use klappe_services::{
 };
 use open::open_project;
 use script::{
-    print_of, script_check, script_file, script_pdf, sides_pdf, treatment_pdf, PrintFlags,
+    part_of, print_of, script_check, script_file, script_pdf, sides_pdf, treatment_pdf, PrintFlags,
 };
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -162,6 +162,13 @@ enum Command {
         /// numbers, without a title page; implies --revisions.
         #[arg(long)]
         changed_pages: bool,
+        /// Print only the pages of these scenes by their printed numbers, as `12, 14, 20-23`,
+        /// under their page numbers (K-12).
+        #[arg(long, conflicts_with = "pages")]
+        scenes: Option<String>,
+        /// Print only these pages by their numbers, as `3-7, 9, 12A` (K-12).
+        #[arg(long)]
+        pages: Option<String>,
     },
     /// The treatment as PDF in Courier (K-18): title and author, the sections as headings and
     /// the synopses of the scenes as paragraphs; names the scenes without a synopsis on stderr.
@@ -317,6 +324,8 @@ fn main() -> ExitCode {
             header,
             revisions,
             changed_pages,
+            scenes,
+            pages,
         } => {
             let flags = PrintFlags {
                 scene_numbers,
@@ -326,7 +335,7 @@ fn main() -> ExitCode {
             };
             let print = print_of(language_of(language), flags);
 
-            script_pdf(&project, &out, paper, &print)
+            script_pdf(&project, &out, paper, (&print, &part_of(scenes, pages)))
         }
         Command::TreatmentPdf {
             project,
