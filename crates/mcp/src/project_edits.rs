@@ -102,6 +102,7 @@ ExcludeSuggestion { scene, element }
 TakeSuggestion { scene, element }
 AddSceneCharacter { scene, character }
 RemoveSceneCharacter { scene, character }
+ExcludeSceneCharacter { scene, character }
 SetObjectElement { location, object, element: id or null }
 AddLook { character, name }
 EditLook { id, name }

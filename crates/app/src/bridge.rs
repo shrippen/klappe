@@ -2144,6 +2144,15 @@ pub mod qobject {
         #[cxx_name = "excludeSuggestion"]
         fn exclude_suggestion(self: Pin<&mut Self>, scene: &QString, element: &QString) -> bool;
 
+        /// Turns a suggested silent character down for the scene (K-68).
+        #[qinvokable]
+        #[cxx_name = "excludeSceneCharacter"]
+        fn exclude_scene_character(
+            self: Pin<&mut Self>,
+            scene: &QString,
+            character: &QString,
+        ) -> bool;
+
         /// A character without a line (silent, extra) is in the scene.
         #[qinvokable]
         #[cxx_name = "addSceneCharacter"]

@@ -8,10 +8,11 @@ import "ProjectData.js" as ProjectData
 // D-22: the sheet of the scene on view. Story day, pre-stop, planned shooting time, continuity and
 // the note for the production; the figures (those with a cue are fixed, silent ones and extras
 // come and go); the elements per category, only the categories that have some; and what the set
-// suggests. A field is taken when its editing ends: one undo step per change. A figure's chip
-// shows its look and opens the menu of its looks (D-25); costume and make-up also list the
-// elements of the looks worn, without a cross: they leave with the look. An element's own chip
-// opens its quantity and note in this scene (K-66).
+// suggests; figures the action names are suggested below the figures (K-68). A field is taken
+// when its editing ends: one undo step per change. A figure's chip shows its look and opens the
+// menu of its looks (D-25); costume and make-up also list the elements of the looks worn, without
+// a cross: they leave with the look. An element's own chip opens its quantity and note in this
+// scene (K-66).
 //
 //  ┌ 12  INT. SAAL – TAG ────────────────────────┐
 //  │ Spieltag [3]  Vorstopp [1:30]  Drehdauer [2:00]│
@@ -273,6 +274,28 @@ KanteScrollArea {
                 model: sheetView.otherFigures.map(f => sheetView.nameOfFigure(f))
                 onActivated: index => sheetView.controller.addSceneCharacter(sheetView.scene.id, sheetView.otherFigures[index].id)
             }
+            // K-68: figures an action line names that could be there without a line.
+            Flow {
+                visible: silentRows.count > 0
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.largeSpacing
+
+                Repeater {
+                    id: silentRows
+                    model: sheetView.sheet ? sheetView.sheet.silent_suggestions || [] : []
+                    delegate: SuggestionRow {
+                        required property var modelData
+                        objectName: "silent." + modelData.id
+                        text: sheetView.nameOfFigure(modelData)
+                        chipColor: KanteStyle.labelColor(modelData.color)
+                        removeText: sheetView.texts.t("sheet.exclude", { name: "%1" })
+                        takeName: sheetView.texts.t("sheet.take", { name: modelData.name })
+                        toolTip: sheetView.texts.t("sheet.suggestionSilent")
+                        onExcluded: sheetView.controller.excludeSceneCharacter(sheetView.scene.id, modelData.id)
+                        onTaken: sheetView.controller.addSceneCharacter(sheetView.scene.id, modelData.id)
+                    }
+                }
+            }
         }
 
         // The elements: a row for each category that has some.
@@ -391,7 +414,7 @@ KanteScrollArea {
         }
 
         // Elements this sheet does not list that the set offers or whose name is in the scene's
-        // text (D-23). Not the sheet's yet: the chip is dimmed (Kante has no dashed chip), ✓ takes it, × turns it down.
+        // text (D-23).
         ColumnLayout {
             visible: sheetView.sheet !== null && sheetView.sheet.suggestions.length > 0
             Layout.fillWidth: true
@@ -404,31 +427,19 @@ KanteScrollArea {
 
                 Repeater {
                     model: sheetView.sheet ? sheetView.sheet.suggestions : []
-                    delegate: RowLayout {
+                    delegate: SuggestionRow {
                         id: suggestion
                         required property var modelData
                         objectName: "suggestion." + modelData.element
-                        spacing: Kirigami.Units.smallSpacing
-
-                        ElementChip {
-                            objectName: "suggestionChip"
-                            opacity: KanteStyle.dimOpacity
-                            text: suggestion.modelData.name
-                            removable: true
-                            interactive: false
-                            removeText: sheetView.texts.t("sheet.exclude", { name: "%1" })
-                            toolTip: sheetView.texts.t("elementCategory." + suggestion.modelData.category)
-                                + " · " + (suggestion.modelData.object === null ? sheetView.texts.t("sheet.suggestionText")
-                                    : sheetView.texts.t("sheet.suggestionFrom", { object: suggestion.modelData.object }))
-                            onRemoveRequested: sheetView.controller.excludeSuggestion(sheetView.scene.id, suggestion.modelData.element)
-                        }
-                        KanteButton {
-                            objectName: "take"
-                            size: KanteButton.Size.Small
-                            text: "✓"
-                            Accessible.name: sheetView.texts.t("sheet.take", { name: suggestion.modelData.name })
-                            onClicked: sheetView.controller.takeSuggestion(sheetView.scene.id, suggestion.modelData.element)
-                        }
+                        text: modelData.name
+                        chipColor: KanteStyle.mutedTextColor
+                        removeText: sheetView.texts.t("sheet.exclude", { name: "%1" })
+                        takeName: sheetView.texts.t("sheet.take", { name: modelData.name })
+                        toolTip: sheetView.texts.t("elementCategory." + modelData.category)
+                            + " · " + (modelData.object === null ? sheetView.texts.t("sheet.suggestionText")
+                                : sheetView.texts.t("sheet.suggestionFrom", { object: modelData.object }))
+                        onExcluded: sheetView.controller.excludeSuggestion(sheetView.scene.id, modelData.element)
+                        onTaken: sheetView.controller.takeSuggestion(sheetView.scene.id, modelData.element)
                     }
                 }
             }
