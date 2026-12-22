@@ -27,6 +27,8 @@ klappe-abgleich = { path = "crates/abgleich" }
 klappe-datenblatt = { path = "crates/datenblatt" }
 klappe-unterwegs = { path = "crates/unterwegs" }
 thiserror = "2"
+# Composed and decomposed letters: paths compared (abgleich/), PDF text (export/). MIT/Apache-2.0.
+unicode-normalization = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 toml = "1"

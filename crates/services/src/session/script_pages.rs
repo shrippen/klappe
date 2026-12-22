@@ -7,6 +7,7 @@ use super::Session;
 use crate::catalog::Language;
 use crate::error::ServiceError;
 use crate::page_lines::Running;
+use crate::recipients::check_printable;
 use crate::script_pages::{
     lay_out, Layout, PageLock, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint, Source,
 };
@@ -320,6 +321,7 @@ impl Session {
         print: &ScriptPrint,
         part: &PrintPart,
     ) -> Result<ScriptSheet, ServiceError> {
+        check_printable(print.watermark.as_slice())?;
         if let PrintPart::Sides(figure) = part {
             return self.sides_sheet(figure, print);
         }
