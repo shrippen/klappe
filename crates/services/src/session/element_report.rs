@@ -40,8 +40,9 @@ struct Need<'a> {
 }
 
 impl Session {
-    /// Category, element, status, scenes, pages, count and amounts per scene of every element in a scene of the
-    /// book (on the sheet or in a worn look), by category in the sheet's order, then by name.
+    /// Category, element, status, scenes, pages, count and amounts per scene of every element in
+    /// a scene of the book (on the sheet or in a worn look), by category in the sheet's order,
+    /// then by name.
     /// A page is the one the scene's heading is on, once.
     pub(super) fn element_table(&self, language: Language) -> ReportTable {
         let t = |k: &str| language.text(k);
