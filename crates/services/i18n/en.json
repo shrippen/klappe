@@ -2352,6 +2352,7 @@
  "error.setNewer": "The file of device {device} in unterwegs/vfx/ has a newer format and is not read.",
  "error.setConflict": "The file of device {device} in unterwegs/vfx/ has a Git conflict (line {line}) and is not read.",
  "error.setUnreadable": "The file of device {device} in unterwegs/vfx/ cannot be read: {detail}",
+ "device.replaced": "Device id was unusable, made a new one; old file: {file}",
  "error.setDevice": "This machine's device id is not eight hex digits: {detail}",
  "error.setRefused": "Not accepted for the set: {detail}",
  "error.setNotDone": "The set data does not say {detail} is done."

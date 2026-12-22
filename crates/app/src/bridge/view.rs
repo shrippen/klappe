@@ -19,10 +19,11 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    error_text, track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList, DoorSide,
-    ElementCategory, Fade, FieldLevel, FigureColor, Fill, Gender, Grid, Hinge, Language, Layer,
-    LightKind, LocationKind, Movement, Point, Pose, Rig, RoleSize, SceneNumbering, ScriptLanguage,
-    ScriptWords, ServiceError, Session, ShotOrder, ShotSize, Snapping, Source, Venue,
+    device_notice, error_text, track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList,
+    DoorSide, ElementCategory, Fade, FieldLevel, FigureColor, Fill, Gender, Grid, Hinge, Language,
+    Layer, LightKind, LocationKind, Movement, Point, Pose, Rig, RoleSize, SceneNumbering,
+    ScriptLanguage, ScriptWords, ServiceError, Session, ShotOrder, ShotSize, Snapping, Source,
+    Venue,
 };
 use serde_json::json;
 use std::path::Path;
@@ -467,7 +468,16 @@ impl qobject::Controller {
         // The plan set here is the project's: a preview is gone.
         self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
         self.as_mut().show(values);
-        self.show_set(Reread::IfEdited);
+        self.as_mut().show_set(Reread::IfEdited);
+        self.show_device();
+    }
+
+    /// Tells that the device id was made anew, if what ran before needed it and it was
+    /// unusable. Not on the status line: there, one message replaces the other.
+    pub(super) fn show_device(self: Pin<&mut Self>) {
+        if let Some(text) = device_notice(self.rust().language) {
+            self.set_device_notice(q(&text));
+        }
     }
 
     /// Sets the properties from `v`; each signals only when its value changed.

@@ -91,6 +91,7 @@ pub struct ControllerRust {
     /// What the window knows of card offloads (D-70).
     pub(super) offload: super::offload::Offloads,
     pub(super) example_aside: QString,
+    pub(super) device_notice: QString,
     pub(super) import_report: QString,
     pub(super) backup_state: QString,
     pub(super) backup_message: QString,

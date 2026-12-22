@@ -14,7 +14,7 @@
 //! read_catalogs, write_catalog, read_source_paths, scan_folder, probe_folder   the material sources (material.rs): the catalogues of `material/` as bytes, this machine's folders for them, the scan and the metadata of a source folder; read_offload_runs, read_taken_runs, write_taken_runs, offload_stamp: the report of klappe-abzug and the runs taken from it
 //! read_move_logs, write_move_log, remove_move_log, move_file, file_place, sync_moves, lock_moves, Spelling   files of a source moved into other folders, with the log that undoes it and the lock against a second window, and how the project sorts (material/arrange.rs); read_klecks_runs, remove_klecks_run: the recordings Klecks is reading (material/klecks.rs)
 //! sync_files, read_sync_file, write_sync_file, remove_sync_file, state_file, read_state, write_state, remove_state, konto_file, read_konto, write_konto, remove_konto, sync_key, move_sync_files, SyncFile   the WebDAV sync's files (abgleich.rs): the project's files with hashes, one file by its plain relative path, the sync state and the account outside the project
-//! read_device_files, write_device_file, this_device   the files of Klappe Companion's modules in `unterwegs/` as bytes, and this machine's device id (unterwegs.rs)
+//! read_device_files, write_device_file, this_device, take_replaced_device   the files of Klappe Companion's modules in `unterwegs/` as bytes, and this machine's device id (unterwegs.rs)
 //! write_atomic, write_tree, project_mtime, ..  whole-folder file operations (tree.rs)
 //! read_files, folder_size, free_sibling, free_numbered, set_aside, move_folder, move_to_trash   a folder as bytes, its size, a free name beside it, renamed to one, moved (copied and trashed across disks), the system trash (folder.rs)
 //! ```
@@ -96,7 +96,7 @@ pub use photos::{add_photo, is_photo_path};
 pub use places::{load_places, save_places};
 pub use template::{builtin_templates, check_template, load_template_file, save_template_file};
 pub use tree::{is_empty_dir, project_mtime, remove_prefixed, write_atomic, write_tree};
-pub use unterwegs::{read_device_files, this_device, write_device_file};
+pub use unterwegs::{read_device_files, take_replaced_device, this_device, write_device_file};
 pub use versions::{
     load_version_text, load_versions, remove_version_text, save_version_text, save_versions,
 };

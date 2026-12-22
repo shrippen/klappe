@@ -264,6 +264,12 @@ Kirigami.ApplicationWindow {
                         controller: ctl
                     }
 
+                    DeviceNotice {
+                        Layout.fillWidth: true
+                        Layout.margins: Kirigami.Units.smallSpacing
+                        controller: ctl
+                    }
+
                     BookNotice {
                         Layout.fillWidth: true
                         Layout.margins: Kirigami.Units.smallSpacing

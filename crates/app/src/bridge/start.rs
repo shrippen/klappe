@@ -70,6 +70,7 @@ impl ControllerRust {
             material_source: String::new(),
             offload: Default::default(),
             example_aside: QString::default(),
+            device_notice: QString::default(),
             import_report: QString::default(),
             notice,
             texts: q(language.json()),

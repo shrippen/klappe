@@ -80,6 +80,9 @@ pub struct Summary {
     pub problems: Vec<String>,
     pub manifests: Vec<PathBuf>,
     pub project_report: Option<PathBuf>,
+    /// The copy of an unusable device id that was replaced for the report; no problem of the
+    /// run.
+    pub replaced_device: Option<PathBuf>,
 }
 
 fn file_state(state: &TargetState) -> FileState {
@@ -361,6 +364,7 @@ fn summarize(cfg: &Config, outcomes: &[FileOutcome]) -> Summary {
         problems: Vec::new(),
         manifests: Vec::new(),
         project_report: None,
+        replaced_device: None,
     };
     for o in outcomes {
         for (target, state) in cfg.targets.iter().zip(&o.targets) {
@@ -507,7 +511,9 @@ pub fn run(cfg: &Config, progress: &mut dyn FnMut(&Progress)) -> Result<Summary,
         // Like a manifest: the copies are made, so a report that fails is a problem of the
         // run, and the summary still tells which files are not right everywhere.
         let written = entry.and_then(|entry| {
-            device_id().and_then(|device| merge_project(project, &device, entry))
+            let (device, replaced) = device_id()?;
+            sum.replaced_device = replaced;
+            merge_project(project, &device, entry)
         });
         match written {
             Ok(path) => sum.project_report = Some(path),

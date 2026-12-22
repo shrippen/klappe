@@ -11,12 +11,13 @@
 //! is not a dependency; the files are the contract (`FORMAT.md`).
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::StoreError;
+use crate::error::{io_err, StoreError};
 use crate::files;
 
 pub(crate) const DEVICE_FILE: &str = "geraet";
@@ -115,8 +116,12 @@ fn file_of(dir: &Path, sources_file: &Path, ext: &str) -> Result<Option<PathBuf>
 
 /// The id in the file, which becomes a file name: a bad one is no id.
 pub(crate) fn device_id(file: &Path) -> Result<Option<String>, StoreError> {
-    let Some(text) = files::read_optional(file)? else {
-        return Ok(None);
+    let text = match fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        // Not text is a bad id too; `this_device` replaces it.
+        Err(e) if e.kind() == io::ErrorKind::InvalidData => return Ok(None),
+        Err(e) => return Err(io_err(file, e)),
     };
     let id = text.trim();
 

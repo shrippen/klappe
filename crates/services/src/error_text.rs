@@ -210,6 +210,20 @@ fn bad_value(language: Language, field: &Field, value: &str) -> String {
         .replace("{value}", value)
 }
 
+/// What to tell, once, when this machine's device id was unusable and has been made anew.
+pub fn device_notice(language: Language) -> Option<String> {
+    let config = klappe_store::config_dir().ok()?;
+    let kept = klappe_store::take_replaced_device(&config)?;
+
+    Some(replaced_text(language, &kept))
+}
+
+fn replaced_text(language: Language, kept: &std::path::Path) -> String {
+    let file = kept.display().to_string();
+
+    language.text("device.replaced").replace("{file}", &file)
+}
+
 /// The kinds of `files` as words, each once, in the order they first come ("Drehbuch, Pläne").
 pub fn outside_files_text(language: Language, files: &[OutsideFile]) -> String {
     let mut words: Vec<String> = Vec::new();
@@ -282,6 +296,20 @@ mod tests {
     use super::*;
     use crate::Layer;
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn a_replaced_device_id_is_told_in_both_languages() {
+        let kept = Path::new("/c/klappe/geraet.unbrauchbar");
+
+        assert_eq!(
+            replaced_text(Language::German, kept),
+            "Gerätekennung war unbrauchbar, neue angelegt; alte Datei: /c/klappe/geraet.unbrauchbar"
+        );
+        assert_eq!(
+            replaced_text(Language::English, kept),
+            "Device id was unusable, made a new one; old file: /c/klappe/geraet.unbrauchbar"
+        );
+    }
 
     /// Review of PR 286: a project that does not open said why in the system's English
     /// ("No such file or directory (os error 2)", "format version 9 is newer …").

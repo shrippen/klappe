@@ -45,6 +45,7 @@
   "result.failed": "Fehlgeschlagen: nicht alle Kopien stimmen.",
   "result.refused": "Der Abzug konnte nicht starten oder wurde abgebrochen: {error}",
   "result.counts": "{copied} Kopien geschrieben, {skipped} schon vorhanden, {conflicts} Konflikte, {failures} Fehler",
+  "device.replaced": "Gerätekennung war unbrauchbar, neue angelegt; alte Datei: {file}",
   "result.problems": "Probleme",
   "result.again": "Neuer Abzug",
   "stop.title": "Der Abzug läuft noch",

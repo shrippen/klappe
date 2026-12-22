@@ -65,12 +65,15 @@ impl qobject::Controller {
         }
         let language = self.rust().language;
         let source = self.rust().material_source.clone();
-        let Some(materials) = self.as_mut().materials_or_say() else {
-            return;
-        };
-        let view = match materials.view(language, &source) {
-            Ok(view) => view,
-            Err(e) => {
+        let view = self
+            .as_mut()
+            .materials_or_say()
+            .map(|m| m.view(language, &source));
+        self.as_mut().show_device();
+        let view = match view {
+            None => return,
+            Some(Ok(view)) => view,
+            Some(Err(e)) => {
                 self.say(error_text(language, &e));
                 return;
             }
