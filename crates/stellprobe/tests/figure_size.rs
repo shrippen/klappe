@@ -20,6 +20,7 @@ fn list(size_m: Option<f64>, group: Option<u32>) -> DisplayList {
         short: "E".into(),
         group,
         size_m,
+        color: FigureColor::Purple,
         ..Default::default()
     }];
     let mut plan = FloorPlan::new("a", "Plan A");

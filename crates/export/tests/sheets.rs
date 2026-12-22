@@ -6,7 +6,7 @@ use klappe_export::{
     ShotOrder, ShotTexts,
 };
 use klappe_model::{
-    Camera, CameraMark, FloorPlan, LightKind, Movement, Point, Rig, Shot, ShotSize,
+    Camera, CameraMark, FloorPlan, LightKind, Movement, Point, Rig, Sensor, Shot, ShotSize,
 };
 
 const LOCAL_SIGNATURE: [u8; 4] = [0x50, 0x4B, 0x03, 0x04];
@@ -48,6 +48,9 @@ fn plan(shots: usize) -> FloorPlan {
     plan.cameras = vec![Camera {
         id: "a".into(),
         label: "A".into(),
+        sensor: Sensor::Super35,
+        lens_mm: 35.0,
+        aspect: 2.39,
         marks: vec![CameraMark {
             at_s: 0.0,
             at: Point::new(8.0, 12.0),

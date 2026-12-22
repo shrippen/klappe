@@ -24,6 +24,7 @@ fn project() -> Project {
             id: "e".into(),
             name: "Elisabeth".into(),
             short: "E".into(),
+            color: FigureColor::Purple,
             ..Default::default()
         },
         Character {
@@ -87,6 +88,9 @@ fn plan() -> FloorPlan {
     p.cameras = vec![Camera {
         id: "a".into(),
         label: "A".into(),
+        sensor: Sensor::Super35,
+        lens_mm: 35.0,
+        aspect: 2.39,
         marks: vec![CameraMark {
             at_s: 0.0,
             at: Point::new(8.0, 12.0),

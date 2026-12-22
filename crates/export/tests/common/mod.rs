@@ -4,8 +4,8 @@
 
 use klappe_export::{LampTexts, Orientation, Page, Paper, ShotTexts, Texts};
 use klappe_model::{
-    Arrival, Camera, CameraMark, Character, Departure, FigureTrack, FloorPlan, Light, LightKind,
-    Mark, ObjectShape, Point, Pose, Project, SetObject, SetPlan, Wall,
+    Arrival, Camera, CameraMark, Character, Departure, FigureColor, FigureTrack, FloorPlan, Light,
+    LightKind, Mark, ObjectShape, Point, Pose, Project, Sensor, SetObject, SetPlan, Wall,
 };
 use klappe_stellprobe::{render, DisplayList};
 
@@ -18,6 +18,7 @@ pub fn project() -> Project {
         id: "e".into(),
         name: "Elisabeth".into(),
         short: "E".into(),
+        color: FigureColor::Purple,
         ..Default::default()
     }];
     p
@@ -78,6 +79,9 @@ pub fn plan() -> FloorPlan {
     p.cameras = vec![Camera {
         id: "a".into(),
         label: "A".into(),
+        sensor: Sensor::Super35,
+        lens_mm: 35.0,
+        aspect: 2.39,
         marks: vec![CameraMark {
             at_s: 0.0,
             at: Point::new(8.0, 12.0),

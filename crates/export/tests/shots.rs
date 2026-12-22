@@ -7,7 +7,7 @@ use klappe_export::{
 };
 use klappe_model::{
     Angle, Arrival, Camera, CameraMark, Departure, FigureTrack, FloorPlan, Mark, Movement, Point,
-    Pose, Project, SetPlan, Shot, ShotSize,
+    Pose, Project, Sensor, SetPlan, Shot, ShotSize,
 };
 use klappe_stellprobe::{picture, render, vector_view, Cut, DisplayList, Eye, Forms};
 
@@ -49,6 +49,8 @@ fn camera(id: &str, label: &str, lens_mm: f64) -> Camera {
         id: id.into(),
         label: label.into(),
         lens_mm,
+        sensor: Sensor::Super35,
+        aspect: 2.39,
         marks: vec![CameraMark {
             at_s: 0.0,
             at: Point::new(8.0, 12.0),
