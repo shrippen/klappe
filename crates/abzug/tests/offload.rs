@@ -579,7 +579,7 @@ fn run_into_project(sb: &Sandbox, project: &std::path::Path) -> std::process::Ou
 fn an_unusable_device_id_is_replaced_said_and_kept() {
     let sb = Sandbox::new("bad-device");
     let project = sb.project();
-    let config = sb.root.join("config/klappe");
+    let config = sb.root.join("config").join("klappe");
     fs::create_dir_all(&config).expect("mkdir config");
     fs::write(config.join("geraet"), "laptop\n").expect("device");
 

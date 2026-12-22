@@ -274,7 +274,7 @@ fn target_and_source_do_not_lie_in_each_other() {
     let other = fixture.root.join("other");
     fs::create_dir_all(other.join("deep")).unwrap();
     fixture.materials.add_source("Karte B", &other).unwrap();
-    let mut refused = vec![
+    let cases = [
         (inside.clone(), "TargetInSource"),
         (card(&fixture), "TargetInSource"),
         (fixture.root.clone(), "TargetInSource"),
@@ -282,13 +282,13 @@ fn target_and_source_do_not_lie_in_each_other() {
         (fixture.root.join("nowhere"), "TargetNoFolder"),
     ];
     #[cfg(unix)]
-    {
+    let cases = {
         let link = fixture.root.join("link");
         std::os::unix::fs::symlink(inside, &link).unwrap();
-        refused.push((link, "TargetInSource"));
-    }
+        cases.into_iter().chain([(link, "TargetInSource")])
+    };
 
-    for (at, why) in refused {
+    for (at, why) in cases {
         let problem = match copy(&fixture, &at) {
             Err(ServiceError::Material(problem)) => Some(problem),
             _ => None,
@@ -526,7 +526,9 @@ fn the_preview_of_a_copy_says_size_and_target() {
         "{}",
         shown.summary
     );
-    assert!(shown.summary.contains("frei am Ziel"), "{}", shown.summary);
+    // Only Linux tells the free space (`free_bytes`).
+    let says_free = shown.summary.contains("frei am Ziel");
+    assert_eq!(says_free, cfg!(target_os = "linux"), "{}", shown.summary);
 
     assert!(
         !shown.notice.contains("liegt schon etwas"),
@@ -609,7 +611,9 @@ fn a_target_that_goes_away_ends_the_run() {
     assert_unchanged(&fixture, &catalogue);
 }
 
-/// Another folder at the target's path, with the same files, is not the one copied to.
+/// Another folder at the target's path, with the same files, is not the one copied to. Other
+/// systems tell a folder by its files only (`folder_id`).
+#[cfg(unix)]
 #[test]
 fn another_folder_at_the_target_stops_the_change() {
     let fixture = Fixture::new("copy-target-swapped");
