@@ -521,6 +521,54 @@ fn a_start_on_a_line_of_notes_is_kept() {
     }
 }
 
+/// The same inside a dialogue: the page starts at the next part of the block that prints,
+/// behind the block only when none does.
+#[test]
+fn a_start_on_a_note_in_a_dialogue_is_kept() {
+    // The dialogue, the line (from 0) the second page starts on and its column, and the
+    // first words on that page.
+    let cases = [
+        (
+            "ANNA\nHallo du da.\nUnd noch.\n([[x]])\nDu bist da.\n",
+            (3, 0),
+            "Du bist da.",
+        ),
+        ("ANNA\nHallo.\n[[x]]\n(leise)\nDu.\n", (2, 0), "(leise)"),
+        ("ANNA\nHallo. [[x]]\n(leise)\nDu.\n", (1, 7), "(leise)"),
+        (
+            "ANNA\nHallo.\n(leise)\n[[x]]\n(laut)\nDu.\n",
+            (3, 0),
+            "(laut)",
+        ),
+        ("ANNA\nHallo.\n([[x]])\n\nDrei.\n", (2, 0), "Drei."),
+        (
+            "ANNA\nHallo.\n\nBERT ^\nDu.\n[[x]]\n\nDrei.\n",
+            (5, 0),
+            "Drei.",
+        ),
+    ];
+
+    for (text, (line, offset), second) in cases {
+        let starts = [
+            PageStart {
+                label: "1".into(),
+                line: 0,
+                offset: 0,
+            },
+            PageStart {
+                label: "2".into(),
+                line,
+                offset,
+            },
+        ];
+        let pages = locked(text, &starts, text);
+
+        assert_eq!(labels(&pages), ["1", "2"], "{text:?}");
+        let first = pages.pages[1].lines.iter().find(|l| !l.added).unwrap();
+        assert_eq!(first.text, second, "{text:?}");
+    }
+}
+
 /// The starts a lock takes from a book with notes give the same pages again.
 #[test]
 fn a_lock_of_a_book_with_notes_holds() {

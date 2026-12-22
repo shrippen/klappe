@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use klappe_model::{
     Department, ElementCategory, FigureColor, FloorPlan, Project, Scene, Site, Venue,
 };
-use klappe_script::same_number;
+use klappe_script::{plain_text, same_number};
 
 use super::undo::{next_edit, step_name, AnswerDelta};
 use super::Session;
@@ -487,7 +487,8 @@ impl Session {
         let (Some(scene), Some(plan)) = (self.scene(), self.plan()) else {
             return String::new();
         };
-        format!("{number} · {} · {}", scene.heading, plan.name)
+        // As printed: a note of the heading is not for the paper or the file name.
+        format!("{number} · {} · {}", plain_text(&scene.heading), plan.name)
     }
 }
 

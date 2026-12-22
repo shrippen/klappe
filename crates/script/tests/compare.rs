@@ -300,3 +300,14 @@ fn a_changed_heading_prints_its_number_behind_the_text() {
 
     assert_eq!(texts, ["INT. KÜCHE – TAG #2#", "INT. KELLER – TAG #2#"]);
 }
+
+/// A note is not printed, so one in a heading marks nothing.
+#[test]
+fn a_note_in_a_heading_marks_no_line() {
+    let c = compare(
+        "INT. SAAL - TAG\n\nEr geht.\n",
+        "INT. SAAL - TAG [[neu]]\n\nEr geht.\n",
+    );
+
+    assert!(c.marked_lines().is_empty(), "{:?}", c.marked_lines());
+}

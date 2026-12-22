@@ -5,6 +5,7 @@
 use klappe_model::same_character_name;
 
 use crate::flow::{Gap, Slot};
+use crate::inline::without_end_notes;
 use crate::parse::{heading_prefix, DUAL_MARK, FORCE_CHARACTER, FORCE_HEADING, NUMBER_MARK};
 use crate::{Element, Located, TextKind};
 
@@ -101,13 +102,18 @@ fn split_heading(text: &str) -> (&str, Option<&str>) {
         .unwrap_or(rest)
         .trim_start();
 
+    // A note at an end names nothing and may hold a dash of its own.
+    let rest = without_end_notes(rest);
     let cut = SEPARATORS
         .iter()
         .filter_map(|s| rest.rfind(s).map(|at| (at, s.len())))
         .max_by_key(|(at, _)| *at);
     match cut {
-        Some((at, len)) => (rest[..at].trim(), Some(rest[at + len..].trim())),
-        None => (rest.trim(), None),
+        Some((at, len)) => (
+            without_end_notes(&rest[..at]),
+            Some(without_end_notes(&rest[at + len..])),
+        ),
+        None => (rest, None),
     }
 }
 

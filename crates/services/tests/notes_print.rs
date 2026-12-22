@@ -2,13 +2,16 @@
 //! sides, the treatment or the changed pages.
 #![allow(clippy::unwrap_used)]
 
+mod session_common;
+
 use std::path::{Path, PathBuf};
 
 use klappe_model::ScriptPaper;
 use klappe_services::{
-    HeaderLine, Language, OnOutside, PrintNotes, Revisions, SceneNumbers, ScriptPrint,
-    ServiceError, Session,
+    HeaderLine, Language, OnOutside, PrintNotes, Report, ReportFormat, Revisions, SceneNumbers,
+    ScriptPrint, ServiceError, Session, ShotOrder,
 };
+use session_common::{copy, print_texts};
 
 const NOTE: &str = "GEHEIM";
 
@@ -92,4 +95,85 @@ fn a_new_note_changes_no_page() {
         matches!(result, Err(ServiceError::NoChangedPages)),
         "{result:?}"
     );
+}
+
+/// A new line of nothing but a bracketed or starred note prints nothing either.
+#[test]
+fn a_new_note_in_marks_changes_no_page() {
+    let mut s = open(
+        "notes-print-marks",
+        "INT. SAAL - TAG\n\nANNA\nHallo.\n*lacht laut*\n",
+    );
+    s.lock_version("Eins", Language::German, OnOutside::Ask)
+        .unwrap();
+    let noted = s
+        .script_text()
+        .replace("Hallo.", "([[neu]])\nHallo.\n*[[neu]] [[und]]*")
+        .replace("*lacht", "*[[neu]] lacht");
+    s.set_script_text(&noted);
+
+    let path = out("notes-print-marks");
+    let result = s.export_script_pdf(&path, &print(Revisions::ChangedPages));
+
+    assert!(
+        matches!(result, Err(ServiceError::NoChangedPages)),
+        "{result:?}"
+    );
+}
+
+/// The printed plan and the name of its file hold no note of the heading.
+#[test]
+fn the_plan_prints_hold_no_note() {
+    let mut s = Session::open(&copy("notes-print-plan-book")).unwrap();
+    let noted = s
+        .script_text()
+        .replace("SÄNGERSAAL", "SÄNGERSAAL [[GEHEIM]]");
+    s.set_script_text(&noted);
+    s.save(OnOutside::Ask).unwrap();
+
+    assert_eq!(s.plan_title(), "12 · INT. SÄNGERSAAL – TAG · Plan A");
+
+    let path = out("notes-print-plan");
+    s.export_pdf(
+        &path,
+        klappe_services::Paper::A4,
+        print_texts(),
+        ShotOrder::Cut,
+    )
+    .unwrap();
+    assert!(!read(&path).contains(NOTE));
+
+    let path = path.with_extension("svg");
+    s.export_svg(&path, klappe_services::Paper::A4, print_texts())
+        .unwrap();
+    assert!(!read(&path).contains(NOTE));
+}
+
+/// No report but the one of notes and synopses holds a note: not in headings, place names,
+/// times of day or the replies of a figure.
+#[test]
+fn the_reports_hold_no_note() {
+    let book = "INT. SAAL [[GEHEIM]] - TAG [[GEHEIM]]\n\nAnna [[GEHEIM]] geht.\n\n\
+ANNA\n([[GEHEIM]])\nHallo.\n(leise [[GEHEIM]])\nDu [[GEHEIM]].\n\n\
+EXT. HOF - NACHT [[GEHEIM]]\n\n= Er wartet. [[GEHEIM]]\n\nER [[GEHEIM]] wartet.\n";
+    let mut s = open("notes-print-reports", book);
+    s.lock_version("Eins", Language::German, OnOutside::Ask)
+        .unwrap();
+    let changed = s.script_text().replace("wartet.\n", "bleibt.\n");
+    s.set_script_text(&changed);
+    s.save(OnOutside::Ask).unwrap();
+
+    for report in Report::ALL.into_iter().filter(|r| *r != Report::Notes) {
+        let path = out("notes-print-report").with_extension("csv");
+        let written = match report {
+            Report::Dialogue => {
+                s.export_dialogue("anna", ReportFormat::Csv, &path, Language::German)
+            }
+            _ => s.export_report(report, ReportFormat::Csv, &path, Language::German),
+        };
+        written.unwrap();
+
+        let csv = read(&path);
+        assert!(!csv.contains(NOTE), "{report:?}: {csv}");
+    }
 }
