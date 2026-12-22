@@ -10,7 +10,8 @@ import "ProjectData.js" as ProjectData
 // come and go); the elements per category, only the categories that have some; and what the set
 // suggests. A field is taken when its editing ends: one undo step per change. A figure's chip
 // shows its look and opens the menu of its looks (D-25); costume and make-up also list the
-// elements of the looks worn, without a cross: they leave with the look.
+// elements of the looks worn, without a cross: they leave with the look. An element's own chip
+// opens its quantity and note in this scene (K-66).
 //
 //  ┌ 12  INT. SAAL – TAG ────────────────────────┐
 //  │ Spieltag [3]  Vorstopp [1:30]  Drehdauer [2:00]│
@@ -103,6 +104,17 @@ KanteScrollArea {
         if (name.trim() !== "") {
             controller.addElementToScene(scene.id, category, name)
         }
+    }
+
+    // The element's chip: its name, and how many the scene needs when that is said.
+    function elementText(e) {
+        return e.count === null ? e.name : e.name + " × " + e.count
+    }
+
+    function elementTip(category, e) {
+        const tip = texts.t("sheet.elementTip", {
+            category: texts.t("elementCategory." + category), status: statusText(e.status) })
+        return [tip, e.note, texts.t("sheet.useEdit")].filter(line => line !== "").join("\n")
     }
 
     function nameOfFigure(f) {
@@ -306,13 +318,12 @@ KanteScrollArea {
 
                                 ElementChip {
                                     objectName: "element." + elementRow.modelData.id
-                                    text: elementRow.modelData.name
+                                    text: sheetView.elementText(elementRow.modelData)
                                     status: elementRow.modelData.status
                                     removable: true
                                     removeText: sheetView.texts.t("sheet.elementRemove", { name: "%1" })
-                                    toolTip: sheetView.texts.t("sheet.elementTip", {
-                                        category: sheetView.texts.t("elementCategory." + categoryRow.modelData),
-                                        status: sheetView.statusText(elementRow.modelData.status) })
+                                    toolTip: sheetView.elementTip(categoryRow.modelData, elementRow.modelData)
+                                    onClicked: useForm.show(elementRow.modelData)
                                     onRemoveRequested: sheetView.controller.removeSceneElement(sheetView.scene.id, elementRow.modelData.id)
                                 }
                                 QQC2.Label {
@@ -440,6 +451,14 @@ KanteScrollArea {
         looks: sheetView.project.looks || []
         onNewRequested: figure => lookForm.show(lookMenu.scene, figure.id)
         onEditRequested: figure => sheetView.looksRequested(figure.look || "", figure.id)
+    }
+
+    ElementUseForm {
+        id: useForm
+        objectName: "useForm"
+        texts: sheetView.texts
+        controller: sheetView.controller
+        scene: sheetView.scene ? sheetView.scene.id : ""
     }
 
     LookForm {

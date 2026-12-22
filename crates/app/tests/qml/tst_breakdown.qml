@@ -46,7 +46,7 @@ TestCase {
                 story_day: "3", prestop_text: "1:30", planned_text: "2:00", continuity: "Brief links", note: "Nachtdreh",
                 speaking: [{ id: "anna", name: "Anna", color: "purple", group: 0 }],
                 present: [{ id: "fischer", name: "Fischer", color: "green", group: 3 }],
-                categories: [{ category: "prop", elements: [{ id: "e1", name: "Brief", status: "open", lost: true }] }],
+                categories: [{ category: "prop", elements: [{ id: "e1", name: "Brief", status: "open", lost: true, count: null, note: "" }] }],
                 text: [{ kind: "action", runs: [{ text: "Anna liest den Brief.", element: null, category: null }] }],
                 suggestions: [
                     { element: "e2", name: "Kerze", category: "prop", object: "Kerzenleuchter" },
@@ -72,6 +72,10 @@ TestCase {
         }
         function addElementToScene(s, c, n) { return call("addElementToScene", [s, c, n]) }
         function removeSceneElement(s, e) { return call("removeSceneElement", [s, e]) }
+        function setElementUse(s, e, c, n) {
+            call("setElementUse", [s, e, c, n])
+            return c !== "0"
+        }
         function takeSuggestion(s, e) { return call("takeSuggestion", [s, e]) }
         function excludeSuggestion(s, e) { return call("excludeSuggestion", [s, e]) }
         function addSceneCharacter(s, c) { return call("addSceneCharacter", [s, c]) }
@@ -141,6 +145,33 @@ TestCase {
         field.forceActiveFocus()
         field.text = text
         keyClick(Qt.Key_Return)
+    }
+
+    // K-66: the chip says how many the scene needs; Enter on it asks for quantity and note.
+    function test_an_element_chip_shows_and_asks_its_use() {
+        const project = JSON.parse(fake.projectJson)
+        project.sheet.categories[0].elements[0].count = 6
+        project.sheet.categories[0].elements[0].note = "eins zerbricht"
+        fake.projectJson = JSON.stringify(project)
+        const s = sheet()
+
+        const chip = findChild(s, "element.e1")
+        compare(chip.text, "Brief × 6")
+        verify(chip.toolTip.includes("eins zerbricht"))
+
+        chip.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        const form = findChild(s, "useForm")
+        tryCompare(form, "opened", true)
+        const count = findChild(form, "countField")
+        compare(count.text, "6")
+        compare(findChild(form, "noteField").text, "eins zerbricht")
+
+        tryCompare(count, "activeFocus", true)
+        count.text = "4"
+        keyClick(Qt.Key_Return)
+        tryCompare(form, "visible", false)
+        compare(fake.calls[fake.calls.length - 1], ["setElementUse", "s1", "e1", "4", "eins zerbricht"])
     }
 
     function test_the_sheet_shows_the_scene_and_its_fields() {
