@@ -16,7 +16,8 @@ use crate::session::Revisions;
 use crate::sides::{sides, speakers, speech, Speech};
 use klappe_export::{ScriptSheet, SheetPage};
 use klappe_model::{
-    FormatChecks, Numbering, PageLines, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    FormatChecks, Numbering, PageLines, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup,
+    ScriptWords,
 };
 
 /// Whether `paginate_if_changed` laid the screenplay out.
@@ -120,10 +121,13 @@ impl Session {
         let text = klappe_store::load_version_text(&self.dir, id).ok()?;
         let starts = self.versions.last()?.pages.clone();
 
+        let continued = self.versions.last()?.continued;
+
         Some(PageLock {
             id: id.to_owned(),
             text,
             starts,
+            continued,
         })
     }
 
@@ -197,6 +201,16 @@ impl Session {
         let before = self.before(PROJECT_FILE)?;
         klappe_store::save_contd(&self.dir, on)?;
         self.project.script.contd_after_action = on;
+        self.rebase(PROJECT_FILE, before)?;
+
+        Ok(())
+    }
+
+    /// `keep_contd` for the scene continuations (K-40).
+    pub fn keep_continued(&mut self, continued: SceneContinued) -> Result<(), ServiceError> {
+        let before = self.before(PROJECT_FILE)?;
+        klappe_store::save_continued(&self.dir, continued)?;
+        self.project.script.scene_continued = continued;
         self.rebase(PROJECT_FILE, before)?;
 
         Ok(())

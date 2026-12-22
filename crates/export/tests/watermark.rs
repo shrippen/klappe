@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used)]
 
 use klappe_export::{
-    script_pdf, script_sheet_pages, Face, PageLine, Paper, Revised, SceneNumbers, ScriptLine,
-    ScriptPage, ScriptRun, ScriptSheet, TitlePage, Underline, Watermark,
+    script_pdf, script_sheet_pages, Bookmarked, Face, PageLine, Paper, Revised, SceneNumbers,
+    ScriptLine, ScriptPage, ScriptRun, ScriptSheet, TitlePage, Underline, Watermark,
 };
 
 /// Width of a Courier character in em; what stands above and below the baseline.
@@ -32,6 +32,7 @@ fn sheet(paper: Paper, watermark: Option<&str>) -> ScriptSheet {
                 sections: Vec::new(),
                 revised: Revised::No,
                 highlight: None,
+                bookmarked: Bookmarked::Yes,
             }],
         }],
         scene_numbers: SceneNumbers::Hidden,
