@@ -1,4 +1,4 @@
-//! `klappe-cli sides` (DB-62).
+//! `klappe-cli sides` (DB-62) and `script-pdf --scenes` and `--pages` (K-12).
 #![allow(clippy::unwrap_used)]
 
 use std::path::{Path, PathBuf};
@@ -57,4 +57,53 @@ fn an_unknown_figure_is_refused_in_words() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("Character not found: gamma"));
     assert!(!out.exists());
+}
+
+fn script_pdf(dir: &Path, flag: &str, list: &str, out: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_klappe-cli"))
+        .args(["script-pdf", "--language", "en", flag, list])
+        .arg("--project")
+        .arg(dir)
+        .arg("--out")
+        .arg(out)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn scenes_print_only_the_scenes_named() {
+    let dir = project("cli-scenes");
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-scenes.pdf");
+
+    let output = script_pdf(&dir, "--scenes", "2", &out);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let pdf = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
+    assert!(pdf.contains("(Ja.) Tj"), "{pdf}");
+    assert!(pdf.contains("/Count 1"), "{pdf}");
+}
+
+#[test]
+fn pages_print_only_the_pages_named() {
+    let dir = project("cli-pages");
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-pages.pdf");
+    let _ = std::fs::remove_file(&out);
+
+    let bad = script_pdf(&dir, "--pages", "9", &out);
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("The book has no such number: 9"));
+    assert!(!out.exists());
+
+    let output = script_pdf(&dir, "--pages", "1", &out);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let pdf = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
+    assert!(pdf.contains("/Count 1"), "{pdf}");
 }

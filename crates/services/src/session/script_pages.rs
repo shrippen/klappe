@@ -9,6 +9,7 @@ use crate::error::ServiceError;
 use crate::script_pages::{
     lay_out, HeaderLine, PageLock, SceneSpan, ScriptPages, ScriptPrint, Source,
 };
+use crate::script_part::PrintPart;
 use crate::session::Revisions;
 use crate::sides::sides;
 use klappe_export::SheetPage;
@@ -224,6 +225,7 @@ impl Session {
         &mut self,
         path: &Path,
         print: &ScriptPrint,
+        part: &PrintPart,
         paper: ScriptPaper,
     ) -> Result<(), ServiceError> {
         let (before, changed) = (self.project.script, self.project_changed);
@@ -231,7 +233,7 @@ impl Session {
         let (layout, lengths) = (self.layout.clone(), self.lengths.clone());
         self.set_script_setup(ScriptSetup { paper, ..before });
 
-        let result = self.export_script_pdf(path, print);
+        let result = self.export_part_pdf(path, print, part);
         if result.is_err() {
             self.project.script = before;
             self.project_changed = changed;
@@ -283,6 +285,20 @@ impl Session {
         path: &Path,
         print: &ScriptPrint,
     ) -> Result<(), ServiceError> {
+        self.export_part_pdf(path, print, &PrintPart::Book)
+    }
+
+    /// `export_script_pdf` for `part` (K-12): the pages the scenes or pages it names, under
+    /// the numbers of the book, or the sides of a character.
+    pub fn export_part_pdf(
+        &mut self,
+        path: &Path,
+        print: &ScriptPrint,
+        part: &PrintPart,
+    ) -> Result<(), ServiceError> {
+        if let PrintPart::Sides(figure) = part {
+            return self.export_sides_pdf(path, figure, print);
+        }
         if self.script_text().trim().is_empty() {
             return Err(ServiceError::NoScript);
         }
@@ -292,17 +308,47 @@ impl Session {
         let Some(layout) = &self.layout else {
             return Err(ServiceError::NoScript);
         };
-        let sheet = layout.sheet(
+        let keep = layout.part_places(part)?;
+        let sheet = layout.sheet_of(
             &self.project.script,
             print,
             &self.project.title,
             revision.as_ref(),
+            keep.as_ref(),
         );
         if print.revisions == Revisions::ChangedPages && sheet.pages.is_empty() {
             return Err(ServiceError::NoChangedPages);
         }
 
         write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
+    }
+
+    /// Whether `part` can be printed on `paper` from the text now, without writing: what a
+    /// dialog asks while the list is typed (K-12). The layout is its own: the session's stays
+    /// the one the window shows.
+    pub fn check_part(
+        &self,
+        part: &PrintPart,
+        paper: ScriptPaper,
+        language: Language,
+    ) -> Result<(), ServiceError> {
+        if let PrintPart::Sides(figure) = part {
+            sides(self.script_text(), &self.project, figure)?;
+
+            return Ok(());
+        }
+        if self.script_text().trim().is_empty() {
+            return Err(ServiceError::NoScript);
+        }
+
+        let setup = ScriptSetup {
+            paper,
+            ..self.project.script
+        };
+        let lock = self.page_lock();
+        let layout = lay_out(self.script_text(), &setup, language, lock.as_ref());
+
+        layout.part_places(part).map(|_| ())
     }
 }
 

@@ -6,7 +6,7 @@
 //!                                                      └─► export::ScriptSheet (the PDF)
 //! ```
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use klappe_export::{
     Face, Paper, Revised, ScriptLine, ScriptPage, ScriptRun, ScriptSection, ScriptSheet, TitlePage,
@@ -22,7 +22,9 @@ use klappe_script::{
 pub use klappe_export::SceneNumbers;
 
 use crate::catalog::Language;
+use crate::error::ServiceError;
 use crate::scene_number::printed_numbers;
+use crate::script_part::{select, PrintPart};
 use crate::session::{Revision, Revisions};
 use crate::versions::text_language;
 
@@ -291,9 +293,23 @@ impl Layout {
         project_title: &str,
         revision: Option<&Revision>,
     ) -> ScriptSheet {
+        self.sheet_of(setup, print, project_title, revision, None)
+    }
+
+    /// `sheet`, with `keep` (K-12) only the pages of these places among the pages: loose
+    /// sheets like those of a revision, under their own numbers, without title page.
+    pub(crate) fn sheet_of(
+        &self,
+        setup: &ScriptSetup,
+        print: &ScriptPrint,
+        project_title: &str,
+        revision: Option<&Revision>,
+        keep: Option<&BTreeSet<usize>>,
+    ) -> ScriptSheet {
         let only_changed = print.revisions == Revisions::ChangedPages && revision.is_some();
+        let loose = only_changed || keep.is_some();
         let (mut above, closing) = self.sections();
-        let pages = self.script_pages(revision, only_changed, &mut above);
+        let pages = self.script_pages(revision, (only_changed, keep), &mut above);
 
         // The fields in the order of `TITLE_KEYS`, so a new spelling there reaches the PDF.
         let [title, credit, author, source, draft_date, contact] =
@@ -304,7 +320,7 @@ impl Layout {
         };
 
         // The pages of a revision are loose sheets for the ones who have the script already.
-        let title_page = match only_changed {
+        let title_page = match loose {
             true => TitlePage::default(),
             false => TitlePage {
                 title,
@@ -329,7 +345,53 @@ impl Layout {
             revision: revision.map(|r| r.header.clone()),
             title_page_mark: text_language(setup, print.language).text(TITLE_PAGE_KEY),
             // Loose sheets of a revision are not the script's outline.
-            closing_sections: if only_changed { Vec::new() } else { closing },
+            closing_sections: if loose { Vec::new() } else { closing },
+        }
+    }
+
+    /// The places among the pages of what `part` prints: the pages the scenes it names are on,
+    /// or the pages it names; `None` for the whole book and for sides, which lay out anew.
+    pub(crate) fn part_places(
+        &self,
+        part: &PrintPart,
+    ) -> Result<Option<BTreeSet<usize>>, ServiceError> {
+        let pages = &self.pagination.pages;
+
+        match part {
+            PrintPart::Book | PrintPart::Sides(_) => Ok(None),
+            PrintPart::Pages(list) => {
+                let labels: Vec<String> = pages.iter().map(|p| p.label.clone()).collect();
+
+                Ok(Some(select(list, &labels)?))
+            }
+            PrintPart::Scenes(list) => {
+                let printed = printed_numbers(&self.located);
+                let labels: Vec<String> = printed.iter().map(|p| p.number.clone()).collect();
+                // A scene runs from its heading to the next one's.
+                let spans: Vec<std::ops::Range<usize>> = select(list, &labels)?
+                    .into_iter()
+                    .map(|i| {
+                        let end = printed.get(i + 1).map_or(self.located.len(), |n| n.element);
+
+                        printed[i].element..end
+                    })
+                    .collect();
+
+                Ok(Some(
+                    pages
+                        .iter()
+                        .enumerate()
+                        // The sheet for struck pages is no scene's; its line names element 0.
+                        .filter(|(_, page)| page.omitted.is_empty())
+                        .filter(|(_, page)| {
+                            page.lines
+                                .iter()
+                                .any(|l| spans.iter().any(|s| s.contains(&l.element)))
+                        })
+                        .map(|(place, _)| place)
+                        .collect(),
+                ))
+            }
         }
     }
 
@@ -355,11 +417,12 @@ impl Layout {
         (above, pending)
     }
 
-    /// The pages as export prints them; with `only_changed` those with a marked row.
+    /// The pages as export prints them; with `only_changed` those with a marked row, with
+    /// `keep` those at its places.
     fn script_pages(
         &self,
         revision: Option<&Revision>,
-        only_changed: bool,
+        (only_changed, keep): (bool, Option<&BTreeSet<usize>>),
         above: &mut HashMap<usize, Vec<ScriptSection>>,
     ) -> Vec<ScriptPage> {
         let printed = printed_numbers(&self.located);
@@ -373,6 +436,9 @@ impl Layout {
         self.pagination
             .pages
             .iter()
+            .enumerate()
+            .filter(|(place, _)| keep.is_none_or(|keep| keep.contains(place)))
+            .map(|(_, page)| page)
             .filter(|page| !only_changed || self.page_changed(page, revision))
             .map(|page| ScriptPage {
                 label: (page.number > 1).then(|| format!("{}.", page.label)),
