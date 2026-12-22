@@ -12,7 +12,8 @@ import Kante
 //  - A refusal of the controller shows as its message above the fields, and nothing typed
 //    is lost.
 //  - What is typed stays while the project changes elsewhere: the fields are filled anew only
-//    for another entry, other stored values of this one, or after its own Apply.
+//    for another entry, other stored values of this one, after its own Apply, or in another
+//    project.
 ColumnLayout {
     id: pane
 
@@ -119,6 +120,18 @@ ColumnLayout {
             fill()
         }
     }
+
+    // A copy of a project has the same ids. The signal comes before the new lists, so the
+    // fields are filled once those are there.
+    Connections {
+        target: pane.controller
+        ignoreUnknownSignals: true
+        function onProjectOpened() {
+            pane.reset()
+            Qt.callLater(pane.fill)
+        }
+    }
+
     spacing: Kirigami.Units.smallSpacing
 
     KanteHeading {

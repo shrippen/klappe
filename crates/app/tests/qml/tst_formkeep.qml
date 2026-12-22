@@ -19,6 +19,8 @@ TestCase {
         property string choicesJson: FormChoices.json
         property string projectJson: "{}"
 
+        signal projectOpened()
+
         function clearStatus() {}
         function sameFigureName(a, b) { return a === b }
         function samePlaceName(a, b) { return a === b }
@@ -226,5 +228,27 @@ TestCase {
 
         compare(findChild(form, "nameField").text, "Hut")
         compare(box.currentIndex, 1)
+    }
+    function test_another_project_takes_nothing_over_data() { return forms() }
+
+    // A copied project folder has the same ids and values. The bridge says that a project was
+    // opened before it sends its lists.
+    function test_another_project_takes_nothing_over(data) {
+        const form = make(data)
+        type(form, data)
+
+        fake.projectOpened()
+        changeElsewhere(form, data)
+
+        tryCompare(findChild(form, data.field), "text", data.a[data.key])
+    }
+
+    function test_a_new_entry_does_not_go_to_another_project() {
+        const form = createTemporaryObject(element, tc)
+        findChild(form, "nameField").text = "Hut"
+
+        fake.projectOpened()
+
+        tryCompare(findChild(form, "nameField"), "text", "")
     }
 }
