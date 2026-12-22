@@ -224,6 +224,8 @@ pub struct LocationRow {
     pub description: String,
     /// The id of the person to ask; empty for none.
     pub contact: String,
+    /// Its photos, as `fotos/<hash>.jpg` below the project folder.
+    pub photos: Vec<String>,
     /// The scripted locations that are shot here (D-57).
     pub places: Vec<LocationPlace>,
 }

@@ -1,7 +1,9 @@
-//! The locations module (K-61): a new location and its profile.
+//! The locations module (K-61): a new location, its profile and its photos.
 
 use super::qobject;
+use crate::{fileurl, photo};
 use core::pin::Pin;
+use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{Field, LocationEdit, LocationKind, ProjectEdit, ServiceError};
 
@@ -64,5 +66,71 @@ impl qobject::Controller {
         });
 
         self.made(result)
+    }
+
+    pub(super) fn add_location_photos(
+        mut self: Pin<&mut Self>,
+        id: &QString,
+        files: &QString,
+    ) -> bool {
+        let files: Vec<String> = serde_json::from_str(&files.to_string()).unwrap_or_default();
+        let (mut photos, mut unread) = (Vec::new(), Vec::new());
+        for file in files {
+            let path = fileurl::to_path(&file);
+            match photo::shrink(&path) {
+                Some(bytes) => photos.push(bytes),
+                None => unread.push(
+                    path.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                ),
+            }
+        }
+
+        let id = id.to_string();
+        let result = match photos.is_empty() {
+            true => None,
+            false => self
+                .as_mut()
+                .session()
+                .map(|s| s.add_location_photos(&id, &photos)),
+        };
+        let added = self.as_mut().report(result);
+        if unread.is_empty() {
+            return added;
+        }
+
+        let text = self
+            .rust()
+            .language
+            .text("locations.photoBad")
+            .replace("{names}", &unread.join(", "));
+        self.say(text);
+        false
+    }
+
+    pub(super) fn move_location_photo(
+        self: Pin<&mut Self>,
+        id: &QString,
+        file: &QString,
+        index: u32,
+    ) -> bool {
+        self.commit_project(Ok(ProjectEdit::Location(LocationEdit::MovePhoto {
+            location: id.to_string(),
+            file: file.to_string(),
+            index: index as usize,
+        })))
+    }
+
+    pub(super) fn remove_location_photo(
+        self: Pin<&mut Self>,
+        id: &QString,
+        file: &QString,
+    ) -> bool {
+        self.commit_project(Ok(ProjectEdit::Location(LocationEdit::RemovePhoto {
+            location: id.to_string(),
+            file: file.to_string(),
+        })))
     }
 }

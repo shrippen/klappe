@@ -86,7 +86,31 @@ Item {
                 return root.fail("one undo for the profile: " + JSON.stringify(root.row(id)))
             }
 
-            if (!ctl.removeLocation(id) || root.row(id)) {
+            // Photos: two from one call, a damaged file is named, order, delete and undo.
+            const testdata = Qt.resolvedUrl("../../../../testdata/")
+            const project = testdata + "beispiel.klappe/projekt.toml"
+            const hall = ctl.addNamedLocation("Fotohalle")
+            const files = [testdata + "skizze.png", testdata + "skizze2.png", project]
+                .map(u => u.toString())
+            if (ctl.addLocationPhotos(hall, JSON.stringify(files)) || ctl.status.indexOf("projekt.toml") < 0) {
+                return root.fail("damaged file not named: " + ctl.status)
+            }
+            const photos = root.row(hall).photos
+            if (photos.length !== 2 || photos[0].indexOf("fotos/") !== 0) {
+                return root.fail("photos: " + JSON.stringify(photos))
+            }
+            ctl.moveLocationPhoto(hall, photos[1], 0)
+            ctl.removeLocationPhoto(hall, photos[0])
+            if (JSON.stringify(root.row(hall).photos) !== JSON.stringify([photos[1]])) {
+                return root.fail("order and delete: " + JSON.stringify(root.row(hall).photos))
+            }
+            ctl.undo()
+            if (JSON.stringify(root.row(hall).photos) !== JSON.stringify([photos[1], photos[0]])) {
+                return root.fail("undo of delete: " + JSON.stringify(root.row(hall).photos))
+            }
+            locations.pick(hall)
+
+            if (!ctl.removeLocation(hall) || root.row(hall)) {
                 return root.fail("remove: " + ctl.status)
             }
 

@@ -271,6 +271,7 @@ fn a_set_object_keeps_its_element() {
         id: "saal".into(),
         name: "Saal".into(),
         profile: Default::default(),
+        photos: Vec::new(),
         site: None,
         set,
     }];

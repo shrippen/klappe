@@ -5,13 +5,13 @@ import Kante
 import "ProjectData.js" as ProjectData
 
 // K-61 (D-80): the locations module (the module bar, Ctrl+6). On the left the shooting
-// locations, on the right the profile of the one chosen, with what is shot there.
+// locations, on the right the profile of the one chosen, its photos and what is shot there.
 //
 //  ┌ Sängersaal ────────┬────────────────────────────┐
 //  │ Burghof            │ Name, Art, Adresse,        │
 //  │                    │ Beschreibung, Ansprechp.   │
 //  │                    │ [Übernehmen] [Löschen …]   │
-//  │                    │ Szenen hier  · Spielorte   │
+//  │                    │ Fotos · Szenen · Spielorte │
 //  │ [ Neu… ]           │                            │
 //  └────────────────────┴────────────────────────────┘
 RowLayout {
@@ -91,6 +91,16 @@ RowLayout {
                         view.pick(result)
                     }
                 }
+            }
+
+            LocationPhotos {
+                objectName: "locationPhotos"
+                visible: view.location !== null
+                Layout.fillWidth: true
+                texts: view.texts
+                controller: view.controller
+                location: view.location
+                folderUrl: view.project.folder ? view.project.folder.url : ""
             }
 
             LocationUses {

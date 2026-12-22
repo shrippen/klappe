@@ -116,7 +116,7 @@ fn every_step_has_a_text_in_both_languages() {
         ),
         (
             variants("src/project_edit/location_profile.rs", "LocationEdit"),
-            &["SetProfile"],
+            &["SetProfile", "AddPhotos", "RemovePhoto"],
         ),
         (
             session_steps()

@@ -2124,6 +2124,26 @@ pub mod qobject {
         #[cxx_name = "addNamedLocation"]
         fn add_named_location(self: Pin<&mut Self>, name: &QString) -> QString;
 
+        /// Adds the images `files` (a JSON array of paths or `file://` URLs) to the location as
+        /// small JPEGs without metadata, in one step; the status line names those that are no
+        /// readable image.
+        #[qinvokable]
+        #[cxx_name = "addLocationPhotos"]
+        fn add_location_photos(self: Pin<&mut Self>, id: &QString, files: &QString) -> bool;
+
+        #[qinvokable]
+        #[cxx_name = "moveLocationPhoto"]
+        fn move_location_photo(
+            self: Pin<&mut Self>,
+            id: &QString,
+            file: &QString,
+            index: u32,
+        ) -> bool;
+
+        #[qinvokable]
+        #[cxx_name = "removeLocationPhoto"]
+        fn remove_location_photo(self: Pin<&mut Self>, id: &QString, file: &QString) -> bool;
+
         /// A new person (Besetzung/Team); `department` is a name as `cast`, empty for none.
         /// Returns the id, empty when refused.
         #[qinvokable]

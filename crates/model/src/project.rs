@@ -210,6 +210,9 @@ pub struct Location {
     /// What the production notes down about it (K-61, D-80).
     #[serde(flatten)]
     pub profile: LocationProfile,
+    /// Its photos in the order shown: files of the project's `fotos/`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub photos: Vec<String>,
     /// Where it lies and how the plan is turned to the compass (LH-52); `None` without sun.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site: Option<Site>,

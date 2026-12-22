@@ -109,6 +109,9 @@ UnlockCastNumbers
 
 Location:
 SetProfile { id, name, kind: location kind or null, address, description, contact: person id or null }
+AddPhotos { location, files: ["fotos/<name>.jpg" already in the project] }
+MovePhoto { location, file, index }
+RemovePhoto { location, file }
 "#;
 
 static TEXT: LazyLock<String> = LazyLock::new(|| {

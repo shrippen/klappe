@@ -10,6 +10,7 @@ use klappe_model::{
     MIN_IMAGE_OPACITY, MIN_OBJECT_M, NOTE_MIN_WIDTH_M,
 };
 
+use crate::photos::is_photo_path;
 use crate::{is_image_path, sun, StoreError, IMAGES_DIR};
 
 /// The sets of `locations`: their openings and heights.
@@ -19,7 +20,22 @@ pub(super) fn check_sets(path: &Path, locations: &[Location]) -> Result<(), Stor
     check_notes(path, locations)?;
     check_images(path, locations)?;
     sun::check_sites(path, locations)?;
+    check_photos(path, locations)?;
     check_heights(path, locations)
+}
+
+/// A photo is a JPEG of `fotos/`, never a path out of the project.
+fn check_photos(path: &Path, locations: &[Location]) -> Result<(), StoreError> {
+    for location in locations {
+        if let Some(file) = location.photos.iter().find(|f| !is_photo_path(f)) {
+            return Err(StoreError::Parse {
+                path: path.to_path_buf(),
+                message: format!("{}: {file} is no photo of fotos/", location.id),
+            });
+        }
+    }
+
+    Ok(())
 }
 
 /// A note's card is at least as wide as a drag of its grip allows (LH-16), and finite: an

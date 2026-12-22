@@ -455,6 +455,7 @@ mod tests {
             id: "saal".into(),
             name: "Saal".into(),
             profile: Default::default(),
+            photos: Vec::new(),
             set: Default::default(),
             site: None,
         });

@@ -63,8 +63,10 @@ impl Session {
             disk,
             own: Default::default(),
             conflicts: Vec::new(),
+            orphans: Default::default(),
         };
         session.take(loaded)?;
+        session.orphans = super::photos::orphans(dir, &session.project)?;
         session.know_figures();
         session.own = session.encode()?;
         session.scene = session

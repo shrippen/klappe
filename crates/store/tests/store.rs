@@ -254,6 +254,7 @@ fn example() -> Project {
         id: "saengersaal".into(),
         name: "Sängersaal".into(),
         profile: Default::default(),
+        photos: Vec::new(),
         set: SetPlan {
             width_m: 20.0,
             depth_m: 13.0,

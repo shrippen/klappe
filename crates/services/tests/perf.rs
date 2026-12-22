@@ -284,6 +284,7 @@ fn big_project() -> Project {
         id: "l1".into(),
         name: "Halle".into(),
         profile: Default::default(),
+        photos: Vec::new(),
         set,
         site: None,
     }];

@@ -16,6 +16,7 @@ fn location(id: &str, name: &str) -> Location {
         id: id.into(),
         name: name.into(),
         profile: Default::default(),
+        photos: Vec::new(),
         site: None,
         set: SetPlan::default(),
     }

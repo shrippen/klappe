@@ -20,6 +20,7 @@ fn project(site: Option<Site>, sun: Option<SunTime>) -> Project {
         id: "saal".into(),
         name: "Saal".into(),
         profile: Default::default(),
+        photos: Vec::new(),
         site,
         set: SetPlan::default(),
     });
