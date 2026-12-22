@@ -378,7 +378,7 @@ fn a_real_pair_of_marks_still_goes() {
     );
 }
 
-/// Seconds `read_fdx` takes for a title page of `n` keyed paragraphs, the best of three.
+/// Seconds `read_fdx` takes for a title page of `n` keyed paragraphs.
 fn title_time(n: usize) -> f64 {
     let mut xml = String::from("<FinalDraft><TitlePage><Content>");
     for i in 0..n {
@@ -388,22 +388,25 @@ fn title_time(n: usize) -> f64 {
     }
     xml.push_str("</Content></TitlePage></FinalDraft>");
 
-    (0..3)
-        .map(|_| {
-            let start = std::time::Instant::now();
-            let script = read(&xml).unwrap();
-            assert_eq!(script.title_page.len(), n);
+    let start = std::time::Instant::now();
+    let script = read(&xml).unwrap();
+    let seconds = start.elapsed().as_secs_f64();
+    assert_eq!(script.title_page.len(), n);
 
-            start.elapsed().as_secs_f64()
-        })
-        .fold(f64::MAX, f64::min)
+    seconds
 }
 
 /// Four times the paragraphs take about four times as long; a search through all keys per
-/// paragraph takes sixteen times.
+/// paragraph takes sixteen times. Both sizes take turns, so load hits both, and the
+/// best of five counts.
 #[test]
 fn many_title_paragraphs_read_in_linear_time() {
-    let ratio = title_time(40_000) / title_time(10_000);
+    let (mut short, mut long) = (f64::MAX, f64::MAX);
+    for _ in 0..5 {
+        short = short.min(title_time(10_000));
+        long = long.min(title_time(40_000));
+    }
+    let ratio = long / short;
 
     assert!(ratio < 8.0, "ratio {ratio}");
 }
