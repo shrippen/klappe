@@ -124,9 +124,8 @@ fn a_strip_of_an_unnumbered_book_counts() {
         .replace(" #2#", "")
         .replace(" #3#", "");
     let mut unnumbered = project();
-    for scene in &mut unnumbered.scenes {
-        scene.number.clear();
-    }
+    // The register as the book makes it.
+    unnumbered.scenes.clear();
     let mut s = open_with("schedule-unnumbered", &unnumbered, &book);
     edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
 
