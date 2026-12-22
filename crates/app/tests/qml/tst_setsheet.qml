@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "FormChoices.js" as FormChoices
 import "../../qml"
 
 // SetSheet (E-19 to E-23, LF-45): the days and faults from the set, and the editing of the
@@ -18,6 +19,7 @@ TestCase {
         property bool accept: true
         property string fromSetJson: ""
         property string fromSetConfigJson: ""
+        property string choicesJson: FormChoices.json
         property var actions: []
 
         function editSet(json) {
@@ -115,6 +117,23 @@ TestCase {
         findChild(findChild(sheet, "setField_5d0f"), "setRemoveField").clicked()
 
         compare(fake.actions[0], { action: "remove_field", id: "5d0f" })
+    }
+
+    // The choice lists come again with every change of the project (a new figure).
+    function test_new_choices_keep_the_chosen_level_and_kind() {
+        const sheet = make(view, config)
+        const level = findChild(sheet, "setFieldLevel")
+        const kind = findChild(sheet, "setFieldKind")
+        level.currentIndex = 3
+        kind.currentIndex = 4
+
+        const next = JSON.parse(FormChoices.json)
+        next.figure = [{ id: "c1", name: "Anna" }]
+        fake.choicesJson = JSON.stringify(next)
+
+        compare(level.currentIndex, 3)
+        compare(kind.currentIndex, 4)
+        fake.choicesJson = FormChoices.json
     }
 
     function test_a_new_field_goes_with_level_and_kind() {

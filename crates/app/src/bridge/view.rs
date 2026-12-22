@@ -3,7 +3,7 @@
 
 use super::layers::{fades_json, layers_json, locks_json};
 use super::qobject;
-use super::set_data::Reread;
+use super::set_data::{optics_names, own_field_kinds, Reread};
 use super::{q, ControllerRust};
 use crate::arm::Armed;
 use crate::camera;
@@ -20,9 +20,9 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
     error_text, track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList, DoorSide,
-    ElementCategory, Fade, FigureColor, Fill, Grid, Hinge, Language, Layer, LightKind, Movement,
-    Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptWords, ServiceError, Session,
-    ShotOrder, ShotSize, Snapping, Source, Venue,
+    ElementCategory, Fade, FieldLevel, FigureColor, Fill, Gender, Grid, Hinge, Language, Layer,
+    LightKind, LocationKind, Movement, Point, Pose, Rig, RoleSize, SceneNumbering, ScriptLanguage,
+    ScriptWords, ServiceError, Session, ShotOrder, ShotSize, Snapping, Source, Venue,
 };
 use serde_json::json;
 use std::path::Path;
@@ -395,6 +395,12 @@ pub(super) fn choices_json(s: &Session) -> String {
         "words": ScriptWords::ALL.map(ScriptWords::name),
         "numbering": SceneNumbering::ALL.map(SceneNumbering::name),
         "lookCategory": ElementCategory::LOOK.map(ElementCategory::name),
+        "roleSize": RoleSize::ALL.map(RoleSize::name),
+        "gender": Gender::ALL.map(Gender::name),
+        "locationKind": LocationKind::ALL.map(LocationKind::name),
+        "optics": optics_names(),
+        "fieldLevel": FieldLevel::ALL,
+        "fieldKind": own_field_kinds(),
     })
     .to_string()
 }

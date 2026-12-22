@@ -22,9 +22,9 @@ ColumnLayout {
     /// A change of the template: `{ action: …, … }` for the controller's `editSet`.
     signal edit(var action)
 
-    // The levels a field is added to, and the kinds a field of one's own can have.
-    readonly property var levels: ["day", "take", "new_setup", "splat"]
-    readonly property var kinds: ["check", "yes_no", "text", "number", "lens", "filter", "time"]
+    /// The levels a field is added to, and the kinds a field of one's own can have.
+    property var levels: []
+    property var kinds: []
 
     // The rows follow `fields` in place: a click on a switch changes the list, and a row built
     // anew would drop the click's release.
