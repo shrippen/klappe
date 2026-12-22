@@ -21,6 +21,7 @@ pub fn character(id: &str, name: &str, group: Option<u32>) -> Character {
         group,
         size_m: None,
         aliases: Vec::new(),
+        profile: Default::default(),
     }
 }
 

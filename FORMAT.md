@@ -611,6 +611,14 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Figur. Ohne Größe fehlt der Schlüssel; ältere Projekte laden und speichern unverändert.
   Laden lehnt einen Wert außerhalb 0,1 bis 20 ab. Keine neue Formatversion, wie bei den
   Gruppen.
+- **Rollenprofil (K-60, D-80):** eine Figur in `figuren.toml` hat optional die Tabelle
+  `[figur.profile]`, nach ihren übrigen Schlüsseln: `role_size` (`lead` Haupt-, `supporting`
+  Neben-, `minor` Kleindarsteller, `extra` Komparse), `age_from` und `age_to` (Spielalter in
+  Jahren, 0 bis 120, `age_from` nicht über `age_to`), `gender` (`female`, `male`, `diverse`;
+  fehlt: keine Angabe), `summary` (ein Satz) und `description` (mehrzeilig). Jeder Schlüssel ist
+  optional; leere werden nicht geschrieben, ohne Inhalt fehlt die Tabelle. Ein Alter außerhalb
+  der Grenzen lädt nicht. Keine neue Formatversion: ältere Fassungen verlieren das Profil beim
+  Speichern.
 - **Vorlagen (LH-07):** eine Vorlage ist ein Satz Figuren-Platzhalter und Kameras mit Marks für
   eine typische Auflösung. Die eingebauten sind Teil des Programms
   (`crates/store/template/standard.toml`: `shot-reverse`, `triangle`, `long-take`; Namen im Katalog

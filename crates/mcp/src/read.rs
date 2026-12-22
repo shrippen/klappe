@@ -29,7 +29,7 @@ pub(crate) fn overview(s: &Session, _: &Value) -> Outcome {
     let characters: Vec<Value> = project
         .characters
         .iter()
-        .map(|c| json!({ "id": c.id, "name": c.name }))
+        .map(|c| json!({ "id": c.id, "name": c.name, "profile": c.profile }))
         .collect();
     let locations: Vec<Value> = project
         .locations

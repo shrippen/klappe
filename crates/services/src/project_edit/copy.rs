@@ -36,6 +36,8 @@ pub(crate) fn copy_character(
         short,
         // The aliases name the origin; a cue must not name two characters.
         aliases: Vec::new(),
+        // The profile describes the origin's role.
+        profile: Default::default(),
         ..origin
     });
 
@@ -98,6 +100,7 @@ mod tests {
             group: Some(4),
             size_m: Some(1.5),
             aliases: Vec::new(),
+            profile: Default::default(),
         }
     }
 

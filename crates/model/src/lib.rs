@@ -48,6 +48,7 @@ mod place;
 mod plan;
 mod project;
 mod register;
+mod role_profile;
 mod saved_view;
 mod script_setup;
 mod set;
@@ -98,6 +99,7 @@ pub use project::{
 pub use register::{
     free_random_id, id_from_seed, random_id, BookState, IdCase, Kind, LockedNumber, Print, SceneKey,
 };
+pub use role_profile::{Gender, RoleProfile, RoleSize, MAX_PLAYING_AGE};
 pub use saved_view::SavedView;
 pub use script_setup::{
     LineSlack, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,

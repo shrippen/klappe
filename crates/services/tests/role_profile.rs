@@ -1,0 +1,88 @@
+//! The profile of a role (K-60): checked, one undo step, kept by a rename and by the answer
+//! that gives the figure another name of the book.
+#![allow(clippy::unwrap_used)]
+
+use klappe_model::{Character, FigureColor, RoleProfile};
+use klappe_services::{ProjectEdit, ServiceError, Session};
+
+fn session(name: &str) -> Session {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut project = klappe_model::Project::new("Profil");
+    project.characters = vec![Character {
+        id: "anna".into(),
+        name: "Anna".into(),
+        short: "A".into(),
+        color: FigureColor::Red,
+        group: None,
+        size_m: None,
+        aliases: Vec::new(),
+        profile: Default::default(),
+    }];
+    std::fs::create_dir_all(&dir).unwrap();
+    klappe_store::save(&dir, &project, None).unwrap();
+
+    Session::open(&dir).unwrap()
+}
+
+fn set(s: &mut Session, profile: RoleProfile) -> Result<(), ServiceError> {
+    s.edit_project(ProjectEdit::SetRoleProfile {
+        id: "anna".into(),
+        profile,
+    })
+}
+
+fn profile(s: &Session) -> RoleProfile {
+    s.project().characters[0].profile.clone()
+}
+
+#[test]
+fn a_profile_is_trimmed_and_undone_in_one_step() {
+    let mut s = session("a-profile-is-trimmed-and-undone-in-one-step");
+
+    set(
+        &mut s,
+        RoleProfile {
+            age_from: Some(8),
+            summary: " Ein Kind. ".into(),
+            ..RoleProfile::default()
+        },
+    )
+    .unwrap();
+
+    assert_eq!(profile(&s).summary, "Ein Kind.");
+    s.undo();
+    assert_eq!(profile(&s), RoleProfile::default());
+}
+
+#[test]
+fn ages_out_of_order_and_a_second_line_are_refused() {
+    let mut s = session("ages-out-of-order-and-a-second-line-are-refused");
+    let reversed = RoleProfile {
+        age_from: Some(9),
+        age_to: Some(8),
+        ..RoleProfile::default()
+    };
+    let lines = RoleProfile {
+        summary: "a\nb".into(),
+        ..RoleProfile::default()
+    };
+
+    assert!(set(&mut s, reversed).is_err());
+    assert!(set(&mut s, lines).is_err());
+    assert_eq!(profile(&s), RoleProfile::default());
+}
+
+#[test]
+fn a_rename_keeps_the_profile() {
+    let mut s = session("a-rename-keeps-the-profile");
+    let written = RoleProfile {
+        description: "Lang.".into(),
+        ..RoleProfile::default()
+    };
+    set(&mut s, written.clone()).unwrap();
+
+    s.rename_figure("Anna", "Anne").unwrap();
+
+    assert_eq!(profile(&s), written);
+}

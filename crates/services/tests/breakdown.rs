@@ -24,6 +24,7 @@ fn character(id: &str, group: Option<u32>) -> Character {
         group,
         size_m: None,
         aliases: Vec::new(),
+        profile: Default::default(),
     }
 }
 

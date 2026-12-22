@@ -19,6 +19,7 @@ fn character(id: &str, name: &str) -> Character {
         group: None,
         size_m: None,
         aliases: Vec::new(),
+        profile: Default::default(),
     }
 }
 

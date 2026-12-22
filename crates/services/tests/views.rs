@@ -137,6 +137,7 @@ fn the_overview_gives_groups_their_count() {
             group: 12,
             size_m: None,
             aliases: Vec::new(),
+            profile: Default::default(),
         }
     );
     assert_eq!(elisabeth.group, 0);

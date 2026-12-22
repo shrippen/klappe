@@ -22,6 +22,7 @@ fn list(size_m: Option<f64>, group: Option<u32>) -> DisplayList {
         group,
         size_m,
         aliases: Vec::new(),
+        profile: Default::default(),
     }];
     let mut plan = FloorPlan::new("a", "Plan A");
     plan.figures = vec![FigureTrack {

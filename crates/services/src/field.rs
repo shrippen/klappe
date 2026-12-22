@@ -2,6 +2,8 @@
 /// (`field.<name>`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
+    /// A playing age (K-60).
+    Age,
     /// Another name the book calls a character by (DB-50).
     Alias,
     Angle,
@@ -65,7 +67,8 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 57] = [
+    pub const ALL: [Field; 58] = [
+        Self::Age,
         Self::Alias,
         Self::Angle,
         Self::Aspect,
@@ -128,6 +131,7 @@ impl Field {
     /// The part of the catalogue key behind `field.`.
     pub fn name(self) -> &'static str {
         match self {
+            Self::Age => "age",
             Self::Alias => "alias",
             Self::Angle => "angle",
             Self::Aspect => "aspect",

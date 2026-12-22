@@ -19,6 +19,7 @@ fn printed_radius(size_m: Option<f64>) -> f64 {
         group: None,
         size_m,
         aliases: Vec::new(),
+        profile: Default::default(),
     }];
     let mut plan = FloorPlan::new("a", "Plan A");
     plan.figures = vec![FigureTrack {
