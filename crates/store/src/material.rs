@@ -26,11 +26,12 @@ use crate::error::StoreError;
 use crate::files::{self, io_err};
 
 pub use arrange::{
-    copy_checked, file_place, folders_overlap, free_bytes, has_offload_lists, holds_file,
-    lock_moves, move_file, read_copy_logs, read_move_logs, read_sort_settings, read_source_tree,
-    remove_copy_log, remove_move_log, sync_moves, write_copy_log, write_move_log,
+    copy_checked, file_place, folder_id, folders_overlap, free_bytes, has_offload_lists,
+    holds_file, lock_moves, move_file, read_copy_logs, read_move_logs, read_sort_settings,
+    read_source_tree, remove_copy_log, remove_move_log, sync_moves, write_copy_log, write_move_log,
     write_sort_settings, CopiedFile, CopyFault, CopyJob, CopyLog, CopyPlan, CopyState, FileMove,
-    FilePlace, MoveLock, MoveLog, MoveState, SortSettings, SourceTree, Spelling, TreeFile,
+    FilePlace, FolderId, MoveLock, MoveLog, MoveState, SortSettings, SourceTree, Spelling,
+    TreeFile,
 };
 pub use klecks::{read_klecks_runs, remove_klecks_run, KlecksRun};
 pub use offload::{

@@ -268,6 +268,7 @@ fn misses_text(language: Language, misses: &[CopyMiss]) -> String {
             MissReason::Changed => language.text("material.copy.changed"),
             MissReason::Taken => language.text("material.copy.taken"),
             MissReason::Differs => language.text("material.copy.differs"),
+            MissReason::Lost => language.text("material.copy.lost"),
             MissReason::Unlisted => language.text("material.copy.unlisted"),
             MissReason::Failed(error) => error.clone(),
         };
@@ -451,6 +452,10 @@ fn done_text(language: Language, key: &str, files: usize, list: &ListReport) -> 
 pub fn list_warning(language: Language, list: &ListReport) -> String {
     let named = |key: &str, name: &str| language.text(key).replace("{name}", name);
     let mut parts = Vec::new();
+    if let Some(copy) = &list.taken_back {
+        let copy = copy.display().to_string();
+        parts.push(named("material.copy.takenBack", &copy));
+    }
     if !list.changed.is_empty() {
         let changed = some_of(&list.changed, NAMES_SHOWN);
         parts.push(named("material.sort.listChanged", &changed));
@@ -522,6 +527,7 @@ impl MaterialProblem {
             MaterialProblem::NothingToCopy => language.text("error.copyNothing"),
             MaterialProblem::CopyFailed(misses) => misses_text(language, misses),
             MaterialProblem::CopyCancelled => language.text("error.copyCancelled"),
+            MaterialProblem::TargetGone => language.text("error.copyTargetGone"),
             MaterialProblem::OldFolderGone(path) => named("error.oldFolderGone", path),
             _ => return None,
         })

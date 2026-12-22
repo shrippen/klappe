@@ -57,6 +57,9 @@ pub struct SourceTree {
 pub enum CopyFault {
     #[error("cancelled")]
     Cancelled,
+    /// The target folder itself is not there any more.
+    #[error("the target folder is gone")]
+    TargetGone,
     /// Another file is at its place in the target.
     #[error("another file is there")]
     Taken,
@@ -162,6 +165,30 @@ pub fn holds_file(root: &Path, path: &str, size: u64) -> bool {
     found.is_some_and(|meta| meta.is_file() && meta.len() == size)
 }
 
+/// Which folder is at a path, to tell it from another put there later. Where the system
+/// cannot say (not Unix), any folder is the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FolderId(u64, u64);
+
+/// `None` when no folder is at `path`.
+pub fn folder_id(path: &Path) -> Option<FolderId> {
+    let meta = fs::metadata(path).ok().filter(fs::Metadata::is_dir)?;
+
+    Some(id_of(&meta))
+}
+
+#[cfg(unix)]
+fn id_of(meta: &fs::Metadata) -> FolderId {
+    use std::os::unix::fs::MetadataExt;
+
+    FolderId(meta.dev(), meta.ino())
+}
+
+#[cfg(not(unix))]
+fn id_of(_meta: &fs::Metadata) -> FolderId {
+    FolderId(0, 0)
+}
+
 /// Free bytes on the volume of `path`; `None` where this cannot be told without `unsafe`.
 #[cfg(target_os = "linux")]
 pub fn free_bytes(path: &Path) -> Option<u64> {
@@ -179,6 +206,16 @@ pub fn free_bytes(_path: &Path) -> Option<u64> {
 /// and only then given its name, which must be free. A file of the same content that is there
 /// already counts as copied. `on_bytes` gets the size of each piece read.
 pub fn copy_checked(job: &CopyJob, on_bytes: &mut dyn FnMut(u64)) -> Result<(), CopyFault> {
+    let done = copy_below(job, on_bytes);
+    // Whatever failed: with the target gone, no other file fares better.
+    if done.is_err() && !job.target.is_dir() {
+        return Err(CopyFault::TargetGone);
+    }
+
+    done
+}
+
+fn copy_below(job: &CopyJob, on_bytes: &mut dyn FnMut(u64)) -> Result<(), CopyFault> {
     let from = job.source.join(&job.step.from);
     // No link in the target leads the copy elsewhere, least of all into the source.
     let to = unlinked(job.target, &job.step.to).map_err(|error| match error {
@@ -192,8 +229,8 @@ pub fn copy_checked(job: &CopyJob, on_bytes: &mut dyn FnMut(u64)) -> Result<(), 
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.into()),
     }
+    make_folders(job.target, &job.step.to)?;
     let parent = to.parent().ok_or(CopyFault::Taken)?;
-    fs::create_dir_all(parent)?;
 
     let mut name = Hasher::new();
     name.write(job.step.to.as_bytes());
@@ -211,6 +248,25 @@ pub fn copy_checked(job: &CopyJob, on_bytes: &mut dyn FnMut(u64)) -> Result<(), 
     }
 
     done
+}
+
+/// Makes the folders above `path` below `root`, one by one: never `root` itself, as with the
+/// drive out no folder is to be made where it was.
+fn make_folders(root: &Path, path: &str) -> io::Result<()> {
+    let Some((folders, _)) = path.rsplit_once('/') else {
+        return Ok(());
+    };
+
+    let mut folder = root.to_path_buf();
+    for part in folders.split('/') {
+        folder.push(part);
+        match fs::create_dir(&folder) {
+            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => return Err(e),
+            _ => {}
+        }
+    }
+
+    Ok(())
 }
 
 fn same_already(

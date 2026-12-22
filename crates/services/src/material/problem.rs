@@ -68,6 +68,9 @@ pub enum MaterialProblem {
     /// The folder the source was copied from lacks files: no way back.
     #[error("the old folder lacks {0}")]
     OldFolderGone(String),
+    /// The target folder went away, or another is at its path.
+    #[error("the target folder is gone or another one")]
+    TargetGone,
     /// Klecks reads recordings of the source.
     #[error("Klecks is reading recordings of this source")]
     InUse,

@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 
-use klappe_services::{CopyCount, CopyReport, CopyRequest, CopyWatch, MissReason, RecordingRow};
+use klappe_services::{
+    list_warning, CopyCount, CopyReport, CopyRequest, CopyWatch, MissReason, RecordingRow,
+};
 
 use super::*;
 
@@ -552,4 +554,110 @@ fn another_card_with_the_same_names_is_no_way_back() {
     );
     assert_eq!(state(&fixture), kept);
     assert_eq!(logs(&fixture)[0].state, klappe_store::CopyState::Done);
+}
+
+fn gone(result: &Result<CopyReport, ServiceError>) -> bool {
+    matches!(
+        result,
+        Err(ServiceError::Material(MaterialProblem::TargetGone))
+    )
+}
+
+#[test]
+fn a_proven_file_that_vanishes_stops_the_change() {
+    let fixture = Fixture::new("copy-vanishes");
+    let catalogue = fs::read_to_string(catalogue_file(&fixture)).unwrap();
+    let disk = target(&fixture);
+
+    let failed = copy_watched(&fixture, &disk, &AtomicBool::new(false), &mut |count| {
+        if count.files == 3 {
+            let _ = fs::remove_file(disk.join("Hauptshot/C0001.NEV"));
+        }
+    });
+
+    assert_eq!(misses(failed), [(CLIP.to_string(), MissReason::Lost)]);
+    assert_unchanged(&fixture, &catalogue);
+}
+
+/// A drive taken away is not made anew as a folder.
+#[test]
+fn a_target_that_goes_away_ends_the_run() {
+    let fixture = Fixture::new("copy-target-away");
+    let catalogue = fs::read_to_string(catalogue_file(&fixture)).unwrap();
+    let disk = target(&fixture);
+    let away = fixture.root.join("away");
+
+    let failed = copy_watched(&fixture, &disk, &AtomicBool::new(false), &mut |count| {
+        if count.files == 2 && disk.exists() && !away.exists() {
+            fs::rename(&disk, &away).unwrap();
+        }
+    });
+
+    assert!(gone(&failed), "{failed:?}");
+    assert!(!disk.exists());
+    assert_unchanged(&fixture, &catalogue);
+}
+
+/// Another folder at the target's path, with the same files, is not the one copied to.
+#[test]
+fn another_folder_at_the_target_stops_the_change() {
+    let fixture = Fixture::new("copy-target-swapped");
+    let catalogue = fs::read_to_string(catalogue_file(&fixture)).unwrap();
+    let disk = target(&fixture);
+    let away = fixture.root.join("away");
+
+    let failed = copy_watched(&fixture, &disk, &AtomicBool::new(false), &mut |count| {
+        if count.files == 4 && !away.exists() {
+            fs::rename(&disk, &away).unwrap();
+            copy_dir(&away, &disk);
+        }
+    });
+
+    assert!(gone(&failed), "{failed:?}");
+    assert_unchanged(&fixture, &catalogue);
+}
+
+/// A copy made, its log set back to `switching`, the writes undone up to `step`.
+fn cut_off_copy(fixture: &Fixture, disk: &Path, step: Written) {
+    let before = state(fixture);
+    copy(fixture, disk).unwrap();
+    let mut log = logs(fixture).remove(0);
+    log.state = klappe_store::CopyState::Switching;
+    klappe_store::write_copy_log(&fixture.root.join("project.klappe"), &log).unwrap();
+    cut_off(fixture, step, &before);
+}
+
+#[test]
+fn a_cut_off_change_without_all_its_files_goes_back() {
+    for step in STEPS {
+        let fixture = Fixture::new(&format!("copy-lost-{step:?}"));
+        let old_paths = paths(&fixture);
+        let disk = target(&fixture);
+        cut_off_copy(&fixture, &disk, step);
+        fs::remove_file(disk.join("Ton/T001.WAV")).unwrap();
+
+        fixture.materials.rescan(&fixture.source).unwrap();
+
+        assert_eq!(folder(&fixture), card(&fixture), "{step:?}");
+        assert_eq!(paths(&fixture), old_paths, "{step:?}");
+        assert!(logs(&fixture).is_empty(), "{step:?}");
+        let report = fixture.materials.take_list_report();
+        assert_eq!(report.taken_back, Some(disk), "{step:?}");
+        assert!(list_warning(Language::German, &report).contains("unvollständig"));
+    }
+}
+
+#[test]
+fn a_cut_off_change_without_both_folders_waits() {
+    let fixture = Fixture::new("copy-both-gone");
+    let disk = target(&fixture);
+    cut_off_copy(&fixture, &disk, Written::Log);
+    let kept = state(&fixture);
+    fs::rename(card(&fixture), fixture.root.join("card-away")).unwrap();
+    fs::rename(&disk, fixture.root.join("disk-away")).unwrap();
+
+    assert!(fixture.materials.rescan(&fixture.source).is_err());
+
+    assert_eq!(state(&fixture), kept);
+    assert_eq!(logs(&fixture)[0].state, klappe_store::CopyState::Switching);
 }

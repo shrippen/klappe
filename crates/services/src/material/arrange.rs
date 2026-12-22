@@ -14,7 +14,7 @@ mod copy;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use jiff::{SignedDuration, Timestamp};
 use klappe_material::{
@@ -60,6 +60,8 @@ pub struct ListReport {
     pub unread: Vec<String>,
     /// Why it was not continued.
     pub fault: Option<String>,
+    /// A copy that was cut off and lacks files: the source went back to its old folder.
+    pub taken_back: Option<PathBuf>,
 }
 
 impl ListReport {
@@ -69,6 +71,7 @@ impl ListReport {
         self.left_out.extend(other.left_out);
         self.unread.extend(other.unread);
         self.fault = other.fault.or(self.fault.take());
+        self.taken_back = other.taken_back.or(self.taken_back.take());
     }
 }
 
@@ -477,6 +480,7 @@ fn continue_list(root: &Path, renamed: &[Renamed], on_file: OnFile) -> ListRepor
             left_out: written.left_out,
             unread: written.unread,
             fault: None,
+            taken_back: None,
         },
         Err(error) => ListReport {
             fault: Some(error.to_string()),

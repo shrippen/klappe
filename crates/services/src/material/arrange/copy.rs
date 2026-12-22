@@ -14,9 +14,21 @@
 //! undo  state: undoing ─► quellen.yaml ─► catalogue ─► log removed     the copy stays
 //! ```
 //!
-//! Cut off before 2: nothing changed; a new run finds the finished files by their content.
-//! Cut off after 2 or "undoing": `end_open_copy` does the rest, each step once or again alike,
-//! before anything reads or moves files. A failed step 3 or 4 goes back to the old folder.
+//! Step 2 waits for a look at every file in the target once more, in the folder the run began
+//! with. Cut off before 2: nothing changed; a new run finds the finished files by their
+//! content. A failed step 3 or 4 goes back to the old folder.
+//!
+//! `end_open_copy` ends what was cut off, before anything reads or moves files. Undoing: the
+//! rest, each step once or again alike. Switching:
+//!
+//! ```text
+//! new folder holds every file (name, size) ─► steps 3 to 6
+//! else, old folder holds every one         ─► undo; `ListReport::taken_back` says so
+//! else (e.g. both drives out)              ─► nothing, the log waits
+//! ```
+//!
+//! A new folder pulled between 4 and 6 leaves the log switching (the list is owed): found still
+//! out, the source goes back to the old folder.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -25,7 +37,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use klappe_material::{Catalog, PathChange};
 use klappe_mhl::Renamed;
 use klappe_store::{
-    CopiedFile, CopyFault, CopyJob, CopyLog, CopyPlan, CopyState, FileMove, SourceTree, TreeFile,
+    CopiedFile, CopyFault, CopyJob, CopyLog, CopyPlan, CopyState, FileMove, FolderId, SourceTree,
+    TreeFile,
 };
 
 use super::{continue_list, is_here, plan_key, ListReport, OnFile, SortOptions};
@@ -88,6 +101,8 @@ pub enum MissReason {
     Taken,
     Differs,
     Unlisted,
+    /// Proven, then gone from the target or another by the end.
+    Lost,
     Failed(String),
 }
 
@@ -204,13 +219,31 @@ impl Materials {
     /// Does the rest of a change of folder that was cut off. Needs the lock.
     pub(super) fn end_open_copy(&self, log: CopyLog, on_file: OnFile) -> Result<(), ServiceError> {
         match log.state {
-            CopyState::Switching => {
+            CopyState::Switching if all_arrived(&log) => {
                 self.switch(&log)?;
                 self.end_switched(log, on_file)
             }
+            CopyState::Switching if first_lost(&log.old_folder, &log.files).is_none() => {
+                self.give_up(log)
+            }
+            // Neither folder is whole: to decide when one is.
+            CopyState::Switching => Ok(()),
             CopyState::Undoing => self.end_undone(&log),
             CopyState::Done => Ok(()),
         }
+    }
+
+    /// Takes a change back whose new folder lacks files.
+    fn give_up(&self, mut log: CopyLog) -> Result<(), ServiceError> {
+        log.state = CopyState::Undoing;
+        klappe_store::write_copy_log(&self.dir, &log)?;
+        self.end_undone(&log)?;
+        self.list.borrow_mut().add(ListReport {
+            taken_back: Some(log.new_folder),
+            ..ListReport::default()
+        });
+
+        Ok(())
     }
 
     /// The source becomes the new folder of `log`: `quellen.yaml`, then the catalogue.
@@ -353,6 +386,7 @@ impl Proof<'_> {
         cancel: &AtomicBool,
         on_count: &mut dyn FnMut(CopyCount),
     ) -> Result<Proven, ServiceError> {
+        let begun = klappe_store::folder_id(self.target);
         let tree = klappe_store::read_source_tree(self.root)?;
         if tree.files.is_empty() {
             return Err(MaterialProblem::NothingToCopy.into());
@@ -372,8 +406,28 @@ impl Proof<'_> {
         if cancel.load(Ordering::Relaxed) {
             return Err(MaterialProblem::CopyCancelled.into());
         }
+        self.look_again(&tree, begun)?;
 
         Ok(Proven { tree, list_fault })
+    }
+
+    /// The last look before the log: the folder the run began with still holds every file.
+    fn look_again(&self, tree: &SourceTree, begun: Option<FolderId>) -> Result<(), ServiceError> {
+        if begun.is_none() || klappe_store::folder_id(self.target) != begun {
+            return Err(MaterialProblem::TargetGone.into());
+        }
+
+        let lost: Vec<CopyMiss> = tree
+            .files
+            .iter()
+            .zip(&steps(tree, self.moves))
+            .filter(|(file, step)| !klappe_store::holds_file(self.target, &step.to, file.size))
+            .map(|(_, step)| CopyMiss::new(&step.from, MissReason::Lost))
+            .collect();
+        match lost.is_empty() {
+            true => Ok(()),
+            false => Err(MaterialProblem::CopyFailed(lost).into()),
+        }
     }
 
     fn plan(&self, tree: &SourceTree) -> CopyPlan {
@@ -440,6 +494,7 @@ impl Proof<'_> {
                     continue;
                 }
                 Err(CopyFault::Cancelled) => return Err(MaterialProblem::CopyCancelled.into()),
+                Err(CopyFault::TargetGone) => return Err(MaterialProblem::TargetGone.into()),
                 Err(CopyFault::Taken) => MissReason::Taken,
                 Err(CopyFault::Differs) => MissReason::Differs,
                 Err(CopyFault::Unlisted) => MissReason::Unlisted,
@@ -499,6 +554,29 @@ fn changed(before: &SourceTree, after: &SourceTree) -> Vec<CopyMiss> {
         .into_iter()
         .map(|path| CopyMiss::new(path, MissReason::Changed))
         .collect()
+}
+
+/// Whether the new folder of `log` holds every copied file under its new name.
+fn all_arrived(log: &CopyLog) -> bool {
+    let new: HashMap<&str, &str> = log
+        .moves
+        .iter()
+        .map(|step| (step.from.as_str(), step.to.as_str()))
+        .collect();
+    let root = &log.new_folder;
+    // The checksum list grows when it is continued (step 5): there, the name must do.
+    let history = klappe_mhl::history_dir(root);
+
+    log.files.iter().all(|file| {
+        let at = new
+            .get(file.path.as_str())
+            .copied()
+            .unwrap_or(file.path.as_str());
+        if root.join(at).starts_with(&history) {
+            return root.join(at).is_file();
+        }
+        klappe_store::holds_file(root, at, file.size)
+    })
 }
 
 /// The first of the copied files that the folder they came from does not hold any more.
