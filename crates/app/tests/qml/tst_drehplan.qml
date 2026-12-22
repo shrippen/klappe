@@ -215,6 +215,19 @@ TestCase {
         tryVerify(() => strip(view, "note.d2.1").activeFocus)
     }
 
+    function test_delete_with_a_folded_column_keeps_the_focus() {
+        const view = makeView(900)
+        fake.apply = () => {
+            const shown = fake.board.shown
+            shown.unscheduled.push(shown.days[0].strips.shift())
+        }
+        strip(view, "strip.s1").forceActiveFocus()
+
+        keyClick(Qt.Key_Delete)
+
+        verify(strip(view, "strip.s2").activeFocus)
+    }
+
     function test_no_plan_offers_one() {
         const view = makeView(1500)
         fake.board = { versions: [], shown: null }

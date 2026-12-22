@@ -253,7 +253,19 @@ Item {
     // Delete takes the strip off its day.
     function removeKeyed(source) {
         remove(source)
+        if (openFolded && source.day !== "") {
+            focusPlace(source.day, source.at)
+            return
+        }
         focusStrip(source, "", 0)
+    }
+
+    // The focus on the strip now at `at` of `day` or the last before; on an emptied day's head.
+    function focusPlace(day, at) {
+        const last = Math.min(at, lengthOf(day) - 1)
+        if (!dayList.focusRow(r => r.day === day && r.at === last && r.kind !== "day" && r.kind !== "empty")) {
+            dayList.focusRow(r => r.kind === "day" && r.day === day)
+        }
     }
 
     // Alt and Right takes a scene off its day, Alt and Left puts one on the last focused day.
