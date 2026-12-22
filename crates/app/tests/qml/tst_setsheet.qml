@@ -119,13 +119,19 @@ TestCase {
         compare(fake.actions[0], { action: "remove_field", id: "5d0f" })
     }
 
+    // As a click in the list does.
+    function pick(box, index) {
+        box.currentIndex = index
+        box.activated(index)
+    }
+
     // The choice lists come again with every change of the project (a new figure).
     function test_new_choices_keep_the_chosen_level_and_kind() {
         const sheet = make(view, config)
         const level = findChild(sheet, "setFieldLevel")
         const kind = findChild(sheet, "setFieldKind")
-        level.currentIndex = 3
-        kind.currentIndex = 4
+        pick(level, 3)
+        pick(kind, 4)
 
         const next = JSON.parse(FormChoices.json)
         next.figure = [{ id: "c1", name: "Anna" }]
@@ -134,6 +140,26 @@ TestCase {
         compare(level.currentIndex, 3)
         compare(kind.currentIndex, 4)
         fake.choicesJson = FormChoices.json
+    }
+
+    // The window stands before a project is open, and without one the lists are empty.
+    function test_a_project_opened_later_keeps_the_default_level() {
+        fake.choicesJson = ""
+        const sheet = make(view, config)
+        const add = () => {
+            fake.actions = []
+            findChild(sheet, "setFieldName").text = "Wetter"
+            findChild(sheet, "setFieldAdd").clicked()
+            return fake.actions[0]
+        }
+
+        fake.choicesJson = FormChoices.json
+        compare(add().level, "take")
+
+        // Closed and opened again.
+        fake.choicesJson = ""
+        fake.choicesJson = FormChoices.json
+        compare(add().level, "take")
     }
 
     function test_a_new_field_goes_with_level_and_kind() {
