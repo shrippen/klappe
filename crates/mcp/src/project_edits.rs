@@ -3,7 +3,8 @@
 use std::sync::LazyLock;
 
 use klappe_services::{
-    Department, ElementCategory, ElementStatus, FigureColor, Numbering, Session, Venue,
+    Department, ElementCategory, ElementStatus, FigureColor, Gender, Numbering, RoleSize, Session,
+    Venue,
 };
 use serde_json::{Map, Value};
 
@@ -26,6 +27,8 @@ Values (lowercase, as in the project files):
   department: @department@
   category: @category@
   status: @status@
+  role_size: @role_size@
+  gender: @gender@
 Shapes:
   Point: {"x_m": 1.5, "y_m": 2.0}
   Site: {"latitude_deg": 52.5, "longitude_deg": 13.4, "north_deg": 0}
@@ -36,6 +39,9 @@ Shapes:
   MarkTarget: {"Element": "id"} | {"New": category}
   Strip: {"kind": "scene", "scene": "id"} | {"kind": "move", "note": ""} | {"kind": "break", "note": ""}
   LibraryItem, Template: as in the project files (FORMAT.md)
+  RoleProfile: {"role_size": role_size or null, "age_from": years or null, "age_to": years or null,
+    "gender": gender or null, "summary": "one line", "description": ""}
+    (SetRoleProfile replaces the whole profile: a field left out is cleared; `overview` shows it)
 
 Variants:
 AddScene { number, heading, location: id or null }
@@ -47,6 +53,7 @@ RemoveLocation { id }
 AddCharacter { name, short, color, group: count or null, size_m: number or null }
 EditCharacter { id, name, short, color, group: count or null, size_m: number or null, aliases: [name] or null (keeps them) }
 RemoveCharacter { id }
+SetRoleProfile { id, profile: RoleProfile }
 SetNumbering { numbering }
 Names { see Names }
 Library { see Library }
@@ -131,6 +138,8 @@ static TEXT: LazyLock<String> = LazyLock::new(|| {
             names(&ElementCategory::ALL, ElementCategory::name),
         ),
         ("@status@", names(&ElementStatus::ALL, ElementStatus::name)),
+        ("@role_size@", names(&RoleSize::ALL, RoleSize::name)),
+        ("@gender@", names(&Gender::ALL, Gender::name)),
     ];
 
     values

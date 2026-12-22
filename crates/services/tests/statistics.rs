@@ -24,6 +24,7 @@ fn character(id: &str, aliases: &[&str]) -> Character {
         group: None,
         size_m: None,
         aliases: aliases.iter().map(|a| a.to_string()).collect(),
+        profile: Default::default(),
     }
 }
 

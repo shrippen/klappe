@@ -132,6 +132,7 @@ const PAGES: &[&str] = &[
     "qml/CastingView.qml",
     "qml/CastingList.qml",
     "qml/CastingEditor.qml",
+    "qml/RoleProfileEditor.qml",
     "qml/TeamView.qml",
     "qml/TeamList.qml",
     "qml/MaterialView.qml",

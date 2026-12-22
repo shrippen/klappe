@@ -652,5 +652,6 @@ fn character_row(c: &Character) -> CharacterRow {
         group: c.group.unwrap_or(NO_GROUP),
         size_m: c.size_m,
         aliases: c.aliases.clone(),
+        profile: c.profile.clone(),
     }
 }

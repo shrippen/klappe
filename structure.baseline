@@ -21,5 +21,5 @@ crates/services/src/error_text.rs	error_text	ccn=67 length=108
 crates/services/src/plan_edit/check.rs	check	ccn=19
 crates/services/src/plan_edit/group.rs	copy	ccn=19
 crates/services/tests/plan_edit.rs	-	lines=802
-crates/store/tests/store.rs	-	lines=838
+crates/store/tests/store.rs	-	lines=839
 crates/store/tests/store.rs	plan	length=124
