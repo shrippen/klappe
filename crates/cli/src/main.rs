@@ -63,7 +63,7 @@ struct ExportArgs {
     /// The project folder.
     #[arg(long)]
     project: PathBuf,
-    /// The scene's number as in the script, e.g. 12 or 12A.
+    /// The scene's printed number, e.g. 12 or 12A.
     #[arg(long)]
     scene: String,
     /// The plan's id; the scene's first plan if left out.

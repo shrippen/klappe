@@ -11,8 +11,9 @@ use crate::book::{self, Plan};
 use crate::scene_number::{printed_numbers, Printed};
 
 impl Session {
-    /// Works out which scene of the book each entry of the register is and where its heading
-    /// stands, and keeps both (`book_scene`, `heading_line`). Run where the book or the register
+    /// Works out which scene of the book each entry of the register is, where its heading stands
+    /// and the number it prints with, and keeps all three (`book_scene`, `heading_line`,
+    /// `heading_number`). Run where the book or the register
     /// moves (with the open questions, `refresh_pending`), never on a refresh of the window.
     /// `plan` is the alignment of the current state if the caller has it; without one it is run
     /// only when an entry cannot be told by its number.

@@ -11,7 +11,7 @@
 use klappe_model::{free_random_id, IdCase, PageStart, RevisionColor, SceneNumbering, Version};
 use klappe_script::{compare, unify_newlines, Comparison};
 
-use super::revision_report::diff_numbers;
+use super::revision_report::number_scenes;
 use super::{OnOutside, Saved, Session};
 use crate::catalog::Language;
 use crate::error::ServiceError;
@@ -141,10 +141,7 @@ impl Session {
 
         // Each scene of the book is named by the number it prints with.
         let mut compared = compare(&old, &new);
-        let numbers = diff_numbers(&compared.scenes, &old, &new);
-        for (scene, (number, _)) in compared.scenes.iter_mut().zip(numbers) {
-            scene.number = Some(number).filter(|n| !n.is_empty());
-        }
+        number_scenes(&mut compared.scenes, &old, &new);
 
         Ok(compared)
     }

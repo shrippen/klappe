@@ -6,9 +6,10 @@
 use std::fs;
 use std::path::Path;
 
-use klappe_model::{ElementCategory, Venue};
+use klappe_model::{ElementCategory, SceneNumbering, Venue};
 use klappe_services::{
-    BreakdownEdit, Draft, ExportFormat, Goto, Language, ProjectEdit, ScriptPaper, Session,
+    BreakdownEdit, Draft, ExportFormat, Goto, Language, OnOutside, ProjectEdit, ScriptPaper,
+    Session,
 };
 
 const LANGUAGE: Language = Language::English;
@@ -146,4 +147,36 @@ fn a_book_with_some_numbers_counts_the_others() {
         .export_treatment_pdf(&dir.join("t.pdf"), ScriptPaper::A4)
         .unwrap();
     assert_eq!(missing, ["2"]);
+}
+
+/// Each side of the comparison names a scene as that state printed it.
+#[test]
+fn a_comparison_counts_each_side_for_itself() {
+    let [a, b, c] = [
+        "INT. SAAL - TAG\n\nEins.\n",
+        "EXT. HOF - NACHT\n\nZwei.\n",
+        "INT. KELLER - TAG\n\nDrei.\n",
+    ];
+    let mut s = imported("shown-compare", &[a, b, c].join("\n"));
+    // Automatic, the version would write the numbers into the text.
+    s.set_scene_numbering(SceneNumbering::Locked, 1).unwrap();
+    s.lock_version("Eins", LANGUAGE, OnOutside::Ask).unwrap();
+    let locked = Draft::Version(s.versions()[0].id.clone());
+    s.set_script_text(&[a, c].join("\n"));
+
+    let compared = s.compare_drafts(&locked, &Draft::Current).unwrap();
+
+    let numbers: Vec<_> = compared
+        .scenes
+        .iter()
+        .map(|d| (d.old_number.as_deref(), d.number.as_deref()))
+        .collect();
+    assert_eq!(
+        numbers,
+        [
+            (Some("1"), Some("1")),
+            (Some("2"), Some("2")),
+            (Some("3"), Some("2")),
+        ]
+    );
 }

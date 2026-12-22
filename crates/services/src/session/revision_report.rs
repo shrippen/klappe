@@ -13,12 +13,10 @@ use std::collections::{BTreeMap, HashSet};
 
 use klappe_export::ReportTable;
 use klappe_model::{RevisionColor, Version};
-use klappe_script::{
-    is_omitted, parse_located, plain_text, Edit, SceneDiff, ScenePlace, SceneStatus,
-};
+use klappe_script::{parse_located, plain_text, Edit, SceneDiff, ScenePlace, SceneStatus};
 
-use super::{Draft, Revision, Session};
-use crate::scene_number::printed_numbers;
+use super::{Revision, Session};
+use crate::scene_number::{printed_numbers, Printed};
 use crate::script_pages::MarkedRow;
 use crate::versions::{color_text, scene_heading_text, scene_status_text};
 use crate::{Language, ServiceError};
@@ -61,27 +59,20 @@ impl Session {
             .map(|c| color_text(language, c))
             .unwrap_or_default();
 
-        let last = self.versions.last().ok_or(ServiceError::NoVersions)?;
-        let old = self.draft_text(&Draft::Version(last.id.clone()))?;
-        let numbers = diff_numbers(&comparison.scenes, &old, self.script_text());
         let ids = self.scene_ids_by_line();
         let (rows, scenes): (Vec<_>, Vec<_>) = comparison
             .scenes
             .iter()
-            .zip(numbers)
-            .filter(|(s, _)| s.status != SceneStatus::Same || s.place == ScenePlace::Moved)
-            .map(|(scene, (number, line))| {
+            .filter(|s| s.status != SceneStatus::Same || s.place == ScenePlace::Moved)
+            .map(|scene| {
                 let pages = match scene.status {
                     SceneStatus::Removed => old_page(scene, self.versions.last()),
                     _ => pages_text(&marked_pages(scene, &printed)),
                 };
 
-                let id = match scene.status {
-                    SceneStatus::Removed => String::new(),
-                    _ => line.and_then(|l| ids.get(&l)).cloned().unwrap_or_default(),
-                };
+                let id = scene.line.and_then(|l| ids.get(&l)).cloned();
                 let row = vec![
-                    number,
+                    scene.number.clone().unwrap_or_default(),
                     scene_heading_text(
                         language,
                         scene.heading.as_deref().map(plain_text).as_deref(),
@@ -91,7 +82,7 @@ impl Session {
                     color.clone(),
                 ];
 
-                (row, id)
+                (row, id.unwrap_or_default())
             })
             .unzip();
 
@@ -111,49 +102,24 @@ impl Session {
     }
 }
 
-/// The printed number of each scene of the comparison. The scenes still in the book come
-/// in book order, so they are the headings of the new text (`new`), but for the struck headings
-/// that only mark a removed scene. A removed scene has its old number, else the place of
-/// its heading in the old text (`old`): the last one that does not start after the scene's
-/// first line, which is a line of the old text.
-/// With each the text line of its heading there, for a scene that is in the book.
-pub(super) fn diff_numbers(
-    scenes: &[SceneDiff],
-    old: &str,
-    new: &str,
-) -> Vec<(String, Option<usize>)> {
-    let printed = printed_numbers(&parse_located(new));
+/// Names each scene of the comparison of `old` with `new` by the number it prints with, on
+/// each side as that text counts.
+pub(super) fn number_scenes(scenes: &mut [SceneDiff], old: &str, new: &str) {
     let before = printed_numbers(&parse_located(old));
-    let mut headings = printed.iter();
+    let now = printed_numbers(&parse_located(new));
+    let at = |printed: &[Printed], line: Option<usize>| {
+        let place = printed.iter().find(|p| Some(p.line) == line)?;
 
-    scenes
-        .iter()
-        .map(|scene| {
-            let own = scene.number.clone().unwrap_or_default();
-            if scene.heading.is_none() {
-                return (own, None);
-            }
-            if scene.status == SceneStatus::Removed {
-                let first = scene.lines.first().map(|l| l.line);
-                let place = first.and_then(|f| before.iter().rev().find(|p| p.line <= f));
+        Some(place.number.clone())
+    };
 
-                let number = match place.filter(|_| own.is_empty()) {
-                    Some(place) => place.number.clone(),
-                    None => own,
-                };
-
-                return (number, None);
-            }
-
-            let struck = scene.heading.as_deref().is_some_and(is_omitted);
-            let mut at = headings.by_ref().skip_while(|p| p.struck && !struck);
-
-            match at.next() {
-                Some(p) => (p.number.clone(), Some(p.line)),
-                None => (own, None),
-            }
-        })
-        .collect()
+    for scene in scenes {
+        scene.old_number = at(&before, scene.old_line);
+        scene.number = match scene.status {
+            SceneStatus::Removed => scene.old_number.clone(),
+            _ => at(&now, scene.line),
+        };
+    }
 }
 
 /// The pages with a mark on a line the scene added, by their place: place -> label.
