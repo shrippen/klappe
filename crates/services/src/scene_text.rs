@@ -7,8 +7,21 @@
 //!   line 0  "Ein Stapel Seiten. Nebel."          "Nebel" #0 → line 0, byte 19
 //!   line 1  "Nebel kriecht herein."              "Nebel" #1 → line 1, byte 0
 
+use std::cmp::Reverse;
+use std::collections::HashSet;
+use std::ops::Range;
+
 use klappe_model::TextMark;
-use klappe_script::Element as Line;
+use klappe_script::{plain_text, Element as Line};
+
+/// The kind of a line of action.
+const ACTION: &str = "action";
+
+/// Whether capitals tell `name` from ordinary text: `K9` and `JO`, not `A` („A man“) or `12`.
+fn stands_out(name: &str) -> bool {
+    name.chars().filter(|c| c.is_alphanumeric()).count() > 1
+        && name.chars().any(char::is_alphabetic)
+}
 
 /// A line of the scene's text: its kind (`action`, `cue` …) and what it says.
 pub(crate) struct Shown {
@@ -23,7 +36,7 @@ pub(crate) fn shown(scene: &[Line]) -> Vec<Shown> {
 
     for element in scene {
         let (kind, text) = match element {
-            Line::Action(t) => ("action", t.clone()),
+            Line::Action(t) => (ACTION, t.clone()),
             Line::Character {
                 name, extension, ..
             } => match extension {
@@ -89,14 +102,49 @@ pub(crate) fn names(lines: &[Shown], name: &str) -> bool {
         return false;
     }
 
-    lines.iter().any(|l| {
-        let text = l.text.to_lowercase();
-        text.match_indices(&name).any(|(at, _)| {
-            let before = text[..at].chars().next_back();
-            let after = text[at + name.len()..].chars().next();
-            !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
-        })
+    lines
+        .iter()
+        .any(|l| spots(&l.text.to_lowercase(), &name).next().is_some())
+}
+
+/// Where `word` stands in `text` as a word or words of its own: the byte each spot starts at.
+fn spots<'a>(text: &'a str, word: &'a str) -> impl Iterator<Item = usize> + 'a {
+    text.match_indices(word).map(|(at, _)| at).filter(|&at| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + word.len()..].chars().next();
+        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
     })
+}
+
+/// The keys of the `names` that stand in capitals in an action line, as words of their own.
+/// Where two overlap, the longer one counts: „ANNA BERG“ is not also „ANNA“. A name is given
+/// in capitals (`character_key`), so `ß` in the text counts as `SS`.
+pub(crate) fn shouted<'a>(lines: &[Shown], names: &[(&'a str, String)]) -> HashSet<&'a str> {
+    let mut longest: Vec<&(&str, String)> = names.iter().filter(|(_, n)| stands_out(n)).collect();
+    longest.sort_by_key(|(_, name)| Reverse(name.len()));
+
+    let mut found = HashSet::new();
+    for line in lines.iter().filter(|l| l.kind == ACTION) {
+        // Without notes and marks of emphasis: what the line says.
+        let text = plain_text(&line.text).replace(['ß', 'ẞ'], "SS");
+        let mut taken: Vec<Range<usize>> = Vec::new();
+
+        for (key, name) in &longest {
+            for at in spots(&text, name) {
+                let spot = at..at + name.len();
+                if taken
+                    .iter()
+                    .any(|t| t.start < spot.end && spot.start < t.end)
+                {
+                    continue;
+                }
+                taken.push(spot);
+                found.insert(*key);
+            }
+        }
+    }
+
+    found
 }
 
 #[cfg(test)]

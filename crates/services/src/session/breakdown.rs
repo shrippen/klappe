@@ -3,14 +3,14 @@
 
 use std::collections::{HashMap, HashSet};
 
-use klappe_model::{Character, Element, ElementCategory, Location, Look, Scene};
+use klappe_model::{character_key, Character, Element, ElementCategory, Location, Look, Scene};
 use klappe_script::Element as Line;
 
 use super::Session;
 use crate::error::ServiceError;
 use crate::field::Field;
 use crate::project_edit::{BreakdownEdit, ProjectEdit};
-use crate::scene_text::Shown;
+use crate::scene_text::{self, Shown};
 use crate::script_refs;
 use crate::sheet_time::{show_planned, show_prestop};
 use crate::views::{
@@ -180,6 +180,7 @@ impl Session {
                 .collect(),
             categories: self.sheet_categories(self.scene, scene, &Self::lost_marks(scene, &lines)),
             suggestions: self.suggestions(scene, shot.get(self.scene).copied().flatten(), &lines),
+            silent_suggestions: self.silent_offers(scene, &speaking, &lines),
             text: self.marked_text(scene, &lines),
         })
     }
@@ -345,9 +346,45 @@ impl Session {
         found
     }
 
-    /// A character with a cue in the scene is in it already: adding it to the sheet is refused.
+    /// The characters an action line of the scene names in capitals, by name or alias, that
+    /// neither speak in it nor are on its sheet, nor were turned down (K-68).
+    fn silent_offers(
+        &self,
+        scene: &Scene,
+        speaking: &[String],
+        lines: &[Shown],
+    ) -> Vec<SheetFigure> {
+        let names: Vec<(&str, String)> = self
+            .project
+            .characters
+            .iter()
+            .flat_map(|c| {
+                std::iter::once(&c.name)
+                    .chain(&c.aliases)
+                    .map(|n| (c.id.as_str(), character_key(n)))
+            })
+            .collect();
+        let named = scene_text::shouted(lines, &names);
+        let sheet = &scene.sheet;
+
+        self.project
+            .characters
+            .iter()
+            .filter(|c| named.contains(c.id.as_str()))
+            .filter(|c| !speaking.contains(&c.id))
+            .filter(|c| !sheet.characters.contains(&c.id))
+            .filter(|c| !sheet.excluded_characters.contains(&c.id))
+            .map(|c| figure(c, None))
+            .collect()
+    }
+
+    /// A character with a cue in the scene is in it: neither adding it to the sheet nor turning
+    /// it down makes sense, both are refused.
     pub(super) fn check_sheet_character(&self, edit: &ProjectEdit) -> Result<(), ServiceError> {
-        let ProjectEdit::Breakdown(BreakdownEdit::AddSceneCharacter { scene, character }) = edit
+        let ProjectEdit::Breakdown(
+            BreakdownEdit::AddSceneCharacter { scene, character }
+            | BreakdownEdit::ExcludeSceneCharacter { scene, character },
+        ) = edit
         else {
             return Ok(());
         };

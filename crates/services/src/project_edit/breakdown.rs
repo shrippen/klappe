@@ -93,6 +93,12 @@ pub enum BreakdownEdit {
         scene: String,
         character: String,
     },
+    /// Turns the suggestion of a silent character down for this scene (K-68). Refused for one
+    /// that has a line in it.
+    ExcludeSceneCharacter {
+        scene: String,
+        character: String,
+    },
     /// The object `object` of the set at `location` stands for `element` (`None`: for none).
     SetObjectElement {
         location: String,
@@ -208,9 +214,9 @@ pub(super) fn apply(project: &mut Project, edit: &BreakdownEdit) -> Result<(), S
             name,
         } => add_to_scene(project, scene, *category, name),
         BreakdownEdit::ExcludeSuggestion { scene, element } => exclude(project, scene, element),
-        BreakdownEdit::AddSceneCharacter { .. } | BreakdownEdit::RemoveSceneCharacter { .. } => {
-            scene_character(project, edit)
-        }
+        BreakdownEdit::AddSceneCharacter { .. }
+        | BreakdownEdit::RemoveSceneCharacter { .. }
+        | BreakdownEdit::ExcludeSceneCharacter { .. } => scene_character(project, edit),
         BreakdownEdit::SetObjectElement {
             location,
             object,
@@ -231,17 +237,18 @@ pub(super) fn apply(project: &mut Project, edit: &BreakdownEdit) -> Result<(), S
     }
 }
 
-/// A character comes into a scene's sheet or leaves it (with its look).
+/// A character comes into a scene's sheet, leaves it (with its look) or is turned down.
 fn scene_character(project: &mut Project, edit: &BreakdownEdit) -> Result<(), ServiceError> {
     match edit {
         BreakdownEdit::AddSceneCharacter { scene, character } => {
             add_character(project, scene, character)
         }
         BreakdownEdit::RemoveSceneCharacter { scene, character } => {
-            let sheet = sheet_mut(project, scene)?;
-            sheet.characters.retain(|c| c != character);
-            sheet.looks.remove(character);
+            drop_character(sheet_mut(project, scene)?, character);
             Ok(())
+        }
+        BreakdownEdit::ExcludeSceneCharacter { scene, character } => {
+            exclude_character(project, scene, character)
         }
         _ => Ok(()),
     }
@@ -491,14 +498,45 @@ fn exclude(project: &mut Project, scene: &str, element: &str) -> Result<(), Serv
     Ok(())
 }
 
-fn add_character(project: &mut Project, scene: &str, character: &str) -> Result<(), ServiceError> {
-    if project.character(character).is_none() {
-        return Err(ServiceError::NoCharacter(character.to_owned()));
+fn check_character(project: &Project, id: &str) -> Result<(), ServiceError> {
+    match project.character(id) {
+        Some(_) => Ok(()),
+        None => Err(ServiceError::NoCharacter(id.to_owned())),
     }
+}
+
+/// The character comes into the scene, once, and is no longer turned down.
+fn add_character(project: &mut Project, scene: &str, character: &str) -> Result<(), ServiceError> {
+    check_character(project, character)?;
     let sheet = sheet_mut(project, scene)?;
 
+    sheet.excluded_characters.retain(|c| c != character);
     if !sheet.characters.iter().any(|c| c == character) {
         sheet.characters.push(character.to_owned());
+    }
+
+    Ok(())
+}
+
+/// The sheet no longer names the character, nor gives it a look.
+fn drop_character(sheet: &mut Sheet, character: &str) {
+    sheet.characters.retain(|c| c != character);
+    sheet.looks.remove(character);
+}
+
+/// A suggestion is turned down: the scene does not name the character and it is not suggested
+/// again.
+fn exclude_character(
+    project: &mut Project,
+    scene: &str,
+    character: &str,
+) -> Result<(), ServiceError> {
+    check_character(project, character)?;
+    let sheet = sheet_mut(project, scene)?;
+
+    drop_character(sheet, character);
+    if !sheet.excluded_characters.iter().any(|c| c == character) {
+        sheet.excluded_characters.push(character.to_owned());
     }
 
     Ok(())
