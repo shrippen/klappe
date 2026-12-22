@@ -5,7 +5,7 @@
 //! A character is in a scene when it speaks there or the scene sheet names it.
 
 use klappe_export::ReportTable;
-use klappe_model::{same_character_name, Character, Gender};
+use klappe_model::{Character, Gender};
 use klappe_script::Element;
 
 use super::{share_text, Reply, Session};
@@ -34,7 +34,7 @@ struct Count {
 /// Who is in one scene.
 struct Cast<'a> {
     figures: Vec<&'a Character>,
-    /// A cue names nobody the project knows: the question about the name is still open.
+    /// A cue names nobody the project knows, or the book's scene is not settled.
     open_name: bool,
 }
 
@@ -76,23 +76,17 @@ impl Session {
         ]
     }
 
-    /// Whether a cue in the scene at `entry` is neither a character nor marked as none.
+    /// Whether a cue in the scene at `entry` is neither a character nor marked as none, or
+    /// the scene is not found in the book, so nobody knows who speaks in it.
     fn has_open_name(&self, entry: usize) -> bool {
         let scenes = self.script.scenes();
         let Some(view) = self.book_scene_of(entry).and_then(|b| scenes.get(b)) else {
-            return false;
-        };
-        let is_known = |cue: &str| {
-            let project = &self.project;
-            let not_figures = &project.not_figures;
-
-            project.characters.iter().any(|c| c.is_called(cue))
-                || not_figures.iter().any(|n| same_character_name(n, cue))
+            return true;
         };
 
         view.elements
             .iter()
-            .any(|e| matches!(e, Element::Character { name, .. } if !is_known(name)))
+            .any(|e| matches!(e, Element::Character { name, .. } if !self.project.knows_cue(name)))
     }
 
     /// A row per gender with a character in the book: each figure with its share. A scene

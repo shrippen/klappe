@@ -202,6 +202,29 @@ fn a_name_without_a_character_is_not_stated() {
     );
 }
 
+/// Two entries alike: which of them is which scene is still asked, so nobody knows who speaks.
+#[test]
+fn a_scene_not_found_in_the_book_is_not_stated() {
+    let women: &[&str] = &["ada", "bea"];
+    let scenes: &Casting = &[("CARL\nEins.", women), ("CARL\nZwei.", women)];
+    let mut s = open_changed("stat-twins", &GENDERS[..3], scenes, |project| {
+        for scene in &mut project.scenes {
+            scene.number = "7".into();
+        }
+    });
+
+    let csv = lines(&mut s, "stat-twins-file");
+
+    assert_eq!(
+        table(&csv, "Szenen nach Geschlecht")[1..],
+        [
+            "Szenen mit mindestens zwei Frauen und keinem Mann,0",
+            "Szenen mit mindestens zwei Männern und keiner Frau,0",
+            "Szenen mit Figuren ohne Angabe,2",
+        ]
+    );
+}
+
 #[test]
 fn only_genders_in_the_book_have_a_row() {
     let mut s = open_cast("stat-gender-one", &GENDERS, &[("ADA\nJa.", &[])]);
