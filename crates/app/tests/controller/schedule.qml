@@ -60,6 +60,7 @@ Item {
 
     // Drags the strip `source` by mouse positions to the middle of `target` (below it: `dy`).
     function drag(source, target, dy) {
+        view.press()
         view.dragTo(source, target.mapToItem(view, target.width / 2, target.height / 2 + dy))
         view.drop()
     }
