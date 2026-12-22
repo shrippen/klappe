@@ -105,7 +105,7 @@ fn a_name_is_taken_regardless_of_case() {
     let added = s.add_plan("plan a");
     let renamed = s.rename_plan("plan-a", "Plan A");
 
-    assert!(matches!(added, Err(ServiceError::PlanNameTaken(n)) if n == "plan a"));
+    assert!(matches!(added, Err(ServiceError::NameTaken(n)) if n == "plan a"));
     assert!(renamed.is_ok());
     assert_eq!(plans(&s), [pair("plan-a", "Plan A")]);
     assert!(!s.can_undo());
@@ -253,7 +253,7 @@ fn renaming_is_refused_for_bad_names_and_unknown_plans() {
     ));
     assert!(matches!(
         s.rename_plan("plan-b", "plan a"),
-        Err(ServiceError::PlanNameTaken(_))
+        Err(ServiceError::NameTaken(_))
     ));
     assert!(matches!(
         s.rename_plan("plan-z", "Z"),

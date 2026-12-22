@@ -54,6 +54,7 @@ mod start;
 mod sun_input;
 mod templates;
 mod typed_plan;
+mod unique_name;
 mod versions;
 mod vfx;
 mod video_options;

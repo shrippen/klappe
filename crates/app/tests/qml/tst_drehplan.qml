@@ -322,4 +322,19 @@ TestCase {
         compare(notes[0].text, "✕ Gesperrt: " + said)
         verify(!notes[1].visible)
     }
+
+    // "Fassung 1" deleted: counting would offer "Fassung 2", which is taken.
+    function test_a_new_version_is_offered_a_free_name() {
+        const view = makeView(1500)
+        const board = fake.example()
+        board.versions = [{ id: "a", name: "A", active: true }, { id: "b", name: "fassung 3", active: false }]
+        fake.board = board
+        fake.sessionRevision++
+
+        view.askVersion("new")
+
+        const form = findChild(view, "nameDialog")
+        tryCompare(form, "opened", true)
+        compare(findChild(form, "nameField").text, "Fassung 4")
+    }
 }

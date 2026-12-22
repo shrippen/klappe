@@ -82,6 +82,7 @@ Bei Plan und Fassung liest der Benutzer „Name vergeben“, bei Element und Loo
 Vorschlag: eine Prüfung mit einer Meldung. Gespeicherte Ansichten bleiben, wie sie sind: Dort ersetzt ein gleicher Name die alte Ansicht, und das ist gewollt. Aufwand klein. Risiko gering, Tests vorhanden.
 
 Beleg: `crates/services/src/versions.rs:20`; `project_edit/plans.rs:227`, `project_edit/breakdown.rs:297`, `:328`, `project_edit/breakdown/looks.rs:42`; Ansichten `project_edit/views.rs:15`; ohne Prüfung `project_edit/schedule.rs:152`, `:285`.
+- Behoben: #638
 
 ### 8. Listen ruhig nachführen ist dreimal gebaut
 Ändert sich das Projekt, sollen Zeilen auf dem Schirm dieselben bleiben, damit ein Klick nicht verloren geht. VFX-Liste, Set-Daten und Drehplan haben dafür je eine eigene Fassung. Eine Korrektur erreicht nur eine davon.

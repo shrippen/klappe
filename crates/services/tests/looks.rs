@@ -164,7 +164,7 @@ fn a_look_needs_a_name_a_character_and_is_unique_per_character() {
 
     assert!(matches!(
         s.add_look("anna", " mantel "),
-        Err(ServiceError::BadValue { .. })
+        Err(ServiceError::NameTaken(_))
     ));
     assert!(matches!(
         s.add_look("anna", "  "),
@@ -185,7 +185,7 @@ fn a_look_needs_a_name_a_character_and_is_unique_per_character() {
             name: "MANTEL".into(),
         },
     );
-    assert!(matches!(clash, Err(ServiceError::BadValue { .. })));
+    assert!(matches!(clash, Err(ServiceError::NameTaken(_))));
     // Its own name again is no clash.
     edit(
         &mut s,
