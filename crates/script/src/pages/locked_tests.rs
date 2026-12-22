@@ -501,3 +501,31 @@ fn a_struck_section_never_takes_a_number_already_given() {
         );
     }
 }
+
+/// A version locked while notes were printed keeps its page starts, also one on a line that
+/// holds only a note: in the middle of a paragraph and at its end.
+#[test]
+fn a_start_on_a_line_of_notes_is_kept() {
+    let text = "Eins.\n[[x]]\nZwei.\n[[y]]\n\nDrei.\n";
+    let start = |label: &str, line| PageStart {
+        label: label.into(),
+        line,
+        offset: 0,
+    };
+
+    for (line, second) in [(1, "Zwei."), (3, "Drei.")] {
+        let pages = locked(text, &[start("1", 0), start("2", line)], text);
+
+        assert_eq!(labels(&pages), ["1", "2"], "line {line}");
+        assert_eq!(first_text(&pages.pages[1]), second, "line {line}");
+    }
+}
+
+/// The starts a lock takes from a book with notes give the same pages again.
+#[test]
+fn a_lock_of_a_book_with_notes_holds() {
+    let text = story(12).replace("Paragraph ", "[[x]]\nParagraph ");
+    let (pages, starts) = lock(&text);
+
+    assert_eq!(locked(&text, &starts, &text).pages, pages.pages);
+}

@@ -14,9 +14,9 @@ use klappe_export::{
 };
 use klappe_model::{PageStart, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
 use klappe_script::{
-    carry, length_text, lines_text, page_starts, paginate_locked, parse_located, title_fields,
-    unify_newlines, ContdAfterAction, Element, Located, Marks, PageKind, PageOptions, PageSize,
-    Pagination, Words, TEXT_COLUMNS, TITLE_KEYS,
+    carry, length_text, lines_text, page_starts, paginate_locked, parse_located, plain_text,
+    strip_notes, title_fields, unify_newlines, ContdAfterAction, Element, Located, Marks, PageKind,
+    PageOptions, PageSize, Pagination, Words, TEXT_COLUMNS, TITLE_KEYS,
 };
 
 pub use klappe_export::SceneNumbers;
@@ -266,7 +266,7 @@ fn title_key(title_page: &[(String, String)], name: &str) -> String {
     title_page
         .iter()
         .find(|(key, _)| key == name)
-        .map(|(_, value)| value.clone())
+        .map(|(_, value)| strip_notes(value))
         .unwrap_or_default()
 }
 
@@ -404,10 +404,14 @@ impl Layout {
 
         for (i, one) in self.located.iter().enumerate() {
             if let Element::Section { depth, text } = &one.element {
-                pending.push(ScriptSection {
-                    depth: *depth,
-                    title: text.clone(),
-                });
+                // A bookmark says what a reader sees; a section of notes only has none.
+                let title = plain_text(text);
+                if !title.is_empty() {
+                    pending.push(ScriptSection {
+                        depth: *depth,
+                        title,
+                    });
+                }
             }
             if scenes.contains(&i) {
                 above.insert(i, std::mem::take(&mut pending));

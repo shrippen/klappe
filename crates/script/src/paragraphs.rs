@@ -1,7 +1,7 @@
 //! What the screenplay formats made of XML paragraphs (FDX, Fade In) share: the emphasis of
 //! a text run, notes taken out of a line, and the rules for reading a speech block.
 
-use crate::inline::{inline_runs, visible_runs, Marks};
+use crate::inline::{inline_runs, outside_notes, visible_runs, Marks};
 use crate::title::TITLE_KEYS;
 use crate::Element;
 
@@ -124,16 +124,20 @@ fn without_notes(parts: Vec<(Marks, String)>, notes: &mut Vec<String>) -> Vec<(M
         }
     }
 
-    for at in 0..joined.len() {
-        close_gap(&mut joined, at);
-    }
+    let flags: Vec<(char, bool)> = joined
+        .iter()
+        .flat_map(|(marks, part)| part.chars().map(|c| (c, marks.note)))
+        .collect();
+    let mut keep = outside_notes(&flags).into_iter();
 
     let mut kept = Vec::new();
     for (marks, part) in joined {
         if !marks.note {
-            kept.push((marks, part));
+            let text = part.chars().filter(|_| keep.next() == Some(true)).collect();
+            kept.push((marks, text));
             continue;
         }
+        keep.by_ref().take(part.chars().count()).for_each(drop);
 
         // Neighbouring notes are one run: `[[a]][[b]]`.
         let inner = part.trim_start_matches("[[").trim_end_matches("]]");
@@ -157,31 +161,6 @@ pub(crate) fn text_without_notes(text: &str, notes: &mut Vec<String>) -> String 
         .into_iter()
         .map(|(_, part)| part)
         .collect()
-}
-
-/// A note taken out between two spaces, or at the start or end of the line next to one, would
-/// leave a double or a stray space: the one after it (or before it, at the end) goes.
-fn close_gap(parts: &mut [(Marks, String)], at: usize) {
-    if !parts[at].0.note {
-        return;
-    }
-
-    let spaced = at == 0 || parts[at - 1].1.ends_with(' ');
-    if !spaced {
-        return;
-    }
-
-    match parts.get_mut(at + 1) {
-        Some((_, next)) => {
-            if next.starts_with(' ') {
-                next.remove(0);
-            }
-        }
-        None if at > 0 => {
-            parts[at - 1].1.pop();
-        }
-        None => {}
-    }
 }
 
 /// Neighbours of one style join into one run.

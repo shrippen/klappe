@@ -9,7 +9,7 @@
 //! no part of the project's save; locking and deleting write them at once.
 
 use klappe_model::{free_random_id, IdCase, PageStart, RevisionColor, SceneNumbering, Version};
-use klappe_script::{compare, unify_newlines, Comparison};
+use klappe_script::{compare, strip_notes, unify_newlines, Comparison};
 
 use super::revision_report::number_scenes;
 use super::{OnOutside, Saved, Session};
@@ -228,9 +228,10 @@ fn page_text(lines: &[&str], from: usize, to: usize) -> String {
     let end = to.min(lines.len());
     let from = from.min(end);
 
+    // Notes are not on paper: a new one changes no page.
     lines[from..end]
         .iter()
-        .map(|l| l.trim())
+        .map(|l| strip_notes(l).trim().to_owned())
         .filter(|l| !l.is_empty())
         .collect::<Vec<_>>()
         .join("\n")
