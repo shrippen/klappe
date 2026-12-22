@@ -298,3 +298,167 @@ fn stills_are_listed_by_place_living_and_newest_first() {
         vec![free, orphan]
     );
 }
+
+// What the device files do, to the byte and to the winner of a tie: `datenblatt/` shares the
+// code, with rules of its own where noted.
+
+fn still(focal_mm: f64, name: &str, at: Mark) -> Still {
+    Still {
+        id: Uuid::from_u128(2),
+        born: at,
+        deleted: Reg::zero(None),
+        taken: "2026-12-15T09:41:07+01:00".parse().unwrap(),
+        focal_mm,
+        format: Format::standard(),
+        frame: None,
+        lut: None,
+        position: None,
+        place: Reg::new(None, at),
+        name: Reg::new(name.to_string(), at),
+        note: Reg::new(String::new(), at),
+    }
+}
+
+fn of(stills: &[Still]) -> Sheet {
+    Sheet {
+        stills: stills.to_vec(),
+        ..Sheet::default()
+    }
+}
+
+/// Both orders, checked to agree.
+fn both_ways(a: &Sheet, b: &Sheet) -> Sheet {
+    let merged = merge(&[a.clone(), b.clone()]);
+    assert_eq!(merged, merge(&[b.clone(), a.clone()]));
+
+    merged
+}
+
+const BYTES: &str = "\
+schema: 1
+stills:
+- id: 00000000-0000-0000-0000-000000000002
+  born: 5-0-0000000a
+  deleted:
+    v: 6-0-0000000a
+    at: 6-0-0000000a
+  taken: 2026-12-15T09:41:07+01:00
+  focal_mm: 35.0
+  format:
+    name: Super 35
+    width_mm: 24.89
+    height_mm: 18.66
+  place:
+    v: null
+    at: 5-0-0000000a
+  name:
+    v: a
+    at: 5-0-0000000a
+  note:
+    v: ''
+    at: 5-0-0000000a
+";
+
+#[test]
+fn the_bytes_of_a_device_file() {
+    let mut sheet = of(&[still(35.0, "a", now(5, DEV_A).mark)]);
+    sheet
+        .delete_still(Uuid::from_u128(2), now(6, DEV_A))
+        .unwrap();
+
+    assert_eq!(device_yaml(&sheet).unwrap(), BYTES);
+    assert_eq!(read_device(BYTES).unwrap(), sheet);
+}
+
+/// Equal marks: the greater JSON of the value wins, so a living entry beats a deletion
+/// (`null` sorts after `"…"`).
+#[test]
+fn equal_marks_go_by_the_json_of_the_value() {
+    let at = now(5, DEV_A).mark;
+    let old = still(35.0, "a", at);
+    let mut gone = still(35.0, "b", at);
+    gone.deleted = Reg::new(Some(Mark::ZERO), Mark::ZERO);
+
+    let merged = both_ways(&of(&[old]), &of(&[gone]));
+
+    assert_eq!(merged.stills[0].name.v, "b");
+    assert_eq!(merged.stills[0].deleted.v, None);
+}
+
+/// What never changes comes from the copy with the smaller YAML when both were born at once
+/// (`datenblatt/` compares JSON).
+#[test]
+fn copies_born_at_once_take_the_smaller_yaml() {
+    let at = now(5, DEV_A).mark;
+
+    let merged = both_ways(&of(&[still(9.0, "a", at)]), &of(&[still(10.0, "a", at)]));
+
+    assert_eq!(merged.stills[0].focal_mm, 10.0);
+}
+
+#[test]
+fn an_id_twice_in_one_file_is_joined() {
+    let new = still(35.0, "new", now(9, DEV_A).mark);
+    let old = still(35.0, "old", now(5, DEV_A).mark);
+
+    let merged = merge(&[of(&[new, old])]);
+
+    assert_eq!(merged.stills.len(), 1);
+    assert_eq!(merged.stills[0].name.v, "new");
+}
+
+#[test]
+fn stills_come_in_the_order_of_their_ids() {
+    let late = Still {
+        id: Uuid::from_u128(1),
+        ..still(35.0, "late", now(9, DEV_A).mark)
+    };
+    let early = still(35.0, "early", now(5, DEV_A).mark);
+
+    let merged = both_ways(&of(&[early]), &of(&[late]));
+
+    let names: Vec<&str> = merged.stills.iter().map(|s| s.name.v.as_str()).collect();
+    assert_eq!(names, ["late", "early"]);
+}
+
+#[test]
+fn a_deletion_on_one_device_and_a_change_on_the_other_both_hold() {
+    let id = Uuid::from_u128(2);
+    let mut a = of(&[still(35.0, "a", now(5, DEV_A).mark)]);
+    let mut b = a.clone();
+    a.delete_still(id, now(6, DEV_A)).unwrap();
+    b.set_name(id, "b", now(7, DEV_B)).unwrap();
+
+    let mut merged = both_ways(&a, &b);
+
+    assert_eq!(merged.stills[0].deleted(), Some(now(6, DEV_A).mark));
+    assert_eq!(merged.stills[0].name.v, "b");
+
+    // A living still is marked anew; `datenblatt/` refuses to restore one.
+    merged.restore_still(id, now(8, DEV_B)).unwrap();
+    merged.restore_still(id, now(9, DEV_B)).unwrap();
+    assert_eq!(merged.stills[0].deleted, Reg::new(None, now(9, DEV_B).mark));
+}
+
+#[test]
+fn unreadable_and_foreign_files() {
+    for broken in ["stills: [", "schema: 1\nstills: 3\n"] {
+        assert!(
+            matches!(read_device(broken), Err(SucherError::Yaml(_))),
+            "{broken}"
+        );
+    }
+    for empty in ["", "schema: eins\n", "- a\n"] {
+        assert!(
+            matches!(read_device(empty), Err(SucherError::NoSchema)),
+            "{empty}"
+        );
+    }
+    // A file of the data sheet.
+    assert!(matches!(
+        read_device("schema: 9\nsheets: []\n"),
+        Err(SucherError::SchemaTooNew { found: 9, max: 1 })
+    ));
+    // No lowest schema, and unknown keys are skipped (`datenblatt/` has a lowest).
+    assert_eq!(read_device("schema: 0\nsheets: []\n").unwrap().stills, []);
+}
