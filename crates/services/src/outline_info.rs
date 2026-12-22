@@ -1,6 +1,6 @@
 //! What the screenplay outline shows beside each entry (DB-20, DB-21): its length from the
-//! last page layout, its printed number and the key a folded section is remembered by. The window and the
-//! terminal take both from here and only show and fold.
+//! last page layout, its printed number and the key a folded section is remembered by. The
+//! window and the terminal take them from here and only show and fold.
 
 use klappe_script::{length_text, Entry, EntryKind};
 
@@ -37,7 +37,7 @@ fn key_of(entry: &Entry) -> String {
     }
 }
 
-/// The length and the fold key of every entry of `entries`, by index.
+/// The length, the number and the fold key of every entry of `entries`, by index.
 pub fn outline_info(entries: &[Entry], pages: Option<&ScriptPages>) -> Vec<OutlineInfo> {
     let scenes = entries.iter().filter(|e| e.scene.is_some()).count();
     let spans: Vec<Option<&SceneSpan>> = entries
