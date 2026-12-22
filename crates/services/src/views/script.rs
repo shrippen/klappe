@@ -19,7 +19,7 @@ pub struct ScriptRow {
     pub first_scene: u32,
     /// `on` or `off`.
     pub scene_continued: &'static str,
-    /// The pages are locked: `scene_continued` counts from the next version on.
+    /// The pages are locked: `scene_continued` does not change them.
     pub locked_pages: bool,
 }
 
