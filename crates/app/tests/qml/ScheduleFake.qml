@@ -54,11 +54,12 @@ QtObject {
     }
 
     // As the session does: a new or copied version is listed, and it is the one asked for next.
-    function addVersion(name) {
+    // A new one has no days; a copy has those of the version on view.
+    function addVersion(name, isCopy) {
         const next = JSON.parse(JSON.stringify(board))
         const version = { id: "v" + next.versions.length, name: name, active: next.versions.length === 0 }
         next.versions.push(version)
-        next.shown = Object.assign({ days: [], unscheduled: [] }, next.shown, version)
+        next.shown = Object.assign({ days: [], unscheduled: [] }, next.shown, version, isCopy ? {} : { days: [] })
         board = next
     }
 
@@ -67,7 +68,7 @@ QtObject {
         edits = edits.concat([parsed])
         const added = parsed.AddSchedule || parsed.CopySchedule
         if (added) {
-            addVersion(added.name)
+            addVersion(added.name, "CopySchedule" in parsed)
         }
         if (apply) {
             apply(parsed)
