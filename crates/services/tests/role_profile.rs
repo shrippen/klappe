@@ -100,3 +100,45 @@ fn a_rename_keeps_the_profile() {
 
     assert_eq!(profile(&s), written);
 }
+
+/// A JPEG frame header; enough for the store.
+const JPEG: &[u8] = &[
+    0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x08, 0x00, 0x08, 0x03, 0x01, 0x22, 0x00, 0x02,
+    0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xD9,
+];
+
+#[test]
+fn a_photo_is_one_step_and_a_changed_field_keeps_it() {
+    let mut s = session("a-photo-is-one-step");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("a-photo-is-one-step");
+
+    s.set_role_photo("anna", JPEG).unwrap();
+    let file = profile(&s).photo.unwrap();
+    set(
+        &mut s,
+        RoleProfile {
+            summary: "Ein Kind.".into(),
+            ..RoleProfile::default()
+        },
+    )
+    .unwrap();
+
+    assert_eq!(profile(&s).photo.as_ref(), Some(&file));
+    s.undo();
+    s.undo();
+    assert_eq!(profile(&s).photo, None);
+    assert!(dir.join(&file).exists(), "Klappe removes no photo");
+}
+
+#[test]
+fn a_photo_outside_of_fotos_is_refused() {
+    let mut s = session("a-photo-outside-is-refused");
+
+    let refused = s.edit_project(ProjectEdit::SetRolePhoto {
+        id: "anna".into(),
+        file: Some("fotos/../../a.jpg".into()),
+    });
+
+    assert!(refused.is_err());
+    assert_eq!(profile(&s).photo, None);
+}

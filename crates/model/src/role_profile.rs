@@ -81,6 +81,9 @@ pub struct RoleProfile {
     /// The long description; may have several lines.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// The role's one photo, a JPEG of `fotos/`, e.g. `fotos/<hash>.jpg`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
 }
 
 impl RoleProfile {

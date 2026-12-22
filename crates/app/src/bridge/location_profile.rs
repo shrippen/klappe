@@ -1,4 +1,5 @@
-//! The locations module (K-61): a new location, its profile and its photos.
+//! The locations module (K-61): a new location, its profile and its photos; the role's photo
+//! (K-60) goes the same way.
 
 use super::qobject;
 use crate::{fileurl, photo};
@@ -29,7 +30,29 @@ fn kind_of(name: &QString) -> Result<Option<LocationKind>, ServiceError> {
         })
 }
 
+/// The photo of `file` (a path or `file://` URL) made ready for the project; `Err` is the name
+/// of a file that is no readable image.
+fn read_photo(file: &str) -> Result<Vec<u8>, String> {
+    let path = fileurl::to_path(file);
+
+    photo::shrink(&path).ok_or_else(|| {
+        path.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    })
+}
+
 impl qobject::Controller {
+    fn say_unread(self: Pin<&mut Self>, names: &[String]) {
+        let text = self
+            .rust()
+            .language
+            .text("locations.photoBad")
+            .replace("{names}", &names.join(", "));
+        self.say(text);
+    }
+
     pub(super) fn edit_location_profile(
         self: Pin<&mut Self>,
         id: &QString,
@@ -76,15 +99,9 @@ impl qobject::Controller {
         let files: Vec<String> = serde_json::from_str(&files.to_string()).unwrap_or_default();
         let (mut photos, mut unread) = (Vec::new(), Vec::new());
         for file in files {
-            let path = fileurl::to_path(&file);
-            match photo::shrink(&path) {
-                Some(bytes) => photos.push(bytes),
-                None => unread.push(
-                    path.file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned(),
-                ),
+            match read_photo(&file) {
+                Ok(bytes) => photos.push(bytes),
+                Err(name) => unread.push(name),
             }
         }
 
@@ -101,13 +118,32 @@ impl qobject::Controller {
             return added;
         }
 
-        let text = self
-            .rust()
-            .language
-            .text("locations.photoBad")
-            .replace("{names}", &unread.join(", "));
-        self.say(text);
+        self.say_unread(&unread);
         false
+    }
+
+    pub(super) fn set_role_photo(mut self: Pin<&mut Self>, id: &QString, file: &QString) -> bool {
+        let photo = match read_photo(&file.to_string()) {
+            Ok(bytes) => bytes,
+            Err(name) => {
+                self.say_unread(&[name]);
+                return false;
+            }
+        };
+
+        let id = id.to_string();
+        let result = self
+            .as_mut()
+            .session()
+            .map(|s| s.set_role_photo(&id, &photo));
+        self.report(result)
+    }
+
+    pub(super) fn remove_role_photo(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.commit_project(Ok(ProjectEdit::SetRolePhoto {
+            id: id.to_string(),
+            file: None,
+        }))
     }
 
     pub(super) fn move_location_photo(

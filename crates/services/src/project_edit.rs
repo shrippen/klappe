@@ -116,10 +116,17 @@ pub enum ProjectEdit {
     RemoveCharacter {
         id: String,
     },
-    /// Replaces the whole profile of the role (K-60); an empty one clears it.
+    /// Replaces the profile of the role (K-60); an empty one clears it. The photo stays:
+    /// `SetRolePhoto` changes it.
     SetRoleProfile {
         id: String,
         profile: RoleProfile,
+    },
+    /// The role's photo, a file of `fotos/` (`Session::set_role_photo` puts it there); `None`
+    /// removes it, the file stays.
+    SetRolePhoto {
+        id: String,
+        file: Option<String>,
     },
     /// Chooses how the project numbers new shots (LH-76). Numbers that exist stay until
     /// "Renumber".
@@ -215,9 +222,9 @@ pub(crate) fn apply(project: &mut Project, edit: &ProjectEdit) -> Result<(), Ser
             group,
             size_m,
         } => add_character(project, name, short, *color, (*group, *size_m)),
-        ProjectEdit::EditCharacter { .. } | ProjectEdit::SetRoleProfile { .. } => {
-            edit_figure(project, edit)
-        }
+        ProjectEdit::EditCharacter { .. }
+        | ProjectEdit::SetRoleProfile { .. }
+        | ProjectEdit::SetRolePhoto { .. } => edit_figure(project, edit),
         ProjectEdit::RemoveCharacter { id } => remove_character(project, id),
         ProjectEdit::Names(_)
         | ProjectEdit::Library(_)
@@ -384,10 +391,13 @@ fn add_character(
 }
 
 /// `EditCharacter`: the character, then its other names (DB-50) when the edit gives them.
-/// `SetRoleProfile`: its profile (K-60).
+/// `SetRoleProfile`: its profile (K-60). `SetRolePhoto`: its photo.
 fn edit_figure(project: &mut Project, edit: &ProjectEdit) -> Result<(), ServiceError> {
     if let ProjectEdit::SetRoleProfile { id, profile } = edit {
         return profile::set(project, id, profile);
+    }
+    if let ProjectEdit::SetRolePhoto { id, file } = edit {
+        return profile::set_photo(project, id, file.as_deref());
     }
     let ProjectEdit::EditCharacter {
         id,
