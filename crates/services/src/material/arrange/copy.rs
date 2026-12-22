@@ -263,7 +263,7 @@ impl Materials {
     /// could.
     pub(super) fn check_waiting(&self, id: &str) -> Result<(), ServiceError> {
         match self.open_copies(id)?.into_iter().next() {
-            Some(log) => Err(MaterialProblem::ChangeWaits(WaitingChange::of(log)).into()),
+            Some(log) => Err(MaterialProblem::ChangeWaits(Box::new(WaitingChange::of(log))).into()),
             None => Ok(()),
         }
     }
