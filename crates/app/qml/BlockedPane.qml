@@ -9,7 +9,8 @@ import "ScheduleData.js" as ScheduleData
 // marked, below it the list. Each change is one `BlockedEdit`, one undo step.
 //
 //  ┌ ‹      März 2027      › ┐
-//  │ MO DI MI DO FR SA SO    │   a click on a free day starts a new entry there
+//  │ MO DI MI DO FR SA SO    │   a click on a free day starts a new entry there, a drag one
+//  │                         │   over its days
 //  ├─────────────────────────┤
 //  │ 15.03.2027 – 16.03.2027  10:00–12:00  Führung   [Ändern] [Löschen]
 //  └ [Hinzufügen]
@@ -30,6 +31,8 @@ ColumnLayout {
     /// The entry the dialog changes, as it was when it opened; `null` while it makes a new one.
     /// Not its place: the assistant or another device can change the list meanwhile.
     property var editing: null
+    /// The list as it was then.
+    property var listed: []
     /// Whose times the dialog changes.
     property string editedOwner: ""
 
@@ -37,8 +40,11 @@ ColumnLayout {
 
     spacing: Kirigami.Units.smallSpacing
 
-    // Another owner: back to this month.
+    // Another owner: back to this month. Its list does not hold the entry being changed.
     onOwnerIdChanged: {
+        if (editing) {
+            dialog.close()
+        }
         year = new Date().getFullYear()
         month = new Date().getMonth() + 1
     }
@@ -69,10 +75,18 @@ ColumnLayout {
             : texts.t("blocked.range", { from: dayText(time.from), to: dayText(time.to) })
     }
 
-    // Where `time` stands in the list now; -1 when it is not there.
-    function placeOf(time) {
-        const wanted = JSON.stringify(time)
-        return times.findIndex(t => JSON.stringify(t) === wanted)
+    // Where `editing` stands in the list now; -1 when it is not there.
+    function editedPlace() {
+        const now = times.map(t => JSON.stringify(t))
+        const before = listed.map(t => JSON.stringify(t))
+        const place = now.indexOf(JSON.stringify(editing))
+        if (place >= 0 || now.length !== before.length) {
+            return place
+        }
+
+        // Gone, but as many as before: changed elsewhere, if it is the only new one.
+        const changed = now.filter(t => before.indexOf(t) < 0)
+        return changed.length === 1 ? now.indexOf(changed[0]) : -1
     }
 
     function send(name, ownerId, fields) {
@@ -94,6 +108,7 @@ ColumnLayout {
 
     function change(index) {
         editing = times[index]
+        listed = times
         editedOwner = ownerId
         dialog.fill(times[index])
         dialog.open()
@@ -137,6 +152,8 @@ ColumnLayout {
             month: pane.month
             dayNames: pane.texts.t("blocked.weekdays").split(",")
             absences: pane.blockedDays
+            sweepable: true
+            onDaysSwept: (first, last) => pane.begin(pane.isoOf(first), pane.isoOf(last))
             onDayClicked: day => {
                 if (pane.blockedDays.indexOf(day) < 0) {
                     pane.begin(pane.isoOf(day), pane.isoOf(day))
@@ -213,7 +230,7 @@ ColumnLayout {
                 title: titleField.text
             }
             // An entry deleted meanwhile comes back with what the dialog holds.
-            const place = pane.editing ? pane.placeOf(pane.editing) : -1
+            const place = pane.editing ? pane.editedPlace() : -1
             return place < 0 ? pane.send("AddBlocked", pane.editedOwner, { blocked: blocked })
                 : pane.send("ChangeBlocked", pane.editedOwner, { index: place, blocked: blocked })
         }
