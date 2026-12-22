@@ -27,10 +27,13 @@ use klappe_material::{Catalog, FileInfo, MaterialError, Source};
 use klappe_model::{random_id, Project};
 use klappe_store::{MoveLog, SourcePaths};
 
-pub use arrange::{ListReport, OnFile, SortOptions};
+pub use arrange::{
+    CopyCount, CopyMiss, CopyReport, CopyRequest, CopyWatch, ListReport, MissReason, OnFile,
+    SortOptions,
+};
 pub use arrange_view::{
-    list_progress_text, list_warning, sorted_text, unsorted_text, SortLine, SortPreview, SortRun,
-    SortTemplate,
+    copied_text, copy_progress_text, list_progress_text, list_warning, sorted_text,
+    undone_copy_text, unsorted_text, SortLine, SortPreview, SortRun, SortTemplate,
 };
 pub use klappe_material::{Assignment, MediaKind, Part, Proposal, ProxyPlace, Reason, RoleList};
 pub use klappe_material::{Role as MaterialRole, Task as MaterialTask};
@@ -52,6 +55,8 @@ const RESCAN_TRIES: usize = 3;
 
 /// The material of a source when the reading of its folder began.
 struct Before {
+    /// The source's folder: a copy changes it.
+    folder: PathBuf,
     catalog: Catalog,
     runs: Vec<MoveLog>,
 }
@@ -68,6 +73,8 @@ pub struct Materials {
     set: SetData,
     /// What became of checksum lists, until `take_list_report`.
     list: RefCell<ListReport>,
+    /// The copy the last undo left, until `take_copy_left`.
+    left: RefCell<Option<PathBuf>>,
 }
 
 impl Materials {
@@ -84,6 +91,7 @@ impl Materials {
             scenes: view::scenes_of(project),
             set: SetData::new(dir, config, project),
             list: RefCell::default(),
+            left: RefCell::default(),
         }
     }
 
@@ -197,15 +205,16 @@ impl Materials {
     /// was cut off ends first (`take_list_report`).
     pub fn rescan(&self, id: &str) -> Result<Vec<ProbeTool>, ServiceError> {
         self.load(id)?;
-        let root = self.folder(id)?;
+        self.folder(id)?;
         for _ in 0..RESCAN_TRIES {
             // A sorting that was cut off first: its files would read as gone and as new.
             self.settle(id)?;
             let before = Before {
+                folder: self.folder(id)?,
                 catalog: self.load(id)?,
                 runs: self.open_runs(id)?,
             };
-            let (files, missing) = read_folder(&root)?;
+            let (files, missing) = read_folder(&before.folder)?;
             if self.keep_scan(id, &before, files)? {
                 return Ok(missing);
             }
@@ -225,7 +234,10 @@ impl Materials {
         files: Vec<FileInfo>,
     ) -> Result<bool, ServiceError> {
         let _lock = self.lock()?;
-        if self.load(id)? != before.catalog || self.open_runs(id)? != before.runs {
+        if self.folder(id)? != before.folder
+            || self.load(id)? != before.catalog
+            || self.open_runs(id)? != before.runs
+        {
             return Ok(false);
         }
 
@@ -408,6 +420,7 @@ mod tests {
         materials.rescan(&id).unwrap();
 
         let as_is = |catalog: &Catalog| Before {
+            folder: root.join("card"),
             catalog: catalog.clone(),
             runs: Vec::new(),
         };

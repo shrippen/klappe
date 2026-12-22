@@ -85,6 +85,9 @@ pub struct ControllerRust {
     pub(super) material_json: QString,
     pub(super) material_busy: QString,
     pub(super) material_notice: QString,
+    pub(super) material_copying: QString,
+    /// Set to stop the copy that runs; each copy has its own.
+    pub(super) copy_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub(super) offload_waiting: QString,
     /// The source the material window shows; empty for the first.
     pub(super) material_source: String,

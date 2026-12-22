@@ -111,6 +111,8 @@ pub mod qobject {
         /// What the last reading could not do for want of a program, or what the last sorting
         /// found wrong with the checksum list, already translated; empty for nothing.
         #[qproperty(QString, material_notice, cxx_name = "materialNotice")]
+        /// How far a copy to another folder is, already translated; empty when none runs.
+        #[qproperty(QString, material_copying, cxx_name = "materialCopying")]
         /// The card offloads that wait for their target folder (a drive that is out), a line
         /// each, already translated; empty for none. `offloadGiveUp` ends the waiting.
         #[qproperty(QString, offload_waiting, cxx_name = "offloadWaiting")]
@@ -1527,6 +1529,36 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "materialSortUndo"]
         fn material_sort_undo(self: Pin<&mut Self>, source: &QString, shown: &QString) -> bool;
+
+        /// `materialSortPreview` for copying the source into the folder `target` (a file URL):
+        /// also size, free room and why the target does not do (D-80).
+        #[qinvokable]
+        #[cxx_name = "materialCopyPreview"]
+        fn material_copy_preview(
+            self: Pin<&mut Self>,
+            source: &QString,
+            folders: &QString,
+            proxy_folder: bool,
+            target: &QString,
+        ) -> QString;
+
+        /// Copies the source into `target` and makes the copy the source, on a thread of its
+        /// own (`materialBusy`, `materialCopying`). The end stands in `materialNotice`.
+        #[qinvokable]
+        #[cxx_name = "materialCopy"]
+        fn material_copy(
+            self: Pin<&mut Self>,
+            source: &QString,
+            folders: &QString,
+            proxy_folder: bool,
+            shown: &QString,
+            target: &QString,
+        ) -> bool;
+
+        /// Stops the copy that runs; nothing of the source changes.
+        #[qinvokable]
+        #[cxx_name = "materialCopyCancel"]
+        fn material_copy_cancel(self: Pin<&mut Self>);
 
         /// Gives up the run of Klecks on `device` that keeps recordings from being sorted.
         #[qinvokable]

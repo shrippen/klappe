@@ -2,6 +2,7 @@
 
 use klappe_material::{MaterialError, TemplateError};
 
+use super::CopyMiss;
 use crate::catalog::Language;
 use crate::error::ServiceError;
 
@@ -49,6 +50,24 @@ pub enum MaterialProblem {
     /// A sorted file could not go back.
     #[error("another file is at the old place {0}")]
     PlaceTaken(String),
+    /// The target of a copy is not a folder that is there.
+    #[error("the target is no folder")]
+    TargetNoFolder,
+    /// The target lies in the source, or the source in it.
+    #[error("the target and the source lie in each other")]
+    TargetInSource,
+    #[error("the target and another source, {0}, lie in each other")]
+    TargetIsSource(String),
+    #[error("the source holds no file")]
+    NothingToCopy,
+    /// Some files are not proven copies: the source did not change.
+    #[error("{} file(s) were not copied", .0.len())]
+    CopyFailed(Vec<CopyMiss>),
+    #[error("the copy was cancelled")]
+    CopyCancelled,
+    /// The folder the source was copied from lacks files: no way back.
+    #[error("the old folder lacks {0}")]
+    OldFolderGone(String),
     /// Klecks reads recordings of the source.
     #[error("Klecks is reading recordings of this source")]
     InUse,

@@ -207,7 +207,46 @@ Item {
             if (material().undo !== "" || !has(line.from)) {
                 return root.failed("the files did not come back: " + ctl.status)
             }
-            checkClosed()
+            checkCopied(preview)
+        }
+        return true
+    }
+
+    // Copying to another folder (D-80): the copy becomes the source, the undo goes back.
+    function checkCopied(sorting) {
+        const folders = "{rolle}/{datei}"
+        const base = StandardPaths.writableLocation(StandardPaths.TempLocation) + "/klappe-export-test"
+        const target = base + "/material-platte"
+        const inside = JSON.parse(ctl.materialCopyPreview(root.source, folders, false, base + "/material-karte"))
+        if (inside.refusal === "") {
+            return root.failed("copying into the source must be refused")
+        }
+        const preview = JSON.parse(ctl.materialCopyPreview(root.source, folders, false, target))
+        if (preview.refusal !== "" || preview.files < 3 || preview.plan !== sorting.plan) {
+            return root.failed("the copy preview: " + JSON.stringify(preview))
+        }
+        if (!ctl.materialCopy(root.source, folders, false, preview.plan, target)) {
+            return root.failed("the copy did not start: " + ctl.status)
+        }
+        if (ctl.materialCopying === "" || ctl.closeProject()) {
+            return root.failed("a running copy is shown and keeps the project open")
+        }
+        const line = preview.lines.find(l => l.to !== "")
+        const has = path => material().recordings.some(r => r.files.some(f => f.path === path))
+        root.afterSort = () => {
+            if (ctl.materialCopying !== "" || !has(line.to) || material().undo === ""
+                    || !ctl.materialNotice.includes("material-platte")) {
+                return root.failed("the copy is not the source: " + ctl.materialNotice)
+            }
+            if (!ctl.materialSortUndo(root.source, material().undo_id)) {
+                return root.failed("the copy's undo did not start: " + ctl.status)
+            }
+            root.afterSort = () => {
+                if (!has(line.from) || material().undo !== "") {
+                    return root.failed("the source did not go back: " + ctl.status)
+                }
+                checkClosed()
+            }
         }
         return true
     }

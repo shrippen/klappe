@@ -11,6 +11,8 @@ use klappe_services::{
     SortOptions, SortPreview,
 };
 
+#[path = "material_sort/copy.rs"]
+mod copy;
 #[path = "material_sort/list.rs"]
 mod list;
 

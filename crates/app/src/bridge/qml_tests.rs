@@ -63,6 +63,8 @@ const UNREADABLE_LIST: &str = "[[fassung]]\nid = \"fehlt\"\nname = \"Drehfassung
 /// files, a clip with its sidecar and a sound file named by its slate.
 const MATERIAL_PROJECT: &str = "material-projekt";
 const MATERIAL_CARD: &str = "material-karte";
+/// The empty folder `material.qml` copies the source to.
+const MATERIAL_DISK: &str = "material-platte";
 const MATERIAL_FILES: [&str; 4] = [
     "DT1/Main/C0001.MP4",
     "DT1/Main/C0001.NEV",
@@ -174,6 +176,7 @@ fn copy_example(base: &Path) {
 
 /// The card of `material.qml`: files with invented content, never real footage.
 fn write_material_card(base: &Path) {
+    std::fs::create_dir_all(base.join(MATERIAL_DISK)).unwrap();
     for file in MATERIAL_FILES {
         let path = base.join(MATERIAL_CARD).join(file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

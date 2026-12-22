@@ -8,10 +8,13 @@ use jiff::Timestamp;
 use klappe_material::{
     Catalog, FolderTemplate, Part, Placeholder, ProxyPlace, Recording, Stay, TemplateError,
 };
-use klappe_store::{KlecksRun, MoveLog};
+use klappe_store::KlecksRun;
 use serde::Serialize;
 
-use super::arrange::{is_silent, plan_key, ListReport, Planned, SortOptions, DEFAULT_TEMPLATE};
+use super::arrange::{
+    is_silent, plan_key, CopyCount, CopyMiss, CopyReport, ListReport, MissReason, Planned,
+    SortOptions, Sorting, DEFAULT_TEMPLATE,
+};
 use super::{MaterialProblem, Materials};
 use crate::catalog::Language;
 use crate::error::ServiceError;
@@ -31,6 +34,11 @@ const TEMPLATES: &[(&str, &str)] = &[
 const LIST_SEPARATOR: &str = ", ";
 /// How many names a warning lists.
 const NAMES_SHOWN: usize = 5;
+/// How many files a failed copy lists.
+const MISSES_SHOWN: usize = 10;
+/// The units of a size, each a thousand of the one before.
+const SIZE_UNITS: &[&str] = &["B", "kB", "MB", "GB", "TB"];
+const SIZE_STEP: f64 = 1000.0;
 /// `2026-12-17 10:00`: when a sorting was done.
 const DONE_FORMAT: &str = "%Y-%m-%d %H:%M";
 
@@ -77,6 +85,9 @@ pub struct SortPreview {
     /// What to know before; empty for none.
     pub notice: String,
     pub runs: Vec<SortRun>,
+    /// Of a copy: how many files it takes, and why the target does not do (empty when it does).
+    pub files: usize,
+    pub refusal: String,
 }
 
 impl Materials {
@@ -110,6 +121,8 @@ impl Materials {
             summary: String::new(),
             notice: String::new(),
             runs: Vec::new(),
+            files: 0,
+            refusal: String::new(),
         };
         if let Err(error) = FolderTemplate::parse(&options.template) {
             preview.fault = template_text(language, &error);
@@ -128,6 +141,147 @@ impl Materials {
 
         Ok(preview)
     }
+
+    /// `sort_preview` for copying the source into `target`: also how much that is, the room
+    /// there, and why the target does not do.
+    pub fn copy_preview(
+        &self,
+        language: Language,
+        id: &str,
+        options: Option<SortOptions>,
+        target: &Path,
+    ) -> Result<SortPreview, ServiceError> {
+        let mut preview = self.sort_preview(language, id, options)?;
+        if !preview.fault.is_empty() {
+            return Ok(preview);
+        }
+        if let Err(ServiceError::Material(problem)) = self.check_target(id, target) {
+            preview.refusal = problem.text(language);
+            return Ok(preview);
+        }
+
+        let root = self.folder(id)?;
+        let tree = klappe_store::read_source_tree(&root)?;
+        let bytes: u64 = tree.files.iter().map(|f| f.size).sum();
+        let free = klappe_store::free_bytes(target);
+        preview.files = tree.files.len();
+        preview.summary = copy_summary(language, &preview.summary, (tree.files.len(), bytes), free);
+
+        let mut notices = Vec::new();
+        if free.is_some_and(|free| free < bytes) {
+            notices.push(language.text("material.copy.tight"));
+        }
+        if !tree.left_out.is_empty() {
+            notices.push(links_text(language, &tree.left_out));
+        }
+        notices.push(list_notice(language, &root));
+        notices.retain(|notice| !notice.is_empty());
+        preview.notice = notices.join(" ");
+
+        Ok(preview)
+    }
+}
+
+/// `3 file(s) move · 12 file(s), 4.2 GB to copy · 120 GB free there`.
+fn copy_summary(
+    language: Language,
+    ways: &str,
+    (files, bytes): (usize, u64),
+    free: Option<u64>,
+) -> String {
+    let all = language
+        .text("material.copy.all")
+        .replace("{n}", &files.to_string())
+        .replace("{size}", &size_text(language, bytes));
+    let mut parts = vec![ways.to_string(), all];
+    if let Some(free) = free {
+        let free = size_text(language, free);
+        parts.push(language.text("material.copy.free").replace("{size}", &free));
+    }
+
+    parts.join(" · ")
+}
+
+/// `4.2 GB`, `4,2 GB` in German; whole bytes without a fraction.
+fn size_text(language: Language, bytes: u64) -> String {
+    let mut size = bytes as f64;
+    let mut unit = 0;
+    while size >= SIZE_STEP && unit + 1 < SIZE_UNITS.len() {
+        size /= SIZE_STEP;
+        unit += 1;
+    }
+    let number = match unit {
+        0 => bytes.to_string(),
+        _ => format!("{size:.1}"),
+    };
+    let number = match language {
+        Language::German => number.replace('.', ","),
+        Language::English => number,
+    };
+
+    format!("{number} {}", SIZE_UNITS[unit])
+}
+
+/// What the window shows while files are copied.
+pub fn copy_progress_text(language: Language, count: &CopyCount) -> String {
+    language
+        .text("material.copy.progress")
+        .replace("{n}", &count.files.to_string())
+        .replace("{all}", &count.all_files.to_string())
+        .replace("{size}", &size_text(language, count.bytes))
+        .replace("{allSize}", &size_text(language, count.all_bytes))
+}
+
+/// What stays in view after a copy became the source.
+pub fn copied_text(language: Language, report: &CopyReport) -> String {
+    let mut text = language
+        .text("material.copy.done")
+        .replace("{n}", &report.files.to_string())
+        .replace("{new}", &report.new_folder.display().to_string())
+        .replace("{old}", &report.old_folder.display().to_string());
+    if !report.left_out.is_empty() {
+        text.push(' ');
+        text.push_str(&links_text(language, &report.left_out));
+    }
+
+    text
+}
+
+/// What stays in view after a copy was undone.
+pub fn undone_copy_text(language: Language, left: &Path) -> String {
+    language
+        .text("material.copy.undone")
+        .replace("{name}", &left.display().to_string())
+}
+
+fn links_text(language: Language, links: &[String]) -> String {
+    language
+        .text("material.copy.links")
+        .replace("{name}", &some_of(links, NAMES_SHOWN))
+}
+
+/// The files that kept the source from changing, one a line.
+fn misses_text(language: Language, misses: &[CopyMiss]) -> String {
+    let line = |miss: &CopyMiss| {
+        let why = match &miss.reason {
+            MissReason::Gone => language.text("material.copy.gone"),
+            MissReason::Changed => language.text("material.copy.changed"),
+            MissReason::Taken => language.text("material.copy.taken"),
+            MissReason::Differs => language.text("material.copy.differs"),
+            MissReason::Unlisted => language.text("material.copy.unlisted"),
+            MissReason::Failed(error) => error.clone(),
+        };
+        format!("{}: {why}", miss.path)
+    };
+    let mut lines = vec![language
+        .text("material.copy.failed")
+        .replace("{n}", &misses.len().to_string())];
+    lines.extend(misses.iter().take(MISSES_SHOWN).map(line));
+    if let Some(more @ 1..) = misses.len().checked_sub(MISSES_SHOWN) {
+        lines.push(format!("… +{more}"));
+    }
+
+    lines.join("\n")
 }
 
 fn summary(language: Language, planned: &Planned) -> String {
@@ -252,12 +406,16 @@ pub(super) fn template_text(language: Language, error: &TemplateError) -> String
 }
 
 /// What "undo" would take back: `Last sorted: 12 file(s), 2026-12-17 10:00`.
-pub(super) fn undo_text(language: Language, log: &MoveLog) -> String {
-    let at = log.at.to_zoned(TimeZone::system());
+pub(super) fn undo_text(language: Language, last: &Sorting) -> String {
+    let at = last.at().to_zoned(TimeZone::system());
+    let (key, files) = match last {
+        Sorting::Moved(log) => ("material.sort.last", log.moves.len()),
+        Sorting::Copied(log) => ("material.copy.last", log.files.len()),
+    };
 
     language
-        .text("material.sort.last")
-        .replace("{n}", &log.moves.len().to_string())
+        .text(key)
+        .replace("{n}", &files.to_string())
         .replace("{time}", &at.strftime(DONE_FORMAT).to_string())
 }
 
@@ -294,25 +452,28 @@ pub fn list_warning(language: Language, list: &ListReport) -> String {
     let named = |key: &str, name: &str| language.text(key).replace("{name}", name);
     let mut parts = Vec::new();
     if !list.changed.is_empty() {
-        parts.push(named("material.sort.listChanged", &some_of(&list.changed)));
+        let changed = some_of(&list.changed, NAMES_SHOWN);
+        parts.push(named("material.sort.listChanged", &changed));
     }
     if let Some(fault) = &list.fault {
         parts.push(named("material.sort.listFault", fault));
     }
     if !list.unread.is_empty() {
-        parts.push(named("material.sort.listUnread", &some_of(&list.unread)));
+        let unread = some_of(&list.unread, NAMES_SHOWN);
+        parts.push(named("material.sort.listUnread", &unread));
     }
     if !list.left_out.is_empty() {
-        parts.push(named("material.sort.listLeftOut", &some_of(&list.left_out)));
+        let left_out = some_of(&list.left_out, NAMES_SHOWN);
+        parts.push(named("material.sort.listLeftOut", &left_out));
     }
 
     parts.join("\n")
 }
 
 /// The first names, and how many more: "A.NEV, B.NEV … +12".
-fn some_of(names: &[String]) -> String {
-    let shown = names[..names.len().min(NAMES_SHOWN)].join(LIST_SEPARATOR);
-    match names.len().saturating_sub(NAMES_SHOWN) {
+fn some_of(names: &[String], most: usize) -> String {
+    let shown = names[..names.len().min(most)].join(LIST_SEPARATOR);
+    match names.len().saturating_sub(most) {
         0 => shown,
         more => format!("{shown} … +{more}"),
     }
@@ -346,6 +507,22 @@ impl MaterialProblem {
                 language.text("error.placeTaken").replace("{name}", path)
             }
             MaterialProblem::InUse => language.text("error.sortInUse"),
+            _ => return self.copy_refusal(language),
+        })
+    }
+
+    /// The words of a refusal of copying; `None` for another problem.
+    fn copy_refusal(&self, language: Language) -> Option<String> {
+        let named = |key: &str, name: &str| language.text(key).replace("{name}", name);
+
+        Some(match self {
+            MaterialProblem::TargetNoFolder => language.text("error.copyNoFolder"),
+            MaterialProblem::TargetInSource => language.text("error.copyInSource"),
+            MaterialProblem::TargetIsSource(folder) => named("error.copyIsSource", folder),
+            MaterialProblem::NothingToCopy => language.text("error.copyNothing"),
+            MaterialProblem::CopyFailed(misses) => misses_text(language, misses),
+            MaterialProblem::CopyCancelled => language.text("error.copyCancelled"),
+            MaterialProblem::OldFolderGone(path) => named("error.oldFolderGone", path),
             _ => return None,
         })
     }

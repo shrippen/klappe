@@ -79,12 +79,13 @@ pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
 pub use lint_text::{lint_fix, lint_lines, lint_rows, FixReach, LintRow};
 pub use material::{
-    list_progress_text, list_warning, missing_tool_text, offload_text, part_text, reason_text,
-    role_name, sorted_text, task_name, unsorted_text, waiting_text, Assignment, CatalogueFault,
-    FileRow, ListReport, MaterialProblem, MaterialRole, MaterialTask, MaterialView, Materials,
-    MediaKind, Offload, OnFile, Part, Pending, ProbeTool, Proposal, ProxyPlace, Reason,
-    RecordingRow, RoleList, SortLine, SortOptions, SortPreview, SortRun, SortTemplate, SourceRow,
-    SuggestionRow, Waiting,
+    copied_text, copy_progress_text, list_progress_text, list_warning, missing_tool_text,
+    offload_text, part_text, reason_text, role_name, sorted_text, task_name, undone_copy_text,
+    unsorted_text, waiting_text, Assignment, CatalogueFault, CopyCount, CopyMiss, CopyReport,
+    CopyRequest, CopyWatch, FileRow, ListReport, MaterialProblem, MaterialRole, MaterialTask,
+    MaterialView, Materials, MediaKind, MissReason, Offload, OnFile, Part, Pending, ProbeTool,
+    Proposal, ProxyPlace, Reason, RecordingRow, RoleList, SortLine, SortOptions, SortPreview,
+    SortRun, SortTemplate, SourceRow, SuggestionRow, Waiting,
 };
 pub use measure::measure_angle_deg;
 pub use number::{read_number, Range, Unit};

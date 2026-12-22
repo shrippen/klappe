@@ -6,7 +6,8 @@
 //! ~/.config/klappe/quellen.yaml         source id -> folder on this machine; not in the project
 //! <project>/material/einsortiert/       logs of files moved (arrange.rs)
 //! <source folder>                       scanned and probed (probe.rs); files in it are only moved,
-//!                                       on request (arrange.rs)
+//!                                       on request (arrange.rs), or copied to another folder
+//!                                       (arrange/copy.rs)
 //! ```
 
 mod arrange;
@@ -25,9 +26,11 @@ use crate::error::StoreError;
 use crate::files::{self, io_err};
 
 pub use arrange::{
-    file_place, has_offload_lists, lock_moves, move_file, read_move_logs, read_sort_settings,
-    remove_move_log, sync_moves, write_move_log, write_sort_settings, FileMove, FilePlace,
-    MoveLock, MoveLog, MoveState, SortSettings, Spelling,
+    copy_checked, file_place, folders_overlap, free_bytes, has_offload_lists, lock_moves,
+    move_file, read_copy_logs, read_move_logs, read_sort_settings, read_source_tree,
+    remove_copy_log, remove_move_log, sync_moves, write_copy_log, write_move_log,
+    write_sort_settings, CopyFault, CopyJob, CopyLog, CopyPlan, CopyState, FileMove, FilePlace,
+    MoveLock, MoveLog, MoveState, SortSettings, SourceTree, Spelling, TreeFile,
 };
 pub use klecks::{read_klecks_runs, remove_klecks_run, KlecksRun};
 pub use offload::{
