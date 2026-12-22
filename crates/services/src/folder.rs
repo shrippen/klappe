@@ -120,10 +120,25 @@ pub(crate) fn name_folder(dir: &Path, title: &str) -> Result<PathBuf, ServiceErr
         return Ok(dir.to_owned());
     }
 
-    let target = klappe_store::free_sibling(&dir.with_file_name(&stem), PROJECT_EXT)?;
+    let target = name_target(dir, &stem)?;
     move_tracked(dir, &target)?;
 
     Ok(target)
+}
+
+/// The path beside `dir` it gets for `stem`: a free one, but `<stem>.klappe` itself where that
+/// name, in other case, is `dir` (macOS, Windows: `film.klappe` becomes `Film.klappe`).
+fn name_target(dir: &Path, stem: &str) -> Result<PathBuf, ServiceError> {
+    let wanted = dir.with_file_name(format!("{stem}.{PROJECT_EXT}"));
+    let lower = |path: &Path| path.to_string_lossy().to_lowercase();
+    if lower(&wanted) == lower(dir) && is_same(&wanted, dir) {
+        return Ok(wanted);
+    }
+
+    Ok(klappe_store::free_sibling(
+        &dir.with_file_name(stem),
+        PROJECT_EXT,
+    )?)
 }
 
 /// Packs the folder `dir` into `<dir>.zip` beside it (`<dir> (2).zip` if that is taken), then
@@ -157,4 +172,26 @@ pub fn trash_project(dir: &Path) -> Result<(), ServiceError> {
     klappe_store::move_to_trash(dir)?;
 
     Ok(())
+}
+
+#[cfg(all(test, unix))]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// Where the file system ignores case (macOS, Windows), `Film.klappe` is `film.klappe`
+    /// itself: the folder gets that name, not `Film (2).klappe`. A link stands in here.
+    #[test]
+    fn a_name_in_other_case_is_the_folder_itself() {
+        let root = std::env::temp_dir().join(format!("klappe-case-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("film.klappe");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::os::unix::fs::symlink(&dir, root.join("Film.klappe")).unwrap();
+
+        let target = name_target(&dir, "Film").unwrap();
+
+        assert_eq!(target, root.join("Film.klappe"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
