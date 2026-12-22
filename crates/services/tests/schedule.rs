@@ -10,14 +10,16 @@ use std::num::NonZeroU8;
 use klappe_services::{
     Language, OnOutside, ProjectEdit, ScheduleEdit, ScheduleView, Session, Strip,
 };
-use team_common::open;
+use team_common::{open, open_with, project, BOOK};
 
 fn edit(s: &mut Session, edit: ScheduleEdit) {
     s.edit_project(ProjectEdit::Schedule(edit)).unwrap();
 }
 
 fn view(s: &Session) -> ScheduleView {
-    s.schedules().into_iter().next().unwrap()
+    let first = s.schedule_list().remove(0);
+
+    s.schedule(&first.id).unwrap()
 }
 
 /// A version with two days: scene 1 on day 1, scene 3 and a break on day 2.
@@ -92,6 +94,26 @@ fn the_view_sums_the_days() {
     assert_eq!(marks("waerter"), ["SWF", ""]);
     assert_eq!(marks("bob"), ["", "SWF"]);
     assert_eq!(marks("crowd"), ["", "SWF"]);
+}
+
+/// A strip carries what the board prints of its heading and book; the colour follows INT/EXT and
+/// day or night.
+#[test]
+fn a_strip_reads_its_heading() {
+    let book = BOOK.replace("#1#\n\n", "#1#\n\n= Die Wache schläft.\n\n");
+    let mut s = open_with("schedule-strips", &project(), &book);
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+    s.paginate(Language::English);
+
+    let rows = view(&s).unscheduled;
+
+    let tones: Vec<&str> = rows.iter().map(|r| r.tone).collect();
+    assert_eq!(tones, ["int-day", "int-night", "ext-day"]);
+    assert_eq!((rows[0].setting, rows[0].time.as_str()), ("INT", "TAG"));
+    assert_eq!(rows[0].place, "WACHRAUM");
+    assert_eq!(rows[0].synopsis, "Die Wache schläft.");
+    assert_eq!(rows[1].synopsis, "");
+    assert!(!rows[0].length.is_empty());
 }
 
 /// Each edit is one undo step; the schedule is saved and opens again.

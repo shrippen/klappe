@@ -126,9 +126,9 @@ pub use views::{
     AxisChoice, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow, Chip, DayView, DoodLine,
     ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow, LibraryEntry, LinkKind, LocationPlace,
     LocationRow, LookElement, LookRow, Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow,
-    ReportRow, ReportTableView, SceneCard, SceneLinks, SceneRef, SceneRow, SceneUse, ScheduleView,
-    ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault,
-    SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory,
+    ReportRow, ReportTableView, SceneCard, SceneLinks, SceneRef, SceneRow, SceneUse, ScheduleName,
+    ScheduleView, ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone,
+    SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory,
     SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow,
     Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };

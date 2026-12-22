@@ -117,6 +117,9 @@ EditDay { schedule, day, date: "YYYY-MM-DD" or null, unit: 1 to 255 }
 RemoveDay { schedule, day }
 PlaceStrip { schedule, day, at: index (a scene on a day moves), strip: Strip }
 RemoveStrip { schedule, day, at }
+MoveStrip { schedule, day, from: index, to_day, at: index without the moved strip }
+MoveDay { schedule, day, at: index }
+EditStripNote { schedule, day, at: index of a move or break, note }
 "#;
 
 static TEXT: LazyLock<String> = LazyLock::new(|| {

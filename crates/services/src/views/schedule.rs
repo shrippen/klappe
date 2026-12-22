@@ -2,6 +2,14 @@
 
 use serde::Serialize;
 
+/// A version as the list of versions names it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ScheduleName {
+    pub id: String,
+    pub name: String,
+    pub active: bool,
+}
+
 /// One version with its days, the scenes on no day and the Day out of Days.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ScheduleView {
@@ -25,6 +33,11 @@ pub struct DayView {
     pub eighths: u32,
     pub prestop_s: u32,
     pub planned_min: u32,
+    /// The sums as printed: pages `2 3/8`, pre-stop `m:ss`, planned time `h:mm`; empty for
+    /// none.
+    pub pages: String,
+    pub prestop: String,
+    pub planned: String,
 }
 
 /// A strip: a scene with what the board prints, or a move or break with its note.
@@ -36,6 +49,18 @@ pub struct StripRow {
     pub scene: String,
     pub number: String,
     pub heading: String,
+    /// The heading's location, without prefix and time of day.
+    pub place: String,
+    /// `INT`, `EXT` or `INT/EXT` as the heading says; empty without.
+    pub setting: &'static str,
+    /// The heading's time of day as written; empty without.
+    pub time: String,
+    /// The strip colour: `int-day`, `ext-day`, `int-night`, `ext-night`; empty for any other.
+    pub tone: &'static str,
+    /// The first synopsis of the scene in the book.
+    pub synopsis: String,
+    /// The length as printed, `1 3/8`; empty without.
+    pub length: String,
     /// The scene is no longer in the book.
     pub not_in_book: bool,
     pub eighths: u32,

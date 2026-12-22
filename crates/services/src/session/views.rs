@@ -94,7 +94,7 @@ impl Session {
     }
 
     /// The first synopsis the book has in the scene that the entry at `entry` is.
-    fn synopsis_of(&self, scenes: &[SceneView], entry: usize) -> String {
+    pub(super) fn synopsis_of(&self, scenes: &[SceneView], entry: usize) -> String {
         let Some(scene) = self.book_scene_of(entry).and_then(|n| scenes.get(n)) else {
             return String::new();
         };
