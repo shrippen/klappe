@@ -45,8 +45,8 @@ Item {
                                      && typeof controller.cameraImageOf === "function"
 
     readonly property string paletteJson: colors.json
-    // The cameras listed, `{ id, x_m, y_m, aspect, label, color, shot, reach_m }` by id; `ids` changes only when a camera
-    // comes or goes, so the items below are not made again with every change.
+    // The cameras listed, `{ id, x_m, y_m, facing_deg, aspect, label, color, shot, reach_m }` by
+    // id; `ids` changes only when a camera comes or goes, so the items below are not made again with every change.
     property var spotById: ({})
     property var ids: []
     // Counts the changes; a picture is out of date when it shows an earlier one.

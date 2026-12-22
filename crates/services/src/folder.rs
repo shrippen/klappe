@@ -120,7 +120,7 @@ pub(crate) fn name_folder(dir: &Path, title: &str) -> Result<PathBuf, ServiceErr
         return Ok(dir.to_owned());
     }
 
-    let target = name_target(dir, &stem)?;
+    let target = name_target(dir, &stem, is_own_entry)?;
     move_tracked(dir, &target)?;
 
     Ok(target)
@@ -128,10 +128,14 @@ pub(crate) fn name_folder(dir: &Path, title: &str) -> Result<PathBuf, ServiceErr
 
 /// The path beside `dir` it gets for `stem`: a free one, but `<stem>.klappe` itself where that
 /// name, in other case, is `dir` (macOS, Windows: `film.klappe` becomes `Film.klappe`).
-fn name_target(dir: &Path, stem: &str) -> Result<PathBuf, ServiceError> {
+fn name_target(
+    dir: &Path,
+    stem: &str,
+    is_own: fn(&Path, &Path) -> bool,
+) -> Result<PathBuf, ServiceError> {
     let wanted = dir.with_file_name(format!("{stem}.{PROJECT_EXT}"));
     let lower = |path: &Path| path.to_string_lossy().to_lowercase();
-    if lower(&wanted) == lower(dir) && is_same(&wanted, dir) {
+    if lower(&wanted) == lower(dir) && is_own(&wanted, dir) {
         return Ok(wanted);
     }
 
@@ -139,6 +143,12 @@ fn name_target(dir: &Path, stem: &str) -> Result<PathBuf, ServiceError> {
         &dir.with_file_name(stem),
         PROJECT_EXT,
     )?)
+}
+
+/// Whether `wanted` is the folder `dir` itself, not a link to it: a folder cannot take a link's
+/// place.
+fn is_own_entry(wanted: &Path, dir: &Path) -> bool {
+    !wanted.is_symlink() && is_same(wanted, dir)
 }
 
 /// Packs the folder `dir` into `<dir>.zip` beside it (`<dir> (2).zip` if that is taken), then
@@ -179,19 +189,40 @@ pub fn trash_project(dir: &Path) -> Result<(), ServiceError> {
 mod tests {
     use super::*;
 
-    /// Where the file system ignores case (macOS, Windows), `Film.klappe` is `film.klappe`
-    /// itself: the folder gets that name, not `Film (2).klappe`. A link stands in here.
-    #[test]
-    fn a_name_in_other_case_is_the_folder_itself() {
-        let root = std::env::temp_dir().join(format!("klappe-case-{}", std::process::id()));
+    /// An empty folder of the test `name` with `film.klappe` in it; both paths.
+    fn film_folder(name: &str) -> (PathBuf, PathBuf) {
+        let root = std::env::temp_dir().join(format!("klappe-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let dir = root.join("film.klappe");
         std::fs::create_dir_all(&dir).unwrap();
-        std::os::unix::fs::symlink(&dir, root.join("Film.klappe")).unwrap();
 
-        let target = name_target(&dir, "Film").unwrap();
+        (root, dir)
+    }
+
+    /// Where the file system ignores case (macOS, Windows), `Film.klappe` is `film.klappe`
+    /// itself: the folder gets that name, not `Film (2).klappe`. Here a file with that name
+    /// stands in, taken for the folder.
+    #[test]
+    fn a_name_in_other_case_is_the_folder_itself() {
+        let (root, dir) = film_folder("case");
+        std::fs::write(root.join("Film.klappe"), "").unwrap();
+
+        let target = name_target(&dir, "Film", |_, _| true).unwrap();
 
         assert_eq!(target, root.join("Film.klappe"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A link to the folder is another entry: the folder moves beside it.
+    #[test]
+    fn a_link_in_other_case_is_not_the_folder() {
+        let (root, dir) = film_folder("case-link");
+        std::os::unix::fs::symlink(&dir, root.join("Film.klappe")).unwrap();
+
+        let target = name_folder(&dir, "Film").unwrap();
+
+        assert_eq!(target, root.join("Film (2).klappe"));
+        assert!(target.is_dir());
         let _ = std::fs::remove_dir_all(&root);
     }
 }
