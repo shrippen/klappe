@@ -116,6 +116,7 @@ impl App {
             header: form.header,
             language: self.lang,
             revisions: Revisions::Off,
+            watermark: None,
         };
         let done = match changed {
             true => self.session.keep_contd(form.contd),
