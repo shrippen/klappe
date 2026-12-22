@@ -40,6 +40,8 @@ pub struct DayView {
     pub pages: String,
     pub prestop: String,
     pub planned: String,
+    /// Who and what its scenes need and cannot have on its date (N-51), each once.
+    pub blocked: Vec<BlockedRow>,
 }
 
 /// A strip: a scene with what the board prints, or a move or break with its note.
@@ -70,6 +72,28 @@ pub struct StripRow {
     pub cast: Vec<u32>,
     /// A move's or break's note.
     pub note: String,
+    /// What the scene needs and cannot have on the date of its day (N-51).
+    pub blocked: Vec<BlockedRow>,
+}
+
+/// Whether a blocked time is a location's or a person's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BlockedKind {
+    Location,
+    Person,
+}
+
+/// A location or person that cannot be had on a day.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BlockedRow {
+    pub kind: BlockedKind,
+    pub name: String,
+    /// A location's reason; always empty for a person (D-74).
+    pub title: String,
+    /// The hours, `HH:MM`; empty for the whole day.
+    pub start: String,
+    pub end: String,
 }
 
 /// A column of the Day out of Days.

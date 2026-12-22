@@ -1996,6 +1996,12 @@ pub mod qobject {
         #[cxx_name = "editSchedule"]
         fn edit_schedule(self: Pin<&mut Self>, edit: &QString) -> bool;
 
+        /// Makes one change of the blocked times of a person or location (N-51), a
+        /// `BlockedEdit` as JSON; one undo step.
+        #[qinvokable]
+        #[cxx_name = "editBlocked"]
+        fn edit_blocked(self: Pin<&mut Self>, edit: &QString) -> bool;
+
         /// A new element of the breakdown (D-22); `category` is a name as `prop`. Returns its id,
         /// empty when refused.
         #[qinvokable]
@@ -2350,6 +2356,7 @@ pub use state::ControllerRust;
 mod abgleich;
 mod arm;
 mod assistant;
+mod blocked;
 mod book;
 mod breakdown;
 mod draw;

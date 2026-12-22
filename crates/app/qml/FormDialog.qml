@@ -14,6 +14,9 @@ KanteDialog {
     required property var controller
     // Called on accept; true when the change was made.
     property var submit: function () { return true }
+    // The date and time fields among `fields`: one that cannot be read keeps its old value, so
+    // nothing is sent while there is one.
+    property var typedFields: []
     // The fields; the message of a refusal stands above them.
     default property alias fields: column.data
 
@@ -26,15 +29,19 @@ KanteDialog {
 
     // A refusal reopens the dialog; its message must survive that.
     property bool refused: false
+    property bool unreadable: false
 
     onAboutToShow: {
         if (!refused) {
             controller.clearStatus()
+            unreadable = false
         }
         refused = false
     }
     onAccepted: {
-        if (submit()) {
+        typedFields.forEach(field => field.commit())
+        unreadable = typedFields.some(field => field.invalid)
+        if (!unreadable && submit()) {
             return
         }
         refused = true
@@ -49,9 +56,9 @@ KanteDialog {
         KanteCallout {
             objectName: "error"
             Layout.fillWidth: true
-            visible: form.controller.status !== ""
+            visible: text !== ""
             kind: KanteCallout.Kind.Danger
-            text: form.controller.status
+            text: form.unreadable ? form.texts.t("form.unreadable") : form.controller.status
         }
     }
 }

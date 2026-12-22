@@ -115,6 +115,7 @@ KanteListView {
         activeFocusOnTab: strip
         Accessible.role: Accessible.ListItem
         Accessible.name: strip && content.item ? content.item.description : ""
+        Accessible.description: kind === "day" && content.item ? content.item.warning : ""
 
         onActiveFocusChanged: {
             if (activeFocus && day !== "") {

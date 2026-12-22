@@ -11,7 +11,8 @@ import "ProjectData.js" as ProjectData
 //  ┌ Department [Alle] ┬────────────────────────────┐
 //  │ KAMERA             │ Name, Department, Funktion │
 //  │ Jo Berg            │ Telefon, Mail, Adresse     │
-//  │ [ Neu… ]           │ [Übernehmen] [Löschen …]   │
+//  │                    │ [Übernehmen] [Löschen …]   │
+//  │ [ Neu… ]           │ Sperrzeiten                │
 //  └────────────────────┴────────────────────────────┘
 RowLayout {
     id: view
@@ -54,37 +55,50 @@ RowLayout {
 
     Kirigami.Separator { Layout.fillHeight: true }
 
-    ColumnLayout {
+    KanteScrollArea {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.margins: Kirigami.Units.largeSpacing
 
-        PersonEditor {
-            id: form
-            objectName: "personForm"
-            visible: view.creating || view.person !== null
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 32
-            texts: view.texts
-            controller: view.controller
-            item: view.creating ? null : view.person
-            departments: view.project.departments || []
-            // A new person is shown in its form afterwards.
-            onDone: result => {
-                if (view.creating) {
-                    view.pick(result)
+        ColumnLayout {
+            width: Math.min(parent.width, Kirigami.Units.gridUnit * 32)
+            spacing: Kirigami.Units.largeSpacing
+
+            PersonEditor {
+                id: form
+                objectName: "personForm"
+                visible: view.creating || view.person !== null
+                Layout.fillWidth: true
+                texts: view.texts
+                controller: view.controller
+                item: view.creating ? null : view.person
+                departments: view.project.departments || []
+                // A new person is shown in its form afterwards.
+                onDone: result => {
+                    if (view.creating) {
+                        view.pick(result)
+                    }
                 }
             }
-        }
 
-        // Nothing chosen: say how to get a form.
-        KanteEmptyState {
-            objectName: "personHint"
-            visible: !form.visible
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
-            title: view.texts.t("team.pick")
+            BlockedPane {
+                objectName: "personBlocked"
+                visible: view.person !== null && !view.creating
+                Layout.fillWidth: true
+                texts: view.texts
+                controller: view.controller
+                kind: "Person"
+                ownerId: view.personId
+                times: view.person ? view.person.blocked || [] : []
+            }
+
+            // Nothing chosen: say how to get a form.
+            KanteEmptyState {
+                objectName: "personHint"
+                visible: !form.visible
+                Layout.fillWidth: true
+                title: view.texts.t("team.pick")
+            }
         }
-        Item { Layout.fillHeight: true }
     }
 }

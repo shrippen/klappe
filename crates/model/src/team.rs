@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::blocked::Blocked;
 use crate::breakdown::ElementCategory;
 
 /// The department a person works in; the order is the one of the lists.
@@ -167,6 +168,8 @@ pub struct Team {
     pub numbers_locked: bool,
     /// By person id.
     pub contacts: BTreeMap<String, Contact>,
+    /// By person id: when the person cannot be had (N-51).
+    pub blocked: BTreeMap<String, Vec<Blocked>>,
 }
 
 impl Team {

@@ -21,6 +21,10 @@ TestCase {
         id: viewComponent
         DrehplanView { texts: de; width: tc.width; height: tc.height }
     }
+    Component {
+        id: dialogsComponent
+        ScheduleDialogs { texts: de; controller: fake }
+    }
 
     function makeView(width) {
         fake.board = fake.example()
@@ -263,5 +267,59 @@ TestCase {
         mouseClick(findChild(view, "addSchedule"))
 
         compare(fake.edits[0].AddSchedule.name, "Fassung 1")
+    }
+
+    // 31 February: the field keeps the old date, so the day must not be sent with it.
+    function test_an_unreadable_date_keeps_the_dialog() {
+        const dialogs = createTemporaryObject(dialogsComponent, tc)
+        const sent = []
+        dialogs.askDay({ date: "2027-03-15", unit: 1 }, (date, unit) => {
+            sent.push(date)
+            return true
+        })
+        const form = findChild(dialogs, "dayDialog")
+        tryCompare(form, "opened", true)
+        const field = findChild(form, "dateField")
+        field.forceActiveFocus()
+        keyClick(Qt.Key_A, Qt.ControlModifier)
+        for (const letter of "31.02.2027") {
+            keyClick(letter)
+        }
+        form.accept()
+
+        compare(sent, [])
+        tryCompare(form, "opened", true)
+        verify(findChild(form, "error").visible)
+    }
+
+    // N-51: red, a sign and a word; the reason in the tip and for a screen reader, the day names
+    // who is blocked. A person comes without a title.
+    function test_a_blocked_strip_and_day_say_who_and_why() {
+        const view = makeView(1500)
+        const rows = [{ kind: "location", name: "Villa", title: "Führung", start: "10:00", end: "12:00" },
+                      { kind: "person", name: "Jo", title: "", start: "", end: "" }]
+        const said = "Villa: Führung (10:00–12:00) · Jo: nicht verfügbar"
+        const board = fake.example()
+        board.shown.days[0].blocked = rows
+        board.shown.days[0].strips[0].blocked = rows
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+
+        const blocked = strip(view, "strip.s1")
+        const free = strip(view, "strip.s2")
+        const mark = findChild(blocked, "blocked")
+        verify(mark.visible)
+        verify(!findChild(free, "blocked").visible)
+        compare(findChild(blocked, "blockedTip").text, said)
+        compare(findChild(free, "blockedTip").text, "")
+        verify(blocked.Accessible.name.includes(said), blocked.Accessible.name)
+        const notes = []
+        for (const name of ["day.d1", "day.d2"]) {
+            notes.push(findChild(strip(view, name), "blockedNote"))
+        }
+        verify(notes[0].visible)
+        compare(notes[0].text, "✕ Gesperrt: " + said)
+        verify(!notes[1].visible)
     }
 }

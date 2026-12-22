@@ -72,6 +72,7 @@ fn make(name: &str) -> PathBuf {
         name: "Leuchtturm".into(),
         profile: Default::default(),
         photos: Vec::new(),
+        blocked: Vec::new(),
         site: None,
         set,
     }];

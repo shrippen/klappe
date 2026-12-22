@@ -277,6 +277,7 @@ fn a_set_object_keeps_its_element() {
         name: "Saal".into(),
         profile: Default::default(),
         photos: Vec::new(),
+        blocked: Vec::new(),
         site: None,
         set,
     }];
