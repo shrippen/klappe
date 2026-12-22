@@ -69,36 +69,102 @@ pub(crate) fn sheets(plan: &FloorPlan, page: &Page, pal: &Palette, order: ShotOr
         return Vec::new();
     }
 
-    let content_w = frame.content_w;
-
     let points = needed_points(&shots, &texts.vfx.points);
-    let names: Vec<Vec<String>> = points.iter().map(|(_, name)| head_lines(name)).collect();
+    let names = points.iter().map(|(_, name)| head_lines(name)).collect();
     let number = number_width(&shots, &texts.columns.number);
-    let per_sheet = Columns::fit(content_w - number, &names);
-
-    // One range of the points for each sheet; a scene with effects only has one, empty.
-    let ranges: Vec<std::ops::Range<usize>> = match points.is_empty() {
-        true => std::iter::once(0..0).collect(),
-        false => (0..points.len())
-            .step_by(per_sheet)
-            .map(|start| start..(start + per_sheet).min(points.len()))
-            .collect(),
+    let table = Table {
+        page,
+        pal,
+        frame,
+        shots,
+        points,
+        names,
+        number,
     };
 
-    let mut sheets = Vec::new();
-    for (i, range) in ranges.iter().enumerate() {
-        let ids = &points[range.clone()];
-        let heads = &names[range.clone()];
-        let title = group_title(page, i, ranges.len());
-        let columns = Columns::new(number, heads, content_w);
-        let rows: Vec<Row> = shots
+    // The titles count the sheets, and a longer title can push a row onto a further one: draw
+    // again until the count holds. It only grows, so this ends.
+    let mut count = 1;
+    loop {
+        let sheets = table.draw(count);
+        if sheets.len() == count {
+            return sheets;
+        }
+        count = sheets.len();
+    }
+}
+
+/// What the sheets show.
+struct Table<'a> {
+    page: &'a Page,
+    pal: &'a Palette,
+    frame: Frame,
+    shots: Vec<&'a Shot>,
+    points: Vec<&'a (String, String)>,
+    names: Vec<Vec<String>>,
+    number: f64,
+}
+
+impl Table<'_> {
+    /// The sheets, titled as `count` of them.
+    fn draw(&self, count: usize) -> Vec<Sheet> {
+        let texts = &self.page.texts.shots;
+        let content_w = self.frame.content_w;
+        let per_sheet = Columns::fit(content_w - self.number, &self.names);
+
+        // One range of the points for each group of columns; a scene with effects only has
+        // one, empty.
+        let ranges: Vec<std::ops::Range<usize>> = match self.points.is_empty() {
+            true => std::iter::once(0..0).collect(),
+            false => (0..self.points.len())
+                .step_by(per_sheet)
+                .map(|start| start..(start + per_sheet).min(self.points.len()))
+                .collect(),
+        };
+
+        let mut sheets = Vec::new();
+        for range in &ranges {
+            let ids = &self.points[range.clone()];
+            let heads = &self.names[range.clone()];
+            let columns = Columns::new(self.number, heads, content_w);
+
+            let title = sheet_title(self.page, sheets.len(), count);
+            let mut writer = self.frame.writer(self.pal, &title);
+            writer.set_rule_w(content_w);
+            let mut sheet = Printed {
+                w: writer,
+                columns: &columns,
+                heads,
+                effect_head: &texts.vfx.effect,
+                number_head: &texts.columns.number,
+                note_head: &texts.columns.note,
+            };
+            sheet.begin();
+
+            let mut index = sheets.len();
+            for row in &self.rows(columns.effect) {
+                let height = row.lines as f64 * LINE_PT + 2.0 * ROW_PAD_PT;
+                if !sheet.w.fits(height) && sheet.w.rows() > 0 {
+                    sheet.w.close();
+                    index += 1;
+                    sheet.w.set_title(&sheet_title(self.page, index, count));
+                    sheet.begin();
+                }
+
+                sheet.row(row, ids);
+            }
+            sheets.extend(sheet.w.finish());
+        }
+
+        sheets
+    }
+
+    /// The shots' rows with their effect wrapped to a column `effect_w` wide.
+    fn rows(&self, effect_w: f64) -> Vec<Row<'_>> {
+        self.shots
             .iter()
             .map(|shot| {
-                let effect = cell_lines(
-                    &shot.vfx.effect,
-                    columns.effect - 2.0 * PAD_PT,
-                    Weight::Regular,
-                );
+                let effect = cell_lines(&shot.vfx.effect, effect_w - 2.0 * PAD_PT, Weight::Regular);
                 let lines = effect.len().max(MIN_ROW_LINES);
 
                 Row {
@@ -107,36 +173,12 @@ pub(crate) fn sheets(plan: &FloorPlan, page: &Page, pal: &Palette, order: ShotOr
                     lines,
                 }
             })
-            .collect();
-
-        let mut writer = frame.writer(pal, &title);
-        writer.set_rule_w(content_w);
-        let mut sheet = Printed {
-            w: writer,
-            columns: &columns,
-            heads,
-            effect_head: &texts.vfx.effect,
-            number_head: &texts.columns.number,
-            note_head: &texts.columns.note,
-        };
-        sheet.begin();
-        for row in &rows {
-            let height = row.lines as f64 * LINE_PT + 2.0 * ROW_PAD_PT;
-            if !sheet.w.fits(height) && sheet.w.rows() > 0 {
-                sheet.w.close();
-                sheet.begin();
-            }
-
-            sheet.row(row, ids);
-        }
-        sheets.extend(sheet.w.finish());
+            .collect()
     }
-
-    sheets
 }
 
-/// The page's title, the sheet's, and "(2/3)" when the points take several sheets.
-fn group_title(page: &Page, index: usize, count: usize) -> String {
+/// The page's title, the sheet's, and "(2/3)" when there are several sheets.
+fn sheet_title(page: &Page, index: usize, count: usize) -> String {
     let vfx = &page.texts.shots.vfx.title;
     let title = titled(page, vfx);
     if count < 2 {
@@ -197,15 +239,15 @@ impl Columns {
     }
 
     /// How many point columns fit in `content_w` (the page less the shot column) while the
-    /// effect and the notes keep `MIN_FREE_PT`; at least one.
+    /// effect and the notes keep `MIN_FREE_PT` each; at least one.
     fn fit(content_w: f64, names: &[Vec<String>]) -> usize {
-        let room = content_w - MIN_FREE_PT;
+        let room = content_w - 2.0 * MIN_FREE_PT;
 
         ((room / Self::point_width(names)).floor() as usize).max(1)
     }
 
     /// The columns of a sheet with the points `names`; the effect and the notes share what is
-    /// left, never less than `MIN_FREE_PT` on a sheet that has room.
+    /// left, each never less than `MIN_FREE_PT` on a sheet that has room.
     fn new(number: f64, names: &[Vec<String>], content_w: f64) -> Self {
         let point = Self::point_width(names);
         let head_h = names
@@ -214,11 +256,12 @@ impl Columns {
             .map(|l| text_width_pt(l, CELL_PT, Weight::Bold))
             .fold(0.0, f64::max)
             + 2.0 * PAD_PT;
-        let free = (content_w - number - point * names.len() as f64).max(MIN_FREE_PT);
+        let free = (content_w - number - point * names.len() as f64).max(2.0 * MIN_FREE_PT);
+        let share = free * EFFECT_WEIGHT / (EFFECT_WEIGHT + NOTE_WEIGHT);
 
         Columns {
             number,
-            effect: free * EFFECT_WEIGHT / (EFFECT_WEIGHT + NOTE_WEIGHT),
+            effect: share.clamp(MIN_FREE_PT, free - MIN_FREE_PT),
             point,
             head_h,
             count: names.len(),
