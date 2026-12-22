@@ -146,7 +146,16 @@ fn read_log(path: &Path) -> Result<MoveLog, StoreError> {
 
 /// Held while files move or their log is ended; let go when dropped.
 #[derive(Debug)]
-pub struct MoveLock(#[allow(dead_code)] File);
+pub struct MoveLock(File);
+
+/// Unlocks by hand: closing the file is not enough while a program just started (`ffprobe`)
+/// still holds a copy of it.
+impl Drop for MoveLock {
+    fn drop(&mut self) {
+        // The only error left is one closing the file settles as well.
+        let _ = self.0.unlock();
+    }
+}
 
 /// Takes the lock of this machine (`config` is the `klappe/` folder of the config dir);
 /// `None` while another window or program holds it.
@@ -411,6 +420,20 @@ mod tests {
 
     /// A disk that tells `Ton` from `ton` holds the folder as it was made; the other kind
     /// holds only the spelling that was there.
+    /// A program started meanwhile (`ffprobe`) holds a copy of the open file for a moment.
+    #[test]
+    fn the_lock_ends_with_a_copy_open() {
+        let config = std::env::temp_dir().join(format!("klappe-lock-{}", std::process::id()));
+        let lock = lock_moves(&config).unwrap().unwrap();
+        let _copy = lock.0.try_clone().unwrap();
+
+        drop(lock);
+        let again = lock_moves(&config).unwrap();
+        fs::remove_dir_all(&config).unwrap();
+
+        assert!(again.is_some());
+    }
+
     #[test]
     fn a_name_is_spelled_as_the_disk_does() {
         let names = |found: &[&str]| found.iter().map(|n| n.to_string()).collect::<Vec<_>>();
