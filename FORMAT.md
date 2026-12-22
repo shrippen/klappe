@@ -781,7 +781,9 @@ schreibt `unterwegs/vfx/` und `unterwegs/geraete/`.
   und hat seine eigene Datei.
 - Klappes eigene Datei `unterwegs/vfx/<gerät>.yaml` (`<gerät>` aus `klappe/geraet` im
   Konfigurationsordner; fehlt die Datei dort, legt Klappe sie einmal an: 8 Hexziffern,
-  kleingeschrieben) enthält nur, was Klappe einstellt: Feldvorlage, Objektive und Filter, je als
+  kleingeschrieben; ist sie unbrauchbar, legen Klappe und `klappe-abzug` eine neue an, behalten
+  die alte als `klappe/geraet.unbrauchbar` und sagen es; lässt sie sich nicht lesen, ist das ein
+  Fehler) enthält nur, was Klappe einstellt: Feldvorlage, Objektive und Filter, je als
   geänderte Einträge mit Marken von Klappes Gerät, im Blatt mit der Id des ältesten gelesenen
   Blatts (so sehen die Handys dasselbe Blatt); gibt es noch kein Blatt, legt Klappe eines mit der
   Standardvorlage an. Jede Änderung wird sofort geschrieben, nach neuem Lesen der Datei, ohne

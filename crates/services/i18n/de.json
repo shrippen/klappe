@@ -2321,6 +2321,7 @@
  "error.setNewer": "Die Datei des Geräts {device} unter unterwegs/vfx/ hat ein neueres Format und wird nicht gelesen.",
  "error.setConflict": "Die Datei des Geräts {device} unter unterwegs/vfx/ hat einen Git-Konflikt (Zeile {line}) und wird nicht gelesen.",
  "error.setUnreadable": "Die Datei des Geräts {device} unter unterwegs/vfx/ ist nicht lesbar: {detail}",
+ "device.replaced": "Gerätekennung war unbrauchbar, neue angelegt; alte Datei: {file}",
  "error.setDevice": "Die Gerätekennung dieses Rechners ist keine achtstellige Hexzahl: {detail}",
  "error.setRefused": "Vom Set nicht übernommen: {detail}",
  "error.setNotDone": "Die Daten vom Set sagen nicht, dass {detail} erledigt ist."

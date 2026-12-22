@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use klappe_store::{read_device_files, this_device, write_device_file};
+use klappe_store::{read_device_files, take_replaced_device, this_device, write_device_file};
 
 fn tmp(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("unterwegs-{name}"));
@@ -75,4 +75,47 @@ fn the_device_id_is_made_once_in_the_companions_format() {
     let made = this_device(&config).unwrap();
     assert_ne!(made, "laptop");
     assert_eq!(made.len(), 8);
+}
+
+#[test]
+fn an_unusable_device_file_is_replaced_and_kept() {
+    for (name, content) in [
+        ("short", &b"laptop\n"[..]),
+        ("empty", b""),
+        ("binary", b"\xff\xfe\x00"),
+    ] {
+        let config = tmp(&format!("device-{name}"));
+        fs::write(config.join("geraet"), content).unwrap();
+
+        let made = this_device(&config).unwrap();
+
+        let kept = config.join("geraet.unbrauchbar");
+        assert_eq!(fs::read(&kept).unwrap(), content, "{name}");
+        assert_eq!(fs::read_to_string(config.join("geraet")).unwrap(), made);
+        // Told once.
+        assert_eq!(take_replaced_device(&config), Some(kept), "{name}");
+        assert_eq!(take_replaced_device(&config), None);
+    }
+}
+
+#[test]
+fn an_unreadable_device_file_is_an_error_and_stays() {
+    let config = tmp("device-unread");
+    fs::create_dir(config.join("geraet")).unwrap();
+
+    assert!(this_device(&config).is_err());
+
+    assert!(config.join("geraet").is_dir());
+    assert!(!config.join("geraet.unbrauchbar").exists());
+    assert_eq!(take_replaced_device(&config), None);
+}
+
+#[test]
+fn a_missing_device_file_keeps_nothing() {
+    let config = tmp("device-new");
+
+    this_device(&config).unwrap();
+
+    assert!(!config.join("geraet.unbrauchbar").exists());
+    assert_eq!(take_replaced_device(&config), None);
 }

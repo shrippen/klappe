@@ -130,6 +130,8 @@ pub(crate) fn device_id(file: &Path) -> Result<Option<String>, StoreError> {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        // Not text is a bad id too; `this_device` replaces it.
+        Err(e) if e.kind() == io::ErrorKind::InvalidData => return Ok(None),
         Err(e) => return Err(io_err(file, e)),
     };
     let id = text.trim();

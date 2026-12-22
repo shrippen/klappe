@@ -67,7 +67,9 @@ pub use book::{BookReport, Candidate, Choice, ImportReport, PendingScene};
 pub use catalog::Language;
 pub use edit::ShotField;
 pub use error::ServiceError;
-pub use error_text::{book_report_text, error_text, load_notes_text, outside_files_text};
+pub use error_text::{
+    book_report_text, device_notice, error_text, load_notes_text, outside_files_text,
+};
 pub use example::{copy_example, ensure_example};
 pub use export_format::ExportFormat;
 pub use field::Field;

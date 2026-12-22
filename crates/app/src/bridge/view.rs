@@ -19,9 +19,9 @@ use core::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    error_text, track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList, DoorSide,
-    ElementCategory, Fade, FigureColor, Fill, Grid, Hinge, Language, Layer, LightKind, Movement,
-    Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptWords, ServiceError, Session,
+    device_notice, error_text, track_of, Angle, Arrival, Curve, Dash, Departure, DisplayList,
+    DoorSide, ElementCategory, Fade, FigureColor, Fill, Grid, Hinge, Language, Layer, LightKind,
+    Movement, Point, Pose, Rig, SceneNumbering, ScriptLanguage, ScriptWords, ServiceError, Session,
     ShotOrder, ShotSize, Snapping, Source, Venue,
 };
 use serde_json::json;
@@ -461,7 +461,12 @@ impl qobject::Controller {
         // The plan set here is the project's: a preview is gone.
         self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
         self.as_mut().show(values);
-        self.show_set(Reread::IfEdited);
+        self.as_mut().show_set(Reread::IfEdited);
+
+        // Whatever needed the device id may have made a new one.
+        if let Some(text) = device_notice(self.rust().language) {
+            self.say(text);
+        }
     }
 
     /// Sets the properties from `v`; each signals only when its value changed.
