@@ -1618,6 +1618,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "klappe-planung"
+version = "0.0.1"
+dependencies = [
+ "klappe-model",
+]
+
+[[package]]
 name = "klappe-raster"
 version = "0.0.1"
 
@@ -1655,6 +1662,7 @@ dependencies = [
  "klappe-material",
  "klappe-mhl",
  "klappe-model",
+ "klappe-planung",
  "klappe-remote",
  "klappe-script",
  "klappe-stellprobe",

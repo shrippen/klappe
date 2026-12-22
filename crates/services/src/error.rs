@@ -69,6 +69,12 @@ pub enum ServiceError {
     CastNumberTaken(u32),
     #[error("no look {0}")]
     NoLook(String),
+    /// No version of the shooting schedule has the id.
+    #[error("no shooting schedule {0}")]
+    NoSchedule(String),
+    /// The version has no shooting day of the id.
+    #[error("no shooting day {0}")]
+    NoDay(String),
     /// Only costume and make-up elements belong to a look; holds the element's name.
     #[error("element {0} is neither costume nor make-up")]
     NotLookElement(String),

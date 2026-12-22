@@ -18,6 +18,7 @@ mod library;
 mod locations;
 mod names;
 mod plans;
+mod schedule;
 mod team;
 pub(crate) mod templates;
 mod vfx;
@@ -30,6 +31,7 @@ use locations::{add_location, edit_location, remove_location};
 pub use names::NameEdit;
 pub(crate) use plans::{add_plan, copy_plan, move_plan, remove_plan, rename_plan, seat_speakers};
 pub use plans::{PlanShift, ShotsGo};
+pub use schedule::ScheduleEdit;
 pub(crate) use team::store_numbers;
 pub use team::TeamEdit;
 pub use templates::TemplateEdit;
@@ -125,6 +127,8 @@ pub enum ProjectEdit {
     Breakdown(BreakdownEdit),
     /// Edits of the persons, the contacts and the casting (Besetzung/Team).
     Team(TeamEdit),
+    /// Edits of the shooting schedule: versions, days, strips.
+    Schedule(ScheduleEdit),
 }
 
 /// The label in a figure's circle has room for this many letters.
@@ -202,11 +206,25 @@ pub(crate) fn apply(project: &mut Project, edit: &ProjectEdit) -> Result<(), Ser
         } => add_character(project, name, short, *color, (*group, *size_m)),
         ProjectEdit::EditCharacter { .. } => edit_figure(project, edit),
         ProjectEdit::RemoveCharacter { id } => remove_character(project, id),
+        ProjectEdit::Names(_)
+        | ProjectEdit::Library(_)
+        | ProjectEdit::Template(_)
+        | ProjectEdit::Breakdown(_)
+        | ProjectEdit::Team(_)
+        | ProjectEdit::Schedule(_) => apply_area(project, edit),
+    }
+}
+
+/// The edits an area of the project holds itself; nothing for the others.
+fn apply_area(project: &mut Project, edit: &ProjectEdit) -> Result<(), ServiceError> {
+    match edit {
         ProjectEdit::Names(edit) => names::apply(project, edit),
         ProjectEdit::Library(edit) => library::apply(project, edit),
         ProjectEdit::Template(edit) => templates::apply(project, edit),
         ProjectEdit::Breakdown(edit) => breakdown::apply(project, edit),
         ProjectEdit::Team(edit) => team::apply(project, edit),
+        ProjectEdit::Schedule(edit) => schedule::apply(project, edit),
+        _ => Ok(()),
     }
 }
 

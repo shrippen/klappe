@@ -10,6 +10,7 @@
 //! ├── elements     Element          (the breakdown's things: costumes, props …, DB-60)
 //! ├── team         Team             (persons, casting of the characters, contacts)
 //! ├── looks        Look             (a character's named costume and make-up)
+//! ├── schedules    Schedule → ShootDay → Strip (versions of the shooting schedule)
 //! └── scenes       Scene → FloorPlan   (the register of what is shot: a scene or a content item,
 //!                           by `kind`; its order is the project's order)
 //!                           ├── sheet    Sheet       (the scene sheet: story day, elements, extras)
@@ -49,6 +50,7 @@ mod plan;
 mod project;
 mod register;
 mod saved_view;
+mod schedule;
 mod script_setup;
 mod set;
 mod shot;
@@ -99,6 +101,7 @@ pub use register::{
     free_random_id, id_from_seed, random_id, BookState, IdCase, Kind, LockedNumber, Print, SceneKey,
 };
 pub use saved_view::SavedView;
+pub use schedule::{Schedule, ShootDay, Strip, FIRST_UNIT};
 pub use script_setup::{
     LineSlack, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
 };

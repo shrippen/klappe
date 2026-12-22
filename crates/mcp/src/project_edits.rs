@@ -34,6 +34,7 @@ Shapes:
   Contact: {"phone": "", "mail": "", "address": ""}
   TextMark: {"element": "id", "text": "the marked words", "occurrence": 0}
   MarkTarget: {"Element": "id"} | {"New": category}
+  Strip: {"kind": "scene", "scene": "id"} | {"kind": "move", "note": ""} | {"kind": "break", "note": ""}
   LibraryItem, Template: as in the project files (FORMAT.md)
 
 Variants:
@@ -52,6 +53,7 @@ Library { see Library }
 Template { see Template }
 Breakdown { see Breakdown }
 Team { see Team }
+Schedule { see Schedule }
 
 Names:
 AddNotFigure { name }
@@ -104,6 +106,18 @@ DropProposal { character, person }
 SetCastNumber { character, number: number or null }
 LockCastNumbers
 UnlockCastNumbers
+
+Schedule:
+AddSchedule { name }
+RenameSchedule { schedule, name }
+CopySchedule { schedule, name }
+RemoveSchedule { schedule }
+ActivateSchedule { schedule }
+AddDay { schedule, date: "YYYY-MM-DD" or null, unit: 1 to 255 }
+EditDay { schedule, day, date: "YYYY-MM-DD" or null, unit: 1 to 255 }
+RemoveDay { schedule, day }
+PlaceStrip { schedule, day, at: index (a scene on a day moves), strip: Strip }
+RemoveStrip { schedule, day, at }
 "#;
 
 static TEXT: LazyLock<String> = LazyLock::new(|| {

@@ -25,6 +25,8 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::NoVersion(id) => named("error.noVersion", id),
         ServiceError::NoDialogue(name) => named("error.noDialogue", name),
         ServiceError::NoLook(id) => named("error.noLook", id),
+        ServiceError::NoSchedule(id) => named("error.noSchedule", id),
+        ServiceError::NoDay(id) => named("error.noDay", id),
         ServiceError::NotLookElement(id) => named("error.notLookElement", id),
         ServiceError::BadFdx(why) => named("error.badFdx", why),
         ServiceError::BadFadeIn(why) => named("error.badFadeIn", why),
@@ -221,6 +223,7 @@ pub fn outside_files_text(language: Language, files: &[OutsideFile]) -> String {
             klappe_store::FileKind::Breakdown => "outside.file.breakdown",
             klappe_store::FileKind::Team => "outside.file.team",
             klappe_store::FileKind::Contacts => "outside.file.contacts",
+            klappe_store::FileKind::Schedule => "outside.file.schedule",
             klappe_store::FileKind::Script => "outside.file.script",
         };
         let word = language.text(key);
@@ -663,6 +666,8 @@ mod tests {
             ServiceError::NoPlaceAnswer(1),
             ServiceError::NoPlan("p".to_owned()),
             ServiceError::NoPerson("p".to_owned()),
+            ServiceError::NoSchedule("s".to_owned()),
+            ServiceError::NoDay("d".to_owned()),
             ServiceError::NoVersion("v".to_owned()),
             ServiceError::NoVersions,
             ServiceError::EmptyVersionName,
