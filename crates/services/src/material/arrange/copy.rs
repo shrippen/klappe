@@ -164,18 +164,28 @@ impl Materials {
         if !target.is_absolute() || !target.is_dir() {
             return Err(MaterialProblem::TargetNoFolder.into());
         }
-        for (other, folder) in self.paths()? {
-            if !klappe_store::folders_overlap(&folder, target) {
-                continue;
-            }
-            return Err(match other == id {
-                true => MaterialProblem::TargetInSource,
-                false => MaterialProblem::TargetIsSource(folder.display().to_string()),
-            }
-            .into());
+        // The source itself first: the clearer word when both overlap.
+        let own = self.paths()?.remove(id);
+        if own.is_some_and(|own| klappe_store::folders_overlap(&own, target)) {
+            return Err(MaterialProblem::TargetInSource.into());
         }
 
-        Ok(())
+        self.check_others(id, target)
+    }
+
+    /// Refuses a folder with another source in or around it.
+    fn check_others(&self, id: &str, folder: &Path) -> Result<(), ServiceError> {
+        let paths = self.paths()?;
+        let used = paths
+            .iter()
+            .find(|(other, used)| *other != id && klappe_store::folders_overlap(used, folder));
+
+        match used {
+            Some((_, used)) => {
+                Err(MaterialProblem::TargetIsSource(used.display().to_string()).into())
+            }
+            None => Ok(()),
+        }
     }
 
     /// The copies of this machine that did not end.
@@ -271,7 +281,8 @@ impl Materials {
             let lost = old.join(path).display().to_string();
             return Err(MaterialProblem::OldFolderGone(lost).into());
         }
-        self.check_old(&id, &old)?;
+        // It may have become another source meanwhile.
+        self.check_others(&id, &old)?;
         if let Some(path) = taken_back(&self.load(&id)?, &log.moves) {
             return Err(MaterialProblem::PlaceTaken(path).into());
         }
@@ -288,21 +299,6 @@ impl Materials {
         *self.left.borrow_mut() = Some(log.new_folder);
 
         Ok(log.files.len())
-    }
-
-    /// The old folder may have become another source meanwhile.
-    fn check_old(&self, id: &str, old: &Path) -> Result<(), ServiceError> {
-        let others = self.paths()?;
-        let used = others
-            .iter()
-            .find(|(other, folder)| *other != id && klappe_store::folders_overlap(folder, old));
-
-        match used {
-            Some((_, folder)) => {
-                Err(MaterialProblem::TargetIsSource(folder.display().to_string()).into())
-            }
-            None => Ok(()),
-        }
     }
 
     fn end_undone(&self, log: &CopyLog) -> Result<(), ServiceError> {

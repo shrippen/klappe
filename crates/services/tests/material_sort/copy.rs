@@ -94,12 +94,13 @@ fn paths(fixture: &Fixture) -> Vec<String> {
 
 /// The reasons of a failed copy, by path.
 fn misses(result: Result<CopyReport, ServiceError>) -> Vec<(String, MissReason)> {
-    match result {
-        Err(ServiceError::Material(MaterialProblem::CopyFailed(misses))) => {
-            misses.into_iter().map(|m| (m.path, m.reason)).collect()
-        }
-        other => panic!("not a failed copy: {other:?}"),
-    }
+    let misses = match result {
+        Err(ServiceError::Material(MaterialProblem::CopyFailed(misses))) => Some(misses),
+        _ => None,
+    };
+
+    let misses = misses.unwrap().into_iter();
+    misses.map(|m| (m.path, m.reason)).collect()
 }
 
 /// Nothing of the material changed: same folder, same catalogue, no log of a copy.
@@ -284,9 +285,11 @@ fn target_and_source_do_not_lie_in_each_other() {
     }
 
     for (at, why) in refused {
-        let Err(ServiceError::Material(problem)) = copy(&fixture, &at) else {
-            panic!("copied to {}", at.display());
+        let problem = match copy(&fixture, &at) {
+            Err(ServiceError::Material(problem)) => Some(problem),
+            _ => None,
         };
+        let problem = problem.unwrap();
         assert!(format!("{problem:?}").starts_with(why), "{problem:?}");
         assert_unchanged(&fixture, &catalogue);
     }

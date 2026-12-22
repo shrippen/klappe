@@ -239,27 +239,13 @@ fn write_part(
         .create_new(true)
         .open(part)?;
 
-    let mut hasher = Hasher::new();
-    let mut buf = vec![0u8; CHUNK];
-    loop {
-        if job.cancel.load(Ordering::Relaxed) {
-            return Err(CopyFault::Cancelled);
-        }
-        let n = input.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        hasher.write(&buf[..n]);
-        out.write_all(&buf[..n])?;
-        on_bytes(n as u64);
-    }
+    let source = stream(&mut input, &mut out, job.cancel, on_bytes)?;
     if let Some(modified) = modified {
         out.set_modified(modified)?;
     }
     out.sync_all()?;
     drop(out);
 
-    let source = hasher.finish_128();
     if job.listed.is_some_and(|hash| hash != source) {
         return Err(CopyFault::Unlisted);
     }
@@ -268,6 +254,29 @@ fn write_part(
     }
 
     Ok(())
+}
+
+/// Writes `input` to `out` in pieces and returns the XXH3-128 of what was read.
+fn stream(
+    input: &mut File,
+    out: &mut File,
+    cancel: &AtomicBool,
+    on_bytes: &mut dyn FnMut(u64),
+) -> Result<u128, CopyFault> {
+    let mut hasher = Hasher::new();
+    let mut buf = vec![0u8; CHUNK];
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(CopyFault::Cancelled);
+        }
+        let n = input.read(&mut buf)?;
+        if n == 0 {
+            return Ok(hasher.finish_128());
+        }
+        hasher.write(&buf[..n]);
+        out.write_all(&buf[..n])?;
+        on_bytes(n as u64);
+    }
 }
 
 /// The XXH3-128 of a file, from the medium where the system allows it (Linux).
