@@ -30,9 +30,9 @@ pub struct DayView {
     pub unit: u8,
     pub strips: Vec<StripRow>,
     pub scenes: usize,
-    pub eighths: u32,
-    pub prestop_s: u32,
-    pub planned_min: u32,
+    pub eighths: u64,
+    pub prestop_s: u64,
+    pub planned_min: u64,
     /// The sums as printed: pages `2 3/8`, pre-stop `m:ss`, planned time `h:mm`; empty for
     /// none.
     pub pages: String,

@@ -33,7 +33,7 @@ impl Session {
             .map(|s| ScheduleName {
                 id: s.id.clone(),
                 name: s.name.clone(),
-                active: s.active,
+                active: self.project.active_schedule.as_ref() == Some(&s.id),
             })
             .collect()
     }
@@ -51,15 +51,13 @@ impl Session {
     /// What the schedule needs of each register entry: its length in the book, the sheet's
     /// times and its characters.
     fn scene_facts(&self) -> Vec<SceneFacts> {
-        let eighths = self.scene_eighths();
-
         self.project
             .scenes
             .iter()
             .enumerate()
             .map(|(entry, scene)| SceneFacts {
                 id: scene.id.clone(),
-                eighths: eighths.get(&scene.id).map_or(0, |e| *e as u32),
+                eighths: self.laid_eighths(&scene.id) as u32,
                 prestop_s: scene.sheet.prestop_s,
                 planned_min: scene.sheet.planned_min,
                 characters: self
@@ -86,7 +84,7 @@ impl Session {
         ScheduleView {
             id: schedule.id.clone(),
             name: schedule.name.clone(),
-            active: schedule.active,
+            active: self.project.active_schedule.as_ref() == Some(&schedule.id),
             days: schedule.days.iter().map(day).collect(),
             unscheduled: open,
             dood: self.dood_lines(schedule, facts, numbers),
@@ -240,9 +238,16 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], strips: &Strips) -> DayView {
         planned_min: totals.planned_min,
         pages: match totals.eighths {
             0 => String::new(),
-            eighths => length_text(eighths as usize),
+            eighths => length_text(usize::try_from(eighths).unwrap_or(usize::MAX)),
         },
-        prestop: show_prestop(Some(totals.prestop_s).filter(|s| *s > 0)),
-        planned: show_planned(Some(totals.planned_min).filter(|m| *m > 0)),
+        prestop: show_prestop(printable(totals.prestop_s)),
+        planned: show_planned(printable(totals.planned_min)),
     }
+}
+
+/// A sum as the sheet's times are printed; none for 0.
+fn printable(sum: u64) -> Option<u32> {
+    let sum = u32::try_from(sum).unwrap_or(u32::MAX);
+
+    (sum > 0).then_some(sum)
 }

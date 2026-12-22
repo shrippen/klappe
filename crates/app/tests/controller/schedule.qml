@@ -86,7 +86,24 @@ Item {
         return ""
     }
 
+    // The steps, one after the other; the first that fails says why.
     function run() {
+        for (const step of [ontoDays, betweenDays, byKey, notesAndDays, versions]) {
+            const wrong = step()
+            if (wrong !== "") {
+                return wrong
+            }
+        }
+        return ""
+    }
+
+    // The strip of the first scene on day `n` at `at`, as a key names it.
+    function keyed(n, at) {
+        const day = view.days[n]
+        return { kind: "scene", day: day.id, at: at, scene: day.strips[at].scene }
+    }
+
+    function ontoDays() {
         // Onto a day: from the scenes on no day onto the empty day's line.
         const [d1, d2] = view.days.map(d => d.id)
         const list = child(view, "dayRows")
@@ -108,6 +125,12 @@ Item {
             return "drag behind a strip: " + on(0)
         }
 
+        return ""
+    }
+
+    function betweenDays() {
+        const d2 = view.days[1].id
+        const list = child(view, "dayRows")
         // Within the day, then to the other day.
         list.forceLayout()
         drag(source("strip." + view.days[0].strips[1].scene).source,
@@ -145,8 +168,13 @@ Item {
             return "a drop in place made a step"
         }
 
-        // By key: down within the day, on into the next, onto the scenes on no day and back.
-        const second = { kind: "scene", day: d1, at: 0, scene: view.days[0].strips[0].scene }
+        return ""
+    }
+
+    // Down within the day, on into the next, onto the scenes on no day and back.
+    function byKey() {
+        const d2 = view.days[1].id
+        const second = keyed(0, 0)
         view.nudge(second, 1)
         if (on(0) !== "1,2") {
             return "key down: " + on(0)
@@ -165,8 +193,12 @@ Item {
         if (on(1) !== "2") {
             return "key onto a day: " + on(1)
         }
+        return ""
+    }
 
-        // A break, its note, and the strip moved as one step.
+    // A break, its note, and the strip moved as one step; then the day itself.
+    function notesAndDays() {
+        const d1 = view.days[0].id
         view.change("PlaceStrip", { day: d1, at: 0, strip: { kind: "break", note: "" } })
         view.change("EditStripNote", { day: d1, at: 0, note: "Mittag" })
         if (on(0) !== "break,1" || view.days[0].strips[0].note !== "Mittag") {
@@ -189,8 +221,11 @@ Item {
             return "day not removed: " + open()
         }
 
-        // Versions: a copy is shown, not active; made active it has the star; deleted the
-        // active one shows.
+        return ""
+    }
+
+    // A copy is shown, not active; made active it has the star; deleted, the active one shows.
+    function versions() {
         const first = view.versionId
         view.addVersion("B", first)
         if (view.versions.length !== 2 || view.versionId === first || view.shown.active

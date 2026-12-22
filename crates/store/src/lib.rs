@@ -168,6 +168,9 @@ pub enum LoadNote {
 struct Header {
     format_version: u32,
     title: String,
+    /// The id of the active version of the shooting schedule; left out while none is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    aktiver_drehplan: Option<String>,
     /// Left out while it is the default, so older projects save unchanged.
     #[serde(default, skip_serializing_if = "is_default_paper")]
     paper: PaperSetup,
@@ -281,6 +284,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             team,
             looks,
             schedules: schedule::load(dir)?,
+            active_schedule: header.aktiver_drehplan,
             characters: characters.figur,
             not_figures: characters.not_figures,
             locations,
@@ -372,6 +376,7 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
     let header = Header {
         format_version: FORMAT_VERSION,
         title: project.title.clone(),
+        aktiver_drehplan: schedule::active(project).map(str::to_owned),
         paper: project.paper,
         numbering: project.numbering,
         script: project.script,

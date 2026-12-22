@@ -13,7 +13,7 @@ welchem Tag gebraucht wird. Quelle für Dispo und Kalender (später).
 
 | Nr | Anforderung | Stufe |
 |---|---|---|
-| DP-01 | Beliebig viele Drehplanversionen mit Namen; höchstens eine ist aktiv. Dispo und Berichte nehmen die aktive. | 1 |
+| DP-01 | Beliebig viele Drehplanversionen mit Namen; höchstens eine ist aktiv. Die erste wird aktiv; wird die aktive gelöscht, ist keine aktiv. Dispo und Berichte nehmen die aktive. | 1 |
 | DP-02 | Drehtage in Reihenfolge, je mit Datum (frei, auch leer) und Unit (1 bis 255, F-04). | 1 |
 | DP-03 | Streifen je Drehtag in Drehreihenfolge: Szene, Umzug, Pause; Umzug und Pause mit Notiz. Eine Szene steht je Version höchstens einmal. | 1 |
 | DP-04 | Ungeplant: die Einträge des Registers (Szenen und Content Items), die in der Version auf keinem Tag stehen, in der Folge des Registers; Szenen, die nicht mehr im Buch stehen, gekennzeichnet. | 1 |
@@ -32,7 +32,8 @@ aus dem letzten Seitenumbruch. Zu Stufe 2 und 3 siehe Abschnitt 4.
 ## 3. Ablage und Bausteine
 
 - `drehplan/<id>.toml`, eine Datei je Version (FORMAT.md). Fehlt der Ordner, hat das Projekt
-  keinen Drehplan.
+  keinen Drehplan. Die aktive Version steht einmal, in `projekt.toml`: zwei Stände, die
+  verschiedene aktivieren, sind ein Konflikt dieser Datei.
 - Rechnen (ungeplante Szenen, Tagessummen, Day out of Days) im Baustein `planung/`
   (DATENMODELL §6, F-09), ohne Dateien und ohne Oberfläche.
 

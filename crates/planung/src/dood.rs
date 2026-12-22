@@ -142,7 +142,6 @@ mod tests {
         Schedule {
             id: "s".into(),
             name: "A".into(),
-            active: true,
             days: days.iter().enumerate().map(day).collect(),
         }
     }

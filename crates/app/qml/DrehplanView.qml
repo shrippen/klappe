@@ -239,36 +239,50 @@ Item {
                 Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Menu, Qt.Key_Escape].includes(key)
     }
 
+    // Delete takes the strip off its day.
+    function removeKeyed(source) {
+        remove(source)
+        focusStrip(source, "", 0)
+    }
+
+    // Alt and Right takes a scene off its day, Alt and Left puts one on the last focused day.
+    function sideways(source, key) {
+        if (key === Qt.Key_Right && source.kind === "scene" && source.day !== "") {
+            removeKeyed(source)
+            return
+        }
+        if (key === Qt.Key_Left && source.day === "" && days.length > 0) {
+            sendTo(source, Math.max(0, days.findIndex(d => d.id === currentDay)))
+        }
+    }
+
+    // Return: a note is edited; a scene gets its menu, the way onto a day.
+    function entered(source, item) {
+        if (source.kind !== "scene") {
+            editNote(source)
+            return
+        }
+        pick(source)
+        stripMenu(source, item)
+    }
+
     // A key on the strip `source`, but Up and Down (the list's); true when it did something.
     function keyed(source, event, item) {
-        const alt = event.modifiers & Qt.AltModifier
         switch (event.key) {
         case Qt.Key_Delete:
         case Qt.Key_Backspace:
-            remove(source)
-            focusStrip(source, "", 0)
+            removeKeyed(source)
             return true
-        case Qt.Key_Right:
-            if (alt && source.kind === "scene" && source.day !== "") {
-                remove(source)
-                focusStrip(source, "", 0)
-            }
-            return alt !== 0
         case Qt.Key_Left:
-            if (alt && source.day === "" && days.length > 0) {
-                const index = Math.max(0, days.findIndex(d => d.id === currentDay))
-                sendTo(source, index)
+        case Qt.Key_Right:
+            if (!(event.modifiers & Qt.AltModifier)) {
+                return false
             }
-            return alt !== 0
+            sideways(source, event.key)
+            return true
         case Qt.Key_Return:
         case Qt.Key_Enter:
-            // A note is edited; a scene gets its menu, the way onto a day.
-            if (source.kind === "scene") {
-                pick(source)
-                stripMenu(source, item)
-            } else {
-                editNote(source)
-            }
+            entered(source, item)
             return true
         case Qt.Key_Space:
             pick(source)
@@ -277,11 +291,11 @@ Item {
             stripMenu(source, item)
             return true
         case Qt.Key_F10:
-            if (event.modifiers & Qt.ShiftModifier) {
-                stripMenu(source, item)
-                return true
+            if (!(event.modifiers & Qt.ShiftModifier)) {
+                return false
             }
-            return false
+            stripMenu(source, item)
+            return true
         case Qt.Key_Escape:
             cancelDrag()
             return true

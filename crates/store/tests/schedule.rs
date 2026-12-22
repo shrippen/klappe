@@ -14,11 +14,10 @@ fn dir(name: &str) -> PathBuf {
     dir
 }
 
-fn schedule(id: &str, active: bool) -> Schedule {
+fn schedule(id: &str) -> Schedule {
     Schedule {
         id: id.into(),
         name: format!("Fassung {id}"),
-        active,
         days: vec![ShootDay {
             id: "d1".into(),
             date: Some("2027-03-15".into()),
@@ -42,31 +41,44 @@ fn schedule(id: &str, active: bool) -> Schedule {
 fn versions_round_trip() {
     let dir = dir("schedule-round-trip");
     let mut project = Project::new("T");
-    project.schedules = vec![schedule("a", true), schedule("b", false)];
+    project.schedules = vec![schedule("a"), schedule("b")];
+    project.active_schedule = Some("b".into());
 
     save(&dir, &project, None).unwrap();
     let loaded = load(&dir).unwrap().project;
 
     assert_eq!(loaded.schedules, project.schedules);
+    assert_eq!(loaded.active_schedule, project.active_schedule);
     assert!(read_tree(&dir).unwrap().contains_key("drehplan/a.toml"));
 
     project.schedules.pop();
     save(&dir, &project, None).unwrap();
 
     assert!(!dir.join("drehplan/b.toml").exists());
-    assert_eq!(load(&dir).unwrap().project.schedules.len(), 1);
+    let loaded = load(&dir).unwrap().project;
+    assert_eq!(loaded.schedules.len(), 1);
+    // The id of a version that is gone is not written.
+    assert_eq!(loaded.active_schedule, None);
 }
 
-/// Two active versions, a scene twice, a day that does not exist and unit 0 are refused.
+/// An active id without a version loads as it is and goes with the next save.
+#[test]
+fn an_unknown_active_version_loads() {
+    let dir = dir("schedule-unknown-active");
+    save(&dir, &Project::new("T"), None).unwrap();
+    let header = dir.join("projekt.toml");
+    let text = fs::read_to_string(&header).unwrap();
+    fs::write(&header, format!("aktiver_drehplan = \"gone\"\n{text}")).unwrap();
+
+    let loaded = load(&dir).unwrap().project;
+    save(&dir, &loaded, None).unwrap();
+
+    assert_eq!(load(&dir).unwrap().project.active_schedule, None);
+}
+
+/// A scene twice, a day that does not exist and unit 0 are refused.
 #[test]
 fn broken_versions_are_refused() {
-    let mut project = Project::new("T");
-    project.schedules = vec![schedule("a", true), schedule("b", true)];
-    assert!(matches!(
-        save(&dir("schedule-two-active"), &project, None),
-        Err(StoreError::Encode { .. })
-    ));
-
     let breaks: [fn(&mut ShootDay); 3] = [
         |d| d.strips.push(Strip::Scene { scene: "s1".into() }),
         |d| d.date = Some("2027-02-30".into()),
@@ -75,11 +87,11 @@ fn broken_versions_are_refused() {
     for (i, broken) in breaks.into_iter().enumerate() {
         let dir = dir(&format!("schedule-broken-{i}"));
         let mut good = Project::new("T");
-        good.schedules = vec![schedule("a", true)];
+        good.schedules = vec![schedule("a")];
         save(&dir, &good, None).unwrap();
 
         let path = dir.join("drehplan/a.toml");
-        let mut bad = schedule("a", true);
+        let mut bad = schedule("a");
         broken(&mut bad.days[0]);
         fs::write(&path, toml::to_string(&bad).unwrap()).unwrap();
 

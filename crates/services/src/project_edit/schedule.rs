@@ -159,6 +159,9 @@ fn rename(project: &mut Project, id: &str, name: &str) -> Result<(), ServiceErro
 fn remove(project: &mut Project, id: &str) -> Result<(), ServiceError> {
     version(project, id)?;
     project.schedules.retain(|s| s.id != id);
+    if project.active_schedule.as_deref() == Some(id) {
+        project.active_schedule = None;
+    }
 
     Ok(())
 }
@@ -166,9 +169,7 @@ fn remove(project: &mut Project, id: &str) -> Result<(), ServiceError> {
 /// The version `id` becomes the only active one.
 fn activate(project: &mut Project, id: &str) -> Result<(), ServiceError> {
     version(project, id)?;
-    for s in &mut project.schedules {
-        s.active = s.id == id;
-    }
+    project.active_schedule = Some(id.to_owned());
 
     Ok(())
 }
@@ -280,7 +281,7 @@ fn date_of(date: Option<&str>) -> Result<Option<String>, ServiceError> {
 }
 
 /// A new version, empty or a copy of `from`, in id order as the folder lists it; the project's
-/// only version is active.
+/// first version becomes active.
 fn add(project: &mut Project, name: &str, from: Option<&String>) -> Result<(), ServiceError> {
     let name = name_of(name)?;
     let days = match from {
@@ -292,13 +293,10 @@ fn add(project: &mut Project, name: &str, from: Option<&String>) -> Result<(), S
         project.schedules.iter().map(|s| s.id.as_str()),
         IdCase::Ignored,
     );
-    let active = project.schedules.is_empty();
-    project.schedules.push(Schedule {
-        id,
-        name,
-        active,
-        days,
-    });
+    if project.schedules.is_empty() {
+        project.active_schedule = Some(id.clone());
+    }
+    project.schedules.push(Schedule { id, name, days });
     project.schedules.sort_by(|a, b| a.id.cmp(&b.id));
 
     Ok(())
@@ -411,7 +409,8 @@ mod tests {
         project.schedules[0].days[day].scenes().collect()
     }
 
-    /// The first version is active, a second is not; activating one ends the other.
+    /// The first version is active, a copy is not; activating one ends the other; removing
+    /// the active one leaves none.
     #[test]
     fn one_version_is_active() {
         let mut project = project();
@@ -431,15 +430,21 @@ mod tests {
         };
         let (a, b) = (named(&project, "A"), named(&project, "B"));
 
-        assert!(a.active && !b.active);
+        assert_eq!(project.active_schedule.as_ref(), Some(&a.id));
         assert_eq!(a.id, first);
         assert_eq!(a.days, b.days);
 
-        let activate = ScheduleEdit::ActivateSchedule { schedule: b.id };
+        let activate = ScheduleEdit::ActivateSchedule {
+            schedule: b.id.clone(),
+        };
         apply(&mut project, &activate).unwrap();
 
-        assert!(!named(&project, "A").active);
-        assert!(named(&project, "B").active);
+        assert_eq!(project.active_schedule.as_ref(), Some(&b.id));
+
+        let remove = ScheduleEdit::RemoveSchedule { schedule: b.id };
+        apply(&mut project, &remove).unwrap();
+
+        assert_eq!(project.active_schedule, None);
     }
 
     /// A scene placed again moves: it is never on two strips.

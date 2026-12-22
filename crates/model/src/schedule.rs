@@ -18,9 +18,6 @@ pub struct Schedule {
     /// Random and stable; also the file name.
     pub id: String,
     pub name: String,
-    /// The version the call sheets and reports take; at most one per project.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub active: bool,
     /// In shooting order.
     #[serde(default, rename = "tag", skip_serializing_if = "Vec::is_empty")]
     pub days: Vec<ShootDay>,
@@ -114,7 +111,6 @@ mod tests {
         let schedule = Schedule {
             id: "s".into(),
             name: "A".into(),
-            active: true,
             days: vec![
                 day(
                     "d1",

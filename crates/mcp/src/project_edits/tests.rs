@@ -274,3 +274,43 @@ fn the_clock_offset_arrives() {
     assert_eq!(offset, Some(120));
     assert!(TEXT.contains("\"utc_offset_min\""));
 }
+
+/// The strip is a choice inside an edit without a generated list: each shape the text shows
+/// parses, and each kind of `Strip` has its shape with exactly its fields.
+#[test]
+fn the_strip_shapes_are_the_strips() {
+    let line = TEXT.lines().find_map(|l| l.strip_prefix("  Strip: "));
+
+    let mut shown = Vec::new();
+    for shape in line.unwrap_or_default().split(" | ") {
+        let strip: Value = serde_json::from_str(shape).unwrap_or_default();
+        parses(&json!({ "Schedule": { "PlaceStrip": {
+            "schedule": "s", "day": "d", "at": 0, "strip": strip } } }));
+
+        let mut fields: Vec<String> = strip
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(key, _)| key.clone())
+            .filter(|key| key != "kind")
+            .collect();
+        fields.sort();
+        shown.push((
+            strip["kind"].as_str().unwrap_or_default().to_owned(),
+            fields,
+        ));
+    }
+    shown.sort();
+
+    let source = include_str!("../../../model/src/schedule.rs");
+    let mut kinds: Vec<(String, Vec<String>)> = variants(source, "Strip")
+        .into_iter()
+        .map(|(name, mut fields)| {
+            fields.sort();
+            (name.to_lowercase(), fields)
+        })
+        .collect();
+    kinds.sort();
+
+    assert_eq!(shown, kinds);
+}
