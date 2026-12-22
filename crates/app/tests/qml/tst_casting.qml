@@ -406,4 +406,17 @@ TestCase {
         compare(description.text, "")
         compare(fake.calls, [["setRoleProfile", "clara", "", "", "", "Neu.\n"]])
     }
+
+    // A pasted sentence may bring line breaks; they become blanks, so nothing is refused and the
+    // description goes along.
+    function test_a_pasted_sentence_becomes_one_line() {
+        const v = view()
+        const form = profile(v, "clara")
+        findChild(form, "summaryField").text = "Erste Zeile\n zweite Zeile"
+        findChild(form, "descriptionField").text = "Lang."
+
+        profile(v, "bert")
+
+        compare(fake.calls, [["setRoleProfile", "clara", "", "", "Erste Zeile zweite Zeile", "Lang."]])
+    }
 }

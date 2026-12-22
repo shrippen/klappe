@@ -47,6 +47,17 @@ Kirigami.ApplicationWindow {
     readonly property string module: modules.some(m => m.id === windowStore.module) ? windowStore.module : "stellprobe"
     readonly property bool inStellprobe: module === "stellprobe"
 
+    // Sends what is typed and not in the session yet: the form field with the cursor, which sends
+    // when it is left, and the screenplay. Saving and closing do not leave a field by themselves.
+    function flush() {
+        const field = root.activeFocusItem
+        if (field) {
+            field.focus = false
+            field.forceActiveFocus()
+        }
+        screenplay.flush()
+    }
+
     // Typing in the screenplay goes to the session at once, then the module changes.
     function openModule(id) {
         screenplay.flush()
@@ -129,7 +140,7 @@ Kirigami.ApplicationWindow {
                     screenplay.showTitlePage()
                 }
                 onVersionRequested: what => what === "lock" ? screenplay.askLock() : screenplay.askCompare("")
-                onFlushRequested: screenplay.flush()
+                onFlushRequested: root.flush()
                 onViewToggled: (area, shown) => {
                     switch (area) {
                     case "script":
@@ -445,7 +456,7 @@ Kirigami.ApplicationWindow {
         id: guard
         texts: texts
         controller: ctl
-        flush: () => screenplay.flush()
+        flush: () => root.flush()
     }
 
     function switchProject(action) {
@@ -511,7 +522,7 @@ Kirigami.ApplicationWindow {
 
     // Closing keeps the last seconds too: they go to the backup, offered at the next open.
     onClosing: {
-        screenplay.flush()
+        root.flush()
         ctl.autosave()
     }
 

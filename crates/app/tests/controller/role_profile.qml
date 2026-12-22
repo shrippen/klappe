@@ -51,13 +51,13 @@ Item {
             const anna = JSON.parse(ctl.projectJson).characters[0]
             const id = anna.id
 
-            if (!ctl.setRoleProfile(id, "lead", "female", " Ein Satz. ", "Zeile 1\\nZeile 2")
+            if (!ctl.setRoleProfile(id, "lead", "female", " Ein Satz. ", "Zeile 1\nZeile 2")
                     || !ctl.setRoleAges(id, "30", "40")) {
                 return root.fail("profile was refused: " + ctl.status)
             }
             const set = role(id).profile
             if (set.role_size !== "lead" || set.gender !== "female" || set.summary !== "Ein Satz."
-                    || set.description !== "Zeile 1\\nZeile 2" || set.age_from !== 30 || set.age_to !== 40) {
+                    || set.description !== "Zeile 1\nZeile 2" || set.age_from !== 30 || set.age_to !== 40) {
                 return root.fail("profile: " + JSON.stringify(set))
             }
             for (const [from, to] of [["41", "40"], ["x", ""], ["", "121"]]) {

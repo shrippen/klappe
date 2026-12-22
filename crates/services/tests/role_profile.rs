@@ -56,21 +56,35 @@ fn a_profile_is_trimmed_and_undone_in_one_step() {
 }
 
 #[test]
-fn ages_out_of_order_and_a_second_line_are_refused() {
-    let mut s = session("ages-out-of-order-and-a-second-line-are-refused");
+fn ages_out_of_order_are_refused() {
+    let mut s = session("ages-out-of-order-are-refused");
     let reversed = RoleProfile {
         age_from: Some(9),
         age_to: Some(8),
         ..RoleProfile::default()
     };
-    let lines = RoleProfile {
-        summary: "a\nb".into(),
-        ..RoleProfile::default()
-    };
 
     assert!(set(&mut s, reversed).is_err());
-    assert!(set(&mut s, lines).is_err());
     assert_eq!(profile(&s), RoleProfile::default());
+}
+
+/// A pasted sentence with line breaks must not hold the other fields back.
+#[test]
+fn a_sentence_becomes_one_line() {
+    let mut s = session("a-sentence-becomes-one-line");
+
+    set(
+        &mut s,
+        RoleProfile {
+            summary: "Erste Zeile\r\n  zweite Zeile\n".into(),
+            description: "Lang.\nUnd länger.".into(),
+            ..RoleProfile::default()
+        },
+    )
+    .unwrap();
+
+    assert_eq!(profile(&s).summary, "Erste Zeile zweite Zeile");
+    assert_eq!(profile(&s).description, "Lang.\nUnd länger.");
 }
 
 #[test]

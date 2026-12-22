@@ -57,7 +57,8 @@ ColumnLayout {
             gender: genders[Math.max(0, genderBox.currentIndex)],
             ageFrom: fromField.text.trim(),
             ageTo: toField.text.trim(),
-            summary: summaryField.text,
+            // One line, as the project keeps it: a paste may bring line breaks.
+            summary: summaryField.text.trim().replace(/\s+/g, " "),
             description: descriptionField.text
         }
     }

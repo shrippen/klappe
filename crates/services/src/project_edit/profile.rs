@@ -5,8 +5,8 @@ use klappe_model::{Project, RoleProfile};
 use crate::error::ServiceError;
 use crate::field::Field;
 
-/// Sets the profile of the character `id`, its texts trimmed. Refused: playing ages that do not
-/// fit, and a sentence of more than one line.
+/// Sets the profile of the character `id`, its texts trimmed and the sentence on one line.
+/// Refused: playing ages that do not fit.
 pub(super) fn set(
     project: &mut Project,
     id: &str,
@@ -30,16 +30,11 @@ fn checked(profile: &RoleProfile) -> Result<RoleProfile, ServiceError> {
         });
     }
 
-    let summary = profile.summary.trim();
-    if summary.contains(['\n', '\r']) {
-        return Err(ServiceError::BadValue {
-            field: Field::Description,
-            value: summary.to_owned(),
-        });
-    }
+    let words: Vec<&str> = profile.summary.split_whitespace().collect();
 
     Ok(RoleProfile {
-        summary: summary.to_owned(),
+        // A pasted sentence may bring line breaks.
+        summary: words.join(" "),
         description: profile.description.trim().to_owned(),
         ..profile.clone()
     })
