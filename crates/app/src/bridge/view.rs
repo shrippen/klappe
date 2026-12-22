@@ -462,10 +462,14 @@ impl qobject::Controller {
         self.as_mut().rust_mut().get_mut().tools.preview = Preview::Hidden;
         self.as_mut().show(values);
         self.as_mut().show_set(Reread::IfEdited);
+        self.show_device();
+    }
 
-        // Whatever needed the device id may have made a new one.
+    /// Tells that the device id was made anew, if what ran before needed it and it was
+    /// unusable. Not on the status line: there, one message replaces the other.
+    pub(super) fn show_device(self: Pin<&mut Self>) {
         if let Some(text) = device_notice(self.rust().language) {
-            self.say(text);
+            self.set_device_notice(q(&text));
         }
     }
 

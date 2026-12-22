@@ -219,9 +219,8 @@ pub fn device_notice(language: Language) -> Option<String> {
     Some(replaced_text(language, &kept))
 }
 
-/// Names the copy of the old file without its folder, the header is short.
 fn replaced_text(language: Language, kept: &std::path::Path) -> String {
-    let file = kept.file_name().unwrap_or_default().to_string_lossy();
+    let file = kept.display().to_string();
 
     language.text("device.replaced").replace("{file}", &file)
 }
@@ -305,11 +304,11 @@ mod tests {
 
         assert_eq!(
             replaced_text(Language::German, kept),
-            "Gerätekennung war unbrauchbar, neue angelegt; alte Datei: geraet.unbrauchbar"
+            "Gerätekennung war unbrauchbar, neue angelegt; alte Datei: /c/klappe/geraet.unbrauchbar"
         );
         assert_eq!(
             replaced_text(Language::English, kept),
-            "Device id was unusable, made a new one; old file: geraet.unbrauchbar"
+            "Device id was unusable, made a new one; old file: /c/klappe/geraet.unbrauchbar"
         );
     }
 

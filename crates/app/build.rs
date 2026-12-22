@@ -61,6 +61,7 @@ const PAGES: &[&str] = &[
     "qml/PlanKeys.qml",
     "qml/PlanMeasure.qml",
     "qml/CameraCard.qml",
+    "qml/DeviceNotice.qml",
     "qml/DrawingCard.qml",
     "qml/ImageCard.qml",
     "qml/LightCard.qml",

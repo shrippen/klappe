@@ -4,7 +4,8 @@ import io.github.shrippen.klappe
 import "lib"
 
 // An unusable device id (broken by qml_tests.rs just before this scenario) is replaced when
-// Klappe first needs it, and the header says so.
+// Klappe first needs it. `deviceNotice` says so until it is closed; the status line keeps
+// why the change was refused.
 Item {
     id: root
 
@@ -24,11 +25,21 @@ Item {
             if (!ctl.openProject(base + "/geraet-projekt")) {
                 return root.fail("project did not open: " + ctl.status)
             }
+            if (ctl.editSet(JSON.stringify({ action: "remove_lens", id: "0000beef" }))) {
+                return root.fail("an unknown lens was removed")
+            }
+            if (ctl.deviceNotice.indexOf("geraet.unbrauchbar") < 0) {
+                return root.fail("the new device id was not told: " + ctl.deviceNotice)
+            }
+            if (ctl.status === "" || ctl.status.indexOf("geraet.unbrauchbar") >= 0) {
+                return root.fail("the refusal was not told: " + ctl.status)
+            }
+
             if (!ctl.editSet(JSON.stringify({ action: "add_lens", name: "35 mm" }))) {
                 return root.fail("the lens was not added: " + ctl.status)
             }
-            if (ctl.status.indexOf("geraet.unbrauchbar") < 0) {
-                return root.fail("the new device id was not told: " + ctl.status)
+            if (ctl.deviceNotice === "") {
+                return root.fail("the next change took the notice away")
             }
 
             Qt.exit(0)

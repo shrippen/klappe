@@ -50,9 +50,10 @@ const SET_PROJECT: &str = "set-projekt";
 const SET_SWITCH_PROJECT: &str = "set-wechsel-projekt";
 const SET_PHONE_FILE: &str = "unterwegs/vfx/0000000a.yaml";
 const SET_PHONE: &str = include_str!("../../tests/controller/data/set-phone.yaml");
-/// The copy `device_replaced.qml` edits the set data of, with the machine's device id broken.
+/// The copy the `DEVICE_SCENARIOS` change, each with the machine's device id broken.
 const DEVICE_PROJECT: &str = "geraet-projekt";
-const DEVICE_SCENARIO: &str = "device_replaced.qml";
+const DEVICE_CARD: &str = "geraet-karte";
+const DEVICE_SCENARIOS: [&str; 2] = ["device_replaced.qml", "device_sorted.qml"];
 /// The copy of the example `versions_window.qml` locks versions of.
 const VERSIONS_PROJECT: &str = "versionen-projekt";
 /// The copy of the example `versions_outside.qml` changes from two controllers.
@@ -468,12 +469,14 @@ fn the_editor_of_120_pages_is_quick() {
     assert_eq!(run_scenario(&mut app, &file), 0);
 }
 
-/// `run_scenario`; only `DEVICE_SCENARIO` finds a broken device id, the others the made-up one.
+/// `run_scenario`; only the `DEVICE_SCENARIOS` find a broken device id, the others the made-up one.
 fn run_on_device(app: &mut UniquePtr<QGuiApplication>, base: &Path, file: &Path) -> i32 {
-    if !file.ends_with(DEVICE_SCENARIO) {
+    if !DEVICE_SCENARIOS.iter().any(|name| file.ends_with(name)) {
         return run_scenario(app, file);
     }
 
+    // Sorting moves files: not on the card the other scenarios read.
+    copy_dir(&base.join(MATERIAL_CARD), &base.join(DEVICE_CARD));
     let geraet = base.join("config/klappe/geraet");
     std::fs::write(&geraet, "kaputt").unwrap();
     let code = run_scenario(app, file);

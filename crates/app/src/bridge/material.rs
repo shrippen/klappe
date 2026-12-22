@@ -70,6 +70,7 @@ impl qobject::Controller {
             .as_mut()
             .materials()
             .map(|m| m.and_then(|m| m.view(language, &source)));
+        self.as_mut().show_device();
         let view = match view {
             Some(Ok(view)) => view,
             Some(Err(e)) => {

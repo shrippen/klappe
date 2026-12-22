@@ -120,6 +120,9 @@ pub mod qobject {
         /// Where the example's old copy went, already translated; empty for none. Kept until
         /// the user closes it or another project opens (`AsideNotice`).
         #[qproperty(QString, example_aside, cxx_name = "exampleAside")]
+        /// This machine's device id was unusable and made anew, already translated; empty for
+        /// no news. Kept until the user closes it (`DeviceNotice`), beside the status line.
+        #[qproperty(QString, device_notice, cxx_name = "deviceNotice")]
         /// Backup found at open: `none`, `found` or `unreadable`; answer with `restoreBackup`
         /// or `discardBackup`.
         #[qproperty(QString, backup_state, cxx_name = "backupState")]
