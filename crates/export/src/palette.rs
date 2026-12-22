@@ -105,7 +105,8 @@ pub(crate) fn highlight(nth: usize) -> Option<[u8; 3]> {
     Some([tone.r, tone.g, tone.b])
 }
 
-/// The colour of a revision on paper (K-52), from Kante's `revision` group, light readings;
+/// The colour of a revision on paper (K-52), from Kante's `revision` group: the readings for
+/// dark screens, as they are the colours of the papers themselves;
 /// `None` only for a palette that lacks it.
 pub(crate) fn revision(color: RevisionColor) -> Option<[u8; 3]> {
     static ROOT: OnceLock<Value> = OnceLock::new();
@@ -113,7 +114,7 @@ pub(crate) fn revision(color: RevisionColor) -> Option<[u8; 3]> {
     let root = ROOT.get_or_init(|| serde_json::from_str(PALETTE_JSON).unwrap_or_default());
     let text = root
         .get("revision")?
-        .get("light")?
+        .get("dark")?
         .get(color.name())?
         .as_str()?;
     let tone = Rgb::parse(text)?;

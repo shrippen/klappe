@@ -8,10 +8,10 @@ use klappe_services::{
     Session, SheetPage,
 };
 
-/// Kante's light revision colours (`palette.json`).
-const BLUE: [u8; 3] = [0x2b, 0x66, 0xc0];
-const PINK: [u8; 3] = [0xc0, 0x3d, 0x7c];
-const YELLOW: [u8; 3] = [0x8f, 0x74, 0x00];
+/// Kante's revision colours of the papers (`palette.json`).
+const BLUE: [u8; 3] = [0x6e, 0x9d, 0xf0];
+const PINK: [u8; 3] = [0xf5, 0x8f, 0xb5];
+const YELLOW: [u8; 3] = [0xf2, 0xdc, 0x4a];
 
 /// Rows of action in a scene; with the break after it, a scene is one A4 page.
 const ROWS: usize = 40;

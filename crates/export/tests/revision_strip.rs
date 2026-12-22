@@ -25,8 +25,8 @@ fn heading(number: &str) -> ScriptLine {
     }
 }
 
-fn page(paper: Paper, numbers: SceneNumbers, number: &str) -> SheetPage {
-    let sheet = ScriptSheet {
+fn sheet(paper: Paper, numbers: SceneNumbers, number: &str, strip: RevisionColor) -> ScriptSheet {
+    ScriptSheet {
         paper,
         columns: 60,
         title_page: TitlePage::default(),
@@ -34,14 +34,18 @@ fn page(paper: Paper, numbers: SceneNumbers, number: &str) -> SheetPage {
             lines: vec![heading(number)],
             head: PageLine::default(),
             foot: PageLine::default(),
-            strip: Some(RevisionColor::Blue),
+            strip: Some(strip),
         }],
         scene_numbers: numbers,
         revision: None,
         title_page_mark: String::new(),
         closing_sections: Vec::new(),
         watermark: None,
-    };
+    }
+}
+
+fn page(paper: Paper, numbers: SceneNumbers, number: &str) -> SheetPage {
+    let sheet = sheet(paper, numbers, number, RevisionColor::Blue);
 
     script_sheet_pages(&sheet).remove(0)
 }
@@ -87,4 +91,18 @@ fn the_strip_breaks_only_where_a_scene_number_needs_the_room() {
         assert_eq!(page.boxes.len(), pieces, "{number}");
         assert_clear(&page);
     }
+}
+
+/// Yellow, goldenrod and buff have to be told apart in a stack: as light as the paper they
+/// stand for, not the brown of a mark on a light screen.
+#[test]
+fn the_strip_has_the_colour_of_the_paper() {
+    let pages = script_sheet_pages(&sheet(
+        Paper::A4,
+        SceneNumbers::Hidden,
+        "1",
+        RevisionColor::Yellow,
+    ));
+
+    assert_eq!(pages.last().unwrap().boxes[0].color, [0xf2, 0xdc, 0x4a]);
 }
