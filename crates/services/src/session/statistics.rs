@@ -182,8 +182,9 @@ impl Session {
                     }
                 }
                 Element::Parenthetical(text) if open => {
-                    if let Some(reply) = out.last_mut() {
-                        reply.add_bracket(text);
+                    let said = plain_text(text);
+                    if let Some(reply) = out.last_mut().filter(|_| !said.is_empty()) {
+                        reply.add_bracket(&said);
                     }
                 }
                 Element::Dialogue(text) if open => {

@@ -4,6 +4,7 @@ use super::{
     with_contd, Block, Body, Cut, Part, Speaker, BLOCK_SPACE, DUAL_CHARACTER_WIDTH,
     DUAL_CHARACTER_X, DUAL_PAREN_WIDTH, DUAL_PAREN_X, DUAL_RIGHT_X, DUAL_WIDTH,
 };
+use crate::inline::cue_text;
 use crate::pages::{ContdAfterAction, PageKind, PageOptions};
 use crate::{strip_notes, Element};
 
@@ -24,10 +25,10 @@ pub(super) fn dialogue(
         return 1;
     };
 
-    let mut cue = name.to_uppercase();
-    if let Some(ext) = extension {
-        cue.push_str(&format!(" ({ext})"));
-    }
+    let shown = cue_text(name, extension.as_deref());
+    // The name in capitals, the extension as typed.
+    let named = strip_notes(name).len();
+    let mut cue = format!("{}{}", shown[..named].to_uppercase(), &shown[named..]);
     let again = speaker.name.as_deref() == Some(name.as_str()) && speaker.after_action;
     if again && options.contd_after_action == ContdAfterAction::On && !*dual {
         cue = with_contd(&cue, options.words.contd);

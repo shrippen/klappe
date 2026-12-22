@@ -10,11 +10,12 @@
 //! `align` finds only ambiguously counts as removed and new: never guess. Scene numbers
 //! are not part of the comparison; a scene whose number alone changed is unchanged.
 
+use crate::inline::cue_text;
 use crate::lcs::{in_rising, unpaired};
 use crate::numbering::is_omitted;
 use crate::text::normal;
 use crate::{align, parse_located, scene_spans, scene_states, Alignment, Element, Located};
-use crate::{numbered_head, plain_text};
+use crate::{numbered_head, plain_text, strip_notes};
 use crate::{Outcome, Script};
 
 /// What became of a scene between the two states.
@@ -334,7 +335,7 @@ fn rows(l: &Located) -> Vec<Row> {
             .unwrap_or_default();
         let key = match &l.element {
             // The number is not part of what is compared.
-            Element::SceneHeading { text, .. } => normal(text),
+            Element::SceneHeading { text, .. } => normal(&strip_notes(text)),
             _ => shown.clone(),
         };
         rows.push(Row { line, key, shown });
@@ -353,11 +354,7 @@ fn printed(element: &Element) -> Vec<String> {
         },
         Element::Character {
             name, extension, ..
-        } => {
-            let extension = extension.as_ref().map(|e| format!(" ({e})"));
-
-            vec![format!("{name}{}", extension.unwrap_or_default())]
-        }
+        } => vec![cue_text(name, extension.as_deref())],
         Element::Action(t)
         | Element::Dialogue(t)
         | Element::Lyrics(t)

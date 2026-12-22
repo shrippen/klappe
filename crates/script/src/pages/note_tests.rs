@@ -26,6 +26,13 @@ fn a_page_with_notes_is_the_page_without_them() {
         ("ANNA\nHallo [[x]] du.", "ANNA\nHallo du."),
         ("ANNA\n(leise [[x]])\nHallo.", "ANNA\n(leise)\nHallo."),
         ("ANNA\n([[x]])\nHallo.", "ANNA\nHallo."),
+        ("ANNA ([[x]])\nHallo.", "ANNA\nHallo."),
+        ("ANNA (V.O. [[X]])\nHallo.", "ANNA (V.O.)\nHallo."),
+        ("ANNA\n(*[[x]]*)\nHallo.", "ANNA\nHallo."),
+        (
+            "ANNA\n(ist *[[x]] da* jetzt)\nHallo.",
+            "ANNA\n(ist *da* jetzt)\nHallo.",
+        ),
         ("Er ist *[[x]] da* jetzt.", "Er ist *da* jetzt."),
         ("Anna [[x]][[y]] geht.", "Anna geht."),
         ("Anna [[x]] [[y]] geht.", "Anna geht."),
@@ -54,4 +61,15 @@ fn what_is_no_note_in_the_editor_is_printed() {
         let got: Vec<String> = rows(text).into_iter().map(|r| r.2).collect();
         assert_eq!(got, printed, "{text:?}");
     }
+}
+
+/// `rows` compares the words; a double blank shows only in them.
+#[test]
+fn a_note_in_a_marked_bracket_leaves_one_blank() {
+    let got: Vec<String> = rows("ANNA\n(ist *[[x]] da* jetzt)\nHallo.")
+        .into_iter()
+        .map(|r| r.2)
+        .collect();
+
+    assert_eq!(got, ["ANNA", "(ist da jetzt)", "Hallo."]);
 }

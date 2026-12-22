@@ -4,6 +4,9 @@
 use crate::parse::{BONEYARD_CLOSE, BONEYARD_OPEN, ESCAPE, NOTE_CLOSE, NOTE_OPEN, STAR};
 
 pub(crate) const UNDERLINE: char = '_';
+
+/// What is left of a note that stood alone in brackets.
+const EMPTY_BRACKETS: &str = "()";
 /// Longest run of stars that means emphasis: `***bold italic***`.
 const MAX_STARS: usize = 3;
 
@@ -280,21 +283,43 @@ fn notes_end(chars: &[(char, bool)], at: usize) -> usize {
     }
 }
 
-/// `chars` of a line without its notes; `None` if the line holds notes and nothing else: it
-/// is not printed at all.
+/// `chars` of a line without its notes; `None` if the line holds notes and nothing else,
+/// bracketed or not (`([[x]])`, `*[[x]]*`): it is not printed at all. The blanks go by the
+/// text a reader sees, so the marks of emphasis stay where they are.
 fn drop_notes(chars: Vec<Seen>) -> Option<Vec<Seen>> {
     if chars.iter().all(|c| !c.marks.note) {
         return Some(chars);
     }
 
-    let flags: Vec<(char, bool)> = chars.iter().map(|c| (c.ch, c.marks.note)).collect();
+    let read: Vec<(char, bool)> = chars
+        .iter()
+        .filter(|c| !c.is_mark)
+        .map(|c| (c.ch, c.marks.note))
+        .collect();
+    let mut kept = outside_notes(&read).into_iter();
     let left: Vec<Seen> = chars
         .into_iter()
-        .zip(outside_notes(&flags))
-        .filter_map(|(c, keep)| keep.then_some(c))
+        .filter(|c| c.is_mark || kept.next().unwrap_or(true))
+        .collect();
+    let said: String = left
+        .iter()
+        .filter(|c| !c.is_mark && !c.ch.is_whitespace())
+        .map(|c| c.ch)
         .collect();
 
-    left.iter().any(|c| !c.ch.is_whitespace()).then_some(left)
+    (!said.is_empty() && said != EMPTY_BRACKETS).then_some(left)
+}
+
+/// The name of a cue with its extension, without their notes: `ANNA (V.O. [[x]])` gives
+/// `ANNA (V.O.)`, `ANNA ([[x]])` gives `ANNA`.
+pub(crate) fn cue_text(name: &str, extension: Option<&str>) -> String {
+    let name = strip_notes(name);
+    let extension = extension.map(strip_notes).filter(|e| !e.is_empty());
+
+    match extension {
+        Some(extension) => format!("{name} ({extension})"),
+        None => name,
+    }
 }
 
 /// The characters of a line as they print: `seen_chars` without the notes (`drop_notes`).
@@ -312,6 +337,26 @@ pub fn strip_notes(text: &str) -> String {
         .collect();
 
     lines.join("\n")
+}
+
+/// `text` without the blanks and notes at its ends; still a slice of it. Example:
+/// `SAAL [[x]]` gives `SAAL`.
+pub(crate) fn without_end_notes(text: &str) -> &str {
+    let mut left = text.trim();
+
+    loop {
+        let cut = match left.strip_suffix(NOTE_CLOSE) {
+            Some(head) => head.rfind(NOTE_OPEN).map(|at| &left[..at]),
+            None => left
+                .strip_prefix(NOTE_OPEN)
+                .and_then(|tail| tail.split_once(NOTE_CLOSE))
+                .map(|(_, tail)| tail),
+        };
+        let Some(cut) = cut else {
+            return left;
+        };
+        left = cut.trim();
+    }
 }
 
 /// The notes of a line, without their brackets, in order. Example: `a [[b]] c [[d]]` gives
