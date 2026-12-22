@@ -192,6 +192,7 @@ ColumnLayout {
         texts: pane.texts
         controller: pane.controller
         title: pane.texts.t(pane.editing < 0 ? "blocked.new" : "blocked.edit")
+        typedFields: [fromField, toField, startField, endField]
         submit: () => {
             const blocked = {
                 from: fromField.date ? Qt.formatDate(fromField.date, "yyyy-MM-dd") : "",
@@ -205,14 +206,11 @@ ColumnLayout {
         }
 
         function fill(time) {
-            fromField.date = pane.dateOf(time.from)
-            toField.date = pane.dateOf(time.to)
-            const [startHour, startMinute] = ScheduleData.clockParts(time.start)
-            const [endHour, endMinute] = ScheduleData.clockParts(time.end)
-            startField.hour = startHour
-            startField.minute = startMinute
-            endField.hour = endHour
-            endField.minute = endMinute
+            // `pick` also clears an unreadable text left from the last entry.
+            fromField.pick(pane.dateOf(time.from))
+            toField.pick(pane.dateOf(time.to))
+            startField.pick(...ScheduleData.clockParts(time.start))
+            endField.pick(...ScheduleData.clockParts(time.end))
             titleField.text = time.title || ""
         }
 

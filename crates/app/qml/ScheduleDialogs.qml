@@ -24,7 +24,7 @@ Item {
     function askDay(day, done) {
         _done = done
         const parts = day.date ? day.date.split("-").map(Number) : null
-        dateField.date = parts ? new Date(parts[0], parts[1] - 1, parts[2]) : null
+        dateField.pick(parts ? new Date(parts[0], parts[1] - 1, parts[2]) : null)
         unitBox.value = day.unit
         dayDialog.open()
     }
@@ -61,6 +61,7 @@ Item {
         texts: dialogs.texts
         controller: dialogs.controller
         title: dialogs.texts.t("schedule.editDay")
+        typedFields: [dateField]
         submit: () => dialogs._done(dateField.date ? Qt.formatDate(dateField.date, "yyyy-MM-dd") : null,
                                     unitBox.value)
 

@@ -1,6 +1,6 @@
 //! The team (DATENMODELL §3): `personen.toml` (persons, casting, whether the cast numbers are
-//! locked) and `kontakte.toml` (how to reach the persons, a file of its own for the rights of
-//! DATENMODELL §10). Both are optional.
+//! locked) and `kontakte.toml` (how to reach the persons and when they cannot be had, a file of
+//! its own for the rights of DATENMODELL §10). Both are optional.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;

@@ -824,6 +824,7 @@
  "project.noCharacters": "No characters yet.",
  "form.add": "Create",
  "form.apply": "Apply",
+ "form.unreadable": "A date or a time cannot be read.",
  "scene.new": "New scene",
  "scene.edit": "Edit scene",
  "scene.number": "Number",

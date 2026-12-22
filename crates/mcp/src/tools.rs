@@ -110,7 +110,8 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "location",
         description: "One shooting location as JSON: its set (walls, openings, objects), \
-            where it lies, its profile (kind, address, description, contact) and its photos.",
+            where it lies, its profile (kind, address, description, contact), its photos and \
+            its blocked times (`sperrzeit`).",
         args: &[text("location", "Location id, from `overview`.")],
         run: Run::Read(read::location),
     },
@@ -119,7 +120,8 @@ const TOOLS: &[Tool] = &[
         description: "One version of the shooting schedule as JSON: its days with id, date, \
             unit, strips in shooting order and sums (scenes, eighths of a page, pre-stop, \
             planned minutes), the scenes on no day, and the Day out of Days per character \
-            (SW, W, WF, SWF, H over `dood_days`).",
+            (SW, W, WF, SWF, H over `dood_days`). `blocked` of a day and of a strip: who and what \
+            it needs and cannot have on that date.",
         args: &[text("schedule", "Schedule id, from `overview`.")],
         run: Run::Read(read::schedule),
     },
