@@ -132,6 +132,17 @@ TestCase {
         compare(day(findChild(form, "toField")), row.last)
     }
 
+    // A click with a shaky hand is a click.
+    function test_a_drag_within_a_blocked_day_begins_nothing() {
+        const pane = make()
+        const blocked = cell(pane, 30)
+
+        mouseDrag(blocked, 10, 10, 25, 5)
+
+        wait(0)
+        verify(!findChild(pane, "blockedDialog").visible)
+    }
+
     function test_a_span_given_backwards_is_put_in_order() {
         const pane = make()
 
@@ -247,17 +258,17 @@ TestCase {
         compare(fake.edits[0].AddBlocked.blocked.from, "2027-04-10")
     }
 
-    // Changed elsewhere, wherever it stands then: it is not there a second time.
-    function test_an_entry_changed_meanwhile_is_changed() {
+    // Deleted elsewhere and another one made: that one stays.
+    function test_a_new_entry_elsewhere_is_not_replaced() {
         const pane = make()
         pane.change(1)
         const form = dialog(pane)
 
-        pane.times = [{ from: "2027-02-01", to: "2027-02-01", title: "Reise" }, pane.times[0]]
+        pane.times = [pane.times[0], { from: "2027-06-01", to: "2027-06-05", title: "Urlaub" }]
         form.accept()
 
         compare(fake.edits.length, 1)
-        compare(fake.edits[0].ChangeBlocked.index, 0)
+        verify(fake.edits[0].AddBlocked, JSON.stringify(fake.edits[0]))
     }
 
     // The list of the other person does not hold the entry.

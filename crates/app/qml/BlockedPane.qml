@@ -31,8 +31,6 @@ ColumnLayout {
     /// The entry the dialog changes, as it was when it opened; `null` while it makes a new one.
     /// Not its place: the assistant or another device can change the list meanwhile.
     property var editing: null
-    /// The list as it was then.
-    property var listed: []
     /// Whose times the dialog changes.
     property string editedOwner: ""
 
@@ -75,18 +73,10 @@ ColumnLayout {
             : texts.t("blocked.range", { from: dayText(time.from), to: dayText(time.to) })
     }
 
-    // Where `editing` stands in the list now; -1 when it is not there.
-    function editedPlace() {
-        const now = times.map(t => JSON.stringify(t))
-        const before = listed.map(t => JSON.stringify(t))
-        const place = now.indexOf(JSON.stringify(editing))
-        if (place >= 0 || now.length !== before.length) {
-            return place
-        }
-
-        // Gone, but as many as before: changed elsewhere, if it is the only new one.
-        const changed = now.filter(t => before.indexOf(t) < 0)
-        return changed.length === 1 ? now.indexOf(changed[0]) : -1
+    // Where `time` stands in the list now; -1 when it is not there.
+    function placeOf(time) {
+        const wanted = JSON.stringify(time)
+        return times.findIndex(t => JSON.stringify(t) === wanted)
     }
 
     function send(name, ownerId, fields) {
@@ -106,9 +96,16 @@ ColumnLayout {
         dialog.open()
     }
 
+    // Days picked in the month; a blocked day alone begins nothing.
+    function pickDays(first, last) {
+        if (first === last && blockedDays.indexOf(first) >= 0) {
+            return
+        }
+        begin(isoOf(first), isoOf(last))
+    }
+
     function change(index) {
         editing = times[index]
-        listed = times
         editedOwner = ownerId
         dialog.fill(times[index])
         dialog.open()
@@ -153,12 +150,8 @@ ColumnLayout {
             dayNames: pane.texts.t("blocked.weekdays").split(",")
             absences: pane.blockedDays
             sweepable: true
-            onDaysSwept: (first, last) => pane.begin(pane.isoOf(first), pane.isoOf(last))
-            onDayClicked: day => {
-                if (pane.blockedDays.indexOf(day) < 0) {
-                    pane.begin(pane.isoOf(day), pane.isoOf(day))
-                }
-            }
+            onDaysSwept: (first, last) => pane.pickDays(first, last)
+            onDayClicked: day => pane.pickDays(day, day)
         }
     }
 
@@ -229,8 +222,9 @@ ColumnLayout {
                 end: ScheduleData.clock(endField.hour, endField.minute),
                 title: titleField.text
             }
-            // An entry deleted meanwhile comes back with what the dialog holds.
-            const place = pane.editing ? pane.editedPlace() : -1
+            // An entry deleted or changed meanwhile is added: which of the two, the list does not
+            // tell. It comes back with what the dialog holds.
+            const place = pane.editing ? pane.placeOf(pane.editing) : -1
             return place < 0 ? pane.send("AddBlocked", pane.editedOwner, { blocked: blocked })
                 : pane.send("ChangeBlocked", pane.editedOwner, { index: place, blocked: blocked })
         }
