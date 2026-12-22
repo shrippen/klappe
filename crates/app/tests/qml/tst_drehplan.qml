@@ -146,6 +146,48 @@ TestCase {
         compare(edits(), "[]")
     }
 
+    // A view on a long plan, with scene `l1-0` dragged to the lower edge of the days and held.
+    function holdAtEdge() {
+        const view = makeView(1500)
+        fake.board = fake.longPlan(10)
+        fake.sessionRevision++
+        waitForRendering(view)
+        const list = findChild(view, "dayRows")
+        const start = strip(view, "strip.l1-0")
+        const a = start.mapToItem(tc, 40, start.height / 2)
+        const b = list.mapToItem(tc, 40, list.height - 8)
+
+        mousePress(tc, a.x, a.y)
+        mouseMove(tc, a.x, a.y + 40)
+        mouseMove(tc, b.x, b.y)
+        return { view: view, list: list, at: b }
+    }
+
+    function test_a_drag_holds_while_the_days_scroll() {
+        const held = holdAtEdge()
+
+        tryVerify(() => held.list.atYEnd, 30000)
+        verify(held.view.dragged, "the drag broke off")
+        mouseRelease(tc, held.at.x, held.at.y)
+
+        compare(fake.edits.length, 1, edits())
+        compare(fake.edits[0].MoveStrip.day, "d1")
+        compare(fake.edits[0].MoveStrip.to_day, "d10")
+        compare(held.view.spot, null)
+    }
+
+    function test_a_drag_broken_off_by_the_scroll_leaves_no_spot() {
+        const held = holdAtEdge()
+        held.list.contentYChanged.connect(held.view.cancelDrag)
+
+        tryCompare(held.view, "dragged", null)
+        wait(100)
+
+        compare(held.view.spot, null)
+        mouseRelease(tc, held.at.x, held.at.y)
+        compare(edits(), "[]")
+    }
+
     function test_no_plan_offers_one() {
         const view = makeView(1500)
         fake.board = { versions: [], shown: null }

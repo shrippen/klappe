@@ -74,10 +74,23 @@ KanteListView {
         return { day: row.day, insert: insert, y: edge - contentY }
     }
 
+    // A buffer beyond any plan, in pixels.
+    readonly property int keepAll: 1000000
+
     model: ListModel { id: entries }
     spacing: Kirigami.Units.smallSpacing / 2
-    // Every row keeps its item while it is dragged or focused; the rest is made as it shows.
+    // A row's item stays its own: it is not handed on to another row.
     reuseItems: false
+
+    // The dragged row holds the mouse, and the list destroys a row scrolled far out of view:
+    // every row stays while a drag runs.
+    Binding {
+        target: list
+        property: "cacheBuffer"
+        value: list.keepAll
+        when: list.board.dragged !== null
+        restoreMode: Binding.RestoreBindingOrValue
+    }
 
     delegate: FocusScope {
         id: entry

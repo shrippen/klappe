@@ -34,6 +34,20 @@ QtObject {
         }
     }
 
+    // `count` days of eight scenes each, `l<day>-<at>`: far more than a view shows.
+    function longPlan(count) {
+        const board = example()
+        board.shown.days = []
+        for (let n = 1; n <= count; n++) {
+            const strips = []
+            for (let at = 0; at < 8; at++) {
+                strips.push(scene("l" + n + "-" + at, n + "." + at, ""))
+            }
+            board.shown.days.push(day("d" + n, strips))
+        }
+        return board
+    }
+
     function scheduleJson(id) {
         return JSON.stringify(board)
     }

@@ -365,7 +365,10 @@ Item {
                 return
             }
             dayList.contentY = next
-            view.spot = view.spotFor(view.pointer)
+            // The scroll can break the drag off; no line may stay then.
+            if (view.dragged) {
+                view.spot = view.spotFor(view.pointer)
+            }
         }
     }
 
