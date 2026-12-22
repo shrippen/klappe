@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 import "SetData.js" as SetData
 
 // The data sheet from the set (E-19 to E-23, LF-45, LF-74): the shooting days the phones
@@ -17,6 +18,7 @@ ColumnLayout {
 
     readonly property var view: SetData.view(controller.fromSetJson)
     readonly property var config: SetData.config(controller.fromSetConfigJson)
+    readonly property var choices: ChoiceData.of(controller.choicesJson)
 
     /// Why the last change was refused; empty after one that went through.
     property string refused: ""
@@ -61,6 +63,8 @@ ColumnLayout {
         Layout.fillWidth: true
         texts: sheet.texts
         fields: sheet.config.fields
+        levels: sheet.choices.fieldLevel
+        kinds: sheet.choices.fieldKind
         onEdit: action => sheet.send(action)
     }
     SetLenses {
@@ -68,6 +72,7 @@ ColumnLayout {
         Layout.fillWidth: true
         texts: sheet.texts
         lenses: sheet.config.lenses
+        optics: sheet.choices.optics
         onEdit: action => sheet.send(action)
     }
     SetFilters {

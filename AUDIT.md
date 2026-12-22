@@ -48,6 +48,7 @@ Rollengröße, Geschlecht, Art des Drehorts, Optik eines Objektivs sowie Ebene u
 Vorschlag: Das Fenster bekommt die Listen geliefert, wie bei Berichten und Formatprüfungen. Aufwand klein. Risiko gering, Tests vorhanden.
 
 Beleg: `crates/app/qml/RoleProfileEditor.qml:27`, `:28`, `LocationProfile.qml:14`, `SetLenses.qml:18`, `SetTemplate.qml:26`, `:27`; vorhanden in `crates/model/src/role_profile.rs:20`, `:48`, `crates/model/src/project.rs:260`, `crates/datenblatt/src/model.rs:315`, `template.rs:56`, `:106`.
+- Behoben: #637
 
 ### 4. Ein neues Feld an Figur oder Drehort ändert bis zu 28 Dateien
 Für eine Szene gibt es einen leeren Ausgangswert; wer eine anlegt, nennt nur, was zählt. Für Figur, Drehort und Kamera fehlt er. Das Rollenprofil brauchte deshalb 30 gleiche Zeilen „kein Profil“ in 28 Dateien, fast alle in Tests. Im Review verschwindet darin die eigentliche Änderung.

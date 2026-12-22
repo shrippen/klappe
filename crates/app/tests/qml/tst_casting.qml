@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "FormChoices.js" as FormChoices
 import "../../qml"
 
 // D-26: the casting module. The roles with number and who plays them, the role form (number
@@ -17,6 +18,7 @@ TestCase {
         id: fake
         property string status: ""
         property var calls: []
+        property string choicesJson: FormChoices.json
         // The answer of `setCastNumber`; false marks the field.
         property bool accepts: true
         readonly property string fixture: JSON.stringify({

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // K-61: the profile of one shooting location. Without an `item` the form makes a new one from
 // its name; the rest is changed afterwards. Size and room height are the project dialog's.
@@ -11,7 +12,7 @@ EditorPane {
     property var persons: []
 
     // The kinds the model names; "" is not set.
-    readonly property var kinds: ["", "studio", "motive"]
+    readonly property var kinds: [""].concat(ChoiceData.of(controller.choicesJson).locationKind)
     /// The person ids of the contact box, "" for nobody first.
     readonly property var contacts: [""].concat(persons.map(p => p.id))
     /// What the two boxes stand for. A box falls back to its first entry when its texts change
