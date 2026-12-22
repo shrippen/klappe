@@ -41,8 +41,8 @@ const SPECIAL: [(char, u8); 27] = [
     ('Ÿ', 0x9F),
 ];
 
-/// Latin letters Unicode does not take apart into a letter and a mark.
-const BASE_LETTERS: [(char, char); 17] = [
+/// Latin letters Unicode does not take apart into a letter and a mark, and typeset hyphens.
+const BASE_LETTERS: [(char, char); 29] = [
     ('Ł', 'L'),
     ('ł', 'l'),
     ('Đ', 'D'),
@@ -60,6 +60,18 @@ const BASE_LETTERS: [(char, char); 17] = [
     ('ſ', 's'),
     ('ẞ', 'ß'),
     ('Ə', 'E'),
+    ('ə', 'e'),
+    ('Ĳ', 'I'),
+    ('ĳ', 'i'),
+    ('Ǆ', 'D'),
+    ('ǅ', 'D'),
+    ('ǆ', 'd'),
+    ('Ǉ', 'L'),
+    ('ǉ', 'l'),
+    ('Ǌ', 'N'),
+    ('ǌ', 'n'),
+    ('\u{2010}', '-'),
+    ('\u{2011}', '-'),
 ];
 
 /// The WinAnsi byte of a char, if it has one.

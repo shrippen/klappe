@@ -3,7 +3,7 @@
 
 use klappe_export::{
     script_pdf, script_sheet_pages, Face, Paper, Revised, SceneNumbers, ScriptLine, ScriptPage,
-    ScriptSheet, TitlePage, Watermark,
+    ScriptRun, ScriptSheet, TitlePage, Underline, Watermark,
 };
 
 /// Width of a Courier character in em; what stands above and below the baseline.
@@ -159,6 +159,17 @@ fn a_latin_letter_without_a_glyph_prints_as_its_base_letter() {
         "Lukasz Sahin cGgIiDdOoRr"
     );
     assert_eq!(printed_line("ħŧŋĦŦŊ"), "htnHTN");
+    assert_eq!(printed_line("Məmməd Əliyev"), "Memmed Eliyev");
+    assert_eq!(printed_line("Ĳsbrand Ǆemal"), "Isbrand Demal");
+}
+
+/// The hyphens a word processor sets print as the plain one.
+#[test]
+fn a_typeset_hyphen_prints_as_a_hyphen() {
+    assert_eq!(
+        printed_line("Anna\u{2010}Lena\u{2011}Marie"),
+        "Anna-Lena-Marie"
+    );
 }
 
 /// Typed as letter and combining mark: the word closes up, the next one keeps its column.
@@ -175,4 +186,51 @@ fn the_mark_holds_what_is_printed() {
     let pages = script_sheet_pages(&sheet(Paper::A4, Some(name)));
 
     assert_eq!(pages[0].watermark.as_ref().unwrap().text, "Lukasz Sahin");
+}
+
+/// Underline and colour field are as wide as what is printed: `u` and `¨` are one letter.
+#[test]
+fn fields_and_lines_end_with_a_decomposed_letter() {
+    let field = |text: &str| {
+        let mut one = sheet(Paper::A4, None);
+        one.pages[0].lines[0].text = text.into();
+        one.pages[0].lines[0].highlight = Some(0);
+        script_sheet_pages(&one).last().unwrap().boxes[0].width_pt
+    };
+    let line = |text: &str| {
+        let mut one = sheet(Paper::A4, None);
+        one.pages[0].lines[0].text = text.into();
+        one.pages[0].lines[0].runs = vec![ScriptRun {
+            start: 0,
+            end: text.chars().count(),
+            face: Face::Regular,
+            underline: Underline::Yes,
+        }];
+        let pdf = String::from_utf8_lossy(&script_pdf(&one)).into_owned();
+        pdf.lines()
+            .find(|l| l.ends_with(" l S"))
+            .unwrap()
+            .to_owned()
+    };
+
+    assert_eq!(field("Mu\u{308}ller"), field("Müller"));
+    assert_eq!(line("Mu\u{308}ller"), line("Müller"));
+}
+
+/// The title stands in the middle of the text column, not of the paper.
+#[test]
+fn the_title_is_centred_over_the_text() {
+    const COLUMN_PT: f64 = 7.2;
+    let one = sheet(Paper::A4, None);
+    let pages = script_sheet_pages(&one);
+    let left_pt = pages.last().unwrap().texts[0].x_pt;
+
+    let title = pages[0]
+        .texts
+        .iter()
+        .find(|t| t.text.eq_ignore_ascii_case("Nachtwache"))
+        .unwrap();
+    let middle_pt = title.x_pt + title.text.len() as f64 * COLUMN_PT / 2.0;
+
+    assert!((middle_pt - left_pt - one.columns as f64 * COLUMN_PT / 2.0).abs() < 0.01);
 }

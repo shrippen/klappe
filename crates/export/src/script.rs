@@ -23,6 +23,7 @@ use crate::canvas::num;
 use crate::layout::{paper_mm, PT_PER_MM};
 use crate::pdf::{pdf_string, write_text, Bookmark, DocInfo, TextPage};
 use crate::watermark::Watermark;
+use crate::winansi::printed;
 
 pub use highlight::PlacedBox;
 
@@ -400,7 +401,7 @@ fn text_ops(out: &mut String, placed: &Placed, height_pt: f64) {
         num(UNDERLINE_PT),
         num(placed.x_pt),
         num(under_pt),
-        num(placed.x_pt + width_pt(placed.text.trim_end())),
+        num(placed.x_pt + printed_pt(&placed.text)),
         num(under_pt)
     );
 }
@@ -451,6 +452,11 @@ fn place_line(out: &mut Vec<Placed>, line: &ScriptLine, x_pt: f64, at_pt: f64) {
 
 fn width_pt(text: &str) -> f64 {
     text.chars().count() as f64 * COLUMN_PT
+}
+
+/// As wide as what is printed of it, without the spaces at the end.
+fn printed_pt(text: &str) -> f64 {
+    width_pt(printed(text).trim_end())
 }
 
 /// The right edge of the text.
