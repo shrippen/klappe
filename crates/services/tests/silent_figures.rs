@@ -165,3 +165,28 @@ fn an_unknown_character_is_not_turned_down() {
 
     assert!(matches!(refused, Err(ServiceError::NoCharacter(_))));
 }
+
+/// Who speaks in the scene is in it: there is no suggestion to turn down.
+#[test]
+fn a_speaking_character_is_not_turned_down() {
+    let mut s = open("silent-speaking");
+
+    let refused = exclude(&mut s, "anna");
+
+    assert!(refused.is_err());
+    assert!(s.project().scenes[0].sheet.excluded_characters.is_empty());
+}
+
+/// „A man“ and „1 Uhr“ are no capitals on purpose: a name needs two letters to be told apart.
+#[test]
+fn a_name_without_two_letters_is_not_suggested() {
+    let cast = vec![
+        character("a", "A", &[]),
+        character("eins", "1", &[]),
+        character("jo", "Jo", &[]),
+    ];
+    let book = "INT. A – TAG #1#\n\nA man enters. Es ist 1 Uhr. JO wartet.\n\nEXT. B – TAG #2#\n\nNichts.\n\n";
+    let s = Session::open(&make("silent-short", book, cast)).unwrap();
+
+    assert_eq!(suggested(&s), ["jo"]);
+}
