@@ -20,6 +20,13 @@ import "."
  *   ticks           values with a line and a label; one outside the axis is left out
  *   formatter       function (value) -> string for the labels
  *   yTitle, xTitle  what the axes are, always set both
+ *   traceSource     url of an image drawn as the trace in place of `model` (the app draws it, e.g.
+ *                   through an image provider); band, ticks and titles stay
+ *   panes           names of the panes, e.g. ["R", "G", "B"] for an RGB parade: the plot is split
+ *                   into equal columns with a thin rule between, each named in its colour (R, G, B
+ *                   in theirs, any other name in the stage's text colour); [] is one pane
+ *   groundOpacity   0 to 1, the ground behind the trace; below 1 what lies under the component
+ *                   shows through (a waveform over the live picture)
  *
  * It lies on the dark stage in every theme, like the picture it belongs to.
  */
@@ -35,10 +42,14 @@ Rectangle {
     property var formatter: value => (value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(value)
     property string yTitle: ""
     property string xTitle: ""
+    property url traceSource: ""
+    property var panes: []
+    property real groundOpacity: 1
 
     readonly property font _font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
 
     readonly property var _columns: model ?? []
+    readonly property var _panes: panes ?? []
     readonly property var _ticks: (ticks ?? []).filter(t => t >= minValue && t <= maxValue)
 
     /** Height of a value in the plot, from its top; cut to the plot. */
@@ -47,9 +58,14 @@ Rectangle {
         return Math.max(0, Math.min(1, part)) * plot.height
     }
 
+    /** The colour a pane's name is written in. */
+    function paneColor(name) {
+        return KanteStyle.scopeColor(name === "R" || name === "G" || name === "B" ? name : "")
+    }
+
     implicitWidth: KanteStyle.unit(360)
     implicitHeight: KanteStyle.unit(200)
-    color: KanteStyle.stageColor
+    color: Qt.alpha(KanteStyle.stageColor, Math.max(0, Math.min(1, groundOpacity)))
     Accessible.role: Accessible.Chart
     Accessible.name: [wave.yTitle, wave.xTitle].filter(t => t !== "").join(", ")
 
@@ -97,7 +113,7 @@ Rectangle {
             width: parent.width
             y: wave.yOf(Math.max(wave.bandFrom, wave.bandTo))
             height: wave.yOf(Math.min(wave.bandFrom, wave.bandTo)) - y
-            color: Qt.alpha(KantePalette.dark.positive, 0.25)
+            color: Qt.alpha(KanteStyle.scopeColor("band"), 0.25)
         }
         Repeater {
             model: wave._ticks
@@ -124,8 +140,16 @@ Rectangle {
                 }
             }
         }
+        Image {
+            objectName: "kanteWaveformTrace"
+            anchors.fill: parent
+            visible: wave.traceSource.toString() !== ""
+            source: wave.traceSource
+            fillMode: Image.Stretch
+            cache: false
+        }
         Repeater {
-            model: wave._columns.length
+            model: wave.traceSource.toString() === "" ? wave._columns.length : 0
 
             Item {
                 id: column
@@ -151,6 +175,37 @@ Rectangle {
                     y: column.entry ? Math.max(0, Math.min(plot.height - height, wave.yOf(column.entry.mid) - height / 2)) : 0
                     height: KanteStyle.lineWidth
                     color: KanteStyle.stageTextColor
+                }
+            }
+        }
+        // Panes: a rule between two, the name of each in its colour.
+        Repeater {
+            model: wave._panes
+
+            Item {
+                id: pane
+
+                required property int index
+                required property string modelData
+
+                objectName: "kanteWaveformPane"
+                x: Math.round(index * plot.width / wave._panes.length)
+                width: Math.round((index + 1) * plot.width / wave._panes.length) - x
+                height: plot.height
+
+                Rectangle {
+                    visible: pane.index > 0
+                    width: KanteStyle.borderWidth
+                    height: parent.height
+                    color: KanteStyle.stageTextColor
+                    opacity: 0.5
+                }
+                Text {
+                    x: KanteStyle.unit(6)
+                    y: KanteStyle.unit(4)
+                    text: pane.modelData
+                    color: wave.paneColor(pane.modelData)
+                    font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, true)
                 }
             }
         }

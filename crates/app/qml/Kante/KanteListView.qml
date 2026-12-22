@@ -21,8 +21,10 @@ ListView {
     readonly property bool scrollable: shown
     readonly property real rowWidth: width - (shown ? barWidth + KanteStyle.unit(4) : 0)
 
-    // Set by refresh(), not bound: the gutter narrows wrapping rows, which changes the content
-    // height, which is what decides the gutter. Assigned, that settles instead of looping.
+    // Set by refresh(), not bound: the gutter narrows the rows, which can change the content
+    // height, which is what decides the gutter. Rows that wrap only grow when narrower, so the
+    // bar stays once shown. Rows that shrink when narrower (a page scaled to rowWidth) hide the
+    // bar again and loop: size them from `width - barWidth`, which does not follow the bar.
     property bool shown: false
 
     function refresh() {

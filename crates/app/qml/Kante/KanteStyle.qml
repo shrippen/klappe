@@ -174,14 +174,27 @@ QtObject {
      */
     readonly property var labels: ["red", "orange", "yellow", "green", "cyan", "blue", "purple"]
     function labelColor(name) {
+        return _labelIn(palette, name)
+    }
+    /**
+     * `labelColor(name)` for a surface that is dark in every theme (`stageColor`: a monitor, a
+     * video or image preview, a map at night), in 1.87 from klang. The light theme's label colours
+     * are darker so they read on paper; on a stage they would sink into the ground, so this
+     * gives the dark theme's, as the revision colours do on `.stage` (web: `.stage` restores the
+     * dark `--red`, `--aqua` … for everything inside it). The same in every kind and in light and dark.
+     */
+    function stageLabelColor(name) {
+        return _labelIn(KantePalette.dark, name)
+    }
+    function _labelIn(set, name) {
         switch (name) {
-        case "red": return palette.labelRed
-        case "orange": return palette.labelOrange
-        case "yellow": return palette.labelYellow
-        case "green": return palette.labelGreen
-        case "cyan": return palette.labelCyan
-        case "blue": return palette.labelBlue
-        case "purple": return palette.labelPurple
+        case "red": return set.labelRed
+        case "orange": return set.labelOrange
+        case "yellow": return set.labelYellow
+        case "green": return set.labelGreen
+        case "cyan": return set.labelCyan
+        case "blue": return set.labelBlue
+        case "purple": return set.labelPurple
         }
         return "transparent"
     }
@@ -203,6 +216,23 @@ QtObject {
         case "buff": return palette.revisionBuff
         case "salmon": return palette.revisionSalmon
         case "cherry": return palette.revisionCherry
+        }
+        return "transparent"
+    }
+    /**
+     * Stripboard colours of a shooting schedule: "int-day" white, "ext-day" yellow, "int-night"
+     * blue, "ext-night" green. Surfaces: fill the whole strip and write on it with `stripInk`
+     * (second line: `stripInkDim`). Always write INT/EXT and day/night on it. Web: `data-strip`.
+     */
+    readonly property var strips: ["int-day", "ext-day", "int-night", "ext-night"]
+    readonly property color stripInk: palette.stripInk
+    readonly property color stripInkDim: palette.stripInkDim
+    function stripColor(name) {
+        switch (name) {
+        case "int-day": return palette.stripIntDay
+        case "ext-day": return palette.stripExtDay
+        case "int-night": return palette.stripIntNight
+        case "ext-night": return palette.stripExtNight
         }
         return "transparent"
     }
@@ -271,6 +301,60 @@ QtObject {
     }
     /** Text on any of them. */
     readonly property color falseColorInk: KantePalette.dark.onState
+    /**
+     * Colours of the analysis views (vectorscope targets, RGB parade, waveform band), the same in
+     * every theme as they lie on a picture: "R", "Mg", "B", "Cy", "G", "Yl", "skin" (the skin
+     * tone line) and "band" (a target band); any other name: the stage's text colour.
+     */
+    function scopeColor(name) {
+        const dark = KantePalette.dark
+        switch (name) {
+        case "R": return dark.negative
+        case "Mg": return dark.tag
+        case "B": return dark.revisionBlue
+        case "Cy": return dark.info
+        case "G": return dark.revisionGreen
+        case "Yl": return dark.revisionYellow
+        case "skin": return dark.revisionBuff
+        case "band": return dark.positive
+        default: return stageTextColor
+        }
+    }
+    /**
+     * The named colours of camera makers' exposure scales (false colour templates): "purple",
+     * "blue", "teal", "green", "darkGrey", "lightGrey", "pink", "straw", "yellow", "orange" and
+     * "red". The same in every theme, as they lie on a picture; any other name: the stage's text
+     * colour. Name what a colour means beside it (legend).
+     */
+    function exposureColor(name) {
+        const dark = KantePalette.dark
+        switch (name) {
+        case "purple": return dark.exposurePurple
+        case "blue": return dark.exposureBlue
+        case "teal": return dark.exposureTeal
+        case "green": return dark.exposureGreen
+        case "darkGrey": return dark.exposureDarkGrey
+        case "lightGrey": return dark.exposureLightGrey
+        case "pink": return dark.exposurePink
+        case "straw": return dark.exposureStraw
+        case "yellow": return dark.exposureYellow
+        case "orange": return dark.exposureOrange
+        case "red": return dark.exposureRed
+        default: return stageTextColor
+        }
+    }
+    /** Text that reads on `exposureColor(name)`: dark or light ink, whichever has more contrast. */
+    function exposureInk(name) {
+        return pictureInk(exposureColor(name))
+    }
+    /** Dark or light ink, whichever has more contrast on `ground`, for a legend on a picture's colours. */
+    function pictureInk(ground) {
+        // A colour given as text ("#f5e22a") has no r, g, b until it is made a colour.
+        const shade = Qt.color(ground)
+        const darkInk = KantePalette.dark.accentForeground
+        const lightInk = KantePalette.light.onState
+        return contrastOf(shade, darkInk) >= contrastOf(shade, lightInk) ? darkInk : lightInk
+    }
     // Map and entity roles, as on the web (--map-marker, --map-route, --entity-fallback).
     /** Pins and markers on a map (cyan). */
     readonly property color mapMarkerColor: focusColor
@@ -531,6 +615,8 @@ QtObject {
     readonly property int lineWidth: KantePalette.lineMark
     /** The colour edge of an entry: a calendar's or a project's colour on its left side. */
     readonly property int edgeWidth: KantePalette.lineEdge
+    /** Stripe and gap of a hatched fill (KanteHatch); web: --line-hatch. Half of it for a small key. */
+    readonly property int hatchStep: KantePalette.lineHatch
     /** Its corners: square in the Kante style, slightly round elsewhere. */
     readonly property int edgeRadius: themed ? 0 : 1
     /** Small markers (day dots, legend keys): square in the Kante style, round elsewhere. */

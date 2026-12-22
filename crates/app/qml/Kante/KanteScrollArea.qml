@@ -32,8 +32,11 @@ Item {
     readonly property bool scrollable: shown
     readonly property real maxY: Math.max(0, flick.contentHeight - flick.height)
 
-    // Set by refresh(), not bound: the gutter narrows the content, which changes its height,
-    // which is what decides the gutter. Assigned, that settles instead of looping.
+    // Set by refresh(), not bound: the gutter narrows the content, which can change its height,
+    // which is what decides the gutter. Content that wraps only grows when narrower, so the bar
+    // stays once shown. Content that shrinks when narrower (scaled to the width) hides the bar
+    // again and loops: size it from `area.width - area.barWidth`, not from its parent's width,
+    // which follows the bar.
     property bool shown: false
 
     // Where the next scroll ends; follows contentY when nothing eases.

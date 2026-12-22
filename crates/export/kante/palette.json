@@ -89,6 +89,39 @@
       "cherry": "#a3122f"
     }
   },
+  "strip": {
+    "usage": "Stripboard colours of a shooting schedule, the trade's classic four: INT/day white, EXT/day yellow, INT/night blue, EXT/night green. Surfaces: the whole strip takes the colour and carries two lines of text, ink and the quieter ink-dim, each at 4.5:1 or more on all four (WCAG 1.4.3). Dark theme: deeper papers that do not glare. Always write INT/EXT and day/night on the strip: colour is never the only sign. Part the strips by a line or a gap: white has no edge on a light ground. Web: --strip-<name>, data-strip. Apps: KanteStyle.strips, stripColor(name), stripInk, stripInkDim.",
+    "dark": {
+      "int-day": "#d9d3c3",
+      "ext-day": "#d2b255",
+      "int-night": "#8da9c9",
+      "ext-night": "#98b37c",
+      "ink": "#1d2021",
+      "ink-dim": "#3c3836"
+    },
+    "light": {
+      "int-day": "#fbf8ee",
+      "ext-day": "#f3d877",
+      "int-night": "#aac4e0",
+      "ext-night": "#b5cd98",
+      "ink": "#282828",
+      "ink-dim": "#504945"
+    }
+  },
+  "exposure": {
+    "usage": "Named colours of camera makers' exposure (false colour) scales, in the order of a scale from under to over. The same in every theme, as they lie on a picture; the legend carries the meaning. Apps: KanteStyle.exposureColor(name), exposureInk(name).",
+    "purple": "#7e2fa6",
+    "blue": "#2a5bd7",
+    "teal": "#1fa3a3",
+    "green": "#3fbf3f",
+    "darkGrey": "#5a5a5a",
+    "lightGrey": "#b4b4b4",
+    "pink": "#f2a0c0",
+    "straw": "#e8d79a",
+    "yellow": "#f5e22a",
+    "orange": "#f08a24",
+    "red": "#d81e1e"
+  },
   "typography": {
     "heading": "Rajdhani",
     "headingWeights": [
@@ -198,7 +231,8 @@
       "border": 1,
       "mark": 2,
       "edge": 3,
-      "note": "1 px borders and grid lines, 2 px lines that mark (today, the picked day, the now line, underlines), 3 px the colour edge of an entry (a calendar's or project's colour). Web: --line-border, --line-mark, --line-edge. Apps: KanteStyle.borderWidth, lineWidth, edgeWidth."
+      "hatch": 6,
+      "note": "1 px borders and grid lines, 2 px lines that mark (today, the picked day, the now line, underlines), 3 px the colour edge of an entry (a calendar's or project's colour). 6 px the stripe and the gap of a hatched fill (a rest, an unknown share; half of it for a small key). Web: --line-border, --line-mark, --line-edge, --line-hatch. Apps: KanteStyle.borderWidth, lineWidth, edgeWidth, hatchStep."
     },
     "dash": [
       6,
@@ -246,6 +280,23 @@
       "revisionBuff": "revision-buff",
       "revisionSalmon": "revision-salmon",
       "revisionCherry": "revision-cherry",
+      "stripIntDay": "strip-int-day",
+      "stripExtDay": "strip-ext-day",
+      "stripIntNight": "strip-int-night",
+      "stripExtNight": "strip-ext-night",
+      "stripInk": "strip-ink",
+      "stripInkDim": "strip-ink-dim",
+      "exposurePurple": "exposure-purple",
+      "exposureBlue": "exposure-blue",
+      "exposureTeal": "exposure-teal",
+      "exposureGreen": "exposure-green",
+      "exposureDarkGrey": "exposure-dark-grey",
+      "exposureLightGrey": "exposure-light-grey",
+      "exposurePink": "exposure-pink",
+      "exposureStraw": "exposure-straw",
+      "exposureYellow": "exposure-yellow",
+      "exposureOrange": "exposure-orange",
+      "exposureRed": "exposure-red",
       "warning": "orange",
       "card": [
         "bg1",
@@ -323,6 +374,23 @@
       "revisionBuff": "revision-buff",
       "revisionSalmon": "revision-salmon",
       "revisionCherry": "revision-cherry",
+      "stripIntDay": "strip-int-day",
+      "stripExtDay": "strip-ext-day",
+      "stripIntNight": "strip-int-night",
+      "stripExtNight": "strip-ext-night",
+      "stripInk": "strip-ink",
+      "stripInkDim": "strip-ink-dim",
+      "exposurePurple": "exposure-purple",
+      "exposureBlue": "exposure-blue",
+      "exposureTeal": "exposure-teal",
+      "exposureGreen": "exposure-green",
+      "exposureDarkGrey": "exposure-dark-grey",
+      "exposureLightGrey": "exposure-light-grey",
+      "exposurePink": "exposure-pink",
+      "exposureStraw": "exposure-straw",
+      "exposureYellow": "exposure-yellow",
+      "exposureOrange": "exposure-orange",
+      "exposureRed": "exposure-red",
       "warning": "orange",
       "card": [
         "bg1",

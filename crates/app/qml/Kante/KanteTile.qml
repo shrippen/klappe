@@ -7,7 +7,8 @@ import "."
  * alone: name and figure sit below), selection as a cyan frame and tick, keyboard
  * focus as four cyan brackets that lock on. Put the image in the stage
  * (`content`), or set `source` (an image url, scaled to fill the stage, cropped); `figure` is
- * the number on the right (98 %). Without an image (no `source` yet, still loading or failed) the
+ * the number on the right (98 %). A picture nobody judges has `tier: KanteTile.Tier.None`: a plain
+ * bar and a muted figure. Without an image (no `source` yet, still loading or failed) the
  * stage shows a neutral placeholder, a framed sunken field with a picture sign. Name and figure
  * are optional: with both empty the caption row is left out and the tile is as high as its stage.
  * Live data: `fresh()` runs a cyan line along the bottom edge, `stale` dims the tile and
@@ -21,7 +22,8 @@ FocusScope {
     enum Tier {
         Good,
         Check,
-        Bad
+        Bad,
+        None
     }
 
     property int tier: KanteTile.Tier.Good
@@ -58,20 +60,26 @@ FocusScope {
     Timer { id: editTimer; interval: tile.editIndex * 70; onTriggered: tile._editShown = true }
 
     readonly property color tone: tier === KanteTile.Tier.Bad ? KanteStyle.negativeTextColor
-        : (tier === KanteTile.Tier.Check ? KanteStyle.warningColor : KanteStyle.positiveTextColor)
+        : (tier === KanteTile.Tier.Check ? KanteStyle.warningColor
+        : (tier === KanteTile.Tier.None ? KanteStyle.mutedTextColor : KanteStyle.positiveTextColor))
 
     implicitWidth: KanteStyle.unit(180)
-    implicitHeight: implicitWidth / stageAspect + (captioned ? KanteStyle.unit(34) : KanteStyle.unit(8))
+    implicitHeight: (width > 0 ? width : implicitWidth) / stageAspect + (captioned ? KanteStyle.unit(34) : KanteStyle.unit(8))
     activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: [tile.name, tile.figure].filter(part => part !== "").join(", ")
+    Accessible.onPressAction: tile.clicked()
 
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
     Keys.onSpacePressed: clicked()
 
     KanteCard {
+        objectName: "kanteTileCard"
         anchors.fill: parent
         color: KanteStyle.cardColor
-        barColor: tile._editShown ? KanteStyle.focusColor : tile.tone
+        barColor: tile._editShown ? KanteStyle.focusColor
+            : tile.tier === KanteTile.Tier.None ? KanteStyle.frameColor : tile.tone
         chamfer: KanteStyle.chamferSmall
     }
 
