@@ -32,9 +32,30 @@ Item {
         return null
     }
 
-    function description() {
+    function profile() {
         const controller = find(window.contentItem, "header").controller
-        return JSON.parse(controller.projectJson).characters.find(c => c.id === roleId).profile.description
+        return JSON.parse(controller.projectJson).characters.find(c => c.id === roleId).profile
+    }
+
+    function description() {
+        return profile().description
+    }
+
+    // A save leaves the field as it is: the cursor in it, what was selected still selected.
+    function saves(field, key, text) {
+        field.forceActiveFocus()
+        field.text = text
+        field.select(1, 3)
+        find(window.contentItem, "header").flushRequested()
+        if (profile()[key] !== text) {
+            fail("saving leaves " + key + " out: " + profile()[key])
+            return false
+        }
+        if (!field.activeFocus || field.selectedText !== text.slice(1, 3)) {
+            fail("saving changed the field " + key + ": '" + field.selectedText + "'")
+            return false
+        }
+        return true
     }
 
     Component.onCompleted: {
@@ -70,13 +91,9 @@ Item {
             }
             stop()
 
-            area.text = "Vor dem Speichern."
-            root.find(root.window.contentItem, "header").flushRequested()
-            if (root.description() !== "Vor dem Speichern.") {
-                return root.fail("saving leaves the typed field out: " + root.description())
-            }
-            if (!area.activeFocus) {
-                return root.fail("the cursor must stay in the field")
+            if (!root.saves(root.find(form, "summaryField"), "summary", "Ein Satz.")
+                    || !root.saves(area, "description", "Vor dem Speichern.")) {
+                return
             }
 
             area.text = "Vor dem Schließen."

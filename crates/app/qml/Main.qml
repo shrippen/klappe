@@ -50,12 +50,25 @@ Kirigami.ApplicationWindow {
     // Sends what is typed and not in the session yet: the form field with the cursor, which sends
     // when it is left, and the screenplay. Saving and closing do not leave a field by themselves.
     function flush() {
-        const field = root.activeFocusItem
-        if (field) {
-            field.focus = false
-            field.forceActiveFocus()
+        if (root.activeFocusItem) {
+            leaveAndReturn(root.activeFocusItem)
         }
         screenplay.flush()
+    }
+
+    // The field keeps what is selected; one that closes when it is left (the measure of the plan)
+    // does not get the keyboard back.
+    function leaveAndReturn(field) {
+        const [start, end] = [field.selectionStart, field.selectionEnd]
+        field.focus = false
+        if (!field.visible) {
+            return
+        }
+
+        field.forceActiveFocus()
+        if (end > start) {
+            field.select(start, end)
+        }
     }
 
     // Typing in the screenplay goes to the session at once, then the module changes.
