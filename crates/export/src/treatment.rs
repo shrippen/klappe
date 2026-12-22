@@ -59,6 +59,7 @@ pub(crate) fn treatment_pdf(treatment: &Treatment, paper: Paper) -> Result<Vec<u
         revision: None,
         title_page_mark: String::new(),
         closing_sections: Vec::new(),
+        notes_title: None,
     };
 
     Ok(pdf(&sheet))
@@ -154,12 +155,13 @@ fn close(pages: &mut Vec<ScriptPage>, lines: &mut Vec<ScriptLine>) {
     pages.push(ScriptPage {
         label,
         lines: std::mem::take(lines),
+        notes: Vec::new(),
     });
 }
 
 /// `text` broken at spaces into lines of at most `width` characters; a word longer than that
 /// is cut.
-fn wrap(text: &str, width: usize) -> Vec<String> {
+pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
 

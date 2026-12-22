@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    folder_named, move_project, rename_project, OnOutside, Saved, ServiceError, Session,
+    folder_named, move_project, rename_project, OnOutside, PrintNotes, Saved, ServiceError, Session,
 };
 
 fn example() -> PathBuf {
@@ -664,6 +664,7 @@ fn a_pdf_into_the_project_does_not_make_the_folder_again() {
         language: klappe_services::Language::German,
         revisions: klappe_services::Revisions::Off,
         highlight: Vec::new(),
+        notes: PrintNotes::Off,
     };
     rename_away(&dir);
 

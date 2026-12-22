@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    Draft, HeaderLine, Laid, Language, OnOutside, RevisionColor, Revisions, Saved, SceneNumbering,
-    SceneNumbers, ScenePlace, SceneStatus, ScriptPrint, ServiceError, Session,
+    Draft, HeaderLine, Laid, Language, OnOutside, PrintNotes, RevisionColor, Revisions, Saved,
+    SceneNumbering, SceneNumbers, ScenePlace, SceneStatus, ScriptPrint, ServiceError, Session,
 };
 
 const VERSIONS_FILE: &str = "drehbuch/fassungen.toml";
@@ -256,6 +256,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     language: Language::English,
     revisions: Revisions::On,
     highlight: Vec::new(),
+    notes: PrintNotes::Off,
 };
 
 fn pdf_of(s: &mut Session, name: &str, print: &ScriptPrint) -> String {

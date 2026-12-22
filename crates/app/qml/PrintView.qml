@@ -18,8 +18,8 @@ KanteListView {
 
     required property var controller
     required property var texts
-    /// `{ fontPt, ascentPt, pages: [{ width, height, boxes: [{ x, y, width, height, color }],
-    ///    texts: [{ x, y, bold, italic, underline, text, shaded }] }] }`.
+    /// `{ fontPt, ascentPt, pages: [{ width, height, boxes: [{ x, y, width, height, color,
+    ///    rule }], texts: [{ x, y, bold, italic, underline, size, text, shaded }] }] }`.
     property var sheet: ({ fontPt: 0, ascentPt: 0, pages: [] })
     /// Pixels per point: a 96 dpi screen shows the paper at its size; a narrower view less.
     readonly property real fullScale: 96 / 72
@@ -93,7 +93,8 @@ KanteListView {
                     y: modelData.y
                     width: modelData.width
                     height: modelData.height
-                    color: modelData.color
+                    // The line beside a note is ink: it follows the text of the theme.
+                    color: modelData.rule ? KanteStyle.textColor : modelData.color
                 }
             }
 
@@ -104,11 +105,11 @@ KanteListView {
                     required property int index
                     objectName: "line." + index
                     x: modelData.x
-                    y: modelData.y - sheetList.sheet.ascentPt
+                    y: modelData.y - sheetList.sheet.ascentPt * modelData.size / sheetList.sheet.fontPt
                     text: modelData.text
                     textFormat: Text.PlainText
                     font.family: KanteStyle.monoFamily
-                    font.pixelSize: sheetList.sheet.fontPt
+                    font.pixelSize: modelData.size
                     font.bold: modelData.bold
                     font.italic: modelData.italic
                     font.underline: modelData.underline

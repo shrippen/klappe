@@ -129,3 +129,29 @@ fn highlight_colours_speeches_and_refuses_strangers() {
     let pdf = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
     assert!(pdf.contains("re f Q"), "{pdf}");
 }
+
+/// K-17: `--notes` prints the notes beside the text.
+#[test]
+fn notes_are_printed_on_request() {
+    let dir = project("cli-notes");
+    let mut s = Session::open(&dir).unwrap();
+    s.set_script_text("INT. SAAL – TAG\n\nAnna geht. [[merk]]\n");
+    s.save(OnOutside::Ask).unwrap();
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-notes.pdf");
+
+    let output = script_pdf(&dir, "--scenes", "1", &out);
+    assert!(output.status.success());
+    let clean = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
+    assert!(!clean.contains("merk"), "{clean}");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_klappe-cli"))
+        .args(["script-pdf", "--notes", "--project"])
+        .arg(&dir)
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let noted = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
+    assert!(noted.contains("(merk) Tj"), "{noted}");
+}

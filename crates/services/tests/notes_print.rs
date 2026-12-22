@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 use klappe_model::ScriptPaper;
 use klappe_services::{
-    HeaderLine, Language, OnOutside, Revisions, SceneNumbers, ScriptPrint, ServiceError, Session,
+    HeaderLine, Language, OnOutside, PrintNotes, Revisions, SceneNumbers, ScriptPrint,
+    ServiceError, Session,
 };
 
 const NOTE: &str = "GEHEIM";
@@ -32,6 +33,7 @@ fn print(revisions: Revisions) -> ScriptPrint {
         language: Language::German,
         revisions,
         highlight: Vec::new(),
+        notes: PrintNotes::Off,
     }
 }
 

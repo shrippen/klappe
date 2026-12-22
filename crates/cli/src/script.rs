@@ -4,20 +4,37 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use klappe_services::{
-    error_text, lint_lines, treatment_missing_text, HeaderLine, Language, PrintPart, Revisions,
-    SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint,
+    error_text, lint_lines, treatment_missing_text, HeaderLine, Language, PrintNotes, PrintPart,
+    Revisions, SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint,
 };
 
 use crate::open::open_project;
 use crate::refuse;
 
 /// The flags of `script-pdf` that shape the print.
+#[derive(Debug, clap::Args)]
 pub(crate) struct PrintFlags {
-    pub(crate) highlight: Vec<String>,
+    /// Print the scene numbers at both sides of the headings.
+    #[arg(long)]
     pub(crate) scene_numbers: bool,
+    /// Print title and draft date at the top of every page.
+    #[arg(long)]
     pub(crate) header: bool,
+    /// Mark what changed since the last locked version: `*` in the margin and the next
+    /// revision's colour above the page number.
+    #[arg(long)]
     pub(crate) revisions: bool,
+    /// Print only the pages that carry a revision mark (DB-43), under their locked
+    /// numbers, without a title page; implies --revisions.
+    #[arg(long)]
     pub(crate) changed_pages: bool,
+    /// Lay a colour under the speeches of this character (K-15); repeat for more, each
+    /// gets its own.
+    #[arg(long, value_name = "NAME")]
+    pub(crate) highlight: Vec<String>,
+    /// Print the notes `[[…]]` small in the right margin, the text at 85 % (K-17).
+    #[arg(long)]
+    pub(crate) notes: bool,
 }
 
 /// What `script-pdf` prints, from its flags.
@@ -35,6 +52,10 @@ pub(crate) fn print_of(language: Language, flags: PrintFlags) -> ScriptPrint {
         },
         language,
         highlight: flags.highlight,
+        notes: match flags.notes {
+            true => PrintNotes::Margin,
+            false => PrintNotes::Off,
+        },
         revisions: if flags.changed_pages {
             Revisions::ChangedPages
         } else if flags.revisions {
@@ -131,6 +152,7 @@ pub(crate) fn sides_pdf(
 ) -> ExitCode {
     let print = ScriptPrint {
         highlight,
+        notes: PrintNotes::Off,
         scene_numbers: SceneNumbers::Shown,
         header: HeaderLine::Off,
         language,
@@ -222,6 +244,7 @@ mod tests {
             language: Language::English,
             revisions: Revisions::Off,
             highlight: Vec::new(),
+            notes: PrintNotes::Off,
         };
 
         let written = write_script_pdf(

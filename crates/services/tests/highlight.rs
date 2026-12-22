@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use klappe_model::{Character, FigureColor, Project};
 use klappe_services::{
-    HeaderLine, Language, PrintPart, Revisions, SceneNumbers, ScriptPrint, ServiceError, Session,
-    SheetPage,
+    HeaderLine, Language, PrintNotes, PrintPart, Revisions, SceneNumbers, ScriptPrint,
+    ServiceError, Session, SheetPage,
 };
 
 /// Anna speaks as ANNA (V.O.) and by her other name, Bert beside her in a dual dialogue.
@@ -46,6 +46,7 @@ fn print(names: &[&str]) -> ScriptPrint {
         language: Language::German,
         revisions: Revisions::Off,
         highlight: names.iter().map(|n| (*n).into()).collect(),
+        notes: PrintNotes::Off,
     }
 }
 

@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    error_text, HeaderLine, Language, OnOutside, Report, ReportFormat, Revisions, SceneNumbers,
-    ScriptPrint, ServiceError, Session,
+    error_text, HeaderLine, Language, OnOutside, PrintNotes, Report, ReportFormat, Revisions,
+    SceneNumbers, ScriptPrint, ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
@@ -16,6 +16,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     language: Language::English,
     revisions: Revisions::On,
     highlight: Vec::new(),
+    notes: PrintNotes::Off,
 };
 
 /// Paragraphs of action in a scene (two rows each; one A4 page holds 59 rows), so scenes

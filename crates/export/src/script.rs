@@ -14,6 +14,7 @@
 //! One column is 1/10 inch (7.2 pt, Courier 12 pt), one row 1/6 inch (12 pt).
 
 mod highlight;
+mod notes;
 
 use std::fmt::Write;
 
@@ -23,7 +24,8 @@ use crate::canvas::num;
 use crate::layout::{paper_mm, PT_PER_MM};
 use crate::pdf::{pdf_string, write_text, Bookmark, DocInfo, TextPage};
 
-pub use highlight::PlacedBox;
+pub use highlight::{BoxKind, PlacedBox};
+pub use notes::ScriptNote;
 
 const COLUMN_PT: f64 = 7.2;
 pub(crate) const ROW_PT: f64 = 12.0;
@@ -134,6 +136,8 @@ pub struct ScriptPage {
     /// Shown top right, e.g. `2.`; the first page has none.
     pub label: Option<String>,
     pub lines: Vec<ScriptLine>,
+    /// The notes beside its rows, by row (K-17); only the notes version prints them.
+    pub notes: Vec<ScriptNote>,
 }
 
 /// The title page, from the title page keys of the screenplay. Empty parts are left out.
@@ -176,6 +180,9 @@ pub struct ScriptSheet {
     pub title_page_mark: String,
     /// The sections after the last scene, at the end of the last page.
     pub closing_sections: Vec<ScriptSection>,
+    /// The heading of the pages of long notes; set, the pages print as the notes version
+    /// (K-17).
+    pub notes_title: Option<String>,
 }
 
 /// A text on a page: `x_pt` from the left edge, its baseline `baseline_pt` below the top.
@@ -186,6 +193,8 @@ pub struct Placed {
     pub face: Face,
     pub underline: Underline,
     pub text: String,
+    /// The size of its type, in points.
+    pub size_pt: f64,
 }
 
 /// A page as it prints, upright, in points.
@@ -221,9 +230,15 @@ pub(crate) fn sheet_pages(sheet: &ScriptSheet) -> Vec<SheetPage> {
         let texts = title_texts(&sheet.title_page, sheet.columns, height_pt);
         pages.push(page(texts, Vec::new()));
     }
-    for one in &sheet.pages {
-        pages.push(page(page_texts(sheet, one), highlight::boxes(one)));
+    let mut body: Vec<SheetPage> = sheet
+        .pages
+        .iter()
+        .map(|one| page(page_texts(sheet, one), highlight::boxes(one)))
+        .collect();
+    if let Some(title) = &sheet.notes_title {
+        notes::add(sheet, title, &mut body);
     }
+    pages.append(&mut body);
     if pages.is_empty() {
         pages.push(page(Vec::new(), Vec::new()));
     }
@@ -373,7 +388,7 @@ fn text_ops(out: &mut String, placed: &Placed, height_pt: f64) {
     let _ = writeln!(
         out,
         "BT /{font} {} Tf {} {} Td ({}) Tj ET",
-        num(FONT_PT),
+        num(placed.size_pt),
         num(placed.x_pt),
         num(y_pt),
         pdf_string(&placed.text)
@@ -384,14 +399,15 @@ fn text_ops(out: &mut String, placed: &Placed, height_pt: f64) {
     }
 
     // A line under the characters, not under the spaces after them.
-    let under_pt = y_pt - UNDERLINE_DROP_PT;
+    let scale = placed.size_pt / FONT_PT;
+    let under_pt = y_pt - UNDERLINE_DROP_PT * scale;
     let _ = writeln!(
         out,
         "{} w {} {} m {} {} l S",
-        num(UNDERLINE_PT),
+        num(UNDERLINE_PT * scale),
         num(placed.x_pt),
         num(under_pt),
-        num(placed.x_pt + width_pt(placed.text.trim_end())),
+        num(placed.x_pt + width_pt(placed.text.trim_end()) * scale),
         num(under_pt)
     );
 }
@@ -418,6 +434,7 @@ fn place_run(
         face,
         underline,
         text: text.to_owned(),
+        size_pt: FONT_PT,
     });
 }
 

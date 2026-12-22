@@ -4,8 +4,8 @@
 use std::path::Path;
 
 use klappe_services::{
-    error_text, HeaderLine, Laid, Language, OnOutside, PrintPart, Revisions, SceneNumbers,
-    ScriptPaper, ScriptPrint, ServiceError, Session,
+    error_text, HeaderLine, Laid, Language, OnOutside, PrintNotes, PrintPart, Revisions,
+    SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
@@ -14,6 +14,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     language: Language::English,
     revisions: Revisions::Off,
     highlight: Vec::new(),
+    notes: PrintNotes::Off,
 };
 
 /// Rows of action in a scene; one A4 page holds 59 rows, so a scene runs over a page.

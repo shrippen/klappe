@@ -784,9 +784,10 @@ pub mod qobject {
         fn set_format_check(self: Pin<&mut Self>, key: &QString, on: bool) -> bool;
 
         /// The screenplay's pages as they print (D-15), laid out from the session's text now:
-        /// `{ fontPt, ascentPt, pages: [{ width, height, boxes: [{ x, y, width, height, color }],
-        /// texts: [{ x, y, bold, italic, underline, text, shaded }] }] }`, in points from the
-        /// page's top left; `y` is a text's baseline and a box's top, `shaded` a text on a box.
+        /// `{ fontPt, ascentPt, pages: [{ width, height, boxes: [{ x, y, width, height, color,
+        /// rule }], texts: [{ x, y, bold, italic, underline, size, text, shaded }] }] }`, in
+        /// points from the page's top left; `y` is a text's baseline and a box's top, `shaded` a
+        /// text on a box, `rule` the line beside a note.
         /// Scene numbers shown, no header.
         #[qinvokable]
         #[cxx_name = "scriptPrintJson"]

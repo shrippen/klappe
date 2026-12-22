@@ -12,7 +12,16 @@ use super::{ScriptPage, COLUMN_PT, LEFT_PT, ROW_PT, TOP_PT};
 use crate::canvas::num;
 use crate::palette::highlight;
 
-/// A filled field on a page, under the text: `x_pt` from the left edge, `y_pt` its top below
+/// What a box on a page is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoxKind {
+    /// The field under a highlighted line (K-15).
+    Highlight,
+    /// The thin line left of a note (K-17).
+    Rule,
+}
+
+/// A filled box on a page, under the text: `x_pt` from the left edge, `y_pt` its top below
 /// the top of the page.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlacedBox {
@@ -21,6 +30,7 @@ pub struct PlacedBox {
     pub width_pt: f64,
     pub height_pt: f64,
     pub color: [u8; 3],
+    pub kind: BoxKind,
 }
 
 impl PlacedBox {
@@ -47,6 +57,7 @@ pub(super) fn boxes(page: &ScriptPage) -> Vec<PlacedBox> {
                 width_pt: chars as f64 * COLUMN_PT,
                 height_pt: ROW_PT,
                 color,
+                kind: BoxKind::Highlight,
             })
         })
         .collect()

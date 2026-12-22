@@ -11,9 +11,9 @@ use klappe_services::{
     error_text, treatment_missing_text, ReportRow, ScriptFormat, ScriptFormatRow,
 };
 use klappe_services::{
-    ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, PrintPart, Report, ReportFormat,
-    Revisions, SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, Session, ShotOrder, Texts,
-    VideoOptions, VideoRange, VideoSize, FFMPEG,
+    ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, PrintNotes, PrintPart, Report,
+    ReportFormat, Revisions, SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, Session,
+    ShotOrder, Texts, VideoOptions, VideoRange, VideoSize, FFMPEG,
 };
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -470,6 +470,7 @@ impl qobject::Controller {
                 _ => Revisions::Off,
             },
             highlight: Vec::new(),
+            notes: PrintNotes::Off,
         };
         let part = print_part(&scope.to_string(), &selection.to_string());
         let result = s.export_script_on(&path, &print, &part, paper);

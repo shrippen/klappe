@@ -104,7 +104,9 @@ pub use project_edit::{
 pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
 pub use script_format::{ScriptFormat, ScriptLoss};
-pub use script_pages::{HeaderLine, PageBreak, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint};
+pub use script_pages::{
+    HeaderLine, PageBreak, PrintNotes, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint,
+};
 pub use script_part::PrintPart;
 pub use script_refs::{ChangeKind, ScriptChange};
 pub use session::track_of;
@@ -146,8 +148,8 @@ pub use klappe_export::{DrawingTexts, LampTexts, ShotColumns, ShotTexts, Texts, 
 pub use klappe_export::base64;
 // The screenplay's pages as they print, for a surface's print view (D-15).
 pub use klappe_export::{
-    Face as PrintFace, Placed, PlacedBox, SheetPage, Underline as PrintUnderline, SCRIPT_ASCENT_PT,
-    SCRIPT_FONT_PT,
+    BoxKind, Face as PrintFace, Placed, PlacedBox, SheetPage, Underline as PrintUnderline,
+    SCRIPT_ASCENT_PT, SCRIPT_FONT_PT,
 };
 pub use klappe_model::{
     same_character_name, same_place_name, Angle, Arrival, Blocked, CameraBody, CameraPresets,

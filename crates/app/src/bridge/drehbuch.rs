@@ -9,9 +9,9 @@ use cxx_qt_lib::QString;
 use klappe_services::{
     can_suggest, cue_above, enter_step, error_text, line_slot, move_entry, outline, outline_info,
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
-    typed_caps, visible_entries, Align, Context, EnterStep, FormatCheck, FormatCheckRow, Gap,
-    HeaderLine, ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry, OutlineKind,
-    PlacedBox, PrintUnderline, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage,
+    typed_caps, visible_entries, Align, BoxKind, Context, EnterStep, FormatCheck, FormatCheckRow,
+    Gap, HeaderLine, ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry, OutlineKind,
+    PlacedBox, PrintNotes, PrintUnderline, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage,
     ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage, Slot, Switch,
     TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
@@ -188,6 +188,7 @@ pub(super) fn print_json(pages: &[SheetPage]) -> String {
                         "bold": t.face.is_bold(),
                         "italic": t.face.is_italic(),
                         "underline": t.underline == PrintUnderline::Yes,
+                        "size": t.size_pt,
                         "text": t.text,
                         "shaded": page.boxes.iter().any(|b| b.holds(t.x_pt, t.baseline_pt)),
                     })
@@ -217,6 +218,7 @@ fn box_json(field: &PlacedBox) -> Value {
         "width": field.width_pt,
         "height": field.height_pt,
         "color": format!("#{r:02x}{g:02x}{b:02x}"),
+        "rule": field.kind == BoxKind::Rule,
     })
 }
 
@@ -478,6 +480,7 @@ impl qobject::Controller {
             language: self.rust().language,
             revisions: Revisions::Off,
             highlight: Vec::new(),
+            notes: PrintNotes::Off,
         };
         let Some(s) = self.as_mut().session() else {
             return q(&print_json(&[]));

@@ -2,8 +2,9 @@
 #![allow(clippy::unwrap_used)]
 
 use klappe_export::{
-    script_pdf, script_sheet_pages, Face, Paper, Revised, SceneNumbers, ScriptLine, ScriptPage,
-    ScriptRun, ScriptSection, ScriptSheet, TitlePage, Underline,
+    script_pdf, script_sheet_pages, BoxKind, Face, Paper, Placed, Revised, SceneNumbers,
+    ScriptLine, ScriptNote, ScriptPage, ScriptRun, ScriptSection, ScriptSheet, SheetPage,
+    TitlePage, Underline,
 };
 
 fn line(row: usize, col: usize, text: &str) -> ScriptLine {
@@ -33,10 +34,12 @@ fn sheet() -> ScriptSheet {
             ScriptPage {
                 label: None,
                 lines: vec![heading, line(2, 22, "ANNA")],
+                notes: Vec::new(),
             },
             ScriptPage {
                 label: Some("2.".into()),
                 lines: vec![line(0, 10, "Hello (again).")],
+                notes: Vec::new(),
             },
         ],
         scene_numbers: SceneNumbers::Hidden,
@@ -44,6 +47,7 @@ fn sheet() -> ScriptSheet {
         revision: None,
         title_page_mark: String::new(),
         closing_sections: Vec::new(),
+        notes_title: None,
     }
 }
 
@@ -342,10 +346,12 @@ fn scenes_sheet() -> ScriptSheet {
                 heading(0, "1", "INT. LEUCHTTURM – NACHT"),
                 heading(10, "2", "EXT. STRAND - TAG"),
             ],
+            notes: Vec::new(),
         },
         ScriptPage {
             label: Some("2.".into()),
             lines: vec![heading(5, "3", "INT. KÜCHE (ALT) - ABEND")],
+            notes: Vec::new(),
         },
     ];
 
@@ -686,4 +692,91 @@ fn the_colours_differ_and_start_over() {
         assert!(!colours[..i].contains(one), "{colours:?}");
     }
     assert_eq!(colours[4], colours[0]);
+}
+
+fn note(row: usize, text: &str) -> ScriptNote {
+    ScriptNote {
+        row,
+        text: text.into(),
+        from: "Page 1, scene 12".into(),
+    }
+}
+
+fn noted(notes: Vec<ScriptNote>) -> ScriptSheet {
+    let mut s = sheet();
+    s.notes_title = Some("Notes".into());
+    s.scene_numbers = SceneNumbers::Shown;
+    s.pages[0].notes = notes;
+
+    s
+}
+
+/// The rows of the margin column of a page: texts in the small type.
+fn margin(page: &SheetPage) -> Vec<&Placed> {
+    page.texts.iter().filter(|t| t.size_pt == 7.0).collect()
+}
+
+/// K-17: the set text at 85 %, the note beside its row right of everything set, within 10 mm
+/// of the edge, in rows of at least 12 characters; the title page stays.
+#[test]
+fn a_note_stands_right_of_the_shrunk_text() {
+    let mut s = noted(vec![note(2, "Check the light over the whole stage again")]);
+    s.title_page.title = "Night".into();
+    s.pages[0].lines[0].revised = Revised::Marked("**");
+
+    let pages = script_sheet_pages(&s);
+
+    assert_eq!(pages[0].texts[0].size_pt, 12.0);
+    let page = &pages[1];
+    let rows = margin(page);
+    let set = page.texts.iter().filter(|t| t.size_pt != 7.0);
+    let right = set.clone().fold(0.0_f64, |max, t| {
+        max.max(t.x_pt + t.text.chars().count() as f64 * 0.6 * t.size_pt)
+    });
+    assert!(set.clone().all(|t| t.size_pt == 12.0 * 0.85));
+    assert_eq!(
+        rows[0].baseline_pt,
+        (72.0 + 2.0 * 12.0) * 0.85 + 10.0 * 0.85
+    );
+    assert!(rows[0].x_pt > right);
+    assert!(rows.len() > 1);
+    assert!(rows
+        .iter()
+        .all(|t| t.x_pt + t.text.chars().count() as f64 * 4.2 <= page.width_pt - 28.34));
+    assert!(rows.iter().any(|t| t.text.chars().count() >= 12));
+    let rule = page.boxes.iter().find(|b| b.kind == BoxKind::Rule).unwrap();
+    assert!(rule.x_pt > right && rule.x_pt < rows[0].x_pt);
+    assert_eq!(pages.len(), 3);
+}
+
+/// K-17: notes below each other never overlap; what does not fit ends in `…` and stands
+/// whole on pages at the end.
+#[test]
+fn long_notes_are_cut_and_stand_whole_at_the_end() {
+    let long = "word ".repeat(900);
+    let s = noted(vec![note(2, &long), note(2, "Short one"), note(3, &long)]);
+
+    let pages = script_sheet_pages(&s);
+
+    let rows = margin(&pages[0]);
+    assert!(rows
+        .windows(2)
+        .all(|w| w[0].baseline_pt + 8.0 < w[1].baseline_pt));
+    assert!(rows
+        .iter()
+        .all(|t| t.baseline_pt < pages[0].height_pt - 60.0));
+    assert!(rows.iter().any(|t| t.text.ends_with('…')));
+    assert!(rows.iter().any(|t| t.text == "Short one"));
+
+    let end: Vec<&SheetPage> = pages[2..].iter().collect();
+    assert!(end.len() > 1);
+    assert!(end.iter().all(|p| p.texts[0].text == "Notes"));
+    let words: usize = end
+        .iter()
+        .flat_map(|p| &p.texts)
+        .map(|t| t.text.matches("word").count())
+        .sum();
+    assert_eq!(words, 1800);
+    let whole = end.iter().flat_map(|p| &p.texts);
+    assert_eq!(whole.filter(|t| t.text == "Page 1, scene 12").count(), 2);
 }

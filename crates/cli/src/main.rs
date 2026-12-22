@@ -12,7 +12,7 @@
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //!                       [--scene-numbers] [--header] [--revisions] [--changed-pages]
-//!                       [--scenes <list> | --pages <list>] [--highlight <name>]...
+//!                       [--scenes <list> | --pages <list>] [--highlight <name>]... [--notes]
 //! klappe-cli treatment-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
@@ -150,20 +150,6 @@ enum Command {
         /// Language of (MORE) and (CONT'D) when the project has none; the system's if left out.
         #[arg(long, value_enum)]
         language: Option<LanguageArg>,
-        /// Print the scene numbers at both sides of the headings.
-        #[arg(long)]
-        scene_numbers: bool,
-        /// Print title and draft date at the top of every page.
-        #[arg(long)]
-        header: bool,
-        /// Mark what changed since the last locked version: `*` in the margin and the next
-        /// revision's colour above the page number.
-        #[arg(long)]
-        revisions: bool,
-        /// Print only the pages that carry a revision mark (DB-43), under their locked
-        /// numbers, without a title page; implies --revisions.
-        #[arg(long)]
-        changed_pages: bool,
         /// Print only the pages of these scenes by their printed numbers, as `12, 14, 20-23`,
         /// under their page numbers (K-12).
         #[arg(long, conflicts_with = "pages")]
@@ -171,10 +157,8 @@ enum Command {
         /// Print only these pages by their numbers, as `3-7, 9, 12A` (K-12).
         #[arg(long)]
         pages: Option<String>,
-        /// Lay a colour under the speeches of this character (K-15); repeat for more, each
-        /// gets its own.
-        #[arg(long, value_name = "NAME")]
-        highlight: Vec<String>,
+        #[command(flatten)]
+        flags: PrintFlags,
     },
     /// The treatment as PDF in Courier (K-18): title and author, the sections as headings and
     /// the synopses of the scenes as paragraphs; names the scenes without a synopsis on stderr.
@@ -329,21 +313,10 @@ fn main() -> ExitCode {
             out,
             paper,
             language,
-            scene_numbers,
-            header,
-            revisions,
-            changed_pages,
             scenes,
             pages,
-            highlight,
+            flags,
         } => {
-            let flags = PrintFlags {
-                highlight,
-                scene_numbers,
-                header,
-                revisions,
-                changed_pages,
-            };
             let print = print_of(language_of(language), flags);
 
             script_pdf(&project, &out, paper, (&print, &part_of(scenes, pages)))

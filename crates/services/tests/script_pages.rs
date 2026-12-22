@@ -5,9 +5,9 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    HeaderLine, Language, LineSlack, Numbering, PrintFace, PrintPart, PrintUnderline, ProjectEdit,
-    Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper, ScriptPrint, ScriptSetup,
-    ScriptWords, ServiceError, Session,
+    HeaderLine, Language, LineSlack, Numbering, PrintFace, PrintNotes, PrintPart, PrintUnderline,
+    ProjectEdit, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper, ScriptPrint,
+    ScriptSetup, ScriptWords, ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
@@ -16,6 +16,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     language: Language::English,
     revisions: Revisions::Off,
     highlight: Vec::new(),
+    notes: PrintNotes::Off,
 };
 
 fn session(name: &str, text: &str) -> Session {

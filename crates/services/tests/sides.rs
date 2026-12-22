@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use klappe_model::{Character, FigureColor, Project};
 use klappe_services::{
-    HeaderLine, Language, Revisions, SceneNumbers, ScriptPrint, ServiceError, Session,
+    HeaderLine, Language, PrintNotes, Revisions, SceneNumbers, ScriptPrint, ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
@@ -14,6 +14,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     language: Language::English,
     revisions: Revisions::Off,
     highlight: Vec::new(),
+    notes: PrintNotes::Off,
 };
 
 /// Scene 3 is spoken by ANNI, Anna's other name; in 4 Bert speaks as the second of a dual

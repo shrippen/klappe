@@ -106,7 +106,8 @@ fn tab_turns_an_empty_line() {
     assert_eq!(tab_json("Text", "a"), "");
 }
 use klappe_services::{
-    PageBreak, Placed, PlacedBox, PrintFace, PrintUnderline, SceneSpan, ScriptPages, SheetPage,
+    BoxKind, PageBreak, Placed, PlacedBox, PrintFace, PrintUnderline, SceneSpan, ScriptPages,
+    SheetPage,
 };
 
 /// Texts keep their place in points and their face.
@@ -121,6 +122,7 @@ fn a_page_lists_its_texts_in_points() {
             face: PrintFace::BoldItalic,
             underline: PrintUnderline::Yes,
             text: "INT. SAAL".into(),
+            size_pt: 10.2,
         }],
         boxes: vec![PlacedBox {
             x_pt: 108.0,
@@ -128,6 +130,7 @@ fn a_page_lists_its_texts_in_points() {
             width_pt: 64.8,
             height_pt: 12.0,
             color: [0xaa, 0xc4, 0xe0],
+            kind: BoxKind::Highlight,
         }],
     };
 
@@ -141,9 +144,11 @@ fn a_page_lists_its_texts_in_points() {
     assert_eq!(text["italic"], true);
     assert_eq!(text["underline"], true);
     assert_eq!(text["shaded"], true);
+    assert_eq!(text["size"], 10.2);
     let field = &v["pages"][0]["boxes"][0];
     assert_eq!(field["y"], 72.0);
     assert_eq!(field["color"], "#aac4e0");
+    assert_eq!(field["rule"], false);
 }
 
 /// The layout reaches the editor as the lines the pages start at and each scene's page;

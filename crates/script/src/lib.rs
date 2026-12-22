@@ -25,6 +25,7 @@ mod kinds;
 mod lcs;
 mod lint;
 mod lint_fix;
+mod margin;
 mod numbering;
 mod outline;
 mod pages;
@@ -61,6 +62,7 @@ pub use inline::{inline_notes, inline_runs, plain_text, strip_notes, Marks, Run}
 pub use kinds::{located_kinds, text_kinds, TextKind};
 pub use lint::{check, check_with, Finding};
 pub use lint_fix::{fix, fixable};
+pub use margin::{element_notes, ElementNote};
 pub use numbering::{
     is_omitted, number_key, number_scenes, same_number, NumberMode, NumberRules, OMITTED_DE,
     OMITTED_EN,

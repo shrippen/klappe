@@ -7,8 +7,8 @@ use super::Session;
 use crate::catalog::Language;
 use crate::error::ServiceError;
 use crate::script_pages::{
-    lay_out, HeaderLine, Layout, PageLock, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint,
-    Source,
+    lay_out, HeaderLine, Layout, PageLock, PrintNotes, SceneNumbers, SceneSpan, ScriptPages,
+    ScriptPrint, Source,
 };
 use crate::script_part::PrintPart;
 use crate::session::Revisions;
@@ -269,6 +269,7 @@ impl Session {
         let plain = ScriptPrint {
             header: HeaderLine::Off,
             revisions: Revisions::Off,
+            notes: PrintNotes::Off,
             ..print.clone()
         };
         let speech = self.speech_of(&layout, print)?;
@@ -392,6 +393,7 @@ impl Session {
             language,
             revisions: Revisions::ChangedPages,
             highlight: Vec::new(),
+            notes: PrintNotes::Off,
         };
 
         self.part_sheet(&layout, &setup, &print, &PrintPart::Book)

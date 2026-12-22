@@ -6,6 +6,8 @@
 //!                                                      └─► export::ScriptSheet (the PDF)
 //! ```
 
+mod notes;
+
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use klappe_export::{
@@ -88,6 +90,8 @@ impl ScriptPages {
 
 /// The catalogue key of the title page's bookmark.
 const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
+/// The catalogue key of the heading of the long notes.
+const NOTES_TITLE_KEY: &str = "script.notesTitle";
 
 /// The line above a screenplay's pages in the PDF.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,6 +99,15 @@ pub enum HeaderLine {
     Off,
     /// The title, and the draft date if the title page has one.
     Title,
+}
+
+/// Whether the notes `[[…]]` are printed beside the text (K-17).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PrintNotes {
+    #[default]
+    Off,
+    /// Small in the right margin, the set text at 85 %; the line and page breaks stay.
+    Margin,
 }
 
 /// What a screenplay PDF is asked to be (DB-70).
@@ -108,6 +121,7 @@ pub struct ScriptPrint {
     pub revisions: Revisions,
     /// Figures whose speeches get a colour each, in this order (K-15).
     pub highlight: Vec<String>,
+    pub notes: PrintNotes,
 }
 
 /// A laid-out screenplay, kept for the next export and for the editor.
@@ -319,7 +333,12 @@ impl Layout {
         let only_changed = print.revisions == Revisions::ChangedPages && revision.is_some();
         let loose = only_changed || keep.is_some();
         let (mut above, closing) = self.sections();
-        let pages = self.script_pages((revision, speech), (only_changed, keep), &mut above);
+        let words = text_language(setup, print.language);
+        let noted = print.notes == PrintNotes::Margin;
+        let mut pages = self.script_pages((revision, speech), (only_changed, keep), &mut above);
+        if noted {
+            self.add_notes(&mut pages, words);
+        }
 
         // The fields in the order of `TITLE_KEYS`, so a new spelling there reaches the PDF.
         let [title, credit, author, source, draft_date, contact] =
@@ -349,11 +368,12 @@ impl Layout {
             },
             columns: TEXT_COLUMNS,
             title_page,
-            pages,
+            pages: pages.into_iter().map(|(_, page)| page).collect(),
             scene_numbers: print.scene_numbers,
             header,
             revision: revision.map(|r| r.header.clone()),
-            title_page_mark: text_language(setup, print.language).text(TITLE_PAGE_KEY),
+            title_page_mark: words.text(TITLE_PAGE_KEY),
+            notes_title: noted.then(|| words.text(NOTES_TITLE_KEY)),
             // Loose sheets of a revision are not the script's outline.
             closing_sections: if loose { Vec::new() } else { closing },
         }
@@ -438,7 +458,7 @@ impl Layout {
         (revision, speech): (Option<&Revision>, &Speech),
         (only_changed, keep): (bool, Option<&BTreeSet<usize>>),
         above: &mut HashMap<usize, Vec<ScriptSection>>,
-    ) -> Vec<ScriptPage> {
+    ) -> Vec<(usize, ScriptPage)> {
         let printed = printed_numbers(&self.located);
         let number_of = |element: usize| {
             printed
@@ -452,47 +472,61 @@ impl Layout {
             .iter()
             .enumerate()
             .filter(|(place, _)| keep.is_none_or(|keep| keep.contains(place)))
-            .map(|(_, page)| page)
-            .filter(|page| !only_changed || self.page_changed(page, revision))
-            .map(|page| ScriptPage {
-                label: (page.number > 1).then(|| format!("{}.", page.label)),
-                lines: page
-                    .lines
-                    .iter()
-                    .map(|line| ScriptLine {
-                        row: line.row,
-                        col: line.x,
-                        text: line.text.clone(),
-                        face: face_of(line.kind, Marks::default()),
-                        runs: line
-                            .runs
+            .filter(|(_, page)| !only_changed || self.page_changed(page, revision))
+            .map(|(place, page)| {
+                (
+                    place,
+                    ScriptPage {
+                        label: (page.number > 1).then(|| format!("{}.", page.label)),
+                        lines: page
+                            .lines
                             .iter()
-                            .map(|run| ScriptRun {
-                                start: run.start,
-                                end: run.end,
-                                face: face_of(line.kind, run.marks),
-                                underline: match run.marks.underline {
-                                    true => Underline::Yes,
-                                    false => Underline::No,
+                            .map(|line| ScriptLine {
+                                row: line.row,
+                                col: line.x,
+                                text: line.text.clone(),
+                                face: face_of(line.kind, Marks::default()),
+                                runs: line
+                                    .runs
+                                    .iter()
+                                    .map(|run| ScriptRun {
+                                        start: run.start,
+                                        end: run.end,
+                                        face: face_of(line.kind, run.marks),
+                                        underline: match run.marks.underline {
+                                            true => Underline::Yes,
+                                            false => Underline::No,
+                                        },
+                                    })
+                                    .collect(),
+                                revised: self.revised(line, revision),
+                                highlight: highlight_of(line, speech),
+                                sections: match (line.kind, line.offset) {
+                                    (PageKind::Heading, 0) => {
+                                        above.remove(&line.element).unwrap_or_default()
+                                    }
+                                    _ => Vec::new(),
+                                },
+                                scene_number: match (line.kind, line.offset) {
+                                    (PageKind::Heading, 0) => number_of(line.element),
+                                    _ => None,
                                 },
                             })
                             .collect(),
-                        revised: self.revised(line, revision),
-                        highlight: highlight_of(line, speech),
-                        sections: match (line.kind, line.offset) {
-                            (PageKind::Heading, 0) => {
-                                above.remove(&line.element).unwrap_or_default()
-                            }
-                            _ => Vec::new(),
-                        },
-                        scene_number: match (line.kind, line.offset) {
-                            (PageKind::Heading, 0) => number_of(line.element),
-                            _ => None,
-                        },
-                    })
-                    .collect(),
+                        notes: Vec::new(),
+                    },
+                )
             })
             .collect()
+    }
+
+    /// Gives each of `pages` (by its place among all) its notes.
+    fn add_notes(&self, pages: &mut [(usize, ScriptPage)], words: Language) {
+        let mut notes = notes::margin_notes(self, words);
+
+        for (place, page) in pages {
+            page.notes = notes.remove(place).unwrap_or_default();
+        }
     }
 
     /// Whether whoever holds the last locked version needs the page (DB-43): a sheet of struck

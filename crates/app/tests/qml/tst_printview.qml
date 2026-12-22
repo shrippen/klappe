@@ -16,12 +16,14 @@ TestCase {
     readonly property var sheet: ({
         fontPt: 12, ascentPt: 10,
         pages: [{ width: 595, height: 842, boxes: [
-            { x: 108, y: 72, width: 57.6, height: 12, color: "#aac4e0" }
+            { x: 108, y: 72, width: 57.6, height: 12, color: "#aac4e0", rule: false },
+            { x: 480, y: 72, width: 0.5, height: 10, color: "#282828", rule: true }
         ], texts: [
-            { x: 108, y: 82, bold: false, italic: false, underline: false, text: "Sie ist ", shaded: true },
-            { x: 165.6, y: 82, bold: true, italic: false, underline: false, text: "sehr" },
-            { x: 201.6, y: 82, bold: false, italic: true, underline: false, text: "müde" },
-            { x: 266.4, y: 82, bold: true, italic: true, underline: true, text: "allein" }
+            { x: 108, y: 82, bold: false, italic: false, underline: false, size: 12, text: "Sie ist ", shaded: true },
+            { x: 165.6, y: 82, bold: true, italic: false, underline: false, size: 12, text: "sehr" },
+            { x: 201.6, y: 82, bold: false, italic: true, underline: false, size: 12, text: "müde" },
+            { x: 266.4, y: 82, bold: true, italic: true, underline: true, size: 12, text: "allein" },
+            { x: 484, y: 82, bold: false, italic: false, underline: false, size: 7, text: "Notiz" }
         ] }]
     })
 
@@ -75,6 +77,16 @@ TestCase {
         verify(Qt.colorEqual(field.color, "#aac4e0"))
         verify(Qt.colorEqual(line(view, 0).color, KanteStyle.stripInk))
         verify(Qt.colorEqual(line(view, 1).color, KanteStyle.textColor))
+    }
+
+    function test_a_note_is_small_beside_its_rule() {
+        const view = createTemporaryObject(viewComponent, tc)
+        view.reload()
+        wait(50)
+
+        compare(line(view, 4).font.pixelSize, 7)
+        const rule = findChild(view.itemAtIndex(0), "box.1")
+        verify(Qt.colorEqual(rule.color, KanteStyle.textColor))
     }
 
     Component {
