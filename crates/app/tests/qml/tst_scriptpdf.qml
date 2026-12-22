@@ -17,12 +17,12 @@ TestCase {
         id: fake
         property string status: ""
         property var calls: []
-        // The speakers of the book, and what the controller says about the changed pages.
+        // The speakers of the book.
         property var figures: []
-        property string changedError: ""
-        // The lists asked about, in order; in an object, so the dialog's binding does not
+        property int sessionRevision: 0
+        // The lists asked about, in order, and the answer for the changed pages; in an object, so the dialog's binding does not
         // hang on the log.
-        readonly property var log: ({ asked: [] })
+        readonly property var log: ({ asked: [], changedError: "" })
 
         function clearStatus() {}
         function scriptFile(extension) { return "file:///work/Wartburg." + extension }
@@ -35,7 +35,7 @@ TestCase {
         function printPartError(scope, selection, paper) {
             log.asked.push(selection)
             if (scope === "changed") {
-                return changedError
+                return log.changedError
             }
             if (scope === "pages") {
                 return selection === "2" && paper !== "letter" ? "Nicht im Buch: 2" : ""
@@ -63,7 +63,7 @@ TestCase {
     function init() {
         fake.calls = []
         fake.log.asked = []
-        fake.changedError = ""
+        fake.log.changedError = ""
         fake.figures = [{ name: "Anna", replies: 4 }, { name: "Bert", replies: 2 }]
     }
 
@@ -275,7 +275,7 @@ TestCase {
 
     // The controller refuses in the dialog, before a file is asked for.
     function test_changed_pages_are_checked_in_the_dialog() {
-        fake.changedError = "Keine Seite ist geändert seit der gesperrten Fassung."
+        fake.log.changedError = "Keine Seite ist geändert seit der gesperrten Fassung."
         const dialog = make()
         dialog.request()
         tryCompare(dialog, "opened", true)
@@ -283,7 +283,22 @@ TestCase {
         findChild(dialog.contentItem, "scope").activated(4)
 
         compare(dialog.acceptEnabled, false)
-        compare(findChild(dialog.contentItem, "partError").text, fake.changedError)
+        compare(findChild(dialog.contentItem, "partError").text, fake.log.changedError)
+    }
+
+    // Another program may change the book while the dialog is open.
+    function test_a_changed_book_is_checked_again() {
+        fake.log.changedError = "Keine Seite ist geändert seit der gesperrten Fassung."
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "scope").activated(4)
+        compare(dialog.acceptEnabled, false)
+
+        fake.log.changedError = ""
+        fake.sessionRevision++
+
+        compare(dialog.acceptEnabled, true)
     }
 
     // A check lays out the whole book: not one per key.

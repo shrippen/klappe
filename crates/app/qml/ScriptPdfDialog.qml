@@ -53,6 +53,8 @@ FormDialog {
         if (scope === "sides" && figures.length === 0) {
             return texts.t("error.noReplies")
         }
+        // A changed book is checked again.
+        controller.sessionRevision
         return controller.printPartError(scope, selection, paper)
     }
     readonly property var scopes: ["book", "scenes", "pages", "sides", "changed"]
