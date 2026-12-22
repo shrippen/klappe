@@ -272,8 +272,6 @@ pub struct Session {
     own: klappe_store::Tree,
     /// Files changed on disk and in the session, which no save or check has settled yet.
     conflicts: Vec<OutsideFile>,
-    /// Photos that had no owner at the opening; a save may remove them (`session/photos.rs`).
-    orphans: HashSet<String>,
 }
 
 /// A camera the 3D view looks through, with the scene and plan it was chosen on: it ends

@@ -4,7 +4,7 @@
 //! save(dir, project, script) ──► store ──► projekt.toml, figuren.toml, drehorte/, szenen.toml, szenen/, breakdown/, personen.toml, kontakte.toml, drehplan/
 //! load(dir)                  ◄──         drehbuch.fountain
 //! add_image(dir, file)       ───►         bilder/ (the user's images; `save` never deletes them)
-//! add_photo(dir, jpeg)       ───►         fotos/ (the project's photos); photo_files, remove_photo
+//! add_photo(dir, jpeg)       ───►         fotos/ (photos; `save` never deletes them)
 //! save_backup(dir, ..)       ──► store ──► .sicherung/ (the same files; load_backup, drop_backup)
 //! load_places, save_places   ◄──►          orte.toml (the scripted locations; never part of a save)
 //! load_library, save_library ◄──►          bibliothek.toml, or any library file to pass on
@@ -92,7 +92,7 @@ pub use material::{
     Tool,
 };
 pub use partial::{save_contd, save_register, save_scene_numbering, save_script, save_settings};
-pub use photos::{add_photo, is_photo_path, photo_files, remove_photo};
+pub use photos::{add_photo, is_photo_path};
 pub use places::{load_places, save_places};
 pub use template::{builtin_templates, check_template, load_template_file, save_template_file};
 pub use tree::{is_empty_dir, project_mtime, remove_prefixed, write_atomic, write_tree};

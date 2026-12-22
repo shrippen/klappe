@@ -14,6 +14,10 @@ EditorPane {
     readonly property var kinds: ["", "studio", "motive"]
     /// The person ids of the contact box, "" for nobody first.
     readonly property var contacts: [""].concat(persons.map(p => p.id))
+    /// What the two boxes stand for. A box falls back to its first entry when its texts change
+    /// (another language, a person renamed), so the choice is kept here.
+    property string chosenKind: ""
+    property string chosenContact: ""
     // What the fields were filled from: a change elsewhere (a photo) keeps what is typed.
     property string loadedFrom: ""
 
@@ -32,29 +36,35 @@ EditorPane {
     }
 
     function load() {
-        const next = JSON.stringify([stored(), contacts])
+        const next = JSON.stringify(stored())
         if (next === loadedFrom) {
             return
         }
         loadedFrom = next
         nameField.text = item ? item.name : ""
-        kindBox.currentIndex = Math.max(0, kinds.indexOf(item && item.kind ? item.kind : ""))
+        chosenKind = item && item.kind ? item.kind : ""
         addressField.text = item ? item.address : ""
         descriptionField.text = item ? item.description : ""
-        contactBox.currentIndex = Math.max(0, contacts.indexOf(item ? item.contact : ""))
+        chosenContact = item ? item.contact : ""
+        showChoices()
+    }
+
+    // By `persons`, not `contacts`: the box's texts change before that binding does.
+    function showChoices() {
+        kindBox.currentIndex = Math.max(0, kinds.indexOf(chosenKind))
+        contactBox.currentIndex = 1 + persons.findIndex(p => p.id === chosenContact)
     }
 
     onItemChanged: load()
-    onContactsChanged: load()
 
     // One edit for the whole profile: one undo step.
     submit: function () {
         if (!item) {
             return controller.addNamedLocation(nameField.text)
         }
-        return controller.editLocationProfile(item.id, nameField.text, kinds[kindBox.currentIndex],
+        return controller.editLocationProfile(item.id, nameField.text, chosenKind,
                                               addressField.text, descriptionField.text,
-                                              contacts[contactBox.currentIndex])
+                                              chosenContact)
     }
     remove: function () { return controller.removeLocation(item.id) }
 
@@ -74,6 +84,8 @@ EditorPane {
         Layout.fillWidth: true
         Accessible.name: form.texts.t("locations.kind")
         model: form.kinds.map(k => form.texts.t(k === "" ? "locations.noKind" : "locationKind." + k))
+        onModelChanged: form.showChoices()
+        onActivated: index => form.chosenKind = form.kinds[index]
     }
 
     KanteSectionLabel { visible: form.item !== null; text: form.texts.t("locations.address") }
@@ -102,5 +114,7 @@ EditorPane {
         Layout.fillWidth: true
         Accessible.name: form.texts.t("locations.contact")
         model: [form.texts.t("locations.noContact")].concat(form.persons.map(p => p.name))
+        onModelChanged: form.showChoices()
+        onActivated: index => form.chosenContact = form.contacts[index]
     }
 }

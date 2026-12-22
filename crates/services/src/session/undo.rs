@@ -130,11 +130,6 @@ impl Session {
         self.touch();
     }
 
-    /// The projects Undo and Redo can bring back.
-    pub(super) fn states(&self) -> impl Iterator<Item = &Project> {
-        self.undo.iter().chain(&self.redo).map(|s| &s.project)
-    }
-
     pub(super) fn touch(&mut self) {
         self.dirty = true;
         self.unbacked = true;
