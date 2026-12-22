@@ -101,6 +101,7 @@ Jedes Handy schreibt eine eigene Datei, beim Lesen werden alle zusammengeführt.
 Vorschlag: Das Gemeinsame kommt in den vorhandenen Baustein `unterwegs/`, am besten vor dem nächsten Modul. Aufwand mittel. Risiko gering bis mittel; beide Seiten haben Tests, Klappe Companion muss die neue Fassung übernehmen.
 
 Beleg: `crates/datenblatt/src/export/device.rs:20`, `:30`, `:64`, `merge.rs:21`, `:114`, `rules/trash.rs:73`; `crates/sucher/src/io.rs:9`, `:24`, `merge.rs:12`, `:39`, `edit.rs:91`.
+- Behoben: #641
 
 ## Beobachtungen ohne Platz unter den zehn
 - **Geräte-Kennung:** Ist die Datei mit der Kennung des Rechners unbrauchbar, bricht der Kartenabzug ab, Klappe legt still eine neue an (`crates/abzug/src/device.rs:38`, `crates/store/src/unterwegs.rs:75`). Ordner, Endung und Berichtsname kennen beide Programme je selbst.
