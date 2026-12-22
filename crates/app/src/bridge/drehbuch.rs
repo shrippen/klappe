@@ -10,10 +10,10 @@ use klappe_services::{
     can_suggest, cue_above, enter_step, error_text, line_slot, move_entry, outline, outline_info,
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
     typed_caps, visible_entries, Align, Context, EnterStep, FormatCheck, FormatCheckRow, Gap,
-    HeaderLine, ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry, OutlineKind,
-    PrintUnderline, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPages,
-    ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage, Slot, Switch, TextKind,
-    Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
+    ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry, OutlineKind, PrintUnderline,
+    Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint,
+    ScriptSetup, ScriptWords, SheetPage, Slot, Switch, TextKind, Vocabulary, SCRIPT_ASCENT_PT,
+    SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -453,7 +453,6 @@ impl qobject::Controller {
     pub(super) fn script_print_json(mut self: Pin<&mut Self>) -> QString {
         let print = ScriptPrint {
             scene_numbers: SceneNumbers::Shown,
-            header: HeaderLine::Off,
             language: self.rust().language,
             revisions: Revisions::Off,
         };

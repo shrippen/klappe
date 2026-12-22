@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    Draft, HeaderLine, Laid, Language, OnOutside, RevisionColor, Revisions, Saved, SceneNumbering,
+    Draft, Laid, Language, OnOutside, RevisionColor, Revisions, Saved, SceneNumbering,
     SceneNumbers, ScenePlace, SceneStatus, ScriptPrint, ServiceError, Session,
 };
 
@@ -252,7 +252,6 @@ fn the_revision_tells_new_and_changed_scenes() {
 
 const PRINT: ScriptPrint = ScriptPrint {
     scene_numbers: SceneNumbers::Hidden,
-    header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::On,
 };

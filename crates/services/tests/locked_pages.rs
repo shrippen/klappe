@@ -4,13 +4,10 @@
 
 use std::path::Path;
 
-use klappe_services::{
-    HeaderLine, Language, OnOutside, Revisions, SceneNumbers, ScriptPrint, Session,
-};
+use klappe_services::{Language, OnOutside, Revisions, SceneNumbers, ScriptPrint, Session};
 
 const PRINT: ScriptPrint = ScriptPrint {
     scene_numbers: SceneNumbers::Shown,
-    header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::Off,
 };

@@ -33,6 +33,7 @@ mod notes;
 mod numbering;
 mod objects;
 mod outside;
+mod page_lines;
 mod pages;
 mod photos;
 mod pick;

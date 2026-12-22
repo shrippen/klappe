@@ -5,14 +5,13 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    HeaderLine, Language, LineSlack, Numbering, PrintFace, PrintPart, PrintUnderline, ProjectEdit,
+    Language, LineSlack, Numbering, PageLines, PrintFace, PrintPart, PrintUnderline, ProjectEdit,
     Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper, ScriptPrint, ScriptSetup,
     ScriptWords, ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
     scene_numbers: SceneNumbers::Shown,
-    header: HeaderLine::Title,
     language: Language::English,
     revisions: Revisions::Off,
 };
@@ -28,6 +27,16 @@ fn session(name: &str, text: &str) -> Session {
 
 fn out(name: &str) -> PathBuf {
     Path::new(env!("CARGO_TARGET_TMPDIR")).join(name)
+}
+
+/// `text` top left on every page, the first too (K-38).
+fn head_line(session: &mut Session, text: &str) {
+    let lines = PageLines {
+        top_left: text.into(),
+        first_page: true,
+        ..PageLines::default()
+    };
+    session.set_page_lines(Language::English, lines);
 }
 
 /// A scene of `rows` rows of action, one per line, under a heading.
@@ -131,6 +140,7 @@ fn the_pdf_has_the_pages_of_the_text_and_the_title_page() {
         scene(12, 100)
     );
     let mut s = session("pages-pdf", &text);
+    head_line(&mut s, "{title} - {version}");
     let path = out("pages-pdf.pdf");
     s.export_script_pdf(&path, &PRINT).unwrap();
     let bytes = std::fs::read(&path).unwrap();
@@ -328,6 +338,7 @@ fn keeping_settings_writes_only_the_project_file() {
 #[test]
 fn the_print_pages_follow_the_text() {
     let mut s = session("print-pages", &scene(1, 2));
+    head_line(&mut s, "{title}");
     s.paginate(Language::English);
 
     s.set_script_text(&(scene(1, 2) + &scene(2, 2)));

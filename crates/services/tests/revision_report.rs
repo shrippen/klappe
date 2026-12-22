@@ -6,13 +6,12 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    error_text, HeaderLine, Language, OnOutside, Report, ReportFormat, Revisions, SceneNumbers,
-    ScriptPrint, ServiceError, Session,
+    error_text, Language, OnOutside, Report, ReportFormat, Revisions, SceneNumbers, ScriptPrint,
+    ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
     scene_numbers: SceneNumbers::Hidden,
-    header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::On,
 };

@@ -52,8 +52,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    Element, FormatChecks, Location, Look, Numbering, PaperSetup, Project, SavedView, Scene,
-    ScriptSetup, Team, VfxPoint, FORMAT_VERSION,
+    Element, FormatChecks, Location, Look, Numbering, PageLines, PaperSetup, Project, SavedView,
+    Scene, ScriptSetup, Team, VfxPoint, FORMAT_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -93,7 +93,9 @@ pub use material::{
     FolderId, KlecksRun, MoveLock, MoveLog, MoveState, OffloadRun, Probe, RunState, Scanned,
     SortSettings, SourcePaths, SourceTree, Spelling, Tool, TreeFile,
 };
-pub use partial::{save_contd, save_register, save_scene_numbering, save_script, save_settings};
+pub use partial::{
+    save_contd, save_page_lines, save_register, save_scene_numbering, save_script, save_settings,
+};
 pub use photos::{add_photo, is_photo_path};
 pub use places::{load_places, save_places};
 pub use template::{builtin_templates, check_template, load_template_file, save_template_file};
@@ -188,6 +190,9 @@ struct Header {
     /// Which format checks run; a table of its own, left out while all are on (K-23).
     #[serde(default, skip_serializing_if = "is_default_checks")]
     format_checks: FormatChecks,
+    /// The screenplay PDF's head and foot; a table of its own, left out while the default (K-38).
+    #[serde(default, skip_serializing_if = "is_default_lines")]
+    page_lines: PageLines,
     /// The saved views (LH-119), each an `[[ansicht]]`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ansicht: Vec<SavedView>,
@@ -207,6 +212,10 @@ fn is_default_script(script: &ScriptSetup) -> bool {
 
 fn is_default_checks(checks: &FormatChecks) -> bool {
     *checks == FormatChecks::default()
+}
+
+fn is_default_lines(lines: &PageLines) -> bool {
+    *lines == PageLines::default()
 }
 
 fn is_default_paper(paper: &PaperSetup) -> bool {
@@ -283,6 +292,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             numbering: header.numbering,
             script: header.script,
             format_checks: header.format_checks,
+            page_lines: header.page_lines,
             views: header.ansicht,
             vfx: header.vfx,
             elements,
@@ -386,6 +396,7 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
         numbering: project.numbering,
         script: project.script,
         format_checks: project.format_checks,
+        page_lines: project.page_lines.clone(),
         ansicht: project.views.clone(),
         vfx: project.vfx.clone(),
     };

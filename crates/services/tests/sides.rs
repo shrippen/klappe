@@ -4,13 +4,10 @@
 use std::path::{Path, PathBuf};
 
 use klappe_model::{Character, FigureColor, Project};
-use klappe_services::{
-    HeaderLine, Language, Revisions, SceneNumbers, ScriptPrint, ServiceError, Session,
-};
+use klappe_services::{Language, Revisions, SceneNumbers, ScriptPrint, ServiceError, Session};
 
 const PRINT: ScriptPrint = ScriptPrint {
     scene_numbers: SceneNumbers::Shown,
-    header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::Off,
 };

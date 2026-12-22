@@ -1,7 +1,7 @@
-//! The script as PDF (`Ctrl+E`): scene numbers, header and the (CONT'D) setting of the
+//! The script as PDF (`Ctrl+E`): scene numbers and the (CONT'D) setting of the
 //! project, then the file next to the screenplay (DB-70, DB-31).
 
-use klappe_services::{error_text, HeaderLine, Revisions, SceneNumbers, ScriptPrint};
+use klappe_services::{error_text, Revisions, SceneNumbers, ScriptPrint};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::{App, Flow, Mode, Notice};
@@ -13,17 +13,15 @@ const PDF_FILE: &str = "drehbuch.pdf";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PdfRow {
     Numbers,
-    Header,
     Contd,
 }
 
-pub(crate) const PDF_ROWS: [PdfRow; 3] = [PdfRow::Numbers, PdfRow::Header, PdfRow::Contd];
+pub(crate) const PDF_ROWS: [PdfRow; 2] = [PdfRow::Numbers, PdfRow::Contd];
 
 #[derive(Debug)]
 pub(crate) struct PdfForm {
     pub sel: usize,
     pub numbers: SceneNumbers,
-    pub header: HeaderLine,
     /// A project setting: written to the project when the PDF is.
     pub contd: bool,
 }
@@ -32,7 +30,6 @@ impl PdfForm {
     pub(crate) fn is_on(&self, row: PdfRow) -> bool {
         match row {
             PdfRow::Numbers => self.numbers == SceneNumbers::Shown,
-            PdfRow::Header => self.header == HeaderLine::Title,
             PdfRow::Contd => self.contd,
         }
     }
@@ -43,12 +40,6 @@ impl PdfForm {
                 self.numbers = match self.numbers {
                     SceneNumbers::Hidden => SceneNumbers::Shown,
                     SceneNumbers::Shown => SceneNumbers::Hidden,
-                }
-            }
-            PdfRow::Header => {
-                self.header = match self.header {
-                    HeaderLine::Off => HeaderLine::Title,
-                    HeaderLine::Title => HeaderLine::Off,
                 }
             }
             PdfRow::Contd => self.contd = !self.contd,
@@ -67,7 +58,6 @@ impl App {
         self.pdf = Some(PdfForm {
             sel: 0,
             numbers: SceneNumbers::Shown,
-            header: HeaderLine::Off,
             contd: self.session.project().script.contd_after_action,
         });
         self.mode = Mode::Pdf;
@@ -113,7 +103,6 @@ impl App {
         let path = self.session.dir().join(PDF_FILE);
         let print = ScriptPrint {
             scene_numbers: form.numbers,
-            header: form.header,
             language: self.lang,
             revisions: Revisions::Off,
         };

@@ -785,7 +785,7 @@ pub mod qobject {
 
         /// The screenplay's pages as they print (D-15), laid out from the session's text now:
         /// `{ fontPt, ascentPt, pages: [{ width, height, texts: [{ x, y, bold, text }] }] }`, in
-        /// points from the page's top left, `y` the baseline. Scene numbers shown, no header.
+        /// points from the page's top left, `y` the baseline. Scene numbers shown, the project's head and foot.
         #[qinvokable]
         #[cxx_name = "scriptPrintJson"]
         fn script_print_json(self: Pin<&mut Self>) -> QString;
@@ -1639,8 +1639,9 @@ pub mod qobject {
 
         /// Writes the screenplay as PDF to `path` (DB-70) on `paper` (`a4`,
         /// `letter`; the project keeps it once the file is written), with the scene `numbers`
-        /// (`shown`, `hidden`), the `header` line (`title`, `off`) and the `revisions` marks
-        /// (DB-41; `on`, `off`) as asked; the result goes to `status`. The `scope` (K-12) is
+        /// (`shown`, `hidden`) and the `revisions` marks (DB-41; `on`, `off`) as asked; the
+        /// project's head and foot (`setPageLines`) with them; the result goes to `status`. The
+        /// `scope` (K-12) is
         /// `book`, `scenes`, `pages` (`selection` is the list), `sides` (`selection` is the
         /// character) or `changed` (the pages changed since the last locked version).
         #[qinvokable]
@@ -1649,12 +1650,24 @@ pub mod qobject {
             self: Pin<&mut Self>,
             paper: &QString,
             numbers: &QString,
-            header: &QString,
             revisions: &QString,
             scope: &QString,
             selection: &QString,
             path: &QString,
         ) -> bool;
+
+        /// The head and foot of the screenplay PDF (K-38): `{ top_left, top_center, top_right,
+        /// bottom_left, bottom_center, bottom_right, first_page, placeholders: [{ name, token }]
+        /// }`, the placeholders in the window's words.
+        #[qinvokable]
+        #[cxx_name = "pageLinesJson"]
+        fn page_lines_json(self: Pin<&mut Self>) -> QString;
+
+        /// Takes `lines`, as `pageLinesJson` has them (`placeholders` is ignored), into the
+        /// project. No undo step. False if refused.
+        #[qinvokable]
+        #[cxx_name = "setPageLines"]
+        fn set_page_lines(self: Pin<&mut Self>, lines: &QString) -> bool;
 
         /// What is wrong with the `selection` for the `scope` of `exportScript`, in words; empty
         /// when it can be printed on `paper` (K-12).
@@ -2423,6 +2436,7 @@ mod names;
 mod notes;
 mod offload;
 mod outside;
+mod page_lines;
 mod picture;
 mod places;
 mod plans;

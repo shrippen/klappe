@@ -103,7 +103,9 @@ QtObject {
     function removeBackground() { call("removeBackground", []) }
     function exportFile(extension) { return "file:///work/Wartburg." + extension }
     function scriptFile(extension) { return "file:///work/Wartburg." + extension }
-    function exportScript(paper, numbers, header, revisions, scope, selection, path) { return call("exportScript", [paper, numbers, header, revisions, scope, selection, path]) }
+    function exportScript(paper, numbers, revisions, scope, selection, path) { return call("exportScript", [paper, numbers, revisions, scope, selection, path]) }
+    function pageLinesJson() { return JSON.stringify({ top_right: "{seite}.", first_page: false, placeholders: [] }) }
+    function setPageLines(json) { return call("setPageLines", [json]) }
     function printPartError(scope, selection, paper) { return "" }
     function exportTreatment(paper, path) { return call("exportTreatment", [paper, path]) }
     function reportList() { return JSON.stringify(reportRows) }

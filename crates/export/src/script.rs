@@ -4,8 +4,9 @@
 //! as they print (D-15).
 //!
 //! ```text
-//! title page (optional)   then per page:  header · · · · · page number
+//! title page (optional)   then per page:  head    left · · · centre · · · right
 //!                                         row 0   column 0 ………………… column 59
+//!                                         foot    left · · · centre · · · right
 //!
 //! ScriptSheet ─► sheet_pages (texts in points) ─┬─► PDF
 //!                                                └─► the editor's print view
@@ -19,6 +20,7 @@ use klappe_model::Paper;
 
 use crate::canvas::num;
 use crate::layout::{paper_mm, PT_PER_MM};
+use crate::page_lines::PageLine;
 use crate::pdf::{pdf_string, write_text, Bookmark, DocInfo, TextPage};
 
 const COLUMN_PT: f64 = 7.2;
@@ -31,8 +33,11 @@ const LEFT_PT: f64 = 108.0;
 pub(crate) const TOP_PT: f64 = 72.0;
 /// The foot of the text: this many points above the bottom edge.
 pub(crate) const BOTTOM_PT: f64 = 60.0;
-/// Baseline of the line of page number and header: half an inch down.
+/// Baseline of the head of a page: half an inch down.
 const HEADER_BASELINE_PT: f64 = 46.0;
+/// Baseline of the foot of a page, this far above the bottom edge: half an inch, below the
+/// last row of text.
+const FOOT_BASELINE_PT: f64 = 36.0;
 /// Distance of the baseline from the top of its row.
 pub const ASCENT_PT: f64 = 10.0;
 /// Where the title starts on the title page: a third down.
@@ -125,9 +130,10 @@ pub struct ScriptLine {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ScriptPage {
-    /// Shown top right, e.g. `2.`; the first page has none.
-    pub label: Option<String>,
     pub lines: Vec<ScriptLine>,
+    /// The texts above and below the rows, e.g. the page number `2.` top right.
+    pub head: PageLine,
+    pub foot: PageLine,
 }
 
 /// The title page, from the title page keys of the screenplay. Empty parts are left out.
@@ -162,8 +168,6 @@ pub struct ScriptSheet {
     pub title_page: TitlePage,
     pub pages: Vec<ScriptPage>,
     pub scene_numbers: SceneNumbers,
-    /// A line at the top left of every page but the title page, e.g. the title and draft.
-    pub header: Option<String>,
     /// A line above the page number of every page but the title page, e.g. `Revision Blau`.
     pub revision: Option<String>,
     /// The bookmark of the title page, in the reader's language; none, no bookmark.
@@ -456,21 +460,25 @@ fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, mark: &str) -> f64 {
     LEFT_PT - gap_pt - number_pt - width_pt(mark)
 }
 
+/// A head or foot with its baseline `at_pt` below the top.
+fn place_fields(out: &mut Vec<Placed>, line: &PageLine, columns: usize, at_pt: f64) {
+    for (col, text) in line.fitted(columns) {
+        let x_pt = LEFT_PT + col as f64 * COLUMN_PT;
+        place(out, Face::Regular, x_pt, at_pt, &text);
+    }
+}
+
 fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
     let mut out = Vec::new();
 
-    if let Some(header) = &sheet.header {
-        place(&mut out, Face::Regular, LEFT_PT, HEADER_BASELINE_PT, header);
-    }
     if let Some(revision) = &sheet.revision {
         let x_pt = right_pt(sheet.columns) - width_pt(revision);
         let at_pt = HEADER_BASELINE_PT - ROW_PT;
         place(&mut out, Face::Regular, x_pt, at_pt, revision);
     }
-    if let Some(label) = &page.label {
-        let x_pt = right_pt(sheet.columns) - width_pt(label);
-        place(&mut out, Face::Regular, x_pt, HEADER_BASELINE_PT, label);
-    }
+    let foot_pt = size_pt(sheet.paper).1 - FOOT_BASELINE_PT;
+    place_fields(&mut out, &page.head, sheet.columns, HEADER_BASELINE_PT);
+    place_fields(&mut out, &page.foot, sheet.columns, foot_pt);
 
     for line in &page.lines {
         let at_pt = TOP_PT + line.row as f64 * ROW_PT + ASCENT_PT;

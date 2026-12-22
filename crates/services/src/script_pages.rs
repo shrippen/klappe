@@ -23,6 +23,7 @@ pub use klappe_export::SceneNumbers;
 
 use crate::catalog::Language;
 use crate::error::ServiceError;
+use crate::page_lines::{OnPage, Running};
 use crate::scene_number::printed_numbers;
 use crate::script_part::{select, PrintPart};
 use crate::session::{Revision, Revisions};
@@ -88,19 +89,10 @@ impl ScriptPages {
 /// The catalogue key of the title page's bookmark.
 const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
 
-/// The line above a screenplay's pages in the PDF.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HeaderLine {
-    Off,
-    /// The title, and the draft date if the title page has one.
-    Title,
-}
-
 /// What a screenplay PDF is asked to be (DB-70).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ScriptPrint {
     pub scene_numbers: SceneNumbers,
-    pub header: HeaderLine,
     /// Used for the words (MORE) and (CONT'D) when the project has no language (DN-05).
     pub language: Language,
     /// Mark what changed since the last locked version (DB-41).
@@ -283,42 +275,35 @@ impl Layout {
         self.made_for == *source
     }
 
-    /// The sheet export prints: the rows of every page as columns, the page number from
-    /// page 2, the title page from the title page keys of the text; with a `revision`, the
-    /// marks of its lines and its header.
-    pub(crate) fn sheet(
-        &self,
-        setup: &ScriptSetup,
-        print: &ScriptPrint,
-        project_title: &str,
-        revision: Option<&Revision>,
-    ) -> ScriptSheet {
-        self.sheet_of(setup, print, project_title, revision, None)
+    /// The title and draft date of the title page, empty where it has none.
+    pub(crate) fn title_and_draft(&self) -> (String, String) {
+        let [title, _, _, _, draft_date, _] =
+            TITLE_KEYS.map(|name| title_key(&self.title_page, name));
+
+        (title, draft_date)
     }
 
-    /// `sheet`, with `keep` (K-12) only the pages of these places among the pages: loose
-    /// sheets like those of a revision, under their own numbers, without title page.
+    /// The sheet export prints: the rows of every page as columns, the head and foot of
+    /// `running`, the title page from the title page keys of the text; with a `revision`, the
+    /// marks of its lines and its header. With `keep` (K-12) only the pages of these places
+    /// among the pages: loose sheets like those of a revision, under their own numbers,
+    /// without title page.
     pub(crate) fn sheet_of(
         &self,
         setup: &ScriptSetup,
         print: &ScriptPrint,
-        project_title: &str,
+        running: &Running,
         revision: Option<&Revision>,
         keep: Option<&BTreeSet<usize>>,
     ) -> ScriptSheet {
         let only_changed = print.revisions == Revisions::ChangedPages && revision.is_some();
         let loose = only_changed || keep.is_some();
         let (mut above, closing) = self.sections();
-        let pages = self.script_pages(revision, (only_changed, keep), &mut above);
+        let pages = self.script_pages(revision, running, (only_changed, keep), &mut above);
 
         // The fields in the order of `TITLE_KEYS`, so a new spelling there reaches the PDF.
         let [title, credit, author, source, draft_date, contact] =
             TITLE_KEYS.map(|name| title_key(&self.title_page, name));
-        let header = match print.header {
-            HeaderLine::Off => None,
-            HeaderLine::Title => Some(header_text(&title, project_title, &draft_date)),
-        };
-
         // The pages of a revision are loose sheets for the ones who have the script already.
         let title_page = match loose {
             true => TitlePage::default(),
@@ -341,7 +326,6 @@ impl Layout {
             title_page,
             pages,
             scene_numbers: print.scene_numbers,
-            header,
             revision: revision.map(|r| r.header.clone()),
             title_page_mark: text_language(setup, print.language).text(TITLE_PAGE_KEY),
             // Loose sheets of a revision are not the script's outline.
@@ -422,6 +406,7 @@ impl Layout {
     fn script_pages(
         &self,
         revision: Option<&Revision>,
+        running: &Running,
         (only_changed, keep): (bool, Option<&BTreeSet<usize>>),
         above: &mut HashMap<usize, Vec<ScriptSection>>,
     ) -> Vec<ScriptPage> {
@@ -440,9 +425,19 @@ impl Layout {
             .filter(|(place, _)| keep.is_none_or(|keep| keep.contains(place)))
             .map(|(_, page)| page)
             .filter(|page| !only_changed || self.page_changed(page, revision))
-            .map(|page| ScriptPage {
-                label: (page.number > 1).then(|| format!("{}.", page.label)),
-                lines: page
+            .map(|page| {
+                // The scene at the top: the last heading up to the first row from the text.
+                // The sheet for struck pages is no scene's.
+                let top = page.lines.iter().find(|l| !l.added);
+                let scene = top
+                    .filter(|_| page.omitted.is_empty())
+                    .and_then(|top| printed.iter().rev().find(|p| p.element <= top.element));
+                let (head, foot) = running.on(&OnPage {
+                    number: page.number,
+                    label: &page.label,
+                    scene: scene.map_or("", |p| &p.number),
+                });
+                let lines = page
                     .lines
                     .iter()
                     .map(|line| ScriptLine {
@@ -475,7 +470,9 @@ impl Layout {
                             _ => None,
                         },
                     })
-                    .collect(),
+                    .collect();
+
+                ScriptPage { lines, head, foot }
             })
             .collect()
     }
@@ -551,20 +548,6 @@ fn face_of(kind: PageKind, marks: Marks) -> Face {
         (true, false) => Face::Bold,
         (false, true) => Face::Italic,
         (true, true) => Face::BoldItalic,
-    }
-}
-
-/// `Title - Draft date`; the project's title if the title page has none.
-fn header_text(title: &str, project_title: &str, draft_date: &str) -> String {
-    let title = if title.is_empty() {
-        project_title
-    } else {
-        title
-    };
-
-    match draft_date.is_empty() {
-        true => title.to_owned(),
-        false => format!("{title} - {draft_date}"),
     }
 }
 

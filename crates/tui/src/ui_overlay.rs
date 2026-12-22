@@ -244,7 +244,6 @@ pub(crate) fn draw_pdf(frame: &mut Frame, app: &App) {
     for (i, kind) in PDF_ROWS.into_iter().enumerate() {
         let label = match kind {
             PdfRow::Numbers => &app.texts.pdf_numbers,
-            PdfRow::Header => &app.texts.pdf_header,
             PdfRow::Contd => &app.texts.pdf_contd,
         };
         let value = match form.is_on(kind) {

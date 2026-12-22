@@ -4,8 +4,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use klappe_services::{
-    error_text, lint_lines, treatment_missing_text, HeaderLine, Language, PrintPart, Revisions,
-    SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint,
+    error_text, lint_lines, treatment_missing_text, Language, PrintPart, Revisions, SceneNumbers,
+    ScriptFormat, ScriptPaper, ScriptPrint,
 };
 
 use crate::open::open_project;
@@ -14,7 +14,6 @@ use crate::refuse;
 /// The flags of `script-pdf` that switch something on.
 pub(crate) struct PrintFlags {
     pub(crate) scene_numbers: bool,
-    pub(crate) header: bool,
     pub(crate) revisions: bool,
     pub(crate) changed_pages: bool,
 }
@@ -26,11 +25,6 @@ pub(crate) fn print_of(language: Language, flags: PrintFlags) -> ScriptPrint {
             SceneNumbers::Shown
         } else {
             SceneNumbers::Hidden
-        },
-        header: if flags.header {
-            HeaderLine::Title
-        } else {
-            HeaderLine::Off
         },
         language,
         revisions: if flags.changed_pages {
@@ -124,7 +118,6 @@ fn write_treatment_pdf(
 pub(crate) fn sides_pdf(project: &Path, figure: &str, out: &Path, language: Language) -> ExitCode {
     let print = ScriptPrint {
         scene_numbers: SceneNumbers::Shown,
-        header: HeaderLine::Off,
         language,
         revisions: Revisions::Off,
     };
@@ -210,7 +203,6 @@ mod tests {
             std::env::temp_dir().join(format!("klappe-cli-script-{}.pdf", std::process::id()));
         let print = ScriptPrint {
             scene_numbers: SceneNumbers::Shown,
-            header: HeaderLine::Off,
             language: Language::English,
             revisions: Revisions::Off,
         };

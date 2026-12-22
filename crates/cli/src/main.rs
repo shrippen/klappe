@@ -11,7 +11,7 @@
 //! klappe-cli report --project <folder> --report dialog --figure <id|name> --out <file>
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
-//!                       [--scene-numbers] [--header] [--revisions] [--changed-pages]
+//!                       [--scene-numbers] [--revisions] [--changed-pages]
 //! klappe-cli treatment-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
@@ -32,6 +32,7 @@
 
 mod material;
 mod open;
+mod page_lines;
 mod script;
 mod settings;
 mod versions;
@@ -151,9 +152,6 @@ enum Command {
         /// Print the scene numbers at both sides of the headings.
         #[arg(long)]
         scene_numbers: bool,
-        /// Print title and draft date at the top of every page.
-        #[arg(long)]
-        header: bool,
         /// Mark what changed since the last locked version: `*` in the margin and the next
         /// revision's colour above the page number.
         #[arg(long)]
@@ -321,7 +319,6 @@ fn main() -> ExitCode {
             paper,
             language,
             scene_numbers,
-            header,
             revisions,
             changed_pages,
             scenes,
@@ -329,7 +326,6 @@ fn main() -> ExitCode {
         } => {
             let flags = PrintFlags {
                 scene_numbers,
-                header,
                 revisions,
                 changed_pages,
             };

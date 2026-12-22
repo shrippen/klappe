@@ -11,9 +11,9 @@ use klappe_services::{
     error_text, treatment_missing_text, ReportRow, ScriptFormat, ScriptFormatRow,
 };
 use klappe_services::{
-    ExportFormat, ExportOptions, HeaderLine, Laid, PaperSetup, PrintPart, Report, ReportFormat,
-    Revisions, SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, Session, ShotOrder, Texts,
-    VideoOptions, VideoRange, VideoSize, FFMPEG,
+    ExportFormat, ExportOptions, Laid, PaperSetup, PrintPart, Report, ReportFormat, Revisions,
+    SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, Session, ShotOrder, Texts, VideoOptions,
+    VideoRange, VideoSize, FFMPEG,
 };
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -437,7 +437,6 @@ impl qobject::Controller {
         mut self: Pin<&mut Self>,
         paper: &QString,
         numbers: &QString,
-        header: &QString,
         revisions: &QString,
         scope: &QString,
         selection: &QString,
@@ -458,10 +457,6 @@ impl qobject::Controller {
             scene_numbers: match numbers.to_string().as_str() {
                 "shown" => SceneNumbers::Shown,
                 _ => SceneNumbers::Hidden,
-            },
-            header: match header.to_string().as_str() {
-                "title" => HeaderLine::Title,
-                _ => HeaderLine::Off,
             },
             language,
             revisions: match (scope.to_string().as_str(), revisions.to_string().as_str()) {

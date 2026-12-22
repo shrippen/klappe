@@ -45,6 +45,7 @@ mod light_preset;
 mod limits;
 mod mark_check;
 mod object_track;
+mod page_lines;
 mod paper;
 mod place;
 mod plan;
@@ -90,6 +91,7 @@ pub use mark_check::{
     object_mark_fault, MarkFault,
 };
 pub use object_track::{ObjectMark, ObjectTrack};
+pub use page_lines::PageLines;
 pub use paper::{Orientation, Paper, PaperSetup};
 pub use place::{same_place_name, similar_names, Place};
 pub use plan::{

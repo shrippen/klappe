@@ -41,7 +41,7 @@ Item {
                 return root.fail("the file offered is " + ctl.scriptFile("pdf"))
             }
 
-            if (ctl.exportScript("letter", "shown", "off", "off", "book", "", base + "/Leer.pdf") || size(base + "/Leer.pdf") !== -1) {
+            if (ctl.exportScript("letter", "shown", "off", "book", "", base + "/Leer.pdf") || size(base + "/Leer.pdf") !== -1) {
                 return root.fail("a project without screenplay wrote a PDF")
             }
             if (script().paper !== "a4") {
@@ -49,7 +49,7 @@ Item {
             }
 
             ctl.editScript("INT. SAAL - TAG\n\nAnna tritt ein.\n")
-            if (!ctl.exportScript("letter", "shown", "title", "off", "book", "", base + "/Buch Ärger")) {
+            if (!ctl.exportScript("letter", "shown", "off", "book", "", base + "/Buch Ärger")) {
                 return root.fail("export failed: " + ctl.status)
             }
             if (size(base + "/Buch Ärger.pdf") <= 0) {
@@ -72,13 +72,13 @@ Item {
                     return root.fail("no message for " + bad)
                 }
             }
-            if (ctl.exportScript("letter", "shown", "off", "off", "scenes", "7", base + "/Szene7") || size(base + "/Szene7.pdf") !== -1) {
+            if (ctl.exportScript("letter", "shown", "off", "scenes", "7", base + "/Szene7") || size(base + "/Szene7.pdf") !== -1) {
                 return root.fail("an unknown scene wrote a PDF")
             }
-            if (!ctl.exportScript("letter", "shown", "off", "off", "scenes", "1", base + "/Szene1") || size(base + "/Szene1.pdf") <= 0) {
+            if (!ctl.exportScript("letter", "shown", "off", "scenes", "1", base + "/Szene1") || size(base + "/Szene1.pdf") <= 0) {
                 return root.fail("scene 1 was not written: " + ctl.status)
             }
-            if (ctl.exportScript("letter", "shown", "off", "on", "changed", "", base + "/Geaendert") || size(base + "/Geaendert.pdf") !== -1) {
+            if (ctl.exportScript("letter", "shown", "on", "changed", "", base + "/Geaendert") || size(base + "/Geaendert.pdf") !== -1) {
                 return root.fail("changed pages without a locked version wrote a PDF")
             }
             // The dialog is told before a file is asked for.
@@ -90,11 +90,29 @@ Item {
             }
 
             // Typing the name without the extension does not replace the file under it.
-            if (ctl.exportScript("a4", "shown", "title", "off", "book", "", base + "/Buch Ärger")) {
+            if (ctl.exportScript("a4", "shown", "off", "book", "", base + "/Buch Ärger")) {
                 return root.fail("export over an existing file by typing its name reported success")
             }
             if (script().paper !== "letter") {
                 return root.fail("a refused export changed the paper")
+            }
+
+            // K-38: head and foot in the window's words, kept in the project.
+            const lines = JSON.parse(ctl.pageLinesJson())
+            if (lines.top_right.indexOf("{") !== 0 || lines.first_page || lines.placeholders.length !== 6) {
+                return root.fail("unexpected default lines: " + JSON.stringify(lines))
+            }
+            lines.bottom_left = lines.placeholders[0].token + " {x}"
+            lines.first_page = true
+            if (!ctl.setPageLines(JSON.stringify(lines))) {
+                return root.fail("the lines were refused: " + ctl.status)
+            }
+            const again = JSON.parse(ctl.pageLinesJson())
+            if (again.bottom_left !== lines.bottom_left || !again.first_page) {
+                return root.fail("the lines are not kept: " + JSON.stringify(again))
+            }
+            if (ctl.scriptPrintJson().indexOf("Nachtwache {x}") < 0) {
+                return root.fail("the print view lacks the foot")
             }
 
             // The form: the setup is kept whole, English words are never international.

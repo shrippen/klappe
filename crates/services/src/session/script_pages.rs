@@ -6,16 +6,16 @@ use super::outside::PROJECT_FILE;
 use super::Session;
 use crate::catalog::Language;
 use crate::error::ServiceError;
+use crate::page_lines::Running;
 use crate::script_pages::{
-    lay_out, HeaderLine, Layout, PageLock, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint,
-    Source,
+    lay_out, Layout, PageLock, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint, Source,
 };
 use crate::script_part::PrintPart;
 use crate::session::Revisions;
 use crate::sides::{sides, speakers};
 use klappe_export::{ScriptSheet, SheetPage};
 use klappe_model::{
-    FormatChecks, Numbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    FormatChecks, Numbering, PageLines, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
 };
 
 /// Whether `paginate_if_changed` laid the screenplay out.
@@ -210,12 +210,9 @@ impl Session {
         };
         // The view has no way to say a version is unreadable; the export does.
         let revision = self.revision_of(print, layout).unwrap_or_default();
-        let sheet = layout.sheet(
-            &self.project.script,
-            print,
-            &self.project.title,
-            revision.as_ref(),
-        );
+        let running = self.running_of(layout, &self.project.page_lines, print);
+        let revision = revision.as_ref();
+        let sheet = layout.sheet_of(&self.project.script, print, &running, revision, None);
 
         klappe_export::script_sheet_pages(&sheet)
     }
@@ -264,12 +261,17 @@ impl Session {
         let sides = sides(self.script_text(), &self.project, figure)?;
         let layout = lay_out(&sides.text, &self.project.script, print.language, None);
         let plain = ScriptPrint {
-            header: HeaderLine::Off,
             revisions: Revisions::Off,
             ..*print
         };
-        let mut sheet = layout.sheet(&self.project.script, &plain, &self.project.title, None);
-        sheet.header = Some(sides.name);
+        // Sides keep their own head: the figure's name, and the page number from page 2; not
+        // the project's fields.
+        let lines = PageLines::default();
+        let running = self.running_of(&layout, &lines, &plain);
+        let mut sheet = layout.sheet_of(&self.project.script, &plain, &running, None, None);
+        for page in &mut sheet.pages {
+            page.head.left.clone_from(&sides.name);
+        }
 
         // A few pages outline their scenes only; the sides' text would place an act wrongly.
         for line in sheet.pages.iter_mut().flat_map(|p| &mut p.lines) {
@@ -332,14 +334,14 @@ impl Session {
     ) -> Result<ScriptSheet, ServiceError> {
         let revision = self.revision_of(print, layout)?;
         let keep = layout.part_places(part)?;
-        let title = &self.project.title;
-        let sheet = layout.sheet_of(setup, print, title, revision.as_ref(), keep.as_ref());
+        let running = self.running_of(layout, &self.project.page_lines, print);
+        let sheet = layout.sheet_of(setup, print, &running, revision.as_ref(), keep.as_ref());
         if print.revisions != Revisions::ChangedPages || !sheet.pages.is_empty() {
             return Ok(sheet);
         }
 
         // Is it the part that has none, or the book?
-        let book = layout.sheet_of(setup, print, title, revision.as_ref(), None);
+        let book = layout.sheet_of(setup, print, &running, revision.as_ref(), None);
         match book.pages.is_empty() {
             true => Err(ServiceError::NoChangedPages),
             false => Err(ServiceError::NoChangedPicked),
@@ -371,16 +373,27 @@ impl Session {
         language: Language,
     ) -> Result<(), ServiceError> {
         let (layout, setup) = self.trial_layout(paper, language)?;
-        // Which pages changed depends on neither numbers nor header.
+        // Which pages changed depends on neither numbers nor head and foot.
         let print = ScriptPrint {
             scene_numbers: SceneNumbers::Shown,
-            header: HeaderLine::Off,
             language,
             revisions: Revisions::ChangedPages,
         };
 
         self.part_sheet(&layout, &setup, &print, &PrintPart::Book)
             .map(|_| ())
+    }
+
+    /// The head and foot `lines` for a print of `layout`.
+    fn running_of<'a>(
+        &self,
+        layout: &Layout,
+        lines: &'a PageLines,
+        print: &ScriptPrint,
+    ) -> Running<'a> {
+        let pages = layout.view.pages;
+
+        self.running(lines, layout.title_and_draft(), print.language, pages)
     }
 
     /// A layout of the text now on `paper`, with its setup, for a check: the session's stays

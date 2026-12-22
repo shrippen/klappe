@@ -12,6 +12,7 @@ use klappe_services::{
 };
 
 use crate::open::open_project;
+use crate::page_lines::{settings_lines, PageLineArgs};
 use crate::{language_of, refuse, script_paper_arg, LanguageArg};
 
 /// The first scene numbers the window offers.
@@ -57,6 +58,8 @@ pub(crate) struct SettingsArgs {
     /// How new shots are numbered (LH-76): `scene` (12.3), `camera` (12A.3) or `group` (12.3A).
     #[arg(long, value_parser = shot_numbering_arg())]
     shot_numbering: Option<Numbering>,
+    #[command(flatten)]
+    page_lines: PageLineArgs,
     /// Language of the messages; the system's if left out.
     #[arg(long, value_enum)]
     language: Option<LanguageArg>,
@@ -88,7 +91,7 @@ impl SettingsArgs {
             shot_numbering: self.shot_numbering,
         };
 
-        match settings(&self.project, &changes, language) {
+        match settings(&self.project, (&changes, &self.page_lines), language) {
             Ok(text) => {
                 print!("{text}");
 
@@ -100,10 +103,14 @@ impl SettingsArgs {
 }
 
 /// Opens `project`, changes what `changes` asks for and words the settings as they stand.
-fn settings(project: &Path, changes: &Changes, language: Language) -> Result<String, String> {
+fn settings(
+    project: &Path,
+    (changes, page_lines): (&Changes, &PageLineArgs),
+    language: Language,
+) -> Result<String, String> {
     let mut session = open_project(project, language)?;
-    if changes.is_empty() {
-        return Ok(settings_text(&session));
+    if changes.is_empty() && page_lines.is_empty() {
+        return Ok(settings_text(&session, language));
     }
 
     // Asked for international words in an English project: refused. Words chosen before
@@ -115,9 +122,10 @@ fn settings(project: &Path, changes: &Changes, language: Language) -> Result<Str
     }
     session
         .keep_settings(setup, numbering)
+        .and_then(|()| page_lines.keep(&mut session, language))
         .map_err(|e| error_text(language, &e))?;
 
-    Ok(settings_text(&session))
+    Ok(settings_text(&session, language))
 }
 
 impl Changes {
@@ -163,7 +171,7 @@ impl Changes {
 
 /// One line per setting, its option's name and value, as the options take them:
 /// `scene-numbering<TAB>automatic`.
-fn settings_text(session: &Session) -> String {
+fn settings_text(session: &Session, language: Language) -> String {
     let project = session.project();
     let script = project.script;
     let lines = [
@@ -180,13 +188,15 @@ fn settings_text(session: &Session) -> String {
         ("shot-numbering", project.numbering.name()),
     ];
 
+    let page_lines = session.page_lines(language);
     lines
         .iter()
+        .chain(&settings_lines(&page_lines))
         .map(|(name, value)| format!("{name}\t{value}\n"))
         .collect()
 }
 
-fn switch_name(on: bool) -> &'static str {
+pub(crate) fn switch_name(on: bool) -> &'static str {
     match on {
         true => ON,
         false => OFF,
@@ -206,7 +216,7 @@ fn words_arg() -> impl TypedValueParser<Value = ScriptWords> {
     PossibleValuesParser::new(names).map(ScriptWords::from)
 }
 
-fn switch_arg() -> impl TypedValueParser<Value = bool> {
+pub(crate) fn switch_arg() -> impl TypedValueParser<Value = bool> {
     PossibleValuesParser::new([ON, OFF]).map(|name| name == ON)
 }
 

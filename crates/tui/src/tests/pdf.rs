@@ -49,14 +49,13 @@ fn escape_writes_nothing() {
 fn contd_after_action_is_kept_in_the_project() {
     let (s, mut app) = app_with(BOOK);
     ctrl(&mut app, 'e');
-    keys(&mut app, &[KeyCode::Down, KeyCode::Down]);
+    press(&mut app, KeyCode::Down);
     press(&mut app, KeyCode::Char(' '));
     assert!(screen(&mut app, 100, 24).contains("(CONT'D) after action"));
     press(&mut app, KeyCode::Enter);
 
     assert!(contd_saved(&s));
     ctrl(&mut app, 'e');
-    press(&mut app, KeyCode::Down);
     press(&mut app, KeyCode::Down);
     press(&mut app, KeyCode::Char(' '));
     press(&mut app, KeyCode::Enter);
@@ -72,7 +71,7 @@ fn the_contd_setting_writes_no_other_file() {
     std::fs::write(&characters, &theirs).unwrap();
 
     ctrl(&mut app, 'e');
-    keys(&mut app, &[KeyCode::Down, KeyCode::Down]);
+    press(&mut app, KeyCode::Down);
     press(&mut app, KeyCode::Char(' '));
     press(&mut app, KeyCode::Enter);
 

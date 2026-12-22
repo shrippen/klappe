@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used)]
 
 use klappe_export::{
-    script_pdf, script_sheet_pages, Face, Paper, Revised, SceneNumbers, ScriptLine, ScriptPage,
-    ScriptRun, ScriptSection, ScriptSheet, TitlePage, Underline,
+    script_pdf, script_sheet_pages, Face, PageLine, Paper, Revised, SceneNumbers, ScriptLine,
+    ScriptPage, ScriptRun, ScriptSection, ScriptSheet, TitlePage, Underline,
 };
 
 fn line(row: usize, col: usize, text: &str) -> ScriptLine {
@@ -19,6 +19,14 @@ fn line(row: usize, col: usize, text: &str) -> ScriptLine {
     }
 }
 
+/// A head with `text` top right: a page number.
+fn right(text: &str) -> PageLine {
+    PageLine {
+        right: text.into(),
+        ..PageLine::default()
+    }
+}
+
 fn sheet() -> ScriptSheet {
     let mut heading = line(0, 0, "INT. ROOM - DAY");
     heading.face = Face::Bold;
@@ -30,16 +38,17 @@ fn sheet() -> ScriptSheet {
         title_page: TitlePage::default(),
         pages: vec![
             ScriptPage {
-                label: None,
+                head: PageLine::default(),
+                foot: PageLine::default(),
                 lines: vec![heading, line(2, 22, "ANNA")],
             },
             ScriptPage {
-                label: Some("2.".into()),
+                head: right("2."),
+                foot: PageLine::default(),
                 lines: vec![line(0, 10, "Hello (again).")],
             },
         ],
         scene_numbers: SceneNumbers::Hidden,
-        header: None,
         revision: None,
         title_page_mark: String::new(),
         closing_sections: Vec::new(),
@@ -98,7 +107,9 @@ fn the_title_page_comes_first_and_the_header_is_optional() {
         contact: "Studio Weber\nHamburg".into(),
         ..TitlePage::default()
     };
-    s.header = Some("Nachtwache - Draft 2".into());
+    for page in &mut s.pages {
+        page.head.left = "Nachtwache - Draft 2".into();
+    }
     let pdf = text(&script_pdf(&s));
 
     assert!(pdf.contains("/Count 3"), "{pdf}");
@@ -108,6 +119,18 @@ fn the_title_page_comes_first_and_the_header_is_optional() {
     assert!(pdf.contains("(2026-11-16) Tj"));
     // The header is on the two script pages, not on the title page.
     assert_eq!(pdf.matches("(Nachtwache - Draft 2) Tj").count(), 2);
+}
+
+/// K-38: the foot stands below the last row, half an inch above the edge.
+#[test]
+fn the_foot_stands_at_the_bottom_of_its_page() {
+    let mut s = sheet();
+    s.pages[1].foot = right("Ende");
+    let pdf = text(&script_pdf(&s));
+
+    // 540 pt less four columns; 36 pt above the bottom edge.
+    assert_eq!(pdf.matches("(Ende) Tj").count(), 1);
+    assert!(pdf.contains("511.2 36 Td (Ende) Tj"), "{pdf}");
 }
 
 #[test]
@@ -336,14 +359,16 @@ fn scenes_sheet() -> ScriptSheet {
     let mut s = sheet();
     s.pages = vec![
         ScriptPage {
-            label: None,
+            head: PageLine::default(),
+            foot: PageLine::default(),
             lines: vec![
                 heading(0, "1", "INT. LEUCHTTURM – NACHT"),
                 heading(10, "2", "EXT. STRAND - TAG"),
             ],
         },
         ScriptPage {
-            label: Some("2.".into()),
+            head: right("2."),
+            foot: PageLine::default(),
             lines: vec![heading(5, "3", "INT. KÜCHE (ALT) - ABEND")],
         },
     ];
