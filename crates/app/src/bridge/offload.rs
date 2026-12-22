@@ -150,13 +150,8 @@ impl qobject::Controller {
     /// the next opening.
     pub(super) fn check_abzug(mut self: Pin<&mut Self>) {
         let language = self.rust().language;
-        let found = match self.as_mut().session().map(|s| s.materials()) {
-            Some(Ok(materials)) => materials,
-            Some(Err(e)) => {
-                self.say(error_text(language, &e));
-                return;
-            }
-            None => return,
+        let Some(found) = self.as_mut().materials_or_say() else {
+            return;
         };
 
         let stamp = found.offload_stamp();
@@ -206,12 +201,10 @@ impl qobject::Controller {
         }
         let language = self.rust().language;
         let runs = self.rust().offload.giveable(Path::is_dir);
-        let marked = match self.as_mut().session().map(|s| s.materials()) {
-            Some(Ok(materials)) => materials.mark_offloads_read(&runs),
-            Some(Err(e)) => Err(e),
-            None => return,
+        let Some(materials) = self.as_mut().materials_or_say() else {
+            return;
         };
-        if let Err(e) = marked {
+        if let Err(e) = materials.mark_offloads_read(&runs) {
             self.say(error_text(language, &e));
             return;
         }

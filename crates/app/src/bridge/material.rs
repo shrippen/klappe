@@ -3,6 +3,7 @@
 //! Reading a source can take minutes (exiftool once, ffprobe per clip), so it runs on a thread
 //! of its own, like the video, and the window shows `materialBusy` meanwhile.
 
+use super::form::number_of;
 use super::qobject;
 use super::view::to_json;
 use super::{q, ControllerRust};
@@ -16,20 +17,6 @@ use klappe_services::{
 
 /// Between the hints of the programs that are missing.
 const NOTICE_SEPARATOR: &str = " ";
-
-/// The take as typed; empty is none.
-fn take_of(text: &QString) -> Result<Option<u32>, ServiceError> {
-    let text = text.to_string();
-    let text = text.trim();
-    if text.is_empty() {
-        return Ok(None);
-    }
-
-    text.parse().map(Some).map_err(|_| ServiceError::BadValue {
-        field: Field::Number,
-        value: text.to_owned(),
-    })
-}
 
 /// An id; empty is none.
 pub(super) fn id_of(id: &QString) -> Option<String> {
@@ -46,9 +33,17 @@ impl ControllerRust {
 }
 
 impl qobject::Controller {
-    /// The project's material; `None` without a project.
-    pub(super) fn materials(self: Pin<&mut Self>) -> Option<Result<Materials, ServiceError>> {
-        self.session().map(|s| s.materials())
+    /// The project's material; `None` without a project, and when there is none to have, which
+    /// the status line then says.
+    pub(super) fn materials_or_say(mut self: Pin<&mut Self>) -> Option<Materials> {
+        let language = self.rust().language;
+        match self.as_mut().session()?.materials() {
+            Ok(materials) => Some(materials),
+            Err(e) => {
+                self.say(error_text(language, &e));
+                None
+            }
+        }
     }
 
     /// Forgets the material of the project that went: the data, the notice, the source in view.
@@ -64,20 +59,19 @@ impl qobject::Controller {
         if !source.is_empty() {
             self.as_mut().rust_mut().get_mut().material_source = source.to_string();
         }
+        if self.as_mut().session().is_none() {
+            self.material_reset();
+            return;
+        }
         let language = self.rust().language;
         let source = self.rust().material_source.clone();
-        let view = self
-            .as_mut()
-            .materials()
-            .map(|m| m.and_then(|m| m.view(language, &source)));
-        let view = match view {
-            Some(Ok(view)) => view,
-            Some(Err(e)) => {
-                self.as_mut().say(error_text(language, &e));
-                return;
-            }
-            None => {
-                self.material_reset();
+        let Some(materials) = self.as_mut().materials_or_say() else {
+            return;
+        };
+        let view = match materials.view(language, &source) {
+            Ok(view) => view,
+            Err(e) => {
+                self.say(error_text(language, &e));
                 return;
             }
         };
@@ -96,13 +90,10 @@ impl qobject::Controller {
             return false;
         }
         let language = self.rust().language;
-        let result = self
-            .as_mut()
-            .materials()
-            .map(|m| m.and_then(|m| change(&m)));
-        let Some(result) = result else {
+        let Some(materials) = self.as_mut().materials_or_say() else {
             return false;
         };
+        let result = change(&materials);
 
         let done = result.is_ok();
         if let Err(e) = result {
@@ -192,7 +183,7 @@ impl qobject::Controller {
         shot: &QString,
         take: &QString,
     ) -> bool {
-        let take = match take_of(take) {
+        let take = match number_of(take, Field::Number) {
             Ok(take) => take,
             Err(e) => {
                 let language = self.rust().language;
@@ -261,13 +252,8 @@ impl qobject::Controller {
             return false;
         }
         let language = self.rust().language;
-        let materials = match self.as_mut().materials() {
-            Some(Ok(materials)) => materials,
-            Some(Err(e)) => {
-                self.as_mut().say(error_text(language, &e));
-                return false;
-            }
-            None => return false,
+        let Some(materials) = self.as_mut().materials_or_say() else {
+            return false;
         };
 
         self.as_mut().set_material_busy(source.clone());

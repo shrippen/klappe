@@ -68,6 +68,7 @@ Die Brücke ist der Teil, der Klicks im Fenster an die Programmlogik weitergibt.
 Jede neue Funktion bringt die nächste Kopie mit. Vorschlag: je eine gemeinsame Funktion. Aufwand klein. Risiko gering, Tests vorhanden.
 
 Beleg: Export `crates/app/src/bridge/export.rs:73`, `:415`, `:483`, `:540`, `:583`, abweichend `bridge/library.rs:126`; Lesen `bridge/material.rs:21`, `bridge/team.rs:15`, `:30`, `:44`, `:58`, `bridge/location_profile.rs:16`; Material `bridge/material.rs:69`, `:99`, `:264`, `bridge/material_sort.rs:44`, `:108`, `bridge/offload.rs:153`, `:209`.
+- Behoben: #640
 
 ### 6. Welche Dateien ein Projekt hat und wie kleine gelesen werden, steht in der Ablage mehrfach
 Die Projektdateien stehen dreimal untereinander, zweimal alle zehn, einmal acht (Elemente und Looks haben mehrere Dateien und stehen dort gesondert). Fehlt eine neue Datei in der Liste zum Einlesen, bemerkt Klappe Änderungen von außen daran nicht, und kein Test meldet es. Dazu lesen, schreiben und prüfen die Materialdateien je selbst, und die Regel „keine Kennung doppelt“ steht viermal.

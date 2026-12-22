@@ -41,18 +41,16 @@ impl qobject::Controller {
     ) -> QString {
         let language = self.rust().language;
         let options = id_of(folders).map(|_| options_of(folders, proxy_folder));
-        let preview = self
-            .as_mut()
-            .materials()
-            .map(|m| m.and_then(|m| m.sort_preview(language, &source.to_string(), options)));
+        let Some(materials) = self.as_mut().materials_or_say() else {
+            return QString::default();
+        };
 
-        match preview {
-            Some(Ok(preview)) => q(&to_json(&preview)),
-            Some(Err(e)) => {
+        match materials.sort_preview(language, &source.to_string(), options) {
+            Ok(preview) => q(&to_json(&preview)),
+            Err(e) => {
                 self.say(error_text(language, &e));
                 QString::default()
             }
-            None => QString::default(),
         }
     }
 
@@ -105,13 +103,8 @@ impl qobject::Controller {
             return false;
         }
         let language = self.rust().language;
-        let materials = match self.as_mut().materials() {
-            Some(Ok(materials)) => materials,
-            Some(Err(e)) => {
-                self.say(error_text(language, &e));
-                return false;
-            }
-            None => return false,
+        let Some(materials) = self.as_mut().materials_or_say() else {
+            return false;
         };
 
         self.as_mut().forget_list_warning();
