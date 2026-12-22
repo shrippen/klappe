@@ -199,11 +199,17 @@ impl Session {
                 .iter()
                 .filter(|(c, _)| *c == category)
                 .flat_map(|(_, elements)| elements)
-                .map(|e| SheetElement {
-                    id: e.id.clone(),
-                    name: e.name.clone(),
-                    status: e.status.name(),
-                    lost: lost.contains(&e.id),
+                .map(|e| {
+                    let used = scene.sheet.use_of(&e.id);
+
+                    SheetElement {
+                        id: e.id.clone(),
+                        name: e.name.clone(),
+                        status: e.status.name(),
+                        lost: lost.contains(&e.id),
+                        count: used.and_then(|u| u.count),
+                        note: used.map(|u| u.note.clone()).unwrap_or_default(),
+                    }
                 })
                 .collect();
             let from_looks: Vec<SheetLookElement> = worn

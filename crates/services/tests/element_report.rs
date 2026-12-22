@@ -175,7 +175,7 @@ fn a_row_per_element_by_category_then_name() {
             "Status",
             "Szenen",
             "Seiten",
-            "Anzahl"
+            "Szenenzahl"
         ]
     );
     let cells: Vec<(&str, &str, &str, &str)> = rows[1..]
@@ -259,7 +259,7 @@ fn without_elements_there_is_the_head_only() {
             "Status",
             "Szenen",
             "Seiten",
-            "Anzahl"
+            "Szenenzahl"
         ]]
     );
 }

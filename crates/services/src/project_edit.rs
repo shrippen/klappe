@@ -19,6 +19,7 @@ mod location_profile;
 mod locations;
 mod names;
 mod plans;
+mod schedule;
 mod team;
 pub(crate) mod templates;
 mod vfx;
@@ -32,6 +33,7 @@ use locations::{add_location, edit_location, remove_location};
 pub use names::NameEdit;
 pub(crate) use plans::{add_plan, copy_plan, move_plan, remove_plan, rename_plan, seat_speakers};
 pub use plans::{PlanShift, ShotsGo};
+pub use schedule::ScheduleEdit;
 pub(crate) use team::store_numbers;
 pub use team::TeamEdit;
 pub use templates::TemplateEdit;
@@ -129,6 +131,8 @@ pub enum ProjectEdit {
     Team(TeamEdit),
     /// Edits of a shooting location's profile (K-61).
     Location(LocationEdit),
+    /// Edits of the shooting schedule: versions, days, strips.
+    Schedule(ScheduleEdit),
 }
 
 /// The label in a figure's circle has room for this many letters.
@@ -211,11 +215,12 @@ pub(crate) fn apply(project: &mut Project, edit: &ProjectEdit) -> Result<(), Ser
         | ProjectEdit::Template(_)
         | ProjectEdit::Breakdown(_)
         | ProjectEdit::Team(_)
-        | ProjectEdit::Location(_) => apply_area(project, edit),
+        | ProjectEdit::Location(_)
+        | ProjectEdit::Schedule(_) => apply_area(project, edit),
     }
 }
 
-/// The edits of an area, nested in the edit.
+/// The edits an area of the project holds itself; nothing for the others.
 fn apply_area(project: &mut Project, edit: &ProjectEdit) -> Result<(), ServiceError> {
     match edit {
         ProjectEdit::Names(edit) => names::apply(project, edit),
@@ -224,6 +229,7 @@ fn apply_area(project: &mut Project, edit: &ProjectEdit) -> Result<(), ServiceEr
         ProjectEdit::Breakdown(edit) => breakdown::apply(project, edit),
         ProjectEdit::Team(edit) => team::apply(project, edit),
         ProjectEdit::Location(edit) => location_profile::apply(project, edit),
+        ProjectEdit::Schedule(edit) => schedule::apply(project, edit),
         _ => Ok(()),
     }
 }

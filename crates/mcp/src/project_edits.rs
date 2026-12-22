@@ -36,6 +36,7 @@ Shapes:
   Contact: {"phone": "", "mail": "", "address": ""}
   TextMark: {"element": "id", "text": "the marked words", "occurrence": 0}
   MarkTarget: {"Element": "id"} | {"New": category}
+  Strip: {"kind": "scene", "scene": "id"} | {"kind": "move", "note": ""} | {"kind": "break", "note": ""}
   LibraryItem, Template: as in the project files (FORMAT.md)
 
 Variants:
@@ -55,6 +56,7 @@ Template { see Template }
 Breakdown { see Breakdown }
 Team { see Team }
 Location { see Location }
+Schedule { see Schedule }
 
 Names:
 AddNotFigure { name }
@@ -80,6 +82,7 @@ RemoveElement { id }
 SetSheet { scene, story_day, prestop: "m:ss" or "", planned: "h:mm" or "", continuity, note }
 AddSceneElement { scene, element }
 RemoveSceneElement { scene, element }
+SetElementUse { scene, element, count: "6" (from 1) or "", note }
 AddElementToScene { scene, category, name }
 ExcludeSuggestion { scene, element }
 TakeSuggestion { scene, element }
@@ -112,6 +115,18 @@ SetProfile { id, name, kind: location kind or null, address, description, contac
 AddPhotos { location, files: ["fotos/<name>.jpg" already in the project] }
 MovePhoto { location, file, index }
 RemovePhoto { location, file }
+
+Schedule:
+AddSchedule { name }
+RenameSchedule { schedule, name }
+CopySchedule { schedule, name }
+RemoveSchedule { schedule }
+ActivateSchedule { schedule }
+AddDay { schedule, date: "YYYY-MM-DD" or null, unit: 1 to 255 }
+EditDay { schedule, day, date: "YYYY-MM-DD" or null, unit: 1 to 255 }
+RemoveDay { schedule, day }
+PlaceStrip { schedule, day, at: index (a scene on a day moves), strip: Strip }
+RemoveStrip { schedule, day, at }
 "#;
 
 static TEXT: LazyLock<String> = LazyLock::new(|| {

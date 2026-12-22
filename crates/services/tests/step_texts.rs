@@ -8,13 +8,14 @@ use std::fs;
 use std::path::Path;
 
 /// The variants of `ProjectEdit` that hold the edits of one area.
-const AREAS: [&str; 6] = [
+const AREAS: [&str; 7] = [
     "Names",
     "Library",
     "Template",
     "Breakdown",
     "Team",
     "Location",
+    "Schedule",
 ];
 
 /// The calls that take a step's name; the name is the first text in quotes on the call's line,
@@ -117,6 +118,10 @@ fn every_step_has_a_text_in_both_languages() {
         (
             variants("src/project_edit/location_profile.rs", "LocationEdit"),
             &["SetProfile", "AddPhotos", "RemovePhoto"],
+        ),
+        (
+            variants("src/project_edit/schedule.rs", "ScheduleEdit"),
+            &["AddSchedule", "PlaceStrip", "RemoveStrip"],
         ),
         (
             session_steps()

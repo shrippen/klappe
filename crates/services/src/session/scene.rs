@@ -486,6 +486,7 @@ fn project_step(edit: &ProjectEdit) -> String {
         ProjectEdit::Breakdown(inner) => step_name(inner),
         ProjectEdit::Team(inner) => step_name(inner),
         ProjectEdit::Location(inner) => step_name(inner),
+        ProjectEdit::Schedule(inner) => step_name(inner),
         other => step_name(other),
     }
 }
