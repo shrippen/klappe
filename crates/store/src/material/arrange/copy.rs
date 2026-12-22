@@ -20,7 +20,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use twox_hash::xxhash3_128::Hasher;
 
-use super::{newer, parse, write_yaml, FileMove, LOG_DIR, LOG_EXT, NAME_SEPARATOR, NAME_TIME};
+use super::{FileMove, LOG_DIR, LOG_EXT, NAME_SEPARATOR, NAME_TIME, SCHEMA};
 use crate::abgleich::unlinked;
 use crate::error::StoreError;
 use crate::files::{self, io_err};
@@ -494,8 +494,8 @@ pub fn read_copy_logs(dir: &Path, source: &str) -> Result<Vec<CopyLog>, StoreErr
             continue;
         }
         let text = fs::read_to_string(&path).map_err(|e| io_err(&path, e))?;
-        let log: CopyLog = parse(&path, &text)?;
-        newer(&path, log.schema)?;
+        let log: CopyLog = files::parse_yaml(&path, &text)?;
+        files::check_schema(&path, log.schema, SCHEMA)?;
         logs.push(log);
     }
     logs.sort_by_key(|log| log.at);
@@ -507,7 +507,7 @@ pub fn read_copy_logs(dir: &Path, source: &str) -> Result<Vec<CopyLog>, StoreErr
 pub fn write_copy_log(dir: &Path, log: &CopyLog) -> Result<(), StoreError> {
     let file = log.file(dir)?;
     files::require_dir(dir)?;
-    write_yaml(&file, log)?;
+    files::write_yaml(&file, log)?;
 
     let material = dir.join(MATERIAL_DIR);
     for folder in [&material.join(LOG_DIR), &material, dir] {
