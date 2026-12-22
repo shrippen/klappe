@@ -313,13 +313,15 @@ impl Session {
 
     /// Makes `step` the state and returns the one it replaces, for the other stack.
     fn swap(&mut self, step: Snapshot) -> Snapshot {
-        // The export paper, the screenplay setup and its head and foot are settings, not edits:
-        // undo and redo keep the current ones.
+        // The export paper, the screenplay setup, its head and foot and the format checks are
+        // settings, not edits: undo and redo keep the current ones.
         let (paper, script) = (self.project.paper, self.project.script);
+        let checks = self.project.format_checks;
         let page_lines = self.project.page_lines.clone();
         let project = std::mem::replace(&mut self.project, step.project);
         self.project.paper = paper;
         self.project.script = script;
+        self.project.format_checks = checks;
         self.project.page_lines = page_lines;
         let script = step.script.map(|text| {
             let now = self.script_text().to_owned();
