@@ -61,42 +61,36 @@ TestCase {
     Component { id: look; LookEditor { width: 500; texts: de; controller: fake } }
 
     // Two entries per form and the field typed into; `key` is what the field shows.
+    readonly property var cases: [
+        { tag: "person", form: person, field: "phoneField", key: "phone",
+          a: { id: "p1", name: "Jo", department: "camera", function: "", agency: "", phone: "0301", mail: "", address: "" },
+          b: { id: "p2", name: "Lena", department: null, function: "", agency: "", phone: "", mail: "", address: "" } },
+        { tag: "character", form: character, field: "nameField", key: "name",
+          a: { id: "c1", name: "Anna", short: "A", color: "purple", group: 0, size: null, aliases: [] },
+          b: { id: "c2", name: "Bert", short: "B", color: "blue", group: 0, size: null, aliases: [] } },
+        { tag: "element", form: element, field: "descriptionField", key: "description",
+          a: { id: "e1", category: "prop", name: "Brief", description: "alt", status: "open", responsible: null, scenes: [] },
+          b: { id: "e2", category: "costume", name: "Kleid", description: "", status: "ready", responsible: null, scenes: [] } },
+        { tag: "look", form: look, field: "nameField", key: "name",
+          a: { id: "l1", name: "Nass", character: "c1", elements: [], scenes: [] },
+          b: { id: "l2", name: "Trocken", character: "c1", elements: [], scenes: [] } },
+        { tag: "location", form: location, field: "nameField", key: "name",
+          a: { id: "hof", name: "Burghof", width: 30, depth: 20, height: 3, places: [] },
+          b: { id: "saal", name: "Saal", width: 20, depth: 13, height: 2.6, places: [] } },
+        { tag: "profile", form: profile, field: "addressField", key: "address",
+          a: { id: "hof", name: "Burghof", kind: "motive", address: "Weg 1", description: "", contact: "jo" },
+          b: { id: "saal", name: "Saal", kind: "", address: "", description: "", contact: "" } },
+        { tag: "place", form: place, field: "nameField", key: "name",
+          a: { id: "s1", name: "Saal", group: "", derived_group: "Saal", variants: [], location: "saal", headings: 1, scenes: [] },
+          b: { id: "s2", name: "Burg", group: "", derived_group: "Burg", variants: [], location: "", headings: 0, scenes: [] } },
+        { tag: "scene", form: scene, field: "headingField", key: "heading",
+          a: { id: "m1", number: "12", heading: "INT. SAAL", place: "", location: "", ownLocation: false },
+          b: { id: "m2", number: "13", heading: "EXT. HOF", place: "", location: "", ownLocation: false } }
+    ]
+
+    // A copy of each case: a test adds its own fields.
     function forms() {
-        return bookForms().concat(placeForms())
-    }
-
-    function bookForms() {
-        return [
-            { tag: "person", form: person, field: "phoneField", key: "phone",
-              a: { id: "p1", name: "Jo", department: "camera", function: "", agency: "", phone: "0301", mail: "", address: "" },
-              b: { id: "p2", name: "Lena", department: null, function: "", agency: "", phone: "", mail: "", address: "" } },
-            { tag: "character", form: character, field: "nameField", key: "name",
-              a: { id: "c1", name: "Anna", short: "A", color: "purple", group: 0, size: null, aliases: [] },
-              b: { id: "c2", name: "Bert", short: "B", color: "blue", group: 0, size: null, aliases: [] } },
-            { tag: "element", form: element, field: "descriptionField", key: "description",
-              a: { id: "e1", category: "prop", name: "Brief", description: "alt", status: "open", responsible: null, scenes: [] },
-              b: { id: "e2", category: "costume", name: "Kleid", description: "", status: "ready", responsible: null, scenes: [] } },
-            { tag: "look", form: look, field: "nameField", key: "name",
-              a: { id: "l1", name: "Nass", character: "c1", elements: [], scenes: [] },
-              b: { id: "l2", name: "Trocken", character: "c1", elements: [], scenes: [] } }
-        ]
-    }
-
-    function placeForms() {
-        return [
-            { tag: "location", form: location, field: "nameField", key: "name",
-              a: { id: "hof", name: "Burghof", width: 30, depth: 20, height: 3, places: [] },
-              b: { id: "saal", name: "Saal", width: 20, depth: 13, height: 2.6, places: [] } },
-            { tag: "profile", form: profile, field: "addressField", key: "address",
-              a: { id: "hof", name: "Burghof", kind: "motive", address: "Weg 1", description: "", contact: "jo" },
-              b: { id: "saal", name: "Saal", kind: "", address: "", description: "", contact: "" } },
-            { tag: "place", form: place, field: "nameField", key: "name",
-              a: { id: "s1", name: "Saal", group: "", derived_group: "Saal", variants: [], location: "saal", headings: 1, scenes: [] },
-              b: { id: "s2", name: "Burg", group: "", derived_group: "Burg", variants: [], location: "", headings: 0, scenes: [] } },
-            { tag: "scene", form: scene, field: "headingField", key: "heading",
-              a: { id: "m1", number: "12", heading: "INT. SAAL", place: "", location: "", ownLocation: false },
-              b: { id: "m2", number: "13", heading: "EXT. HOF", place: "", location: "", ownLocation: false } }
-        ]
+        return cases.map(c => Object.assign({}, c))
     }
 
     function copy(value) {
