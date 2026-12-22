@@ -16,8 +16,9 @@ impl Session {
         self.project
             .scenes
             .iter()
-            .filter_map(|scene| {
-                let cues = script_refs::cue_count(self.script_text(), scene, character);
+            .zip(self.heading_lines())
+            .filter_map(|(scene, line)| {
+                let cues = script_refs::cue_count(self.script_text(), line, character);
                 let figures = scene
                     .plans
                     .iter()
@@ -41,12 +42,13 @@ impl Session {
     /// The card of the scene `id`; `None` without such a scene.
     pub fn scene_card(&self, id: &str) -> Option<SceneCard> {
         let scene = self.project.scene(id)?;
+        let line = self.heading_line_of(id);
         let cast = self
             .project
             .characters
             .iter()
             .filter_map(|c| {
-                let cues = script_refs::cue_count(self.script_text(), scene, c);
+                let cues = script_refs::cue_count(self.script_text(), line, c);
                 let planned = scene.plans.iter().any(|p| p.figure(&c.id).is_some());
                 (cues > 0 || planned).then(|| CastUse {
                     id: c.id.clone(),
@@ -67,7 +69,9 @@ impl Session {
 
     /// What the new `number` and `heading` of the scene `id` would change in the script.
     pub fn scene_script_changes(&self, id: &str, number: &str, heading: &str) -> Vec<ScriptChange> {
-        script_refs::scene_changes(&self.project, self.script_text(), id, number, heading)
+        let line = self.edit_line_of(id);
+
+        script_refs::scene_changes(&self.project, self.script_text(), line, id, number, heading)
     }
 
     /// What the new `name` and other names `aliases` (`None`: kept) of the character `id`
