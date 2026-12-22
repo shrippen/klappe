@@ -38,35 +38,6 @@ function openRows(view) {
     return (view ? view.unscheduled : []).map((strip, at) => row("scene:" + strip.scene, "scene", "", at, strip))
 }
 
-// Brings `model` to `rows` by key, so a row on screen stays what it is and the list its place.
-function sync(model, rows) {
-    const wanted = new Set(rows.map(r => r.key))
-    for (let i = model.count - 1; i >= 0; i--) {
-        if (!wanted.has(model.get(i).key)) {
-            model.remove(i)
-        }
-    }
-
-    rows.forEach((next, i) => {
-        let from = i
-        while (from < model.count && model.get(from).key !== next.key) {
-            from++
-        }
-        if (from >= model.count) {
-            model.insert(i, next)
-            return
-        }
-        if (from !== i) {
-            model.move(from, i, 1)
-        }
-        for (const name in next) {
-            if (model.get(i)[name] !== next[name]) {
-                model.setProperty(i, name, next[name])
-            }
-        }
-    })
-}
-
 // Where a strip dropped before the `insert`th one stands afterwards: the edit counts without
 // the moved strip, so below its own place in its own day it is one less.
 function landing(source, day, insert) {

@@ -1,7 +1,7 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 import Kante
-import "ScheduleData.js" as ScheduleData
+import "ListRows.js" as ListRows
 
 // D-79: one of the two lists of the board: the days with their strips, or the scenes on no day.
 // The rows are kept by key (`fill`), so a change redraws what changed and the list stays where
@@ -16,7 +16,7 @@ KanteListView {
 
     // Fills the list with `rows` (ScheduleData).
     function fill(rows) {
-        ScheduleData.sync(entries, rows)
+        ListRows.follow(entries, rows)
     }
 
     // The item of the row `index`, made if need be.

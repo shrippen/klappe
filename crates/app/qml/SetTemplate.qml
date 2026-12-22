@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
-import "SetData.js" as SetData
+import "ListRows.js" as ListRows
 
 // The field template the phones ask on set (LF-45): per level the fields, each one switched on
 // or off, required, carried over from the previous take; a field of the project's own can be
@@ -31,7 +31,7 @@ ColumnLayout {
     ListModel { id: rows }
 
     function follow() {
-        SetData.follow(rows, fields.map((f, i) => ({
+        ListRows.follow(rows, fields.map((f, i) => ({
             key: f.id,
             level: f.level,
             label: f.label,
