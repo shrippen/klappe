@@ -41,6 +41,7 @@ Look, Drehort-Steckbrief und Rollenprofil behalten Getipptes, jedes nach einer e
 Vorschlag: Der gemeinsame Rahmen der Formulare entscheidet, wann neu gefüllt wird, nach der Regel des Drehort-Steckbriefs. Aufwand mittel. Risiko mittel; jedes Formular bekommt zuerst einen Test.
 
 Beleg: Rahmen `crates/app/qml/EditorPane.qml:91`; `PersonEditor.qml:37`, `CharacterEditor.qml:70`, `ElementEditor.qml:60`, `LocationEditor.qml:64`, `PlaceEditor.qml:82`, `SceneEditor.qml:61`; eigene Regeln `LookEditor.qml:58`, `LocationProfile.qml:38`, `RoleProfileEditor.qml:86`.
+- Behoben: #635
 
 ### 3. Sechs Auswahllisten sind im Fenster von Hand getippt
 Rollengröße, Geschlecht, Art des Drehorts, Optik eines Objektivs sowie Ebene und Art eines Set-Feldes stehen im Fenster noch einmal, obwohl die Datentypen diese Listen haben. Ein neuer Wert fehlt dann still. Trägt ein Projekt ihn schon, zeigt der Drehort „Keine Angabe“; bei Rollengröße, Geschlecht und Optik bleibt das Feld leer. Eine Liste weicht schon ab: Eigene Set-Felder dürfen auch „Auswahl“ sein, das Fenster bietet das nicht an.
