@@ -1821,6 +1821,8 @@
  "blocked.to": "Letzter Tag",
  "blocked.start": "Uhrzeit von",
  "blocked.end": "Uhrzeit bis",
+ "blocked.hour": "Stunde",
+ "blocked.minute": "Minute",
  "blocked.hoursHint": "Uhrzeit von/bis (leer: ganze Tage)",
  "blocked.name": "Titel",
  "blocked.none": "Keine Sperrzeiten",

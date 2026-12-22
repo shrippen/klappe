@@ -27,8 +27,11 @@ ColumnLayout {
     /// The month on view.
     property int year: new Date().getFullYear()
     property int month: new Date().getMonth() + 1
-    /// The entry the dialog changes; -1 while it makes a new one.
-    property int editing: -1
+    /// The entry the dialog changes, as it was when it opened; `null` while it makes a new one.
+    /// Not its place: the assistant or another device can change the list meanwhile.
+    property var editing: null
+    /// Whose times the dialog changes.
+    property string editedOwner: ""
 
     readonly property var blockedDays: ScheduleData.daysOf(times, year, month)
 
@@ -66,7 +69,13 @@ ColumnLayout {
             : texts.t("blocked.range", { from: dayText(time.from), to: dayText(time.to) })
     }
 
-    function send(name, fields) {
+    // Where `time` stands in the list now; -1 when it is not there.
+    function placeOf(time) {
+        const wanted = JSON.stringify(time)
+        return times.findIndex(t => JSON.stringify(t) === wanted)
+    }
+
+    function send(name, ownerId, fields) {
         const edit = {}
         const owner = {}
         owner[kind] = ownerId
@@ -77,13 +86,15 @@ ColumnLayout {
     // A new entry from the one day to the other, given in either order.
     function begin(one, other) {
         const [from, to] = [one, other].sort()
-        editing = -1
+        editing = null
+        editedOwner = ownerId
         dialog.fill({ from: from, to: to })
         dialog.open()
     }
 
     function change(index) {
-        editing = index
+        editing = times[index]
+        editedOwner = ownerId
         dialog.fill(times[index])
         dialog.open()
     }
@@ -167,7 +178,7 @@ ColumnLayout {
                 size: KanteButton.Size.Small
                 text: pane.texts.t("blocked.remove")
                 Accessible.name: pane.texts.t("blocked.removeNamed", { name: row.label })
-                onClicked: pane.send("RemoveBlocked", { index: row.index })
+                onClicked: pane.send("RemoveBlocked", pane.ownerId, { index: row.index })
             }
         }
     }
@@ -191,7 +202,7 @@ ColumnLayout {
         objectName: "blockedDialog"
         texts: pane.texts
         controller: pane.controller
-        title: pane.texts.t(pane.editing < 0 ? "blocked.new" : "blocked.edit")
+        title: pane.texts.t(pane.editing ? "blocked.edit" : "blocked.new")
         typedFields: [fromField, toField, startField, endField]
         submit: () => {
             const blocked = {
@@ -201,8 +212,10 @@ ColumnLayout {
                 end: ScheduleData.clock(endField.hour, endField.minute),
                 title: titleField.text
             }
-            return pane.editing < 0 ? pane.send("AddBlocked", { blocked: blocked })
-                : pane.send("ChangeBlocked", { index: pane.editing, blocked: blocked })
+            // An entry deleted meanwhile comes back with what the dialog holds.
+            const place = pane.editing ? pane.placeOf(pane.editing) : -1
+            return place < 0 ? pane.send("AddBlocked", pane.editedOwner, { blocked: blocked })
+                : pane.send("ChangeBlocked", pane.editedOwner, { index: place, blocked: blocked })
         }
 
         function fill(time) {
@@ -238,12 +251,16 @@ ColumnLayout {
                 id: startField
                 objectName: "startField"
                 twelveHour: false
+                hourText: pane.texts.t("blocked.hour")
+                minuteText: pane.texts.t("blocked.minute")
                 Accessible.name: pane.texts.t("blocked.start")
             }
             KanteTimeField {
                 id: endField
                 objectName: "endField"
                 twelveHour: false
+                hourText: pane.texts.t("blocked.hour")
+                minuteText: pane.texts.t("blocked.minute")
                 Accessible.name: pane.texts.t("blocked.end")
             }
         }
