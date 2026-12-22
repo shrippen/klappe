@@ -291,3 +291,25 @@ fn sides_per_recipient_keep_their_colours() {
         assert!(pdf.contains(&format!("({name}) Tj")), "{pdf}");
     }
 }
+
+#[test]
+fn a_name_the_pdf_cannot_print_writes_nothing() {
+    let (mut s, out) = open("wm-unprintable", "Nachtwache");
+    let list = ["Alma", "Иван", "Łukasz", "Ελένη"];
+
+    let refused = export(&mut s, &out, &list, Existing::Keep).unwrap_err();
+
+    let text = error_text(Language::English, &refused);
+    assert!(text.contains("Иван") && text.contains("Ελένη"), "{text}");
+    assert!(!text.contains("Alma") && !text.contains("Łukasz"), "{text}");
+    assert!(!out.exists());
+
+    // One PDF for one name is refused the same way.
+    let one = out.join("one.pdf");
+    let print = ScriptPrint {
+        watermark: Some("Иван".into()),
+        ..base_print()
+    };
+    assert!(s.export_script_pdf(&one, &print).is_err());
+    assert!(!one.exists());
+}

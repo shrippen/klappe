@@ -113,3 +113,15 @@ fn highlight_and_watermark_go_together() {
         assert!(pdf.contains(&format!("({name}) Tj")), "{pdf}");
     }
 }
+
+#[test]
+fn a_name_the_pdf_cannot_print_is_refused() {
+    let (dir, out) = project("cli-wm-unprintable");
+    let file = out.join("one.pdf");
+
+    let output = cli(&dir, &file, &["--watermark", "Иван"]);
+
+    assert!(!output.status.success());
+    assert!(errors(&output).contains("Иван"), "{}", errors(&output));
+    assert!(!file.exists());
+}

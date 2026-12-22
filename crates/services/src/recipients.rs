@@ -48,6 +48,9 @@ pub enum RecipientProblem {
     /// The list has no name.
     #[error("no recipient")]
     NoName,
+    /// The PDF cannot print these names; nothing was written.
+    #[error("{} name(s) cannot be printed", .0.len())]
+    Unprintable(Vec<String>),
     /// Files are there already; nothing was written.
     #[error("{} file(s) exist already", .0.len())]
     Exist(Vec<PathBuf>),
@@ -64,6 +67,9 @@ impl RecipientProblem {
     pub(crate) fn text(&self, language: Language) -> String {
         match self {
             RecipientProblem::NoName => language.text("error.noRecipients"),
+            RecipientProblem::Unprintable(names) => language
+                .text("error.namesUnprintable")
+                .replace("{detail}", &names.join(", ")),
             RecipientProblem::Exist(found) => language
                 .text("error.filesExist")
                 .replace("{detail}", &file_list(language, found)),
@@ -91,6 +97,22 @@ fn file_list(language: Language, files: &[PathBuf]) -> String {
         .map(|f| f.file_name().unwrap_or_default().to_string_lossy())
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// Refuses names the PDF would print as `????` (Cyrillic, Greek …).
+pub(crate) fn check_printable(names: &[String]) -> Result<(), ServiceError> {
+    let lost: Vec<String> = names
+        .iter()
+        .filter(|n| !klappe_export::pdf_prints(n))
+        .cloned()
+        .collect();
+    if lost.is_empty() {
+        return Ok(());
+    }
+
+    Err(ServiceError::Recipients(RecipientProblem::Unprintable(
+        lost,
+    )))
 }
 
 /// The names as printed: spaces joined, blank and repeated ones left out.

@@ -1164,6 +1164,7 @@
  "error.badFdx": "Not a Final Draft file: {detail}",
  "error.badFadeIn": "Not a Fade In file: {detail}",
  "error.notOsf": "Not an Open Screenplay file: {detail}",
+ "error.namesUnprintable": "The PDF cannot print these names, only Latin letters work. Nothing was written: {detail}",
  "error.noRecipients": "No recipient: the list has no name.",
  "error.filesExist": "These files exist already, nothing was written: {detail}",
  "error.partlyWritten": "Not every PDF was written. {why}. Written: {written}. Not written: {unwritten}.",

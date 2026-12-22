@@ -6,7 +6,9 @@ use super::export::write_file;
 use super::team::fold_name;
 use super::Session;
 use crate::error::ServiceError;
-use crate::recipients::{cleaned, file_names, Existing, Recipient, RecipientProblem};
+use crate::recipients::{
+    check_printable, cleaned, file_names, Existing, Recipient, RecipientProblem,
+};
 use crate::script_pages::ScriptPrint;
 use crate::script_part::PrintPart;
 
@@ -57,6 +59,7 @@ impl Session {
         if names.is_empty() {
             return Err(refused(RecipientProblem::NoName));
         }
+        check_printable(&names)?;
         let mut sheet = self.print_sheet(print, part)?;
 
         let paths: Vec<PathBuf> = file_names(&self.project.title, &names)

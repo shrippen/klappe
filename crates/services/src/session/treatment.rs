@@ -65,7 +65,6 @@ impl Session {
                 .unwrap_or_else(|| self.project.title.clone()),
             author: field(AUTHOR_RANK).unwrap_or_default(),
             parts,
-            watermark: None,
         };
         let paper = match paper {
             ScriptPaper::A4 => Paper::A4,

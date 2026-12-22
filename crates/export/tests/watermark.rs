@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used)]
 
 use klappe_export::{
-    script_pdf, script_sheet_pages, treatment_pdf, Face, Paper, Revised, SceneNumbers, ScriptLine,
-    ScriptPage, ScriptSheet, TitlePage, Treatment, TreatmentPart, Watermark,
+    script_pdf, script_sheet_pages, Face, Paper, Revised, SceneNumbers, ScriptLine, ScriptPage,
+    ScriptSheet, TitlePage, Watermark,
 };
 
 /// Width of a Courier character in em; what stands above and below the baseline.
@@ -117,19 +117,6 @@ fn no_name_no_mark() {
 }
 
 #[test]
-fn the_treatment_carries_the_name_too() {
-    let treatment = Treatment {
-        parts: vec![TreatmentPart::Paragraph("Eine Frau wacht.".into())],
-        watermark: Some("Alma Ostwald".into()),
-        ..Treatment::default()
-    };
-
-    let pdf = treatment_pdf(&treatment, Paper::A4).unwrap();
-
-    assert!(String::from_utf8_lossy(&pdf).contains("(Alma Ostwald) Tj"));
-}
-
-#[test]
 fn the_name_lies_under_the_highlight_and_both_under_the_text() {
     let mut one = sheet(Paper::A4, Some("Alma Ostwald"));
     one.pages[0].lines[0].highlight = Some(0);
@@ -144,4 +131,48 @@ fn the_name_lies_under_the_highlight_and_both_under_the_text() {
     let field = text_page.find("re f Q").unwrap();
     let line = text_page.find("(Hallo.) Tj").unwrap();
     assert!(mark < field && field < line, "{text_page}");
+}
+
+/// What the one line of the page of text prints, as the PDF writes it.
+fn printed_line(text: &str) -> String {
+    let mut one = sheet(Paper::A4, None);
+    one.pages[0].lines[0].text = text.into();
+    let pdf = String::from_utf8_lossy(&script_pdf(&one)).into_owned();
+    let end = pdf.rfind(") Tj").unwrap();
+    let start = pdf[..end].rfind('(').unwrap();
+
+    pdf[start + 1..end].to_owned()
+}
+
+#[test]
+fn every_letter_of_windows_1252_prints() {
+    assert_eq!(
+        printed_line("ŠšŽžŒœŸƒˆ˜†‡‰‹›"),
+        "\\212\\232\\216\\236\\214\\234\\237\\203\\210\\230\\206\\207\\211\\213\\233"
+    );
+}
+
+#[test]
+fn a_latin_letter_without_a_glyph_prints_as_its_base_letter() {
+    assert_eq!(
+        printed_line("Łukasz Şahin ćĞğİıĐđŐőŘř"),
+        "Lukasz Sahin cGgIiDdOoRr"
+    );
+    assert_eq!(printed_line("ħŧŋĦŦŊ"), "htnHTN");
+}
+
+/// Typed as letter and combining mark: the word closes up, the next one keeps its column.
+#[test]
+fn a_decomposed_letter_prints_without_a_question_mark() {
+    assert_eq!(printed_line("S\u{327}ahin ruft"), "Sahin  ruft");
+    assert_eq!(printed_line("Mu\u{308}ller q\u{303}"), "M\\374ller  q ");
+}
+
+#[test]
+fn the_mark_holds_what_is_printed() {
+    let name = "Łukasz S\u{327}ahin";
+
+    let pages = script_sheet_pages(&sheet(Paper::A4, Some(name)));
+
+    assert_eq!(pages[0].watermark.as_ref().unwrap().text, "Lukasz Sahin");
 }
