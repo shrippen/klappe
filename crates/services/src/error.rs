@@ -105,9 +105,10 @@ pub enum ServiceError {
     /// A plan cannot go while it holds shots: they would go with it.
     #[error("plan {id} holds {shots} shot(s)")]
     PlanHasShots { id: String, shots: usize },
-    /// Plan names are unique within a scene, so the variants can be told apart.
-    #[error("plan name {0} is taken")]
-    PlanNameTaken(String),
+    /// Names are unique where they tell entries apart: plans of a scene, versions, elements
+    /// of a category, looks of a character, versions of the schedule.
+    #[error("name {0} is taken")]
+    NameTaken(String),
     /// A version has the camera of its base: only the base's camera is changed.
     #[error("shot {0} is a version: it has the camera of its base")]
     VersionCamera(String),
@@ -176,9 +177,6 @@ pub enum ServiceError {
     NoDialogue(String),
     #[error("a version needs a name")]
     EmptyVersionName,
-    /// Version names are unique, so the versions can be told apart.
-    #[error("version name {0} is taken")]
-    VersionNameTaken(String),
     /// A report has no scene to list: none is in the book.
     #[error("no scenes in the book")]
     NoBookScenes,

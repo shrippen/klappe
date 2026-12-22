@@ -40,8 +40,7 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::NotEmpty(path) => named("error.notEmpty", &path.to_string_lossy()),
         ServiceError::NoDecision(_) => plain("error.noDecision"),
         ServiceError::NoPlaceAnswer(_) => plain("error.noPlaceAnswer"),
-        ServiceError::VersionNameTaken(name) => with("error.versionNameTaken", &[("{name}", name)]),
-        ServiceError::PlanNameTaken(name) => with("error.planNameTaken", &[("{name}", name)]),
+        ServiceError::NameTaken(name) => with("error.nameUsed", &[("{name}", name)]),
         ServiceError::CastNumberTaken(number) => with(
             "error.castNumberTaken",
             &[("{number}", &number.to_string())],
@@ -494,7 +493,7 @@ mod tests {
             id: "plan-a".to_owned(),
             shots: 5,
         };
-        let taken = ServiceError::PlanNameTaken("Plan B".to_owned());
+        let taken = ServiceError::NameTaken("Plan B".to_owned());
         let last = ServiceError::LastPlan("plan-a".to_owned());
         let few = ServiceError::FewPoints;
 
@@ -504,7 +503,7 @@ mod tests {
         );
         assert_eq!(
             error_text(Language::English, &taken),
-            "This scene already has a plan called Plan B"
+            "The name Plan B is already taken"
         );
         assert_eq!(
             error_text(Language::English, &last),
@@ -677,7 +676,7 @@ mod tests {
             ServiceError::NoVersion("v".to_owned()),
             ServiceError::NoVersions,
             ServiceError::EmptyVersionName,
-            ServiceError::VersionNameTaken("v".to_owned()),
+            ServiceError::NameTaken("v".to_owned()),
             ServiceError::CastNumberTaken(3),
             ServiceError::CameraInUse {
                 camera: "A".to_owned(),
@@ -689,7 +688,6 @@ mod tests {
                 id: "p".to_owned(),
                 shots: 2,
             },
-            ServiceError::PlanNameTaken("p".to_owned()),
             ServiceError::VersionCamera("1".to_owned()),
             ServiceError::EmptyLibrary,
             ServiceError::BadValue {

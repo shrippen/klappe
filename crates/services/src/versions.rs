@@ -8,6 +8,7 @@ use klappe_script::{SceneDiff, ScenePlace, SceneStatus};
 
 use crate::catalog::Language;
 use crate::error::ServiceError;
+use crate::unique_name::check_unused;
 
 const SECONDS_PER_DAY: u64 = 86_400;
 /// Days from 0000-03-01 to 1970-01-01, the shift of `civil_from_days`.
@@ -22,10 +23,7 @@ pub(crate) fn check_name<'a>(name: &'a str, versions: &[Version]) -> Result<&'a 
         return Err(ServiceError::EmptyVersionName);
     }
 
-    let lower = name.to_lowercase();
-    if versions.iter().any(|v| v.name.to_lowercase() == lower) {
-        return Err(ServiceError::VersionNameTaken(name.to_owned()));
-    }
+    check_unused(name, versions.iter().map(|v| v.name.as_str()))?;
 
     Ok(name)
 }
@@ -158,7 +156,7 @@ mod tests {
         ));
         assert!(matches!(
             check_name("drehfassung", &used),
-            Err(ServiceError::VersionNameTaken(_))
+            Err(ServiceError::NameTaken(_))
         ));
     }
 

@@ -104,6 +104,18 @@ fn a_schedule_is_planned_with_the_ids_the_tools_give() {
 }
 
 #[test]
+fn a_schedule_name_is_taken_once() {
+    let mut session = example();
+    let add = json!({ "edit": { "Schedule": { "AddSchedule": { "name": "A" } } } });
+    let (text, failed) = call_on(&mut session, "edit_project", add.clone());
+    assert!(!failed, "{text}");
+
+    let (text, failed) = call_on(&mut session, "edit_project", add);
+
+    assert!(failed && text.contains('A'), "{text}");
+}
+
+#[test]
 fn wrong_calls_fail_with_a_reason() {
     assert_eq!(
         call("plan", json!({ "scene": "m4djbtj6" })),

@@ -8,11 +8,13 @@ use klappe_model::{free_random_id, is_version_date, IdCase, Project, Schedule, S
 use super::name_of;
 use crate::error::ServiceError;
 use crate::field::Field;
+use crate::unique_name::{check_unused, numbered_name};
 
 /// Edits of the shooting schedule; each names its version by id.
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub enum ScheduleEdit {
-    /// A new version without days; the first one is active. Refused: an empty name.
+    /// A new version without days; the first one is active. Refused: an empty name, one
+    /// another version has (case aside).
     AddSchedule {
         name: String,
     },
@@ -20,7 +22,8 @@ pub enum ScheduleEdit {
         schedule: String,
         name: String,
     },
-    /// A copy of the version under a new name, not active, to try another order.
+    /// A copy of the version under a new name, not active, to try another order. A taken name
+    /// is numbered: `Sommer (2)`.
     CopySchedule {
         schedule: String,
         name: String,
@@ -151,9 +154,23 @@ fn apply_day(project: &mut Project, edit: &ScheduleEdit) -> Result<(), ServiceEr
 
 fn rename(project: &mut Project, id: &str, name: &str) -> Result<(), ServiceError> {
     let name = name_of(name)?;
+    // A project may hold a name twice: keeping it is no rename.
+    if version(project, id)?.name != name {
+        check_name(project, &name, Some(id))?;
+    }
     version(project, id)?.name = name;
 
     Ok(())
+}
+
+/// Refused: another version than `own` is called `name`.
+fn check_name(project: &Project, name: &str, own: Option<&str>) -> Result<(), ServiceError> {
+    let others = project
+        .schedules
+        .iter()
+        .filter(|s| Some(s.id.as_str()) != own);
+
+    check_unused(name, others.map(|s| s.name.as_str()))
 }
 
 fn remove(project: &mut Project, id: &str) -> Result<(), ServiceError> {
@@ -280,13 +297,30 @@ fn date_of(date: Option<&str>) -> Result<Option<String>, ServiceError> {
     Ok(Some(date.to_owned()))
 }
 
+/// The name of a copy: as given, else the first free `name (2)` …
+fn free_name(project: &Project, name: &str) -> String {
+    let is_free = |name: &str| check_name(project, name, None).is_ok();
+
+    match is_free(name) {
+        true => name.to_owned(),
+        false => numbered_name(name, is_free),
+    }
+}
+
 /// A new version, empty or a copy of `from`, in id order as the folder lists it; the project's
 /// first version becomes active.
 fn add(project: &mut Project, name: &str, from: Option<&String>) -> Result<(), ServiceError> {
-    let name = name_of(name)?;
+    let mut name = name_of(name)?;
     let days = match from {
-        Some(from) => version(project, from)?.days.clone(),
-        None => Vec::new(),
+        Some(from) => {
+            let days = version(project, from)?.days.clone();
+            name = free_name(project, &name);
+            days
+        }
+        None => {
+            check_name(project, &name, None)?;
+            Vec::new()
+        }
     };
 
     let id = free_random_id(
