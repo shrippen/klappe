@@ -18,10 +18,6 @@ pub(crate) fn load(dir: &Path) -> Result<Vec<Schedule>, StoreError> {
         let path = folder.join(format!("{}.toml", schedule.id));
         check(schedule).map_err(|message| StoreError::Parse { path, message })?;
     }
-    check_active(&schedules).map_err(|message| StoreError::Parse {
-        path: folder,
-        message,
-    })?;
 
     Ok(schedules)
 }
@@ -56,12 +52,11 @@ fn check(schedule: &Schedule) -> Result<(), String> {
     Ok(())
 }
 
-/// At most one version is active.
-fn check_active(schedules: &[Schedule]) -> Result<(), String> {
-    match schedules.iter().filter(|s| s.active).count() {
-        0 | 1 => Ok(()),
-        _ => Err("more than one version is active".into()),
-    }
+/// The active version's id as `projekt.toml` keeps it: none when no version has it.
+pub(crate) fn active(project: &Project) -> Option<&str> {
+    let id = project.active_schedule.as_deref()?;
+
+    project.schedules.iter().any(|s| s.id == id).then_some(id)
 }
 
 /// The version files a save keeps; it removes the others.
@@ -73,10 +68,6 @@ pub(crate) fn kept(project: &Project) -> HashSet<&str> {
 pub(crate) fn encode(dir: &Path, project: &Project) -> Result<Vec<FileWrite>, StoreError> {
     let folder = dir.join(SCHEDULES_DIR);
     check_ids(project.schedules.iter().map(|s| s.id.as_str()))?;
-    check_active(&project.schedules).map_err(|message| StoreError::Encode {
-        path: folder.clone(),
-        message,
-    })?;
 
     let files = Dir::new(folder, Kind::Toml);
     let mut writes = Vec::new();

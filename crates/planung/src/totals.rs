@@ -90,7 +90,6 @@ mod tests {
         let schedule = Schedule {
             id: "s".into(),
             name: "A".into(),
-            active: false,
             days: vec![day(&["3", "1"])],
         };
 

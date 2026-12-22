@@ -95,7 +95,7 @@ Budget, Finanzierung, Reisen und Postproduktion gehören nicht zu Klappe.
 | Person | Besetzung/Team | zufällig | Name, Department, Funktion, Agentur | Dispo |
 | Kontakt | Besetzung/Team | Personen-Id | Telefon, Mail, Adresse; später weitere persönliche Daten | Dispo |
 | Besetzung | Besetzung/Team (`personen.toml`) | Figur-Id | Vorgeschlagene Personen (beliebig viele), davon höchstens eine fest; Cast-Nummer (gespeichert, wenn von Hand oder festgeschrieben, sonst aus der Zahl der Szenen im Buch, Gruppen ohne) | Dispo, Drehplan; sie nehmen nur die feste Person |
-| Drehplanversion | Drehplan | zufällig | Name, aktiv | Dispo |
+| Drehplanversion | Drehplan | zufällig | Name; welche aktiv ist, steht einmal im Projekt (`projekt.toml`) | Dispo |
 | Drehtag | Drehplan | zufällig; Datum und Unit sind Felder | Streifen (Szenen in Reihenfolge, Umzug, Pause), Beginn/Ende | Dispo |
 | Dispo | Dispo | Drehtag-Id | Zeiten, Ortsangaben, Zeiten je Darsteller, Fahrzeuge, Kontakte, Notizen | – |
 

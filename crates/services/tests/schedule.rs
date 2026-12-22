@@ -8,7 +8,7 @@ mod team_common;
 use std::num::NonZeroU8;
 
 use klappe_services::{
-    Language, OnOutside, ProjectEdit, ScheduleEdit, ScheduleView, Session, Strip,
+    Language, OnOutside, ProjectEdit, Saved, ScheduleEdit, ScheduleView, Session, Strip,
 };
 use team_common::open;
 
@@ -108,4 +108,75 @@ fn edits_undo_and_save() {
     s.save(OnOutside::Ask).unwrap();
     let again = Session::open(s.dir()).unwrap();
     assert_eq!(view(&again), before);
+}
+
+fn add_version(s: &mut Session, name: &str) {
+    edit(s, ScheduleEdit::AddSchedule { name: name.into() });
+}
+
+/// Two sessions each add the first version: the later save asks, and both versions stay.
+#[test]
+fn two_first_versions_load() {
+    let mut a = open("schedule-two-first");
+    let mut b = Session::open(a.dir()).unwrap();
+    add_version(&mut a, "A");
+    add_version(&mut b, "B");
+
+    a.save(OnOutside::Ask).unwrap();
+    assert_eq!(b.save(OnOutside::Ask).unwrap(), Saved::Conflict);
+    b.save(OnOutside::Overwrite).unwrap();
+
+    let again = Session::open(a.dir()).unwrap();
+    let active: Vec<(String, bool)> = again
+        .schedules()
+        .into_iter()
+        .map(|v| (v.name, v.active))
+        .collect();
+    assert_eq!(active.len(), 2);
+    assert!(active.contains(&("A".into(), false)));
+    assert!(active.contains(&("B".into(), true)));
+}
+
+/// Two activations from the same state meet as a conflict of `projekt.toml` alone.
+#[test]
+fn two_activations_are_a_conflict() {
+    let mut a = open("schedule-two-activations");
+    for name in ["A", "B", "C"] {
+        add_version(&mut a, name);
+    }
+    a.save(OnOutside::Ask).unwrap();
+    let mut b = Session::open(a.dir()).unwrap();
+
+    let id = |s: &Session, name: &str| {
+        s.schedules()
+            .into_iter()
+            .find(|v| v.name == name)
+            .unwrap()
+            .id
+    };
+    let second = id(&a, "B");
+    edit(&mut a, ScheduleEdit::ActivateSchedule { schedule: second });
+    let third = id(&b, "C");
+    edit(&mut b, ScheduleEdit::ActivateSchedule { schedule: third });
+    a.save(OnOutside::Ask).unwrap();
+
+    assert_eq!(b.save(OnOutside::Ask).unwrap(), Saved::Conflict);
+    let files: Vec<&str> = b.outside().iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(files, ["projekt.toml"]);
+}
+
+/// Removing the active version leaves none; undo brings the version and the choice back.
+#[test]
+fn undo_restores_the_active_version() {
+    let mut s = planned("schedule-remove-active");
+    let before = view(&s);
+
+    let remove = ScheduleEdit::RemoveSchedule {
+        schedule: before.id.clone(),
+    };
+    edit(&mut s, remove);
+    assert!(s.schedules().is_empty());
+
+    s.undo();
+    assert_eq!(view(&s), before);
 }

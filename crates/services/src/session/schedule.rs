@@ -83,7 +83,7 @@ impl Session {
         ScheduleView {
             id: schedule.id.clone(),
             name: schedule.name.clone(),
-            active: schedule.active,
+            active: self.project.active_schedule.as_ref() == Some(&schedule.id),
             days: schedule.days.iter().map(day).collect(),
             unscheduled: open,
             dood: self.dood_lines(schedule, facts, numbers),
