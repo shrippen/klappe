@@ -156,6 +156,10 @@ pub struct Sheet {
     /// Ids of the elements the scene needs, in the order the user took them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub elements: Vec<String>,
+    /// How many of an element the scene needs and what to know about them (K-66); only for
+    /// elements of `elements` that say something.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uses: Vec<ElementUse>,
     /// Ids of the elements the set suggested and the user turned down.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub excluded: Vec<String>,
@@ -170,6 +174,19 @@ pub struct Sheet {
     /// in the scene have one.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub looks: BTreeMap<String, String>,
+}
+
+/// What one scene says about one of its elements, e.g. six wine glasses, one of which breaks.
+/// It belongs to the scene, not to the element (K-66).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ElementUse {
+    /// The id of the element.
+    pub element: String,
+    /// How many of it, from 1; `None`: not said, which is not 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<u32>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 /// A place in a scene's text marked as an element (D-23), held as a quote: the words and
@@ -189,6 +206,11 @@ impl Sheet {
     /// Whether the sheet holds nothing: it then has no file.
     pub fn is_empty(&self) -> bool {
         *self == Sheet::default()
+    }
+
+    /// What the sheet says about the element besides listing it; `None` for nothing.
+    pub fn use_of(&self, element: &str) -> Option<&ElementUse> {
+        self.uses.iter().find(|u| u.element == element)
     }
 }
 

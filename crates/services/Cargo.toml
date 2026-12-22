@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 klappe-model.workspace = true
 klappe-stellprobe.workspace = true
+klappe-planung.workspace = true
 klappe-script.workspace = true
 klappe-store.workspace = true
 klappe-export.workspace = true

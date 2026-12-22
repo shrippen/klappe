@@ -49,6 +49,7 @@ TestCase {
         function clearStatus() { status = "" }
         function sameFigureName(a, b) { return a === b }
         function samePlaceName(a, b) { return a === b }
+        function placeEditOk(id, name, variants) { return true }
         function sceneChanges(id, n, h) { return "[]" }
         function characterChanges(id, n, a) { return "[]" }
         function editScene(id, n, h, l, sun) { assigned[id] = "x"; return again() }
@@ -69,6 +70,11 @@ TestCase {
             controller: fake
             texts: de
         }
+    }
+
+    // A call the fake lacks shows up as a TypeError only.
+    function init() {
+        failOnWarning(/placeEditOk/)
     }
 
     // Opens the tab `index`, scrolls its list to row `far` and selects it.

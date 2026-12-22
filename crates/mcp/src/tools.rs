@@ -70,8 +70,9 @@ const SHOT_ARG: Arg = text("shot", "Shot id, from `plan`.");
 const TOOLS: &[Tool] = &[
     Tool {
         name: "overview",
-        description: "The open project: title, scenes with their plans, characters and \
-            shooting locations, each with the id the other tools take.",
+        description: "The open project: title, scenes with their plans, characters, \
+            shooting locations and versions of the shooting schedule, each with the id the \
+            other tools take.",
         args: &[],
         run: Run::Read(read::overview),
     },
@@ -112,6 +113,15 @@ const TOOLS: &[Tool] = &[
             and where it lies.",
         args: &[text("location", "Location id, from `overview`.")],
         run: Run::Read(read::location),
+    },
+    Tool {
+        name: "schedule",
+        description: "One version of the shooting schedule as JSON: its days with id, date, \
+            unit, strips in shooting order and sums (scenes, eighths of a page, pre-stop, \
+            planned minutes), the scenes on no day, and the Day out of Days per character \
+            (SW, W, WF, SWF, H over `dood_days`).",
+        args: &[text("schedule", "Schedule id, from `overview`.")],
+        run: Run::Read(read::schedule),
     },
     Tool {
         name: "camera_view",
@@ -241,7 +251,7 @@ const TOOLS: &[Tool] = &[
         description: concat!(
             "Changes the project: scenes, shooting locations, characters, shot numbering, \
             names that are no character, library, templates, breakdown (elements, scene \
-            sheets, looks, marks in the text), team and cast. `edit` is one JSON object, \
+            sheets, looks, marks in the text), team and cast, shooting schedule. `edit` is one JSON object, \
             externally tagged, e.g. {\"RemoveScene\": {\"id\": \"id\"}} or \
             {\"Team\": {\"AddPerson\": {\"name\": \"Ada\", \"department\": null}}}; \
             `project_edits` lists the variants.",

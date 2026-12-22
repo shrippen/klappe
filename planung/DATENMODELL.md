@@ -95,7 +95,7 @@ Budget, Finanzierung, Reisen und Postproduktion gehören nicht zu Klappe.
 | Person | Besetzung/Team | zufällig | Name, Department, Funktion, Agentur | Dispo |
 | Kontakt | Besetzung/Team | Personen-Id | Telefon, Mail, Adresse; später weitere persönliche Daten | Dispo |
 | Besetzung | Besetzung/Team (`personen.toml`) | Figur-Id | Vorgeschlagene Personen (beliebig viele), davon höchstens eine fest; Cast-Nummer (gespeichert, wenn von Hand oder festgeschrieben, sonst aus der Zahl der Szenen im Buch, Gruppen ohne) | Dispo, Drehplan; sie nehmen nur die feste Person |
-| Drehplanversion | Drehplan | zufällig | Name, aktiv | Dispo |
+| Drehplanversion | Drehplan | zufällig | Name; welche aktiv ist, steht einmal im Projekt (`projekt.toml`) | Dispo |
 | Drehtag | Drehplan | zufällig; Datum und Unit sind Felder | Streifen (Szenen in Reihenfolge, Umzug, Pause), Beginn/Ende | Dispo |
 | Dispo | Dispo | Drehtag-Id | Zeiten, Ortsangaben, Zeiten je Darsteller, Fahrzeuge, Kontakte, Notizen | – |
 
@@ -258,7 +258,8 @@ kann auf ein Element zeigen; im Breakdown einer Szene erscheint es dann als **Vo
 2. Breakdown: Elemente, Szenenblatt, Figuren der Szene, Vorschläge aus dem Set; Zuordnung
    Spielort → Drehort (`orte.toml`, Rest von DB-51; fertig, D-21, Formatversion 4).
 3. Besetzung/Team (Daten, `store/`, `services/` und Berichte fertig; die Oberfläche folgt).
-4. Drehplan (Stripboard, Versionen, Day out of Days).
+4. Drehplan (Stripboard, Versionen, Day out of Days); Kern fertig, Lastenheft
+   [`drehplan/LASTENHEFT.md`](drehplan/LASTENHEFT.md).
 5. Dispo als Druckvorlage.
 6. Storyboard-Ansicht über den Shots.
 

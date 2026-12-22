@@ -129,6 +129,10 @@ pub struct SheetElement {
     pub status: &'static str,
     /// It was marked in the scene's text and no mark is found there any more (D-23).
     pub lost: bool,
+    /// How many of it the scene needs (K-66); `None`: not said.
+    pub count: Option<u32>,
+    /// What the scene notes about it; empty for nothing.
+    pub note: String,
 }
 
 /// An element the set of the scene offers through one of its objects.

@@ -35,14 +35,15 @@ impl Session {
         let text = self.script_text().to_owned();
 
         self.paginate_text(&text, fallback);
-        self.lengths = self.scene_lengths();
+        self.lengths = self.laid_scenes();
     }
 
-    /// The scenes' lengths in the layout just made, by the line of each scene's heading.
-    fn scene_lengths(&self) -> HashMap<String, String> {
+    /// The scenes as the layout just made has them, kept by id: typing moves the headings'
+    /// lines, so later they no longer find their scenes in the layout.
+    fn laid_scenes(&self) -> HashMap<String, SceneSpan> {
         self.scene_spans()
             .into_iter()
-            .map(|(id, span)| (id, span.length.clone()))
+            .map(|(id, span)| (id, span.clone()))
             .collect()
     }
 
@@ -71,7 +72,15 @@ impl Session {
 
     /// The length of scene `id` in the last `paginate`; empty before it or out of the book.
     pub(crate) fn scene_length(&self, id: &str) -> String {
-        self.lengths.get(id).cloned().unwrap_or_default()
+        self.lengths
+            .get(id)
+            .map(|span| span.length.clone())
+            .unwrap_or_default()
+    }
+
+    /// `scene_length` in eighths of a page; 0 where that is empty.
+    pub(super) fn laid_eighths(&self, id: &str) -> usize {
+        self.lengths.get(id).map_or(0, |span| span.eighths)
     }
 
     /// `paginate`, but only if text, paper or words changed since the last layout: the window

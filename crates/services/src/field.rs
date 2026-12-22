@@ -11,6 +11,8 @@ pub enum Field {
     Camera,
     Character,
     Color,
+    /// How many of an element a scene needs (K-66).
+    Count,
     Crew,
     Date,
     Depth,
@@ -65,7 +67,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 57] = [
+    pub const ALL: [Field; 58] = [
         Self::Alias,
         Self::Angle,
         Self::Aspect,
@@ -74,6 +76,7 @@ impl Field {
         Self::Camera,
         Self::Character,
         Self::Color,
+        Self::Count,
         Self::Crew,
         Self::Date,
         Self::Depth,
@@ -125,67 +128,71 @@ impl Field {
         Self::Width,
     ];
 
+    /// The names in the order of the variants; tests hold it to them.
+    const NAMES: [&'static str; 58] = [
+        "alias",
+        "angle",
+        "aspect",
+        "base",
+        "beam",
+        "camera",
+        "character",
+        "color",
+        "count",
+        "crew",
+        "date",
+        "depth",
+        "description",
+        "distance",
+        "drawing",
+        "effect",
+        "follows",
+        "gear",
+        "group",
+        "head",
+        "heading",
+        "height",
+        "hold_s",
+        "kind",
+        "latitude",
+        "lens",
+        "longitude",
+        "mark",
+        "movement",
+        "name",
+        "north",
+        "note",
+        "number",
+        "opacity",
+        "pace",
+        "planned",
+        "point",
+        "points",
+        "power",
+        "prestop",
+        "props",
+        "rig",
+        "room height",
+        "sensor",
+        "set width",
+        "setup",
+        "short",
+        "sill",
+        "size",
+        "source",
+        "status",
+        "temp",
+        "tilt",
+        "time",
+        "title",
+        "utc offset",
+        "wall",
+        "width",
+    ];
+
     /// The part of the catalogue key behind `field.`.
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Alias => "alias",
-            Self::Angle => "angle",
-            Self::Aspect => "aspect",
-            Self::Base => "base",
-            Self::Beam => "beam",
-            Self::Camera => "camera",
-            Self::Character => "character",
-            Self::Color => "color",
-            Self::Crew => "crew",
-            Self::Date => "date",
-            Self::Depth => "depth",
-            Self::Description => "description",
-            Self::Distance => "distance",
-            Self::Drawing => "drawing",
-            Self::Effect => "effect",
-            Self::Follows => "follows",
-            Self::Gear => "gear",
-            Self::Group => "group",
-            Self::Head => "head",
-            Self::Heading => "heading",
-            Self::Height => "height",
-            Self::HoldS => "hold_s",
-            Self::Kind => "kind",
-            Self::Latitude => "latitude",
-            Self::Lens => "lens",
-            Self::Longitude => "longitude",
-            Self::Mark => "mark",
-            Self::Movement => "movement",
-            Self::Name => "name",
-            Self::North => "north",
-            Self::Note => "note",
-            Self::Number => "number",
-            Self::Opacity => "opacity",
-            Self::Pace => "pace",
-            Self::Planned => "planned",
-            Self::Point => "point",
-            Self::Points => "points",
-            Self::Power => "power",
-            Self::Prestop => "prestop",
-            Self::Props => "props",
-            Self::Rig => "rig",
-            Self::RoomHeight => "room height",
-            Self::Sensor => "sensor",
-            Self::SetWidth => "set width",
-            Self::Setup => "setup",
-            Self::Short => "short",
-            Self::Sill => "sill",
-            Self::Size => "size",
-            Self::Source => "source",
-            Self::Status => "status",
-            Self::Temperature => "temp",
-            Self::Tilt => "tilt",
-            Self::Time => "time",
-            Self::Title => "title",
-            Self::UtcOffset => "utc offset",
-            Self::Wall => "wall",
-            Self::Width => "width",
-        }
+        Self::NAMES[self as usize]
     }
 }
 
@@ -198,5 +205,24 @@ mod tests {
     fn the_sheet_times_have_the_names_the_page_reads() {
         assert_eq!(Field::Prestop.name(), "prestop");
         assert_eq!(Field::Planned.name(), "planned");
+    }
+
+    /// `name` reads the table by the variant's place, so `ALL` must be in that order.
+    #[test]
+    fn all_is_in_the_order_of_the_variants() {
+        for (place, field) in Field::ALL.into_iter().enumerate() {
+            assert_eq!(field as usize, place);
+        }
+    }
+
+    /// Each name is its variant's, so two swapped lines of the table show: `RoomHeight` is
+    /// "room height", `HoldS` "hold_s".
+    #[test]
+    fn each_variant_has_its_own_name() {
+        for field in Field::ALL {
+            let letters = field.name().replace([' ', '_'], "");
+            let variant = format!("{field:?}").to_lowercase();
+            assert!(variant.starts_with(&letters), "{variant}: {letters}");
+        }
     }
 }

@@ -4,7 +4,7 @@
 use klappe_model::{FloorPlan, Shot, ShotSize, Vfx};
 use klappe_stellprobe::{DisplayList, ShotOrder};
 
-use crate::canvas::{Prim, Sheet};
+use crate::canvas::{Geom, Prim, Sheet};
 use crate::palette::palette;
 use crate::{vfx_sheet, Orientation, Page, Paper, ShotTexts, Texts, Theme, VfxTexts};
 
@@ -12,6 +12,9 @@ const TITLE: &str = "Szene 14 · Wachraum · Plan A";
 const BOX: &str = "vfx-box";
 const DONE: &str = "vfx-box done";
 const DASH: &str = "\u{2013}";
+/// The least width of the effect and the note column, and a cell's padding.
+const MIN_COLUMN_PT: f64 = 120.0;
+const CELL_PAD_PT: f64 = 2.5;
 
 fn points(names: &[(&str, &str)]) -> Vec<(String, String)> {
     names
@@ -248,7 +251,7 @@ fn ten_points_fit_a_portrait_sheet() {
         let (x, y) = match prim {
             Prim::Text { at, .. } => *at,
             Prim::Shape {
-                geom: crate::canvas::Geom::Rect(r),
+                geom: Geom::Rect(r),
                 ..
             } => (r.x + r.w, r.y + r.h),
             _ => continue,
@@ -382,4 +385,68 @@ fn a_cut_name_ends_in_an_ellipsis() {
     let sheets = sheets_of(&plan, &page);
 
     assert!(texts(&sheets[0]).iter().any(|t| t.ends_with('\u{2026}')));
+}
+
+/// Every sheet has room to write in both the effect and the note column (#428).
+#[test]
+fn effect_and_notes_are_each_wide_enough() {
+    // Names of two lines: the widest point columns, as of "14 points on A4 upright".
+    let ids: Vec<String> = (1..=14).map(|n| format!("p{n}")).collect();
+    let names = ids
+        .iter()
+        .map(|id| (id.clone(), format!("Objektiv- und Kameradaten {id}")))
+        .collect();
+    let needs: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let plan = plan(vec![shot(1, vfx("Nebel", &needs, &[]))]);
+
+    let sheets = sheets_of(&plan, &page(Orientation::Portrait, names));
+
+    for sheet in &sheets {
+        let x = |name: &str| {
+            sheet
+                .prims
+                .iter()
+                .find_map(|p| match p {
+                    Prim::Text { at, text, .. } if text == name => Some(at.0),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        // The boxes' middles are the point columns' middles.
+        let middles: Vec<f64> = sheet
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Shape {
+                    geom: Geom::Rect(r),
+                    ..
+                } => Some(r.x + r.w / 2.0),
+                _ => None,
+            })
+            .collect();
+        let point = middles[1] - middles[0];
+        let margin = x("Nummer") - CELL_PAD_PT;
+
+        let effect = middles[0] - point / 2.0 - (x("Effekt") - CELL_PAD_PT);
+        assert!(effect >= MIN_COLUMN_PT, "effect {effect}");
+        let note = sheet.width_pt - margin - (x("Notiz") - CELL_PAD_PT);
+        assert!(note >= MIN_COLUMN_PT, "note {note}");
+    }
+}
+
+/// "(2/3)" counts the sheets, also those one group of points runs over (#428).
+#[test]
+fn every_sheet_has_its_own_number() {
+    let shots = (1..=80)
+        .map(|n| shot(n, vfx("Nebel", &["a"], &[])))
+        .collect();
+    let plan = plan(shots);
+
+    let sheets = sheets_of(&plan, &page(Orientation::Portrait, standard()));
+
+    assert!(sheets.len() > 1, "{} sheets", sheets.len());
+    for (i, sheet) in sheets.iter().enumerate() {
+        let title = format!("VFX-Checkliste ({}/{})", i + 1, sheets.len());
+        assert!(texts(sheet).iter().any(|t| t.contains(&title)), "{title}");
+    }
 }

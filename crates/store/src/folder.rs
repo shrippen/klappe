@@ -125,8 +125,8 @@ pub fn move_folder(from: &Path, to: &Path) -> Result<(), StoreError> {
         return Err(e);
     }
     if let Err(e) = move_to_trash(from) {
-        // The copy goes only while the original is still whole where it was; a trash that
-        // failed halfway may have taken part of it.
+        // The copy goes only while the original folder is still there. Only its being there is
+        // checked, not what a trash that failed halfway may have taken from it.
         if from.is_dir() {
             let _ = fs::remove_dir_all(to);
         }

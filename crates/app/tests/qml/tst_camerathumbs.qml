@@ -55,10 +55,10 @@ TestCase {
         }
     }
 
-    function make() {
+    function make(properties) {
         fake.requests = []
         fake.sessionRevision = 0
-        const thumbs = createTemporaryObject(thumbsComponent, tc)
+        const thumbs = createTemporaryObject(thumbsComponent, tc, properties)
         verify(thumbs)
         tryVerify(() => thumbs.ids.length > 0 && findChild(thumbs, "cameraThumb-" + thumbs.ids[0]) !== null)
         return thumbs
@@ -131,6 +131,51 @@ TestCase {
             verify(!overlaps(picture, body_), "zoom " + zoom + ": on the body")
             verify(!overlaps(picture, vfx), "zoom " + zoom + ": on the VFX tag")
             verify(!overlaps(picture, shot), "zoom " + zoom + ": on the shot tag")
+        }
+    }
+
+    // The picture lies on the side the camera does not look at, so it covers none of the start
+    // of the view cone (#437).
+    function test_the_picture_lies_opposite_the_view() {
+        for (const [facing, right, below] of [[0, false, false], [225, true, true], [180, true, false], [270, false, true]]) {
+            fake.spots = [{ id: "a", x_m: 300, y_m: 200, facing_deg: facing, aspect: 2, label: "A", color: "orange",
+                            shot: "14.1", reach_m: 0.5 }]
+            const thumbs = make()
+            const a = findChild(thumbs, "cameraThumb-a")
+
+            compare(a.x > 300, right, facing + " deg: right of the body")
+            compare(a.y > 200, below, facing + " deg: below the body")
+        }
+    }
+
+    // Near an edge, or beside a floating column, the picture stays in the visible area (#437).
+    function test_the_picture_stays_in_the_visible_area() {
+        for (const [x, y, facing] of [[10, 200, 0], [300, 10, 0], [10, 10, 0], [210, 200, 0], [590, 390, 225]]) {
+            fake.spots = [{ id: "a", x_m: x, y_m: y, facing_deg: facing, aspect: 2, label: "A", color: "orange",
+                            shot: "14.1", reach_m: 0.5 }]
+            const thumbs = make({ leftInset: x === 210 ? 200 : 0 })
+            const a = findChild(thumbs, "cameraThumb-a")
+            const at = "body " + x + "," + y + ": picture " + a.x + "," + a.y
+
+            verify(a.visible, at)
+            verify(a.x >= thumbs.leftInset && a.x + a.width <= thumbs.width, at)
+            verify(a.y >= 0 && a.y + a.height <= thumbs.height, at)
+            verify(!overlaps(a, { x: x - 10, y: y - 10, width: 20, height: 20 }), at + " on the body")
+        }
+    }
+
+    // The body's label and tags stand clear of a picture on the right of it too.
+    function test_a_picture_on_the_right_covers_no_tag_at_any_zoom() {
+        for (const zoom of [23, 40, 80, 120]) {
+            fakeCanvas.zoom = zoom
+            fake.spots = [{ id: "a", x_m: 300 / zoom, y_m: 200 / zoom, facing_deg: 225, aspect: 2, label: "A",
+                            color: "orange", shot: "14.1", reach_m: 0.5 }]
+            const thumbs = make()
+            const a = findChild(thumbs, "cameraThumb-a")
+            const shot = { x: 300, y: 200 + (0.5 + 0.15) * zoom - 8, width: 70, height: 16 }
+
+            verify(a.x > 300 && a.y > 200, "zoom " + zoom)
+            verify(!overlaps(a, shot), "zoom " + zoom + ": on the shot tag")
         }
     }
 
