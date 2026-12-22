@@ -49,6 +49,7 @@ mod place;
 mod plan;
 mod project;
 mod register;
+mod role_profile;
 mod saved_view;
 mod schedule;
 mod script_setup;
@@ -100,6 +101,7 @@ pub use project::{
 pub use register::{
     free_random_id, id_from_seed, random_id, BookState, IdCase, Kind, LockedNumber, Print, SceneKey,
 };
+pub use role_profile::{Gender, RoleProfile, RoleSize, MAX_PLAYING_AGE};
 pub use saved_view::SavedView;
 pub use schedule::{Schedule, ShootDay, Strip, FIRST_UNIT};
 pub use script_setup::{

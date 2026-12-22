@@ -239,6 +239,7 @@ fn figure(id: &str, name: &str, short: &str, color: FigureColor) -> Character {
         group: None,
         size_m: None,
         aliases: Vec::new(),
+        profile: Default::default(),
     }
 }
 

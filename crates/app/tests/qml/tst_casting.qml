@@ -22,7 +22,9 @@ TestCase {
         readonly property string fixture: JSON.stringify({
             characters: [
                 { id: "fischer", name: "Fischer", color: "green", group: 3 },
-                { id: "anna", name: "Anna", color: "purple", group: 0 },
+                { id: "anna", name: "Anna", color: "purple", group: 0,
+                  profile: { role_size: "lead", age_from: 30, age_to: 40, gender: "female",
+                             summary: "Sie will weg.", description: "Lang.\nZwei Zeilen." } },
                 { id: "bert", name: "Bert", color: "blue", group: 0 },
                 { id: "clara", name: "Clara", color: "red", group: 0 }
             ],
@@ -54,6 +56,8 @@ TestCase {
         function fixCast(c, p) { return call("fixCast", [c, p]) }
         function dropProposal(c, p) { return call("dropProposal", [c, p]) }
         function proposeNew(c, n) { return call("proposeNew", [c, n]) }
+        function setRoleProfile(c, s, g, m, d) { return call("setRoleProfile", [c, s, g, m, d]) }
+        function setRoleAges(c, f, t) { call("setRoleAges", [c, f, t]); return accepts }
     }
 
     TestTexts { id: de; language: "de" }
@@ -307,5 +311,112 @@ TestCase {
         findChild(form, "personSearch").newEntered("Eva Grün")
 
         compare(fake.calls, [["proposeNew", "clara", "Eva Grün"]])
+    }
+
+    // K-60: the second tab is the casting; the first the profile.
+    function profile(v, id) {
+        pick(v, id)
+        findChild(v, "roleTabs").currentIndex = 0
+        return findChild(v, "profileForm")
+    }
+
+    function test_the_tabs_switch_between_profile_and_casting() {
+        const v = view()
+        pick(v, "anna")
+        verify(findChild(v, "roleForm").visible)
+        verify(!findChild(v, "profileForm").visible)
+
+        findChild(v, "roleTabs").forceActiveFocus()
+        keyClick(Qt.Key_Left)
+
+        verify(findChild(v, "profileForm").visible)
+        verify(!findChild(v, "roleForm").visible)
+        pick(v, "bert")
+        verify(findChild(v, "profileForm").visible)
+    }
+
+    function test_the_profile_shows_the_stored_fields() {
+        const v = view()
+        const form = profile(v, "anna")
+
+        compare(findChild(form, "sizeBox").currentText, "Hauptdarsteller")
+        compare(findChild(form, "genderBox").currentText, "weiblich")
+        compare(findChild(form, "ageFromField").text, "30")
+        compare(findChild(form, "ageToField").text, "40")
+        compare(findChild(form, "summaryField").text, "Sie will weg.")
+        compare(findChild(form, "descriptionField").text, "Lang.\nZwei Zeilen.")
+
+        profile(v, "clara")
+        compare(findChild(form, "genderBox").currentText, "keine Angabe")
+        compare(findChild(form, "summaryField").text, "")
+        compare(fake.calls, [])
+    }
+
+    function test_a_typed_field_is_sent_once_when_left() {
+        const v = view()
+        const form = profile(v, "clara")
+
+        type(findChild(form, "summaryField"), "Kurz.")
+
+        compare(fake.calls, [["setRoleProfile", "clara", "", "", "Kurz.", ""]])
+    }
+
+    function test_refused_ages_are_marked_and_hold_nothing_else_back() {
+        fake.accepts = false
+        const v = view()
+        const form = profile(v, "clara")
+
+        type(findChild(form, "ageFromField"), "50")
+
+        compare(fake.calls, [["setRoleAges", "clara", "50", ""]])
+        verify(findChild(form, "ageFromField").invalid)
+        compare(findChild(form, "ageFromField").text, "50")
+    }
+
+    function test_unsent_input_goes_to_the_role_it_was_typed_for() {
+        const v = view()
+        const form = profile(v, "clara")
+        const description = findChild(form, "descriptionField")
+        description.area.forceActiveFocus()
+        description.text = "Neu."
+
+        profile(v, "bert")
+
+        compare(fake.calls, [["setRoleProfile", "clara", "", "", "", "Neu."]])
+        compare(description.text, "")
+    }
+
+    // The project keeps a text without the blanks at its end: what was typed is sent then, and
+    // the field follows an undo.
+    function test_a_text_kept_without_its_last_blanks_is_sent() {
+        const v = view()
+        const form = profile(v, "clara")
+        const description = findChild(form, "descriptionField")
+        const before = fake.projectJson
+
+        description.area.forceActiveFocus()
+        description.text = "Neu.\n"
+        findChild(form, "summaryField").forceActiveFocus()
+        const project = JSON.parse(before)
+        project.characters[3].profile = { description: "Neu." }
+        fake.projectJson = JSON.stringify(project)
+        compare(description.text, "Neu.")
+
+        fake.projectJson = before
+        compare(description.text, "")
+        compare(fake.calls, [["setRoleProfile", "clara", "", "", "", "Neu.\n"]])
+    }
+
+    // A pasted sentence may bring line breaks; they become blanks, so nothing is refused and the
+    // description goes along.
+    function test_a_pasted_sentence_becomes_one_line() {
+        const v = view()
+        const form = profile(v, "clara")
+        findChild(form, "summaryField").text = "Erste Zeile\n zweite Zeile"
+        findChild(form, "descriptionField").text = "Lang."
+
+        profile(v, "bert")
+
+        compare(fake.calls, [["setRoleProfile", "clara", "", "", "Erste Zeile zweite Zeile", "Lang."]])
     }
 }

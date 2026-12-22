@@ -5,12 +5,13 @@ import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
 
-// D-26 (planung/DESIGN.md): the casting module (the module bar, Ctrl+5). On the left the roles,
-// on the right the form of the role chosen.
+// D-26, D-80 (planung/DESIGN.md): the casting module (the module bar, Ctrl+5). On the left the
+// roles, on the right the role chosen: its profile and its casting as two tabs. The tab stays when
+// another role is chosen.
 //
 //  ┌ ROLLEN ───────────┬───────────────────────────────┐
-//  │ 1 Anna  Lena Weber │ Anna                          │
-//  │ 2 Bert  2 Vorsch.  │ Cast-Nummer … Besetzung …     │
+//  │ 1 Anna  Lena Weber │ [Profil] [Besetzung]          │
+//  │ 2 Bert  2 Vorsch.  │ Anna · Cast-Nummer …          │
 //  └────────────────────┴───────────────────────────────┘
 RowLayout {
     id: view
@@ -48,9 +49,29 @@ RowLayout {
         Layout.fillHeight: true
         Layout.margins: Kirigami.Units.largeSpacing
 
+        KanteTabBar {
+            id: tabs
+            objectName: "roleTabs"
+            visible: view.role !== null
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 36
+            accessibleName: view.texts.t("casting.tabs")
+            model: [view.texts.t("casting.tabProfile"), view.texts.t("casting.tabCast")]
+            // The module opens on the casting, as before the profile (K-60).
+            currentIndex: 1
+        }
+        RoleProfileEditor {
+            objectName: "profileForm"
+            visible: view.role !== null && tabs.currentIndex === 0
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 36
+            texts: view.texts
+            controller: view.controller
+            role: view.role
+        }
         CastingEditor {
             objectName: "roleForm"
-            visible: view.role !== null
+            visible: view.role !== null && tabs.currentIndex === 1
             Layout.fillWidth: true
             Layout.maximumWidth: Kirigami.Units.gridUnit * 36
             texts: view.texts

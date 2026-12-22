@@ -7,7 +7,8 @@ use super::view::to_json;
 use core::pin::Pin;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    Contact, Department, ElementCategory, Field, ProjectEdit, ServiceError, TeamEdit,
+    Contact, Department, ElementCategory, Field, Gender, ProjectEdit, RoleProfile, RoleSize,
+    ServiceError, TeamEdit,
 };
 
 /// A department's name as the catalogue has it; empty is none.
@@ -36,6 +37,36 @@ fn number_of(text: &QString) -> Result<Option<u32>, ServiceError> {
     text.parse().map(Some).map_err(|_| ServiceError::BadValue {
         field: Field::Number,
         value: text.to_owned(),
+    })
+}
+
+/// A playing age as typed; empty is none.
+fn age_of(text: &QString) -> Result<Option<u32>, ServiceError> {
+    let text = text.to_string();
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+
+    text.parse().map(Some).map_err(|_| ServiceError::BadValue {
+        field: Field::Age,
+        value: text.to_owned(),
+    })
+}
+
+/// The value `name` names; empty is none.
+fn choice_of<T>(
+    name: &QString,
+    from_name: fn(&str) -> Option<T>,
+) -> Result<Option<T>, ServiceError> {
+    let name = name.to_string();
+    if name.is_empty() {
+        return Ok(None);
+    }
+
+    from_name(&name).map(Some).ok_or(ServiceError::BadValue {
+        field: Field::Kind,
+        value: name,
     })
 }
 
@@ -144,6 +175,57 @@ impl qobject::Controller {
                 number,
             })
         });
+        self.commit_project(edit)
+    }
+
+    pub(super) fn set_role_profile(
+        self: Pin<&mut Self>,
+        character: &QString,
+        role_size: &QString,
+        gender: &QString,
+        summary: &QString,
+        description: &QString,
+    ) -> bool {
+        let choices = choice_of(role_size, RoleSize::from_name)
+            .and_then(|size| Ok((size, choice_of(gender, Gender::from_name)?)));
+
+        self.change_profile(character, |profile| {
+            (profile.role_size, profile.gender) = choices?;
+            profile.summary = summary.to_string();
+            profile.description = description.to_string();
+            Ok(())
+        })
+    }
+
+    pub(super) fn set_role_ages(
+        self: Pin<&mut Self>,
+        character: &QString,
+        from: &QString,
+        to: &QString,
+    ) -> bool {
+        let ages = age_of(from).and_then(|from| Ok((from, age_of(to)?)));
+
+        self.change_profile(character, |profile| {
+            (profile.age_from, profile.age_to) = ages?;
+            Ok(())
+        })
+    }
+
+    /// Commits the stored profile of `character` as `change` leaves it: one undo step.
+    fn change_profile(
+        mut self: Pin<&mut Self>,
+        character: &QString,
+        change: impl FnOnce(&mut RoleProfile) -> Result<(), ServiceError>,
+    ) -> bool {
+        let id = character.to_string();
+        // An unknown character is refused by the edit.
+        let mut profile = self
+            .as_mut()
+            .session()
+            .and_then(|s| s.project().character(&id).map(|c| c.profile.clone()))
+            .unwrap_or_default();
+        let edit = change(&mut profile).map(|()| ProjectEdit::SetRoleProfile { id, profile });
+
         self.commit_project(edit)
     }
 

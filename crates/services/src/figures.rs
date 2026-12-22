@@ -214,6 +214,7 @@ mod tests {
             group: None,
             size_m: None,
             aliases: aliases.iter().map(|a| (*a).into()).collect(),
+            profile: Default::default(),
         }
     }
 

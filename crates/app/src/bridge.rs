@@ -2186,6 +2186,30 @@ pub mod qobject {
         #[cxx_name = "dropProposal"]
         fn drop_proposal(self: Pin<&mut Self>, character: &QString, person: &QString) -> bool;
 
+        /// The role's profile without the ages (K-60); `role_size` and `gender` are file
+        /// names, empty for none.
+        #[qinvokable]
+        #[cxx_name = "setRoleProfile"]
+        fn set_role_profile(
+            self: Pin<&mut Self>,
+            character: &QString,
+            role_size: &QString,
+            gender: &QString,
+            summary: &QString,
+            description: &QString,
+        ) -> bool;
+
+        /// The playing ages as typed, empty for none. False when they are no ages or from
+        /// is after to.
+        #[qinvokable]
+        #[cxx_name = "setRoleAges"]
+        fn set_role_ages(
+            self: Pin<&mut Self>,
+            character: &QString,
+            from: &QString,
+            to: &QString,
+        ) -> bool;
+
         /// The character's cast number as typed; empty gives it back to the book. False when
         /// it is no number or another character has it.
         #[qinvokable]

@@ -466,6 +466,7 @@ mod tests {
                 group: None,
                 size_m: None,
                 aliases: Vec::new(),
+                profile: Default::default(),
             });
         }
         for (id, number, heading) in [

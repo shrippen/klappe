@@ -1,7 +1,8 @@
 use serde_json::json;
 
 use klappe_services::{
-    Department, ElementCategory, ElementStatus, FigureColor, Numbering, ProjectEdit, Venue,
+    Department, ElementCategory, ElementStatus, FigureColor, Gender, Numbering, ProjectEdit,
+    RoleSize, Venue,
 };
 
 use super::*;
@@ -201,6 +202,14 @@ fn the_values_are_all_the_choices() {
         sorted(values("status")),
         sorted(ElementStatus::ALL.map(ElementStatus::name))
     );
+    assert_eq!(
+        sorted(values("role_size")),
+        sorted(RoleSize::ALL.map(RoleSize::name))
+    );
+    assert_eq!(
+        sorted(values("gender")),
+        sorted(Gender::ALL.map(Gender::name))
+    );
 }
 
 fn parses(edit: &Value) {
@@ -220,6 +229,12 @@ fn the_values_and_shapes_parse() {
     for color in values("color") {
         parses(&json!({ "AddCharacter": {
             "name": "A", "short": "A", "color": color, "group": null, "size_m": null } }));
+    }
+    for role_size in values("role_size") {
+        parses(&json!({ "SetRoleProfile": { "id": "a", "profile": { "role_size": role_size } } }));
+    }
+    for gender in values("gender") {
+        parses(&json!({ "SetRoleProfile": { "id": "a", "profile": { "gender": gender } } }));
     }
     for venue in values("venue") {
         parses(

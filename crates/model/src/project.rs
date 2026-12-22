@@ -7,6 +7,7 @@ use crate::paper::PaperSetup;
 use crate::place::capitals;
 use crate::plan::FloorPlan;
 use crate::register::{BookState, Kind, Print, SceneKey};
+use crate::role_profile::RoleProfile;
 use crate::saved_view::SavedView;
 use crate::schedule::Schedule;
 use crate::script_setup::ScriptSetup;
@@ -121,6 +122,9 @@ pub struct Character {
     /// the answers to an unknown cue. Not the name: renaming keeps them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
+    /// What a casting reads about the role (K-60). Last: TOML writes a table after the keys.
+    #[serde(default, skip_serializing_if = "RoleProfile::is_empty")]
+    pub profile: RoleProfile,
 }
 
 /// Whether two names are the same character name: compared as the cues over the lines are,

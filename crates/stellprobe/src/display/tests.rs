@@ -28,6 +28,7 @@ fn project() -> Project {
             group: None,
             size_m: None,
             aliases: Vec::new(),
+            profile: Default::default(),
         },
         Character {
             id: "v".into(),
@@ -37,6 +38,7 @@ fn project() -> Project {
             group: None,
             size_m: None,
             aliases: Vec::new(),
+            profile: Default::default(),
         },
     ];
     p

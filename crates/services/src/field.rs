@@ -2,6 +2,8 @@
 /// (`field.<name>`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
+    /// A playing age (K-60).
+    Age,
     /// Another name the book calls a character by (DB-50).
     Alias,
     Angle,
@@ -67,7 +69,8 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 58] = [
+    pub const ALL: [Field; 59] = [
+        Self::Age,
         Self::Alias,
         Self::Angle,
         Self::Aspect,
@@ -129,7 +132,8 @@ impl Field {
     ];
 
     /// The names in the order of the variants; tests hold it to them.
-    const NAMES: [&'static str; 58] = [
+    const NAMES: [&'static str; 59] = [
+        "age",
         "alias",
         "angle",
         "aspect",
