@@ -9,7 +9,8 @@ import "ScheduleData.js" as ScheduleData
 // marked, below it the list. Each change is one `BlockedEdit`, one undo step.
 //
 //  ┌ ‹      März 2027      › ┐
-//  │ MO DI MI DO FR SA SO    │   a click on a free day starts a new entry there
+//  │ MO DI MI DO FR SA SO    │   a click on a free day starts a new entry there, a drag one
+//  │                         │   over its days
 //  ├─────────────────────────┤
 //  │ 15.03.2027 – 16.03.2027  10:00–12:00  Führung   [Ändern] [Löschen]
 //  └ [Hinzufügen]
@@ -37,8 +38,11 @@ ColumnLayout {
 
     spacing: Kirigami.Units.smallSpacing
 
-    // Another owner: back to this month.
+    // Another owner: back to this month. Its list does not hold the entry being changed.
     onOwnerIdChanged: {
+        if (editing) {
+            dialog.close()
+        }
         year = new Date().getFullYear()
         month = new Date().getMonth() + 1
     }
@@ -92,6 +96,14 @@ ColumnLayout {
         dialog.open()
     }
 
+    // Days picked in the month; a blocked day alone begins nothing.
+    function pickDays(first, last) {
+        if (first === last && blockedDays.indexOf(first) >= 0) {
+            return
+        }
+        begin(isoOf(first), isoOf(last))
+    }
+
     function change(index) {
         editing = times[index]
         editedOwner = ownerId
@@ -137,11 +149,9 @@ ColumnLayout {
             month: pane.month
             dayNames: pane.texts.t("blocked.weekdays").split(",")
             absences: pane.blockedDays
-            onDayClicked: day => {
-                if (pane.blockedDays.indexOf(day) < 0) {
-                    pane.begin(pane.isoOf(day), pane.isoOf(day))
-                }
-            }
+            sweepable: true
+            onDaysSwept: (first, last) => pane.pickDays(first, last)
+            onDayClicked: day => pane.pickDays(day, day)
         }
     }
 
@@ -212,7 +222,8 @@ ColumnLayout {
                 end: ScheduleData.clock(endField.hour, endField.minute),
                 title: titleField.text
             }
-            // An entry deleted meanwhile comes back with what the dialog holds.
+            // An entry deleted or changed meanwhile is added: which of the two, the list does not
+            // tell. It comes back with what the dialog holds.
             const place = pane.editing ? pane.placeOf(pane.editing) : -1
             return place < 0 ? pane.send("AddBlocked", pane.editedOwner, { blocked: blocked })
                 : pane.send("ChangeBlocked", pane.editedOwner, { index: place, blocked: blocked })

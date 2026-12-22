@@ -108,6 +108,41 @@ TestCase {
         verify(!findChild(pane, "blockedDialog").visible)
     }
 
+    function sweep(pane, from, to) {
+        const first = cell(pane, from)
+        const last = cell(pane, to)
+        const end = last.mapToItem(first, last.width / 2, last.height / 2)
+        mouseDrag(first, first.width / 2, first.height / 2, end.x - first.width / 2, end.y - first.height / 2)
+    }
+
+    // Backwards, over a week's end and onto a blocked day.
+    function test_a_drag_over_days_begins_a_span_data() {
+        return [{ tag: "forward", from: 15, to: 18, first: "2027-03-15", last: "2027-03-18" },
+                { tag: "back", from: 23, to: 18, first: "2027-03-18", last: "2027-03-23" },
+                { tag: "onto a blocked day", from: 28, to: 30, first: "2027-03-28", last: "2027-03-30" }]
+    }
+
+    function test_a_drag_over_days_begins_a_span(row) {
+        const pane = make()
+
+        sweep(pane, row.from, row.to)
+
+        const form = dialog(pane)
+        compare(day(findChild(form, "fromField")), row.first)
+        compare(day(findChild(form, "toField")), row.last)
+    }
+
+    // A click with a shaky hand is a click.
+    function test_a_drag_within_a_blocked_day_begins_nothing() {
+        const pane = make()
+        const blocked = cell(pane, 30)
+
+        mouseDrag(blocked, 10, 10, 25, 5)
+
+        wait(0)
+        verify(!findChild(pane, "blockedDialog").visible)
+    }
+
     function test_a_span_given_backwards_is_put_in_order() {
         const pane = make()
 
@@ -221,6 +256,31 @@ TestCase {
         compare(fake.edits.length, 1)
         verify(fake.edits[0].AddBlocked, JSON.stringify(fake.edits[0]))
         compare(fake.edits[0].AddBlocked.blocked.from, "2027-04-10")
+    }
+
+    // Deleted elsewhere and another one made: that one stays.
+    function test_a_new_entry_elsewhere_is_not_replaced() {
+        const pane = make()
+        pane.change(1)
+        const form = dialog(pane)
+
+        pane.times = [pane.times[0], { from: "2027-06-01", to: "2027-06-05", title: "Urlaub" }]
+        form.accept()
+
+        compare(fake.edits.length, 1)
+        verify(fake.edits[0].AddBlocked, JSON.stringify(fake.edits[0]))
+    }
+
+    // The list of the other person does not hold the entry.
+    function test_another_person_shown_ends_a_change() {
+        const pane = make()
+        pane.change(1)
+        const form = dialog(pane)
+
+        pane.ownerId = "p2"
+
+        tryCompare(form, "visible", false)
+        compare(fake.edits, [])
     }
 
     // The dialog belongs to the person it was opened for.
