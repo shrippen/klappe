@@ -5,8 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    Element, ElementCategory, ElementStatus, Location, Look, Point, Project, Scene, SetObject,
-    SetPlan, Sheet, TextMark,
+    Element, ElementCategory, ElementStatus, ElementUse, Location, Look, Point, Project, Scene,
+    SetObject, SetPlan, Sheet, TextMark,
 };
 use klappe_store::{encode_tree, kind_of, load, read_tree, save, FileKind, StoreError};
 
@@ -62,6 +62,11 @@ fn project() -> Project {
                 continuity: "Mantel offen".into(),
                 note: "Nebel".into(),
                 elements: vec!["e2".into(), "e1".into()],
+                uses: vec![ElementUse {
+                    element: "e1".into(),
+                    count: Some(6),
+                    note: "eins zerbricht".into(),
+                }],
                 excluded: vec!["e3".into()],
                 characters: vec!["bob".into()],
                 marks: vec![TextMark {
@@ -298,4 +303,55 @@ fn object(id: &str, label: &str) -> SetObject {
         mirrored: false,
         element: None,
     }
+}
+
+fn with_uses(name: &str, uses: &str) -> Result<(), String> {
+    let dir = dir(name);
+    save(&dir, &project(), None).unwrap();
+    let sheet = format!("elements = [\"e1\"]\n{uses}");
+    fs::write(dir.join("breakdown/szenen/aaaa.toml"), sheet).unwrap();
+
+    match load(&dir) {
+        Ok(_) => Ok(()),
+        Err(StoreError::Parse { message, .. }) => Err(message),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[test]
+fn a_use_of_an_element_not_on_the_sheet_does_not_load() {
+    let loaded = with_uses("use-stray", "[[uses]]\nelement = \"e2\"\ncount = 2\n");
+
+    assert_eq!(loaded, Err("e2: the element is not on the sheet".into()));
+}
+
+#[test]
+fn a_count_of_zero_does_not_load() {
+    let loaded = with_uses("use-zero", "[[uses]]\nelement = \"e1\"\ncount = 0\n");
+
+    assert_eq!(loaded, Err("e1: the count is 0".into()));
+}
+
+#[test]
+fn an_element_used_twice_does_not_load() {
+    let one = "[[uses]]\nelement = \"e1\"\ncount = 2\n";
+    let loaded = with_uses("use-twice", &format!("{one}{one}"));
+
+    assert_eq!(loaded, Err("e1: the element is named twice".into()));
+}
+
+/// A sheet written before K-66 has no `uses`; a save leaves its bytes alone.
+#[test]
+fn a_sheet_without_uses_stays_as_it_is() {
+    let dir = dir("use-old");
+    let mut project = project();
+    project.scenes[0].sheet.uses.clear();
+    save(&dir, &project, None).unwrap();
+    let path = dir.join("breakdown/szenen/aaaa.toml");
+    let old = fs::read_to_string(&path).unwrap();
+    assert!(!old.contains("uses"));
+
+    save(&dir, &load(&dir).unwrap().project, None).unwrap();
+
+    assert_eq!(fs::read_to_string(&path).unwrap(), old);
 }

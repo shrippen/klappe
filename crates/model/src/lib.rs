@@ -60,7 +60,7 @@ mod version;
 mod vfx;
 
 pub use binding::Binding;
-pub use breakdown::{Element, ElementCategory, ElementStatus, Look, Sheet, TextMark};
+pub use breakdown::{Element, ElementCategory, ElementStatus, ElementUse, Look, Sheet, TextMark};
 pub use camera::{Camera, CameraMark, Rig, Sensor};
 pub use camera_preset::{CameraBody, CameraPresets, LensSet};
 pub use curve::Curve;

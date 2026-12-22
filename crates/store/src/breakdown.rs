@@ -53,7 +53,9 @@ pub(crate) fn load(
 
     let mut sheets: HashMap<String, Sheet> = HashMap::new();
     for (stem, path) in folder.list()? {
-        sheets.insert(stem, folder.read(&path)?);
+        let sheet: Sheet = folder.read(&path)?;
+        check_uses(&sheet).map_err(|message| StoreError::Parse { path, message })?;
+        sheets.insert(stem, sheet);
     }
 
     for scene in scenes {
@@ -91,6 +93,26 @@ fn check_looks(looks: &[Look]) -> Result<(), String> {
         }
         if !seen.insert(look.id.as_str()) {
             return Err(format!("{}: the id is used twice", look.id));
+        }
+    }
+
+    Ok(())
+}
+
+/// Each use names an element the sheet lists, once, and no count of 0.
+fn check_uses(sheet: &Sheet) -> Result<(), String> {
+    let mut seen = HashSet::new();
+
+    for used in &sheet.uses {
+        let id = used.element.as_str();
+        if !sheet.elements.iter().any(|e| e == id) {
+            return Err(format!("{id}: the element is not on the sheet"));
+        }
+        if used.count == Some(0) {
+            return Err(format!("{id}: the count is 0"));
+        }
+        if !seen.insert(id) {
+            return Err(format!("{id}: the element is named twice"));
         }
     }
 
@@ -144,6 +166,10 @@ pub(crate) fn encode(dir: &Path, project: &Project) -> Result<Vec<OptionalFile>,
 
     for scene in project.scenes.iter().filter(|s| !s.sheet.is_empty()) {
         let (path, bytes): (PathBuf, Vec<u8>) = folder.encode(&scene.id, &scene.sheet)?;
+        check_uses(&scene.sheet).map_err(|message| StoreError::Parse {
+            path: path.clone(),
+            message,
+        })?;
         files.push((path, Some(bytes)));
     }
 
