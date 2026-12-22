@@ -20,6 +20,7 @@ TestCase {
         // The speakers of the book.
         property var figures: []
         property int sessionRevision: 0
+        property int editRevision: 0
         // The lists asked about, in order, and the answer for the changed pages; in an object, so the dialog's binding does not
         // hang on the log.
         readonly property var log: ({ asked: [], changedError: "" })
@@ -296,9 +297,48 @@ TestCase {
         compare(dialog.acceptEnabled, false)
 
         fake.log.changedError = ""
-        fake.sessionRevision++
+        fake.editRevision++
 
         compare(dialog.acceptEnabled, true)
+    }
+
+    // The dialog lives as long as the window: closed, or while only the playhead moves, it must
+    // not lay the book out.
+    function test_only_an_edit_seen_open_is_checked() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "scope").activated(4)
+        fake.log.asked = []
+
+        fake.sessionRevision++
+        compare(fake.log.asked.length, 0)
+
+        dialog.close()
+        tryCompare(dialog, "visible", false)
+        fake.editRevision++
+        compare(fake.log.asked.length, 0)
+    }
+
+    function test_the_figures_follow_the_book() {
+        fake.figures = []
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "scope").activated(3)
+        const box = findChild(dialog.contentItem, "figure")
+
+        fake.figures = [{ name: "Anna", replies: 4 }, { name: "Bert", replies: 2 }]
+        fake.editRevision++
+        compare(dialog.selection, "Anna")
+        compare(dialog.acceptEnabled, true)
+
+        // The one chosen stays, at its new place.
+        box.activated(1)
+        fake.figures = [{ name: "Bert", replies: 5 }, { name: "Anna", replies: 4 }]
+        fake.editRevision++
+        compare(dialog.selection, "Bert")
+        compare(box.currentIndex, 0)
     }
 
     // A check lays out the whole book: not one per key.

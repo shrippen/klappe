@@ -44,7 +44,7 @@ FormDialog {
     readonly property int typingPause: 300
     /// Why the scope cannot be printed, empty if it can or is not checked yet.
     readonly property string partError: {
-        if (treatment || scope === "book" || typing) {
+        if (!visible || treatment || scope === "book" || typing) {
             return ""
         }
         if (scope === "changed" && versions === 0) {
@@ -53,8 +53,8 @@ FormDialog {
         if (scope === "sides" && figures.length === 0) {
             return texts.t("error.noReplies")
         }
-        // A changed book is checked again.
-        controller.sessionRevision
+        // A changed book is checked again; `sessionRevision` would count each step of playing.
+        controller.editRevision
         return controller.printPartError(scope, selection, paper)
     }
     readonly property var scopes: ["book", "scenes", "pages", "sides", "changed"]
@@ -73,11 +73,17 @@ FormDialog {
         scope = scopes[index]
         selection = ""
         if (scope === "sides") {
-            figures = JSON.parse(controller.sidesFigures())
-            selection = figures.length > 0 ? figures[0].name : ""
-            // The box keeps its index when the list is the same as last time.
-            figureBox.currentIndex = figures.length > 0 ? 0 : -1
+            readFigures()
         }
+    }
+
+    // The figure chosen stays while the book has it, else the first is.
+    function readFigures() {
+        figures = JSON.parse(controller.sidesFigures())
+        const at = Math.max(0, figures.findIndex(f => f.name === selection))
+        selection = figures.length > 0 ? figures[at].name : ""
+        // The box keeps its index when the list is the same as last time.
+        figureBox.currentIndex = figures.length > 0 ? at : -1
     }
 
     function request() {
@@ -176,6 +182,13 @@ FormDialog {
             dialog.typing = true
             pause.restart()
             dialog.selection = text
+        }
+    }
+    Connections {
+        target: dialog.controller
+        enabled: dialog.visible && dialog.scope === "sides"
+        function onEditRevisionChanged() {
+            dialog.readFigures()
         }
     }
     Timer {
