@@ -1821,6 +1821,8 @@
  "blocked.to": "Last day",
  "blocked.start": "From",
  "blocked.end": "Until",
+ "blocked.hour": "Hour",
+ "blocked.minute": "Minute",
  "blocked.hoursHint": "Hours from/to (empty: whole days)",
  "blocked.name": "Title",
  "blocked.none": "No blocked times",

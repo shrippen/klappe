@@ -193,4 +193,55 @@ TestCase {
         compare(fake.edits[0].ChangeBlocked.blocked.end, "12:00")
         compare(fake.edits[1], { RemoveBlocked: { owner: { Person: "p1" }, index: 0 } })
     }
+
+    // The assistant or another device can change the list while the dialog is open.
+    function test_a_changed_list_does_not_mix_up_the_entries() {
+        const pane = make()
+        const second = pane.times[1]
+        pane.change(1)
+        const form = dialog(pane)
+
+        pane.times = [{ from: "2027-03-01", to: "2027-03-01" }].concat(pane.times)
+        form.accept()
+
+        compare(fake.edits.length, 1)
+        compare(fake.edits[0].ChangeBlocked.index, 2)
+        compare(fake.edits[0].ChangeBlocked.blocked.from, second.from)
+    }
+
+    // Deleted elsewhere: what the dialog holds is not lost and replaces nothing.
+    function test_an_entry_gone_meanwhile_is_added() {
+        const pane = make()
+        pane.change(1)
+        const form = dialog(pane)
+
+        pane.times = pane.times.slice(0, 1)
+        form.accept()
+
+        compare(fake.edits.length, 1)
+        verify(fake.edits[0].AddBlocked, JSON.stringify(fake.edits[0]))
+        compare(fake.edits[0].AddBlocked.blocked.from, "2027-04-10")
+    }
+
+    // The dialog belongs to the person it was opened for.
+    function test_another_person_shown_does_not_get_the_entry() {
+        const pane = make()
+        mouseClick(cell(pane, 15))
+        const form = dialog(pane)
+
+        pane.ownerId = "p2"
+        form.accept()
+
+        compare(fake.edits[0].AddBlocked.owner, { Person: "p1" })
+    }
+
+    function test_the_clock_speaks_the_language() {
+        const pane = make()
+
+        for (const name of ["startField", "endField"]) {
+            const field = findChild(findChild(pane, "blockedDialog"), name)
+            compare(field.hourText, "Stunde")
+            compare(field.minuteText, "Minute")
+        }
+    }
 }

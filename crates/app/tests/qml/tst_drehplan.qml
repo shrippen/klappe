@@ -269,8 +269,6 @@ TestCase {
         compare(fake.edits[0].AddSchedule.name, "Fassung 1")
     }
 
-    // N-51: red, a sign and a word; the reason in the tip and for a screen reader, the day names
-    // who is blocked. A person comes without a title.
     // 31 February: the field keeps the old date, so the day must not be sent with it.
     function test_an_unreadable_date_keeps_the_dialog() {
         const dialogs = createTemporaryObject(dialogsComponent, tc)
@@ -294,6 +292,8 @@ TestCase {
         verify(findChild(form, "error").visible)
     }
 
+    // N-51: red, a sign and a word; the reason in the tip and for a screen reader, the day names
+    // who is blocked. A person comes without a title.
     function test_a_blocked_strip_and_day_say_who_and_why() {
         const view = makeView(1500)
         const rows = [{ kind: "location", name: "Villa", title: "Führung", start: "10:00", end: "12:00" },
