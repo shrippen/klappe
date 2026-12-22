@@ -31,15 +31,13 @@ impl Session {
     /// What the schedule needs of each register entry: its length in the book, the sheet's
     /// times and its characters.
     fn scene_facts(&self) -> Vec<SceneFacts> {
-        let eighths = self.scene_eighths();
-
         self.project
             .scenes
             .iter()
             .enumerate()
             .map(|(entry, scene)| SceneFacts {
                 id: scene.id.clone(),
-                eighths: eighths.get(&scene.id).map_or(0, |e| *e as u32),
+                eighths: self.laid_eighths(&scene.id) as u32,
                 prestop_s: scene.sheet.prestop_s,
                 planned_min: scene.sheet.planned_min,
                 characters: self

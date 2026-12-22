@@ -137,6 +137,20 @@ fn two_first_versions_load() {
     assert!(active.contains(&("B".into(), true)));
 }
 
+/// A blank line before the book moves every heading; the days keep the lengths of the last
+/// layout.
+#[test]
+fn lengths_stay_until_the_next_layout() {
+    let mut s = planned("schedule-blank-line");
+    s.paginate(Language::English);
+    let before = view(&s).days;
+
+    let text = format!("\n{}", s.script_text());
+    s.set_script_text(&text);
+
+    assert_eq!(view(&s).days, before);
+}
+
 /// Two activations from the same state meet as a conflict of `projekt.toml` alone.
 #[test]
 fn two_activations_are_a_conflict() {
