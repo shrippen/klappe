@@ -44,12 +44,14 @@ pub fn seen_at_start<'a>(camera: &Camera, shot: &Shot, figures: &'a [FigureTrack
 #[cfg(test)]
 mod tests {
     use super::*;
-    use klappe_model::{CameraMark, Mark, Point, ShotSize};
+    use klappe_model::{CameraMark, Mark, Point, Sensor, ShotSize};
 
     fn camera() -> Camera {
         Camera {
             id: "a".into(),
             label: "A".into(),
+            sensor: Sensor::Super35,
+            lens_mm: 35.0,
             marks: vec![CameraMark {
                 at_s: 0.0,
                 at: Point::new(0.0, 0.0),

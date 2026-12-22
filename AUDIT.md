@@ -58,6 +58,7 @@ Für eine Szene gibt es einen leeren Ausgangswert; wer eine anlegt, nennt nur, w
 Vorschlag: Die drei bekommen einen leeren Ausgangswert, Tests nennen nur noch, was sie prüfen. Der Programmcode nennt weiter alle Felder, damit keines vergessen wird. Aufwand klein bis mittel, mechanisch. Risiko gering, beim Bauen fällt jede vergessene Stelle auf.
 
 Beleg: `crates/model/src/project.rs:106`, `:219`, `crates/model/src/camera.rs:8`; Vorbild `project.rs:276`; Beispiele `crates/export/tests/common/mod.rs:17`, `crates/store/tests/store.rs:234`, `crates/stellprobe/tests/picture.rs:21`.
+- Behoben: #648
 
 ### 5. Die Brücke zum Fenster kopiert drei kleine Abläufe
 Die Brücke ist der Teil, der Klicks im Fenster an die Programmlogik weitergibt.
