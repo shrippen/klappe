@@ -205,3 +205,14 @@ fn a_zero_wide_screen_with_a_notice_draws() {
 
     let _ = screen(&mut app, 0, 24);
 }
+
+/// Numbered otherwise than it stands: the scene is named by its number, its place stays a
+/// fraction.
+#[test]
+fn a_numbered_scene_is_named_by_its_number() {
+    let script = "INT. HOF – TAG #7#\n\nEin Hund.\n\nINT. SAAL – TAG #9A#\n\nEr bellt.\n";
+    let (_scratch, mut app) = app_with(script);
+    let row = status_row(&mut app, 100);
+
+    assert!(row.contains("Scene 9A · 2/2"), "{row}");
+}

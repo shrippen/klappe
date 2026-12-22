@@ -953,6 +953,7 @@
  "tui.usage": "Aufruf: klappe-tui [--language de|en] <Ordner>.klappe",
  "tui.unknownLanguage": "Unbekannte Sprache (de oder en)",
  "tui.sceneOf": "Szene {current}/{total}",
+ "tui.sceneNumbered": "Szene {number} · {current}/{total}",
  "tui.modified": "geändert",
  "tui.mode.text": "TEXT",
  "tui.mode.list": "LISTE",
