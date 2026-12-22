@@ -103,10 +103,21 @@ Item {
         return true
     }
 
+    // `Fassung 3` for the third version, or the next number no version has.
+    function freeName() {
+        const taken = versions.map(v => v.name.toLowerCase())
+        let n = versions.length + 1
+        while (taken.includes(texts.t("schedule.newName", { n: n }).toLowerCase())) {
+            n++
+        }
+
+        return texts.t("schedule.newName", { n: n })
+    }
+
     function askVersion(what) {
         switch (what) {
         case "new":
-            dialogs.askName(texts.t("schedule.new"), texts.t("schedule.newName", { n: versions.length + 1 }),
+            dialogs.askName(texts.t("schedule.new"), freeName(),
                             name => addVersion(name, ""))
             break
         case "copy":
