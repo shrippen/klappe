@@ -53,9 +53,22 @@ QtObject {
         return JSON.stringify(board)
     }
 
+    // As the session does: a new or copied version is listed, and it is the one asked for next.
+    function addVersion(name) {
+        const next = JSON.parse(JSON.stringify(board))
+        const version = { id: "v" + next.versions.length, name: name, active: next.versions.length === 0 }
+        next.versions.push(version)
+        next.shown = Object.assign({ days: [], unscheduled: [] }, next.shown, version)
+        board = next
+    }
+
     function editSchedule(edit) {
         const parsed = JSON.parse(edit)
         edits = edits.concat([parsed])
+        const added = parsed.AddSchedule || parsed.CopySchedule
+        if (added) {
+            addVersion(added.name)
+        }
         if (apply) {
             apply(parsed)
         }

@@ -322,6 +322,7 @@ TestCase {
     }
 
     function test_no_plan_offers_one() {
+        failOnWarning(/TypeError/)
         const view = makeView(1500)
         fake.board = { versions: [], shown: null }
         fake.sessionRevision++
@@ -330,6 +331,8 @@ TestCase {
         mouseClick(findChild(view, "addSchedule"))
 
         compare(fake.edits[0].AddSchedule.name, "Fassung 1")
+        compare(view.versionId, fake.board.shown.id)
+        verify(view.versionId !== "")
     }
 
     // 31 February: the field keeps the old date, so the day must not be sent with it.
