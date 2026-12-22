@@ -27,7 +27,7 @@ welchem Tag gebraucht wird. Quelle für Dispo und Kalender (später).
 
 Stufe 1 ist der Kern ohne Oberfläche: Datei, Prüfung, Rechnung, Bearbeitung in der Sitzung
 (`ScheduleEdit`, je ein Rückgängig-Schritt) und die Ansicht `Session::schedules`. Länge der Szenen
-aus dem letzten Seitenumbruch. Stufe 2 und 3 brauchen die Fragen aus Abschnitt 4.
+aus dem letzten Seitenumbruch. Zu Stufe 2 und 3 siehe Abschnitt 4.
 
 ## 3. Ablage und Bausteine
 
@@ -36,16 +36,18 @@ aus dem letzten Seitenumbruch. Stufe 2 und 3 brauchen die Fragen aus Abschnitt 4
 - Rechnen (ungeplante Szenen, Tagessummen, Day out of Days) im Baustein `planung/`
   (DATENMODELL §6, F-09), ohne Dateien und ohne Oberfläche.
 
-## 4. Offene Fragen an den Eigentümer
+## 4. Fragen an den Eigentümer
 
-| Nr | Frage | Vorschlag |
+Beantwortet durch D-74 (`DESIGN.md`, `AUSBAU.md` Teil 2).
+
+| Nr | Frage | Antwort |
 |---|---|---|
-| DP-F1 | Darf eine Szene auf mehrere Drehtage geteilt werden (Teil 1, Teil 2)? | Ja, in Stufe 2; bis dahin einmal je Version. |
-| DP-F2 | Day out of Days: zwischen zwei Arbeitstagen immer „Halten“, oder ab einer Zahl freier Tage „Drop“ und „Pickup“? | Immer Halten; Drop/Pickup später als Einstellung. |
-| DP-F3 | Drehphasen mit Namen (Yamdu), oder reicht die Unit? | Unit reicht vorerst. |
-| DP-F4 | Datum je Drehtag von Hand, oder aus erstem Drehtag, Arbeitstagen der Woche und Feiertagen gerechnet? | Gerechnet, von Hand änderbar. |
-| DP-F5 | Stripboard waagrecht (Streifen als Spalten, klassisch) oder senkrecht als Liste? | Senkrecht als Liste, passt zur Szenenleiste. |
-| DP-F6 | Sperrzeiten der Darsteller in der Besetzung erfassen (DP-10)? | Ja, als Tage oder Zeitspannen je Person. |
+| DP-F1 | Darf eine Szene auf mehrere Drehtage geteilt werden (Teil 1, Teil 2)? | Ja, als N-06 (Stufe 2); bis dahin einmal je Version. |
+| DP-F2 | Day out of Days: zwischen zwei Arbeitstagen immer „Halten“, oder ab einer Zahl freier Tage „Drop“ und „Pickup“? | Immer Halten (N-24), mit den Standardzeichen SW, W, WF, SWF, H und Legende. |
+| DP-F3 | Drehphasen mit Namen (Yamdu), oder reicht die Unit? | Phasen ja (N-12). |
+| DP-F4 | Datum je Drehtag von Hand, oder aus erstem Drehtag, Arbeitstagen der Woche und Feiertagen gerechnet? | Gerechnet aus dem Kalender (N-12, N-17), von Hand änderbar. |
+| DP-F5 | Stripboard waagrecht (Streifen als Spalten, klassisch) oder senkrecht als Liste? | Offen; Vorschlag senkrecht als Liste, passt zur Szenenleiste. |
+| DP-F6 | Sperrzeiten der Darsteller in der Besetzung erfassen (DP-10)? | Ja, in `kontakte.toml`; der Plan zeigt nur „nicht verfügbar“ (N-51). |
 
 ## 5. Abgleich mit Yamdu
 
