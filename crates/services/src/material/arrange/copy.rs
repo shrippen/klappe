@@ -38,7 +38,7 @@ use klappe_material::{Catalog, PathChange};
 use klappe_mhl::Renamed;
 use klappe_store::{
     CopiedFile, CopyFault, CopyJob, CopyLog, CopyPlan, CopyState, FileMove, FolderId, SourceTree,
-    TreeFile,
+    Spelling, TreeFile,
 };
 
 use super::{continue_list, is_here, plan_key, ListReport, OnFile, SortOptions};
@@ -148,7 +148,7 @@ impl Materials {
         };
         let proven = proof.run(&planned.catalog, watch.cancel, watch.on_count)?;
 
-        let log = CopyLog::new(id, &self.device()?, proof.plan(&proven.tree));
+        let log = CopyLog::new(id, &self.device()?, proof.plan(&proven));
         klappe_store::write_copy_log(&self.dir, &log)?;
         self.switch_or_stay(&log)?;
         self.list.borrow_mut().add(ListReport {
@@ -373,6 +373,8 @@ struct Proof<'a> {
 /// A source whose every file is proven at the target.
 struct Proven {
     tree: SourceTree,
+    /// The files whose path at the target is another, as the target spells it.
+    moves: Vec<FileMove>,
     /// Why the checksum list could not be compared with.
     list_fault: Option<String>,
 }
@@ -407,8 +409,14 @@ impl Proof<'_> {
             return Err(MaterialProblem::CopyCancelled.into());
         }
         self.look_again(&tree, begun)?;
+        let mut spelling = Spelling::new(self.target);
+        let moves = as_spelled(&steps(&tree, self.moves), |path| spelling.of(path))?;
 
-        Ok(Proven { tree, list_fault })
+        Ok(Proven {
+            tree,
+            moves,
+            list_fault,
+        })
     }
 
     /// The last look before the log: the folder the run began with still holds every file.
@@ -430,19 +438,13 @@ impl Proof<'_> {
         }
     }
 
-    fn plan(&self, tree: &SourceTree) -> CopyPlan {
+    fn plan(&self, proven: &Proven) -> CopyPlan {
         CopyPlan {
             old_folder: self.root.to_path_buf(),
             new_folder: self.target.to_path_buf(),
-            moves: self
-                .moves
-                .iter()
-                .map(|c| FileMove {
-                    from: c.from.clone(),
-                    to: c.to.clone(),
-                })
-                .collect(),
-            files: tree
+            moves: proven.moves.clone(),
+            files: proven
+                .tree
                 .files
                 .iter()
                 .map(|f| CopiedFile {
@@ -526,6 +528,35 @@ fn steps(tree: &SourceTree, moves: &[PathChange]) -> Vec<FileMove> {
         .collect()
 }
 
+/// The steps that give a file another path, by how `spell` says the target calls it: with
+/// `ton/` there already, exFAT and NTFS put `Ton/T1.WAV` into `ton/`. Two files under one name
+/// there are only one file.
+fn as_spelled(
+    steps: &[FileMove],
+    mut spell: impl FnMut(&str) -> String,
+) -> Result<Vec<FileMove>, MaterialProblem> {
+    let mut names = HashSet::new();
+    let mut moves = Vec::new();
+    let mut twins = Vec::new();
+    for step in steps {
+        let to = spell(&step.to);
+        if !names.insert(to.clone()) {
+            twins.push(CopyMiss::new(&step.from, MissReason::Taken));
+        }
+        if to != step.from {
+            moves.push(FileMove {
+                from: step.from.clone(),
+                to,
+            });
+        }
+    }
+
+    match twins.is_empty() {
+        true => Ok(moves),
+        false => Err(MaterialProblem::CopyFailed(twins)),
+    }
+}
+
 /// Files the catalogue counts as there that the folder lacks: it is not all of the source.
 fn gone(catalog: &Catalog, tree: &SourceTree) -> Vec<CopyMiss> {
     let here: HashSet<&str> = tree.files.iter().map(|f| f.path.as_str()).collect();
@@ -600,4 +631,50 @@ fn taken_back(catalog: &Catalog, moves: &[FileMove]) -> Option<String> {
         .iter()
         .find(|step| taken.contains(step.from.as_str()))
         .map(|step| step.from.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn step(from: &str, to: &str) -> FileMove {
+        FileMove {
+            from: from.into(),
+            to: to.into(),
+        }
+    }
+
+    /// A target that holds `ton/` and does not tell case apart.
+    fn folded(path: &str) -> String {
+        path.replace("Ton/", "ton/")
+    }
+
+    #[test]
+    fn the_paths_are_those_the_target_has() {
+        let steps = [
+            step("W01/T1.WAV", "Ton/T1.WAV"),
+            step("Ton/T2.WAV", "Ton/T2.WAV"),
+            step("ton/T3.WAV", "Ton/T3.WAV"),
+            step("A/C1.NEV", "A/C1.NEV"),
+        ];
+
+        let moves = as_spelled(&steps, folded).unwrap();
+
+        assert_eq!(
+            moves,
+            [
+                step("W01/T1.WAV", "ton/T1.WAV"),
+                step("Ton/T2.WAV", "ton/T2.WAV")
+            ]
+        );
+    }
+
+    #[test]
+    fn two_files_under_one_name_are_refused() {
+        let steps = [step("Ton/a", "Ton/a"), step("ton/a", "ton/a")];
+
+        let refused = as_spelled(&steps, folded);
+
+        assert!(matches!(refused, Err(MaterialProblem::CopyFailed(m)) if m.len() == 1));
+    }
 }

@@ -1068,7 +1068,8 @@ Rechners dürfen nicht ineinander liegen.
 
 Erst wenn jede Datei geprüft ist, wird in dieser Reihenfolge geschrieben: Protokoll
 (`state: switching`), `quellen.yaml`, Katalog, Prüfliste im Ziel, Protokoll (`state: done`).
-`files` nennt jede kopierte Datei mit altem Pfad und Größe. Rückgängig verlangt jede davon mit
+`moves` und Katalog nennen die Pfade so, wie die Dateien im Ziel heißen (auf exFAT/NTFS kommt
+`Ton/…` in ein vorhandenes `ton/`). `files` nennt jede kopierte Datei mit altem Pfad und Größe. Rückgängig verlangt jede davon mit
 Namen und Größe im alten Ordner (eine andere Karte dort wird abgelehnt), dann: `state: undoing`,
 `quellen.yaml`, Katalog, Protokoll löschen; die Kopie bleibt.
 Einen abgebrochenen Wechsel führt derselbe Rechner vor dem nächsten Einlesen, Einsortieren oder
