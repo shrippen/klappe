@@ -22,9 +22,9 @@ pub struct DayView {
     pub unit: u8,
     pub strips: Vec<StripRow>,
     pub scenes: usize,
-    pub eighths: u32,
-    pub prestop_s: u32,
-    pub planned_min: u32,
+    pub eighths: u64,
+    pub prestop_s: u64,
+    pub planned_min: u64,
 }
 
 /// A strip: a scene with what the board prints, or a move or break with its note.

@@ -10,9 +10,9 @@ use crate::SceneFacts;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DayTotals {
     pub scenes: usize,
-    pub eighths: u32,
-    pub prestop_s: u32,
-    pub planned_min: u32,
+    pub eighths: u64,
+    pub prestop_s: u64,
+    pub planned_min: u64,
 }
 
 /// The register's entries that stand on no day of `schedule`, in register order.
@@ -34,9 +34,9 @@ pub fn day_totals(day: &ShootDay, facts: &[SceneFacts]) -> DayTotals {
             continue;
         };
         totals.scenes += 1;
-        totals.eighths += scene.eighths;
-        totals.prestop_s += scene.prestop_s.unwrap_or(0);
-        totals.planned_min += scene.planned_min.unwrap_or(0);
+        totals.eighths += u64::from(scene.eighths);
+        totals.prestop_s += u64::from(scene.prestop_s.unwrap_or(0));
+        totals.planned_min += u64::from(scene.planned_min.unwrap_or(0));
     }
 
     totals
@@ -117,5 +117,24 @@ mod tests {
                 planned_min: 60,
             }
         );
+    }
+
+    /// Sums past `u32::MAX` are kept whole.
+    #[test]
+    fn totals_do_not_overflow() {
+        let big = |id| SceneFacts {
+            planned_min: Some(u32::MAX),
+            ..facts(id, u32::MAX, Some(u32::MAX))
+        };
+        let one = |id| SceneFacts {
+            planned_min: Some(1),
+            ..facts(id, 1, Some(1))
+        };
+
+        let totals = day_totals(&day(&["1", "2"]), &[big("1"), one("2")]);
+
+        let sum = u64::from(u32::MAX) + 1;
+        let sums = [totals.eighths, totals.prestop_s, totals.planned_min];
+        assert_eq!(sums, [sum; 3]);
     }
 }
