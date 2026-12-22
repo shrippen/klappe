@@ -177,16 +177,17 @@ fn a_speaking_character_is_not_turned_down() {
     assert!(s.project().scenes[0].sheet.excluded_characters.is_empty());
 }
 
-/// „A man“ and „1 Uhr“ are no capitals on purpose: a name needs two letters to be told apart.
+/// „A man“ and „12 Uhr“ are no capitals on purpose: a name needs a letter and a second sign.
 #[test]
-fn a_name_without_two_letters_is_not_suggested() {
+fn a_letter_or_a_number_is_not_suggested() {
     let cast = vec![
         character("a", "A", &[]),
-        character("eins", "1", &[]),
+        character("zwoelf", "12", &[]),
+        character("k9", "K9", &[]),
         character("jo", "Jo", &[]),
     ];
-    let book = "INT. A – TAG #1#\n\nA man enters. Es ist 1 Uhr. JO wartet.\n\nEXT. B – TAG #2#\n\nNichts.\n\n";
+    let book = "INT. A – TAG #1#\n\nA man enters. Es ist 12 Uhr. K9 bellt. JO wartet.\n\nEXT. B – TAG #2#\n\nNichts.\n\n";
     let s = Session::open(&make("silent-short", book, cast)).unwrap();
 
-    assert_eq!(suggested(&s), ["jo"]);
+    assert_eq!(suggested(&s), ["k9", "jo"]);
 }
