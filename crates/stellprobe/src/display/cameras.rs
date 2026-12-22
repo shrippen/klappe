@@ -4,8 +4,8 @@
 use klappe_model::{leg_rig, Camera, FloorPlan, Point, Rig};
 
 use super::{
-    cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, CAPTION_JOIN, FULL_OPACITY,
-    MARK_RADIUS_M, NOSE_M,
+    cone, nose, Aids, Detail, Item, Role, Shape, Source, BODY_RADIUS_M, CAMERA_REACH_M,
+    CAPTION_JOIN, FULL_OPACITY, MARK_RADIUS_M,
 };
 use crate::motion::{camera_at, path};
 use crate::optics::{frustum, horizontal_fov_deg, lens_at};
@@ -116,7 +116,7 @@ fn shot_tag(plan: &FloorPlan, camera: &Camera, at: Point, source: Option<Source>
     }
 
     let text = numbers.join(CAPTION_JOIN);
-    let below = Point::new(at.x_m, at.y_m + BODY_RADIUS_M + NOSE_M + TAG_DROP_M);
+    let below = Point::new(at.x_m, at.y_m + CAMERA_REACH_M + TAG_DROP_M);
 
     Some(Item {
         role: Role::ShotTag,
@@ -156,7 +156,7 @@ fn vfx_tag(
         role: Role::VfxTag,
         shape: Shape::Circle {
             center: at,
-            radius_m: BODY_RADIUS_M + NOSE_M,
+            radius_m: CAMERA_REACH_M,
         },
         label: Some(text),
         source,
