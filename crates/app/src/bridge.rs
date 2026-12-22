@@ -1617,10 +1617,15 @@ pub mod qobject {
         ) -> bool;
 
         /// What is wrong with the `selection` for the `scope` of `exportScript`, in words; empty
-        /// when it can be printed (K-12).
+        /// when it can be printed on `paper` (K-12).
         #[qinvokable]
         #[cxx_name = "printPartError"]
-        fn print_part_error(self: Pin<&mut Self>, scope: &QString, selection: &QString) -> QString;
+        fn print_part_error(
+            self: Pin<&mut Self>,
+            scope: &QString,
+            selection: &QString,
+            paper: &QString,
+        ) -> QString;
 
         /// Writes the treatment (K-18) as PDF to `path` on `paper` (`a4`, `letter`; the project
         /// keeps its own); the status names the scenes left out for want of a synopsis.

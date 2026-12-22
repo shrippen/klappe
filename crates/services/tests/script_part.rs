@@ -4,7 +4,8 @@
 use std::path::Path;
 
 use klappe_services::{
-    HeaderLine, Language, PrintPart, Revisions, SceneNumbers, ScriptPrint, ServiceError, Session,
+    HeaderLine, Laid, Language, OnOutside, PrintPart, Revisions, SceneNumbers, ScriptPaper,
+    ScriptPrint, ServiceError, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
@@ -122,12 +123,80 @@ fn sides_go_the_way_of_the_sides_export() {
     assert!(sides.contains("Hallo."), "{sides}");
     assert!(!sides.contains("Scene 1 line 5."), "{sides}");
     assert!(s
-        .check_part(&PrintPart::Sides("Nobody".into()), Language::English)
+        .check_part(
+            &PrintPart::Sides("Nobody".into()),
+            ScriptPaper::A4,
+            Language::English
+        )
         .is_err());
     assert!(s
-        .check_part(&PrintPart::Scenes("2-3".into()), Language::English)
+        .check_part(
+            &PrintPart::Scenes("2-3".into()),
+            ScriptPaper::A4,
+            Language::English
+        )
         .is_ok());
     assert!(s
-        .check_part(&PrintPart::Scenes("x".into()), Language::English)
+        .check_part(
+            &PrintPart::Scenes("x".into()),
+            ScriptPaper::A4,
+            Language::English
+        )
         .is_err());
+}
+
+/// The dialog may choose another paper than the project's: 57 rows are one page of A4 and two
+/// of Letter.
+#[test]
+fn the_check_asks_the_chosen_paper() {
+    let mut s = session("part-paper");
+    let rows: Vec<String> = (0..56).map(|i| format!("Row {i}.")).collect();
+    s.set_script_text(&format!("INT. ROOM - DAY\n\n{}\n", rows.join("\n")));
+    let second = PrintPart::Pages("2".into());
+
+    let a4 = s.check_part(&second, ScriptPaper::A4, Language::English);
+    let letter = s.check_part(&second, ScriptPaper::Letter, Language::English);
+
+    assert!(matches!(a4, Err(ServiceError::UnknownPick(_))), "{a4:?}");
+    assert!(letter.is_ok(), "{letter:?}");
+}
+
+/// The window shows the scene lengths of the last layout: a check must not make a new one
+/// behind its back.
+#[test]
+fn the_check_keeps_the_layout() {
+    let mut s = session("part-layout");
+    s.paginate(Language::English);
+    let longer = format!("{}{}", s.script_text(), scene(7));
+    s.set_script_text(&longer);
+
+    s.check_part(
+        &PrintPart::Scenes("7".into()),
+        ScriptPaper::A4,
+        Language::English,
+    )
+    .unwrap();
+
+    assert_eq!(s.paginate_if_changed(Language::English), Laid::Anew);
+}
+
+/// A sheet for struck pages belongs to no scene, also not to the first.
+#[test]
+fn struck_pages_go_with_no_scene() {
+    let mut s = session("part-struck");
+    let book: String = (1..=6).map(scene).collect();
+    s.set_script_text(&book);
+    s.lock_version("Drehfassung", Language::English, OnOutside::Ask)
+        .unwrap();
+    let cut: String = [1, 2, 6].into_iter().map(scene).collect();
+    s.set_script_text(&cut);
+    assert!(s
+        .print_pages(&PRINT)
+        .iter()
+        .any(|p| p.texts.iter().any(|t| t.text.contains("OMITTED"))));
+
+    let pdf = pdf_of(&mut s, "part-struck", &PrintPart::Scenes("1".into())).unwrap();
+
+    assert!(pdf.contains("Scene 1 line 5."), "{pdf}");
+    assert!(!pdf.contains("OMITTED"), "{pdf}");
 }

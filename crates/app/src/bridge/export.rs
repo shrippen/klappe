@@ -484,6 +484,7 @@ impl qobject::Controller {
         mut self: Pin<&mut Self>,
         scope: &QString,
         selection: &QString,
+        paper: &QString,
     ) -> QString {
         let language = self.rust().language;
         let part = print_part(&scope.to_string(), &selection.to_string());
@@ -491,7 +492,9 @@ impl qobject::Controller {
             return QString::default();
         };
 
-        match s.check_part(&part, language) {
+        // An unknown paper is the project's.
+        let paper = ScriptPaper::from_name(&paper.to_string()).unwrap_or(s.project().script.paper);
+        match s.check_part(&part, paper, language) {
             Ok(()) => QString::default(),
             Err(e) => QString::from(error_text(language, &e)),
         }

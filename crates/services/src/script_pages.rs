@@ -381,6 +381,8 @@ impl Layout {
                     pages
                         .iter()
                         .enumerate()
+                        // The sheet for struck pages is no scene's; its line names element 0.
+                        .filter(|(_, page)| page.omitted.is_empty())
                         .filter(|(_, page)| {
                             page.lines
                                 .iter()

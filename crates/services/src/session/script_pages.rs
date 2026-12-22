@@ -323,9 +323,15 @@ impl Session {
         write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
     }
 
-    /// Whether `part` can be printed from the text now, without writing: what a dialog asks
-    /// while the list is typed (K-12).
-    pub fn check_part(&mut self, part: &PrintPart, language: Language) -> Result<(), ServiceError> {
+    /// Whether `part` can be printed on `paper` from the text now, without writing: what a
+    /// dialog asks while the list is typed (K-12). The layout is its own: the session's stays
+    /// the one the window shows.
+    pub fn check_part(
+        &self,
+        part: &PrintPart,
+        paper: ScriptPaper,
+        language: Language,
+    ) -> Result<(), ServiceError> {
         if let PrintPart::Sides(figure) = part {
             sides(self.script_text(), &self.project, figure)?;
 
@@ -335,10 +341,12 @@ impl Session {
             return Err(ServiceError::NoScript);
         }
 
-        self.paginate(language);
-        let Some(layout) = &self.layout else {
-            return Err(ServiceError::NoScript);
+        let setup = ScriptSetup {
+            paper,
+            ..self.project.script
         };
+        let lock = self.page_lock();
+        let layout = lay_out(self.script_text(), &setup, language, lock.as_ref());
 
         layout.part_places(part).map(|_| ())
     }

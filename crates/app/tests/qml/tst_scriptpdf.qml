@@ -25,7 +25,11 @@ TestCase {
             return true
         }
         // The book has scenes 1 to 9 only.
-        function printPartError(scope, selection) {
+        // On Letter it has a page 2.
+        function printPartError(scope, selection, paper) {
+            if (scope === "pages") {
+                return selection === "2" && paper !== "letter" ? "Nicht im Buch: 2" : ""
+            }
             return scope === "scenes" && !/^[1-9]$/.test(selection) ? "Nicht im Buch: " + selection : ""
         }
         function dialogueFigures() {
@@ -192,6 +196,20 @@ TestCase {
         scope.activated(3)
 
         compare(dialog.figures[figure.currentIndex].name, dialog.selection)
+    }
+
+    // The pages depend on the paper: another one asks again.
+    function test_the_paper_asks_again() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "scope").activated(2)
+        dialog.selection = "2"
+        compare(dialog.acceptEnabled, true)
+
+        dialog.paper = "a4"
+
+        compare(dialog.acceptEnabled, false)
     }
 
     // Sides print neither the header line nor the revision marks, so they are not asked.

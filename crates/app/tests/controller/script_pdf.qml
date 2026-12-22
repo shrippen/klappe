@@ -64,11 +64,11 @@ Item {
 
             // K-12: the scope of the output. A list the book lacks is told in words and writes
             // nothing; a scene the book has is written; changed pages need a locked version.
-            if (ctl.printPartError("scenes", "1") !== "" || ctl.printPartError("pages", "1") !== "") {
-                return root.fail("a list the book has was refused: " + ctl.printPartError("scenes", "1"))
+            if (ctl.printPartError("scenes", "1", "a4") !== "" || ctl.printPartError("pages", "1", "a4") !== "") {
+                return root.fail("a list the book has was refused: " + ctl.printPartError("scenes", "1", "a4"))
             }
             for (const bad of [["scenes", "7"], ["scenes", ""], ["pages", "x?"], ["sides", "Nobody"]]) {
-                if (ctl.printPartError(bad[0], bad[1]) === "") {
+                if (ctl.printPartError(bad[0], bad[1], "a4") === "") {
                     return root.fail("no message for " + bad)
                 }
             }

@@ -47,7 +47,7 @@ FormDialog {
         if (scope === "changed") {
             return versions > 0 ? "" : texts.t("error.noVersions")
         }
-        return controller.printPartError(scope, selection)
+        return controller.printPartError(scope, selection, paper)
     }
     readonly property var scopes: ["book", "scenes", "pages", "sides", "changed"]
 
