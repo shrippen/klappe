@@ -38,6 +38,8 @@ Item {
 
     /// The strip under the mouse while it is dragged, and where it would go.
     property var dragged: null
+    /// The drag of this press has ended: moving on starts no other.
+    property bool dragOver: false
     property var spot: null
     property point pointer
 
@@ -343,7 +345,15 @@ Item {
         return dayList.spotAt(dayList.mapFromItem(view, point.x, point.y))
     }
 
+    // A press on a strip: a drag may start.
+    function press() {
+        dragOver = false
+    }
+
     function dragTo(source, point) {
+        if (dragOver) {
+            return
+        }
         dragged = source
         pointer = point
         spot = spotFor(point)
@@ -363,9 +373,12 @@ Item {
             return
         }
         move(source, to.day, to.insert)
+        focusStrip(source, to.day, source.day === "" ? to.insert : ScheduleData.landing(source, to.day, to.insert))
     }
 
+    // Also Escape, with the button still down.
     function cancelDrag() {
+        dragOver = true
         dragged = null
         spot = null
     }

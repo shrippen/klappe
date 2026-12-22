@@ -175,6 +175,24 @@ TestCase {
         compare(fake.edits[0].MoveStrip.day, "d1")
         compare(fake.edits[0].MoveStrip.to_day, "d10")
         compare(held.view.spot, null)
+        tryVerify(() => strip(held.view, "strip.l1-0").activeFocus, 1000, "the focus is gone")
+    }
+
+    // The button is still down after Escape: neither moving nor letting go does anything.
+    function test_escape_ends_a_drag() {
+        const view = makeView(1500)
+        const from = strip(view, "strip.s2").mapToItem(tc, 40, 5)
+
+        mousePress(tc, from.x, from.y)
+        mouseMove(tc, from.x, from.y + 60)
+        verify(view.dragged)
+        keyClick(Qt.Key_Escape)
+        mouseMove(tc, from.x, from.y + 63)
+
+        compare(view.dragged, null)
+        mouseRelease(tc, from.x, from.y + 63)
+        compare(edits(), "[]")
+        compare(fake.picked, [])
     }
 
     function test_a_drag_broken_off_by_the_scroll_leaves_no_spot() {

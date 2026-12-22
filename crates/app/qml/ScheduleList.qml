@@ -189,6 +189,7 @@ KanteListView {
                     preventStealing: true
                     onPressed: event => {
                         entry.forceActiveFocus()
+                        list.board.press()
                         start = Qt.point(event.x, event.y)
                     }
                     onPositionChanged: event => {
@@ -206,6 +207,8 @@ KanteListView {
                     onReleased: event => {
                         if (list.board.dragged) {
                             list.board.drop()
+                        } else if (list.board.dragOver) {
+                            return
                         } else if (event.button === Qt.RightButton) {
                             list.board.stripMenu(entry.source, parent)
                         } else {

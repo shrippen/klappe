@@ -74,8 +74,8 @@ Item {
         }
         header.moduleRequested("screenplay")
 
-        // Casting, team (D-26), material (D-68) and the reports (D-78) are the fifth to the eighth.
-        for (const id of ["casting", "team", "material", "reports"]) {
+        // Casting, team (D-26), locations (D-80), material (D-68), reports (D-78): the fifth to the ninth.
+        for (const id of ["casting", "team", "locations", "material", "reports"]) {
             header.moduleRequested(id)
             if (window.module !== id || header.module !== id) {
                 return fail(id + ": " + window.module)
