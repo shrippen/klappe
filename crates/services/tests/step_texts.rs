@@ -79,10 +79,9 @@ fn session_steps() -> Vec<String> {
     names
 }
 
-#[test]
-fn every_step_has_a_text_in_both_languages() {
-    // A scan that finds nothing, or misses a name known to be there, must not pass vacuously.
-    let scans: [(Vec<String>, &[&str]); 9] = [
+/// The step names found in each source, with some known to be there.
+fn scans() -> Vec<(Vec<String>, &'static [&'static str])> {
+    vec![
         (
             variants("src/plan_edit/edit.rs", "PlanEdit"),
             &["Remove", "AddObject", "SetLens"],
@@ -137,9 +136,14 @@ fn every_step_has_a_text_in_both_languages() {
                 "Retime",
             ],
         ),
-    ];
+    ]
+}
+
+#[test]
+fn every_step_has_a_text_in_both_languages() {
     let mut names: BTreeSet<String> = BTreeSet::new();
-    for (found, known) in scans {
+    for (found, known) in scans() {
+        // A scan that finds nothing, or misses a name known to be there, must not pass vacuously.
         assert!(!found.is_empty(), "a scan found no step name");
         for name in known {
             assert!(
