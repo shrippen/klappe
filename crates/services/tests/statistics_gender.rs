@@ -55,6 +55,16 @@ const GENDERS: [(&str, Option<Gender>); 7] = [
 type Casting<'a> = [(&'a str, &'a [&'a str])];
 
 fn open_cast(name: &str, genders: &[(&str, Option<Gender>)], scenes: &Casting) -> Session {
+    open_changed(name, genders, scenes, |_| {})
+}
+
+/// As `open_cast`, with `change` made to the project before it is saved.
+fn open_changed(
+    name: &str,
+    genders: &[(&str, Option<Gender>)],
+    scenes: &Casting,
+    change: impl FnOnce(&mut Project),
+) -> Session {
     let dir = dir_of(name);
     let mut project = Project::new("Test");
     project.characters = genders
@@ -87,6 +97,7 @@ fn open_cast(name: &str, genders: &[(&str, Option<Gender>)], scenes: &Casting) -
         project.scenes.push(entry);
         book.push_str(&format!("INT. SAAL – TAG #{number}#\n\n{cues}\n\n"));
     }
+    change(&mut project);
     klappe_store::save(&dir, &project, Some(&book)).unwrap();
 
     Session::open(&dir).unwrap()
@@ -138,6 +149,54 @@ fn a_scene_counts_for_two_of_one_gender_and_none_of_the_other() {
             "Kennzahl,Wert",
             "Szenen mit mindestens zwei Frauen und keinem Mann,2",
             "Szenen mit mindestens zwei Männern und keiner Frau,1",
+            "Szenen mit Figuren ohne Angabe,1",
+        ]
+    );
+}
+
+/// A group is as many people as it counts (LH-23): five nuns are two women and more.
+#[test]
+fn a_group_alone_is_more_than_one() {
+    let genders = [("nonnen", Some(Gender::Female)), ("ada", None)];
+    let mut s = open_changed(
+        "stat-group",
+        &genders,
+        &[("NONNEN\nAmen.", &[])],
+        |project| {
+            project.characters[0].group = Some(5);
+        },
+    );
+
+    let csv = lines(&mut s, "stat-group-file");
+
+    assert_eq!(
+        table(&csv, "Szenen nach Geschlecht")[1..],
+        [
+            "Szenen mit mindestens zwei Frauen und keinem Mann,1",
+            "Szenen mit mindestens zwei Männern und keiner Frau,0",
+        ]
+    );
+}
+
+/// WACHTMEISTER speaks but is no character yet: nobody knows whether scene 1 has a man. ALLE
+/// is known to be nobody, so scene 2 counts.
+#[test]
+fn a_name_without_a_character_is_not_stated() {
+    let scenes: &Casting = &[
+        ("ADA\nJa.\n\nBEA\nNein.\n\nWACHTMEISTER\nHalt.", &[]),
+        ("ADA\nJa.\n\nBEA\nNein.\n\nALLE\nHurra.", &[]),
+    ];
+    let mut s = open_changed("stat-open-name", &GENDERS[..2], scenes, |project| {
+        project.not_figures.push("Alle".into());
+    });
+
+    let csv = lines(&mut s, "stat-open-name-file");
+
+    assert_eq!(
+        table(&csv, "Szenen nach Geschlecht")[1..],
+        [
+            "Szenen mit mindestens zwei Frauen und keinem Mann,1",
+            "Szenen mit mindestens zwei Männern und keiner Frau,0",
             "Szenen mit Figuren ohne Angabe,1",
         ]
     );
