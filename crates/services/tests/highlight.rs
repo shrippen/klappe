@@ -158,3 +158,14 @@ fn a_name_that_does_not_speak_is_refused() {
     assert!(matches!(unknown, Err(ServiceError::NoCharacter(n)) if n == "Emil"));
     assert!(!path.exists());
 }
+
+/// Lyrics after a figure's speech are still its own, as far as the next cue or action.
+#[test]
+fn lyrics_after_the_speech_are_highlighted() {
+    let book = "INT. SAAL – TAG\n\nANNA\nHallo.\n\n~Ein Lied\n\nSie geht.\n\n~Niemands Lied\n";
+    let mut s = open("highlight-lyrics", book);
+
+    let pages = s.print_pages(&print(&["Anna"]));
+
+    assert_eq!(words(&pages), ["ANNA", "Hallo.", "Ein Lied"]);
+}

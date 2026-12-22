@@ -46,7 +46,8 @@ fn speaks(element: &Element, cues: &[String]) -> bool {
     cues.iter().any(|cue| names(element, cue))
 }
 
-/// A cue and the parentheticals and dialogue right after it belong to the figure it names.
+/// A cue and the parentheticals, dialogue and lyrics right after it belong to the figure it
+/// names.
 fn speeches(located: &[Located], chosen: &[(String, Vec<String>)]) -> Speech {
     let mut out = Speech::new();
     let mut speaker = None;
@@ -58,7 +59,7 @@ fn speeches(located: &[Located], chosen: &[(String, Vec<String>)]) -> Speech {
                     .iter()
                     .position(|(_, cues)| speaks(&one.element, cues));
             }
-            Element::Parenthetical(_) | Element::Dialogue(_) => {}
+            Element::Parenthetical(_) | Element::Dialogue(_) | Element::Lyrics(_) => {}
             _ => speaker = None,
         }
         if let Some(figure) = speaker {
