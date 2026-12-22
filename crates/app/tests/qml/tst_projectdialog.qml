@@ -34,6 +34,18 @@ ProjectDialogCase {
         tryCompare(dialog, "opened", false)
     }
 
+    // A scene without a number is listed with its place; the form must not save that back.
+    function test_a_counted_number_is_not_in_the_form() {
+        const pd = make()
+        const project = JSON.parse(fake.projectJson)
+        project.scenes[0].number = "3"
+        project.scenes[0].ownNumber = ""
+        fake.projectJson = JSON.stringify(project)
+        opened(pd)
+
+        compare(findChild(findChild(pd, "sceneForm"), "numberField").text, "")
+    }
+
     function test_the_form_waits_for_a_selection() {
         const pd = make()
         opened(pd)

@@ -87,6 +87,18 @@ impl Materials {
         }
     }
 
+    /// Names each scene to assign to by the number it is shown with; `shown` gives it by
+    /// scene id, with the heading.
+    pub(crate) fn show_numbers(&mut self, shown: impl Fn(&str) -> Option<(String, String)>) {
+        for scene in &mut self.scenes {
+            let Some((number, heading)) = shown(&scene.id) else {
+                continue;
+            };
+            scene.label = view::scene_label(&number, &heading);
+            scene.shown = number;
+        }
+    }
+
     /// Adds a source named `name` for `folder` on this machine; returns its id. Nothing is
     /// scanned yet (`rescan`).
     pub fn add_source(&self, name: &str, folder: &Path) -> Result<String, ServiceError> {

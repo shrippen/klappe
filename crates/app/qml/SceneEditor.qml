@@ -30,7 +30,7 @@ EditorPane {
         : ""
 
     function load() {
-        numberField.text = item ? item.number : ""
+        numberField.text = item ? item.ownNumber : ""
         headingField.text = item ? item.heading : ""
         sunDateField.text = item && item.sunDate ? item.sunDate : ""
         sunTimeField.text = item && item.sunTime ? item.sunTime : ""

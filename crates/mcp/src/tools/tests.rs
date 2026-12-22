@@ -33,6 +33,7 @@ fn the_overview_names_scenes_plans_and_characters() {
     let overview: Value = serde_json::from_str(&text).unwrap_or_default();
     assert!(!overview["title"].as_str().unwrap_or_default().is_empty());
     assert_eq!(overview["scenes"][0]["id"], "m4djbtj6");
+    assert_eq!(overview["scenes"][0]["printedNumber"], "12");
     assert!(overview["scenes"][0]["plans"][0]["id"].is_string());
     assert!(overview["characters"]
         .as_array()

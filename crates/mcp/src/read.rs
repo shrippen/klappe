@@ -21,6 +21,8 @@ pub(crate) fn overview(s: &Session, _: &Value) -> Outcome {
             json!({
                 "id": scene.id,
                 "number": scene.number,
+                // What Klappe shows and prints; an edit takes `number`.
+                "printedNumber": s.shown_number(scene),
                 "heading": scene.heading,
                 "location": scene.location,
                 "plans": plans,

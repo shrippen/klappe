@@ -253,6 +253,8 @@ pub struct Session {
     /// (`refresh_scene_map`), kept so a refresh of the window does not align the book again.
     book_scene: Vec<Option<usize>>,
     heading_line: Vec<Option<usize>>,
+    /// Per entry: the number its heading is printed with; `None` without a heading.
+    heading_number: Vec<Option<String>>,
     /// The scripted locations as `orte.toml` held them when last read or written (DB-51). Not
     /// part of the project: no backup, no save; `orte.toml` is their only source. An answer is
     /// an undo step that carries its entry, not the places.

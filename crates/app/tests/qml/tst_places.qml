@@ -23,10 +23,10 @@ TestCase {
         property var calls: []
         readonly property string fixture: JSON.stringify({
             scenes: [
-                { id: "s12", number: "12", heading: "INT. SAAL – TAG", location: "saal", locationName: "Sängersaal", ownLocation: false, place: "Sängersaal" },
-                { id: "s13", number: "13", heading: "EXT. BURG – TAG", location: "", locationName: "", ownLocation: false, place: "Burg" },
-                { id: "s14", number: "14", heading: "INT. BURG – NACHT", location: "hof", locationName: "Burghof", ownLocation: true, place: "Burg" },
-                { id: "s15", number: "15", heading: "INT. RAUM – TAG", location: "", locationName: "", ownLocation: false, place: "" }
+                { id: "s12", number: "12", ownNumber: "12", heading: "INT. SAAL – TAG", location: "saal", locationName: "Sängersaal", ownLocation: false, place: "Sängersaal" },
+                { id: "s13", number: "13", ownNumber: "13", heading: "EXT. BURG – TAG", location: "", locationName: "", ownLocation: false, place: "Burg" },
+                { id: "s14", number: "14", ownNumber: "14", heading: "INT. BURG – NACHT", location: "hof", locationName: "Burghof", ownLocation: true, place: "Burg" },
+                { id: "s15", number: "15", ownNumber: "15", heading: "INT. RAUM – TAG", location: "", locationName: "", ownLocation: false, place: "" }
             ],
             places: [
                 { id: "saal-ort", name: "Sängersaal", group: "", derived_group: "Sängersaal", variants: ["SAAL"], location: "saal", location_name: "Sängersaal", scenes: ["12"], headings: 2 },

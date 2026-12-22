@@ -108,7 +108,9 @@ impl TemplateEntry {
 #[serde(rename_all = "camelCase")]
 pub struct SceneRow {
     pub id: String,
+    /// As shown and printed; `ownNumber` is what the form edits.
     pub number: String,
+    pub own_number: String,
     pub heading: String,
     /// False for a scene the screenplay does not hold; its row shows a placeholder when the
     /// heading is empty.

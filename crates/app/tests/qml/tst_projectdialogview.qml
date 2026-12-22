@@ -25,8 +25,8 @@ TestCase {
         property string projectJson: fixture
         readonly property string fixture: JSON.stringify({
             scenes: [
-                { id: "s1", number: "12", heading: "INT. SÄNGERSAAL – TAG", location: "lang", locationName: tc.longName, ownLocation: false, place: "Saal" },
-                { id: "s2", number: "13", heading: "EXT. HOF", location: "lang", locationName: tc.longName, ownLocation: true, place: "Hof" }
+                { id: "s1", number: "12", ownNumber: "12", heading: "INT. SÄNGERSAAL – TAG", location: "lang", locationName: tc.longName, ownLocation: false, place: "Saal" },
+                { id: "s2", number: "13", ownNumber: "13", heading: "EXT. HOF", location: "lang", locationName: tc.longName, ownLocation: true, place: "Hof" }
             ],
             places: [
                 { id: "saal", name: "Saal", group: "", derived_group: "Saal", variants: [], location: "lang", location_name: tc.longName, scenes: ["12"] },
@@ -307,7 +307,7 @@ TestCase {
             controller: fake
             locations: []
             places: []
-            item: ({ id: "s", number: "1", heading: "INT. SAAL – TAG", place: "Saal", location: "", ownLocation: false })
+            item: ({ id: "s", number: "1", ownNumber: "1", heading: "INT. SAAL – TAG", place: "Saal", location: "", ownLocation: false })
         }
     }
 

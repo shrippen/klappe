@@ -35,12 +35,13 @@ impl Session {
     /// The elements with the numbers of the scenes that list them, built in one pass over
     /// the scenes, not once per element.
     pub(super) fn element_rows(&self) -> Vec<ElementRow> {
+        let numbers = self.printed_numbers();
         let mut scenes: HashMap<&str, Vec<SceneRef>> = HashMap::new();
         for scene in &self.project.scenes {
             for id in &scene.sheet.elements {
                 scenes.entry(id).or_default().push(SceneRef {
                     id: scene.id.clone(),
-                    number: scene.number.clone(),
+                    number: numbers.of(scene),
                 });
             }
         }
@@ -66,12 +67,13 @@ impl Session {
     /// The looks of the characters the project has, in the order they were made; a look of a
     /// character that is gone is not offered. An element id no element has is left out.
     pub(super) fn look_rows(&self) -> Vec<LookRow> {
+        let numbers = self.printed_numbers();
         let mut scenes: HashMap<&str, Vec<SceneRef>> = HashMap::new();
         for (entry, scene) in self.project.scenes.iter().enumerate() {
             for (_, look) in self.worn_looks(entry, scene) {
                 scenes.entry(&look.id).or_default().push(SceneRef {
                     id: scene.id.clone(),
-                    number: scene.number.clone(),
+                    number: numbers.of(scene),
                 });
             }
         }

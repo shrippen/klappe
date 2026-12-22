@@ -13,6 +13,8 @@ impl Session {
             return Vec::new();
         };
 
+        let numbers = self.printed_numbers();
+
         self.project
             .scenes
             .iter()
@@ -30,7 +32,7 @@ impl Session {
 
                 Some(SceneUse {
                     id: scene.id.clone(),
-                    number: scene.number.clone(),
+                    number: numbers.of(scene),
                     heading: scene.heading.clone(),
                     cues,
                     figures,

@@ -35,11 +35,12 @@ fn scene_row(
     s: &Scene,
     (place, location): (Option<&Place>, Option<&Location>),
     line: Option<usize>,
-    (length, synopsis): (String, String),
+    (number, length, synopsis): (String, String, String),
 ) -> SceneRow {
     SceneRow {
         id: s.id.clone(),
-        number: s.number.clone(),
+        number,
+        own_number: s.number.clone(),
         heading: s.heading.clone(),
         in_book: s.state == BookState::InBook,
         plans: s.plans.len(),
@@ -117,11 +118,16 @@ impl Session {
     fn scene_rows(&self, places: &[Option<&Place>], shot: &[Option<&Location>]) -> Vec<SceneRow> {
         let scenes = self.project().scenes.iter().zip(self.heading_lines());
         let book = self.script.scenes();
+        let numbers = self.printed_numbers();
 
         scenes
             .enumerate()
             .map(|(i, (s, line))| {
-                let info = (self.scene_length(&s.id), self.synopsis_of(&book, i));
+                let info = (
+                    numbers.of(s),
+                    self.scene_length(&s.id),
+                    self.synopsis_of(&book, i),
+                );
 
                 scene_row(s, (places[i], shot[i]), line, info)
             })

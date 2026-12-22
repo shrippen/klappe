@@ -47,8 +47,11 @@ const KEY_SCENE: &str = "scene:";
 pub struct MaterialScene {
     pub id: String,
     pub number: String,
-    /// Number and heading.
+    /// Shown number and heading.
     pub label: String,
+    /// The number as shown; `number` names folders.
+    #[serde(skip)]
+    pub(super) shown: String,
     pub shots: Vec<MaterialChoice>,
 }
 
@@ -160,6 +163,11 @@ pub struct MaterialView {
     pub undo_id: String,
 }
 
+/// `12 INT. SAAL - TAG`, as the box of the assignment names a scene.
+pub(super) fn scene_label(number: &str, heading: &str) -> String {
+    format!("{number} {heading}").trim().to_string()
+}
+
 /// The scenes of a project with their shots, for the boxes of the assignment.
 pub(super) fn scenes_of(project: &Project) -> Vec<MaterialScene> {
     project
@@ -168,9 +176,8 @@ pub(super) fn scenes_of(project: &Project) -> Vec<MaterialScene> {
         .map(|scene| MaterialScene {
             id: scene.id.clone(),
             number: scene.number.clone(),
-            label: format!("{} {}", scene.number, scene.heading)
-                .trim()
-                .to_string(),
+            label: scene_label(&scene.number, &scene.heading),
+            shown: scene.number.clone(),
             shots: scene
                 .plans
                 .iter()
@@ -321,7 +328,7 @@ fn recording(
         role: row.role.clone(),
         role_name: role.map_or_else(String::new, |r| text::role_name(language, r)),
         scene: row.assigned.scene.clone(),
-        scene_number: scene.map_or_else(String::new, |s| s.number.clone()),
+        scene_number: scene.map_or_else(String::new, |s| s.shown.clone()),
         shot: row.assigned.shot.clone(),
         shot_number: shot.map_or_else(String::new, |s| s.label.clone()),
         take: row.assigned.take,

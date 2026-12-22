@@ -67,7 +67,7 @@ pub struct ExportOptions {
 impl Session {
     /// The file an export of the plan offers: next to the project folder, named by the plan.
     pub fn plan_file(&self, format: ExportFormat) -> PathBuf {
-        self.beside(&format.file_name(&self.plan_title()))
+        self.beside(&format.file_name(&self.file_title()))
     }
 
     /// The file an output called `title` offers, as `extension` says (a report, the
