@@ -93,7 +93,7 @@ PDF, Rollenauszüge und Berichte zählen eine Szene ohne Nummer nach ihrem Platz
 
 Vorschlag: Überall gilt die gedruckte Nummer, roh bleibt sie nur in Eingabefeldern. Aufwand mittel. Risiko mittel, sichtbare Texte ändern sich. Datei- und Ordnernamen bleiben, wie sie sind.
 
-Beleg: Regel `crates/services/src/scene_number.rs:21`; roh `session/views.rs:42`, `session/uses.rs:32`, `session/breakdown.rs:43`, `session/shooting.rs:44`, `session/scene.rs:67`, `material/view.rs:170`, `material/arrange.rs:538`; eigene Zählung `session/treatment.rs:91`, `session/goto.rs:81`, `:97`.
+Beleg: Regel `crates/services/src/scene_number.rs:21`; roh `session/views.rs:42`, `session/uses.rs:32`, `session/breakdown.rs:43`, `session/shooting.rs:44`, `session/scene.rs:67`, `material/view.rs:170`; eigene Zählung `session/treatment.rs:91`, `session/goto.rs:81`, `:97`.
 
 ### 10. Datenblatt und Sucher führen Gerätedateien je selbst zusammen
 Jedes Handy schreibt eine eigene Datei, beim Lesen werden alle zusammengeführt. Dateiname, Prüfungen, Fehler und die Regel, welcher von zwei gleich alten Einträgen gewinnt, stehen in beiden Bausteinen. Geplant sind weitere solche Dateien für Material und Licht; jede bekäme die nächste Kopie.
@@ -103,7 +103,7 @@ Vorschlag: Das Gemeinsame kommt in den vorhandenen Baustein `unterwegs/`, am bes
 Beleg: `crates/datenblatt/src/export/device.rs:20`, `:30`, `:64`, `merge.rs:21`, `:114`, `rules/trash.rs:73`; `crates/sucher/src/io.rs:9`, `:24`, `merge.rs:12`, `:39`, `edit.rs:91`.
 
 ## Beobachtungen ohne Platz unter den zehn
-- **Geräte-Kennung:** Ist die Datei mit der Kennung des Rechners unbrauchbar, bricht der Kartenabzug ab, Klappe legt still eine neue an (`crates/abzug/src/device.rs:38`, `crates/store/src/unterwegs.rs:75`).  Ordner, Endung und Berichtsname kennen beide Programme je selbst.
+- **Geräte-Kennung:** Ist die Datei mit der Kennung des Rechners unbrauchbar, bricht der Kartenabzug ab, Klappe legt still eine neue an (`crates/abzug/src/device.rs:38`, `crates/store/src/unterwegs.rs:75`). Ordner, Endung und Berichtsname kennen beide Programme je selbst.
 - **Drehplan-Seite:** Das Ziehen mit der Maus ließe sich in eine eigene Datei legen (`crates/app/qml/DrehplanView.qml:331`).
 - **Kopfzeile:** Ein neuer Befehl, der das Fenster braucht, ändert drei Dateien (`AppHeader.qml`, `HeaderCommands.qml`, `Main.qml`).
 - **Einzelaufrufe:** Das Fenster hat für fast jede Projektänderung einen eigenen Aufruf, Assistent und Drehplan nutzen einen gemeinsamen. Umstellen wäre groß (43 Aufrufe).
