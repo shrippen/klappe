@@ -72,12 +72,12 @@ TestCase {
         }
     }
 
-    // Opens the tab `index`, scrolls its list to row `far` and selects it.
     // A call the fake lacks shows up as a TypeError only.
     function init() {
         failOnWarning(/placeEditOk/)
     }
 
+    // Opens the tab `index`, scrolls its list to row `far` and selects it.
     function scrolled(index, list, id) {
         const pd = createTemporaryObject(dialogComponent, tc)
         verify(pd)
