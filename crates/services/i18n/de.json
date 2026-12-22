@@ -1134,7 +1134,7 @@
  "project.scriptPaper": "Papier",
  "project.contdAfterAction": "(FORTS.) auch nach Handlung",
  "project.sceneContinued": "Szenen über den Seitenumbruch kennzeichnen",
- "project.sceneContinuedLocked": "Die Seiten sind gesperrt und bleiben, wie sie sind. Die Einstellung gilt erst ab der nächsten Fassung.",
+ "project.sceneContinuedLocked": "Die Seiten sind gesperrt. Die Einstellung ändert sie nicht.",
  "project.lineSlack": "Dialog bis zwei Zeichen länger, damit kein Wort allein umbricht",
  "project.sceneNumbering": "Szenennummern",
  "project.sceneAutomatic": "automatisch",

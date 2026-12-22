@@ -15,8 +15,7 @@ use crate::session::Revisions;
 use crate::sides::{sides, speakers};
 use klappe_export::{ScriptSheet, SheetPage};
 use klappe_model::{
-    FormatChecks, Numbering, PageStart, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup,
-    ScriptWords,
+    FormatChecks, Numbering, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
 };
 
 /// Whether `paginate_if_changed` laid the screenplay out.
@@ -128,20 +127,6 @@ impl Session {
             starts,
             continued,
         })
-    }
-
-    /// Where the pages of a version locked now start: on the locked pages before, if any,
-    /// with scene continuations as the project asks for now (K-40), not as the version
-    /// before had them.
-    pub(super) fn starts_to_lock(&self, fallback: Language) -> Vec<PageStart> {
-        let setup = &self.project.script;
-        let lock = self.page_lock().map(|lock| PageLock {
-            continued: setup.scene_continued,
-            ..lock
-        });
-        let text = self.script_text();
-
-        lay_out(text, setup, fallback, lock.as_ref()).page_starts(text)
     }
 
     /// The result of the last `paginate`: page breaks, scene lengths, total length. `None`

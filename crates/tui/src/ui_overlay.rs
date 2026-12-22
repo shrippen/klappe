@@ -235,7 +235,9 @@ pub(crate) fn draw_pdf(frame: &mut Frame, app: &App) {
     let Some(form) = &app.pdf else {
         return;
     };
-    let area = centered(frame.area(), BOX_WIDTH, PDF_ROWS.len() + 4);
+    // One more line for the note on locked pages.
+    let note = usize::from(form.locked);
+    let area = centered(frame.area(), BOX_WIDTH, PDF_ROWS.len() + note + 4);
     let block = framed(&app.texts.pdf_title);
     let inner = block.inner(area);
     frame.render_widget(Clear, area);
@@ -265,9 +267,15 @@ pub(crate) fn draw_pdf(frame: &mut Frame, app: &App) {
         };
         frame.render_widget(Paragraph::new(line).style(style), row(inner, i as u16));
     }
+    let muted = Style::new().fg(theme::MUTED);
+    if form.locked {
+        let text = app.texts.pdf_locked.as_str();
+        let under = row(inner, PDF_ROWS.len() as u16);
+        frame.render_widget(Paragraph::new(text).style(muted), under);
+    }
     frame.render_widget(
-        Paragraph::new(app.texts.pdf_hint.as_str()).style(Style::new().fg(theme::MUTED)),
-        row(inner, PDF_ROWS.len() as u16 + 1),
+        Paragraph::new(app.texts.pdf_hint.as_str()).style(muted),
+        row(inner, (PDF_ROWS.len() + note) as u16 + 1),
     );
 }
 

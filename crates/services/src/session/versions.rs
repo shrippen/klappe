@@ -88,11 +88,16 @@ impl Session {
         if self.save(on)? == Saved::Conflict {
             return Ok(Saved::Conflict);
         }
+        self.paginate(language);
         let first = self.project.script.first_scene;
         self.set_scene_numbering(SceneNumbering::Locked, first)?;
 
-        // The pages as they are laid out now: they stay as they are from now on (DB-34).
-        let pages = self.starts_to_lock(language);
+        // The pages as they were just laid out: they stay as they are from now on (DB-34),
+        // scene continuations included (K-40): on locked pages those of the version before.
+        let (pages, continued) = match &self.layout {
+            Some(layout) => (layout.page_starts(self.script_text()), layout.continued),
+            None => (Vec::new(), self.project.script.scene_continued),
+        };
 
         let taken = self.versions.iter().map(|v| v.id.as_str());
         let version = Version {
@@ -101,7 +106,7 @@ impl Session {
             date: today(),
             color: next_color(&self.versions),
             pages,
-            continued: self.project.script.scene_continued,
+            continued,
         };
 
         // The text first, so the list never names a text that is not there.
@@ -110,7 +115,6 @@ impl Session {
         versions.push(version);
         klappe_store::save_versions(&self.dir, &versions)?;
         self.versions = versions;
-        self.paginate(language);
 
         Ok(Saved::Done)
     }

@@ -120,6 +120,9 @@ pub(crate) struct Layout {
     /// What it was laid out from: the text (as a hash), the setup, the fallback language and
     /// the locked version.
     made_for: Source,
+    /// Whether it was laid out with scene continuations (K-40); a version locked from it
+    /// keeps that.
+    pub(crate) continued: SceneContinued,
 }
 
 /// The pages of the last locked version (DB-34): its text and where each page started.
@@ -223,6 +226,7 @@ pub(crate) fn lay_out(
         made_for: Source::of(text, setup, fallback, lock.map(|l| l.id.as_str())),
         pagination,
         located,
+        continued: options.scene_continued,
         title_page: title_fields(text),
         view,
     }

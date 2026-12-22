@@ -1134,7 +1134,7 @@
  "project.scriptPaper": "Paper",
  "project.contdAfterAction": "(CONT'D) also after action",
  "project.sceneContinued": "Mark scenes that run over a page break",
- "project.sceneContinuedLocked": "The pages are locked and stay as they are. This applies from the next version on.",
+ "project.sceneContinuedLocked": "The pages are locked. This setting does not change them.",
  "project.lineSlack": "Allow dialogue two characters longer so a last word does not wrap alone",
  "project.sceneNumbering": "Scene numbers",
  "project.sceneAutomatic": "automatic",

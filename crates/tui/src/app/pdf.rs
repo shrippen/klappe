@@ -36,6 +36,8 @@ pub(crate) struct PdfForm {
     pub contd: bool,
     /// A project setting, like `contd`.
     pub continued: SceneContinued,
+    /// The pages are locked: `continued` does not change them.
+    pub locked: bool,
 }
 
 impl PdfForm {
@@ -87,6 +89,7 @@ impl App {
             header: HeaderLine::Off,
             contd: self.session.project().script.contd_after_action,
             continued: self.session.project().script.scene_continued,
+            locked: self.session.overview().script.locked_pages,
         });
         self.mode = Mode::Pdf;
         self.suggest = None;

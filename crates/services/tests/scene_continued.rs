@@ -117,16 +117,41 @@ fn locked_marks_stay_when_switched_off() {
     assert_eq!(pages, free);
 }
 
+/// The page labels of the layout just printed, the first page included.
+fn labels(s: &Session) -> Vec<String> {
+    let breaks = &s.script_pages().unwrap().breaks;
+    let mut labels = vec!["1".to_owned()];
+    labels.extend(breaks.iter().map(|b| b.label.clone()));
+
+    labels
+}
+
 #[test]
-fn the_next_version_takes_the_setting() {
+fn locking_again_keeps_the_pages_of_the_locked_book() {
+    let mut s = session("continued-relock");
+    set(&mut s, SceneContinued::Off);
+    lock(&mut s, "Eins");
+    let before = printed(&mut s);
+    let names = labels(&s);
+
+    set(&mut s, SceneContinued::On);
+    lock(&mut s, "Zwei");
+
+    assert_eq!(printed(&mut s), before);
+    assert_eq!(labels(&s), names);
+    assert_eq!(s.versions()[1].continued, SceneContinued::Off);
+}
+
+#[test]
+fn a_locked_book_keeps_its_marks_in_the_next_version() {
     let mut s = session("continued-next");
     lock(&mut s, "Eins");
     set(&mut s, SceneContinued::Off);
 
     lock(&mut s, "Zwei");
 
-    assert_eq!(s.versions()[1].continued, SceneContinued::Off);
-    assert!(!marked(&printed(&mut s)));
+    assert_eq!(s.versions()[1].continued, SceneContinued::On);
+    assert!(marked(&printed(&mut s)));
 }
 
 #[test]

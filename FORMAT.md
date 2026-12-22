@@ -119,7 +119,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   oder `off`: Läuft eine Szene über den Seitenumbruch, steht unten rechts (FORTS.) und oben auf
   der nächsten Seite FORTSETZUNG: mit der Szenennummer (englisch (CONTINUED), CONTINUED:; Wörter
   wie bei `words`). Die Zeilen zählen zur Seite, nicht zur Länge der Szene. Ein unbekannter Wert
-  gilt als `on`. Sind die Seiten gesperrt, gilt der Wert der letzten Fassung (`fortsetzung`).
+  gilt als `on`. Sind die Seiten gesperrt, gilt der Wert der letzten Fassung (`fortsetzung`),
+  und jede weitere Fassung übernimmt ihn.
   `line_slack` (K-41): `off` (Standard, dann nicht geschrieben) oder `on`: eine Zeile darf bis zu
   zwei Zeichen über die Breite ihres Elements laufen, damit das letzte Wort eines Absatzes nicht
   allein in einer neuen Zeile steht (nur wenn es samt Leerzeichen so hinpasst). Das gilt nur für
