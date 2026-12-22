@@ -64,8 +64,6 @@ pub struct ListReport {
     pub fault: Option<String>,
     /// A copy that was cut off and lacks files: the source went back to its old folder.
     pub taken_back: Option<PathBuf>,
-    /// A change of folder that could not end, found when reading.
-    pub waiting: Option<WaitingChange>,
 }
 
 impl ListReport {
@@ -76,7 +74,6 @@ impl ListReport {
         self.unread.extend(other.unread);
         self.fault = other.fault.or(self.fault.take());
         self.taken_back = other.taken_back.or(self.taken_back.take());
-        self.waiting = other.waiting.or(self.waiting.take());
     }
 }
 
@@ -327,7 +324,8 @@ impl Materials {
             .max_by_key(Sorting::at))
     }
 
-    /// Ends the runs of this machine that a crash left open; see `end_open_runs`.
+    /// Ends the runs of this machine that a crash left open; see `end_open_runs`. Refuses to
+    /// read while a change waits: with the catalogue of the other folder, every file is new.
     pub(super) fn settle(&self, id: &str) -> Result<(), ServiceError> {
         if self.open_runs(id)?.is_empty() && self.open_copies(id)?.is_empty() {
             return Ok(());
@@ -336,13 +334,8 @@ impl Materials {
         let _lock = self.lock()?;
 
         self.end_open_runs(id, &mut |_, _| {})?;
-        let waiting = self.waiting(id)?;
-        self.list.borrow_mut().add(ListReport {
-            waiting,
-            ..ListReport::default()
-        });
 
-        Ok(())
+        self.check_waiting(id)
     }
 
     /// The catalogue takes each file's path from the disk, the checksum list is continued, and
@@ -494,7 +487,6 @@ fn continue_list(root: &Path, renamed: &[Renamed], on_file: OnFile) -> ListRepor
             unread: written.unread,
             fault: None,
             taken_back: None,
-            waiting: None,
         },
         Err(error) => ListReport {
             fault: Some(error.to_string()),

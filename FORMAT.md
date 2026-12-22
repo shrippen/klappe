@@ -1083,8 +1083,8 @@ Kopieren oder Rückgängig zu Ende:
   wartet das Protokoll. Rückgängig von Hand geht wie bei `done`.
 - `undoing`: wird zu Ende zurückgenommen.
 
-Solange ein Protokoll wartet, wird die Quelle weder einsortiert noch kopiert; das Einlesen läuft
-und sagt es. Systemdateien (`.DS_Store`, `Thumbs.db`, `._*`) zählen bei keiner dieser Prüfungen
+Solange ein Protokoll wartet, wird die Quelle weder eingelesen noch einsortiert oder kopiert:
+Ordner und Katalog gehören dann vielleicht nicht zusammen. Systemdateien (`.DS_Store`, `Thumbs.db`, `._*`) zählen bei keiner dieser Prüfungen
 und nicht beim Rückgängig. Der Dateiname beginnt mit `kopie-`, ein Klappe ohne Kopieren
 überliest ihn.
 

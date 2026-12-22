@@ -68,7 +68,7 @@ pub enum MaterialProblem {
     /// The folder the source was copied from lacks files: no way back.
     #[error("the old folder lacks {0}")]
     OldFolderGone(String),
-    /// A change of the source's folder waits: it is not sorted or copied meanwhile.
+    /// A change of the source's folder waits: it is not read, sorted or copied meanwhile.
     #[error("a change to {} waits", .0.new_folder.display())]
     ChangeWaits(WaitingChange),
     /// The target folder went away, or another is at its path.

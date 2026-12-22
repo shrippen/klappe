@@ -464,9 +464,6 @@ pub fn list_warning(language: Language, list: &ListReport) -> String {
         let copy = copy.display().to_string();
         parts.push(named("material.copy.takenBack", &copy));
     }
-    if let Some(change) = &list.waiting {
-        parts.push(waiting_change(language, change));
-    }
     if !list.changed.is_empty() {
         let changed = some_of(&list.changed, NAMES_SHOWN);
         parts.push(named("material.sort.listChanged", &changed));
@@ -486,7 +483,7 @@ pub fn list_warning(language: Language, list: &ListReport) -> String {
     parts.join("\n")
 }
 
-/// Why a source is not sorted or copied for now.
+/// Why a source is not read, sorted or copied for now.
 fn waiting_change(language: Language, change: &WaitingChange) -> String {
     language
         .text("material.copy.waits")

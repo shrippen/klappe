@@ -26,36 +26,34 @@ fn roles(fixture: &Fixture) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
-fn says_waiting(result: Result<usize, ServiceError>) -> bool {
+fn says_waiting<T>(result: Result<T, ServiceError>) -> bool {
     result.is_err_and(|e| error_text(Language::German, &e).contains("wartet"))
 }
 
-fn warning(fixture: &Fixture) -> String {
-    list_warning(Language::German, &fixture.materials.take_list_report())
-}
-
+/// Reading meanwhile would find the new folder's files under the old names: twice then.
 #[test]
 fn the_old_folder_coming_back_finds_its_paths() {
-    let fixture = Fixture::new("waits-old-back");
-    with_junk(&fixture);
-    let (old_paths, old_roles) = (paths(&fixture), roles(&fixture));
-    let disk = target(&fixture);
-    cut_off_copy(&fixture, &disk, Written::Catalogue);
-    fs::remove_file(disk.join(JUNK)).unwrap();
-    let away = fixture.root.join("card-away");
-    fs::rename(card(&fixture), &away).unwrap();
+    for step in STEPS {
+        let fixture = Fixture::new(&format!("waits-old-back-{step:?}"));
+        with_junk(&fixture);
+        let (old_paths, old_roles) = (paths(&fixture), roles(&fixture));
+        let disk = target(&fixture);
+        cut_off_copy(&fixture, &disk, step);
+        fs::remove_file(disk.join(JUNK)).unwrap();
+        let away = fixture.root.join("card-away");
+        fs::rename(card(&fixture), &away).unwrap();
 
-    fixture.materials.rescan(&fixture.source).unwrap();
-    let said = warning(&fixture);
-    let sorted = fixture.sort(&other_template());
-    fs::rename(&away, card(&fixture)).unwrap();
-    fixture.materials.rescan(&fixture.source).unwrap();
+        let read = fixture.materials.rescan(&fixture.source);
+        let sorted = fixture.sort(&other_template());
+        fs::rename(&away, card(&fixture)).unwrap();
+        fixture.materials.rescan(&fixture.source).unwrap();
 
-    assert_eq!(folder(&fixture), card(&fixture));
-    assert_eq!(paths(&fixture), old_paths);
-    assert_eq!(roles(&fixture), old_roles);
-    assert!(said.contains("wartet") && said.contains(JUNK), "{said}");
-    assert!(says_waiting(sorted));
+        assert_eq!(folder(&fixture), card(&fixture), "{step:?}");
+        assert_eq!(paths(&fixture), old_paths, "{step:?}");
+        assert_eq!(roles(&fixture), old_roles, "{step:?}");
+        assert!(says_waiting(read), "{step:?}");
+        assert!(says_waiting(sorted), "{step:?}");
+    }
 }
 
 #[test]
@@ -69,8 +67,7 @@ fn the_target_coming_back_finds_its_paths() {
     let away = fixture.root.join("disk-away");
     fs::rename(&disk, &away).unwrap();
 
-    fixture.materials.rescan(&fixture.source).unwrap();
-    let said = warning(&fixture);
+    let read = fixture.materials.rescan(&fixture.source);
     let sorted = fixture.sort(&other_template());
     fs::rename(&away, &disk).unwrap();
     fixture.materials.rescan(&fixture.source).unwrap();
@@ -80,7 +77,7 @@ fn the_target_coming_back_finds_its_paths() {
     expected.sort_unstable();
     assert_eq!(paths(&fixture), expected);
     assert_eq!(roles(&fixture), old_roles);
-    assert!(said.contains("wartet"), "{said}");
+    assert!(says_waiting(read));
     assert!(says_waiting(sorted));
 }
 
@@ -188,8 +185,7 @@ fn a_change_owing_the_list_is_never_taken_back() {
 
     assert_eq!(folder(&fixture), disk);
     assert_eq!(logs(&fixture)[0].state, klappe_store::CopyState::Done);
-    let report = fixture.materials.take_list_report();
-    assert_eq!((report.taken_back, report.waiting), (None, None));
+    assert_eq!(fixture.materials.take_list_report().taken_back, None);
 }
 
 #[test]
@@ -200,9 +196,7 @@ fn without_the_new_folder_the_list_waits() {
     owing_the_list(&fixture, &disk);
     fs::rename(&disk, fixture.root.join("disk-away")).unwrap();
 
-    assert!(fixture.materials.rescan(&fixture.source).is_err());
-
-    assert!(warning(&fixture).contains("wartet"));
+    assert!(says_waiting(fixture.materials.rescan(&fixture.source)));
     assert!(says_waiting(fixture.sort(&other_template())));
     assert_eq!(logs(&fixture)[0].state, klappe_store::CopyState::Listing);
 

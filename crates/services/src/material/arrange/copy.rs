@@ -32,8 +32,8 @@
 //!
 //! Listing: with the new folder here, 6 and 7, whatever it lacks; else the log waits.
 //!
-//! While a log waits, the source is not sorted or copied: the log's paths are those of now.
-//! Reading goes on and says so (`ListReport::waiting`).
+//! While a log waits, the source is not read, sorted or copied: the log's paths are those of
+//! now, and folder and catalogue may not belong together.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -251,17 +251,11 @@ impl Materials {
         Ok(logs)
     }
 
-    /// The change of source `id` that waits, once `end_open_runs` did what it could.
-    pub(super) fn waiting(&self, id: &str) -> Result<Option<WaitingChange>, ServiceError> {
-        let log = self.open_copies(id)?.into_iter().next();
-
-        Ok(log.map(WaitingChange::of))
-    }
-
-    /// Refuses to change the paths of a source while a change of its folder waits.
+    /// Refuses source `id` while a change of its folder waits, once `end_open_runs` did what it
+    /// could.
     pub(super) fn check_waiting(&self, id: &str) -> Result<(), ServiceError> {
-        match self.waiting(id)? {
-            Some(change) => Err(MaterialProblem::ChangeWaits(change).into()),
+        match self.open_copies(id)?.into_iter().next() {
+            Some(log) => Err(MaterialProblem::ChangeWaits(WaitingChange::of(log)).into()),
             None => Ok(()),
         }
     }
