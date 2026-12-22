@@ -418,8 +418,6 @@ pub(super) fn is_offload_list(name: &str) -> bool {
 mod tests {
     use super::*;
 
-    /// A disk that tells `Ton` from `ton` holds the folder as it was made; the other kind
-    /// holds only the spelling that was there.
     /// A program started meanwhile (`ffprobe`) holds a copy of the open file for a moment.
     #[test]
     fn the_lock_ends_with_a_copy_open() {
@@ -434,6 +432,8 @@ mod tests {
         assert!(again.is_some());
     }
 
+    /// A disk that tells `Ton` from `ton` holds the folder as it was made; the other kind
+    /// holds only the spelling that was there.
     #[test]
     fn a_name_is_spelled_as_the_disk_does() {
         let names = |found: &[&str]| found.iter().map(|n| n.to_string()).collect::<Vec<_>>();

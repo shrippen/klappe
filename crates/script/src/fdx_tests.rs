@@ -397,14 +397,18 @@ fn title_time(n: usize) -> f64 {
 }
 
 /// Four times the paragraphs take about four times as long; a search through all keys per
-/// paragraph takes sixteen times. One round of five without other load is enough.
+/// paragraph takes sixteen times. Both sizes take turns, so load hits both, and the
+/// best of five counts.
 #[test]
 fn many_title_paragraphs_read_in_linear_time() {
-    let ratios: Vec<f64> = (0..5)
-        .map(|_| title_time(40_000) / title_time(10_000))
-        .collect();
+    let (mut short, mut long) = (f64::MAX, f64::MAX);
+    for _ in 0..5 {
+        short = short.min(title_time(10_000));
+        long = long.min(title_time(40_000));
+    }
+    let ratio = long / short;
 
-    assert!(ratios.iter().any(|r| *r < 8.0), "ratios {ratios:?}");
+    assert!(ratio < 8.0, "ratio {ratio}");
 }
 
 #[test]
