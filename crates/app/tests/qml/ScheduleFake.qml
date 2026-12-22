@@ -10,9 +10,9 @@ QtObject {
     property string sceneId: ""
     property int sessionRevision: 0
     property var edits: []
-    property var apply: null
     property var picked: []
     property var board: fake.example()
+    property var apply: null
 
     function scene(id, number, synopsis, tone) {
         return { kind: "scene", scene: id, number: number, heading: "INT. SAAL " + number, place: "SAAL " + number,
@@ -22,7 +22,7 @@ QtObject {
 
     function day(id, strips) {
         return { id: id, date: "2027-03-15", unit: 1, strips: strips, scenes: strips.length, eighths: 11,
-                 prestop_s: 0, planned_min: 0, pages: "1 3/8", prestop: "", planned: "" }
+                 prestop_s: 250, planned_min: 540, pages: "1 3/8", prestop: "4:10", planned: "9:00" }
     }
 
     function example() {

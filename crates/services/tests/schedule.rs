@@ -8,7 +8,8 @@ mod team_common;
 use std::num::NonZeroU8;
 
 use klappe_services::{
-    DoodLine, Language, OnOutside, ProjectEdit, Saved, ScheduleEdit, ScheduleView, Session, Strip,
+    BreakdownEdit, DoodLine, Language, OnOutside, ProjectEdit, Saved, ScheduleEdit, ScheduleView,
+    Session, Strip,
 };
 use team_common::{open, open_with, project, BOOK};
 
@@ -94,6 +95,51 @@ fn the_view_sums_the_days() {
     assert_eq!(marks("waerter"), ["SWF", ""]);
     assert_eq!(marks("bob"), ["", "SWF"]);
     assert_eq!(marks("crowd"), ["", "SWF"]);
+}
+
+/// The day's head prints its sums. By hand: pre-stop 1:30 and 2:40 are 4:10, planned 2:15 and
+/// 6:45 are 9:00; scene 1 takes an eighth of a page, scene 3 two.
+#[test]
+fn a_day_prints_its_sums() {
+    let mut s = planned("schedule-printed");
+    for (scene, prestop, planned) in [("aaaa", "1:30", "2:15"), ("cccc", "2:40", "6:45")] {
+        let sheet = BreakdownEdit::SetSheet {
+            scene: scene.into(),
+            story_day: String::new(),
+            prestop: prestop.into(),
+            planned: planned.into(),
+            continuity: String::new(),
+            note: String::new(),
+        };
+        s.edit_project(ProjectEdit::Breakdown(sheet)).unwrap();
+    }
+    s.paginate(Language::English);
+    let view = view(&s);
+    let day = view.days[0].id.clone();
+    let add = ScheduleEdit::PlaceStrip {
+        schedule: view.id,
+        day,
+        at: usize::MAX,
+        strip: Strip::Scene {
+            scene: "cccc".into(),
+        },
+    };
+    let remove = ScheduleEdit::RemoveStrip {
+        schedule: s.schedule_list().remove(0).id,
+        day: view.days[1].id.clone(),
+        at: 0,
+    };
+    edit(&mut s, remove);
+    edit(&mut s, add);
+
+    let days = self::view(&s).days;
+
+    let printed = (&days[0].pages, &days[0].prestop, &days[0].planned);
+    assert_eq!(printed, (&"3/8".into(), &"4:10".into(), &"9:00".into()));
+    assert_eq!(
+        (&days[1].pages, &days[1].prestop),
+        (&String::new(), &String::new())
+    );
 }
 
 /// A strip carries what the board prints of its heading and book; the colour follows INT/EXT and

@@ -228,6 +228,14 @@ TestCase {
         verify(strip(view, "strip.s2").activeFocus)
     }
 
+    function test_a_day_head_prints_its_sums() {
+        const view = makeView(1500)
+
+        const text = findChild(strip(view, "day.d1"), "summary").text
+
+        verify(text.includes("Seiten: 1 3/8 · Vorstopp 4:10 · Drehzeit 9:00"), text)
+    }
+
     function test_no_plan_offers_one() {
         const view = makeView(1500)
         fake.board = { versions: [], shown: null }
