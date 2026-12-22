@@ -42,7 +42,8 @@ Shapes:
   LibraryItem, Template: as in the project files (FORMAT.md)
   RoleProfile: {"role_size": role_size or null, "age_from": years or null, "age_to": years or null,
     "gender": gender or null, "summary": "one line", "description": ""}
-    (SetRoleProfile replaces the whole profile: a field left out is cleared; `overview` shows it)
+    (SetRoleProfile replaces the whole profile: a field left out is cleared, the photo stays;
+    `overview` shows it)
   SetProfile (a location) replaces the whole profile, too; `location` shows it
 
 Variants:
@@ -56,6 +57,7 @@ AddCharacter { name, short, color, group: count or null, size_m: number or null 
 EditCharacter { id, name, short, color, group: count or null, size_m: number or null, aliases: [name] or null (keeps them) }
 RemoveCharacter { id }
 SetRoleProfile { id, profile: RoleProfile }
+SetRolePhoto { id, file: "fotos/<name>.jpg" already in the project or null }
 SetNumbering { numbering }
 Names { see Names }
 Library { see Library }

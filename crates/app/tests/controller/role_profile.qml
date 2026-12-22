@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import io.github.shrippen.klappe
 import "lib"
 import "../../qml"
@@ -44,9 +45,11 @@ Item {
         interval: 0
         running: true
         onTriggered: {
-            const example = Qt.resolvedUrl("../../../../testdata/beispiel.klappe")
-            if (!ctl.openProject(example)) {
-                return root.fail("project did not open")
+            // A copy: the photo is written into `fotos/`, never into `testdata`.
+            const copy = StandardPaths.writableLocation(StandardPaths.TempLocation)
+                + "/klappe-export-test/rollenfoto-projekt"
+            if (!ctl.openProject(copy)) {
+                return root.fail("copy did not open")
             }
             const anna = JSON.parse(ctl.projectJson).characters[0]
             const id = anna.id
@@ -90,6 +93,42 @@ Item {
             child(child(casting, "roleList"), "role." + JSON.parse(ctl.projectJson).characters[1].id).clicked()
             if (role(id).profile.summary !== "Anders.") {
                 return root.fail("typed input was lost when the role changed: " + ctl.status)
+            }
+
+            // The photo (K-60): a damaged file is named and changes nothing; set, replace and
+            // remove are one step each and a changed field keeps it.
+            const testdata = Qt.resolvedUrl("../../../../testdata/")
+            const broken = (testdata + "beispiel.klappe/projekt.toml").toString()
+            if (ctl.setRolePhoto(id, broken) || ctl.status.indexOf("projekt.toml") < 0
+                    || role(id).profile.photo !== undefined) {
+                return root.fail("damaged file not named: " + ctl.status)
+            }
+            if (!ctl.setRolePhoto(id, (testdata + "skizze.png").toString())) {
+                return root.fail("photo was refused: " + ctl.status)
+            }
+            const first = role(id).profile.photo
+            if (!ctl.setRolePhoto(id, (testdata + "skizze2.png").toString())
+                    || !ctl.setRoleProfile(id, "", "", "Mit Foto.", "")) {
+                return root.fail("replace and edit: " + ctl.status)
+            }
+            const second = role(id).profile.photo
+            if (first.indexOf("fotos/") !== 0 || second === first) {
+                return root.fail("photos: " + first + " " + second)
+            }
+            ctl.undo()
+            ctl.undo()
+            if (role(id).profile.photo !== first) {
+                return root.fail("undo of the replace: " + JSON.stringify(role(id).profile))
+            }
+            if (!ctl.removeRolePhoto(id) || role(id).profile.photo !== undefined) {
+                return root.fail("remove: " + ctl.status)
+            }
+            ctl.undo()
+            if (role(id).profile.photo !== first) {
+                return root.fail("undo of the remove: " + JSON.stringify(role(id).profile))
+            }
+            if (ctl.setRolePhoto("nobody", (testdata + "skizze.png").toString())) {
+                return root.fail("an unknown character must be refused")
             }
 
             Qt.exit(0)

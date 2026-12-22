@@ -101,6 +101,8 @@ const PLACE_OLD_NAME: &str = "FESTSAAL";
 const PLACE_ID: &str = "k3m9q2xa";
 /// The copy of the example `locations.qml` writes to.
 const PHOTO_PROJECT: &str = "drehort-foto-projekt";
+/// The copy of the example `role_profile.qml` writes to.
+const ROLE_PROJECT: &str = "rollenfoto-projekt";
 /// Where the width sits in a PNG file; the height follows.
 const PNG_WIDTH_AT: usize = 16;
 
@@ -160,6 +162,7 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(MATERIAL_PROJECT));
     copy_dir(&example, &base.join(ABZUG_PROJECT));
     copy_dir(&example, &base.join(PHOTO_PROJECT));
+    copy_dir(&example, &base.join(ROLE_PROJECT));
 
     let unreadable = base.join(VERSIONS_UNREADABLE_PROJECT).join("drehbuch");
     std::fs::create_dir_all(&unreadable).unwrap();

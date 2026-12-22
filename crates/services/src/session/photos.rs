@@ -1,4 +1,4 @@
-//! Adding photos (`fotos/`) to a location. Klappe removes none of these files: an undo step,
+//! Adding photos (`fotos/`) to a location or a role. Klappe removes none of these files: an undo step,
 //! another window or a sync still waiting may name one this session knows nothing of.
 
 use super::Session;
@@ -27,6 +27,22 @@ impl Session {
             location: id.to_owned(),
             files,
         }))
+    }
+
+    /// Puts the JPEG into `fotos/` and makes it the photo of the role `id`; one undo step. The
+    /// bytes are taken as for `add_location_photos`.
+    pub fn set_role_photo(&mut self, id: &str, photo: &[u8]) -> Result<(), ServiceError> {
+        if self.project.character(id).is_none() {
+            return Err(ServiceError::NoCharacter(id.to_owned()));
+        }
+        self.check_folder()?;
+
+        let file = klappe_store::add_photo(&self.dir, photo)?;
+
+        self.edit_project(ProjectEdit::SetRolePhoto {
+            id: id.to_owned(),
+            file: Some(file),
+        })
     }
 }
 

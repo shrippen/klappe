@@ -68,6 +68,7 @@ RowLayout {
             texts: view.texts
             controller: view.controller
             role: view.role
+            folderUrl: view.project.folder ? view.project.folder.url : ""
         }
         CastingEditor {
             objectName: "roleForm"

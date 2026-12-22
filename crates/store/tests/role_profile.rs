@@ -42,6 +42,7 @@ fn a_profile_is_read_back_and_empty_fields_are_left_out() {
         age_from: Some(30),
         gender: Some(Gender::Female),
         description: "Zeile 1\nZeile 2".into(),
+        photo: Some("fotos/0123.jpg".into()),
         ..RoleProfile::default()
     };
 
@@ -64,5 +65,24 @@ fn ages_that_do_not_fit_are_not_loaded() {
         fs::write(dir.join("figuren.toml"), text).unwrap();
 
         assert!(load_figures(&dir).is_err(), "{ages}");
+    }
+}
+
+/// A photo is a file of `fotos/`; the load says which one is not.
+#[test]
+fn a_photo_outside_of_fotos_is_not_loaded() {
+    for photo in [
+        "../anna.jpg",
+        "fotos/../anna.jpg",
+        "/etc/anna.jpg",
+        "bilder/a.jpg",
+    ] {
+        let dir = dir("profile-bad-photo");
+        let text = format!("{PLAIN}\n[figur.profile]\nphoto = \"{photo}\"\n");
+        fs::write(dir.join("figuren.toml"), text).unwrap();
+
+        let error = load_figures(&dir).unwrap_err().to_string();
+
+        assert!(error.contains(photo), "{error}");
     }
 }
