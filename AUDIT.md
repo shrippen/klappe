@@ -89,6 +89,7 @@ Beleg: `crates/services/src/versions.rs:20`; `project_edit/plans.rs:227`, `proje
 Vorschlag: eine gemeinsame Funktion mit eigenem Test. Aufwand klein. Risiko gering.
 
 Beleg: `crates/app/qml/VfxRows.js:10`, `SetData.js:44`, `ScheduleData.js:42`.
+- Behoben: #636
 
 ### 9. Dieselbe Szene ohne Nummer heißt je nach Ansicht anders
 PDF, Rollenauszüge und Berichte zählen eine Szene ohne Nummer nach ihrem Platz im Buch. Szenenliste, Auszug, Drehansicht, Plantitel und Material zeigen dort nichts. Zwei Ansichten haben eine eigene Regel: Das Treatment überspringt gestrichene Szenen und nennt danach eine kleinere Zahl. „Gehe zu“ zählt nur, wenn im ganzen Buch keine Nummer steht; sonst zeigt es statt der Zahl den Szenenkopf.

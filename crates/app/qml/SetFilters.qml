@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
-import "SetData.js" as SetData
+import "ListRows.js" as ListRows
 
 // The filters the phones offer (LF-45): a name and its strengths, typed with commas between.
 // Taken when the field loses the keyboard; changes go out as `edit({ action, … })`.
@@ -20,7 +20,7 @@ ColumnLayout {
     ListModel { id: rows }
 
     function follow() {
-        SetData.follow(rows, filters.map(f => ({
+        ListRows.follow(rows, filters.map(f => ({
             key: f.id,
             name: f.name,
             strengths: f.strengths.join("; ")

@@ -119,6 +119,22 @@ TestCase {
         compare(fake.actions[0], { action: "remove_field", id: "5d0f" })
     }
 
+    // A click must not be lost to the new list every change of the project brings.
+    function test_a_new_list_keeps_the_rows() {
+        const sheet = make(view, config)
+        const names = ["setField_take.iso", "setLens_l1", "setFilter_f1"]
+        const before = names.map(name => findChild(sheet, name))
+        const next = JSON.parse(JSON.stringify(config))
+        next.lenses[0].name = "36 mm"
+
+        fake.fromSetConfigJson = JSON.stringify(next)
+
+        names.forEach((name, i) => {
+            verify(before[i], name)
+            verify(findChild(sheet, name) === before[i], name + " was made anew")
+        })
+    }
+
     // As a click in the list does.
     function pick(box, index) {
         box.currentIndex = index

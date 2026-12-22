@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
-import "VfxRows.js" as VfxRows
+import "ListRows.js" as ListRows
 
 // The VFX of the selected shot (LH-124, D-55): what the effect is, and which points of the
 // project's checklist the shot needs; a needed point can be ticked done. A shot without VFX
@@ -51,7 +51,7 @@ ColumnLayout {
     ListModel { id: rows }
 
     function follow() {
-        VfxRows.follow(rows, listed ? points : [])
+        ListRows.follow(rows, (listed ? points : []).map(p => ({ key: p.id, label: p.name })))
     }
 
     onPointsChanged: follow()
@@ -101,11 +101,11 @@ ColumnLayout {
         delegate: RowLayout {
             id: row
 
-            required property string pid
+            required property string key
             required property string label
-            readonly property bool needed: section.needs.includes(pid)
+            readonly property bool needed: section.needs.includes(key)
 
-            objectName: "vfxPoint_" + pid
+            objectName: "vfxPoint_" + key
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
 
@@ -116,7 +116,7 @@ ColumnLayout {
                 text: row.label
                 checked: row.needed
                 onToggled: {
-                    section.need(row.pid, checked)
+                    section.need(row.key, checked)
                     // The switch flipped itself, which dropped the binding to the shot.
                     checked = Qt.binding(() => row.needed)
                 }
@@ -127,10 +127,10 @@ ColumnLayout {
                 visible: row.needed
                 text: section.texts.t("vfx.done")
                 Accessible.name: section.texts.t("vfx.done") + ": " + row.label
-                checked: section.done.includes(row.pid)
+                checked: section.done.includes(row.key)
                 onToggled: {
-                    section.tick(row.pid, checked)
-                    checked = Qt.binding(() => section.done.includes(row.pid))
+                    section.tick(row.key, checked)
+                    checked = Qt.binding(() => section.done.includes(row.key))
                 }
 
                 KanteCheckSkin {

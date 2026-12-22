@@ -36,33 +36,3 @@ function shotOf(viewValue, id) {
 function suggestionsOf(viewValue, id) {
     return viewValue.suggestions.filter(s => s.shot_id === id)
 }
-
-// Keeps a ListModel equal to `wanted` (`[{ key, ... }]`) in place: a row of a key still there
-// takes the new values and stays the same object, so a click on one of its controls survives
-// the new list every change makes; gone rows leave, new ones come in, the order becomes
-// `wanted`'s. Values must be strings, numbers or booleans: a list becomes a model of its own.
-function follow(rows, wanted) {
-    for (let i = rows.count - 1; i >= 0; i--) {
-        if (!wanted.some(w => w.key === rows.get(i).key)) {
-            rows.remove(i)
-        }
-    }
-
-    wanted.forEach((w, i) => {
-        let at = -1
-        for (let j = i; j < rows.count; j++) {
-            if (rows.get(j).key === w.key) {
-                at = j
-                break
-            }
-        }
-        if (at < 0) {
-            rows.insert(i, w)
-            return
-        }
-        if (at > i) {
-            rows.move(at, i, 1)
-        }
-        rows.set(i, w)
-    })
-}

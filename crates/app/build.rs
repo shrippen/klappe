@@ -198,6 +198,7 @@ fn main() {
         .qrc_resources([
             "qml/ChoiceData.js",
             "qml/LayerData.js",
+            "qml/ListRows.js",
             "qml/MaterialData.js",
             "qml/ProjectData.js",
             "qml/SetData.js",
@@ -206,7 +207,6 @@ fn main() {
             "qml/SelectionData.js",
             "qml/ShotData.js",
             "qml/TrackData.js",
-            "qml/VfxRows.js",
             "qml/PlanData.js",
             "qml/ScheduleData.js",
         ])

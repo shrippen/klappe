@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
-import "VfxRows.js" as VfxRows
+import "ListRows.js" as ListRows
 
 // The project's VFX checklist (LH-125, D-55): the points every shot picks its needs from, in
 // their order. A name is a field that renames on Enter or when it loses the keyboard; a cross
@@ -56,7 +56,7 @@ ColumnLayout {
     ListModel { id: rows }
 
     function follow() {
-        VfxRows.follow(rows, points)
+        ListRows.follow(rows, points.map(p => ({ key: p.id, label: p.name })))
     }
 
     onPointsChanged: follow()
@@ -77,10 +77,10 @@ ColumnLayout {
         delegate: RowLayout {
             id: row
 
-            required property string pid
+            required property string key
             required property string label
 
-            objectName: "vfxRow_" + pid
+            objectName: "vfxRow_" + key
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
@@ -90,7 +90,7 @@ ColumnLayout {
                 Layout.minimumWidth: 0
                 Accessible.name: section.texts.t("vfx.title")
                 text: { section.snaps; return row.label }
-                onEditingFinished: section.rename({ id: row.pid, name: row.label }, text)
+                onEditingFinished: section.rename({ id: row.key, name: row.label }, text)
             }
             KanteToolButton {
                 objectName: "vfxRemove"
@@ -98,7 +98,7 @@ ColumnLayout {
                 icon.name: "window-close"
                 text: section.texts.t("vfx.remove", { name: row.label })
                 Accessible.name: text
-                onClicked: section.settle(section.controller.removeVfxPoint(row.pid))
+                onClicked: section.settle(section.controller.removeVfxPoint(row.key))
             }
         }
     }
