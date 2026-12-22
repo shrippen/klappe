@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
+import "ChoiceData.js" as ChoiceData
 
 // Besetzung, tab "Profil" (K-60, D-80): what a casting reads about one role. Every field may stay
 // empty. A choice goes in at once, a typed field when it is left; one undo step each. The ages go
@@ -26,8 +27,8 @@ ColumnLayout {
     property string folderUrl: ""
 
     // The names the project file uses; "" is not stated.
-    readonly property var sizes: ["", "lead", "supporting", "minor", "extra"]
-    readonly property var genders: ["", "female", "male", "diverse"]
+    readonly property var sizes: [""].concat(ChoiceData.of(controller.choicesJson).roleSize)
+    readonly property var genders: [""].concat(ChoiceData.of(controller.choicesJson).gender)
     readonly property var ageKeys: ["ageFrom", "ageTo"]
     readonly property var textKeys: ["size", "gender", "summary", "description"]
 

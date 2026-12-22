@@ -4,7 +4,9 @@ use super::*;
 use crate::bridge::state::ToolState;
 use crate::bridge::tests::example;
 use crate::catalog::Language;
-use klappe_services::{Lock, TrackKind, Visibility};
+use klappe_services::{
+    FieldKind, FieldLevel, Gender, LocationKind, Lock, Optics, RoleSize, TrackKind, Visibility,
+};
 
 const NONE_OPENING: &str = "const NONE = Object.freeze({";
 
@@ -71,6 +73,53 @@ fn the_form_lists_come_from_the_model() {
     assert_eq!(
         sent["lookCategory"],
         serde_json::json!(["costume", "makeup"])
+    );
+}
+
+/// Role size, gender, location kind, lens optics and the level and kind of an own set field
+/// come from the types, in the order offered, each with a text in both languages. A kind with
+/// options is not offered: the window has no way to type them.
+#[test]
+fn the_named_lists_are_complete() {
+    let s = example();
+    let sent: serde_json::Value = serde_json::from_str(&choices_json(&s)).unwrap();
+    let own_kinds = FieldKind::ALL
+        .iter()
+        .filter(|k| k.for_own_fields() && !matches!(k, FieldKind::Choice { .. }))
+        .count();
+
+    // The list, the start of its texts' keys and how many values the type has.
+    let lists = [
+        ("roleSize", "role.size.", RoleSize::ALL.len()),
+        ("gender", "role.gender.", Gender::ALL.len()),
+        ("locationKind", "locationKind.", LocationKind::ALL.len()),
+        ("optics", "vfx.optics.", Optics::ALL.len()),
+        ("fieldLevel", "vfx.level.", FieldLevel::ALL.len()),
+        ("fieldKind", "vfx.kind.", own_kinds),
+    ];
+    for (list, prefix, count) in lists {
+        let names = sent[list].as_array().unwrap();
+        assert_eq!(names.len(), count, "{list}");
+        for name in names {
+            let key = format!("{prefix}{}", name.as_str().unwrap());
+            for language in [Language::German, Language::English] {
+                assert_ne!(language.text(&key), key, "{language:?}");
+            }
+        }
+    }
+
+    assert_eq!(
+        sent["fieldKind"],
+        json!(["check", "yes_no", "text", "number", "lens", "filter", "time"])
+    );
+    assert_eq!(
+        sent["optics"],
+        json!([
+            "spherical",
+            "anamorphic_133",
+            "anamorphic_2",
+            "custom_squeeze"
+        ])
     );
 }
 

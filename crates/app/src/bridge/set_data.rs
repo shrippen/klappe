@@ -102,6 +102,24 @@ enum Action {
 /// (`anamorphic_2`), which differs from the stored one (`anamorphic2`).
 const OPTICS_PREFIX: &str = "vfx.optics.";
 
+/// The optics a lens can have, by the names `SetLens::optics` carries.
+pub(super) fn optics_names() -> Vec<&'static str> {
+    Optics::ALL
+        .iter()
+        .map(|o| o.key().trim_start_matches(OPTICS_PREFIX))
+        .collect()
+}
+
+/// The kinds a field of one's own can be given here. A kind with options (a choice) is left
+/// out: the window has no way to type them.
+pub(super) fn own_field_kinds() -> Vec<&'static str> {
+    FieldKind::ALL
+        .iter()
+        .filter(|k| k.for_own_fields() && !matches!(k, FieldKind::Choice { .. }))
+        .map(FieldKind::name)
+        .collect()
+}
+
 fn optics_of<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Optics, D::Error> {
     let name = String::deserialize(deserializer)?;
 

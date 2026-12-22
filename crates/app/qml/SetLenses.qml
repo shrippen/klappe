@@ -15,7 +15,7 @@ ColumnLayout {
     /// The lenses of `fromSetConfigJson`.
     property var lenses: []
     /// The optics a lens can have, in the order offered.
-    readonly property var optics: ["spherical", "anamorphic_133", "anamorphic_2", "custom_squeeze"]
+    property var optics: []
     /// Counts refused entries, so a field snaps back to the lens.
     property int snaps: 0
 
