@@ -112,7 +112,7 @@ VersionsBase {
         dialog.nameField.text = "drehfassung"
         dialog.accept()
         tryVerify(() => dialog.visible && findChild(dialog, "versionError").visible)
-        compare(findChild(dialog, "versionError").text, "Eine Fassung „drehfassung“ gibt es schon.")
+        compare(findChild(dialog, "versionError").text, "Den Namen „drehfassung“ gibt es schon")
         compare(view.versions.length, 2)
 
         dialog.nameField.text = "Schnitt"

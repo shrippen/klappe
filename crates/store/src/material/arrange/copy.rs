@@ -20,7 +20,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use twox_hash::xxhash3_128::Hasher;
 
-use super::{FileMove, LOG_DIR, LOG_EXT, NAME_SEPARATOR, NAME_TIME, SCHEMA};
+use super::{FileMove, LOG_DIR, LOG_EXT, NAME_SEPARATOR, NAME_TIME};
 use crate::abgleich::unlinked;
 use crate::error::StoreError;
 use crate::files::{self, io_err};
@@ -495,7 +495,7 @@ pub fn read_copy_logs(dir: &Path, source: &str) -> Result<Vec<CopyLog>, StoreErr
         }
         let text = fs::read_to_string(&path).map_err(|e| io_err(&path, e))?;
         let log: CopyLog = files::parse_yaml(&path, &text)?;
-        files::check_schema(&path, log.schema, SCHEMA)?;
+        files::check_schema(&path, log.schema, COPY_SCHEMA)?;
         logs.push(log);
     }
     logs.sort_by_key(|log| log.at);
