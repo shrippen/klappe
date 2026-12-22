@@ -1,14 +1,14 @@
 use serde_json::json;
 
 use klappe_services::{
-    Department, ElementCategory, ElementStatus, FigureColor, Gender, Numbering, ProjectEdit,
-    RoleSize, Venue,
+    Department, ElementCategory, ElementStatus, FigureColor, Gender, LocationKind, Numbering,
+    ProjectEdit, RoleSize, Venue,
 };
 
 use super::*;
 
 /// Each enum the text lists: its source, its name and the heading it is listed under.
-const ENUMS: [(&str, &str, &str); 7] = [
+const ENUMS: [(&str, &str, &str); 8] = [
     (
         include_str!("../../../services/src/project_edit.rs"),
         "ProjectEdit",
@@ -38,6 +38,11 @@ const ENUMS: [(&str, &str, &str); 7] = [
         include_str!("../../../services/src/project_edit/team.rs"),
         "TeamEdit",
         "Team:",
+    ),
+    (
+        include_str!("../../../services/src/project_edit/location_profile.rs"),
+        "LocationEdit",
+        "Location:",
     ),
     (
         include_str!("../../../services/src/project_edit/schedule.rs"),
@@ -187,6 +192,10 @@ fn the_values_are_all_the_choices() {
     );
     assert_eq!(sorted(values("venue")), sorted(Venue::ALL.map(Venue::name)));
     assert_eq!(
+        sorted(values("location kind")),
+        sorted(LocationKind::ALL.map(LocationKind::name))
+    );
+    assert_eq!(
         sorted(values("numbering")),
         sorted(Numbering::ALL.map(Numbering::name))
     );
@@ -240,6 +249,12 @@ fn the_values_and_shapes_parse() {
         parses(
             &json!({ "AddLocation": { "name": "A", "venue": venue, "width_m": 5.0,
             "depth_m": 4.0, "wall_height_m": 2.5, "site": site } }),
+        );
+    }
+    for kind in values("location kind") {
+        parses(
+            &json!({ "Location": { "SetProfile": { "id": "l", "name": "A", "kind": kind,
+            "address": "", "description": "", "contact": null } } }),
         );
     }
     for numbering in values("numbering") {

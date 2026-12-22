@@ -3,8 +3,8 @@
 use std::sync::LazyLock;
 
 use klappe_services::{
-    Department, ElementCategory, ElementStatus, FigureColor, Gender, Numbering, RoleSize, Session,
-    Venue,
+    Department, ElementCategory, ElementStatus, FigureColor, Gender, LocationKind, Numbering,
+    RoleSize, Session, Venue,
 };
 use serde_json::{Map, Value};
 
@@ -23,6 +23,7 @@ Names are Rust's; ids come from `overview`, `plan` and `location`.
 Values (lowercase, as in the project files):
   color: @color@
   venue: @venue@
+  location kind: @locationKind@
   numbering: @numbering@
   department: @department@
   category: @category@
@@ -60,6 +61,7 @@ Library { see Library }
 Template { see Template }
 Breakdown { see Breakdown }
 Team { see Team }
+Location { see Location }
 Schedule { see Schedule }
 
 Names:
@@ -114,6 +116,12 @@ SetCastNumber { character, number: number or null }
 LockCastNumbers
 UnlockCastNumbers
 
+Location:
+SetProfile { id, name, kind: location kind or null, address, description, contact: person id or null }
+AddPhotos { location, files: ["fotos/<name>.jpg" already in the project] }
+MovePhoto { location, file, index }
+RemovePhoto { location, file }
+
 Schedule:
 AddSchedule { name }
 RenameSchedule { schedule, name }
@@ -131,6 +139,10 @@ static TEXT: LazyLock<String> = LazyLock::new(|| {
     let values = [
         ("@color@", names(&FigureColor::ALL, FigureColor::name)),
         ("@venue@", names(&Venue::ALL, Venue::name)),
+        (
+            "@locationKind@",
+            names(&LocationKind::ALL, LocationKind::name),
+        ),
         ("@numbering@", names(&Numbering::ALL, Numbering::name)),
         ("@department@", names(&Department::ALL, Department::name)),
         (

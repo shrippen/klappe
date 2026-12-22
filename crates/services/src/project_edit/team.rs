@@ -25,7 +25,8 @@ pub enum TeamEdit {
         agency: String,
         contact: Contact,
     },
-    /// Takes the person out of every casting and every element's answer too.
+    /// Takes the person out of every casting, every element's answer and every location's
+    /// contact too.
     RemovePerson {
         id: String,
     },
@@ -171,6 +172,12 @@ fn remove_person(project: &mut Project, id: &str) -> Result<(), ServiceError> {
     for element in &mut project.elements {
         if element.responsible.as_deref() == Some(id) {
             element.responsible = None;
+        }
+    }
+
+    for location in &mut project.locations {
+        if location.profile.contact.as_deref() == Some(id) {
+            location.profile.contact = None;
         }
     }
 

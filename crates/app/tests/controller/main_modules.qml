@@ -43,7 +43,7 @@ Item {
         if (window.module !== "stellprobe" || header.module !== "stellprobe") {
             return fail("not Stellprobe: " + window.module)
         }
-        if (window.modules.map(m => m.id).join() !== "screenplay,stellprobe,breakdown,casting,team,material,reports") {
+        if (window.modules.map(m => m.id).join() !== "screenplay,stellprobe,breakdown,casting,team,locations,material,reports") {
             return fail("modules: " + JSON.stringify(window.modules))
         }
 

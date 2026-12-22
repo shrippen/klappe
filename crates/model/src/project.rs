@@ -219,11 +219,53 @@ impl FigureColor {
 pub struct Location {
     pub id: String,
     pub name: String,
+    /// What the production notes down about it (K-61, D-80).
+    #[serde(flatten)]
+    pub profile: LocationProfile,
+    /// Its photos in the order shown: files of the project's `fotos/`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub photos: Vec<String>,
     /// Where it lies and how the plan is turned to the compass (LH-52); `None` without sun.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site: Option<Site>,
     #[serde(default)]
     pub set: SetPlan,
+}
+
+/// The profile of a shooting location: every field is optional and left out of the file when
+/// empty. Phone and mail of the contact stay in `kontakte.toml`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LocationProfile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<LocationKind>,
+    /// May run over several lines.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub address: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// The id of the person of the team to ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact: Option<String>,
+}
+
+/// A built set in a studio, or a place found as it is (`Motiv`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LocationKind {
+    Studio,
+    Motive,
+}
+
+impl LocationKind {
+    pub const ALL: [LocationKind; 2] = [LocationKind::Studio, LocationKind::Motive];
+
+    /// The name the file format uses; also the end of the text key `locationKind.<name>`.
+    pub fn name(self) -> &'static str {
+        match self {
+            LocationKind::Studio => "studio",
+            LocationKind::Motive => "motive",
+        }
+    }
 }
 
 /// An entry of the register of what is shot (DATENMODELL §3): a scene of the script at one

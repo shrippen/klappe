@@ -7,6 +7,8 @@ pub(super) fn empty() -> Project {
     project.locations = vec![Location {
         id: "l".into(),
         name: "L".into(),
+        profile: Default::default(),
+        photos: Vec::new(),
         set: SetPlan::default(),
         site: None,
     }];

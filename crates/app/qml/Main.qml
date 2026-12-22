@@ -40,6 +40,7 @@ Kirigami.ApplicationWindow {
         { id: "breakdown", name: "module.breakdown", icon: "view-list-details" },
         { id: "casting", name: "module.casting", icon: "view-media-artist" },
         { id: "team", name: "module.team", icon: "system-users" },
+        { id: "locations", name: "module.locations", icon: "mark-location" },
         { id: "material", name: "module.material", icon: "folder-video" },
         { id: "reports", name: "module.reports", icon: "x-office-spreadsheet" }
     ]
@@ -341,6 +342,25 @@ Kirigami.ApplicationWindow {
                         Layout.fillHeight: true
                         texts: texts
                         controller: ctl
+                    }
+
+                    LocationsView {
+                        objectName: "locations"
+                        visible: ctl.loaded && root.module === "locations"
+                        enabled: !backupNotice.blocking
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        texts: texts
+                        controller: ctl
+                        onSceneRequested: (id, inBook) => {
+                            if (inBook) {
+                                root.showScene(id)
+                                return
+                            }
+                            ctl.selectScene(id)
+                            root.openModule("stellprobe")
+                        }
+                        onPlaceRequested: id => projectDialog.openAt("place", id)
                     }
 
                     MaterialView {

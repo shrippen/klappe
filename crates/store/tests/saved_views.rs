@@ -79,6 +79,8 @@ fn sketches_are_part_of_the_plan_and_optional() {
     project.locations.push(Location {
         id: "saal".into(),
         name: "Saal".into(),
+        profile: Default::default(),
+        photos: Vec::new(),
         site: None,
         set: SetPlan::default(),
     });

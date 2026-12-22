@@ -135,6 +135,11 @@ const PAGES: &[&str] = &[
     "qml/RoleProfileEditor.qml",
     "qml/TeamView.qml",
     "qml/TeamList.qml",
+    "qml/LocationsView.qml",
+    "qml/LocationProfile.qml",
+    "qml/LocationUses.qml",
+    "qml/LocationPhotos.qml",
+    "qml/PhotoViewer.qml",
     "qml/MaterialView.qml",
     "qml/MaterialSort.qml",
     "qml/MaterialSources.qml",
@@ -199,6 +204,7 @@ fn main() {
             "src/application.rs",
             "src/bridge.rs",
             "src/camera_picture.rs",
+            "src/photo.rs",
         ])
         .cpp_file("src/application.cpp")
         .cpp_file("src/scriptlook.h")
@@ -206,5 +212,6 @@ fn main() {
         .cpp_file("src/scripthistory.h")
         .cpp_file("src/scripthistory.cpp")
         .cpp_file("src/scriptclipboard.h")
+        .cpp_file("src/photo.cpp")
         .build();
 }
