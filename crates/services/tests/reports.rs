@@ -720,7 +720,7 @@ fn the_view_gives_a_sort_key_for_every_cell() {
 
 /// K-66: the extract and the elements report name quantity and note per scene, with no sum.
 #[test]
-fn reports_name_quantity_and_note_per_scene() {
+fn reports_show_scene_uses() {
     let mut s = open("report-use");
     let brief = s.project().elements[2].id.clone();
     for (scene, count, note) in [("aaaa", "6", "eins zerreißt"), ("bbbb", "2", "")] {

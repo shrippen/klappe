@@ -82,8 +82,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Figurenzeilen des Buchs. `uses` (K-66) hat je `[[uses]]` ein `element` (Element-Id, die in
   `elements` steht), `count` (ganze Zahl ab 1; fehlt: nicht genannt, nicht 1) und `note` (Hinweis
   zur Verwendung in dieser Szene), beide optional und nur geschrieben, wenn gesetzt; einen Eintrag
-  gibt es nur für Elemente mit Angabe. Ein `element`, das nicht in `elements` steht, `count = 0`
-  und dasselbe `element` zweimal laden nicht. `breakdown/looks.toml` hat je Look ein `[[look]]` mit `id` (zufällig,
+  gibt es nur für Elemente mit Angabe. Ein `element`, das nicht in `elements` steht, `count = 0`,
+  ein Eintrag ohne `count` und `note` und dasselbe `element` zweimal laden nicht. `breakdown/looks.toml` hat je Look ein `[[look]]` mit `id` (zufällig,
   stabil), `character` (Figuren-Id), `name` und `elements` (Element-Ids, nur Kostüm und
   Maskenbild; nur geschrieben, wenn nicht leer). Jede `id` kommt einmal vor und ist nicht leer,
   sonst lädt die Datei nicht; der Name ist je Figur einmalig (Groß- und Kleinschreibung zählt

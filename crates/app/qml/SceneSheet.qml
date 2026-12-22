@@ -323,7 +323,7 @@ KanteScrollArea {
                                     removable: true
                                     removeText: sheetView.texts.t("sheet.elementRemove", { name: "%1" })
                                     toolTip: sheetView.elementTip(categoryRow.modelData, elementRow.modelData)
-                                    onClicked: useForm.show(elementRow.modelData)
+                                    onClicked: useForm.show(sheetView.scene.id, elementRow.modelData)
                                     onRemoveRequested: sheetView.controller.removeSceneElement(sheetView.scene.id, elementRow.modelData.id)
                                 }
                                 QQC2.Label {
@@ -458,7 +458,6 @@ KanteScrollArea {
         objectName: "useForm"
         texts: sheetView.texts
         controller: sheetView.controller
-        scene: sheetView.scene ? sheetView.scene.id : ""
     }
 
     LookForm {

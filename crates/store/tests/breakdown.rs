@@ -332,6 +332,14 @@ fn a_count_of_zero_does_not_load() {
     assert_eq!(loaded, Err("e1: the count is 0".into()));
 }
 
+/// It would be an empty line in the reports; the window removes such an entry itself.
+#[test]
+fn a_use_that_says_nothing_does_not_load() {
+    let loaded = with_uses("use-empty", "[[uses]]\nelement = \"e1\"\n");
+
+    assert_eq!(loaded, Err("e1: neither count nor note".into()));
+}
+
 #[test]
 fn an_element_used_twice_does_not_load() {
     let one = "[[uses]]\nelement = \"e1\"\ncount = 2\n";

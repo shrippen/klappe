@@ -174,6 +174,26 @@ TestCase {
         compare(fake.calls[fake.calls.length - 1], ["setElementUse", "s1", "e1", "4", "eins zerbricht"])
     }
 
+    // The assistant can switch the scene while the form is open: it writes to the scene it asked
+    // about.
+    function test_the_use_goes_to_the_scene_it_was_asked_for() {
+        const s = sheet()
+        findChild(s, "element.e1").forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        const form = findChild(s, "useForm")
+        tryCompare(form, "opened", true)
+        const count = findChild(form, "countField")
+        tryCompare(count, "activeFocus", true)
+
+        fake.sceneId = "s2"
+        tryVerify(() => s.scene.id === "s2")
+        count.text = "4"
+        keyClick(Qt.Key_Return)
+
+        tryCompare(form, "visible", false)
+        compare(fake.calls[fake.calls.length - 1], ["setElementUse", "s1", "e1", "4", ""])
+    }
+
     function test_the_sheet_shows_the_scene_and_its_fields() {
         const s = sheet()
 

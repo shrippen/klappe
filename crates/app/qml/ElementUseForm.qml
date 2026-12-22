@@ -13,8 +13,10 @@ FormDialog {
 
     title: texts.t("sheet.useTitle", { name: name })
 
-    // Asks about `used`, `{ id, name, count, note }`, in `scene`.
-    function show(used) {
+    // Asks about `used`, `{ id, name, count, note }`, in `scene`. The scene is kept: the assistant
+    // can switch the shown one while the form is open.
+    function show(scene, used) {
+        form.scene = scene
         form.element = used.id
         form.name = used.name
         countField.text = used.count === null ? "" : used.count
@@ -25,7 +27,7 @@ FormDialog {
     onOpened: countField.forceActiveFocus()
 
     submit: function () {
-        return controller.setElementUse(scene, element, countField.text, noteField.text)
+        return controller.setElementUse(form.scene, form.element, countField.text, noteField.text)
     }
 
     KanteSectionLabel { text: form.texts.t("sheet.useCount") }

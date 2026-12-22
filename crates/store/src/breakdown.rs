@@ -99,7 +99,7 @@ fn check_looks(looks: &[Look]) -> Result<(), String> {
     Ok(())
 }
 
-/// Each use names an element the sheet lists, once, and no count of 0.
+/// Each use names an element the sheet lists, once, and says a count from 1, a note or both.
 fn check_uses(sheet: &Sheet) -> Result<(), String> {
     let mut seen = HashSet::new();
 
@@ -110,6 +110,9 @@ fn check_uses(sheet: &Sheet) -> Result<(), String> {
         }
         if used.count == Some(0) {
             return Err(format!("{id}: the count is 0"));
+        }
+        if used.count.is_none() && used.note.trim().is_empty() {
+            return Err(format!("{id}: neither count nor note"));
         }
         if !seen.insert(id) {
             return Err(format!("{id}: the element is named twice"));
