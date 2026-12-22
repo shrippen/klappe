@@ -1,7 +1,7 @@
 //! Edits of days, takes, splats and the lens list.
 
 use jiff::civil::Date;
-use klappe_unterwegs::{clean_name, Belongs, Entity, Now, Reg, Stamp};
+use klappe_unterwegs::{clean_name, Belongs, Deleted, Entity, Now, Reg, Stamp};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -251,7 +251,7 @@ impl Sheet {
     /// it that nobody here deleted is on it (`live_days`). A lens keeps the values that name
     /// it, they read as empty; a filter keeps them and they read as before. The answers of a setup cannot be deleted, only emptied.
     pub fn remove(&mut self, kind: EntityKind, id: Uuid, now: Now) -> Result<(), VfxError> {
-        let gone = Reg::new(Some(now.mark), now.mark);
+        let gone = Deleted::deleted_at(now.mark);
         match kind {
             EntityKind::Day => {
                 // The day first: marking its takes can hide it, then it is not found.

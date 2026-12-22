@@ -11,7 +11,7 @@
 //! parent. A child restored out of a deleted parent brings the parent back alone, without
 //! its other children: the parent is its container.
 
-use klappe_unterwegs::{Entity, Mark, Now, Reg};
+use klappe_unterwegs::{Deleted, Entity, Mark, Now};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -70,8 +70,8 @@ fn gone(kind: &'static str, id: Uuid) -> VfxError {
     VfxError::NotFound { kind, id }
 }
 
-fn back(now: Now) -> Reg<Option<Mark>> {
-    Reg::new(None, now.mark)
+fn back(now: Now) -> Deleted {
+    Deleted::restored_at(now.mark)
 }
 
 /// The mark of a deletion, unless it is the mark of a parent that is hidden itself: that

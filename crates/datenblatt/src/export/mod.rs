@@ -13,7 +13,8 @@ use crate::model::{Day, Media, MediaKind, Sheet};
 
 pub use datenblatt::{day_json, takes_csv};
 use datenblatt::{day_json_with, MediaFiles};
-pub use device::{check_schema, device_file, device_yaml, read_device, DEVICE_FOLDER};
+pub use device::{check_schema, device_yaml, read_device, DEVICE_FOLDER};
+pub use klappe_unterwegs::device_file;
 pub use take_yaml::{drehtag_yaml, splat_yaml, take_yaml};
 
 /// Used when a name is empty.

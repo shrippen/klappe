@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use klappe_unterwegs::{Now, Reg};
+use klappe_unterwegs::{Deleted, Now, Reg};
 use uuid::Uuid;
 
 use crate::error::VfxError;
@@ -298,7 +298,7 @@ impl Sheet {
         }
 
         if let Some(field) = self.template.fields.iter_mut().find(|f| &f.id == id) {
-            field.deleted = Reg::new(Some(now.mark), now.mark);
+            field.deleted = Deleted::deleted_at(now.mark);
         }
 
         Ok(())

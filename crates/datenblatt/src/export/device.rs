@@ -8,7 +8,7 @@
 //! schema 8 the list is called `projects`, and a sheet holds the project's name, deletion and
 //! joins too: they are skipped, the folder is the project.
 
-use klappe_unterwegs::DeviceId;
+use klappe_unterwegs::check_conflicts;
 use serde::{Deserialize, Serialize};
 
 use crate::error::VfxError;
@@ -16,8 +16,6 @@ use crate::model::{Sheet, MIN_SCHEMA, SCHEMA};
 
 /// The folder of the device files inside a Klappe project.
 pub const DEVICE_FOLDER: &str = "unterwegs/vfx";
-/// Git writes this at the start of a line where a merge left a conflict.
-const CONFLICT_MARK: &str = "<<<<<<<";
 
 #[derive(Serialize, Deserialize)]
 struct Written {
@@ -30,10 +28,7 @@ struct Written {
 /// older ones (nothing was released, so no migration further back). `None` is a document
 /// without a schema number.
 pub fn check_schema(found: Option<u64>) -> Result<(), VfxError> {
-    let found = found.ok_or(VfxError::NoSchema)?;
-    if found > u64::from(SCHEMA) {
-        return Err(VfxError::SchemaTooNew { found, max: SCHEMA });
-    }
+    let found = klappe_unterwegs::check_schema(found, SCHEMA)?;
     if found < u64::from(MIN_SCHEMA) {
         return Err(VfxError::SchemaTooOld {
             found,
@@ -42,11 +37,6 @@ pub fn check_schema(found: Option<u64>) -> Result<(), VfxError> {
     }
 
     Ok(())
-}
-
-/// The name of a device's file in `DEVICE_FOLDER`: `<device>.yaml`.
-pub fn device_file(device: DeviceId) -> String {
-    format!("{device}.yaml")
 }
 
 /// The device file of `sheets`, those of one Klappe project.
@@ -62,10 +52,7 @@ pub fn device_yaml(sheets: &[Sheet]) -> Result<String, VfxError> {
 /// Reads a device file. One with Git conflict markers or a newer schema is refused; the caller
 /// must then leave it as it is.
 pub fn read_device(yaml: &str) -> Result<Vec<Sheet>, VfxError> {
-    let conflict = yaml.lines().position(|l| l.starts_with(CONFLICT_MARK));
-    if let Some(index) = conflict {
-        return Err(VfxError::Conflict { line: index + 1 });
-    }
+    check_conflicts(yaml)?;
 
     let value: serde_norway::Value = serde_norway::from_str(yaml)?;
     check_schema(value.get("schema").and_then(serde_norway::Value::as_u64))?;
