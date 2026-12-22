@@ -137,6 +137,16 @@ Item {
         change("MoveDay", { day: day, at: at })
     }
 
+    // One place up or down among the days; the focus goes with the day.
+    function nudgeDay(day, by) {
+        const to = days.findIndex(d => d.id === day) + by
+        if (to < 0 || to >= days.length) {
+            return
+        }
+        moveDay(day, to)
+        dayList.focusRow(r => r.kind === "day" && r.day === day)
+    }
+
     function removeDay(day) {
         change("RemoveDay", { day: day })
     }

@@ -127,10 +127,12 @@ KanteListView {
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
                 const by = event.key === Qt.Key_Up ? -1 : 1
-                if (event.modifiers & Qt.AltModifier) {
-                    list.board.nudge(entry.source, by)
-                } else {
+                if (!(event.modifiers & Qt.AltModifier)) {
                     list.step(entry.index, by)
+                } else if (entry.strip) {
+                    list.board.nudge(entry.source, by)
+                } else if (entry.kind === "day") {
+                    list.board.nudgeDay(entry.day, by)
                 }
                 event.accepted = true
                 return

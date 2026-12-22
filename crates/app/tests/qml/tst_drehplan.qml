@@ -188,6 +188,17 @@ TestCase {
         compare(edits(), "[]")
     }
 
+    function test_alt_on_a_day_head_moves_the_day() {
+        const view = makeView(1500)
+        const head = strip(view, "day.d1")
+        findChild(head, "dayMenu").forceActiveFocus()
+
+        keyClick(Qt.Key_Down, Qt.AltModifier)
+        keyClick(Qt.Key_Up, Qt.AltModifier)
+
+        compare(edits(), JSON.stringify([{ MoveDay: { schedule: "a", day: "d1", at: 1 } }]))
+    }
+
     function test_no_plan_offers_one() {
         const view = makeView(1500)
         fake.board = { versions: [], shown: null }
