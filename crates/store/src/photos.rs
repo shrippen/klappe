@@ -33,11 +33,14 @@ pub fn add_photo(dir: &Path, bytes: &[u8]) -> Result<String, StoreError> {
     Ok(file)
 }
 
-/// Whether `file` names a JPEG directly in `fotos/`.
+/// What a URL reads as more than a letter: `%2f` would become a slash and lead out of `fotos/`.
+const URL_SIGNS: [char; 2] = ['%', '#'];
+
+/// Whether `file` names a JPEG directly in `fotos/`, also as the end of a `file://` URL.
 pub fn is_photo_path(file: &str) -> bool {
     file.strip_prefix(PHOTOS_DIR)
         .and_then(|rest| rest.strip_prefix('/'))
-        .is_some_and(|name| name.ends_with(PHOTO_EXT) && files::safe_name(name))
+        .is_some_and(|n| n.ends_with(PHOTO_EXT) && files::safe_name(n) && !n.contains(URL_SIGNS))
 }
 
 #[cfg(test)]
@@ -82,6 +85,9 @@ mod tests {
             "bilder/a.jpg",
             "fotos/a.png",
             "fotos/.a.jpg",
+            // Qt decodes it when it opens the file.
+            "fotos/%2e%2e%2fa.jpg",
+            "fotos/a#b.jpg",
             "a.jpg",
         ] {
             assert!(!is_photo_path(path), "{path}");
