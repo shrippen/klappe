@@ -297,4 +297,28 @@ ProjectDialogCase {
 
         compare(findChild(form, "sunDateField").text, "")
     }
+
+    // A warning or a question still open belongs to what was typed, and goes with it.
+    function test_an_opened_dialog_asks_nothing_data() {
+        return [{ tag: "warning", ask: false }, { tag: "delete", ask: true }]
+    }
+
+    function test_an_opened_dialog_asks_nothing(data) {
+        fake.changes = [{ kind: "heading", from: "INT. A", to: "INT. B", count: 1 }]
+        const pd = make()
+        const dialog = opened(pd)
+        const form = findChild(pd, "sceneForm")
+        if (data.ask) {
+            form.ask()
+        } else {
+            form.apply()
+        }
+        verify(form.busy)
+        dialog.close()
+        tryCompare(dialog, "visible", false)
+
+        opened(pd)
+
+        verify(!form.busy)
+    }
 }

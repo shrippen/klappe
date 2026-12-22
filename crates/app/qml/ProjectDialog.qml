@@ -164,6 +164,7 @@ Item {
             locationList.currentId = ""
             characterList.currentId = ""
             // The scene on view may be the one shown last: what was typed then is dropped.
+            sceneForm.reset()
             sceneForm.fill()
             tabs.currentIndex = 0
         }
