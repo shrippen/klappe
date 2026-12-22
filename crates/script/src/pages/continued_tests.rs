@@ -1,8 +1,8 @@
 //! K-40: a scene that runs over a page break is marked at both pages.
 
 use super::*;
-use crate::parse;
-use klappe_model::SceneContinued;
+use crate::{parse, parse_located};
+use klappe_model::{PageStart, SceneContinued};
 
 fn lay(text: &str, body_lines: usize) -> Pagination {
     let mut options = PageOptions::new(PageSize::A4, Words::GERMAN);
@@ -38,7 +38,9 @@ fn check(p: &Pagination, body_lines: usize) {
     for page in &p.pages {
         assert!(page.lines.iter().all(|l| l.row < body_lines), "{page:?}");
     }
-    for pair in p.pages.windows(2) {
+    // A sheet of struck pages is no page of text.
+    let written: Vec<&Page> = p.pages.iter().filter(|p| p.omitted.is_empty()).collect();
+    for pair in written.windows(2) {
         let head = pair[1].lines[0].kind != PageKind::Heading;
         let top = pair[1].lines[0].kind == PageKind::ContinuedTop;
         let foot = pair[0].lines.last().map(|l| l.kind) == Some(PageKind::ContinuedFoot);
@@ -138,13 +140,73 @@ fn a_forced_break_before_a_heading_is_not_marked() {
     assert!(p.pages.iter().flat_map(|p| &p.lines).all(|l| !l.added));
 }
 
+/// A short block without space above it, then a forced break that ends the scene: the row
+/// it takes still counts.
 #[test]
-fn no_page_of_a_long_book_runs_over() {
+fn a_row_before_a_forced_break_keeps_room_for_the_mark() {
+    for (actions_before, body_lines) in [(3, 9), (4, 11), (5, 13)] {
+        for after in ["INT. B - DAY\n\ny\n", ""] {
+            let text = format!(
+                "INT. A - DAY\n\n{}~La\n~Lu\n\n===\n\n{after}",
+                actions(actions_before)
+            );
+
+            check(&lay(&text, body_lines), body_lines);
+        }
+    }
+}
+
+/// Scenes with dialogue, songs and forced breaks, some of them at a scene's end.
+fn long_book() -> String {
     let scene = "INT. A - DAY\n\nOne.\nTwo.\nThree.\nFour.\nFive.\n\nANNA\nSix. Seven. \
                  Eight. Nine. Ten. Eleven. Twelve. Thirteen. Fourteen.\n\n~La\n~Lu\n\n";
-    let text = scene.repeat(20);
+
+    (0..20)
+        .map(|i| {
+            let song = "~La\n~Lu\n\n".repeat(i % 4);
+            match i % 3 {
+                0 => format!("{scene}{song}===\n\n"),
+                1 => format!("{scene}===\n\n{song}"),
+                _ => format!("{scene}{song}"),
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn no_page_of_a_long_book_runs_over() {
+    let text = long_book();
 
     for body_lines in 9..30 {
         check(&lay(&text, body_lines), body_lines);
+    }
+}
+
+/// Locked pages (DB-34) may start anywhere: a page break at every `step`th line.
+#[test]
+fn no_page_runs_over_between_locked_page_starts() {
+    let text = long_book();
+    let located = parse_located(&text);
+    let elements: Vec<_> = located.iter().map(|l| l.element.clone()).collect();
+    let lines = text.split('\n').count();
+
+    for (body_lines, step) in (9..30).flat_map(|b| [3, 7, 11].map(|s| (b, s))) {
+        let starts: Vec<PageStart> = (0..lines)
+            .step_by(step)
+            .enumerate()
+            .map(|(i, line)| PageStart {
+                label: (i + 1).to_string(),
+                line,
+                offset: 0,
+            })
+            .collect();
+        let mut options = PageOptions::new(PageSize::A4, Words::GERMAN);
+        options.body_lines = body_lines;
+        options.scene_continued = SceneContinued::On;
+
+        check(
+            &paginate_locked(&elements, &located, &options, &starts),
+            body_lines,
+        );
     }
 }

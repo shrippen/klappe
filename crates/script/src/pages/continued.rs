@@ -54,7 +54,8 @@ fn tail(rest: &[Block]) -> usize {
 
             return match next.is_some_and(|b| !b.heading) {
                 true => ROWS,
-                false => 0,
+                // The scene ends here; what is counted of it still has to fit.
+                false => rows,
             };
         }
         if block.heading {
