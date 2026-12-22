@@ -71,11 +71,9 @@ fn two_headings_with_one_number_are_told_apart() {
     );
 }
 
-/// Two headings that read alike over different scenes, and an entry that may be either.
-#[test]
-fn a_heading_the_book_cannot_tell_apart_stays() {
-    let text = "INT. HOF - TAG #9#\n\nANNA\nHallo.\n\nINT. HOF - TAG #9#\n\nBERT\nHi.\n";
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("finding-unsure");
+/// The entry 9 `INT. HOF - TAG`, never compared with the book `text`: an open question.
+fn unsure(name: &str, text: &str) -> Session {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&dir);
     let mut project = Project::new("Film");
     project.script.scene_numbering = SceneNumbering::Locked;
@@ -87,10 +85,42 @@ fn a_heading_the_book_cannot_tell_apart_stays() {
         ..Scene::default()
     }];
     klappe_store::save(&dir, &project, Some(text)).unwrap();
-    let mut s = Session::open(&dir).unwrap();
+    let s = Session::open(&dir).unwrap();
     assert_eq!(s.pending_scenes().len(), 1);
+
+    s
+}
+
+/// Two headings that read alike over different scenes, and an entry that may be either.
+#[test]
+fn a_heading_the_book_cannot_tell_apart_stays() {
+    let text = "INT. HOF - TAG #9#\n\nANNA\nHallo.\n\nINT. HOF - TAG #9#\n\nBERT\nHi.\n";
+    let mut s = unsure("finding-unsure", text);
 
     rename_heading(&mut s, 0, "INT. GARTEN - TAG");
 
     assert_eq!(s.script_text(), text);
+}
+
+/// The only scene with that heading has another number, or none: nobody said it is entry 9.
+#[test]
+fn an_edit_does_not_answer_the_question() {
+    for (name, number) in [("finding-other", " #12#"), ("finding-none", "")] {
+        let text = format!("INT. HOF - TAG{number}\n\nANNA\nHallo.\n");
+        let mut s = unsure(name, &text);
+
+        rename_heading(&mut s, 0, "INT. GARTEN - TAG");
+        assert_eq!(s.script_text(), text);
+
+        let mut s = unsure(name, &text);
+        s.edit_project(ProjectEdit::EditScene {
+            id: "aaaa".into(),
+            number: "10".into(),
+            heading: "INT. HOF - TAG".into(),
+            location: None,
+            sun: None,
+        })
+        .unwrap();
+        assert_eq!(s.script_text(), text);
+    }
 }

@@ -122,7 +122,8 @@ impl Session {
     }
 
     /// The heading an edit of the scene `id` goes to: `heading_line_of`, and for an open
-    /// question among word-identical scenes the first of them, as nothing tells them apart.
+    /// question among word-identical scenes with the entry's own number and heading the first
+    /// of them, as nothing tells them apart.
     pub(super) fn edit_line_of(&self, id: &str) -> Option<usize> {
         self.heading_line_of(id).or_else(|| self.twin_line_of(id))
     }
@@ -130,7 +131,12 @@ impl Session {
     fn twin_line_of(&self, id: &str) -> Option<usize> {
         let pending = self.pending.iter().find(|p| p.id == id)?;
         let first = pending.candidates.iter().min_by_key(|c| c.index)?;
-        if pending.candidates.iter().any(|c| c.key != first.key) {
+        let entry = self.project.scenes.iter().find(|s| s.id == id)?;
+        // Another number or heading may be another scene: that is for the user to answer.
+        let same = !entry.number.is_empty()
+            && same_number(&first.number, &entry.number)
+            && first.heading.trim() == entry.heading.trim();
+        if !same || pending.candidates.iter().any(|c| c.key != first.key) {
             return None;
         }
 

@@ -190,4 +190,7 @@ fn a_book_without_numbers_still_has_speakers() {
     s.add_plan("").unwrap();
 
     assert_eq!(uses, numbered);
+    let places = standing(&s);
+    let names: Vec<_> = places.iter().map(|p| p.0.as_str()).collect();
+    assert_eq!(names, ["elisabeth", "burgvogt"]);
 }
