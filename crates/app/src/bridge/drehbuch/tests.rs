@@ -258,6 +258,13 @@ fn outline_lists_the_tree_with_lengths() {
     assert_eq!(v[2]["depth"], 1);
     assert_eq!(v[3]["length"], "5/8");
 
+    // A scene without a number is listed with the one it prints with, also before it is saved.
+    assert_eq!(
+        (&v[2]["number"], &v[3]["number"]),
+        (&"1".into(), &"2".into())
+    );
+    assert!(v[0]["number"].is_null());
+
     let none: serde_json::Value = serde_json::from_str(&outline_json(BOOK, None, &[])).unwrap();
     assert_eq!(none[0]["length"], "");
     assert_eq!(none[2]["length"], "");

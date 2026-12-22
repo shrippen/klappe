@@ -11,6 +11,14 @@ impl Session {
     pub fn materials(&self) -> Result<Materials, ServiceError> {
         let sources = klappe_store::sources_file()?;
 
-        Ok(Materials::new(&self.dir, &sources, &self.project))
+        let mut materials = Materials::new(&self.dir, &sources, &self.project);
+        let numbers = self.printed_numbers();
+        materials.show_numbers(|id| {
+            let scene = self.project.scene(id)?;
+
+            Some((numbers.of(scene), scene.heading.clone()))
+        });
+
+        Ok(materials)
     }
 }

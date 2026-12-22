@@ -57,6 +57,7 @@ fn the_overview_lists_scenes_locations_and_plans() {
         SceneRow {
             id: "m4djbtj6".into(),
             number: "12".into(),
+            own_number: "12".into(),
             heading: s.project().scenes[0].heading.clone(),
             in_book: true,
             plans: 2,

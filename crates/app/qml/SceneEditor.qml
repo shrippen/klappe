@@ -33,12 +33,12 @@ EditorPane {
 
     // The location counts only as the scene's own; else it follows the scripted location.
     values: function () {
-        return [item.number, item.heading, item.sunDate, item.sunTime, item.sunOffset,
+        return [item.ownNumber, item.heading, item.sunDate, item.sunTime, item.sunOffset,
                 item.ownLocation ? item.location : ""]
     }
 
     load: function () {
-        numberField.text = item ? item.number : ""
+        numberField.text = item ? item.ownNumber : ""
         headingField.text = item ? item.heading : ""
         sunDateField.text = item && item.sunDate ? item.sunDate : ""
         sunTimeField.text = item && item.sunTime ? item.sunTime : ""

@@ -166,6 +166,8 @@ mod tests {
             heading: heading.map(Into::into),
             old_number: None,
             old_heading: None,
+            line: None,
+            old_line: None,
             status,
             place,
             lines: Vec::new(),

@@ -24,8 +24,8 @@ TestCase {
         property string projectJson: fixture
         readonly property string fixture: JSON.stringify({
             scenes: [
-                { id: "m4djbtj6", number: "12", heading: "INT. SÄNGERSAAL – TAG", location: "saengersaal", locationName: "Sängersaal", ownLocation: false, place: "Sängersaal" },
-                { id: "szene-013", number: "13", heading: "EXT. HOF", location: "hof", locationName: "Burghof", ownLocation: true, place: "Burg" }
+                { id: "m4djbtj6", number: "12", ownNumber: "12", heading: "INT. SÄNGERSAAL – TAG", location: "saengersaal", locationName: "Sängersaal", ownLocation: false, place: "Sängersaal" },
+                { id: "szene-013", number: "13", ownNumber: "13", heading: "EXT. HOF", location: "hof", locationName: "Burghof", ownLocation: true, place: "Burg" }
             ],
             places: [
                 { id: "saal", name: "Sängersaal", group: "", derived_group: "Sängersaal", variants: ["SAAL"], location: "saengersaal", location_name: "Sängersaal", scenes: ["12"] },

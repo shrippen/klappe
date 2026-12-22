@@ -79,20 +79,19 @@ impl Session {
     /// The parts of the treatment in the order of the book, and the numbers of the scenes
     /// without a synopsis.
     fn treatment_parts(&self) -> (Vec<TreatmentPart>, Vec<String>) {
-        let numbers = self.numbers_by_book_scene();
+        let states = self.states_by_book_scene();
+        let numbers = self.heading_numbers();
         let mut parts = Vec::new();
         let mut missing = Vec::new();
-        let mut ordinal = 0;
+        // The place among the headings, the struck ones counted.
+        let mut place = 0;
 
         for (n, scene) in self.script.scenes().iter().enumerate() {
-            let entry = numbers.get(&n);
-            let struck = entry.is_some_and(|(_, state)| *state == BookState::NotInBook);
+            let struck = states.get(&n) == Some(&BookState::NotInBook);
             // A struck scene is left out, but the sections after it stay.
             let left_out = struck || scene.heading.is_some_and(is_omitted);
-
-            if scene.heading.is_some() && !left_out {
-                ordinal += 1;
-            }
+            let number = scene.heading.and_then(|_| numbers.get(place));
+            place += usize::from(scene.heading.is_some());
             let synopses = match left_out {
                 true => Vec::new(),
                 false => synopses_of(scene),
@@ -100,12 +99,7 @@ impl Session {
             if !synopses.is_empty() {
                 parts.push(TreatmentPart::Paragraph(synopses.join(SYNOPSIS_SEPARATOR)));
             } else if scene.heading.is_some() && !left_out {
-                let own = entry.map(|(number, _)| number.as_str()).unwrap_or_default();
-                let number = [scene.number.unwrap_or_default(), own]
-                    .into_iter()
-                    .find(|n| !n.is_empty())
-                    .map_or_else(|| ordinal.to_string(), str::to_owned);
-                missing.push(number);
+                missing.push(number.map(|h| h.number.clone()).unwrap_or_default());
             }
 
             // A section ends the scene's own text; what follows is the section's.
@@ -133,13 +127,13 @@ impl Session {
         (parts, missing)
     }
 
-    /// The number and the book state of each register entry, by the scene of the book it is.
-    fn numbers_by_book_scene(&self) -> HashMap<usize, (String, BookState)> {
+    /// The book state of each register entry, by the scene of the book it is.
+    fn states_by_book_scene(&self) -> HashMap<usize, BookState> {
         self.project
             .scenes
             .iter()
             .enumerate()
-            .filter_map(|(i, s)| Some((self.book_scene_of(i)?, (s.number.clone(), s.state))))
+            .filter_map(|(i, s)| Some((self.book_scene_of(i)?, s.state)))
             .collect()
     }
 }
