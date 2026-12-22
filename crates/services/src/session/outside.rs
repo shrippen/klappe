@@ -196,7 +196,7 @@ impl Session {
         }
 
         klappe_store::drop_backup(&self.dir)?;
-        self.sweep_photos()?;
+        self.sweep_photos();
 
         Ok(Saved::Done)
     }

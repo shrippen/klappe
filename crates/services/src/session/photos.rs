@@ -53,10 +53,12 @@ impl Session {
     }
 
     /// Removes the orphans of the opening that neither the project nor an undo or redo state
-    /// names. Not while a backup waits for an answer: it may name one.
-    pub(super) fn sweep_photos(&mut self) -> Result<(), ServiceError> {
-        if self.backup != BackupState::None || self.orphans.is_empty() {
-            return Ok(());
+    /// names. Not while a backup or a change from outside waits for an answer: it may name one.
+    /// A file that cannot be removed stays an orphan; the save before it is done all the same.
+    pub(super) fn sweep_photos(&mut self) {
+        let waiting = self.backup != BackupState::None || !self.conflicts.is_empty();
+        if waiting || self.orphans.is_empty() {
+            return;
         }
 
         let kept: HashSet<&String> = self
@@ -71,11 +73,10 @@ impl Session {
             .cloned()
             .collect();
         for file in gone {
-            klappe_store::remove_photo(&self.dir, &file)?;
-            self.orphans.remove(&file);
+            if klappe_store::remove_photo(&self.dir, &file).is_ok() {
+                self.orphans.remove(&file);
+            }
         }
-
-        Ok(())
     }
 }
 
@@ -136,6 +137,21 @@ mod tests {
         assert!(dir.join(&file).exists(), "opening removes nothing");
         s.save(OnOutside::Ask).unwrap();
         assert!(!dir.join(&file).exists());
+    }
+
+    /// The project is written when the photos are cleared, so a photo that cannot go is no
+    /// failed save. A folder in its place cannot be removed as a file.
+    #[test]
+    fn a_photo_that_cannot_go_does_not_fail_the_save() {
+        let (dir, s) = project_in("photo-stuck");
+        drop(s);
+        let stuck = dir.join("fotos").join(format!("{}.jpg", "a".repeat(32)));
+        std::fs::create_dir_all(stuck.join("inside")).unwrap();
+
+        let mut s = Session::open(&dir).unwrap();
+
+        assert!(s.save(OnOutside::Ask).is_ok());
+        assert!(stuck.exists());
     }
 
     #[test]
