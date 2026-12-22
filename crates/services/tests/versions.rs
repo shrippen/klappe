@@ -255,6 +255,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::On,
+    highlight: Vec::new(),
 };
 
 fn pdf_of(s: &mut Session, name: &str, print: &ScriptPrint) -> String {

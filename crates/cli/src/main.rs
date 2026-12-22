@@ -12,12 +12,14 @@
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //!                       [--scene-numbers] [--header] [--revisions] [--changed-pages]
+//!                       [--scenes <list> | --pages <list>] [--highlight <name>]...
 //! klappe-cli treatment-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
 //! klappe-cli script-fadein --project <folder> --out <file> [--language de|en]
 //! klappe-cli script-osf --project <folder> --out <file> [--language de|en]
 //! klappe-cli sides --project <folder> --figure <name> --out <file> [--language de|en]
+//!                  [--highlight <name>]...
 //! klappe-cli rename-figure --project <folder> --from <name> --to <name> [--language de|en]
 //! klappe-cli lock-version --project <folder> --name <name> [--language de|en]
 //! klappe-cli remove-version --project <folder> --id <version id> [--language de|en]
@@ -169,6 +171,10 @@ enum Command {
         /// Print only these pages by their numbers, as `3-7, 9, 12A` (K-12).
         #[arg(long)]
         pages: Option<String>,
+        /// Lay a colour under the speeches of this character (K-15); repeat for more, each
+        /// gets its own.
+        #[arg(long, value_name = "NAME")]
+        highlight: Vec<String>,
     },
     /// The treatment as PDF in Courier (K-18): title and author, the sections as headings and
     /// the synopses of the scenes as paragraphs; names the scenes without a synopsis on stderr.
@@ -195,6 +201,9 @@ enum Command {
         /// The character's name or an alias, or a cue of the book.
         #[arg(long)]
         figure: String,
+        /// Lay a colour under the speeches of this character (K-15); repeat for more.
+        #[arg(long, value_name = "NAME")]
+        highlight: Vec<String>,
         /// The PDF to write.
         #[arg(long)]
         out: PathBuf,
@@ -326,8 +335,10 @@ fn main() -> ExitCode {
             changed_pages,
             scenes,
             pages,
+            highlight,
         } => {
             let flags = PrintFlags {
+                highlight,
                 scene_numbers,
                 header,
                 revisions,
@@ -368,9 +379,10 @@ fn main() -> ExitCode {
         Command::Sides {
             project,
             figure,
+            highlight,
             out,
             language,
-        } => sides_pdf(&project, &figure, &out, language_of(language)),
+        } => sides_pdf(&project, (&figure, highlight), &out, language_of(language)),
         Command::Versions(command) => command.run(),
         Command::Settings(args) => args.run(),
         Command::Material(args) => args.run(),

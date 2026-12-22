@@ -12,11 +12,15 @@ const PRINT: ScriptPrint = ScriptPrint {
     header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::On,
+    highlight: Vec::new(),
 };
 
 const CHANGED: ScriptPrint = ScriptPrint {
+    scene_numbers: SceneNumbers::Hidden,
+    header: HeaderLine::Off,
+    language: Language::English,
     revisions: Revisions::ChangedPages,
-    ..PRINT
+    highlight: Vec::new(),
 };
 
 /// Rows of action in a scene; one A4 page holds 59 rows.

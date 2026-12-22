@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../../qml"
+import Kante
 
 // PrintView (D-15, D-36): the pages as they print; emphasis shows as bold, italic and an
 // underline, never as marks.
@@ -14,8 +15,10 @@ TestCase {
 
     readonly property var sheet: ({
         fontPt: 12, ascentPt: 10,
-        pages: [{ width: 595, height: 842, texts: [
-            { x: 108, y: 82, bold: false, italic: false, underline: false, text: "Sie ist " },
+        pages: [{ width: 595, height: 842, boxes: [
+            { x: 108, y: 72, width: 57.6, height: 12, color: "#aac4e0" }
+        ], texts: [
+            { x: 108, y: 82, bold: false, italic: false, underline: false, text: "Sie ist ", shaded: true },
             { x: 165.6, y: 82, bold: true, italic: false, underline: false, text: "sehr" },
             { x: 201.6, y: 82, bold: false, italic: true, underline: false, text: "müde" },
             { x: 266.4, y: 82, bold: true, italic: true, underline: true, text: "allein" }
@@ -58,6 +61,20 @@ TestCase {
         const both = line(view, 3)
         verify(both.font.bold && both.font.italic && both.font.underline)
         compare(both.text, "allein")
+    }
+
+    function test_a_field_lies_under_its_text_in_dark_ink() {
+        const view = createTemporaryObject(viewComponent, tc)
+        view.reload()
+        wait(50)
+
+        const field = findChild(view.itemAtIndex(0), "box.0")
+        verify(field)
+        compare(field.width, 57.6)
+        compare(field.y, 72)
+        verify(Qt.colorEqual(field.color, "#aac4e0"))
+        verify(Qt.colorEqual(line(view, 0).color, KanteStyle.stripInk))
+        verify(Qt.colorEqual(line(view, 1).color, KanteStyle.textColor))
     }
 
     Component {

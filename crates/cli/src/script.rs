@@ -11,8 +11,9 @@ use klappe_services::{
 use crate::open::open_project;
 use crate::refuse;
 
-/// The flags of `script-pdf` that switch something on.
+/// The flags of `script-pdf` that shape the print.
 pub(crate) struct PrintFlags {
+    pub(crate) highlight: Vec<String>,
     pub(crate) scene_numbers: bool,
     pub(crate) header: bool,
     pub(crate) revisions: bool,
@@ -33,6 +34,7 @@ pub(crate) fn print_of(language: Language, flags: PrintFlags) -> ScriptPrint {
             HeaderLine::Off
         },
         language,
+        highlight: flags.highlight,
         revisions: if flags.changed_pages {
             Revisions::ChangedPages
         } else if flags.revisions {
@@ -121,8 +123,14 @@ fn write_treatment_pdf(
 }
 
 /// Writes the sides of `figure`; the scene numbers are always printed.
-pub(crate) fn sides_pdf(project: &Path, figure: &str, out: &Path, language: Language) -> ExitCode {
+pub(crate) fn sides_pdf(
+    project: &Path,
+    (figure, highlight): (&str, Vec<String>),
+    out: &Path,
+    language: Language,
+) -> ExitCode {
     let print = ScriptPrint {
+        highlight,
         scene_numbers: SceneNumbers::Shown,
         header: HeaderLine::Off,
         language,
@@ -213,6 +221,7 @@ mod tests {
             header: HeaderLine::Off,
             language: Language::English,
             revisions: Revisions::Off,
+            highlight: Vec::new(),
         };
 
         let written = write_script_pdf(

@@ -6,12 +6,16 @@
 //!      ─► lay_out ─► PDF headed with the figure's name
 //! ```
 
+mod highlight;
+
 use klappe_model::{same_character_name, Project};
 use klappe_script::{numbered_head, parse_located, scene_spans, unify_newlines, Element, Located};
 
 use crate::error::ServiceError;
 use crate::scene_number::printed_numbers;
 use crate::script_refs::names;
+
+pub(crate) use highlight::{speech, Speech};
 
 /// The sides of one figure.
 pub(crate) struct Sides {

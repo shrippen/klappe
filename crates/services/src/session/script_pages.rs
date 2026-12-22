@@ -12,7 +12,7 @@ use crate::script_pages::{
 };
 use crate::script_part::PrintPart;
 use crate::session::Revisions;
-use crate::sides::{sides, speakers};
+use crate::sides::{sides, speakers, speech, Speech};
 use klappe_export::{ScriptSheet, SheetPage};
 use klappe_model::{
     FormatChecks, Numbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
@@ -210,11 +210,14 @@ impl Session {
         };
         // The view has no way to say a version is unreadable; the export does.
         let revision = self.revision_of(print, layout).unwrap_or_default();
+        // Nor one for a name that does not speak.
+        let speech = self.speech_of(layout, print).unwrap_or_default();
         let sheet = layout.sheet(
             &self.project.script,
             print,
             &self.project.title,
             revision.as_ref(),
+            &speech,
         );
 
         klappe_export::script_sheet_pages(&sheet)
@@ -266,9 +269,11 @@ impl Session {
         let plain = ScriptPrint {
             header: HeaderLine::Off,
             revisions: Revisions::Off,
-            ..*print
+            ..print.clone()
         };
-        let mut sheet = layout.sheet(&self.project.script, &plain, &self.project.title, None);
+        let speech = self.speech_of(&layout, print)?;
+        let title = &self.project.title;
+        let mut sheet = layout.sheet(&self.project.script, &plain, title, None, &speech);
         sheet.header = Some(sides.name);
 
         // A few pages outline their scenes only; the sides' text would place an act wrongly.
@@ -332,18 +337,27 @@ impl Session {
     ) -> Result<ScriptSheet, ServiceError> {
         let revision = self.revision_of(print, layout)?;
         let keep = layout.part_places(part)?;
+        let speech = self.speech_of(layout, print)?;
         let title = &self.project.title;
-        let sheet = layout.sheet_of(setup, print, title, revision.as_ref(), keep.as_ref());
+        let rev = revision.as_ref();
+        let sheet = layout.sheet_of(setup, print, title, rev, keep.as_ref(), &speech);
         if print.revisions != Revisions::ChangedPages || !sheet.pages.is_empty() {
             return Ok(sheet);
         }
 
         // Is it the part that has none, or the book?
-        let book = layout.sheet_of(setup, print, title, revision.as_ref(), None);
+        let book = layout.sheet_of(setup, print, title, rev, None, &speech);
         match book.pages.is_empty() {
             true => Err(ServiceError::NoChangedPages),
             false => Err(ServiceError::NoChangedPicked),
         }
+    }
+
+    /// The speeches `print` highlights on the pages of `layout` (K-15).
+    fn speech_of(&self, layout: &Layout, print: &ScriptPrint) -> Result<Speech, ServiceError> {
+        let (book, names) = (self.script_text(), &print.highlight);
+
+        speech(layout.located(), book, &self.project, names)
     }
 
     /// Whether `part` can be printed on `paper` from the text now, without writing: what a
@@ -377,6 +391,7 @@ impl Session {
             header: HeaderLine::Off,
             language,
             revisions: Revisions::ChangedPages,
+            highlight: Vec::new(),
         };
 
         self.part_sheet(&layout, &setup, &print, &PrintPart::Book)

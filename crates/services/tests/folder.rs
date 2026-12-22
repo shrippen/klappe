@@ -663,6 +663,7 @@ fn a_pdf_into_the_project_does_not_make_the_folder_again() {
         header: klappe_services::HeaderLine::Off,
         language: klappe_services::Language::German,
         revisions: klappe_services::Revisions::Off,
+        highlight: Vec::new(),
     };
     rename_away(&dir);
 

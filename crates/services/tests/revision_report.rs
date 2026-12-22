@@ -15,6 +15,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::On,
+    highlight: Vec::new(),
 };
 
 /// Paragraphs of action in a scene (two rows each; one A4 page holds 59 rows), so scenes

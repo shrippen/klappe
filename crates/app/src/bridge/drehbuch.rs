@@ -11,9 +11,9 @@ use klappe_services::{
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
     typed_caps, visible_entries, Align, Context, EnterStep, FormatCheck, FormatCheckRow, Gap,
     HeaderLine, ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry, OutlineKind,
-    PrintUnderline, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPages,
-    ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage, Slot, Switch, TextKind,
-    Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
+    PlacedBox, PrintUnderline, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage,
+    ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage, Slot, Switch,
+    TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -189,14 +189,35 @@ pub(super) fn print_json(pages: &[SheetPage]) -> String {
                         "italic": t.face.is_italic(),
                         "underline": t.underline == PrintUnderline::Yes,
                         "text": t.text,
+                        "shaded": page.boxes.iter().any(|b| b.holds(t.x_pt, t.baseline_pt)),
                     })
                 })
                 .collect();
-            json!({ "width": page.width_pt, "height": page.height_pt, "texts": texts })
+            let boxes: Vec<_> = page.boxes.iter().map(box_json).collect();
+
+            json!({
+                "width": page.width_pt,
+                "height": page.height_pt,
+                "boxes": boxes,
+                "texts": texts,
+            })
         })
         .collect();
 
     json!({ "fontPt": SCRIPT_FONT_PT, "ascentPt": SCRIPT_ASCENT_PT, "pages": pages }).to_string()
+}
+
+/// A field under the text, its colour as `#rrggbb`.
+fn box_json(field: &PlacedBox) -> Value {
+    let [r, g, b] = field.color;
+
+    json!({
+        "x": field.x_pt,
+        "y": field.y_pt,
+        "width": field.width_pt,
+        "height": field.height_pt,
+        "color": format!("#{r:02x}{g:02x}{b:02x}"),
+    })
 }
 
 /// The last layout for the editor: where the pages start and on which page each scene begins.
@@ -456,6 +477,7 @@ impl qobject::Controller {
             header: HeaderLine::Off,
             language: self.rust().language,
             revisions: Revisions::Off,
+            highlight: Vec::new(),
         };
         let Some(s) = self.as_mut().session() else {
             return q(&print_json(&[]));

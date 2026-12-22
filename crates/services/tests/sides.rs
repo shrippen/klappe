@@ -13,6 +13,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     header: HeaderLine::Off,
     language: Language::English,
     revisions: Revisions::Off,
+    highlight: Vec::new(),
 };
 
 /// Scene 3 is spoken by ANNI, Anna's other name; in 4 Bert speaks as the second of a dual

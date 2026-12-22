@@ -136,6 +136,7 @@ fn pages_of(rows: Vec<Row>, height: usize) -> Vec<ScriptPage> {
             scene_number: None,
             sections: Vec::new(),
             revised: Revised::No,
+            highlight: None,
         });
         at += 1;
     }
