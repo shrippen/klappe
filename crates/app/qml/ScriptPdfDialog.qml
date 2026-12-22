@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import Kante
 
 // DB-70: asks how the screenplay is output as PDF, then where. With `treatment` (K-18) it is the
@@ -8,8 +9,11 @@ import Kante
 // time. Cancelling either step writes nothing. The folder of the last output, of any dialog, is
 // the controller's to offer.
 //
-//   request() → Papier A4 | Letter, Szenennummern, Kopfzeile, Fassungen → file dialog
-//             → controller.exportScript("a4", "shown", "title", "on", file)
+//   request() → Papier A4 | Letter, Szenennummern, Kopfzeile, Fassungen, Umfang → file dialog
+//             → controller.exportScript("a4", "shown", "title", "on", "scenes", "12, 14", file)
+// The scope (K-12) is the whole book, scenes or pages by their printed numbers, the sides of a
+// character, or the pages changed since the last locked version; the controller says what is
+// wrong with a list, and the dialog does not go on until nothing is.
 //   treatment: request() → Papier → file dialog → controller.exportTreatment("a4", file)
 FormDialog {
     id: dialog
@@ -29,14 +33,43 @@ FormDialog {
     property bool revisions: true
     /// How many versions are locked; the switch shows from one.
     property int versions: 0
+    /// What is printed: `book`, `scenes`, `pages`, `sides`, `changed`; `selection` is the list
+    /// of numbers or the character's name.
+    property string scope: "book"
+    property string selection: ""
+    /// The characters with a reply, `{ id, name, replies }` each, read when sides are chosen.
+    property var figures: []
+    /// Why the scope cannot be printed, empty if it can.
+    readonly property string partError: {
+        if (treatment || scope === "book") {
+            return ""
+        }
+        if (scope === "changed") {
+            return versions > 0 ? "" : texts.t("error.noVersions")
+        }
+        return controller.printPartError(scope, selection)
+    }
+    readonly property var scopes: ["book", "scenes", "pages", "sides", "changed"]
 
     title: texts.t(treatment ? "script.treatmentTitle" : "script.pdfTitle")
     acceptText: texts.t("export.next")
+    acceptEnabled: partError === ""
+
+    function pickScope(index) {
+        scope = scopes[index]
+        selection = ""
+        if (scope === "sides") {
+            figures = JSON.parse(controller.dialogueFigures())
+            selection = figures.length > 0 ? figures[0].name : ""
+        }
+    }
 
     function request() {
         if (projectPaper !== "") {
             paper = projectPaper
         }
+        scope = "book"
+        selection = ""
         open()
     }
 
@@ -59,7 +92,7 @@ FormDialog {
             return controller.exportTreatment(paper, url)
         }
         return controller.exportScript(paper, numbers ? "shown" : "hidden", headerLine ? "title" : "off",
-            revisions && versions > 0 ? "on" : "off", url)
+            revisions && versions > 0 ? "on" : "off", scope, selection, url)
     }
 
     submit: function () {
@@ -99,6 +132,43 @@ FormDialog {
         text: dialog.texts.t("script.revisions")
         checked: dialog.revisions
         onToggled: dialog.revisions = checked
+    }
+
+    KanteSectionLabel { visible: !dialog.treatment; text: dialog.texts.t("script.scope") }
+    KanteSegmented {
+        id: scopeBar
+        objectName: "scope"
+        visible: !dialog.treatment
+        model: dialog.scopes.map(k => dialog.texts.t("script.scope" + k.charAt(0).toUpperCase() + k.slice(1)))
+        onActivated: index => {
+            dialog.pickScope(index)
+            currentIndex = Qt.binding(() => dialog.scopes.indexOf(dialog.scope))
+        }
+        currentIndex: dialog.scopes.indexOf(dialog.scope)
+    }
+    KanteTextField {
+        objectName: "selection"
+        Layout.fillWidth: true
+        visible: dialog.scope === "scenes" || dialog.scope === "pages"
+        placeholderText: dialog.texts.t(dialog.scope === "scenes" ? "script.scenesHint" : "script.pagesHint")
+        Accessible.name: placeholderText
+        text: dialog.selection
+        onTextEdited: dialog.selection = text
+    }
+    KanteComboBox {
+        objectName: "figure"
+        Layout.fillWidth: true
+        visible: dialog.scope === "sides" && dialog.figures.length > 0
+        Accessible.name: dialog.texts.t("script.figure")
+        model: dialog.figures.map(f => f.name + " (" + f.replies + ")")
+        onActivated: index => dialog.selection = dialog.figures[index].name
+    }
+    KanteCallout {
+        objectName: "partError"
+        Layout.fillWidth: true
+        visible: dialog.partError !== "" && (dialog.scope === "changed" || dialog.selection !== "")
+        kind: KanteCallout.Kind.Danger
+        text: dialog.partError
     }
 
     readonly property var hostWindow: dialog.parent ? dialog.parent.Window.window : null

@@ -154,6 +154,13 @@ pub enum ServiceError {
     /// (DB-43).
     #[error("the version has no locked pages")]
     NoLockedPages,
+    /// A list of scene or page numbers to print has an item that is no number or range, or a
+    /// range that runs backwards; holds the item, empty for no item at all (K-12).
+    #[error("not a number or range: {0}")]
+    BadPick(String),
+    /// A list of scene or page numbers names one the book does not have (K-12).
+    #[error("no such number: {0}")]
+    UnknownPick(String),
     /// The character is in the project or the book, but speaks nowhere, so it has no sides
     /// (DB-62).
     #[error("{0} has no dialogue")]

@@ -41,7 +41,7 @@ Item {
                 return root.fail("the file offered is " + ctl.scriptFile("pdf"))
             }
 
-            if (ctl.exportScript("letter", "shown", "off", "off", base + "/Leer.pdf") || size(base + "/Leer.pdf") !== -1) {
+            if (ctl.exportScript("letter", "shown", "off", "off", "book", "", base + "/Leer.pdf") || size(base + "/Leer.pdf") !== -1) {
                 return root.fail("a project without screenplay wrote a PDF")
             }
             if (script().paper !== "a4") {
@@ -49,7 +49,7 @@ Item {
             }
 
             ctl.editScript("INT. SAAL - TAG\n\nAnna tritt ein.\n")
-            if (!ctl.exportScript("letter", "shown", "title", "off", base + "/Buch Ärger")) {
+            if (!ctl.exportScript("letter", "shown", "title", "off", "book", "", base + "/Buch Ärger")) {
                 return root.fail("export failed: " + ctl.status)
             }
             if (size(base + "/Buch Ärger.pdf") <= 0) {
@@ -62,8 +62,28 @@ Item {
                 return root.fail("the status does not name the file: " + ctl.status)
             }
 
+            // K-12: the scope of the output. A list the book lacks is told in words and writes
+            // nothing; a scene the book has is written; changed pages need a locked version.
+            if (ctl.printPartError("scenes", "1") !== "" || ctl.printPartError("pages", "1") !== "") {
+                return root.fail("a list the book has was refused: " + ctl.printPartError("scenes", "1"))
+            }
+            for (const bad of [["scenes", "7"], ["scenes", ""], ["pages", "x?"], ["sides", "Nobody"]]) {
+                if (ctl.printPartError(bad[0], bad[1]) === "") {
+                    return root.fail("no message for " + bad)
+                }
+            }
+            if (ctl.exportScript("letter", "shown", "off", "off", "scenes", "7", base + "/Szene7") || size(base + "/Szene7.pdf") !== -1) {
+                return root.fail("an unknown scene wrote a PDF")
+            }
+            if (!ctl.exportScript("letter", "shown", "off", "off", "scenes", "1", base + "/Szene1") || size(base + "/Szene1.pdf") <= 0) {
+                return root.fail("scene 1 was not written: " + ctl.status)
+            }
+            if (ctl.exportScript("letter", "shown", "off", "on", "changed", "", base + "/Geaendert") || size(base + "/Geaendert.pdf") !== -1) {
+                return root.fail("changed pages without a locked version wrote a PDF")
+            }
+
             // Typing the name without the extension does not replace the file under it.
-            if (ctl.exportScript("a4", "shown", "title", "off", base + "/Buch Ärger")) {
+            if (ctl.exportScript("a4", "shown", "title", "off", "book", "", base + "/Buch Ärger")) {
                 return root.fail("export over an existing file by typing its name reported success")
             }
             if (script().paper !== "letter") {

@@ -20,9 +20,16 @@ TestCase {
 
         function clearStatus() {}
         function scriptFile(extension) { return "file:///work/Wartburg." + extension }
-        function exportScript(paper, numbers, header, revisions, path) {
-            calls.push(["exportScript", paper, numbers, header, revisions, path])
+        function exportScript(paper, numbers, header, revisions, scope, selection, path) {
+            calls.push(["exportScript", paper, numbers, header, revisions, scope, selection, path])
             return true
+        }
+        // The book has scenes 1 to 9 only.
+        function printPartError(scope, selection) {
+            return scope === "scenes" && !/^[1-9]$/.test(selection) ? "Nicht im Buch: " + selection : ""
+        }
+        function dialogueFigures() {
+            return JSON.stringify([{ id: "anna", name: "Anna", replies: 4 }, { id: "bert", name: "Bert", replies: 2 }])
         }
     }
 
@@ -73,7 +80,7 @@ TestCase {
         dialog.revisions = false
         dialog.save("file:///work/Mein Drehbuch.pdf")
 
-        compare(fake.calls, [["exportScript", "a4", "hidden", "title", "off", "file:///work/Mein Drehbuch.pdf"]])
+        compare(fake.calls, [["exportScript", "a4", "hidden", "title", "off", "book", "", "file:///work/Mein Drehbuch.pdf"]])
     }
 
     // The folder of the last output is the controller's to offer, not the dialog's.
@@ -132,5 +139,58 @@ TestCase {
         tryCompare(dialog, "opened", true)
         compare(dialog.paper, "letter")
         compare(paper.currentIndex, 1)
+    }
+
+    // K-12: a list the book lacks is told at the field and blocks the output; a good one goes on.
+    function test_a_scene_list_is_checked_and_sent() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        const field = findChild(dialog.contentItem, "selection")
+        verify(!field.visible)
+
+        findChild(dialog.contentItem, "scope").activated(1)
+        verify(field.visible)
+        compare(dialog.acceptEnabled, false)
+
+        dialog.selection = "12"
+        compare(dialog.acceptEnabled, false)
+        verify(findChild(dialog.contentItem, "partError").visible)
+        compare(findChild(dialog.contentItem, "partError").text, "Nicht im Buch: 12")
+
+        dialog.selection = "3"
+        compare(dialog.acceptEnabled, true)
+        dialog.save("file:///work/S.pdf")
+        compare(fake.calls[0].slice(5), ["scenes", "3", "file:///work/S.pdf"])
+    }
+
+    function test_sides_offer_the_figures_of_the_book() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+
+        findChild(dialog.contentItem, "scope").activated(3)
+
+        compare(findChild(dialog.contentItem, "figure").count, 2)
+        compare(dialog.selection, "Anna")
+        compare(dialog.acceptEnabled, true)
+    }
+
+    // Without a locked version the changed pages are refused with the reason.
+    function test_changed_pages_need_a_locked_version() {
+        const dialog = make()
+        dialog.versions = 0
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+
+        findChild(dialog.contentItem, "scope").activated(4)
+
+        compare(dialog.acceptEnabled, false)
+        compare(findChild(dialog.contentItem, "partError").text, "Es gibt noch keine gesperrte Fassung.")
+
+        dialog.versions = 1
+        compare(dialog.acceptEnabled, true)
+        dialog.save("file:///work/G.pdf")
+        compare(fake.calls[0].slice(5, 7), ["changed", ""])
     }
 }

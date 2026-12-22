@@ -1600,7 +1600,9 @@ pub mod qobject {
         /// Writes the screenplay as PDF to `path` (DB-70) on `paper` (`a4`,
         /// `letter`; the project keeps it once the file is written), with the scene `numbers`
         /// (`shown`, `hidden`), the `header` line (`title`, `off`) and the `revisions` marks
-        /// (DB-41; `on`, `off`) as asked; the result goes to `status`.
+        /// (DB-41; `on`, `off`) as asked; the result goes to `status`. The `scope` (K-12) is
+        /// `book`, `scenes`, `pages` (`selection` is the list), `sides` (`selection` is the
+        /// character) or `changed` (the pages changed since the last locked version).
         #[qinvokable]
         #[cxx_name = "exportScript"]
         fn export_script(
@@ -1609,8 +1611,16 @@ pub mod qobject {
             numbers: &QString,
             header: &QString,
             revisions: &QString,
+            scope: &QString,
+            selection: &QString,
             path: &QString,
         ) -> bool;
+
+        /// What is wrong with the `selection` for the `scope` of `exportScript`, in words; empty
+        /// when it can be printed (K-12).
+        #[qinvokable]
+        #[cxx_name = "printPartError"]
+        fn print_part_error(self: Pin<&mut Self>, scope: &QString, selection: &QString) -> QString;
 
         /// Writes the treatment (K-18) as PDF to `path` on `paper` (`a4`, `letter`; the project
         /// keeps its own); the status names the scenes left out for want of a synopsis.

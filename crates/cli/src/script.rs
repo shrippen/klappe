@@ -4,8 +4,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use klappe_services::{
-    error_text, lint_lines, treatment_missing_text, HeaderLine, Language, Revisions, SceneNumbers,
-    ScriptFormat, ScriptPaper, ScriptPrint,
+    error_text, lint_lines, treatment_missing_text, HeaderLine, Language, PrintPart, Revisions,
+    SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint,
 };
 
 use crate::open::open_project;
@@ -42,14 +42,23 @@ pub(crate) fn print_of(language: Language, flags: PrintFlags) -> ScriptPrint {
         },
     }
 }
+/// What `--scenes` or `--pages` ask for (K-12); the whole book without them.
+pub(crate) fn part_of(scenes: Option<String>, pages: Option<String>) -> PrintPart {
+    match (scenes, pages) {
+        (Some(list), _) => PrintPart::Scenes(list),
+        (None, Some(list)) => PrintPart::Pages(list),
+        (None, None) => PrintPart::Book,
+    }
+}
+
 /// Writes the screenplay; `paper` replaces the project's for this one PDF.
 pub(crate) fn script_pdf(
     project: &Path,
     out: &Path,
     paper: Option<ScriptPaper>,
-    print: &ScriptPrint,
+    (print, part): (&ScriptPrint, &PrintPart),
 ) -> ExitCode {
-    let written = write_script_pdf(project, out, paper, print);
+    let written = write_script_pdf(project, out, paper, (print, part));
 
     match written {
         Ok(()) => ExitCode::SUCCESS,
@@ -61,7 +70,7 @@ fn write_script_pdf(
     project: &Path,
     out: &Path,
     paper: Option<ScriptPaper>,
-    print: &ScriptPrint,
+    (print, part): (&ScriptPrint, &PrintPart),
 ) -> Result<(), String> {
     let mut session = open_project(project, print.language)?;
     if let Some(paper) = paper {
@@ -72,7 +81,7 @@ fn write_script_pdf(
     }
 
     session
-        .export_script_pdf(out, print)
+        .export_part_pdf(out, print, part)
         .map_err(|e| error_text(print.language, &e))
 }
 
@@ -205,7 +214,12 @@ mod tests {
             revisions: Revisions::Off,
         };
 
-        let written = write_script_pdf(&project, &out, Some(ScriptPaper::Letter), &print);
+        let written = write_script_pdf(
+            &project,
+            &out,
+            Some(ScriptPaper::Letter),
+            (&print, &PrintPart::Book),
+        );
 
         assert_eq!(written, Ok(()));
         let bytes = std::fs::read(&out).unwrap_or_default();
