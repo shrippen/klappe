@@ -66,28 +66,25 @@ pub enum ScheduleEdit {
     },
 }
 
-/// What the schedule edits do.
+/// What the schedule edits do: those of the versions here, those of the days in `apply_day`.
 pub(super) fn apply(project: &mut Project, edit: &ScheduleEdit) -> Result<(), ServiceError> {
     match edit {
         ScheduleEdit::AddSchedule { name } => add(project, name, None),
         ScheduleEdit::CopySchedule { schedule, name } => add(project, name, Some(schedule)),
-        ScheduleEdit::RenameSchedule { schedule, name } => {
-            let name = name_of(name)?;
-            version(project, schedule)?.name = name;
-            Ok(())
-        }
-        ScheduleEdit::RemoveSchedule { schedule } => {
-            version(project, schedule)?;
-            project.schedules.retain(|s| s.id != *schedule);
-            Ok(())
-        }
-        ScheduleEdit::ActivateSchedule { schedule } => {
-            version(project, schedule)?;
-            for s in &mut project.schedules {
-                s.active = s.id == *schedule;
-            }
-            Ok(())
-        }
+        ScheduleEdit::RenameSchedule { schedule, name } => rename(project, schedule, name),
+        ScheduleEdit::RemoveSchedule { schedule } => remove(project, schedule),
+        ScheduleEdit::ActivateSchedule { schedule } => activate(project, schedule),
+        ScheduleEdit::AddDay { .. }
+        | ScheduleEdit::EditDay { .. }
+        | ScheduleEdit::RemoveDay { .. }
+        | ScheduleEdit::PlaceStrip { .. }
+        | ScheduleEdit::RemoveStrip { .. } => apply_day(project, edit),
+    }
+}
+
+/// The edits of a version's days and strips; nothing for the others.
+fn apply_day(project: &mut Project, edit: &ScheduleEdit) -> Result<(), ServiceError> {
+    match edit {
         ScheduleEdit::AddDay {
             schedule,
             date,
@@ -98,19 +95,8 @@ pub(super) fn apply(project: &mut Project, edit: &ScheduleEdit) -> Result<(), Se
             day,
             date,
             unit,
-        } => {
-            let date = date_of(date.as_deref())?;
-            let day = day_of(version(project, schedule)?, day)?;
-            day.date = date;
-            day.unit = unit.get();
-            Ok(())
-        }
-        ScheduleEdit::RemoveDay { schedule, day } => {
-            let version = version(project, schedule)?;
-            day_of(version, day)?;
-            version.days.retain(|d| d.id != *day);
-            Ok(())
-        }
+        } => edit_day(version(project, schedule)?, day, (date.as_deref(), *unit)),
+        ScheduleEdit::RemoveDay { schedule, day } => remove_day(version(project, schedule)?, day),
         ScheduleEdit::PlaceStrip {
             schedule,
             day,
@@ -118,13 +104,64 @@ pub(super) fn apply(project: &mut Project, edit: &ScheduleEdit) -> Result<(), Se
             strip,
         } => place(project, (schedule, day, *at), strip),
         ScheduleEdit::RemoveStrip { schedule, day, at } => {
-            let strips = &mut day_of(version(project, schedule)?, day)?.strips;
-            if *at < strips.len() {
-                strips.remove(*at);
-            }
-            Ok(())
+            remove_strip(version(project, schedule)?, day, *at)
         }
+        _ => Ok(()),
     }
+}
+
+fn rename(project: &mut Project, id: &str, name: &str) -> Result<(), ServiceError> {
+    let name = name_of(name)?;
+    version(project, id)?.name = name;
+
+    Ok(())
+}
+
+fn remove(project: &mut Project, id: &str) -> Result<(), ServiceError> {
+    version(project, id)?;
+    project.schedules.retain(|s| s.id != id);
+
+    Ok(())
+}
+
+/// The version `id` becomes the only active one.
+fn activate(project: &mut Project, id: &str) -> Result<(), ServiceError> {
+    version(project, id)?;
+    for s in &mut project.schedules {
+        s.active = s.id == id;
+    }
+
+    Ok(())
+}
+
+fn edit_day(
+    schedule: &mut Schedule,
+    id: &str,
+    (date, unit): (Option<&str>, NonZeroU8),
+) -> Result<(), ServiceError> {
+    let date = date_of(date)?;
+    let day = day_of(schedule, id)?;
+    day.date = date;
+    day.unit = unit.get();
+
+    Ok(())
+}
+
+fn remove_day(schedule: &mut Schedule, id: &str) -> Result<(), ServiceError> {
+    day_of(schedule, id)?;
+    schedule.days.retain(|d| d.id != id);
+
+    Ok(())
+}
+
+/// `RemoveStrip`: past the end there is nothing to take.
+fn remove_strip(schedule: &mut Schedule, day: &str, at: usize) -> Result<(), ServiceError> {
+    let strips = &mut day_of(schedule, day)?.strips;
+    if at < strips.len() {
+        strips.remove(at);
+    }
+
+    Ok(())
 }
 
 fn version<'a>(project: &'a mut Project, id: &str) -> Result<&'a mut Schedule, ServiceError> {

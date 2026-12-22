@@ -96,3 +96,19 @@ fn schedule_files_have_their_kind() {
     assert_eq!(file_name(FileKind::Schedule), None);
     assert_eq!(FIRST_UNIT, 1);
 }
+
+/// A project without schedules loads and saves without creating `drehplan/`.
+#[test]
+fn no_schedule_no_folder() {
+    let dir = dir("schedule-no-folder");
+    let project = Project::new("T");
+
+    save(&dir, &project, None).unwrap();
+    assert!(!dir.join("drehplan").exists());
+
+    let loaded = load(&dir).unwrap().project;
+    assert!(loaded.schedules.is_empty());
+
+    save(&dir, &loaded, None).unwrap();
+    assert!(!dir.join("drehplan").exists());
+}
