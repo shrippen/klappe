@@ -1615,6 +1615,11 @@ pub mod qobject {
         #[cxx_name = "dialogueFigures"]
         fn dialogue_figures(self: Pin<&mut Self>) -> QString;
 
+        /// The characters `exportScript` can print sides of, `[{ name, replies }]` (K-12).
+        #[qinvokable]
+        #[cxx_name = "sidesFigures"]
+        fn sides_figures(self: Pin<&mut Self>) -> QString;
+
         /// The tables of the report `report` (`szenen` …) for the window to show, as
         /// `{ tables: [{ title, head, rows }] }`: the cells of the file, from the same code.
         /// `figure` is the character (an id) of the dialogue report, empty for any other. A

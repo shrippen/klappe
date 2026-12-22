@@ -7,12 +7,13 @@ use super::Session;
 use crate::catalog::Language;
 use crate::error::ServiceError;
 use crate::script_pages::{
-    lay_out, HeaderLine, PageLock, SceneSpan, ScriptPages, ScriptPrint, Source,
+    lay_out, HeaderLine, Layout, PageLock, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint,
+    Source,
 };
 use crate::script_part::PrintPart;
 use crate::session::Revisions;
-use crate::sides::sides;
-use klappe_export::SheetPage;
+use crate::sides::{sides, speakers};
+use klappe_export::{ScriptSheet, SheetPage};
 use klappe_model::{
     FormatChecks, Numbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
 };
@@ -27,9 +28,10 @@ pub enum Laid {
 }
 
 impl Session {
-    /// Lays the screenplay out again and keeps the result (DN-02). Nothing else does: typing
-    /// never lays out. A surface calls this (or `paginate_if_changed`) when 5 s have passed
-    /// without a key, and `export_script_pdf` and the printing call it themselves. `fallback` is the surface's
+    /// Lays the screenplay out again and keeps the result (DN-02). Nothing else keeps one:
+    /// typing in the screenplay never lays out (`check_part` lays out for itself). A surface
+    /// calls this (or `paginate_if_changed`) when 5 s have passed without a key, and
+    /// `export_script_pdf` and the printing call it themselves. `fallback` is the surface's
     /// language, used for the words (MORE) and (CONT'D) while the project has none.
     pub fn paginate(&mut self, fallback: Language) {
         let text = self.script_text().to_owned();
@@ -203,11 +205,11 @@ impl Session {
     /// the paper, laid out again from the text now: the print view of the window (D-15).
     pub fn print_pages(&mut self, print: &ScriptPrint) -> Vec<SheetPage> {
         self.paginate(print.language);
-        // The view has no way to say a version is unreadable; the export does.
-        let revision = self.revision_of(print).unwrap_or_default();
         let Some(layout) = &self.layout else {
             return Vec::new();
         };
+        // The view has no way to say a version is unreadable; the export does.
+        let revision = self.revision_of(print, layout).unwrap_or_default();
         let sheet = layout.sheet(
             &self.project.script,
             print,
@@ -304,28 +306,48 @@ impl Session {
         }
 
         self.paginate(print.language);
-        let revision = self.revision_of(print)?;
         let Some(layout) = &self.layout else {
             return Err(ServiceError::NoScript);
         };
-        let keep = layout.part_places(part)?;
-        let sheet = layout.sheet_of(
-            &self.project.script,
-            print,
-            &self.project.title,
-            revision.as_ref(),
-            keep.as_ref(),
-        );
-        if print.revisions == Revisions::ChangedPages && sheet.pages.is_empty() {
-            return Err(ServiceError::NoChangedPages);
-        }
+        let sheet = self.part_sheet(layout, &self.project.script, print, part)?;
 
         write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
     }
 
+    /// What `PrintPart::Sides` can print, `(name, replies)`, most replies first. Unlike
+    /// `dialogue_figures` it needs no save: a report needs the registered character, sides
+    /// only its cue.
+    pub fn sides_figures(&self) -> Vec<(String, usize)> {
+        speakers(self.script_text(), &self.project)
+    }
+
+    /// The sheet of `part` from `layout`; refused if the book lacks the part, or has no
+    /// changed page where only those are asked for.
+    fn part_sheet(
+        &self,
+        layout: &Layout,
+        setup: &ScriptSetup,
+        print: &ScriptPrint,
+        part: &PrintPart,
+    ) -> Result<ScriptSheet, ServiceError> {
+        let revision = self.revision_of(print, layout)?;
+        let keep = layout.part_places(part)?;
+        let title = &self.project.title;
+        let sheet = layout.sheet_of(setup, print, title, revision.as_ref(), keep.as_ref());
+        if print.revisions != Revisions::ChangedPages || !sheet.pages.is_empty() {
+            return Ok(sheet);
+        }
+
+        // Is it the part that has none, or the book?
+        let book = layout.sheet_of(setup, print, title, revision.as_ref(), None);
+        match book.pages.is_empty() {
+            true => Err(ServiceError::NoChangedPages),
+            false => Err(ServiceError::NoChangedPicked),
+        }
+    }
+
     /// Whether `part` can be printed on `paper` from the text now, without writing: what a
-    /// dialog asks while the list is typed (K-12). The layout is its own: the session's stays
-    /// the one the window shows.
+    /// dialog asks while the list is typed (K-12).
     pub fn check_part(
         &self,
         part: &PrintPart,
@@ -337,6 +359,37 @@ impl Session {
 
             return Ok(());
         }
+        let (layout, _) = self.trial_layout(paper, language)?;
+
+        layout.part_places(part).map(|_| ())
+    }
+
+    /// `check_part` for the pages changed since the last locked version (DB-43).
+    pub fn check_changed_pages(
+        &self,
+        paper: ScriptPaper,
+        language: Language,
+    ) -> Result<(), ServiceError> {
+        let (layout, setup) = self.trial_layout(paper, language)?;
+        // Which pages changed depends on neither numbers nor header.
+        let print = ScriptPrint {
+            scene_numbers: SceneNumbers::Shown,
+            header: HeaderLine::Off,
+            language,
+            revisions: Revisions::ChangedPages,
+        };
+
+        self.part_sheet(&layout, &setup, &print, &PrintPart::Book)
+            .map(|_| ())
+    }
+
+    /// A layout of the text now on `paper`, with its setup, for a check: the session's stays
+    /// the one the window shows.
+    fn trial_layout(
+        &self,
+        paper: ScriptPaper,
+        language: Language,
+    ) -> Result<(Layout, ScriptSetup), ServiceError> {
         if self.script_text().trim().is_empty() {
             return Err(ServiceError::NoScript);
         }
@@ -348,7 +401,7 @@ impl Session {
         let lock = self.page_lock();
         let layout = lay_out(self.script_text(), &setup, language, lock.as_ref());
 
-        layout.part_places(part).map(|_| ())
+        Ok((layout, setup))
     }
 }
 

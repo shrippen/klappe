@@ -43,6 +43,7 @@ Shapes:
   RoleProfile: {"role_size": role_size or null, "age_from": years or null, "age_to": years or null,
     "gender": gender or null, "summary": "one line", "description": ""}
     (SetRoleProfile replaces the whole profile: a field left out is cleared; `overview` shows it)
+  SetProfile (a location) replaces the whole profile, too; `location` shows it
 
 Variants:
 AddScene { number, heading, location: id or null }

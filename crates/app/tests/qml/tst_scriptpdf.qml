@@ -17,6 +17,13 @@ TestCase {
         id: fake
         property string status: ""
         property var calls: []
+        // The speakers of the book.
+        property var figures: []
+        property int sessionRevision: 0
+        property int editRevision: 0
+        // The lists asked about, in order, and the answer for the changed pages; in an object, so the dialog's binding does not
+        // hang on the log.
+        readonly property var log: ({ asked: [], changedError: "" })
 
         function clearStatus() {}
         function scriptFile(extension) { return "file:///work/Wartburg." + extension }
@@ -27,13 +34,17 @@ TestCase {
         // The book has scenes 1 to 9 only.
         // On Letter it has a page 2.
         function printPartError(scope, selection, paper) {
+            log.asked.push(selection)
+            if (scope === "changed") {
+                return log.changedError
+            }
             if (scope === "pages") {
                 return selection === "2" && paper !== "letter" ? "Nicht im Buch: 2" : ""
             }
             return scope === "scenes" && !/^[1-9]$/.test(selection) ? "Nicht im Buch: " + selection : ""
         }
-        function dialogueFigures() {
-            return JSON.stringify([{ id: "anna", name: "Anna", replies: 4 }, { id: "bert", name: "Bert", replies: 2 }])
+        function sidesFigures() {
+            return JSON.stringify(figures)
         }
     }
 
@@ -52,6 +63,9 @@ TestCase {
 
     function init() {
         fake.calls = []
+        fake.log.asked = []
+        fake.log.changedError = ""
+        fake.figures = [{ name: "Anna", replies: 4 }, { name: "Bert", replies: 2 }]
     }
 
     function make() {
@@ -244,5 +258,106 @@ TestCase {
         compare(dialog.acceptEnabled, true)
         dialog.save("file:///work/G.pdf")
         compare(fake.calls[0].slice(5, 7), ["changed", ""])
+    }
+
+    function test_sides_without_a_figure_say_why() {
+        fake.figures = []
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+
+        findChild(dialog.contentItem, "scope").activated(3)
+
+        compare(dialog.acceptEnabled, false)
+        const hint = findChild(dialog.contentItem, "partError")
+        verify(hint.visible)
+        compare(hint.text, "Keine Repliken im Buch")
+    }
+
+    // The controller refuses in the dialog, before a file is asked for.
+    function test_changed_pages_are_checked_in_the_dialog() {
+        fake.log.changedError = "Keine Seite ist geändert seit der gesperrten Fassung."
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+
+        findChild(dialog.contentItem, "scope").activated(4)
+
+        compare(dialog.acceptEnabled, false)
+        compare(findChild(dialog.contentItem, "partError").text, fake.log.changedError)
+    }
+
+    // Another program may change the book while the dialog is open.
+    function test_a_changed_book_is_checked_again() {
+        fake.log.changedError = "Keine Seite ist geändert seit der gesperrten Fassung."
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "scope").activated(4)
+        compare(dialog.acceptEnabled, false)
+
+        fake.log.changedError = ""
+        fake.editRevision++
+
+        compare(dialog.acceptEnabled, true)
+    }
+
+    // The dialog lives as long as the window: closed, or while only the playhead moves, it must
+    // not lay the book out.
+    function test_only_an_edit_seen_open_is_checked() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "scope").activated(4)
+        fake.log.asked = []
+
+        fake.sessionRevision++
+        compare(fake.log.asked.length, 0)
+
+        dialog.close()
+        tryCompare(dialog, "visible", false)
+        fake.editRevision++
+        compare(fake.log.asked.length, 0)
+    }
+
+    function test_the_figures_follow_the_book() {
+        fake.figures = []
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "scope").activated(3)
+        const box = findChild(dialog.contentItem, "figure")
+
+        fake.figures = [{ name: "Anna", replies: 4 }, { name: "Bert", replies: 2 }]
+        fake.editRevision++
+        compare(dialog.selection, "Anna")
+        compare(dialog.acceptEnabled, true)
+
+        // The one chosen stays, at its new place.
+        box.activated(1)
+        fake.figures = [{ name: "Bert", replies: 5 }, { name: "Anna", replies: 4 }]
+        fake.editRevision++
+        compare(dialog.selection, "Bert")
+        compare(box.currentIndex, 0)
+    }
+
+    // A check lays out the whole book: not one per key.
+    function test_a_typed_list_is_checked_after_a_pause() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        findChild(dialog.contentItem, "scope").activated(1)
+        const field = findChild(dialog.contentItem, "selection")
+        fake.log.asked = []
+
+        for (const text of ["1", "1,", "1, 2"]) {
+            field.text = text
+            field.textEdited()
+            compare(dialog.acceptEnabled, false)
+        }
+        compare(fake.log.asked, [])
+
+        tryVerify(() => fake.log.asked.length > 0)
+        compare(fake.log.asked, ["1, 2"])
     }
 }

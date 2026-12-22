@@ -81,6 +81,13 @@ Item {
             if (ctl.exportScript("letter", "shown", "off", "on", "changed", "", base + "/Geaendert") || size(base + "/Geaendert.pdf") !== -1) {
                 return root.fail("changed pages without a locked version wrote a PDF")
             }
+            // The dialog is told before a file is asked for.
+            if (ctl.lockVersion("Drehfassung") !== "") {
+                return root.fail("the version was not locked: " + ctl.status)
+            }
+            if (ctl.printPartError("changed", "", "letter") === "") {
+                return root.fail("no message although no page changed")
+            }
 
             // Typing the name without the extension does not replace the file under it.
             if (ctl.exportScript("a4", "shown", "title", "off", "book", "", base + "/Buch Ärger")) {

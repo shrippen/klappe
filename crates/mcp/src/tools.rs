@@ -109,8 +109,8 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "location",
-        description: "One shooting location as JSON: its set (walls, openings, objects) \
-            and where it lies.",
+        description: "One shooting location as JSON: its set (walls, openings, objects), \
+            where it lies, its profile (kind, address, description, contact) and its photos.",
         args: &[text("location", "Location id, from `overview`.")],
         run: Run::Read(read::location),
     },
