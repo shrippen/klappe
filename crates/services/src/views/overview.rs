@@ -227,6 +227,8 @@ pub struct LocationRow {
     pub contact: String,
     /// Its photos, as `fotos/<hash>.jpg` below the project folder.
     pub photos: Vec<String>,
+    /// When it cannot be had (N-51), by first day.
+    pub blocked: Vec<klappe_model::Blocked>,
     /// The scripted locations that are shot here (D-57).
     pub places: Vec<LocationPlace>,
 }

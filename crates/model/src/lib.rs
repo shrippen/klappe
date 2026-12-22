@@ -29,6 +29,7 @@
 //! y downwards (as drawn); 0° faces right (+x), angles grow clockwise on screen.
 
 mod binding;
+mod blocked;
 mod breakdown;
 mod camera;
 mod camera_color;
@@ -63,6 +64,7 @@ mod version;
 mod vfx;
 
 pub use binding::Binding;
+pub use blocked::Blocked;
 pub use breakdown::{Element, ElementCategory, ElementStatus, ElementUse, Look, Sheet, TextMark};
 pub use camera::{Camera, CameraMark, Rig, Sensor};
 pub use camera_preset::{CameraBody, CameraPresets, LensSet};

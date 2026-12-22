@@ -17,7 +17,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── breakdown/looks.toml  Looks der Figuren, je ein [[look]] (optional)
 ├── breakdown/szenen/<id>.toml  Szenenblatt der Szene <id> (optional)
 ├── personen.toml        Personen, Besetzung, Cast-Nummern gesperrt (optional)
-├── kontakte.toml        Telefon, Mail, Adresse je Person, getrennt von den Personen (optional)
+├── kontakte.toml        Telefon, Mail, Adresse und Sperrzeiten je Person, getrennt von den Personen (optional)
 ├── drehplan/<id>.toml   eine Version des Drehplans: Drehtage und Streifen (optional)
 ├── bilder/<name>.png    Bilder für Hintergründe (PNG, JPEG), vom Nutzer hinzugefügt
 ├── fotos/<hash>.jpg     Fotos der Drehorte, von Klappe geschrieben (optional)
@@ -711,6 +711,15 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `kind` (`studio` oder `motive`), `address`, `description` und `contact` (die Id der Person aus
   `personen.toml`; Telefon und Mail bleiben in `kontakte.toml`); leere Werte werden nicht
   geschrieben. Entfernt Klappe die Person, entfernt es `contact` mit.
+- **Sperrzeiten (N-51, D-80):** wann eine Person oder ein Drehort nicht zu haben ist. Bei der
+  Person im Eintrag von `kontakte.toml` je ein `[[kontakt.sperrzeit]]` (vertraulich, D-74; eine
+  Person nur mit Sperrzeiten hat einen Eintrag ohne Telefon, Mail und Adresse), beim Drehort in
+  `drehorte/<id>.toml` je ein `[[sperrzeit]]`: `from` und `to` (erster und letzter Tag,
+  `JJJJ-MM-TT`, bei einem Tag gleich), freiwillig `start` und `end` (`HH:MM`, nur beide, `end`
+  nach `start`; die Stunden gelten an jedem Tag der Spanne) und `title` (nur geschrieben, wenn
+  nicht leer). Ein Tag, den es nicht gibt, `to` vor `from` oder eine halbe oder verkehrte
+  Uhrzeit lädt nicht. Ohne Sperrzeiten sind die Dateien wie zuvor; keine neue Formatversion,
+  ältere Fassungen verlieren sie beim Speichern.
 - **Fotos (K-61, D-80):** Klappe legt jedes Foto als neu geschriebenes JPEG in `fotos/` ab
   (längste Kante höchstens 2000 px, sRGB, nach den Metadaten gedreht, ohne Metadaten, also ohne
   Aufnahmeort und Kameradaten), Name `<hash>.jpg` (XXH3-128 des Inhalts, 32 Hex-Ziffern), so

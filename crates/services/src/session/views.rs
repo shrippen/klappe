@@ -146,6 +146,7 @@ impl Session {
             description: l.profile.description.clone(),
             contact: l.profile.contact.clone().unwrap_or_default(),
             photos: l.photos.clone(),
+            blocked: l.blocked.clone(),
             places: self
                 .places
                 .iter()

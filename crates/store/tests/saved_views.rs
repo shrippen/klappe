@@ -81,6 +81,7 @@ fn sketches_are_part_of_the_plan_and_optional() {
         name: "Saal".into(),
         profile: Default::default(),
         photos: Vec::new(),
+        blocked: Vec::new(),
         site: None,
         set: SetPlan::default(),
     });

@@ -39,6 +39,10 @@ Shapes:
   TextMark: {"element": "id", "text": "the marked words", "occurrence": 0}
   MarkTarget: {"Element": "id"} | {"New": category}
   Strip: {"kind": "scene", "scene": "id"} | {"kind": "move", "note": ""} | {"kind": "break", "note": ""}
+  BlockedOwner: {"Person": "id"} | {"Location": "id"}
+  Blocked: {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "start": "HH:MM" or null, "end": "HH:MM" or
+    null, "title": ""} (a time somebody or somewhere cannot be had; index is the place in that
+    list, sorted by first day; `location` shows a location's, a person's are not read back)
   LibraryItem, Template: as in the project files (FORMAT.md)
   RoleProfile: {"role_size": role_size or null, "age_from": years or null, "age_to": years or null,
     "gender": gender or null, "summary": "one line", "description": ""}
@@ -63,6 +67,7 @@ Breakdown { see Breakdown }
 Team { see Team }
 Location { see Location }
 Schedule { see Schedule }
+Blocked { see Blocked }
 
 Names:
 AddNotFigure { name }
@@ -136,6 +141,11 @@ RemoveStrip { schedule, day, at }
 MoveStrip { schedule, day, from: index, to_day, at: index without the moved strip }
 MoveDay { schedule, day, at: index }
 EditStripNote { schedule, day, at: index of a move or break, note }
+
+Blocked:
+AddBlocked { owner: BlockedOwner, blocked: Blocked }
+ChangeBlocked { owner: BlockedOwner, index, blocked: Blocked }
+RemoveBlocked { owner: BlockedOwner, index }
 "#;
 
 static TEXT: LazyLock<String> = LazyLock::new(|| {

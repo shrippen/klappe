@@ -31,6 +31,7 @@ pub(super) fn add_location(
         name,
         profile: Default::default(),
         photos: Vec::new(),
+        blocked: Vec::new(),
         site,
         set: SetPlan {
             venue,
