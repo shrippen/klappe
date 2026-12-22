@@ -152,53 +152,53 @@ ColumnLayout {
             Layout.alignment: Qt.AlignTop
             spacing: form.spacing
 
-                KanteSectionLabel { text: form.texts.t("role.size") }
-                KanteComboBox {
-                    id: sizeBox
-                    objectName: "sizeBox"
-                    Layout.fillWidth: true
-                    Accessible.name: form.texts.t("role.size")
-                    model: form.sizes.map(s => form.texts.t(s === "" ? "role.unstated" : "role.size." + s))
-                    onModelChanged: currentIndex = form.sizes.indexOf(form.shown.size)
-                    onActivated: form.commitTexts()
-                }
+            KanteSectionLabel { text: form.texts.t("role.size") }
+            KanteComboBox {
+                id: sizeBox
+                objectName: "sizeBox"
+                Layout.fillWidth: true
+                Accessible.name: form.texts.t("role.size")
+                model: form.sizes.map(s => form.texts.t(s === "" ? "role.unstated" : "role.size." + s))
+                onModelChanged: currentIndex = form.sizes.indexOf(form.shown.size)
+                onActivated: form.commitTexts()
+            }
 
-                KanteSectionLabel { text: form.texts.t("role.age") }
-                RowLayout {
-                    spacing: Kirigami.Units.smallSpacing
+            KanteSectionLabel { text: form.texts.t("role.age") }
+            RowLayout {
+                spacing: Kirigami.Units.smallSpacing
 
-                    KanteTextField {
-                        id: fromField
-                        objectName: "ageFromField"
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-                        placeholderText: form.texts.t("role.ageFrom")
-                        Accessible.name: form.texts.t("role.age") + " " + form.texts.t("role.ageFrom")
-                        inputMethodHints: Qt.ImhDigitsOnly
-                        onTextEdited: invalid = false
-                        onEditingFinished: form.commitAges()
-                    }
-                    KanteTextField {
-                        id: toField
-                        objectName: "ageToField"
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-                        placeholderText: form.texts.t("role.ageTo")
-                        Accessible.name: form.texts.t("role.age") + " " + form.texts.t("role.ageTo")
-                        inputMethodHints: Qt.ImhDigitsOnly
-                        onTextEdited: invalid = false
-                        onEditingFinished: form.commitAges()
-                    }
+                KanteTextField {
+                    id: fromField
+                    objectName: "ageFromField"
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                    placeholderText: form.texts.t("role.ageFrom")
+                    Accessible.name: form.texts.t("role.age") + " " + form.texts.t("role.ageFrom")
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    onTextEdited: invalid = false
+                    onEditingFinished: form.commitAges()
                 }
+                KanteTextField {
+                    id: toField
+                    objectName: "ageToField"
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                    placeholderText: form.texts.t("role.ageTo")
+                    Accessible.name: form.texts.t("role.age") + " " + form.texts.t("role.ageTo")
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    onTextEdited: invalid = false
+                    onEditingFinished: form.commitAges()
+                }
+            }
 
-                KanteSectionLabel { text: form.texts.t("role.gender") }
-                KanteComboBox {
-                    id: genderBox
-                    objectName: "genderBox"
-                    Layout.fillWidth: true
-                    Accessible.name: form.texts.t("role.gender")
-                    model: form.genders.map(g => form.texts.t(g === "" ? "role.unstated" : "role.gender." + g))
-                    onModelChanged: currentIndex = form.genders.indexOf(form.shown.gender)
-                    onActivated: form.commitTexts()
-                }
+            KanteSectionLabel { text: form.texts.t("role.gender") }
+            KanteComboBox {
+                id: genderBox
+                objectName: "genderBox"
+                Layout.fillWidth: true
+                Accessible.name: form.texts.t("role.gender")
+                model: form.genders.map(g => form.texts.t(g === "" ? "role.unstated" : "role.gender." + g))
+                onModelChanged: currentIndex = form.genders.indexOf(form.shown.gender)
+                onActivated: form.commitTexts()
+            }
         }
         RolePhoto {
             objectName: "rolePhoto"

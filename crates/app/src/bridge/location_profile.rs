@@ -52,6 +52,7 @@ impl qobject::Controller {
             .replace("{names}", &names.join(", "));
         self.say(text);
     }
+
     pub(super) fn edit_location_profile(
         self: Pin<&mut Self>,
         id: &QString,

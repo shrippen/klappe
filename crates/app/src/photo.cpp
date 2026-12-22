@@ -16,6 +16,11 @@ rust::Vec<std::uint8_t> shrinkPhoto(rust::Str path, std::int32_t maxEdge, std::i
     QImageReader reader(QString::fromUtf8(path.data(), static_cast<qsizetype>(path.size())));
     reader.setDecideFormatFromContent(true);
     reader.setAutoTransform(true);
+    // Made small while it is read: whole, Qt refuses a JPEG of more than 67 megapixels.
+    const QSize size = reader.size();
+    if (qMax(size.width(), size.height()) > maxEdge) {
+        reader.setScaledSize(size.scaled(maxEdge, maxEdge, Qt::KeepAspectRatio));
+    }
     QImage image = reader.read();
     if (image.isNull()) {
         return out;

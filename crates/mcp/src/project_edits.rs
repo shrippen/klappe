@@ -44,6 +44,7 @@ Shapes:
     "gender": gender or null, "summary": "one line", "description": ""}
     (SetRoleProfile replaces the whole profile: a field left out is cleared, the photo stays;
     `overview` shows it)
+  SetProfile (a location) replaces the whole profile, too; `location` shows it
 
 Variants:
 AddScene { number, heading, location: id or null }
