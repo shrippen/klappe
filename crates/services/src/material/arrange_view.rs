@@ -485,10 +485,16 @@ pub fn list_warning(language: Language, list: &ListReport) -> String {
 
 /// Why a source is not read, sorted or copied for now.
 fn waiting_change(language: Language, change: &WaitingChange) -> String {
+    let (key, lost) = match &change.lost {
+        Some(lost) => ("material.copy.waitsBoth", lost.display().to_string()),
+        None => ("material.copy.waits", String::new()),
+    };
+
     language
-        .text("material.copy.waits")
+        .text(key)
         .replace("{old}", &change.old_folder.display().to_string())
         .replace("{new}", &change.new_folder.display().to_string())
+        .replace("{lost}", &lost)
         .replace("{name}", &change.missing.display().to_string())
 }
 

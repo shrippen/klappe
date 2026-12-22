@@ -228,6 +228,92 @@ pub fn plain_text(text: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Which characters `(ch, is_note)` of a line a reader gets: the one rule for leaving notes
+/// out. A note goes with the blanks between it and the next one; a double blank left behind
+/// loses one (`a [[x]] b` gives `a b`), and so does a blank left at an edge of the line.
+pub(crate) fn outside_notes(chars: &[(char, bool)]) -> Vec<bool> {
+    let mut keep = vec![true; chars.len()];
+    // The last character that stays, so far.
+    let mut before = None;
+    let mut at = 0;
+
+    while at < chars.len() {
+        if !chars[at].1 {
+            if keep[at] {
+                before = Some(at);
+            }
+            at += 1;
+            continue;
+        }
+
+        let end = notes_end(chars, at);
+        keep[at..end].iter_mut().for_each(|k| *k = false);
+        at = end;
+
+        if before.is_some_and(|b: usize| chars[b].0 != ' ') {
+            continue;
+        }
+        match (chars.get(end), before) {
+            (Some((' ', _)), _) => keep[end] = false,
+            (None, Some(b)) => keep[b] = false,
+            _ => {}
+        }
+    }
+
+    keep
+}
+
+/// Where the notes from `at` on end: neighbouring ones, and those only blanks apart, are one.
+fn notes_end(chars: &[(char, bool)], at: usize) -> usize {
+    let mut end = at;
+
+    loop {
+        end += chars[end..].iter().take_while(|c| c.1).count();
+        let blanks = chars[end..]
+            .iter()
+            .take_while(|c| !c.1 && c.0.is_whitespace())
+            .count();
+        if blanks == 0 || !chars.get(end + blanks).is_some_and(|c| c.1) {
+            return end;
+        }
+        end += blanks;
+    }
+}
+
+/// `chars` of a line without its notes; `None` if the line holds notes and nothing else: it
+/// is not printed at all.
+fn drop_notes(chars: Vec<Seen>) -> Option<Vec<Seen>> {
+    if chars.iter().all(|c| !c.marks.note) {
+        return Some(chars);
+    }
+
+    let flags: Vec<(char, bool)> = chars.iter().map(|c| (c.ch, c.marks.note)).collect();
+    let left: Vec<Seen> = chars
+        .into_iter()
+        .zip(outside_notes(&flags))
+        .filter_map(|(c, keep)| keep.then_some(c))
+        .collect();
+
+    left.iter().any(|c| !c.ch.is_whitespace()).then_some(left)
+}
+
+/// The characters of a line as they print: `seen_chars` without the notes (`drop_notes`).
+pub(crate) fn printed_chars(line: &str) -> Option<Vec<Seen>> {
+    drop_notes(seen_chars(line))
+}
+
+/// `text` as typed, marks of emphasis and all, without its notes; a line of notes only is
+/// gone. Example: `Nacht [[alt]]` gives `Nacht`. For printed text that is not set in runs.
+pub fn strip_notes(text: &str) -> String {
+    let lines: Vec<String> = text
+        .split('\n')
+        .filter_map(|line| drop_notes(all_chars(line)))
+        .map(|chars| chars.iter().map(|c| c.ch).collect())
+        .collect();
+
+    lines.join("\n")
+}
+
 /// The notes of a line, without their brackets, in order. Example: `a [[b]] c [[d]]` gives
 /// `b` and `d`; `[[b]][[d]]`, which has no text between, gives the same two.
 pub fn inline_notes(line: &str) -> Vec<String> {

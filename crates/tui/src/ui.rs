@@ -207,7 +207,7 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
             .add_modifier(Modifier::BOLD);
         left.push(Span::raw(GAP));
         left.push(Span::styled(
-            format!("{}  {}", scene.display_number(i), scene.heading),
+            format!("{}  {}", app.scene_number(i), scene.heading),
             accent,
         ));
 

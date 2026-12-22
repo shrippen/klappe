@@ -245,6 +245,8 @@ pub(super) fn split_blocks(blocks: Vec<Block>, starts: &[Start], words: Words) -
     let mut next = 0;
 
     for mut block in blocks {
+        // Pages that start right behind the block.
+        let mut after = Vec::new();
         while let Some(start) = starts.get(next) {
             let Some((first, last)) = block.span() else {
                 break;
@@ -266,10 +268,12 @@ pub(super) fn split_blocks(blocks: Vec<Block>, starts: &[Start], words: Words) -
                     out.push(Block::marker(start.label.clone()));
                     block = rest;
                 }
+                Hit::After => after.push(Block::marker(start.label.clone())),
                 Hit::Nowhere => {}
             }
         }
         out.push(block);
+        out.append(&mut after);
     }
 
     out.extend(

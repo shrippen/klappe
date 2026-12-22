@@ -112,10 +112,7 @@ fn status_left<'a>(app: &App, chip: Span<'a>, note: StatusNote, name: &str) -> L
     }
     if let Some(i) = app.analysis.scene_at(cursor.line) {
         let total = app.analysis.scenes.len();
-        spans.push(Span::raw(format!(
-            "{GAP}{}",
-            app.texts.scene_of(i + 1, total)
-        )));
+        spans.push(Span::raw(format!("{GAP}{}", scene_place(app, i, total))));
     }
     if note == StatusNote::Show && !app.book_note.is_empty() {
         spans.push(Span::styled(
@@ -130,6 +127,17 @@ fn status_left<'a>(app: &App, chip: Span<'a>, note: StatusNote, name: &str) -> L
     )));
 
     Line::from(spans)
+}
+
+/// "Scene 2/5"; where the printed number is another, it is named too: "Scene 9A · 2/5".
+fn scene_place(app: &App, scene: usize, total: usize) -> String {
+    let position = scene + 1;
+    let number = app.scene_number(scene);
+    if number == position.to_string() {
+        return app.texts.scene_of(position, total);
+    }
+
+    app.texts.scene_numbered(number, position, total)
 }
 
 /// `text` without its last `cut` columns (at least one character stays), closed by an ellipsis.

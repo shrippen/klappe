@@ -22,7 +22,7 @@ impl App {
             .iter()
             .enumerate()
             .filter(|(i, scene)| {
-                let label = format!("{} {}", scene.display_number(*i), scene.heading);
+                let label = format!("{} {}", self.scene_number(*i), scene.heading);
                 label.to_lowercase().contains(&query)
             })
             .map(|(i, _)| i)
