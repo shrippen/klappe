@@ -140,25 +140,11 @@ pub fn config_dir() -> Result<PathBuf, StoreError> {
 
 /// The folders of the sources on this machine; a missing file is an empty map.
 pub fn read_source_paths(file: &Path) -> Result<SourcePaths, StoreError> {
-    let text = match fs::read_to_string(file) {
-        Ok(text) => text,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(SourcePaths::new()),
-        Err(e) => return Err(io_err(file, e)),
-    };
-
-    serde_norway::from_str(&text).map_err(|e| StoreError::Parse {
-        path: file.to_path_buf(),
-        message: e.to_string(),
-    })
+    Ok(files::read_yaml(file)?.unwrap_or_default())
 }
 
 pub fn write_source_paths(file: &Path, paths: &SourcePaths) -> Result<(), StoreError> {
-    let text = serde_norway::to_string(paths).map_err(|e| StoreError::Encode {
-        path: file.to_path_buf(),
-        message: e.to_string(),
-    })?;
-
-    files::write_atomic(file, text.as_bytes())
+    files::write_yaml(file, paths)
 }
 
 /// Every regular file below `root`, sorted by path. Symlinks are not followed, hidden files and
