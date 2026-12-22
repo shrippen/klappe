@@ -148,8 +148,8 @@ pub use klappe_export::{DrawingTexts, LampTexts, ShotColumns, ShotTexts, Texts, 
 pub use klappe_export::base64;
 // The screenplay's pages as they print, for a surface's print view (D-15).
 pub use klappe_export::{
-    Face as PrintFace, Placed, SheetPage, Underline as PrintUnderline, Watermark as PrintWatermark,
-    SCRIPT_ASCENT_PT, SCRIPT_FONT_PT,
+    Face as PrintFace, Placed, PlacedBox, SheetPage, Underline as PrintUnderline,
+    Watermark as PrintWatermark, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT,
 };
 pub use klappe_model::{
     same_character_name, same_place_name, Angle, Arrival, Blocked, CameraBody, CameraPresets,

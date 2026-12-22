@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../../qml"
+import Kante
 
 // PrintView (D-15, D-36): the pages as they print; emphasis shows as bold, italic and an
 // underline, never as marks.
@@ -14,8 +15,10 @@ TestCase {
 
     readonly property var sheet: ({
         fontPt: 12, ascentPt: 10,
-        pages: [{ width: 595, height: 842, texts: [
-            { x: 108, y: 82, bold: false, italic: false, underline: false, text: "Sie ist " },
+        pages: [{ width: 595, height: 842, boxes: [
+            { x: 108, y: 72, width: 57.6, height: 12, color: "#aac4e0" }
+        ], texts: [
+            { x: 108, y: 82, bold: false, italic: false, underline: false, text: "Sie ist ", shaded: true },
             { x: 165.6, y: 82, bold: true, italic: false, underline: false, text: "sehr" },
             { x: 201.6, y: 82, bold: false, italic: true, underline: false, text: "müde" },
             { x: 266.4, y: 82, bold: true, italic: true, underline: true, text: "allein" }
@@ -60,6 +63,20 @@ TestCase {
         compare(both.text, "allein")
     }
 
+    function test_a_field_lies_under_its_text_in_dark_ink() {
+        const view = createTemporaryObject(viewComponent, tc)
+        view.reload()
+        wait(50)
+
+        const field = findChild(view.itemAtIndex(0), "box.0")
+        verify(field)
+        compare(field.width, 57.6)
+        compare(field.y, 72)
+        verify(Qt.colorEqual(field.color, "#aac4e0"))
+        verify(Qt.colorEqual(line(view, 0).color, KanteStyle.stripInk))
+        verify(Qt.colorEqual(line(view, 1).color, KanteStyle.textColor))
+    }
+
     Component {
         id: narrowComponent
         PrintView { width: 400; height: 535; texts: de; controller: fake }
@@ -81,7 +98,10 @@ TestCase {
 
     readonly property var marked: ({
         fontPt: 12, ascentPt: 10,
-        pages: [{ width: 595, height: 842, texts: [],
+        pages: [{ width: 595, height: 842,
+            boxes: [{ x: 108, y: 396, width: 57.6, height: 12, color: "#aac4e0" }],
+            texts: [{ x: 108, y: 406, bold: false, italic: false, underline: false,
+                text: "ANNA", shaded: true }],
             watermark: { x: 100, y: 700, size: 40, angle: 54.7, text: "Alma Ostwald" } }]
     })
 
@@ -111,6 +131,21 @@ TestCase {
         fuzzyCompare(start.x, 100, 0.5)
         fuzzyCompare(start.y, 700, 0.5)
         verify(mark.mapToItem(mark.parent, mark.width, mark.baselineOffset).y < 700)
+    }
+
+    // K-15, K-16: the name at the bottom, the field over it, the line on top, as in the PDF.
+    function test_the_watermark_lies_under_field_and_text() {
+        const view = createTemporaryObject(markedComponent, tc)
+        view.reload()
+        wait(50)
+
+        const page = view.itemAtIndex(0)
+        const mark = findChild(page, "watermark")
+        const drawn = Array.from(mark.parent.children)
+        const at = item => drawn.indexOf(item)
+        verify(at(mark) >= 0)
+        verify(at(mark) < at(findChild(page, "box.0")))
+        verify(at(findChild(page, "box.0")) < at(findChild(page, "line.0")))
     }
 
     readonly property var threePages: ({

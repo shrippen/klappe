@@ -12,7 +12,7 @@
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //!                       [--scene-numbers] [--header] [--revisions] [--changed-pages]
-//!                       [--scenes <list> | --pages <list>]
+//!                       [--scenes <list> | --pages <list>] [--highlight <name>]...
 //! klappe-cli script-pdf … --watermark <name>                       (the name across every page)
 //! klappe-cli script-pdf … --out <folder> --watermark <name>… [--overwrite]
 //!                                                       (one `<title> - <name>.pdf` per name)
@@ -22,6 +22,7 @@
 //! klappe-cli script-fadein --project <folder> --out <file> [--language de|en]
 //! klappe-cli script-osf --project <folder> --out <file> [--language de|en]
 //! klappe-cli sides --project <folder> --figure <name> --out <file> [--language de|en]
+//!                  [--highlight <name>]...
 //! klappe-cli rename-figure --project <folder> --from <name> --to <name> [--language de|en]
 //! klappe-cli lock-version --project <folder> --name <name> [--language de|en]
 //! klappe-cli remove-version --project <folder> --id <version id> [--language de|en]
@@ -163,6 +164,9 @@ enum Command {
         /// The character's name or an alias, or a cue of the book.
         #[arg(long)]
         figure: String,
+        /// Lay a colour under the speeches of this character (K-15); repeat for more.
+        #[arg(long, value_name = "NAME")]
+        highlight: Vec<String>,
         /// The PDF to write.
         #[arg(long)]
         out: PathBuf,
@@ -315,9 +319,10 @@ fn main() -> ExitCode {
         Command::Sides {
             project,
             figure,
+            highlight,
             out,
             language,
-        } => sides_pdf(&project, &figure, &out, language_of(language)),
+        } => sides_pdf(&project, (&figure, highlight), &out, language_of(language)),
         Command::Versions(command) => command.run(),
         Command::Settings(args) => args.run(),
         Command::Material(args) => args.run(),

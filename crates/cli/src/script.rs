@@ -55,6 +55,10 @@ pub(crate) struct ScriptPdfArgs {
     /// Replace the PDFs of recipients that are in the folder already.
     #[arg(long, requires = "watermark")]
     overwrite: bool,
+    /// Lay a colour under the speeches of this character (K-15); repeat for more, each
+    /// gets its own.
+    #[arg(long, value_name = "NAME")]
+    highlight: Vec<String>,
 }
 
 impl ScriptPdfArgs {
@@ -123,6 +127,7 @@ impl ScriptPdfArgs {
                 Revisions::Off
             },
             watermark: None,
+            highlight: self.highlight.clone(),
         }
     }
 }
@@ -199,8 +204,14 @@ fn write_treatment_pdf(
 }
 
 /// Writes the sides of `figure`; the scene numbers are always printed.
-pub(crate) fn sides_pdf(project: &Path, figure: &str, out: &Path, language: Language) -> ExitCode {
+pub(crate) fn sides_pdf(
+    project: &Path,
+    (figure, highlight): (&str, Vec<String>),
+    out: &Path,
+    language: Language,
+) -> ExitCode {
     let print = ScriptPrint {
+        highlight,
         scene_numbers: SceneNumbers::Shown,
         header: HeaderLine::Off,
         language,
@@ -289,10 +300,7 @@ mod tests {
             std::env::temp_dir().join(format!("klappe-cli-script-{}.pdf", std::process::id()));
         let print = ScriptPrint {
             scene_numbers: SceneNumbers::Shown,
-            header: HeaderLine::Off,
-            language: Language::English,
-            revisions: Revisions::Off,
-            watermark: None,
+            ..Default::default()
         };
 
         let written = write_script_pdf(

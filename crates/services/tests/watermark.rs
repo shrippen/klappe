@@ -5,17 +5,16 @@ use std::path::{Path, PathBuf};
 
 use klappe_model::{Casting, Character, Contact, FigureColor, Person, Project};
 use klappe_services::{
-    error_text, Existing, HeaderLine, Language, PrintPart, Recipient, RecipientProblem, Revisions,
-    SceneNumbers, ScriptPrint, ServiceError, Session,
+    error_text, Existing, Language, PrintPart, Recipient, RecipientProblem, SceneNumbers,
+    ScriptPrint, ServiceError, Session,
 };
 
-const PRINT: ScriptPrint = ScriptPrint {
-    scene_numbers: SceneNumbers::Shown,
-    header: HeaderLine::Off,
-    language: Language::English,
-    revisions: Revisions::Off,
-    watermark: None,
-};
+fn base_print() -> ScriptPrint {
+    ScriptPrint {
+        scene_numbers: SceneNumbers::Shown,
+        ..Default::default()
+    }
+}
 
 const BOOK: &str = "Title: Nachtwache\n\nINT. SAAL – TAG\n\nANNA\nHallo.\n\n\
 INT. KÜCHE – TAG\n\nBERT\nJa.\n\n";
@@ -77,7 +76,12 @@ fn export(
     list: &[&str],
     existing: Existing,
 ) -> Result<Vec<PathBuf>, ServiceError> {
-    s.export_recipient_pdfs(out, &names(list), (&PRINT, &PrintPart::Book), existing)
+    s.export_recipient_pdfs(
+        out,
+        &names(list),
+        (&base_print(), &PrintPart::Book),
+        existing,
+    )
 }
 
 fn file_names(paths: &[PathBuf]) -> Vec<String> {
@@ -223,14 +227,19 @@ fn sides_and_scenes_carry_the_name_too() {
     {
         let dir = out.join(i.to_string());
         let written = s
-            .export_recipient_pdfs(&dir, &names(&["Alma"]), (&PRINT, part), Existing::Keep)
+            .export_recipient_pdfs(
+                &dir,
+                &names(&["Alma"]),
+                (&base_print(), part),
+                Existing::Keep,
+            )
             .unwrap();
         assert!(read(&written[0]).contains("(Alma) Tj"), "{part:?}");
 
         let one = dir.join("one.pdf");
         let print = ScriptPrint {
             watermark: Some("Bo".into()),
-            ..PRINT
+            ..base_print()
         };
         s.export_part_pdf(&one, &print, part).unwrap();
         assert!(read(&one).contains("(Bo) Tj"), "{part:?}");
@@ -255,10 +264,30 @@ fn the_print_view_shows_the_name() {
     let (mut s, _) = open("wm-view", "Nachtwache");
     let print = ScriptPrint {
         watermark: Some("Alma Ostwald".into()),
-        ..PRINT
+        ..base_print()
     };
 
     let pages = s.print_pages(&print);
 
     assert!(pages.iter().all(|p| p.watermark.is_some()));
+}
+
+#[test]
+fn sides_per_recipient_keep_their_colours() {
+    let (mut s, out) = open("wm-sides-colour", "Nachtwache");
+    let print = ScriptPrint {
+        highlight: vec!["Anna".into()],
+        ..base_print()
+    };
+    let part = PrintPart::Sides("Anna".into());
+
+    let written = s
+        .export_recipient_pdfs(&out, &names(&["Al", "Bo"]), (&print, &part), Existing::Keep)
+        .unwrap();
+
+    for (path, name) in written.iter().zip(["Al", "Bo"]) {
+        let pdf = read(path);
+        assert!(pdf.contains("re f Q"), "{pdf}");
+        assert!(pdf.contains(&format!("({name}) Tj")), "{pdf}");
+    }
 }

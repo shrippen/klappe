@@ -85,3 +85,31 @@ fn several_names_need_a_folder_and_blank_ones_are_refused() {
     assert!(errors(&blank).contains("No recipient"));
     assert!(!file.exists());
 }
+
+/// K-15 with K-16: every recipient's PDF has the colours and its own name.
+#[test]
+fn highlight_and_watermark_go_together() {
+    let (dir, out) = project("cli-wm-highlight");
+    let one = out.join("one.pdf");
+
+    let single = cli(&dir, &one, &["--highlight", "alpha", "--watermark", "Bo"]);
+    assert!(single.status.success(), "{}", errors(&single));
+    assert!(read(&one).contains("re f Q") && read(&one).contains("(Bo) Tj"));
+
+    let many = [
+        "--highlight",
+        "alpha",
+        "--watermark",
+        "Bo",
+        "--watermark",
+        "Cy",
+    ];
+    let output = cli(&dir, &out, &many);
+
+    assert!(output.status.success(), "{}", errors(&output));
+    for name in ["Bo", "Cy"] {
+        let pdf = read(&out.join(format!("Nachtwache - {name}.pdf")));
+        assert!(pdf.contains("re f Q"), "{pdf}");
+        assert!(pdf.contains(&format!("({name}) Tj")), "{pdf}");
+    }
+}

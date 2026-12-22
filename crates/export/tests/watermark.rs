@@ -30,6 +30,7 @@ fn sheet(paper: Paper, watermark: Option<&str>) -> ScriptSheet {
                 scene_number: None,
                 sections: Vec::new(),
                 revised: Revised::No,
+                highlight: None,
             }],
         }],
         scene_numbers: SceneNumbers::Hidden,
@@ -126,4 +127,21 @@ fn the_treatment_carries_the_name_too() {
     let pdf = treatment_pdf(&treatment, Paper::A4).unwrap();
 
     assert!(String::from_utf8_lossy(&pdf).contains("(Alma Ostwald) Tj"));
+}
+
+#[test]
+fn the_name_lies_under_the_highlight_and_both_under_the_text() {
+    let mut one = sheet(Paper::A4, Some("Alma Ostwald"));
+    one.pages[0].lines[0].highlight = Some(0);
+
+    let page = &script_sheet_pages(&one)[1];
+    assert!(page.watermark.is_some() && page.boxes.len() == 1);
+    let pdf = String::from_utf8_lossy(&script_pdf(&one)).into_owned();
+
+    // On the page of text, the second stream.
+    let text_page = &pdf[pdf.rfind("stream\nq 0.827").unwrap()..];
+    let mark = text_page.find("(Alma Ostwald) Tj").unwrap();
+    let field = text_page.find("re f Q").unwrap();
+    let line = text_page.find("(Hallo.) Tj").unwrap();
+    assert!(mark < field && field < line, "{text_page}");
 }

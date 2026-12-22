@@ -106,7 +106,8 @@ fn tab_turns_an_empty_line() {
     assert_eq!(tab_json("Text", "a"), "");
 }
 use klappe_services::{
-    PageBreak, Placed, PrintFace, PrintUnderline, PrintWatermark, SceneSpan, ScriptPages, SheetPage,
+    PageBreak, Placed, PlacedBox, PrintFace, PrintUnderline, PrintWatermark, SceneSpan,
+    ScriptPages, SheetPage,
 };
 
 /// Texts keep their place in points and their face.
@@ -129,6 +130,13 @@ fn a_page_lists_its_texts_in_points() {
             x_pt: 120.0,
             baseline_pt: 700.0,
         }),
+        boxes: vec![PlacedBox {
+            x_pt: 108.0,
+            y_pt: 72.0,
+            width_pt: 64.8,
+            height_pt: 12.0,
+            color: [0xaa, 0xc4, 0xe0],
+        }],
     };
 
     let v: serde_json::Value = serde_json::from_str(&print_json(&[page])).unwrap();
@@ -146,6 +154,10 @@ fn a_page_lists_its_texts_in_points() {
     assert_eq!(mark["angle"], 54.7);
     assert_eq!(mark["x"], 120.0);
     assert_eq!(mark["y"], 700.0);
+    assert_eq!(text["shaded"], true);
+    let field = &v["pages"][0]["boxes"][0];
+    assert_eq!(field["y"], 72.0);
+    assert_eq!(field["color"], "#aac4e0");
 }
 
 /// The layout reaches the editor as the lines the pages start at and each scene's page;

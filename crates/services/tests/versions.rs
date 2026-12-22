@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    Draft, HeaderLine, Laid, Language, OnOutside, RevisionColor, Revisions, Saved, SceneNumbering,
-    SceneNumbers, ScenePlace, SceneStatus, ScriptPrint, ServiceError, Session,
+    Draft, Laid, Language, OnOutside, RevisionColor, Revisions, Saved, SceneNumbering, ScenePlace,
+    SceneStatus, ScriptPrint, ServiceError, Session,
 };
 
 const VERSIONS_FILE: &str = "drehbuch/fassungen.toml";
@@ -250,13 +250,12 @@ fn the_revision_tells_new_and_changed_scenes() {
         .all(|d| d.status == SceneStatus::Same));
 }
 
-const PRINT: ScriptPrint = ScriptPrint {
-    scene_numbers: SceneNumbers::Hidden,
-    header: HeaderLine::Off,
-    language: Language::English,
-    revisions: Revisions::On,
-    watermark: None,
-};
+fn base_print() -> ScriptPrint {
+    ScriptPrint {
+        revisions: Revisions::On,
+        ..Default::default()
+    }
+}
 
 fn pdf_of(s: &mut Session, name: &str, print: &ScriptPrint) -> String {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -270,7 +269,7 @@ fn the_pdf_marks_changed_lines_only_with_a_locked_version() {
     let (_, mut s) = session("versions-pdf", &book(&THREE));
 
     // No version yet: no marks, no header.
-    let pdf = pdf_of(&mut s, "versions-pdf-none.pdf", &PRINT);
+    let pdf = pdf_of(&mut s, "versions-pdf-none.pdf", &base_print());
     assert!(
         !pdf.contains("(*) Tj") && !pdf.contains("(**) Tj") && !pdf.contains("Revision"),
         "{pdf}"
@@ -283,14 +282,14 @@ fn the_pdf_marks_changed_lines_only_with_a_locked_version() {
     s.set_script_text(&text);
 
     // The second version would be blue: its mark is `**`.
-    let pdf = pdf_of(&mut s, "versions-pdf-on.pdf", &PRINT);
+    let pdf = pdf_of(&mut s, "versions-pdf-on.pdf", &base_print());
     assert_eq!(pdf.matches("(**) Tj").count(), 1, "{pdf}");
     assert_eq!(pdf.matches("(*) Tj").count(), 0, "{pdf}");
     assert!(pdf.contains("(Blue Revision"), "{pdf}");
 
     let off = ScriptPrint {
         revisions: Revisions::Off,
-        ..PRINT
+        ..base_print()
     };
     let pdf = pdf_of(&mut s, "versions-pdf-off.pdf", &off);
     assert!(
@@ -313,7 +312,7 @@ fn the_next_colour_follows_the_last_version_even_after_a_delete() {
     assert_eq!(colours, vec![RevisionColor::Blue, RevisionColor::Pink]);
 
     // The header names the colour after the last one: yellow.
-    let pdf = pdf_of(&mut s, "versions-after-delete.pdf", &PRINT);
+    let pdf = pdf_of(&mut s, "versions-after-delete.pdf", &base_print());
     assert!(pdf.contains("(Yellow Revision"), "{pdf}");
 }
 
