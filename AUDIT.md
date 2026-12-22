@@ -32,6 +32,7 @@ Betroffen sind Bücher, die noch nicht in Klappe gespeichert wurden, und Projekt
 Vorschlag: Der ältere Weg entfällt, alle Stellen fragen den neueren. Aufwand mittel. Risiko gering bis mittel; Tests gibt es, die Fälle ohne Nummern kommen zuerst dazu.
 
 Beleg: alter Weg `crates/services/src/script_refs.rs:159`, `:173`, `:232`, `:248`, `:261`, benutzt in `session/uses.rs:20`, `:49`, `:70`, `session/scene.rs:363`, `:451`; neuer Weg `session/scene_book.rs:81`.
+- Behoben: #645
 
 ### 2. In sechs Formularen geht Getipptes verloren, wenn sich das Projekt ändert
 Person, Figur, Element, Drehort im Projektdialog, Spielort und Szene füllen ihre Felder neu, sobald sich irgendwo im Projekt etwas ändert: durch Rückgängig, den Assistenten oder den Abgleich. Was noch nicht übernommen ist, ist dann weg. Nachgestellt bei der Person: Eine getippte Telefonnummer wurde durch die alte ersetzt, als sich eine andere Person änderte. Die übrigen fünf sind gleich gebaut.
