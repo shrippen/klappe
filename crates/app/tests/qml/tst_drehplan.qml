@@ -250,6 +250,69 @@ TestCase {
         verify(strip(view, "strip.s2").activeFocus)
     }
 
+    // Long enough for a removed row to be destroyed: until then it still says it has the focus.
+    readonly property int rowsGone: 100
+
+    // The first day with these strips; a removal takes them out as the edit would.
+    function noteView(width, strips) {
+        const view = makeView(width)
+        fake.board.shown.days[0].strips = strips
+        fake.sessionRevision++
+        waitForRendering(view)
+        fake.apply = edit => fake.board.shown.days[0].strips.splice(edit.RemoveStrip.at, 1)
+        return view
+    }
+
+    function note(kind, text) {
+        return { kind: kind, note: text }
+    }
+
+    function test_delete_of_a_note_focuses_the_next_strip() {
+        const view = noteView(1500, [note("break", "a"), note("move", "b")])
+        strip(view, "note.d1.0").forceActiveFocus()
+
+        keyClick(Qt.Key_Delete)
+        wait(rowsGone)
+
+        tryVerify(() => strip(view, "note.d1.0").activeFocus, 1000, "the focus is gone")
+    }
+
+    function test_delete_of_the_last_note_focuses_the_one_before() {
+        const view = noteView(1500, [fake.scene("s1", "1", ""), note("break", "a")])
+        strip(view, "note.d1.1").forceActiveFocus()
+
+        keyClick(Qt.Key_Delete)
+        wait(rowsGone)
+
+        tryVerify(() => strip(view, "strip.s1").activeFocus, 1000, "the focus is gone")
+    }
+
+    function test_delete_of_the_only_strip_focuses_the_day() {
+        const view = noteView(1500, [note("break", "a")])
+        strip(view, "note.d1.0").forceActiveFocus()
+
+        keyClick(Qt.Key_Delete)
+        wait(rowsGone)
+
+        tryVerify(() => strip(view, "day.d1").activeFocus, 1000, "the focus is gone")
+    }
+
+    function test_the_menu_removes_a_note_and_keeps_the_focus() {
+        const view = noteView(1500, [note("break", "a"), fake.scene("s1", "1", "")])
+        const row = strip(view, "note.d1.0")
+        row.forceActiveFocus()
+        keyClick(Qt.Key_Menu)
+        const item = findChild(view, "unschedule")
+        tryVerify(() => item.visible && item.height > 0)
+        waitForRendering(view)
+
+        mouseClick(item)
+        wait(rowsGone)
+
+        compare(fake.edits.length, 1, edits())
+        tryVerify(() => strip(view, "strip.s1").activeFocus, 1000, "the focus is gone")
+    }
+
     function test_a_day_head_prints_its_sums() {
         const view = makeView(1500)
 
