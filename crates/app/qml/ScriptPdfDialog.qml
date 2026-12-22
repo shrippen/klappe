@@ -37,7 +37,7 @@ FormDialog {
     /// of numbers or the character's name.
     property string scope: "book"
     property string selection: ""
-    /// The characters with a reply, `{ id, name, replies }` each, read when sides are chosen.
+    /// The characters with a reply, `{ name, replies }` each, read when sides are chosen.
     property var figures: []
     /// A typed list waits for a pause before it is checked: a check lays out the whole book.
     property bool typing: false

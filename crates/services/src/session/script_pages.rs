@@ -29,8 +29,9 @@ pub enum Laid {
 
 impl Session {
     /// Lays the screenplay out again and keeps the result (DN-02). Nothing else keeps one:
-    /// typing in the screenplay never lays out (`check_part` lays out for itself). A surface calls this (or `paginate_if_changed`) when 5 s have passed
-    /// without a key, and `export_script_pdf` and the printing call it themselves. `fallback` is the surface's
+    /// typing in the screenplay never lays out (`check_part` lays out for itself). A surface
+    /// calls this (or `paginate_if_changed`) when 5 s have passed without a key, and
+    /// `export_script_pdf` and the printing call it themselves. `fallback` is the surface's
     /// language, used for the words (MORE) and (CONT'D) while the project has none.
     pub fn paginate(&mut self, fallback: Language) {
         let text = self.script_text().to_owned();
