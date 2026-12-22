@@ -140,6 +140,8 @@ ColumnLayout {
 
     AppFileDialog {
         id: picker
+        objectName: "picker"
+        returnTo: section.Window.window
         title: section.texts.t("locations.addPhotos")
         fileMode: FileDialog.OpenFiles
         nameFilters: [section.texts.t("locations.photoFilter")]
