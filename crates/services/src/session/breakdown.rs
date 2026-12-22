@@ -378,9 +378,13 @@ impl Session {
             .collect()
     }
 
-    /// A character with a cue in the scene is in it already: adding it to the sheet is refused.
+    /// A character with a cue in the scene is in it: neither adding it to the sheet nor turning
+    /// it down makes sense, both are refused.
     pub(super) fn check_sheet_character(&self, edit: &ProjectEdit) -> Result<(), ServiceError> {
-        let ProjectEdit::Breakdown(BreakdownEdit::AddSceneCharacter { scene, character }) = edit
+        let ProjectEdit::Breakdown(
+            BreakdownEdit::AddSceneCharacter { scene, character }
+            | BreakdownEdit::ExcludeSceneCharacter { scene, character },
+        ) = edit
         else {
             return Ok(());
         };

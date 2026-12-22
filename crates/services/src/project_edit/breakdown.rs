@@ -93,7 +93,8 @@ pub enum BreakdownEdit {
         scene: String,
         character: String,
     },
-    /// Turns the suggestion of a silent character down for this scene (K-68).
+    /// Turns the suggestion of a silent character down for this scene (K-68). Refused for one
+    /// that has a line in it.
     ExcludeSceneCharacter {
         scene: String,
         character: String,

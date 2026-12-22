@@ -9,7 +9,13 @@
 //!
 //! book scenes ─► words and characters per kind ─► per scene, the book's figures
 //!             └► text ─► most frequent words (`words.rs`)
+//!
+//! book scenes ─► characters in each + replies ─► by gender (`gender_table.rs`)
 //! ```
+
+// A child, so it reads the replies without opening them to the session.
+#[path = "gender_table.rs"]
+mod gender_table;
 
 use std::collections::HashMap;
 
@@ -200,14 +206,14 @@ impl Session {
     }
 
     /// The statistics: the length of the book, the characters, the places and the times of
-    /// day. The table of the scenes is at `SCENE_TABLE`.
+    /// day, the genders if any is stated. The table of the scenes is at `SCENE_TABLE`.
     pub(super) fn statistic_tables(&self, language: Language) -> Vec<ReportTable> {
         let t = |k: &str| language.text(k);
         let scene_head = t("report.scenes");
         let length_head = t("report.length");
         let (places, times) = self.length_rows(language);
 
-        vec![
+        let mut tables = vec![
             ReportTable {
                 title: t("report.statLength"),
                 head: vec![t("report.pages"), t("report.minutes")],
@@ -237,8 +243,11 @@ impl Session {
             self.appearance_table(language),
             self.scene_table(language),
             self.book_table(language),
-            self.words_table(language),
-        ]
+        ];
+        tables.extend(self.gender_tables(language));
+        tables.push(self.words_table(language));
+
+        tables
     }
 
     /// The whole screenplay in pages and estimated minutes, as the layout has it (DB-32);
