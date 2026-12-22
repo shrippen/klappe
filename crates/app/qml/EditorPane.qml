@@ -11,6 +11,8 @@ import Kante
 //  - Deleting asks first (`removeQuestion`).
 //  - A refusal of the controller shows as its message above the fields, and nothing typed
 //    is lost.
+//  - What is typed stays while the project changes elsewhere: the fields are filled anew only
+//    for another entry, other stored values of this one, or after its own Apply.
 ColumnLayout {
     id: pane
 
@@ -34,6 +36,12 @@ ColumnLayout {
     property var preview: function () { return [] }
     // Extra buttons beside Apply and Delete.
     property alias extras: extraRow.data
+    // The stored values of `item` the fields show, e.g. [name, address].
+    property var values: function () { return [] }
+    // Puts those values, or a new entry's defaults, into the fields.
+    property var load: function () {}
+    // The entry the fields were filled from; "" before the first time.
+    property string loadedFrom: ""
     // The fields; the pane's own parts stand around them.
     default property alias fields: fieldsColumn.data
 
@@ -53,6 +61,17 @@ ColumnLayout {
         controller.clearStatus()
     }
 
+    // The entry as the fields would show it: "new", or its id and stored values.
+    function snapshot() {
+        return item ? JSON.stringify([item.id, values()]) : "new"
+    }
+
+    // Fills the fields whatever is typed: a form opened anew.
+    function fill() {
+        loadedFrom = snapshot()
+        load()
+    }
+
     function apply() {
         controller.clearStatus()
         const changes = preview()
@@ -66,9 +85,14 @@ ColumnLayout {
     function commit() {
         pendingChanges = []
         const result = submit()
-        if (result) {
-            done(result)
+        if (!result) {
+            return
         }
+        // The fields show what was stored, which may be less than was typed (blanks).
+        if (item) {
+            fill()
+        }
+        done(result)
     }
 
     function ask() {
@@ -88,7 +112,13 @@ ColumnLayout {
         return texts.t(change.kind === "number" ? "change.number" : "change.heading", args)
     }
 
-    onItemChanged: reset()
+    onItemChanged: {
+        reset()
+        // A project change brings the same entry as a new object.
+        if (snapshot() !== loadedFrom) {
+            fill()
+        }
+    }
     spacing: Kirigami.Units.smallSpacing
 
     KanteHeading {

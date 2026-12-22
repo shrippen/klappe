@@ -33,7 +33,11 @@ EditorPane {
         return controller.removeLocationAsk(item.id)
     }
 
-    function load() {
+    values: function () {
+        return [item.name, item.width, item.depth, item.height, item.venue, item.latitude, item.longitude, item.north]
+    }
+
+    load: function () {
         nameField.text = item ? item.name : ""
         widthField.text = texts.num(item ? item.width : defaultWidth, 2)
         depthField.text = texts.num(item ? item.depth : defaultDepth, 2)
@@ -60,8 +64,6 @@ EditorPane {
     function site() {
         return JSON.stringify([latitudeField.text, longitudeField.text, northField.text])
     }
-
-    onItemChanged: load()
 
     submit: function () {
         if (!item) {

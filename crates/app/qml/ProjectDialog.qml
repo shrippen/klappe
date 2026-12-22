@@ -448,7 +448,7 @@ Item {
     function add(list, form) {
         list.currentId = ""
         adding = true
-        form.load()
+        form.fill()
         form.reset()
     }
 

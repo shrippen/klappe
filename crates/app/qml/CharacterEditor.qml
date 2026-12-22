@@ -55,7 +55,11 @@ EditorPane {
         return typed === "" || hasAlias(typed) ? aliases : aliases.concat([typed])
     }
 
-    function load() {
+    values: function () {
+        return [item.name, item.short, item.color, item.size, item.group, item.aliases]
+    }
+
+    load: function () {
         aliases = item ? item.aliases.slice() : []
         aliasField.text = ""
         nameField.text = item ? item.name : ""
@@ -66,8 +70,6 @@ EditorPane {
         groupSwitch.checked = group >= minGroup
         groupSize.value = group >= minGroup ? group : minGroup
     }
-
-    onItemChanged: load()
 
     preview: function () {
         if (!item) {
