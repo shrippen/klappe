@@ -45,6 +45,7 @@
   "result.failed": "Failed: not every copy is right.",
   "result.refused": "The offload could not start or was stopped: {error}",
   "result.counts": "{copied} copies written, {skipped} already there, {conflicts} conflicts, {failures} failed",
+  "device.replaced": "Device id was unusable, made a new one; old file: {file}",
   "result.problems": "Problems",
   "result.again": "New offload",
   "stop.title": "The offload is still running",

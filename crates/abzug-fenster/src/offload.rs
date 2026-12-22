@@ -4,6 +4,7 @@
 use crate::plan::Plan;
 use klappe_abzug::{run, Config, FileState, Progress, SingleTarget, Summary, Template};
 use serde::Serialize;
+use std::path::Path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -41,6 +42,8 @@ pub(crate) struct Outcome {
     pub failures: usize,
     /// One line per conflict or failure.
     pub problems: Vec<String>,
+    /// The name of the copy of an unusable device id that was replaced.
+    pub replaced_device: Option<String>,
 }
 
 fn update_of(progress: &Progress) -> Update {
@@ -78,6 +81,13 @@ fn update_of(progress: &Progress) -> Update {
 }
 
 fn outcome_of(sum: Summary) -> Outcome {
+    // The name only, its folder is long.
+    let replaced_device = sum
+        .replaced_device
+        .as_deref()
+        .and_then(Path::file_name)
+        .map(|name| name.to_string_lossy().into_owned());
+
     Outcome {
         state: sum.state,
         error: None,
@@ -88,6 +98,7 @@ fn outcome_of(sum: Summary) -> Outcome {
         conflicts: sum.conflicts,
         failures: sum.failures,
         problems: sum.problems,
+        replaced_device,
     }
 }
 
@@ -102,6 +113,7 @@ fn refused(error: String) -> Outcome {
         conflicts: 0,
         failures: 0,
         problems: Vec::new(),
+        replaced_device: None,
     }
 }
 
@@ -138,7 +150,6 @@ mod tests {
     use crate::testdir::scratch;
     use klappe_abzug::ProxyPlace;
     use std::fs;
-    use std::path::Path;
 
     fn write(path: &Path, bytes: &[u8]) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -231,6 +242,32 @@ mod tests {
         assert_eq!(again.state, FileState::Conflict);
         assert_eq!(again.conflicts, 1);
         assert_eq!(again.problems.len(), 1);
+    }
+
+    #[test]
+    fn a_replaced_device_id_is_named_and_is_no_problem() {
+        let sum = Summary {
+            files: 1,
+            bytes: 2,
+            copied: 2,
+            skipped: 0,
+            conflicts: 0,
+            failures: 0,
+            state: FileState::Ok,
+            problems: Vec::new(),
+            manifests: Vec::new(),
+            project_report: None,
+            replaced_device: Some("/c/klappe/geraet.unbrauchbar".into()),
+        };
+
+        let outcome = outcome_of(sum);
+
+        assert_eq!(
+            outcome.replaced_device.as_deref(),
+            Some("geraet.unbrauchbar")
+        );
+        assert_eq!(outcome.state, FileState::Ok);
+        assert!(outcome.problems.is_empty());
     }
 
     #[test]

@@ -44,6 +44,16 @@ ColumnLayout {
             })
     }
 
+    // A new device id is news, no fault of the run.
+    QQC2.Label {
+        objectName: "deviceNotice"
+        Layout.fillWidth: true
+        visible: section.outcome !== null && !!section.outcome.replaced_device
+        text: visible ? section.texts.t("device.replaced", {file: section.outcome.replaced_device}) : ""
+        wrapMode: Text.Wrap
+        color: KanteStyle.textColor
+    }
+
     KanteSectionLabel {
         Layout.fillWidth: true
         visible: section.outcome !== null && section.outcome.problems.length > 0

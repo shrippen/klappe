@@ -45,21 +45,12 @@ fn valid(id: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// The id kept in `<config>/klappe/geraet`; created when missing. Says on stderr when an
-/// unusable file was replaced.
-pub(crate) fn device_id() -> Result<String, AbzugError> {
-    let (id, kept) = device_id_in(&config_dir()?)?;
-    if let Some(kept) = kept {
-        eprintln!(
-            "klappe-abzug: the device id was unusable; made a new one, the old file is kept as {}",
-            kept.display()
-        );
-    }
-
-    Ok(id)
+/// The id kept in `<config>/klappe/geraet`, created when missing; and, when an unusable file
+/// was replaced, where its copy is.
+pub(crate) fn device_id() -> Result<(String, Option<PathBuf>), AbzugError> {
+    device_id_in(&config_dir()?)
 }
 
-/// The id and, when an unusable file was replaced, where its copy is.
 fn device_id_in(config: &Path) -> Result<(String, Option<PathBuf>), AbzugError> {
     let dir = config.join(APP_DIR);
     let file = dir.join(FILE_NAME);

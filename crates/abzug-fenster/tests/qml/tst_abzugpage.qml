@@ -257,6 +257,36 @@ TestCase {
         compare(fake.calls[0][0], "again")
     }
 
+    function finished(replaced) {
+        ready()
+        fake.state = "finished"
+        fake.outcomeJson = JSON.stringify({
+            state: "ok", error: null, files: 1, bytes: 2,
+            copied: 2, skipped: 0, conflicts: 0, failures: 0, problems: [],
+            replaced_device: replaced
+        })
+        return make()
+    }
+
+    function test_a_replaced_device_id_is_told() {
+        const page = finished("geraet.unbrauchbar")
+
+        const line = find(page, "deviceNotice")
+        verify(line)
+        verify(line.visible)
+        compare(line.text, "Gerätekennung war unbrauchbar, neue angelegt; alte Datei: geraet.unbrauchbar")
+        verify(!Qt.colorEqual(line.color, KanteStyle.negativeTextColor))
+        compare(find(page, "resultBanner").kind, KanteCallout.Kind.Ok)
+    }
+
+    function test_without_a_replaced_device_id_there_is_no_line() {
+        const page = finished(null)
+
+        const line = find(page, "deviceNotice")
+        verify(line)
+        compare(line.visible, false)
+    }
+
     function test_finished_failed_lists_the_problems() {
         ready()
         fake.state = "finished"
