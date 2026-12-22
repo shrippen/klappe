@@ -11,6 +11,8 @@ use klappe_services::{
 
 use super::*;
 
+mod waits;
+
 /// Every file below `root` with its content and time, hidden ones too.
 type Snapshot = BTreeMap<String, (Vec<u8>, SystemTime)>;
 

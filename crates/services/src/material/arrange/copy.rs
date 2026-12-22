@@ -8,8 +8,9 @@
 //! 2  …/kopie-….yaml     state: switching    only once every file is proven
 //! 3  quellen.yaml       the source is the new folder
 //! 4  material/<id>.yaml the catalogue names the new paths
-//! 5  target/ascmhl/     the checksum list, if one came along, names them too
-//! 6  …/kopie-….yaml     state: done
+//! 5  …/kopie-….yaml     state: listing      from here on never taken back
+//! 6  target/ascmhl/     the checksum list, if one came along, names them too
+//! 7  …/kopie-….yaml     state: done
 //!
 //! undo  state: undoing ─► quellen.yaml ─► catalogue ─► log removed     the copy stays
 //! ```
@@ -19,16 +20,20 @@
 //! content. A failed step 3 or 4 goes back to the old folder.
 //!
 //! `end_open_copy` ends what was cut off, before anything reads or moves files. Undoing: the
-//! rest, each step once or again alike. Switching:
+//! rest, each step once or again alike. Switching, cut off between 2 and 5:
 //!
 //! ```text
-//! new folder holds every file (name, size) ─► steps 3 to 6
+//! new folder holds every file (name, size) ─► steps 3 to 7
 //! else, old folder holds every one         ─► undo; `ListReport::taken_back` says so
-//! else (e.g. both drives out)              ─► nothing, the log waits
+//! else (e.g. both drives out)              ─► the log waits
 //! ```
 //!
-//! A new folder pulled between 4 and 6 leaves the log switching (the list is owed): found still
-//! out, the source goes back to the old folder.
+//! System files (`.DS_Store`, …) count neither here nor for an undo.
+//!
+//! Listing: with the new folder here, 6 and 7, whatever it lacks; else the log waits.
+//!
+//! While a log waits, the source is not sorted or copied: the log's paths are those of now.
+//! Reading goes on and says so (`ListReport::waiting`).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -45,6 +50,11 @@ use super::{continue_list, is_here, plan_key, ListReport, OnFile, SortOptions};
 use crate::catalog::Language;
 use crate::error::ServiceError;
 use crate::material::{MaterialProblem, Materials};
+
+/// The names of macOS' and Windows' own files.
+const SYSTEM_FILES: [&str; 2] = [".DS_Store", "Thumbs.db"];
+/// macOS keeps what a drive cannot hold of `x` in `._x`.
+const APPLE_DOUBLE: &str = "._";
 
 /// What to copy, as the user saw it.
 #[derive(Debug, Clone)]
@@ -90,6 +100,27 @@ pub struct CopyReport {
     pub left_out: Vec<String>,
 }
 
+/// A change of folder that cannot end yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingChange {
+    pub old_folder: PathBuf,
+    pub new_folder: PathBuf,
+    /// One file the new folder lacks.
+    pub missing: PathBuf,
+}
+
+impl WaitingChange {
+    fn of(log: CopyLog) -> Self {
+        let missing = first_missing(&log).unwrap_or_default();
+
+        WaitingChange {
+            missing: log.new_folder.join(missing),
+            old_folder: log.old_folder,
+            new_folder: log.new_folder,
+        }
+    }
+}
+
 /// Why a file keeps the source from changing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MissReason {
@@ -133,6 +164,7 @@ impl Materials {
         let id = &request.source;
         let _lock = self.lock()?;
         self.end_open_runs(id, watch.on_file)?;
+        self.check_waiting(id)?;
         self.check_target(id, &request.target)?;
 
         let root = self.folder(id)?;
@@ -145,12 +177,15 @@ impl Materials {
             root: &root,
             target: &request.target,
             moves: &planned.plan.moves,
+            begun: klappe_store::folder_id(&request.target),
         };
         let proven = proof.run(&planned.catalog, watch.cancel, watch.on_count)?;
 
         let log = CopyLog::new(id, &self.device()?, proof.plan(&proven));
         klappe_store::write_copy_log(&self.dir, &log)?;
         self.switch_or_stay(&log)?;
+        // One given up just before is no news now: the source is at the new folder.
+        self.list.borrow_mut().taken_back = None;
         self.list.borrow_mut().add(ListReport {
             fault: proven.list_fault,
             ..ListReport::default()
@@ -216,6 +251,21 @@ impl Materials {
         Ok(logs)
     }
 
+    /// The change of source `id` that waits, once `end_open_runs` did what it could.
+    pub(super) fn waiting(&self, id: &str) -> Result<Option<WaitingChange>, ServiceError> {
+        let log = self.open_copies(id)?.into_iter().next();
+
+        Ok(log.map(WaitingChange::of))
+    }
+
+    /// Refuses to change the paths of a source while a change of its folder waits.
+    pub(super) fn check_waiting(&self, id: &str) -> Result<(), ServiceError> {
+        match self.waiting(id)? {
+            Some(change) => Err(MaterialProblem::ChangeWaits(change).into()),
+            None => Ok(()),
+        }
+    }
+
     /// Does the rest of a change of folder that was cut off. Needs the lock.
     pub(super) fn end_open_copy(&self, log: CopyLog, on_file: OnFile) -> Result<(), ServiceError> {
         match log.state {
@@ -228,6 +278,7 @@ impl Materials {
             }
             // Neither folder is whole: to decide when one is.
             CopyState::Switching => Ok(()),
+            CopyState::Listing => self.end_switched(log, on_file),
             CopyState::Undoing => self.end_undone(&log),
             CopyState::Done => Ok(()),
         }
@@ -284,11 +335,18 @@ impl Materials {
         self.save(&catalog)
     }
 
-    /// Continues the checksum list that came along and ends the log. With the new folder out,
-    /// the log stays open for the list.
+    /// Marks the source as changed for good, continues the checksum list that came along and
+    /// ends the log. With the new folder out, the log stays open for the list.
     fn end_switched(&self, mut log: CopyLog, on_file: OnFile) -> Result<(), ServiceError> {
+        if log.state != CopyState::Listing {
+            log.state = CopyState::Listing;
+            klappe_store::write_copy_log(&self.dir, &log)?;
+        }
         let root = &log.new_folder;
-        if !log.moves.is_empty() && !is_here(root, &self.load(&log.source)?) {
+        let here = || -> Result<bool, ServiceError> {
+            Ok(all_arrived(&log) || is_here(root, &self.load(&log.source)?))
+        };
+        if !log.moves.is_empty() && !here()? {
             return Ok(());
         }
         let renamed: Vec<Renamed> = log
@@ -320,11 +378,12 @@ impl Materials {
             return Err(MaterialProblem::PlaceTaken(path).into());
         }
 
+        let was = log.state;
         log.state = CopyState::Undoing;
         klappe_store::write_copy_log(&self.dir, &log)?;
         if let Err(error) = self.end_undone(&log) {
             if self.point_at(&id, &log.new_folder).is_ok() {
-                log.state = CopyState::Done;
+                log.state = was;
                 klappe_store::write_copy_log(&self.dir, &log)?;
             }
             return Err(error);
@@ -368,6 +427,8 @@ struct Proof<'a> {
     target: &'a Path,
     /// The files the template moves; all others keep their path.
     moves: &'a [PathChange],
+    /// The folder at the target's path when the run began.
+    begun: Option<FolderId>,
 }
 
 /// A source whose every file is proven at the target.
@@ -388,7 +449,6 @@ impl Proof<'_> {
         cancel: &AtomicBool,
         on_count: &mut dyn FnMut(CopyCount),
     ) -> Result<Proven, ServiceError> {
-        let begun = klappe_store::folder_id(self.target);
         let tree = klappe_store::read_source_tree(self.root)?;
         if tree.files.is_empty() {
             return Err(MaterialProblem::NothingToCopy.into());
@@ -408,7 +468,7 @@ impl Proof<'_> {
         if cancel.load(Ordering::Relaxed) {
             return Err(MaterialProblem::CopyCancelled.into());
         }
-        self.look_again(&tree, begun)?;
+        self.look_again(&tree)?;
         // Each new folder level up to the target, before the log relies on the files.
         klappe_store::sync_moves(self.target, &steps(&tree, self.moves));
         let mut spelling = Spelling::new(self.target);
@@ -422,10 +482,8 @@ impl Proof<'_> {
     }
 
     /// The last look before the log: the folder the run began with still holds every file.
-    fn look_again(&self, tree: &SourceTree, begun: Option<FolderId>) -> Result<(), ServiceError> {
-        if begun.is_none() || klappe_store::folder_id(self.target) != begun {
-            return Err(MaterialProblem::TargetGone.into());
-        }
+    fn look_again(&self, tree: &SourceTree) -> Result<(), ServiceError> {
+        self.same_target()?;
 
         let lost: Vec<CopyMiss> = tree
             .files
@@ -437,6 +495,15 @@ impl Proof<'_> {
         match lost.is_empty() {
             true => Ok(()),
             false => Err(MaterialProblem::CopyFailed(lost).into()),
+        }
+    }
+
+    /// Refuses another folder at the target's path, as the mount point an unplugged drive
+    /// leaves: nothing is written there.
+    fn same_target(&self) -> Result<(), MaterialProblem> {
+        match self.begun.is_some() && klappe_store::folder_id(self.target) == self.begun {
+            true => Ok(()),
+            false => Err(MaterialProblem::TargetGone),
         }
     }
 
@@ -479,6 +546,7 @@ impl Proof<'_> {
                 misses.push(CopyMiss::new(&step.from, MissReason::Taken));
                 continue;
             }
+            self.same_target()?;
             let job = CopyJob {
                 source: self.root,
                 target: self.target,
@@ -592,32 +660,49 @@ fn changed(before: &SourceTree, after: &SourceTree) -> Vec<CopyMiss> {
 
 /// Whether the new folder of `log` holds every copied file under its new name.
 fn all_arrived(log: &CopyLog) -> bool {
+    first_missing(log).is_none()
+}
+
+/// The new name of the first copied file that the new folder of `log` lacks.
+fn first_missing(log: &CopyLog) -> Option<&str> {
     let new: HashMap<&str, &str> = log
         .moves
         .iter()
         .map(|step| (step.from.as_str(), step.to.as_str()))
         .collect();
     let root = &log.new_folder;
-    // The checksum list grows when it is continued (step 5): there, the name must do.
+    // The checksum list grows when it is continued (step 6): there, the name must do.
     let history = klappe_mhl::history_dir(root);
 
-    log.files.iter().all(|file| {
-        let at = new
-            .get(file.path.as_str())
-            .copied()
-            .unwrap_or(file.path.as_str());
-        if root.join(at).starts_with(&history) {
-            return root.join(at).is_file();
-        }
-        klappe_store::holds_file(root, at, file.size)
-    })
+    log.files
+        .iter()
+        .filter(|file| !is_system_file(&file.path))
+        .map(|file| {
+            let path = file.path.as_str();
+            (new.get(path).copied().unwrap_or(path), file.size)
+        })
+        .find(|(at, size)| {
+            if root.join(at).starts_with(&history) {
+                return !root.join(at).is_file();
+            }
+            !klappe_store::holds_file(root, at, *size)
+        })
+        .map(|(at, _)| at)
 }
 
 /// The first of the copied files that the folder they came from does not hold any more.
 fn first_lost<'a>(old: &Path, files: &'a [CopiedFile]) -> Option<&'a CopiedFile> {
     files
         .iter()
+        .filter(|file| !is_system_file(&file.path))
         .find(|file| !klappe_store::holds_file(old, &file.path, file.size))
+}
+
+/// What file managers write and rewrite on their own: no part of the material.
+fn is_system_file(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+
+    SYSTEM_FILES.contains(&name) || name.starts_with(APPLE_DOUBLE)
 }
 
 /// An old path of the undo that another file of the catalogue has by now.

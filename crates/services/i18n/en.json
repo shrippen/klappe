@@ -2099,6 +2099,7 @@
  "material.copy.takenBack": "A copy that was cut off is incomplete, files are missing in {name}. The source is the old folder again.",
  "error.copyTargetFull": "No room left at the target (or a quota is reached). Nothing was changed; the next run uses what is copied.",
  "material.copy.notEmpty": "The target folder is not empty; what is there is read in as well.",
+ "material.copy.waits": "An interrupted change from {old} to {new} is waiting, {name} is missing. Until then this source is neither sorted nor copied.",
  "material.copy.last": "Last copied to another folder: {n} file(s), {time}",
  "material.busyProject": "Only once the material is free: it is being read or moved right now.",
  "material.offloadTaken": "Offload {card} read: {count} file(s)",

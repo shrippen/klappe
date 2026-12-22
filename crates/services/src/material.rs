@@ -29,7 +29,7 @@ use klappe_store::{MoveLog, SourcePaths};
 
 pub use arrange::{
     CopyCount, CopyMiss, CopyReport, CopyRequest, CopyWatch, ListReport, MissReason, OnFile,
-    SortOptions,
+    SortOptions, WaitingChange,
 };
 pub use arrange_view::{
     copied_text, copy_progress_text, list_progress_text, list_warning, sorted_text,

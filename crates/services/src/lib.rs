@@ -85,7 +85,7 @@ pub use material::{
     CopyRequest, CopyWatch, FileRow, ListReport, MaterialProblem, MaterialRole, MaterialTask,
     MaterialView, Materials, MediaKind, MissReason, Offload, OnFile, Part, Pending, ProbeTool,
     Proposal, ProxyPlace, Reason, RecordingRow, RoleList, SortLine, SortOptions, SortPreview,
-    SortRun, SortTemplate, SourceRow, SuggestionRow, Waiting,
+    SortRun, SortTemplate, SourceRow, SuggestionRow, Waiting, WaitingChange,
 };
 pub use measure::measure_angle_deg;
 pub use number::{read_number, Range, Unit};

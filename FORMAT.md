@@ -1067,14 +1067,25 @@ dort liegende Datei mit gleichem Inhalt gilt als kopiert. Ziel und Ordner aller 
 Rechners dürfen nicht ineinander liegen.
 
 Erst wenn jede Datei geprüft ist, wird in dieser Reihenfolge geschrieben: Protokoll
-(`state: switching`), `quellen.yaml`, Katalog, Prüfliste im Ziel, Protokoll (`state: done`).
+(`state: switching`), `quellen.yaml`, Katalog, Protokoll (`state: listing`), Prüfliste im Ziel,
+Protokoll (`state: done`).
 `moves` und Katalog nennen die Pfade so, wie die Dateien im Ziel heißen (auf exFAT/NTFS kommt
 `Ton/…` in ein vorhandenes `ton/`). `files` nennt jede kopierte Datei mit altem Pfad und Größe. Rückgängig verlangt jede davon mit
 Namen und Größe im alten Ordner (eine andere Karte dort wird abgelehnt), dann: `state: undoing`,
 `quellen.yaml`, Katalog, Protokoll löschen; die Kopie bleibt.
-Einen abgebrochenen Wechsel führt derselbe Rechner vor dem nächsten Einlesen, Einsortieren oder
-Rückgängig zu Ende; ist der neue Ordner nicht da, bleibt `switching` stehen, bis die Prüfliste
-fortgeschrieben werden kann. Der Dateiname beginnt mit `kopie-`, ein Klappe ohne Kopieren
+Einen abgebrochenen Wechsel führt derselbe Rechner vor dem nächsten Einlesen, Einsortieren,
+Kopieren oder Rückgängig zu Ende:
+
+- `switching`: Hält der neue Ordner jede Datei aus `files` (Name und Größe), geht es weiter; sonst,
+  wenn der alte jede hält, geht die Quelle zurück; sonst wartet das Protokoll.
+- `listing` (Quelle und Katalog zeigen auf den neuen Ordner, nur die Prüfliste fehlt): Wird nie
+  zurückgenommen. Ist der neue Ordner da, wird die Prüfliste fortgeschrieben, dann `done`; sonst
+  wartet das Protokoll. Rückgängig von Hand geht wie bei `done`.
+- `undoing`: wird zu Ende zurückgenommen.
+
+Solange ein Protokoll wartet, wird die Quelle weder einsortiert noch kopiert; das Einlesen läuft
+und sagt es. Systemdateien (`.DS_Store`, `Thumbs.db`, `._*`) zählen bei keiner dieser Prüfungen
+und nicht beim Rückgängig. Der Dateiname beginnt mit `kopie-`, ein Klappe ohne Kopieren
 überliest ihn.
 
 ```yaml

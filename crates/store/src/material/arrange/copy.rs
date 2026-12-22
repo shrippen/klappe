@@ -400,6 +400,9 @@ fn forget_cached(_file: &File) {}
 pub enum CopyState {
     /// All files are copied and proven; the source is becoming the new folder.
     Switching,
+    /// Source and catalogue name the new folder, only the checksum list is owed: never taken
+    /// back from here.
+    Listing,
     /// The source is becoming the old folder again.
     Undoing,
     Done,

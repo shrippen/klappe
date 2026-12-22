@@ -13,7 +13,7 @@ use serde::Serialize;
 
 use super::arrange::{
     is_silent, plan_key, CopyCount, CopyMiss, CopyReport, ListReport, MissReason, Planned,
-    SortOptions, Sorting, DEFAULT_TEMPLATE,
+    SortOptions, Sorting, WaitingChange, DEFAULT_TEMPLATE,
 };
 use super::{MaterialProblem, Materials};
 use crate::catalog::Language;
@@ -464,6 +464,9 @@ pub fn list_warning(language: Language, list: &ListReport) -> String {
         let copy = copy.display().to_string();
         parts.push(named("material.copy.takenBack", &copy));
     }
+    if let Some(change) = &list.waiting {
+        parts.push(waiting_change(language, change));
+    }
     if !list.changed.is_empty() {
         let changed = some_of(&list.changed, NAMES_SHOWN);
         parts.push(named("material.sort.listChanged", &changed));
@@ -481,6 +484,15 @@ pub fn list_warning(language: Language, list: &ListReport) -> String {
     }
 
     parts.join("\n")
+}
+
+/// Why a source is not sorted or copied for now.
+fn waiting_change(language: Language, change: &WaitingChange) -> String {
+    language
+        .text("material.copy.waits")
+        .replace("{old}", &change.old_folder.display().to_string())
+        .replace("{new}", &change.new_folder.display().to_string())
+        .replace("{name}", &change.missing.display().to_string())
 }
 
 /// The first names, and how many more: "A.NEV, B.NEV … +12".
@@ -538,6 +550,7 @@ impl MaterialProblem {
             MaterialProblem::TargetGone => language.text("error.copyTargetGone"),
             MaterialProblem::TargetFull => language.text("error.copyTargetFull"),
             MaterialProblem::OldFolderGone(path) => named("error.oldFolderGone", path),
+            MaterialProblem::ChangeWaits(change) => waiting_change(language, change),
             _ => return None,
         })
     }

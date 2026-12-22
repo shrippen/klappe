@@ -26,7 +26,9 @@ use klappe_store::{
     CopyLog, FileMove, FilePlace, KlecksRun, MoveLock, MoveLog, MoveState, SortSettings, Spelling,
 };
 
-pub use copy::{CopyCount, CopyMiss, CopyReport, CopyRequest, CopyWatch, MissReason};
+pub use copy::{
+    CopyCount, CopyMiss, CopyReport, CopyRequest, CopyWatch, MissReason, WaitingChange,
+};
 
 use super::view::{clock, recorded_at, MaterialScene, DAY_FORMAT};
 use super::{roles, text, MaterialProblem, Materials};
@@ -62,6 +64,8 @@ pub struct ListReport {
     pub fault: Option<String>,
     /// A copy that was cut off and lacks files: the source went back to its old folder.
     pub taken_back: Option<PathBuf>,
+    /// A change of folder that could not end, found when reading.
+    pub waiting: Option<WaitingChange>,
 }
 
 impl ListReport {
@@ -72,6 +76,7 @@ impl ListReport {
         self.unread.extend(other.unread);
         self.fault = other.fault.or(self.fault.take());
         self.taken_back = other.taken_back.or(self.taken_back.take());
+        self.waiting = other.waiting.or(self.waiting.take());
     }
 }
 
@@ -188,6 +193,7 @@ impl Materials {
     ) -> Result<usize, ServiceError> {
         let _lock = self.lock()?;
         self.end_open_runs(id, on_file)?;
+        self.check_waiting(id)?;
         let root = self.folder(id)?;
         let moves = self.plan_sort(language, id, options)?.plan.moves;
         if plan_key(&moves) != shown {
@@ -329,7 +335,14 @@ impl Materials {
         // Open and locked is a run that still moves files.
         let _lock = self.lock()?;
 
-        self.end_open_runs(id, &mut |_, _| {})
+        self.end_open_runs(id, &mut |_, _| {})?;
+        let waiting = self.waiting(id)?;
+        self.list.borrow_mut().add(ListReport {
+            waiting,
+            ..ListReport::default()
+        });
+
+        Ok(())
     }
 
     /// The catalogue takes each file's path from the disk, the checksum list is continued, and
@@ -481,6 +494,7 @@ fn continue_list(root: &Path, renamed: &[Renamed], on_file: OnFile) -> ListRepor
             unread: written.unread,
             fault: None,
             taken_back: None,
+            waiting: None,
         },
         Err(error) => ListReport {
             fault: Some(error.to_string()),
