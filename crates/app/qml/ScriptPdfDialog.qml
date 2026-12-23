@@ -1,222 +1,338 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
 import Kante
 
-// DB-70: asks how the screenplay is output as PDF, then where. With `treatment` (K-18) it is the
-// treatment: only the paper is asked, the switches do not apply. The paper starts from the
-// project's and is kept there by the export, as are changes to the head and foot (K-38); scene
-// numbers are asked each time. Cancelling either step writes nothing. The folder of the last output, of any dialog, is
-// the controller's to offer.
+// DB-70, D-81: the screenplay as PDF: every setting on the left, the page as it prints on the
+// right; in a narrow window one of the two, by a toggle. Then where: a file, or a folder for
+// several recipients. The choices stay while the window lives; paper and head and foot start
+// from the project's and are kept there by the output. Cancelling writes nothing.
 //
-//   request() → Papier A4 | Letter, Szenennummern, Kopf-/Fußzeile, Fassungen, Umfang → file dialog
-//             → controller.exportScript("a4", "shown", "on", "scenes", "12, 14", file)
-// The scope (K-12) is the whole book, scenes or pages by their printed numbers, the sides of a
-// character, or the pages changed since the last locked version; the controller says what is
-// wrong with a list, and the dialog does not go on until nothing is.
-//   treatment: request() → Papier → file dialog → controller.exportTreatment("a4", file)
-FormDialog {
+//   ┌ Papier · Umfang ──────┬──────────────┐
+//   │ Schalter · Kopf/Fuß   │   page       │  every change → controller.previewScript(request)
+//   │ Figuren · Empfänger   │ ‹ 3 von 98 › │
+//   └───────────────────────┴──────────────┘
+//   Weiter → file dialog   → controller.exportScript(request, file)
+//          → folder dialog → controller.exportScriptFolder(request, folder, "keep")
+//                            files there: ask → … "overwrite"
+KanteDialog {
     id: dialog
 
+    required property var texts
+    required property var controller
     /// The papers offered, `{ id, label }` each: the sizes of the project view that the
     /// screenplay can be paged for.
     property var papers: []
     /// The project's paper for the screenplay, as an id; the dialog starts from it.
     property string projectPaper: ""
-    /// The treatment instead of the screenplay: only the paper is asked.
-    property bool treatment: false
-    /// What is chosen.
-    property string paper: "a4"
-    property bool numbers: true
-    /// Mark the revisions (DB-41); asked only while a version is locked, else never sent.
-    property bool revisions: true
-    /// How many versions are locked; the switch shows from one.
+    /// How many versions are locked.
     property int versions: 0
-    /// What is printed: `book`, `scenes`, `pages`, `sides`, `changed`; `selection` is the list
-    /// of numbers or the character's name.
-    property string scope: "book"
-    property string selection: ""
-    /// The characters with a reply, `{ name, replies }` each, read when sides are chosen.
+
+    readonly property alias choices: chosen
+    /// The characters with a reply, `{ name, replies }` each.
     property var figures: []
-    /// A typed list waits for a pause before it is checked: a check lays out the whole book.
+    /// The highlight colours, as `highlightColors` has them.
+    property var colors: []
+    /// Something typed waits for a pause: a preview lays out the whole book.
     property bool typing: false
     readonly property int typingPause: 300
-    /// Why the scope cannot be printed, empty if it can or is not checked yet.
-    readonly property string partError: {
-        if (!visible || treatment || scope === "book" || typing) {
-            return ""
-        }
-        if (scope === "changed" && versions === 0) {
-            return texts.t("error.noVersions")
-        }
-        if (scope === "sides" && figures.length === 0) {
+    /// Counts the changes of head and foot: the form's draft tells none itself.
+    property int lineEdits: 0
+    /// Where the next preview starts.
+    property int previewFrom: PrintPreview.From.Start
+    /// Why the last preview could not be laid out.
+    property string previewError: ""
+    /// An output was refused: the dialog is back with the reason.
+    property bool refused: false
+
+    /// Below this width the settings and the preview take turns.
+    readonly property int narrowBelow: Kirigami.Units.gridUnit * 38
+    readonly property bool narrow: body.width < narrowBelow
+
+    /// The request as it is now.
+    readonly property string wanted: chosen.request(changedLines())
+    /// Why nothing can be chosen yet to print, known without laying out; "" else.
+    readonly property string missing: {
+        if (chosen.scope === "sides" && figures.length === 0) {
             return texts.t("error.noReplies")
         }
-        // A changed book is checked again; `sessionRevision` would count each step of playing.
-        controller.editRevision
-        return controller.printPartError(scope, selection, paper)
+        if (chosen.watermarked && chosen.names.length === 0) {
+            return texts.t("error.noRecipients")
+        }
+        return ""
     }
-    readonly property var scopes: ["book", "scenes", "pages", "sides", "changed"]
+    readonly property string partError: missing !== "" ? missing : previewError
 
-    title: texts.t(treatment ? "script.treatmentTitle" : "script.pdfTitle")
+    parent: QQC2.Overlay.overlay
+    anchors.centerIn: parent
+    modal: true
+    size: KanteDialog.Size.Large
+    standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+    title: texts.t("script.pdfTitle")
     acceptText: texts.t("export.next")
+    rejectText: texts.t("form.cancel")
     acceptEnabled: partError === "" && !typing
+
+    function changedLines() {
+        if (lineEdits === 0 || !pageLines.edited || chosen.scope === "sides") {
+            return null
+        }
+        return JSON.parse(pageLines.values())
+    }
+
+    function hold() {
+        typing = true
+        pause.restart()
+    }
 
     function stopTyping() {
         pause.stop()
         typing = false
     }
 
-    function pickScope(index) {
-        stopTyping()
-        scope = scopes[index]
-        selection = ""
-        if (scope === "sides") {
-            readFigures()
+    // A page's colour is told from the pages of every locked version (K-52).
+    function stripReason(locked) {
+        if (locked.length === 0) {
+            return texts.t("script.stripNoVersion")
         }
+        const open = locked.find(v => !v.hasPages)
+        return open ? texts.t("error.noVersionPages", { name: open.name }) : ""
     }
 
-    // The figure chosen stays while the book has it, else the first is.
-    function readFigures() {
+    // What the book and the team have now; a choice of something gone is dropped.
+    function readBook() {
         figures = JSON.parse(controller.sidesFigures())
-        const at = Math.max(0, figures.findIndex(f => f.name === selection))
-        selection = figures.length > 0 ? figures[at].name : ""
-        // The box keeps its index when the list is the same as last time.
-        figureBox.currentIndex = figures.length > 0 ? at : -1
+        colors = JSON.parse(controller.highlightColors())
+        chosen.stripBlocked = stripReason(JSON.parse(controller.versionsJson()).versions)
+        const names = figures.map(f => f.name)
+        chosen.highlight = chosen.highlight.filter(n => names.includes(n))
+        if (chosen.scope === "sides" && !names.includes(chosen.selection)) {
+            chosen.selection = names.length > 0 ? names[0] : ""
+        }
+        chosen.team = JSON.parse(controller.recipientList())
+        chosen.ticked = chosen.ticked.filter(n => chosen.team.some(r => r.name === n))
+    }
+
+    // Once after all changes of one step.
+    function preview() {
+        Qt.callLater(dialog.layOut)
+    }
+
+    function layOut() {
+        if (!visible || typing) {
+            return
+        }
+        // Without a character there are no sides to ask for; a missing name hides no page.
+        if (chosen.scope === "sides" && figures.length === 0) {
+            page.stale = true
+            previewError = ""
+            return
+        }
+        previewError = page.refresh(wanted, previewFrom)
+        previewFrom = PrintPreview.From.Shown
     }
 
     function request() {
         if (projectPaper !== "") {
-            paper = projectPaper
+            chosen.paper = projectPaper
         }
-        scope = "book"
-        selection = ""
         stopTyping()
-        if (!treatment) {
-            pageLines.fill(controller.pageLinesJson())
-        }
+        pageLines.fill(controller.pageLinesJson())
+        lineEdits = 0
+        previewFrom = PrintPreview.From.Start
+        page.clear()
+        readBook()
+        tabs.currentIndex = 0
+        settings.scrollToTop()
         open()
     }
 
-    // The file dialog, offered the project's title.
+    // Where to: a folder for several recipients, else a file.
     function pick() {
-        files.title = texts.t(treatment ? "script.treatmentPick" : "script.pdfPick")
-        files.nameFilters = [texts.t("script.pdfFilter")]
-        files.defaultSuffix = "pdf"
-        files.currentFile = suggestion()
+        const target = JSON.parse(controller.printTarget(wanted))
+        if (target.count > 1) {
+            folders.currentFolder = target.url.substring(0, target.url.lastIndexOf("/"))
+            folders.open()
+            return
+        }
+        files.currentFile = target.url
         files.open()
     }
 
-    function suggestion() {
-        return controller.scriptFile("pdf")
-    }
-
-    // The file was chosen: writes.
     function save(url) {
-        if (treatment) {
-            return controller.exportTreatment(paper, url)
+        if (!controller.exportScript(wanted, url)) {
+            refuse()
         }
-        if (scope !== "sides" && pageLines.edited) {
-            controller.setPageLines(pageLines.values())
-        }
-        return controller.exportScript(paper, numbers ? "shown" : "hidden",
-            revisions && versions > 0 ? "on" : "off", scope, selection, url)
     }
 
-    submit: function () {
-        pick()
-        return true
+    function saveFolder(url, existing) {
+        const outcome = JSON.parse(controller.exportScriptFolder(wanted, url, existing))
+        if (outcome.exist.length > 0) {
+            overwrite.ask(url, outcome.exist)
+            return
+        }
+        if (!outcome.done) {
+            refuse()
+        }
     }
 
-    KanteSectionLabel { text: dialog.texts.t("script.paper") }
-    KanteSegmented {
-        objectName: "paper"
-        model: dialog.papers.map(p => p.label)
-        currentIndex: dialog.papers.findIndex(p => p.id === dialog.paper)
-        onActivated: index => {
-            dialog.paper = dialog.papers[index].id
-            // The segment control assigns its index and so drops the binding; the next
-            // opening would show the paper chosen last time, not the project's.
-            currentIndex = Qt.binding(() => dialog.papers.findIndex(p => p.id === dialog.paper))
-        }
-    }
-    KanteSwitch {
-        objectName: "numbers"
-        visible: !dialog.treatment
-        text: dialog.texts.t("script.sceneNumbers")
-        checked: dialog.numbers
-        onToggled: dialog.numbers = checked
-    }
-    PageLinesForm {
-        id: pageLines
-        objectName: "pageLines"
-        // Sides print neither these lines nor the revision marks.
-        visible: !dialog.treatment && dialog.scope !== "sides"
-        Layout.fillWidth: true
-        texts: dialog.texts
-    }
-    KanteSwitch {
-        objectName: "revisions"
-        visible: !dialog.treatment && dialog.versions > 0 && dialog.scope !== "sides" && dialog.scope !== "changed"
-        text: dialog.texts.t("script.revisions")
-        checked: dialog.revisions
-        onToggled: dialog.revisions = checked
+    function refuse() {
+        refused = true
+        open()
     }
 
-    KanteSectionLabel { visible: !dialog.treatment; text: dialog.texts.t("script.scope") }
-    KanteSegmented {
-        id: scopeBar
-        objectName: "scope"
-        visible: !dialog.treatment
-        model: dialog.scopes.map(k => dialog.texts.t("script.scope" + k.charAt(0).toUpperCase() + k.slice(1)))
-        onActivated: index => {
-            dialog.pickScope(index)
-            currentIndex = Qt.binding(() => dialog.scopes.indexOf(dialog.scope))
+    onAboutToShow: {
+        if (!refused) {
+            controller.clearStatus()
         }
-        currentIndex: dialog.scopes.indexOf(dialog.scope)
+        refused = false
     }
-    KanteTextField {
-        objectName: "selection"
-        Layout.fillWidth: true
-        visible: dialog.scope === "scenes" || dialog.scope === "pages"
-        placeholderText: dialog.texts.t(dialog.scope === "scenes" ? "script.scenesHint" : "script.pagesHint")
-        Accessible.name: placeholderText
-        text: dialog.selection
-        onTextEdited: {
-            // Set first: the new list must not be checked at once.
-            dialog.typing = true
-            pause.restart()
-            dialog.selection = text
-        }
-    }
-    Connections {
-        target: dialog.controller
-        enabled: dialog.visible && dialog.scope === "sides"
-        function onEditRevisionChanged() {
-            dialog.readFigures()
-        }
+    onAccepted: pick()
+    onVisibleChanged: preview()
+    onWantedChanged: preview()
+    onTypingChanged: preview()
+
+    PrintChoices {
+        id: chosen
+        onScopeChanged: dialog.previewFrom = PrintPreview.From.Start
+        onSelectionChanged: dialog.previewFrom = PrintPreview.From.Start
     }
     Timer {
         id: pause
         interval: dialog.typingPause
         onTriggered: dialog.typing = false
     }
-    KanteComboBox {
-        id: figureBox
-        objectName: "figure"
-        Layout.fillWidth: true
-        visible: dialog.scope === "sides" && dialog.figures.length > 0
-        Accessible.name: dialog.texts.t("script.figure")
-        model: dialog.figures.map(f => f.name + " (" + f.replies + ")")
-        onActivated: index => dialog.selection = dialog.figures[index].name
+    // Another program may change the book while the dialog is open.
+    Connections {
+        target: dialog.controller
+        enabled: dialog.visible
+        function onEditRevisionChanged() {
+            dialog.readBook()
+            dialog.preview()
+        }
     }
-    KanteCallout {
-        objectName: "partError"
-        Layout.fillWidth: true
-        // An empty list is not told as an error before anything is typed.
-        visible: dialog.partError !== "" && (dialog.selection !== "" || dialog.scope === "changed" || dialog.scope === "sides")
-        kind: KanteCallout.Kind.Danger
-        text: dialog.partError
+
+    Item {
+        width: parent ? parent.width : implicitWidth
+        height: parent ? parent.height : implicitHeight
+        implicitWidth: dialog.narrowBelow
+        // As high as the window lets it be; the settings scroll.
+        implicitHeight: Kirigami.Units.gridUnit * 40
+
+        ColumnLayout {
+            id: body
+            anchors.fill: parent
+            spacing: Kirigami.Units.smallSpacing
+
+            KanteCallout {
+                objectName: "error"
+                Layout.fillWidth: true
+                Layout.minimumHeight: implicitHeight
+                visible: text !== ""
+                kind: KanteCallout.Kind.Danger
+                text: dialog.controller.status
+            }
+            KanteCallout {
+                objectName: "partError"
+                Layout.fillWidth: true
+                Layout.minimumHeight: implicitHeight
+                // An empty list is not told as an error before anything is typed.
+                visible: dialog.partError !== ""
+                         && (dialog.choices.selection !== "" || (dialog.choices.scope !== "scenes" && dialog.choices.scope !== "pages"))
+                kind: KanteCallout.Kind.Danger
+                text: dialog.partError
+            }
+            KanteSegmented {
+                id: tabs
+                objectName: "tabs"
+                visible: dialog.narrow
+                model: [dialog.texts.t("script.settings"), dialog.texts.t("script.preview")]
+                Accessible.role: Accessible.Grouping
+                Accessible.name: dialog.texts.t("script.pdfView")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: Kirigami.Units.largeSpacing
+
+                KanteScrollArea {
+                    id: settings
+                    objectName: "settings"
+                    visible: !dialog.narrow || tabs.currentIndex === 0
+                    Layout.fillWidth: dialog.narrow
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+
+                    KanteFocusFollow {
+                        flickable: settings.children[0] as Flickable
+                    }
+
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: Kirigami.Units.smallSpacing
+
+                        PaperChoice {
+                            Layout.fillWidth: true
+                            texts: dialog.texts
+                            papers: dialog.papers
+                            paper: chosen.paper
+                            onPicked: paper => chosen.paper = paper
+                        }
+                        PrintScopeForm {
+                            Layout.fillWidth: true
+                            texts: dialog.texts
+                            choices: chosen
+                            figures: dialog.figures
+                            onTyped: dialog.hold()
+                        }
+                        PrintSwitches {
+                            Layout.fillWidth: true
+                            texts: dialog.texts
+                            choices: chosen
+                            versions: dialog.versions
+                        }
+                        PageLinesForm {
+                            id: pageLines
+                            objectName: "pageLines"
+                            // Sides keep their own head.
+                            visible: chosen.scope !== "sides"
+                            Layout.fillWidth: true
+                            texts: dialog.texts
+                            onChanged: {
+                                dialog.hold()
+                                dialog.lineEdits++
+                            }
+                        }
+                        PrintHighlightForm {
+                            Layout.fillWidth: true
+                            texts: dialog.texts
+                            choices: chosen
+                            figures: dialog.figures
+                            colors: dialog.colors
+                        }
+                        PrintRecipientForm {
+                            Layout.fillWidth: true
+                            texts: dialog.texts
+                            choices: chosen
+                            onTyped: dialog.hold()
+                        }
+                    }
+                }
+                PrintPreview {
+                    id: page
+                    objectName: "preview"
+                    visible: !dialog.narrow || tabs.currentIndex === 1
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+                    controller: dialog.controller
+                    texts: dialog.texts
+                }
+            }
+        }
     }
 
     readonly property var hostWindow: dialog.parent ? dialog.parent.Window.window : null
@@ -226,6 +342,61 @@ FormDialog {
         objectName: "files"
         parentWindow: dialog.hostWindow
         fileMode: FileDialog.SaveFile
+        title: dialog.texts.t("script.pdfPick")
+        nameFilters: [dialog.texts.t("script.pdfFilter")]
+        defaultSuffix: "pdf"
         onAccepted: dialog.save(selectedFile.toString())
+    }
+    AppFolderDialog {
+        id: folders
+        objectName: "folders"
+        parentWindow: dialog.hostWindow
+        title: dialog.texts.t("script.pdfFolderPick")
+        onAccepted: dialog.saveFolder(selectedFolder.toString(), "keep")
+    }
+    KanteDialog {
+        id: overwrite
+        objectName: "overwrite"
+
+        property string folder: ""
+        property var found: []
+        readonly property int listHeight: Kirigami.Units.gridUnit * 10
+
+        function ask(url, names) {
+            folder = url
+            found = names
+            open()
+        }
+
+        parent: QQC2.Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        size: KanteDialog.Size.Small
+        destructive: true
+        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+        title: dialog.texts.t("script.overwriteTitle")
+        acceptText: dialog.texts.t("script.overwrite")
+        rejectText: dialog.texts.t("form.cancel")
+        onAccepted: dialog.saveFolder(folder, "overwrite")
+        // Back to the settings, nothing written.
+        onRejected: dialog.open()
+
+        // Many names scroll, so the buttons stay in the window.
+        KanteScrollArea {
+            id: foundList
+            objectName: "overwriteList"
+            width: parent ? parent.width : implicitWidth
+            implicitHeight: Math.min(warning.implicitHeight, overwrite.listHeight)
+            activeFocusOnTab: scrollable
+            Accessible.name: overwrite.title
+
+            KanteCallout {
+                id: warning
+                objectName: "overwriteText"
+                width: parent.width
+                kind: KanteCallout.Kind.Warn
+                text: dialog.texts.t("script.overwriteText", { files: overwrite.found.join(", ") })
+            }
+        }
     }
 }

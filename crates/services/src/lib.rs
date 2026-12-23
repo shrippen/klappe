@@ -81,6 +81,7 @@ pub use figures::{name_from_capitals, FigureChoice, PendingFigure};
 pub use folder::{
     archive_project, folder_named, move_project, rename_project, trash_project, Renamed,
 };
+pub use klappe_export::highlight_colors;
 pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
 pub use lint_text::{lint_fix, lint_lines, lint_rows, FixReach, LintRow};
@@ -116,6 +117,7 @@ pub use script_refs::{ChangeKind, ScriptChange};
 pub use session::track_of;
 pub use session::treatment_missing_text;
 pub use session::video_frame_count;
+pub use session::PrintOrder;
 pub use session::{
     Aim, Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
     ExportOptions, Fade, FigureAnswer, Goto, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
@@ -143,7 +145,7 @@ pub use views::{
     ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter,
     SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory, SheetElement, SheetFigure,
     SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow, Suggestion, SunTexts,
-    TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
+    TemplateEntry, TemplateLine, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.
@@ -157,11 +159,11 @@ pub use klappe_export::{
 };
 pub use klappe_model::{
     same_character_name, same_place_name, Angle, Arrival, Blocked, CameraBody, CameraPresets,
-    Contact, Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory,
-    ElementStatus, FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Gender,
-    Hinge, LensSet, LightKind, LightPreset, LineSlack, LocationKind, Movement, Numbering,
-    ObjectShape, OpeningKind, Orientation, PageLines, Paper, PaperSetup, Point, Pose, Rig,
-    RoleProfile, RoleSize, SceneContinued, SceneNumbering, ScriptLanguage, ScriptPaper,
+    Contact, Curve, Dash, DayKind, Department, Departure, DoorSide, DrawingShape, ElementCategory,
+    ElementStatus, FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, FreeKind, FreeLine,
+    GazeTarget, Gender, Hinge, LensSet, LightKind, LightPreset, LineSlack, LocationKind, Movement,
+    Numbering, ObjectShape, OpeningKind, Orientation, PageLines, Paper, PaperSetup, Point, Pose,
+    Rig, RoleProfile, RoleSize, SceneContinued, SceneNumbering, ScriptLanguage, ScriptPaper,
     ScriptSetup, ScriptWords, Sensor, ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint,
     MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
 };

@@ -103,10 +103,14 @@ QtObject {
     function removeBackground() { call("removeBackground", []) }
     function exportFile(extension) { return "file:///work/Wartburg." + extension }
     function scriptFile(extension) { return "file:///work/Wartburg." + extension }
-    function exportScript(paper, numbers, revisions, scope, selection, path) { return call("exportScript", [paper, numbers, revisions, scope, selection, path]) }
+    function exportScript(request, path) { return call("exportScript", [request, path]) }
     function pageLinesJson() { return JSON.stringify({ top_right: "{seite}.", first_page: false, placeholders: [] }) }
-    function setPageLines(json) { return call("setPageLines", [json]) }
-    function printPartError(scope, selection, paper) { return "" }
+    function sidesFigures() { return "[]" }
+    function versionsJson() { return "{\"versions\": [], \"next\": null}" }
+    function recipientList() { return "[]" }
+    function highlightColors() { return "[]" }
+    function previewScript(request, shown) { return JSON.stringify({ error: "", pages: 0, page: 0 }) }
+    function previewPage(index) { return JSON.stringify({ fontPt: 12, ascentPt: 10, pages: [] }) }
     function exportTreatment(paper, path) { return call("exportTreatment", [paper, path]) }
     function reportList() { return JSON.stringify(reportRows) }
     function scriptFormats() { return JSON.stringify(scriptFormatList) }

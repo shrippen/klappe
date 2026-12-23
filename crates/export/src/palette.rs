@@ -97,10 +97,12 @@ const HIGHLIGHTS: [(&[&str], &str); 4] = [
 /// The colour of the `nth` highlighted figure, from the first again when they run out; `None`
 /// only for a palette that lacks one.
 pub(crate) fn highlight(nth: usize) -> Option<[u8; 3]> {
-    static TONES: OnceLock<Vec<Rgb>> = OnceLock::new();
+    highlight_once(nth.checked_rem(highlights().len())?)
+}
 
-    let tones = TONES.get_or_init(|| highlight_tones(PALETTE_JSON));
-    let tone = tones.get(nth.checked_rem(tones.len())?)?;
+/// The `nth` tone, `None` past the last.
+pub(crate) fn highlight_once(nth: usize) -> Option<[u8; 3]> {
+    let tone = highlights().get(nth)?;
 
     Some([tone.r, tone.g, tone.b])
 }
@@ -125,6 +127,12 @@ pub(crate) fn revision(color: RevisionColor) -> Option<[u8; 3]> {
     let tone = Rgb::parse(text)?;
 
     Some([tone.r, tone.g, tone.b])
+}
+
+fn highlights() -> &'static [Rgb] {
+    static TONES: OnceLock<Vec<Rgb>> = OnceLock::new();
+
+    TONES.get_or_init(|| highlight_tones(PALETTE_JSON))
 }
 
 fn highlight_tones(json: &str) -> Vec<Rgb> {

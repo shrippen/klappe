@@ -4,12 +4,14 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    error_text, Language, OnOutside, PageLines, RevisionStrip, Revisions, SceneNumbers,
-    ScriptPaper, ScriptPrint, ScriptSetup, ServiceError, Session, SheetPage,
+    error_text, Language, OnOutside, PageLines, PrintOrder, PrintPart, RevisionStrip, Revisions,
+    SceneNumbers, ScriptPaper, ScriptPrint, ScriptSetup, ServiceError, Session, SheetPage,
 };
 
 /// Kante's revision colours of the papers (`palette.json`).
 const BLUE: [u8; 3] = [0x6e, 0x9d, 0xf0];
+/// `BLUE` as the PDF sets it.
+const BLUE_FILL: &str = "0.43 0.62 0.94 rg";
 const PINK: [u8; 3] = [0xf5, 0x8f, 0xb5];
 const YELLOW: [u8; 3] = [0xf2, 0xdc, 0x4a];
 
@@ -324,7 +326,7 @@ fn the_name_is_printable_and_touches_nothing() {
             ..s.project().script
         });
         let full = "A long field of the head or foot".to_owned();
-        s.set_page_lines(
+        s.keep_page_lines(
             Language::English,
             PageLines {
                 top_left: full.clone(),
@@ -335,7 +337,8 @@ fn the_name_is_printable_and_touches_nothing() {
                 bottom_right: full,
                 first_page: true,
             },
-        );
+        )
+        .unwrap();
         lock(&mut s, "White");
         change(&mut s, "Scene 2 line 3.", "Blue 2.");
         let print = ScriptPrint {
@@ -386,4 +389,49 @@ fn a_version_without_pages_is_named() {
         error_text(Language::German, &error),
         "Fassung „Drehfassung“ hat keine festen Seiten. Ohne Farbstreifen drucken."
     );
+}
+
+/// The print dialog's order: the preview shows the pages the file has (D-81).
+#[test]
+fn the_preview_has_the_strips_of_the_file() {
+    let mut s = session("strip-preview", &[1, 2]);
+    lock(&mut s, "White");
+    change(&mut s, "Scene 2 line 3.", "Blue 2.");
+
+    for (revisions, colored) in [
+        (Revisions::On, vec![None, Some(BLUE)]),
+        (Revisions::ChangedPages, vec![Some(BLUE)]),
+    ] {
+        let mut order = PrintOrder {
+            print: ScriptPrint {
+                revisions,
+                ..strip_print()
+            },
+            part: PrintPart::Book,
+            paper: ScriptPaper::A4,
+            lines: None,
+            recipients: Vec::new(),
+        };
+
+        let preview = s.preview_pages(&order).unwrap();
+
+        let found: Vec<_> = strips(&preview).into_iter().map(|(_, c)| c).collect();
+        assert_eq!(found, colored);
+        let file = dir("strip-preview").with_extension("pdf");
+        s.export_order(&file, &order).unwrap();
+        let pdf = String::from_utf8_lossy(&std::fs::read(&file).unwrap()).into_owned();
+        assert!(pdf.contains(&format!("/Count {}", preview.len())), "{pdf}");
+        // The PDF encodes other characters in one byte.
+        let texts = preview.iter().flat_map(|p| &p.texts);
+        for text in texts.filter(|t| t.text.is_ascii()) {
+            assert!(pdf.contains(&format!("({})", text.text)), "{}", text.text);
+        }
+        // One strip, on the changed page, named beside it.
+        assert_eq!(pdf.matches(BLUE_FILL).count(), 1, "{pdf}");
+        assert!(pdf.contains("(Blue)"), "{pdf}");
+
+        order.print.revision_strip = RevisionStrip::Off;
+        let plain = s.preview_pages(&order).unwrap();
+        assert!(plain.iter().all(|p| p.boxes.is_empty()));
+    }
 }

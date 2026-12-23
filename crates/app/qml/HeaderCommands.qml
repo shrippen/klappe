@@ -220,10 +220,9 @@ Item {
         enabled: root.controller.loaded
         onTriggered: treatmentPdfDialog.request()
     }
-    ScriptPdfDialog {
+    TreatmentPdfDialog {
         id: treatmentPdfDialog
         objectName: "treatmentPdfDialog"
-        treatment: true
         texts: root.texts
         controller: root.controller
         papers: (root.project.papers || []).filter(p => (root.project.script_papers || []).includes(p.id))

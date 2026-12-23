@@ -2,6 +2,7 @@ import QtQuick
 import QtQml
 import QtQuick.Controls as QQC2
 import Kante
+import "ScheduleData.js" as ScheduleData
 
 // D-79: the menus of a strip and of a day: all a drag does, and what else they allow.
 Item {
@@ -46,7 +47,7 @@ Item {
                 delegate: KanteMenuItem {
                     required property int index
                     objectName: "toDay." + index
-                    text: menus.texts.t("schedule.day", { n: index + 1 })
+                    text: ScheduleData.dayName(menus.texts, menus.days[index])
                     onTriggered: menus.board.sendTo(menus.source, index)
                 }
                 onObjectAdded: (index, object) => toDay.insertItem(index, object)
@@ -76,22 +77,24 @@ Item {
         }
         QQC2.MenuSeparator {}
         KanteMenuItem {
-            objectName: "editNote"
-            text: menus.texts.t("schedule.editNote")
+            objectName: "editLine"
+            text: menus.texts.t("schedule.editRow")
             enabled: menus.placed && !menus.isScene
-            onTriggered: menus.board.editNote(menus.source)
+            onTriggered: menus.board.editLine(menus.source)
         }
         KanteMenuItem {
-            objectName: "moveAfter"
-            text: menus.texts.t("schedule.addMove")
-            enabled: menus.placed
-            onTriggered: menus.board.addNote("move", menus.source.day, menus.source.at + 1)
+            objectName: "remember"
+            text: menus.texts.t("schedule.remember")
+            enabled: menus.placed && !menus.isScene
+            onTriggered: menus.board.remember(menus.source)
         }
-        KanteMenuItem {
-            objectName: "breakAfter"
-            text: menus.texts.t("schedule.addBreak")
+        ScheduleInsertMenu {
+            objectName: "insertStrip"
+            texts: menus.texts
+            board: menus.board
             enabled: menus.placed
-            onTriggered: menus.board.addNote("break", menus.source.day, menus.source.at + 1)
+            day: menus.placed ? menus.source.day : ""
+            at: menus.placed ? menus.source.at + 1 : 0
         }
     }
 
@@ -105,15 +108,12 @@ Item {
             text: menus.texts.t("schedule.editDay")
             onTriggered: menus.board.editDay(menus.day)
         }
-        KanteMenuItem {
-            objectName: "addMove"
-            text: menus.texts.t("schedule.addMove")
-            onTriggered: menus.board.addNote("move", menus.day.id, menus.board.lengthOf(menus.day.id))
-        }
-        KanteMenuItem {
-            objectName: "addBreak"
-            text: menus.texts.t("schedule.addBreak")
-            onTriggered: menus.board.addNote("break", menus.day.id, menus.board.lengthOf(menus.day.id))
+        ScheduleInsertMenu {
+            objectName: "insertDay"
+            texts: menus.texts
+            board: menus.board
+            day: menus.day ? menus.day.id : ""
+            at: menus.day ? menus.board.lengthOf(menus.day.id) : 0
         }
         QQC2.MenuSeparator {}
         KanteMenuItem {
