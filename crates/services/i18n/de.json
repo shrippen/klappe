@@ -768,6 +768,7 @@
  "field.head": "Sturz (m)",
  "field.sill": "Brüstung (m)",
  "field.room height": "Raumhöhe (m)",
+ "field.scene time": "Zeit in der Szene (s)",
  "field.title": "Titel",
  "field.sensor": "Sensorbreite (mm)",
  "field.aspect": "Seitenverhältnis",

@@ -38,6 +38,21 @@ fn a_figure_mark_cannot_be_dragged_beyond_the_set() {
 }
 
 #[test]
+fn the_refusal_of_a_far_mark_names_the_place() {
+    let mut s = open();
+
+    let result = s.edit_plan(PlanEdit::Move {
+        source: Source::Figure("elisabeth".into()),
+        to: far(),
+    });
+
+    assert!(
+        matches!(&result, Err(ServiceError::BadValue { value, .. }) if value == "5000, 0"),
+        "{result:?}"
+    );
+}
+
+#[test]
 fn a_camera_mark_cannot_be_dragged_beyond_the_set() {
     let mut s = open();
 

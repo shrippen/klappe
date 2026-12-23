@@ -57,9 +57,13 @@ fn figure_faults(track: &FigureTrack) -> Vec<MarkFault> {
 
 /// The error that names the part of the mark that fails.
 pub(crate) fn refused(fault: MarkFault) -> ServiceError {
+    let value = match fault {
+        MarkFault::Place(at) => format!("{}, {}", at.x_m, at.y_m),
+        _ => String::new(),
+    };
     let field = match fault {
-        MarkFault::Place => Field::Point,
-        MarkFault::Time => Field::Time,
+        MarkFault::Place(_) => Field::Point,
+        MarkFault::Time => Field::SceneTime,
         MarkFault::Facing => Field::Angle,
         MarkFault::Hold => Field::HoldS,
         MarkFault::Tilt => Field::Tilt,
@@ -67,5 +71,21 @@ pub(crate) fn refused(fault: MarkFault) -> ServiceError {
         MarkFault::Lens => Field::Lens,
     };
 
-    bad_mark(field, "")
+    bad_mark(field, &value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A mark's time is in seconds of the scene, not the time of day (`Field::Time`).
+    #[test]
+    fn a_bad_time_is_the_scenes_not_the_days() {
+        let refused = refused(MarkFault::Time);
+
+        let ServiceError::BadValue { field, .. } = refused else {
+            unreachable!("{refused:?}");
+        };
+        assert_eq!(field.name(), "scene time");
+    }
 }

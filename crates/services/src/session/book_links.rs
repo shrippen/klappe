@@ -106,6 +106,9 @@ impl BookLinks {
     /// - else the scene read with its number or text at another place, if exactly one heading
     ///   was read so and the book now has it once (a heading typed or deleted above moved it);
     /// - else `None`: a new heading, or one that cannot be told apart.
+    ///
+    /// Twins are told apart by their order only: after the first of two equal headings is
+    /// deleted, the second is the first at that place and shows its links until saving.
     pub fn pair(&self, now: &[(&str, Option<&str>)]) -> Vec<Option<usize>> {
         let keys: Vec<HeadingKey> = now.iter().map(|(h, n)| HeadingKey::of(h, *n)).collect();
         let now_nth = nth(&keys);

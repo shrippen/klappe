@@ -152,6 +152,35 @@ fn a_heading_typed_between_scenes_keeps_the_links_below() {
     assert!(top.contains("Shots: 5"), "{top}");
 }
 
+/// A book without numbers knows its headings by their text: a heading typed above, not
+/// saved, has no links, and the scene below keeps its own.
+#[test]
+fn a_book_without_numbers_keeps_the_links_below() {
+    let scratch = Scratch::new("INT. SÄNGERSAAL – TAG\n\nZwei.\n\nINT. C\n\nDrei.\n");
+    let mut app = scratch.app();
+    let _ = screen(&mut app, 120, 20);
+    // Without a number the register asks which scene its entry is.
+    ctrl(&mut app, 'k');
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Esc);
+    let frame = screen(&mut app, 120, 20);
+    let top = frame.lines().next().unwrap_or_default();
+    assert!(top.contains("Shots: 5"), "{top}");
+
+    typed(&mut app, "INT. NEU\n\n");
+    let frame = screen(&mut app, 120, 20);
+    let top = frame.lines().next().unwrap_or_default();
+    assert!(top.contains("INT. NEU"), "{top}");
+    assert!(!top.contains("Shots"), "{top}");
+
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Down);
+    let frame = screen(&mut app, 120, 20);
+    let top = frame.lines().next().unwrap_or_default();
+    assert!(top.contains("INT. SÄNGERSAAL"), "{top}");
+    assert!(top.contains("Shots: 5"), "{top}");
+}
+
 /// The first heading deleted, not saved: scene 12 moves up to the first place with its links.
 #[test]
 fn a_heading_deleted_above_keeps_the_links_below() {
