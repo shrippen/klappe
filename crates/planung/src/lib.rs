@@ -3,7 +3,8 @@
 //!
 //! ```text
 //! Schedule + register ──► unscheduled   scenes on no day, in register order
-//! ShootDay + facts    ──► day_totals    scenes, eighths, pre-stop, planned time
+//! ShootDay + facts    ──► day_totals    scenes, eighths, pre-stop, planned and free time
+//! Schedule            ──► shoot_numbers the number of each shooting day
 //! Schedule + facts    ──► day_out_of_days  per character: SW W H W WF over the days
 //! ```
 //!
@@ -15,7 +16,7 @@ mod dood;
 mod totals;
 
 pub use dood::{day_out_of_days, DayMark, Dood, DoodDay, DoodRow};
-pub use totals::{day_totals, unscheduled, DayTotals};
+pub use totals::{day_totals, shoot_numbers, unscheduled, DayTotals};
 
 /// What the schedule needs to know of one scene.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

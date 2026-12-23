@@ -9,8 +9,8 @@ use std::num::NonZeroU8;
 
 use klappe_model::Schedule;
 use klappe_services::{
-    BreakdownEdit, DoodLine, Language, OnOutside, ProjectEdit, Saved, ScheduleEdit, ScheduleView,
-    ServiceError, Session, Strip,
+    BreakdownEdit, DayKind, DoodLine, FreeKind, FreeLine, Language, OnOutside, ProjectEdit, Saved,
+    ScheduleEdit, ScheduleView, ServiceError, Session, Strip,
 };
 use team_common::{open, open_with, project, BOOK};
 
@@ -54,9 +54,10 @@ fn planned(name: &str) -> Session {
         ),
         (
             &days[1],
-            Strip::Break {
+            Strip::Break(FreeLine {
                 note: "Mittag".into(),
-            },
+                ..FreeLine::default()
+            }),
         ),
     ];
     for (day, strip) in strips {
@@ -414,4 +415,66 @@ fn undo_restores_the_active_version() {
 
     s.undo();
     assert_eq!(view(&s), before);
+}
+
+/// A line of `kind` at the end of day `day` (from 0), `duration` as typed.
+fn add_line(s: &mut Session, day: usize, kind: FreeKind, duration: &str) {
+    let view = view(s);
+    let add = ScheduleEdit::AddLine {
+        schedule: view.id,
+        day: view.days[day].id.clone(),
+        at: usize::MAX,
+        kind,
+        note: "Licht".into(),
+        duration: duration.into(),
+        no_print: false,
+    };
+    edit(s, add);
+}
+
+/// Free lines count into the day's time, shown apart; kept lines and the days' kinds are saved,
+/// each edit one undo step.
+#[test]
+fn free_lines_and_days_off() {
+    let mut s = planned("schedule-lines");
+    add_line(&mut s, 0, FreeKind::Rebuild, "1:30");
+    add_line(&mut s, 0, FreeKind::Banner, "");
+
+    let day = view(&s).days.remove(0);
+    let kinds: Vec<&str> = day.strips.iter().map(|r| r.kind).collect();
+    assert_eq!(kinds, ["scene", "rebuild", "banner"]);
+    assert_eq!((day.planned.as_str(), day.free.as_str()), ("1:30", "1:30"));
+    assert_eq!(day.strips[1].duration, "1:30");
+
+    let shown = view(&s);
+    let keep = ScheduleEdit::RememberLine {
+        schedule: shown.id.clone(),
+        day: shown.days[0].id.clone(),
+        at: 1,
+    };
+    edit(&mut s, keep);
+    let off = ScheduleEdit::EditDay {
+        schedule: shown.id,
+        day: shown.days[0].id.clone(),
+        date: None,
+        unit: NonZeroU8::MIN,
+        kind: Some(DayKind::Off),
+    };
+    edit(&mut s, off);
+    let after = view(&s);
+    let numbers: Vec<_> = after.days.iter().map(|d| d.number).collect();
+    assert_eq!(numbers, [None, Some(1)]);
+    assert_eq!(after.days[0].scenes, 1, "the scene stays");
+    assert_eq!(after.templates[0].duration, "1:30");
+    assert!(!after.templates[0].no_print);
+
+    s.undo();
+    assert_eq!(view(&s).days[0].kind, DayKind::Shoot);
+    s.undo();
+    assert!(view(&s).templates.is_empty());
+    s.redo();
+    s.redo();
+
+    s.save(OnOutside::Ask).unwrap();
+    assert_eq!(view(&Session::open(s.dir()).unwrap()), after);
 }
