@@ -6,7 +6,8 @@
 //! ```
 //!
 //! The versions belong to the session like the Sperrstand of the scene numbers: no undo step,
-//! no part of the project's save; locking and deleting write them at once.
+//! no part of the project's save; locking and deleting write them at once. Both read the list
+//! from disk first, so what another session or computer added or deleted stays so.
 
 use std::collections::HashMap;
 
@@ -19,6 +20,7 @@ mod strip;
 
 pub(crate) use strip::Strip;
 
+use super::outside::VERSIONS_FILE;
 use super::revision_report::number_scenes;
 use super::{OnOutside, Saved, Session};
 use crate::catalog::Language;
@@ -87,7 +89,7 @@ impl Session {
         language: Language,
         on: OnOutside,
     ) -> Result<Saved, ServiceError> {
-        let name = check_name(name, &self.versions)?.to_owned();
+        let name = check_name(name, &klappe_store::load_versions(&self.dir)?)?.to_owned();
         if self.script_text().trim().is_empty() {
             return Err(ServiceError::NoScript);
         }
@@ -107,29 +109,31 @@ impl Session {
             None => (Vec::new(), self.project.script.scene_continued),
         };
 
-        let taken = self.versions.iter().map(|v| v.id.as_str());
+        // As the file is now: another session may have locked since the save.
+        let mut versions = klappe_store::load_versions(&self.dir)?;
+        let taken = versions.iter().map(|v| v.id.as_str());
         let version = Version {
             id: free_random_id(taken, IdCase::Ignored),
             name,
             date: today(),
-            color: next_color(&self.versions),
+            color: next_color(&versions),
             pages,
             continued,
         };
 
         // The text first, so the list never names a text that is not there.
         klappe_store::save_version_text(&self.dir, &version.id, self.script_text())?;
-        let mut versions = self.versions.clone();
         versions.push(version);
-        klappe_store::save_versions(&self.dir, &versions)?;
-        self.versions = versions;
+        self.keep_versions(versions)?;
 
         Ok(Saved::Done)
     }
 
     /// Deletes version `id` with its text; no undo step. The colours of the others stay.
     pub fn remove_version(&mut self, id: &str) -> Result<(), ServiceError> {
-        let mut versions = self.versions.clone();
+        // A folder that is gone reads as one without versions.
+        self.check_folder()?;
+        let mut versions = klappe_store::load_versions(&self.dir)?;
         let at = versions
             .iter()
             .position(|v| v.id == id)
@@ -137,11 +141,18 @@ impl Session {
         versions.remove(at);
 
         // The list first: a text left behind is harmless, a name without text is not.
-        klappe_store::save_versions(&self.dir, &versions)?;
-        self.versions = versions;
+        self.keep_versions(versions)?;
         klappe_store::remove_version_text(&self.dir, id)?;
 
         Ok(())
+    }
+
+    /// Writes the list, read from disk by the caller just before, and takes it as the session's.
+    fn keep_versions(&mut self, versions: Vec<Version>) -> Result<(), ServiceError> {
+        klappe_store::save_versions(&self.dir, &versions)?;
+        self.versions = versions;
+
+        self.saw(VERSIONS_FILE)
     }
 
     /// What differs between two states of the book: scene by scene, moved scenes found,

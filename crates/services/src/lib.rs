@@ -147,8 +147,8 @@ pub use views::{
     ScheduleName, ScheduleView, ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig, SetDay,
     SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption,
     SheetCategory, SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow,
-    StripRow, Suggestion, SunTexts, TemplateEntry, TemplateLine, Track, TrackKind, VideoChoices,
-    VideoSizeRow, ViewRow,
+    StripRow, Suggestion, SunTexts, TemplateEntry, TemplateLine, Track, TrackKind, VersionHead,
+    VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.
