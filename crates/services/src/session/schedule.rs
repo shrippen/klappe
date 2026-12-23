@@ -29,8 +29,8 @@ use crate::views::{
 type Strips<'a> = HashMap<&'a str, StripRow>;
 
 /// The words of a heading's time of day that have a strip colour, in capitals.
-pub(super) const DAY_WORDS: [&str; 2] = ["TAG", "DAY"];
-pub(super) const NIGHT_WORDS: [&str; 2] = ["NACHT", "NIGHT"];
+const DAY_WORDS: [&str; 2] = ["TAG", "DAY"];
+const NIGHT_WORDS: [&str; 2] = ["NACHT", "NIGHT"];
 
 impl Session {
     /// The versions of the shooting schedule, in the project's order.
@@ -270,10 +270,15 @@ pub(super) fn built_in_light(time: &str) -> Option<Daylight> {
         .then_some(Daylight::Night)
 }
 
+/// How a time of day counts, the project's own words first (K-24); `None` for an unknown one.
+pub(super) fn light_of(time: &str, words: &WordLists) -> Option<Daylight> {
+    words.daylight(time).or_else(|| built_in_light(time))
+}
+
 /// The strip colour of a setting and a time of day, the project's own included (K-24); both
 /// must be known.
 fn tone(setting: Option<Setting>, time: &str, words: &WordLists) -> &'static str {
-    let Some(light) = words.daylight(time).or_else(|| built_in_light(time)) else {
+    let Some(light) = light_of(time, words) else {
         return "";
     };
     let day = light == Daylight::Day;
