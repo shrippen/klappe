@@ -27,12 +27,13 @@ Item {
     signal forgetRequested(string path)
 
     /// `[{ path, shortPath, name, state, scenes, modifiedS, preview }]`, state: loading, ready,
-    /// missing, unreadable. `shortPath` is the path with `~` for the home folder (the tooltip).
+    /// missing, unconverted, unreadable. `shortPath` is the path with `~` for the home folder (the tooltip).
     /// `preview` is a `file://` URL, or empty.
     readonly property var recent: controller.recentJson ? JSON.parse(controller.recentJson) : []
 
     readonly property string stateMissing: "missing"
     readonly property string stateUnreadable: "unreadable"
+    readonly property string stateUnconverted: "unconverted" // old format: opening converts it
     readonly property string stateBlank: "blank" // the first row: no project yet, a new one
     readonly property string stateExample: "example" // the last row: no project, the example
     readonly property real stageAspect: 1.414 // an A4 sheet, what the preview is drawn on
@@ -90,6 +91,9 @@ Item {
         }
         if (state === stateUnreadable) {
             return texts.t("start.unreadable")
+        }
+        if (state === stateUnconverted) {
+            return texts.t("start.unconverted")
         }
         if (state !== "ready") {
             return ""

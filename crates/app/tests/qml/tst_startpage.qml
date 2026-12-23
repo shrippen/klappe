@@ -110,6 +110,23 @@ TestCase {
         compare(subs[2], "Ordner fehlt")
     }
 
+    // A project of format 5 is not broken: it says what happens and opens.
+    function test_a_project_to_convert_says_so_and_opens() {
+        fake.recentJson = JSON.stringify([{ path: "/film/alt.klappe", shortPath: "/film/alt.klappe", name: "alt.klappe", state: "unconverted" }])
+        const page = make()
+        const cell = tiles(page)[0]
+        const tile = findChild(cell, "recent")
+        let opened = ""
+        page.recentRequested.connect(path => { opened = path })
+
+        compare(findChild(cell, "recentSub").text, "Wird beim Öffnen umgestellt")
+        verify(!tile.stale)
+        compare(tile.tier, KanteTile.Tier.Good)
+        verify(!findChild(cell, "forgetButton").visible)
+        tile.clicked()
+        compare(opened, "/film/alt.klappe")
+    }
+
     function test_the_example_tile_is_last_and_there_without_projects() {
         fake.recentJson = JSON.stringify(projects)
         const page = make()

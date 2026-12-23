@@ -89,7 +89,8 @@ ColumnLayout {
         return ""
     }
 
-    // The row that had the focus when the menu opened; the menu and its dialogs hold it since.
+    // The row that had the focus when the menu opened, or was pressed since; the menu and its
+    // dialogs hold the focus meanwhile.
     property string menuKey: ""
 
     function openMenu(scene, row, x, y) {
@@ -97,8 +98,8 @@ ColumnLayout {
         markMenu.openFor(scene, row, x, y)
     }
 
-    // The key that takes over from the row `at`, which goes: the next one that stays, else the
-    // one before.
+    // The key that takes over from the row of `key`, which goes: the next one that stays, else
+    // the one before.
     function heirOf(key, kept) {
         const old = []
         for (let i = 0; i < rowKeys.count; i++) {
@@ -199,7 +200,13 @@ ColumnLayout {
         }
         for (let j = i + 1; j < rowKeys.count; j++) {
             if (rowKeys.get(j).key === next[i]) {
-                rowKeys.move(j, i, 1)
+                // A block comes in one move: row by row the view lays out anew each time,
+                // seconds for 100 rows.
+                let n = 1
+                while (j + n < rowKeys.count && rowKeys.get(j + n).key === next[i + n]) {
+                    n++
+                }
+                rowKeys.move(j, i, n)
                 return
             }
         }
@@ -632,6 +639,14 @@ ColumnLayout {
                 if (asked && row.markable) {
                     event.accepted = true
                     list.openMenu(row.scene, row, row.leadingWidth, row.height)
+                }
+            }
+            // A press chooses this row: the focus is due to no other, even if the menu it
+            // closes saw the project change.
+            onPressedChanged: {
+                if (pressed) {
+                    list.focusHeir = ""
+                    list.menuKey = list.keyOf(modelData)
                 }
             }
             selected: !section && scene.id !== "" && scene.id === list.controller.sceneId

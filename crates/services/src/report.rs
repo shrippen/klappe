@@ -24,6 +24,9 @@ pub enum Report {
     Revisions,
     /// Every element of the book with the scenes and pages that need it (K-70).
     Elements,
+    /// The actors of each agency with the agency's contact and their roles (N-54). It holds
+    /// confidential data, as the contact list does.
+    Agencies,
     /// The figures over the running time, drawn (K-76).
     Course,
     /// Which role works on which shooting day (N-24, Day out of Days).
@@ -38,7 +41,7 @@ pub enum Report {
 
 impl Report {
     /// Every report, in the order the menu offers them.
-    pub const ALL: [Report; 15] = [
+    pub const ALL: [Report; 16] = [
         Report::Scenes,
         Report::Places,
         Report::Cast,
@@ -49,6 +52,7 @@ impl Report {
         Report::Notes,
         Report::Revisions,
         Report::Elements,
+        Report::Agencies,
         Report::Course,
         Report::Dood,
         Report::DoodPlaces,
@@ -69,17 +73,27 @@ impl Report {
             Report::Notes => "notizen",
             Report::Revisions => "revisionen",
             Report::Elements => "elemente",
+            Report::Agencies => "agenturen",
             Report::Course => "verlauf",
-            Report::Dood => "dood",
+            Report::Dood | Report::DoodPlaces | Report::DoodElements | Report::Extras => {
+                self.day_name()
+            }
+        }
+    }
+
+    /// `name` of a report by shooting day.
+    fn day_name(self) -> &'static str {
+        match self {
             Report::DoodPlaces => "dood-orte",
             Report::DoodElements => "dood-elemente",
             Report::Extras => "komparsen",
+            _ => "dood",
         }
     }
 
     /// Whether the report lists the scenes of the book and so has nothing to write without them.
     pub(crate) fn needs_scenes(self) -> bool {
-        self != Report::Contacts
+        !matches!(self, Report::Contacts | Report::Agencies)
     }
 
     /// Whether the report has a column per shooting day and so needs a schedule with days.

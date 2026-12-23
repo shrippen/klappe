@@ -91,8 +91,14 @@ pub fn set_contact(s: &mut Session, id: &str, contact: Contact) {
             name: person.name,
             department: person.department,
             function: person.function,
-            agency: person.agency,
+            agency: s
+                .project()
+                .team
+                .agency_for(id)
+                .map(|a| a.name.clone())
+                .unwrap_or_default(),
             contact,
+            details: None,
         },
     );
 }

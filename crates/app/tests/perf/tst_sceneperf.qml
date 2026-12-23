@@ -5,7 +5,8 @@ import "../../qml"
 
 // K-43: paging through 300 scenes that each have five strands and a stamp costs at most twice
 // what a list of plain rows costs, as the scene list had them before. Both are measured in one
-// run, so the limit does not depend on the machine. Run by `make perf`.
+// run, so the limit does not depend on the machine. Moving a block of 100 scenes costs at most
+// what making the list anew does (#678). Run by `make perf`.
 TestCase {
     id: tc
     name: "ScenePerf"
@@ -102,5 +103,52 @@ TestCase {
 
         console.log("perf scene list:", plain.toFixed(1), "ms plain,", full.toFixed(1), "ms marked, per ten rows")
         verify(full <= plain * limit, full.toFixed(1) + " ms against " + plain.toFixed(1))
+    }
+
+    // `json` with the scenes `from` to `from + n` moved to `to`.
+    function moved(json, from, n, to) {
+        const project = JSON.parse(json)
+        project.scenes.splice(to, 0, ...project.scenes.splice(from, n))
+        return JSON.stringify(project)
+    }
+
+    // Milliseconds until the view shows what `change` did.
+    function changeMs(view, change) {
+        wait(20)
+        const start = Date.now()
+        change()
+        view().forceLayout()
+        return Date.now() - start
+    }
+
+    function test_moving_a_block_costs_no_more_than_a_new_list_data() {
+        // The view shows the top of the list, where the rows change.
+        return [{ tag: "block to the top", from: 150, to: 0 }, { tag: "block from the top", from: 0, to: 150 },
+                { tag: "far block to the top", from: 200, to: 0 }]
+    }
+
+    function test_moving_a_block_costs_no_more_than_a_new_list(data) {
+        const before = marked()
+        const after = moved(before, data.from, 100, data.to)
+        const controller = createTemporaryObject(fake, tc, { projectJson: before })
+        const list = createTemporaryObject(listComponent, tc, { controller: controller })
+        const view = findChild(list, "sceneRows")
+
+        let move = Infinity
+        let anew = Infinity
+        for (let round = 0; round < rounds; round++) {
+            controller.projectJson = before
+            view.forceLayout()
+            move = Math.min(move, changeMs(() => view, () => controller.projectJson = after))
+
+            const other = createTemporaryObject(fake, tc, { projectJson: after })
+            let fresh = null
+            anew = Math.min(anew, changeMs(() => findChild(fresh, "sceneRows"),
+                () => fresh = createTemporaryObject(listComponent, tc, { controller: other })))
+            fresh.destroy()
+        }
+
+        console.log("perf scene list:", move, "ms to move 100 rows,", anew, "ms for a new list")
+        verify(move <= anew, move + " ms against " + anew)
     }
 }

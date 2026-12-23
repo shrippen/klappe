@@ -84,6 +84,12 @@ pub struct RoleProfile {
     /// The role's one photo, a JPEG of `fotos/`, e.g. `fotos/<hash>.jpg`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo: Option<String>,
+    /// Only heard, never seen: no call times and no costume (N-53).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub off_only: bool,
+    /// A child's part: its shooting times are limited (N-53).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub minor: bool,
 }
 
 impl RoleProfile {

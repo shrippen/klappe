@@ -300,12 +300,23 @@ impl Session {
                 ],
                 self.contact_rows(language),
             ),
+            Report::Agencies => (
+                vec![
+                    t("team.agency"),
+                    t("team.contactPerson"),
+                    t("report.phone"),
+                    t("report.mail"),
+                    t("report.actor"),
+                    t("report.roles"),
+                ],
+                self.agency_report_rows(language),
+            ),
             Report::Scenes => self.scene_report_table(language),
             Report::Places => (
                 vec![t("report.place"), t("report.location"), t("report.scenes")],
                 self.place_report_rows(),
             ),
-            Report::Cast => self.cast_table(&t("report.scene")),
+            Report::Cast => self.cast_table(language),
             Report::Extract => self.extract_table(language),
             // These have tables of their own (`statistics.rs`, `notes.rs`, `revision_report.rs`,
             // `element_report.rs`, `course_report.rs`, `day_report.rs`).
@@ -486,7 +497,7 @@ impl Session {
 
     /// A row per scene, a column per character that is in any scene, `X` where it is in it,
     /// or the name of its look there.
-    fn cast_table(&self, scene_head: &str) -> (Vec<String>, Vec<Vec<String>>) {
+    fn cast_table(&self, language: Language) -> (Vec<String>, Vec<Vec<String>>) {
         let in_scenes: Vec<Vec<&str>> = self
             .book_scenes()
             .map(|(i, s)| {
@@ -504,10 +515,16 @@ impl Session {
 
         let numbers = self.cast_numbers();
         let printed = self.printed_numbers();
-        let mut head = vec![scene_head.to_owned()];
-        head.extend(cast.iter().map(|c| match numbers.get(&c.id) {
-            Some(number) => format!("{number}{NUMBER_SEPARATOR}{}", c.name),
-            None => c.name.clone(),
+        let mut head = vec![language.text("report.scene")];
+        head.extend(cast.iter().map(|c| {
+            let mut name = c.name.clone();
+            if c.profile.off_only {
+                name = format!("{name} ({})", language.text("report.offOnly"));
+            }
+            match numbers.get(&c.id) {
+                Some(number) => format!("{number}{NUMBER_SEPARATOR}{name}"),
+                None => name,
+            }
         }));
         let rows = self
             .book_scenes()

@@ -263,6 +263,7 @@ impl Session {
         delta: &FigureDelta,
         way: Way,
     ) -> Result<(), ServiceError> {
+        self.check_writable()?;
         let mut disk = self.project_with_disk_figures()?;
         delta.run(&mut disk, way);
         klappe_store::save_characters(&self.dir, &disk)?;

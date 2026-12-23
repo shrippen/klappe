@@ -36,7 +36,6 @@ fn project() -> Project {
             name: id.into(),
             department: None,
             function: String::new(),
-            agency: String::new(),
         })
         .into();
     project.team.contacts.insert(

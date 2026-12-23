@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 import "ChoiceData.js" as ChoiceData
@@ -52,6 +53,17 @@ ColumnLayout {
             summary: profile.summary || "",
             description: profile.description || ""
         }
+    }
+
+    function flag(key) {
+        return role !== null && role.profile !== undefined && role.profile[key] === true
+    }
+
+    // The boxes go back to what is stored, also when the change was refused.
+    function commitFlags() {
+        controller.setRoleFlags(shownId, offBox.checked, minorBox.checked)
+        offBox.checked = Qt.binding(() => form.flag("off_only"))
+        minorBox.checked = Qt.binding(() => form.flag("minor"))
     }
 
     function typed() {
@@ -208,6 +220,38 @@ ColumnLayout {
             controller: form.controller
             role: form.role
             folderUrl: form.folderUrl
+        }
+    }
+
+    Flow {
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.largeSpacing
+
+        QQC2.CheckBox {
+            id: offBox
+            objectName: "offOnlyBox"
+            text: form.texts.t("role.offOnly")
+            Accessible.name: text
+            checked: form.flag("off_only")
+            onClicked: form.commitFlags()
+
+            KanteCheckSkin {
+                control: offBox
+                shape: KanteCheckSkin.Shape.Box
+            }
+        }
+        QQC2.CheckBox {
+            id: minorBox
+            objectName: "minorBox"
+            text: form.texts.t("role.minor")
+            Accessible.name: text
+            checked: form.flag("minor")
+            onClicked: form.commitFlags()
+
+            KanteCheckSkin {
+                control: minorBox
+                shape: KanteCheckSkin.Shape.Box
+            }
         }
     }
 

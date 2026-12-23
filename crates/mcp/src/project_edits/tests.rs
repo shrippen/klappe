@@ -271,6 +271,18 @@ fn the_values_and_shapes_parse() {
         parses(&json!({ "Team": { "EditPerson": { "id": "p", "name": "A",
             "department": department, "function": "", "agency": "", "contact": contact } } }));
     }
+    for edit in [
+        json!({ "AddAgency": { "name": "A" } }),
+        json!({ "EditAgency": { "id": "a", "name": "A", "contact_person": "", "phone": "",
+            "mail": "" } }),
+        json!({ "RemoveAgency": { "id": "a" } }),
+        json!({ "AddList": { "name": "A" } }),
+        json!({ "RenameList": { "id": "l", "name": "A" } }),
+        json!({ "SetListMembers": { "id": "l", "persons": [], "agencies": [] } }),
+        json!({ "RemoveList": { "id": "l" } }),
+    ] {
+        parses(&json!({ "Team": edit }));
+    }
     for category in values("category") {
         parses(&json!({ "Breakdown": { "AddElement": { "category": category, "name": "A" } } }));
         let target = json!({ "New": category });

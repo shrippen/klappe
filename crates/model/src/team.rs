@@ -110,8 +110,6 @@ pub struct Person {
     /// What the person does, e.g. `Oberbeleuchter`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub function: String,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub agency: String,
 }
 
 /// How to reach a person; kept apart from the rest (`kontakte.toml`, DATENMODELL §10).
@@ -130,6 +128,63 @@ impl Contact {
     pub fn is_empty(&self) -> bool {
         *self == Contact::default()
     }
+}
+
+/// What costume and catering ask about a person (N-52). Diet and allergies are health data:
+/// kept with the contact (`kontakte.toml`), never part of a report or of what MCP reads.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PersonDetails {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub clothing_size: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub height: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub shoe_size: String,
+    /// Free text, e.g. `vegan`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub diet: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub allergies: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub emergency_name: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub emergency_phone: String,
+}
+
+impl PersonDetails {
+    pub fn is_empty(&self) -> bool {
+        *self == PersonDetails::default()
+    }
+}
+
+/// An agency (N-54): one contact for all its actors, in `kontakte.toml`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Agency {
+    /// Stable: the name may change, the id does not.
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub contact_person: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub phone: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub mail: String,
+}
+
+/// A named distribution list (N-54), e.g. `Kamera`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MailingList {
+    pub id: String,
+    pub name: String,
+    /// Person ids.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub persons: Vec<String>,
+    /// Agency ids.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub agencies: Vec<String>,
 }
 
 /// Who plays a character: persons proposed for it, one of them fixed.
@@ -168,6 +223,14 @@ pub struct Team {
     pub numbers_locked: bool,
     /// By person id.
     pub contacts: BTreeMap<String, Contact>,
+    /// By person id.
+    pub details: BTreeMap<String, PersonDetails>,
+    /// In the order they were made.
+    pub agencies: Vec<Agency>,
+    /// The agency of a person, by person id.
+    pub agency_of: BTreeMap<String, String>,
+    /// In the order they were made.
+    pub lists: Vec<MailingList>,
     /// By person id: when the person cannot be had (N-51).
     pub blocked: BTreeMap<String, Vec<Blocked>>,
 }
@@ -175,6 +238,15 @@ pub struct Team {
 impl Team {
     pub fn person(&self, id: &str) -> Option<&Person> {
         self.persons.iter().find(|p| p.id == id)
+    }
+
+    pub fn agency(&self, id: &str) -> Option<&Agency> {
+        self.agencies.iter().find(|a| a.id == id)
+    }
+
+    /// The agency the person is with.
+    pub fn agency_for(&self, person: &str) -> Option<&Agency> {
+        self.agency(self.agency_of.get(person)?)
     }
 
     pub fn casting(&self, character: &str) -> Option<&Casting> {

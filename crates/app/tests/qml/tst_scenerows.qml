@@ -110,6 +110,25 @@ TestCase {
         verify(filter.activeFocus)
     }
 
+    function test_a_click_on_another_row_after_a_change_under_the_menu() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc)
+        const menu = findChild(list, "sceneMarkMenu")
+        settled(list)
+        row(list, "t2").forceActiveFocus()
+        keyClick(Qt.Key_F10, Qt.ShiftModifier)
+        tryVerify(() => menu.opened)
+        const project = JSON.parse(tc.three)
+        project.scenes[1].heading = "EXT. GARTEN"
+        fake.projectJson = JSON.stringify(project)
+
+        mouseClick(row(list, "t0"), 40, 5)
+        tryVerify(() => !menu.visible)
+        settled(list)
+
+        verify(row(list, "t0").activeFocus)
+    }
+
     // A tree of sections and scenes; the keys as `outline_info` numbers like sections.
     function keyed(entries) {
         const seen = {}
