@@ -263,6 +263,7 @@ impl Session {
             script: self.script_row(),
             format_checks: project.format_checks,
             strands: self.strand_rows(),
+            words: project.words.clone(),
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
             script_versions: self.versions().len(),
         }

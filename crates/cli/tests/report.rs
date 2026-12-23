@@ -64,6 +64,7 @@ fn every_report_is_a_pdf() {
         "statistik",
         "notizen",
         "elemente",
+        "verlauf",
     ] {
         let out = out_file(&format!("cli-report-{kind}.pdf"));
 
@@ -84,6 +85,22 @@ fn a_workbook_is_written_by_its_extension() {
         assert!(output.status.success(), "{}", stderr(&output));
         assert!(std::fs::read(&out).unwrap().starts_with(b"PK"));
     }
+}
+
+#[test]
+fn the_figures_over_time_take_an_order() {
+    let out = out_file("cli-report-verlauf-sort.csv");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_klappe-cli"))
+        .args(["report", "--project", EXAMPLE, "--report", "verlauf"])
+        .args(["--sort", "szenen", "--language", "de", "--out"])
+        .arg(&out)
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.starts_with("Figur,Erster Auftritt,Szenen,"));
 }
 
 #[test]

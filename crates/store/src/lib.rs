@@ -53,7 +53,7 @@ use std::path::{Path, PathBuf};
 
 use klappe_model::{
     Element, FormatChecks, LineTemplate, Location, Look, Numbering, PageLines, PaperSetup, Project,
-    SavedView, Scene, ScriptSetup, Strand, Team, VfxPoint, FORMAT_VERSION,
+    SavedView, Scene, ScriptSetup, Strand, Team, VfxPoint, WordLists, FORMAT_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -194,6 +194,9 @@ struct Header {
     /// Which format checks run; a table of its own, left out while all are on (K-23).
     #[serde(default, skip_serializing_if = "is_default_checks")]
     format_checks: FormatChecks,
+    /// The project's own words; a table of its own, left out while empty (K-24).
+    #[serde(default, skip_serializing_if = "WordLists::is_empty")]
+    words: WordLists,
     /// The screenplay PDF's head and foot; a table of its own, left out while the default (K-38).
     #[serde(default, skip_serializing_if = "is_default_lines")]
     page_lines: PageLines,
@@ -300,6 +303,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             numbering: header.numbering,
             script: header.script,
             format_checks: header.format_checks,
+            words: header.words,
             page_lines: header.page_lines,
             views: header.ansicht,
             strands: header.strang,
@@ -407,6 +411,7 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
         numbering: project.numbering,
         script: project.script,
         format_checks: project.format_checks,
+        words: project.words.clone(),
         page_lines: project.page_lines.clone(),
         ansicht: project.views.clone(),
         strang: project.strands.clone(),

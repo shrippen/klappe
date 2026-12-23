@@ -38,13 +38,14 @@ mod search;
 mod shown;
 mod text;
 mod title;
+mod words;
 mod write;
 mod xml;
 
 pub use align::{align, heading_print, scene_states, Alignment, Fingerprint, Outcome, SceneState};
 pub use assist::{
     can_suggest, heading_like, heading_outdoor, heading_place, heading_setting, heading_time,
-    line_slot, suggest, Context, Setting, Stage, Suggestions, Vocabulary,
+    is_built_in_word, line_slot, suggest, Context, Setting, Stage, Suggestions, Vocabulary,
 };
 pub use caps::typed_caps;
 pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSpot, SourceSpot};
@@ -89,6 +90,7 @@ pub use shown::{
 };
 pub use text::{normal, unify_newlines};
 pub use title::{set_title_fields, title_fields, TITLE_KEYS};
+pub use words::{keep_words, use_words, KeptWords};
 pub use write::write;
 pub use xml::XmlError;
 
@@ -265,6 +267,9 @@ mod emphasis_tests;
 
 #[cfg(test)]
 mod lint_tests;
+
+#[cfg(test)]
+mod words_tests;
 
 #[cfg(test)]
 mod lint_fix_tests;

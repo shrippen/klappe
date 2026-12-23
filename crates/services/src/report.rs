@@ -24,6 +24,8 @@ pub enum Report {
     Revisions,
     /// Every element of the book with the scenes and pages that need it (K-70).
     Elements,
+    /// The figures over the running time, drawn (K-76).
+    Course,
     /// Which role works on which shooting day (N-24, Day out of Days).
     Dood,
     /// The Day out of Days of the shooting locations.
@@ -36,7 +38,7 @@ pub enum Report {
 
 impl Report {
     /// Every report, in the order the menu offers them.
-    pub const ALL: [Report; 14] = [
+    pub const ALL: [Report; 15] = [
         Report::Scenes,
         Report::Places,
         Report::Cast,
@@ -47,6 +49,7 @@ impl Report {
         Report::Notes,
         Report::Revisions,
         Report::Elements,
+        Report::Course,
         Report::Dood,
         Report::DoodPlaces,
         Report::DoodElements,
@@ -66,6 +69,7 @@ impl Report {
             Report::Notes => "notizen",
             Report::Revisions => "revisionen",
             Report::Elements => "elemente",
+            Report::Course => "verlauf",
             Report::Dood => "dood",
             Report::DoodPlaces => "dood-orte",
             Report::DoodElements => "dood-elemente",
@@ -99,6 +103,32 @@ impl Report {
     /// The report `name` names; `None` for any other text.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|r| r.name() == name)
+    }
+}
+
+/// What the rows of the figures over the running time (K-76) are in the order of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CourseOrder {
+    #[default]
+    FirstAppearance,
+    /// Most scenes first.
+    SceneCount,
+}
+
+impl CourseOrder {
+    pub const ALL: [CourseOrder; 2] = [CourseOrder::FirstAppearance, CourseOrder::SceneCount];
+
+    /// How surfaces and the command line call the order.
+    pub fn name(self) -> &'static str {
+        match self {
+            CourseOrder::FirstAppearance => "auftritt",
+            CourseOrder::SceneCount => "szenen",
+        }
+    }
+
+    /// The order `name` names; `None` for any other text.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|o| o.name() == name)
     }
 }
 

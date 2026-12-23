@@ -11,6 +11,7 @@
 
 mod camera_pages;
 mod canvas;
+mod course;
 mod deflate;
 mod error;
 mod font;
@@ -50,6 +51,7 @@ mod xlsx;
 
 use klappe_model::FloorPlan;
 
+pub use course::{course_pdf, Course, CourseLine, Cue};
 pub use error::ExportError;
 pub use image::base64;
 pub use klappe_model::{Orientation, Paper};

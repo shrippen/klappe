@@ -9,7 +9,10 @@
 
 use std::collections::HashMap;
 
-use klappe_model::{BookState, FreeKind, LineTemplate, Scene, Schedule, ShootDay, SortKey, Strip};
+use klappe_model::{
+    BookState, Daylight, FreeKind, LineTemplate, Scene, Schedule, ShootDay, SortKey, Strip,
+    WordLists,
+};
 use klappe_planung::{
     day_totals, dood_of, shoot_numbers, unscheduled, DoodDay, DoodRow, SceneFacts,
 };
@@ -26,8 +29,8 @@ use crate::views::{
 type Strips<'a> = HashMap<&'a str, StripRow>;
 
 /// The words of a heading's time of day that have a strip colour, in capitals.
-pub(super) const DAY_WORDS: [&str; 2] = ["TAG", "DAY"];
-pub(super) const NIGHT_WORDS: [&str; 2] = ["NACHT", "NIGHT"];
+const DAY_WORDS: [&str; 2] = ["TAG", "DAY"];
+const NIGHT_WORDS: [&str; 2] = ["NACHT", "NIGHT"];
 
 impl Session {
     /// The versions of the shooting schedule, in the project's order.
@@ -147,7 +150,7 @@ impl Session {
         entries
             .enumerate()
             .map(|(entry, (scene, fact))| {
-                let mut row = scene_strip(scene);
+                let mut row = scene_strip(scene, &self.project.words);
                 row.strands = self.strand_marks(&scene.sheet);
                 row.number = printed.of(scene);
                 row.synopsis = self.synopsis_of(&book, entry);
@@ -237,7 +240,7 @@ fn line_kind(kind: FreeKind) -> &'static str {
 }
 
 /// What a scene's strip takes from its heading.
-fn scene_strip(scene: &Scene) -> StripRow {
+fn scene_strip(scene: &Scene, words: &WordLists) -> StripRow {
     let setting = heading_setting(&scene.heading);
     let time = heading_time(&scene.heading).unwrap_or_default();
 
@@ -252,20 +255,37 @@ fn scene_strip(scene: &Scene) -> StripRow {
             None => "",
         },
         time: time.to_owned(),
-        tone: tone(setting, time),
+        tone: tone(setting, time, words),
         not_in_book: scene.state == BookState::NotInBook,
         stamp: scene.sheet.stamp.clone(),
         ..blank_strip("scene")
     }
 }
 
-/// The strip colour of a setting and a time of day; both must be one of the two.
-fn tone(setting: Option<Setting>, time: &str) -> &'static str {
+/// How a built-in time of day counts on the stripboard; `None` for any other word.
+pub(super) fn built_in_light(time: &str) -> Option<Daylight> {
     let time = time.to_uppercase();
-    let day = DAY_WORDS.contains(&time.as_str());
-    if !day && !NIGHT_WORDS.contains(&time.as_str()) {
-        return "";
+    if DAY_WORDS.contains(&time.as_str()) {
+        return Some(Daylight::Day);
     }
+
+    NIGHT_WORDS
+        .contains(&time.as_str())
+        .then_some(Daylight::Night)
+}
+
+/// How a time of day counts, the project's own words first (K-24); `None` for an unknown one.
+pub(super) fn light_of(time: &str, words: &WordLists) -> Option<Daylight> {
+    words.daylight(time).or_else(|| built_in_light(time))
+}
+
+/// The strip colour of a setting and a time of day, the project's own included (K-24); both
+/// must be known.
+fn tone(setting: Option<Setting>, time: &str, words: &WordLists) -> &'static str {
+    let Some(light) = light_of(time, words) else {
+        return "";
+    };
+    let day = light == Daylight::Day;
 
     match (setting, day) {
         (Some(Setting::Interior), true) => "int-day",
@@ -356,4 +376,23 @@ fn printable(sum: u64) -> Option<u32> {
     let sum = u32::try_from(sum).unwrap_or(u32::MAX);
 
     (sum > 0).then_some(sum)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use klappe_model::WordList;
+
+    #[test]
+    fn an_own_time_of_day_colours_the_strip() {
+        let mut words = WordLists::default();
+        words.add(WordList::Times, "VORABEND".into(), Daylight::Night);
+        words.add(WordList::Times, "DÄMMERUNG".into(), Daylight::Day);
+        let ext = Some(Setting::Exterior);
+
+        assert_eq!(tone(ext, "Vorabend", &words), "ext-night");
+        assert_eq!(tone(ext, "DÄMMERUNG", &words), "ext-day");
+        assert_eq!(tone(ext, "DÄMMERUNG", &WordLists::default()), "");
+        assert_eq!(tone(ext, "TAG", &words), "ext-day");
+    }
 }

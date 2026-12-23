@@ -339,6 +339,19 @@ impl qobject::Controller {
     /// Makes `next` the open project: the one on screen goes to its backup first, so a
     /// switch loses nothing. A refusal leaves the open project as it is.
     fn switch_to(mut self: Pin<&mut Self>, next: Result<Session, ServiceError>) -> bool {
+        let switched = self.as_mut().take_over(next);
+
+        // Opening `next` set its words for this thread (K-24), taken or not: those of the
+        // project on screen hold.
+        if let Some(shown) = self.rust().session.as_ref() {
+            shown.activate_words();
+        }
+
+        switched
+    }
+
+    /// `switch_to` without the words.
+    fn take_over(mut self: Pin<&mut Self>, next: Result<Session, ServiceError>) -> bool {
         if self.as_mut().reading_refuses() {
             return false;
         }

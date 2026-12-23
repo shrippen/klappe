@@ -19,8 +19,9 @@ pub use breakdown::{
 };
 pub use hint::Hint;
 pub use output::{
-    CameraSpot, ExportRow, FormatCheckRow, KindRow, PaperRow, PlaceholderRow, ReportRow,
-    ReportTableView, ScriptFormatRow, VideoChoices, VideoSizeRow, ViewRow,
+    CameraSpot, CourseMark, CourseRow, CourseScene, ExportRow, FigureCourse, FormatCheckRow,
+    KindRow, PaperRow, PlaceholderRow, ReportRow, ReportTableView, ScriptFormatRow, VideoChoices,
+    VideoSizeRow, ViewRow,
 };
 pub use overview::{
     CastUse, CharacterRow, Elsewhere, LibraryEntry, LocationPlace, LocationRow, NotShot, Overview,

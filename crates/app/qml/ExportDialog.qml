@@ -20,6 +20,8 @@ import Kante
 // The report view (D-78) takes the dialogue's character without a file, and saves what it shows:
 //   requestFigure() → character → signal figurePicked(id)
 //   requestReport("dialog", "bob") → file dialog → controller.exportDialogue("bob", "csv", file)
+// The figures over the running time (K-76) carry the view's order the same way:
+//   requestReport("verlauf", "szenen") → file dialog → controller.exportCourse("szenen", "pdf", file)
 // The video (LH-84) asks for frame rate, size and time range first; the choices stay for the
 // session:
 //   request("mp4") → 24 … 60 fps, 1280 × 720 …, whole plan | selected shot | from–to
@@ -54,6 +56,8 @@ FormDialog {
     /// first, and the id of the one chosen.
     property var figures: []
     property string figure: ""
+    /// The order of the figures over the running time (`auftritt` or `szenen`).
+    property string courseOrder: "auftritt"
     readonly property bool asksFigure: report === "dialog"
     /// The character is chosen for the report view and no file follows.
     property bool figureOnly: false
@@ -94,6 +98,9 @@ FormDialog {
     function requestReport(name, chosen) {
         dialog.report = name
         dialog.figureOnly = false
+        if (name === "verlauf") {
+            courseOrder = chosen || "auftritt"
+        }
         if (!asksFigure) {
             pick()
             return
@@ -191,6 +198,9 @@ FormDialog {
     function save(url) {
         if (asksFigure) {
             return controller.exportDialogue(figure, files.reportFormat(url), url)
+        }
+        if (report === "verlauf") {
+            return controller.exportCourse(courseOrder, files.reportFormat(url), url)
         }
         if (report !== "") {
             return controller.exportReport(report, files.reportFormat(url), url)

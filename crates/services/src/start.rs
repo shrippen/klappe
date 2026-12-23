@@ -67,6 +67,8 @@ pub fn project_card(dir: &Path, cache: &Path, language: Language) -> ProjectCard
         return card;
     }
 
+    // Reading it must not leave its words (K-24) on the thread.
+    let _words = klappe_script::keep_words();
     let newest = klappe_store::project_mtime(dir);
     card.modified_s = newest.and_then(seconds).unwrap_or(0);
     let Ok(session) = Session::open(dir) else {
