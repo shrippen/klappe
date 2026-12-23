@@ -69,6 +69,11 @@ Item {
         return look.drawnRuns(line)
     }
 
+    /// Puts `text` in place of the area's characters `from` to `to` as one change (K-25).
+    function replaceShown(from, to, text) {
+        look.replace(from, to, text)
+    }
+
     /// Puts `text` on the clipboard.
     function copy(text) {
         clipboard.setText(text)

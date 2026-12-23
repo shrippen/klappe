@@ -53,6 +53,13 @@ public:
     // 4 underline). `removed` -1: all the rest, not drawn yet.
     Q_INVOKABLE void setRuns(int from, int removed, const QVariantList& lines);
 
+    // Puts `text` in place of the characters `from` to `to` (UTF-16, as the text area counts) as
+    // one change of the document: a correction (K-25) is laid out once, not after the removal
+    // and again after the insertion.
+    //
+    //   Sie sagt "|   ──replace(9, 10, „)──►   Sie sagt „|
+    Q_INVOKABLE void replace(int from, int to, const QString& text);
+
     // Draws all blocks again, after `setRuns` for all of them with the text already set.
     Q_INVOKABLE void redraw();
 

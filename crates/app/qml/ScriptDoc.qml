@@ -661,8 +661,7 @@ QtObject {
         }
 
         _busy = true
-        area.remove(from, to)
-        area.insert(from, put)
+        _replaceShown(from, to, put)
         _text = _text.slice(0, from) + put + _text.slice(to)
         if (selected && first >= 0 && last >= 0) {
             // The selection keeps its direction: the cursor is at the end it was.
@@ -671,6 +670,17 @@ QtObject {
             area.cursorPosition = moved
         }
         _busy = false
+    }
+
+    /// One change of the document, laid out once; the area's own `remove` and `insert` are two
+    /// and serve where there are no native tools (the QML tests).
+    function _replaceShown(from, to, put) {
+        if (tools && tools.replaceShown) {
+            tools.replaceShown(from, to, put)
+            return
+        }
+        area.remove(from, to)
+        area.insert(from, put)
     }
 
     // ---- tables ----
