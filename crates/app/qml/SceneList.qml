@@ -21,7 +21,7 @@ import "StrandData.js" as StrandData
 // (click, or Left and Right) that folds what is inside it and the total of its scenes' lengths;
 // a synopsis is the pale second line of its scene or section; Alt+Up and Alt+Down ask to move the
 // scene or the section with its block (`moveRequested`). Scenes without text stay below the tree.
-// A filter shows the flat list. What is folded is remembered by level and title, as in the terminal.
+// A filter shows the flat list. What is folded is remembered by the section's key, as in the terminal.
 //
 //  ┌ Szenen filtern ───────────┐
 //  │ ▾ Akt I             1 3/8 │
@@ -78,23 +78,33 @@ ColumnLayout {
         return item.scene.id !== "" ? "scene:" + item.scene.id : "line:" + item.line
     }
 
-    // The row that has the list's focus, also while its menu is open; -1 for none.
-    function focusedRow() {
+    // The key of the row that has the focus; "" for none. Active focus only: a row keeps
+    // `focus` when the filter or the text has taken over.
+    function activeKey() {
         for (let i = 0; i < rowKeys.count; i++) {
-            if (rows.itemAtIndex(i)?.focus) {
-                return i
+            if (rows.itemAtIndex(i)?.activeFocus) {
+                return rowKeys.get(i).key
             }
         }
-        return -1
+        return ""
+    }
+
+    // The row that had the focus when the menu opened; the menu and its dialogs hold it since.
+    property string menuKey: ""
+
+    function openMenu(scene, row, x, y) {
+        menuKey = activeKey()
+        markMenu.openFor(scene, row, x, y)
     }
 
     // The key that takes over from the row `at`, which goes: the next one that stays, else the
     // one before.
-    function heirOf(at, kept) {
+    function heirOf(key, kept) {
         const old = []
         for (let i = 0; i < rowKeys.count; i++) {
             old.push(rowKeys.get(i).key)
         }
+        const at = old.indexOf(key)
         return old.slice(at + 1).find(key => kept.has(key))
             ?? old.slice(0, at).reverse().find(key => kept.has(key))
     }
@@ -103,8 +113,9 @@ ColumnLayout {
     function syncRows() {
         const next = items.map(item => keyOf(item))
         const kept = new Set(next)
-        const held = focusedRow()
-        const heir = held >= 0 && !kept.has(rowKeys.get(held).key) ? heirOf(held, kept) : undefined
+        const busy = markMenu?.busy ?? false
+        const held = busy ? menuKey : activeKey()
+        const heir = held === "" || kept.has(held) ? held : (heirOf(held, kept) ?? "")
 
         const present = new Set()
         for (let i = rowKeys.count - 1; i >= 0; i--) {
@@ -119,7 +130,10 @@ ColumnLayout {
             placeRow(i, next, present)
         }
 
-        if (heir !== undefined) {
+        if (busy) {
+            menuKey = heir
+        }
+        if (heir !== "") {
             focusHeir = heir
             handOn()
         }
@@ -128,20 +142,44 @@ ColumnLayout {
     // The key of the row the focus is due to; "" for none.
     property string focusHeir: ""
 
-    // Gives that row the focus. Not under the menu or a dialog: closing, they give it back to
-    // the row that is gone, so this waits for them.
+    // Gives that row the focus, unless it has it. Not under the menu or a dialog: closing, they
+    // give it back to the row that is gone, so this waits for them.
     function handOn() {
         if (focusHeir === "" || markMenu.busy) {
             return
         }
         const at = items.findIndex(item => keyOf(item) === focusHeir)
         focusHeir = ""
-        if (at < 0) {
+        // A click on the filter or the text closed the menu: the focus stays there.
+        if (at < 0 || focusElsewhere()) {
+            return
+        }
+        rows.forceLayout()
+        if (rows.itemAtIndex(at)?.activeFocus) {
             return
         }
         rows.positionViewAtIndex(at, ListView.Contain)
         rows.forceLayout()
         rows.itemAtIndex(at)?.forceActiveFocus()
+    }
+
+    // Whether a control outside the rows has the focus; what is around the rows does not count.
+    function focusElsewhere() {
+        const focused = list.Window.activeFocusItem
+        if (!focused) {
+            return false
+        }
+        for (let item = focused; item; item = item.parent) {
+            if (item === rows) {
+                return false
+            }
+        }
+        for (let item = rows.parent; item; item = item.parent) {
+            if (item === focused) {
+                return false
+            }
+        }
+        return true
     }
 
     // Puts the row of `next[i]` at `i`; the rows before are in place.
@@ -586,14 +624,14 @@ ColumnLayout {
                 parent: row
                 enabled: row.markable
                 acceptedButtons: Qt.RightButton
-                onTapped: point => markMenu.openFor(row.scene, row, point.position.x, point.position.y)
+                onTapped: point => list.openMenu(row.scene, row, point.position.x, point.position.y)
             }
             Keys.onPressed: event => {
                 const asked = event.key === Qt.Key_Menu
                     || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))
                 if (asked && row.markable) {
                     event.accepted = true
-                    markMenu.openFor(row.scene, row, row.leadingWidth, row.height)
+                    list.openMenu(row.scene, row, row.leadingWidth, row.height)
                 }
             }
             selected: !section && scene.id !== "" && scene.id === list.controller.sceneId

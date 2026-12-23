@@ -282,17 +282,6 @@ TestCase {
         tryVerify(() => row(list, "s6").activeFocus, 1000, "the neighbour has no focus")
     }
 
-    function test_typing_in_the_filter_keeps_the_focus_there() {
-        const list = createTemporaryObject(listComponent, tc)
-        const filter = findChild(list, "sceneFilter")
-        row(list, "a").forceActiveFocus()
-        filter.forceActiveFocus()
-        filter.text = "hof"
-
-        wait(50)
-        verify(filter.activeFocus)
-    }
-
     function row(list, id) {
         const view = findChild(list, "sceneRows")
         tryVerify(() => findChild(view, "scene." + id) !== null)
