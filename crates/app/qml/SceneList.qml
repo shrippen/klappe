@@ -92,7 +92,7 @@ ColumnLayout {
     function activeKey() {
         for (let i = 0; i < rowKeys.count; i++) {
             const row = rows.itemAtIndex(i)
-            if (row && (row.activeFocus || (!list.Window.active && row === lastFocus && row.focus))) {
+            if (row && (row.activeFocus || (!windowActive && row === lastFocus && row.focus))) {
                 return rowKeys.get(i).key
             }
         }
@@ -125,7 +125,8 @@ ColumnLayout {
         const next = items.map(item => keyOf(item))
         const kept = new Set(next)
         const busy = markMenu?.busy ?? false
-        const held = busy ? menuKey : activeKey()
+        // A row still due to get the focus counts as the one that has it.
+        const held = busy ? menuKey : (focusHeir || activeKey())
         const heir = held === "" || kept.has(held) ? held : (heirOf(held, kept) ?? "")
 
         const present = new Set()
@@ -144,7 +145,8 @@ ColumnLayout {
         if (busy) {
             menuKey = heir
         }
-        if (heir !== "") {
+        // In an inactive window a row that stays is left alone, not scrolled back into view.
+        if (heir !== "" && (heir !== held || windowActive)) {
             focusHeir = heir
             handOn()
         }
@@ -156,10 +158,14 @@ ColumnLayout {
     // The row last pressed: while it is, a click may still choose it.
     property Item pressedRow: null
 
+    readonly property bool windowActive: Window.active
+    onWindowActiveChanged: Qt.callLater(list.handOn)
+
     // Gives that row the focus, unless it has it. Not under the menu or a dialog: closing, they
-    // give it back to the row that is gone, so this waits for them, and for a press to end.
+    // give it back to the row that is gone, so this waits for them, for a press to end and for
+    // the window: only when active does it tell whether something else took the focus.
     function handOn() {
-        if (focusHeir === "" || markMenu.busy || pressedRow?.pressed) {
+        if (focusHeir === "" || markMenu.busy || pressedRow?.pressed || !windowActive) {
             return
         }
         const at = items.findIndex(item => keyOf(item) === focusHeir)
@@ -175,8 +181,6 @@ ColumnLayout {
         rows.positionViewAtIndex(at, ListView.Contain)
         rows.forceLayout()
         rows.itemAtIndex(at)?.forceActiveFocus()
-        // In an inactive window that does not show in `activeFocusItem`.
-        lastFocus = rows.itemAtIndex(at)
     }
 
     // Whether a control outside the rows has the focus; what is around the rows does not count.

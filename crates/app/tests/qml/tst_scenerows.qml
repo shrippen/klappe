@@ -148,7 +148,7 @@ TestCase {
         tryVerify(() => !menu.visible)
         settled(list)
 
-        verify(row(list, "t0").activeFocus || row(list, "t1").activeFocus)
+        verify(row(list, "t1").activeFocus)
     }
 
     Component {
@@ -210,6 +210,73 @@ TestCase {
         comeBack(other)
 
         tryVerify(() => filter.activeFocus)
+    }
+
+    function many(count) {
+        return Array.from({ length: count }, (none, i) =>
+            ({ id: "t" + i, number: String(i + 1), heading: "INT. " + i, inBook: true, plans: 0, shots: 0 }))
+    }
+
+    // A row that stays is left alone, so the list keeps its place under a scroll.
+    function test_an_inactive_window_keeps_the_scroll_position_data() {
+        return [{ tag: "another renamed", at: 120, moved: -1 }, { tag: "further down", at: 250, moved: -1 },
+                { tag: "focused moved", at: 250, moved: 60 }]
+    }
+
+    function test_an_inactive_window_keeps_the_scroll_position(data) {
+        const scenes = many(100)
+        fake.projectJson = JSON.stringify({ scenes: scenes, strands: [] })
+        const list = createTemporaryObject(listComponent, tc, { height: 400 })
+        const view = findChild(list, "sceneRows")
+        settled(list)
+        mouseClick(row(list, "t3"), 40, 5)
+        const other = leave()
+        view.contentY = data.at
+        settled(list)
+
+        if (data.moved < 0) {
+            scenes[50].heading = "EXT. GARTEN"
+        } else {
+            scenes.splice(data.moved, 0, ...scenes.splice(3, 1))
+        }
+        fake.projectJson = JSON.stringify({ scenes: scenes, strands: [] })
+        settled(list)
+
+        compare(view.contentY, data.at)
+        comeBack(other)
+        settled(list)
+        compare(view.contentY, data.at)
+    }
+
+    Component {
+        id: fieldComponent
+        FocusScope {
+            width: 100
+            height: 30
+            TextInput {
+                objectName: "field"
+                anchors.fill: parent
+            }
+        }
+    }
+
+    function test_a_field_focused_in_an_inactive_window_keeps_the_focus() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc, { height: 400 })
+        const field = findChild(createTemporaryObject(fieldComponent, tc, { y: 500 }), "field")
+        settled(list)
+        row(list, "t1").forceActiveFocus()
+        const other = leave()
+        field.forceActiveFocus()
+
+        const project = JSON.parse(tc.three)
+        project.scenes.splice(1, 1)
+        fake.projectJson = JSON.stringify(project)
+        settled(list)
+        comeBack(other)
+        settled(list)
+
+        verify(field.activeFocus)
     }
 
     // A tree of sections and scenes; the keys as `outline_info` numbers like sections.
