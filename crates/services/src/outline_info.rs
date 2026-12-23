@@ -2,6 +2,8 @@
 //! last page layout, its printed number and the key a folded section is remembered by. The
 //! window and the terminal take them from here and only show and fold.
 
+use std::collections::HashSet;
+
 use klappe_script::{length_text, Entry, EntryKind};
 
 use crate::script_pages::{SceneSpan, ScriptPages};
@@ -15,8 +17,9 @@ pub struct OutlineInfo {
     /// The number a scene is printed with: its own, else its place among the headings; `None`
     /// for sections and synopses.
     pub number: Option<String>,
-    /// What a folded section is remembered by: its level and title. Typing above it does
-    /// not move it; renaming it opens it. Empty for scenes and synopses.
+    /// What a folded section is remembered by: its level and title, from the second like
+    /// section on with a number (`1Akt I#2`). Typing above it does not move it; renaming it
+    /// opens it. Empty for scenes and synopses.
     pub key: String,
 }
 
@@ -30,11 +33,21 @@ fn span_of<'a>(pages: &'a ScriptPages, scenes: usize, entry: &Entry) -> Option<&
     pages.scenes.iter().find(|s| s.line == entry.line)
 }
 
-fn key_of(entry: &Entry) -> String {
-    match entry.kind {
-        EntryKind::Section(level) => format!("{level}{}", entry.text),
-        _ => String::new(),
+/// The key of `entry`, not one of `taken`: the list's rows are told apart by it.
+fn key_of(entry: &Entry, taken: &mut HashSet<String>) -> String {
+    let EntryKind::Section(level) = entry.kind else {
+        return String::new();
+    };
+    let plain = format!("{level}{}", entry.text);
+
+    // Counted on past a title that itself ends like a number.
+    let mut key = plain.clone();
+    let mut nth = 1;
+    while !taken.insert(key.clone()) {
+        nth += 1;
+        key = format!("{plain}#{nth}");
     }
+    key
 }
 
 /// The length, the number and the fold key of every entry of `entries`, by index.
@@ -46,6 +59,7 @@ pub fn outline_info(entries: &[Entry], pages: Option<&ScriptPages>) -> Vec<Outli
         .collect();
 
     let mut headings = 0;
+    let mut keys = HashSet::new();
 
     entries
         .iter()
@@ -65,7 +79,7 @@ pub fn outline_info(entries: &[Entry], pages: Option<&ScriptPages>) -> Vec<Outli
             OutlineInfo {
                 length,
                 number,
-                key: key_of(e),
+                key: key_of(e, &mut keys),
             }
         })
         .collect()
@@ -150,5 +164,21 @@ mod tests {
             .collect();
 
         assert_eq!(keys, ["1Akt I", "", "", ""]);
+    }
+
+    /// Like sections are told apart by a running number, also from a title that looks like one.
+    #[test]
+    fn like_sections_have_their_own_key() {
+        let text = "# Akt I\n\n# Akt I#2\n\n# Akt I\n\n# Akt I\n\n## Akt I\n";
+
+        let keys: Vec<_> = outline_info(&outline(text), None)
+            .into_iter()
+            .map(|i| i.key)
+            .collect();
+
+        assert_eq!(
+            keys,
+            ["1Akt I", "1Akt I#2", "1Akt I#3", "1Akt I#4", "2Akt I"]
+        );
     }
 }

@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use super::{
     AgencyRows, CastingRow, ElementRow, ExportRow, LookRow, PaperRow, PersonRow, ScriptRow,
-    SheetView, VideoChoices, ViewRow,
+    SheetView, StrandMark, StrandRow, VideoChoices, ViewRow,
 };
 
 /// A scene a character plays in (D-08): how often it speaks there and in how many plans it
@@ -135,6 +135,10 @@ pub struct SceneRow {
     pub place: String,
     /// The first synopsis (`= text`) the book has under the scene's heading; empty for none.
     pub synopsis: String,
+    /// The strands of its sheet (K-43), in the project's order.
+    pub strands: Vec<StrandMark>,
+    /// The word stamped on it (K-43); empty for none.
+    pub stamp: String,
     /// When it is shot (LH-52); `sunDate`, `sunTime` and `sunOffset` in the JSON.
     #[serde(flatten)]
     pub sun: SunTexts,
@@ -345,6 +349,8 @@ pub struct Overview {
     pub script: ScriptRow,
     /// Which format checks run (K-23).
     pub format_checks: FormatChecks,
+    /// The strands of the story (K-43), in their order.
+    pub strands: Vec<StrandRow>,
     /// The project's own words (K-24); an empty list is left out.
     pub words: WordLists,
     /// The papers the screenplay can be paged for, as `a4`; the labels are those of `papers`.

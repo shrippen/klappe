@@ -69,6 +69,8 @@ fn the_overview_lists_scenes_locations_and_plans() {
             own_location: false,
             place: "SÄNGERSAAL".into(),
             synopsis: String::new(),
+            strands: Vec::new(),
+            stamp: String::new(),
             sun: SunTexts::default(),
         }
     );

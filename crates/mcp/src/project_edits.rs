@@ -76,6 +76,7 @@ Team { see Team }
 Location { see Location }
 Schedule { see Schedule }
 Blocked { see Blocked }
+Strand { see Strand }
 
 Names:
 AddNotFigure { name }
@@ -168,6 +169,15 @@ Blocked:
 AddBlocked { owner: BlockedOwner, blocked: Blocked }
 ChangeBlocked { owner: BlockedOwner, index, blocked: Blocked }
 RemoveBlocked { owner: BlockedOwner, index }
+
+Strand:
+AddStrand { name, scene: id or null (puts the scene on it) }
+EditStrand { id, name, color }
+MoveStrand { id, index }
+RemoveStrand { id }
+AddSceneStrand { scene, strand }
+RemoveSceneStrand { scene, strand }
+SetStamp { scene, stamp: at most 20 characters, "" for none }
 "#;
 
 static TEXT: LazyLock<String> = LazyLock::new(|| {

@@ -3,6 +3,8 @@
 use klappe_model::{DayKind, DayMeasure, FreeKind, SortKey};
 use serde::Serialize;
 
+use super::StrandMark;
+
 /// A version as the list of versions names it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ScheduleName {
@@ -95,6 +97,10 @@ pub struct StripRow {
     pub cast: Vec<u32>,
     /// A free line's note; a banner's text.
     pub note: String,
+    /// The strands of the scene (K-43), in the project's order.
+    pub strands: Vec<StrandMark>,
+    /// The word stamped on the scene (K-43); empty for none.
+    pub stamp: String,
     /// A free line's time, `h:mm`; empty without.
     pub duration: String,
     /// The free line is left out of the printed schedule.

@@ -151,6 +151,7 @@ impl Session {
             .enumerate()
             .map(|(entry, (scene, fact))| {
                 let mut row = scene_strip(scene, &self.project.words);
+                row.strands = self.strand_marks(&scene.sheet);
                 row.number = printed.of(scene);
                 row.synopsis = self.synopsis_of(&book, entry);
                 if fact.eighths > 0 {
@@ -211,6 +212,8 @@ fn blank_strip(kind: &'static str) -> StripRow {
         eighths: 0,
         cast: Vec::new(),
         note: String::new(),
+        strands: Vec::new(),
+        stamp: String::new(),
         duration: String::new(),
         no_print: false,
         blocked: Vec::new(),
@@ -254,6 +257,7 @@ fn scene_strip(scene: &Scene, words: &WordLists) -> StripRow {
         time: time.to_owned(),
         tone: tone(setting, time, words),
         not_in_book: scene.state == BookState::NotInBook,
+        stamp: scene.sheet.stamp.clone(),
         ..blank_strip("scene")
     }
 }

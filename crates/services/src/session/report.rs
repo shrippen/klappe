@@ -311,16 +311,7 @@ impl Session {
                 ],
                 self.agency_report_rows(language),
             ),
-            Report::Scenes => (
-                vec![
-                    t("field.number"),
-                    t("report.heading"),
-                    t("report.synopsis"),
-                    t("report.length"),
-                    t("report.figures"),
-                ],
-                self.report_scene_rows(),
-            ),
+            Report::Scenes => self.scene_report_table(language),
             Report::Places => (
                 vec![t("report.place"), t("report.location"), t("report.scenes")],
                 self.place_report_rows(),
@@ -367,6 +358,44 @@ impl Session {
             .chain(silent)
             .filter_map(|id| self.project.character(id))
             .collect()
+    }
+
+    /// The head and rows of the scene report; the columns of the strands and stamps (K-43)
+    /// only when a scene of the book has one.
+    fn scene_report_table(&self, language: Language) -> (Vec<String>, Vec<Vec<String>>) {
+        let t = |k: &str| language.text(k);
+        let mut head = vec![
+            t("field.number"),
+            t("report.heading"),
+            t("report.synopsis"),
+            t("report.length"),
+            t("report.figures"),
+        ];
+        let mut rows = self.report_scene_rows();
+
+        let sheets: Vec<_> = self.book_scenes().map(|(_, s)| &s.sheet).collect();
+        let strands: Vec<String> = sheets
+            .iter()
+            .map(|sheet| {
+                let marks = self.strand_marks(sheet);
+                let names: Vec<&str> = marks.iter().map(|m| m.name.as_str()).collect();
+
+                names.join(LIST_SEPARATOR)
+            })
+            .collect();
+        let stamps: Vec<String> = sheets.iter().map(|s| s.stamp.clone()).collect();
+
+        for (key, cells) in [("report.strands", strands), ("report.stamp", stamps)] {
+            if cells.iter().all(String::is_empty) {
+                continue;
+            }
+            head.push(t(key));
+            for (row, cell) in rows.iter_mut().zip(cells) {
+                row.push(cell);
+            }
+        }
+
+        (head, rows)
     }
 
     /// Number, heading, synopses, length (pages in eighths, from the layout) and characters.

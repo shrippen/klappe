@@ -61,6 +61,7 @@ mod shots;
 mod sketch;
 mod speech;
 mod statistics;
+mod strands;
 mod team;
 mod templates;
 mod text_marks;

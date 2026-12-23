@@ -83,7 +83,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Ändern, nicht Laden. `breakdown/szenen/<id>.toml` ist das Szenenblatt der Szene (oder des Content
   Items) mit dieser Id und hat die Schlüssel `story_day` (Spieltag), `prestop_s` (Vorstopp in
   Sekunden), `planned_min` (geplante Drehdauer in Minuten), `continuity`, `note` (Hinweis für die
-  Produktion), `elements` (Element-Ids in der Reihenfolge der Szene), `excluded` (Element-Ids
+  Produktion), `strands` (Strang-Ids aus `projekt.toml`, K-43), `stamp` (Stempel, ein kurzes Wort wie `NEU`, höchstens 20 Zeichen), `elements` (Element-Ids in der Reihenfolge der Szene), `excluded` (Element-Ids
   von Vorschlägen aus dem Set, die der Nutzer ausgeschlossen hat) und `characters` (Figuren-Ids
   ohne Dialog in der Szene: stumme Figuren und Komparsen, eine Figur mit `group` mit ihrer Kopfzahl), `excluded_characters` (Figuren-Ids von Vorschlägen für stumme Figuren, K-68, die der Nutzer ausgeschlossen hat; Löschen der Figur nimmt ihre Id aus allen Blättern) und `marks` (im Text der Szene markierte Stellen, D-23: je Eintrag `element`, die Element-Id, `text`, die markierten Wörter, und `occurrence`, das wievielte Vorkommen dieser Wörter im Text der Szene ab 0, Zeile für Zeile in Lesefolge gezählt; der Fountain-Text bleibt unverändert) und `looks` (Tabelle Figuren-Id → Look-Id: der Look, den die Figur in der Szene trägt); jeder Schlüssel nur
   geschrieben, wenn nicht leer. Die sprechenden Figuren stehen nicht darin, sie folgen aus den
@@ -495,6 +495,12 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Druck zeigen sie nicht. Sie bleiben in der Datei, bis der Bedarf des Shots am Punkt geändert
   wird; Abwählen eines solchen Punkts ist erlaubt und räumt ihn aus `needs` und `done`. Ältere Projekte laden und speichern
   unverändert. Keine neue Formatversion, wie bei `setup_of`.
+- **Stränge (K-43):** `[[strang]]` in `projekt.toml`, je Eintrag `id` (zufällig, stabil,
+  eindeutig, nicht leer), `name` und `color` (eine der Kante-Etikettfarben als Name: `red`,
+  `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`); die Reihenfolge der Liste ist die, in der
+  Klappe sie zeigt. Eine Szene nennt ihre Stränge in `strands` ihres Szenenblatts; eine Id ohne
+  Strang lädt und wirkt nicht. Der Name ist einmalig (Groß- und Kleinschreibung zählt nicht), das
+  prüft das Programm beim Ändern, nicht Laden.
 - **Gespeicherte Ansichten (LH-119):** `[[ansicht]]` in `projekt.toml`, je Eintrag `id`
   (eindeutig, ohne Beachtung der Groß-/Kleinschreibung), `name`, `layers` (Namen der sichtbaren
   Ebenen: `set`, `figures`, `cameras`, `lights`, `notes`, `drawings`, `sketches`), `cameras` (Ids der
