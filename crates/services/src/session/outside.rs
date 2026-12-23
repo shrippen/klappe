@@ -17,7 +17,7 @@
 use std::collections::BTreeSet;
 
 use klappe_model::Version;
-use klappe_store::{file_name, kind_of, FileKind, Loaded, StoreError, Tree};
+use klappe_store::{file_name, kind_of, FileKind, Loaded, Tree};
 
 use super::word_lists;
 use super::Session;
@@ -286,49 +286,21 @@ impl Session {
         match (self.check(), on) {
             (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => Ok(Saved::Conflict),
             (Err(error), OnOutside::Ask) => Err(error),
-            (Err(_), OnOutside::Overwrite) => self.repair().map(|()| Saved::Done),
+            // A broken list is nothing a save writes, so overwriting repairs nothing: it must
+            // not be why a file only the other side wrote gets written over.
+            (Err(error), OnOutside::Overwrite) if self.list_blocks()? => Err(error),
             _ => Ok(Saved::Done),
         }
     }
 
-    /// For an `Overwrite` after a failed `check`. With nothing but unreadable files changed
-    /// outside, the save writes over them. Beside other work of the other side, only they are
-    /// written first and the folder is checked again: the save goes on from a normal take-over,
-    /// so book, register, Sperrstand and the rest stay one state. Still failing is an error.
-    fn repair(&mut self) -> Result<(), ServiceError> {
-        let scan = self.scan()?;
-        // Fails for a reason of its own (no scratch folder): then no file can be told broken.
-        crate::load::load_overlay(&self.dir, &scan.own_now)?;
-
-        // Read one at a time beside the session's files, so a broken one takes no other along.
-        let (mut writes, mut texts) = (Vec::new(), false);
-        for name in scan.taken.iter().chain(&scan.both) {
-            // A deleted file is missing from the tree too: unreadable only if the folder needs it.
-            let mut tree = scan.own_now.clone();
-            copy_entry(&mut tree, &scan.disk_now, name);
-            match crate::load::load_overlay(&self.dir, &tree) {
-                Ok(_) => {}
-                // Readable, only its agency texts are still to be converted: `check` does that
-                // once `projekt.toml` can be read. Writing over it would lose them.
-                Err(ServiceError::Store(StoreError::OlderFormat { .. })) => texts = true,
-                Err(_) => {
-                    let own = scan.own_now.get(name);
-                    writes.extend(own.map(|own| (name.clone(), Some(own.clone()))));
-                }
-            }
+    /// Whether the broken list of versions kept a file changed outside only from being
+    /// taken over.
+    fn list_blocks(&self) -> Result<bool, ServiceError> {
+        if klappe_store::load_versions(&self.dir).is_ok() {
+            return Ok(false);
         }
 
-        // The list of versions is no save's to write.
-        let at_stake = scan
-            .taken
-            .iter()
-            .any(|n| n != VERSIONS_FILE && writes.iter().all(|(broken, _)| broken != n));
-        if !at_stake && !texts {
-            return Ok(());
-        }
-
-        klappe_store::write_changes(&self.dir, &writes)?;
-        self.check().map(|_| ())
+        Ok(self.scan()?.taken.iter().any(|n| n != VERSIONS_FILE))
     }
 
     /// Makes `loaded` the project and the screenplay, and brings what follows from them in

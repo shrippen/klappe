@@ -806,15 +806,9 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Szenendateien vor `szenen.toml`; gelöscht wird nur, was die Sitzung kannte und nicht mehr
   hat. Eine Datei, die sich außerhalb geändert hat und in der Sitzung nicht, wird übernommen
   (die Sitzung liest sie neu, Rückgängig beginnt von vorn); eine Datei, die beide geändert
-  haben, wird erst beim Speichern gefragt (neu laden oder überschreiben). Überschreiben, während
-  eine Datei unlesbar ist: liegt daneben nur außen Geändertes, wird zuerst die eigene Fassung
-  über die unlesbare geschrieben, das andere wie sonst übernommen und dann gespeichert; bleibt
-  etwas unlesbar, das die Sitzung nicht ersetzen kann, wird nichts davon überschrieben, sondern
-  der Fehler gemeldet. Eine lesbare `personen.toml` in alter Form gilt dabei nicht als
-  unlesbar: sie wird nach der Reparatur umgestellt, nicht überschrieben. Eine Antwort im TUI
+  haben, wird erst beim Speichern gefragt (neu laden oder überschreiben). Eine Antwort im TUI
   schreibt `szenen.toml` ganz aus der Sitzung; ist etwas unlesbar und die Datei außen geändert,
-  wird nichts geschrieben und der Fehler gemeldet. Antworten des
-  Terminals in `figuren.toml` (neue Figuren, Aliase, Nicht-Figuren) sind keine Änderung, die
+  wird nichts geschrieben und der Fehler gemeldet. Antworten des Terminals in `figuren.toml` (neue Figuren, Aliase, Nicht-Figuren) sind keine Änderung, die
   gefragt wird. Eine von außen neu angelegte Datei zählt als Änderung von außen und bleibt.
   `drehbuch/fassungen.toml` gehört nicht zum Projekt: Speichern schreibt und löscht sie nie, und
   geändert wird nur sie neu gelesen, Rückgängig und ungespeicherter Text bleiben.
