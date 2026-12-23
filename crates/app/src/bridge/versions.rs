@@ -14,7 +14,7 @@ use serde_json::json;
 
 /// The versions in the order they were locked, and the colour the revision since the last one
 /// has (`next`, null before the first version): `{ versions: [{ id, name, date, color,
-/// colorName }], next: { color, colorName } | null }`.
+/// colorName, hasPages }], next: { color, colorName } | null }`.
 pub(super) fn versions_json(
     versions: &[Version],
     next: Option<RevisionColor>,
