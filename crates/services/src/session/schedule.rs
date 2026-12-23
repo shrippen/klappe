@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use klappe_model::{BookState, FreeKind, LineTemplate, Scene, Schedule, ShootDay, SortKey, Strip};
 use klappe_planung::{
-    day_out_of_days, day_totals, shoot_numbers, unscheduled, DoodDay, DoodRow, SceneFacts,
+    day_totals, dood_of, shoot_numbers, unscheduled, DoodDay, DoodRow, SceneFacts,
 };
 use klappe_script::{heading_place, heading_setting, heading_time, length_text, Setting};
 
@@ -95,13 +95,21 @@ impl Session {
         strips: &Strips,
     ) -> ScheduleView {
         let needs = self.needs(facts);
-        let day = |d: &ShootDay| day_view(d, facts, (strips, &needs));
+        let cast = self.cast_needs(facts);
+        let day = |d: &ShootDay| {
+            let extras = self.day_extras(d, &cast);
+
+            DayView {
+                extras: extras.iter().map(|(_, heads)| u64::from(*heads)).sum(),
+                ..day_view(d, facts, (strips, &needs))
+            }
+        };
         let open = unscheduled(schedule, &self.project.scenes)
             .into_iter()
             .filter_map(|s| strips.get(s.id.as_str()).cloned())
             .collect();
 
-        let dood = day_out_of_days(schedule, facts);
+        let dood = dood_of(schedule, &cast);
         let column = |d: &DoodDay| DoodDayView {
             date: d.date.clone(),
             days: d
@@ -164,10 +172,10 @@ impl Session {
             .map(|row| DoodLine {
                 name: self
                     .project
-                    .character(&row.character)
+                    .character(&row.id)
                     .map(|c| c.name.clone())
                     .unwrap_or_default(),
-                cast_number: numbers.get(&row.character).copied(),
+                cast_number: numbers.get(&row.id).copied(),
                 marks: row
                     .days
                     .iter()
@@ -177,7 +185,7 @@ impl Session {
                 hold: row.hold,
                 first: row.first,
                 last: row.last,
-                character: row.character,
+                character: row.id,
             })
             .collect()
     }
@@ -289,6 +297,7 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], (strips, needs): (&Strips, &Ne
         unit: day.unit,
         strips: rows,
         blocked,
+        extras: 0,
         scenes: totals.scenes,
         eighths: totals.eighths,
         prestop_s: totals.prestop_s,

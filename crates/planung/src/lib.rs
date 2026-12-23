@@ -5,7 +5,8 @@
 //! Schedule + register ──► unscheduled   scenes on no day, in register order
 //! ShootDay + facts    ──► day_totals    scenes, eighths, pre-stop, planned and free time
 //! Schedule            ──► shoot_numbers the number of each shooting day
-//! Schedule + facts    ──► day_out_of_days  per character: SW W H W WF over the days
+//! Schedule + facts    ──► dood_of          per character, location or element: SW W H W WF
+//!                                         over the days
 //! SortFacts + keys    ──► sorted        scene ids by several keys
 //! strips + limit      ──► split         strips on days; `relay` does it to a version's days
 //! ```
@@ -23,7 +24,7 @@ mod sort;
 mod split;
 mod totals;
 
-pub use dood::{day_out_of_days, DayMark, Dood, DoodDay, DoodRow};
+pub use dood::{dood_of, DayMark, Dood, DoodDay, DoodRow};
 pub use relay::{relay, Relaid, Weekends};
 pub use sort::{sorted, Light, Side, SortFacts};
 pub use split::{fallback, split, Limit, Split};

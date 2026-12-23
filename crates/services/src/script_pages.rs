@@ -28,7 +28,7 @@ use crate::error::ServiceError;
 use crate::page_lines::{OnPage, Running};
 use crate::scene_number::printed_numbers;
 use crate::script_part::{select, PrintPart};
-use crate::session::{Revision, Revisions};
+use crate::session::{Revision, Revisions, Strip};
 use crate::sides::Speech;
 use crate::versions::text_language;
 
@@ -92,6 +92,14 @@ impl ScriptPages {
 /// The catalogue key of the title page's bookmark.
 const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
 
+/// Whether each page of a screenplay PDF shows the colour of its revision (K-52).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RevisionStrip {
+    #[default]
+    Off,
+    On,
+}
+
 /// What a screenplay PDF is asked to be (DB-70).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptPrint {
@@ -104,6 +112,8 @@ pub struct ScriptPrint {
     pub watermark: Option<String>,
     /// Figures whose speeches get a colour each, in this order (K-15).
     pub highlight: Vec<String>,
+    /// A strip in the colour of each page's revision (K-52).
+    pub revision_strip: RevisionStrip,
 }
 
 /// The book as it is, nothing added: the base of a print that names only what it changes.
@@ -115,6 +125,7 @@ impl Default for ScriptPrint {
             revisions: Revisions::Off,
             watermark: None,
             highlight: Vec::new(),
+            revision_strip: RevisionStrip::Off,
         }
     }
 }
@@ -330,7 +341,7 @@ impl Layout {
     /// `running`, the title page from the title page keys of the text; with a `revision`, the
     /// marks of its lines and its header. With `keep` (K-12) only the pages of these places
     /// among the pages: loose sheets like those of a revision, under their own numbers,
-    /// without title page. The speeches in `speech` are highlighted.
+    /// without title page. The speeches in `speech` are highlighted; `strip` colours the pages.
     pub(crate) fn sheet_of(
         &self,
         setup: &ScriptSetup,
@@ -338,12 +349,12 @@ impl Layout {
         running: &Running,
         revision: Option<&Revision>,
         keep: Option<&BTreeSet<usize>>,
-        speech: &Speech,
+        (speech, strip): (&Speech, &Strip),
     ) -> ScriptSheet {
         let only_changed = print.revisions == Revisions::ChangedPages && revision.is_some();
         let loose = only_changed || keep.is_some();
         let (mut above, closing) = self.sections();
-        let marks = (revision, speech);
+        let marks = (revision, speech, strip);
         let pages = self.script_pages(marks, running, (only_changed, keep), &mut above);
 
         // The fields in the order of `TITLE_KEYS`, so a new spelling there reaches the PDF.
@@ -451,7 +462,7 @@ impl Layout {
     /// `keep` those at its places.
     fn script_pages(
         &self,
-        (revision, speech): (Option<&Revision>, &Speech),
+        (revision, speech, strip): (Option<&Revision>, &Speech, &Strip),
         running: &Running,
         (only_changed, keep): (bool, Option<&BTreeSet<usize>>),
         above: &mut HashMap<usize, Vec<ScriptSection>>,
@@ -491,19 +502,7 @@ impl Layout {
                         col: line.x,
                         text: line.text.clone(),
                         face: face_of(line.kind, Marks::default()),
-                        runs: line
-                            .runs
-                            .iter()
-                            .map(|run| ScriptRun {
-                                start: run.start,
-                                end: run.end,
-                                face: face_of(line.kind, run.marks),
-                                underline: match run.marks.underline {
-                                    true => Underline::Yes,
-                                    false => Underline::No,
-                                },
-                            })
-                            .collect(),
+                        runs: script_runs(line),
                         revised: self.revised(line, revision),
                         highlight: highlight_of(line, speech),
                         sections: match (line.kind, line.offset) {
@@ -525,7 +524,12 @@ impl Layout {
                     })
                     .collect();
 
-                ScriptPage { lines, head, foot }
+                ScriptPage {
+                    lines,
+                    head,
+                    foot,
+                    strip: strip.of(page),
+                }
             })
             .collect()
     }
@@ -580,6 +584,22 @@ impl Layout {
             false => Revised::No,
         }
     }
+}
+
+/// The sections of a row in a face of their own.
+fn script_runs(line: &klappe_script::Line) -> Vec<ScriptRun> {
+    line.runs
+        .iter()
+        .map(|run| ScriptRun {
+            start: run.start,
+            end: run.end,
+            face: face_of(line.kind, run.marks),
+            underline: match run.marks.underline {
+                true => Underline::Yes,
+                false => Underline::No,
+            },
+        })
+        .collect()
 }
 
 /// The highlighted speaker of a row: of the name (also the repeated one), parentheticals and

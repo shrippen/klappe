@@ -14,6 +14,7 @@ mod canvas;
 mod deflate;
 mod error;
 mod font;
+mod grid_sheets;
 mod image;
 mod jpeg;
 mod lamps;
@@ -59,13 +60,13 @@ pub use page::{
 pub use page_lines::PageLine;
 pub use palette::Theme;
 pub use report::{
-    extract_pdf, report_csv, report_ods, report_pdf, report_xlsx, tables_csv, tables_ods,
-    tables_pdf, tables_xlsx, ExtractBox, ExtractPage, ReportTable,
+    extract_pdf, grid_pdf, report_csv, report_ods, report_pdf, report_xlsx, tables_csv, tables_ods,
+    tables_pdf, tables_xlsx, DayGrid, ExtractBox, ExtractPage, ReportTable,
 };
 pub use script::{
     Bookmarked, Face, Placed, PlacedBox, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptRun,
-    ScriptSection, ScriptSheet, SheetPage, TitlePage, Underline, ASCENT_PT as SCRIPT_ASCENT_PT,
-    FONT_PT as SCRIPT_FONT_PT,
+    ScriptSection, ScriptSheet, SheetPage, SheetRevision, TitlePage, Underline,
+    ASCENT_PT as SCRIPT_ASCENT_PT, FONT_PT as SCRIPT_FONT_PT,
 };
 pub use treatment::{Treatment, TreatmentPart};
 pub use video::{video_program_found, VideoSpec, VideoWriter, FFMPEG};
@@ -170,6 +171,12 @@ pub fn script_pdf(sheet: &ScriptSheet) -> Vec<u8> {
 /// paragraphs as running text. Without a paragraph: `ExportError::EmptyTreatment`.
 pub fn treatment_pdf(treatment: &Treatment, paper: Paper) -> Result<Vec<u8>, ExportError> {
     treatment::treatment_pdf(treatment, paper)
+}
+
+/// The colours highlighted figures get, in order, from the first again when they run out
+/// (K-15): for a surface that shows which is whose.
+pub fn highlight_colors() -> Vec<[u8; 3]> {
+    (0..).map_while(palette::highlight_once).collect()
 }
 
 /// The pages `script_pdf` prints, each text where it stands on the paper, for a surface that

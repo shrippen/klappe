@@ -23,11 +23,14 @@ struct Board {
 impl qobject::Controller {
     /// The versions and the one to show: `id`, else the active one, else the first. `sort`, a
     /// JSON list of sort keys, orders the scenes on no day.
-    pub(super) fn schedule_json(&self, id: &QString, sort: &QString) -> QString {
-        let Some(s) = &self.rust().session else {
+    pub(super) fn schedule_json(mut self: Pin<&mut Self>, id: &QString, sort: &QString) -> QString {
+        let id = id.to_string();
+        let mut rust = self.as_mut().rust_mut();
+        let Some(s) = rust.session.as_mut() else {
             return q("");
         };
-        let id = id.to_string();
+        // The reports of the schedule follow the version on view.
+        let reports_changed = s.show_schedule(&id);
         let versions = s.schedule_list();
         let chosen = versions
             .iter()
@@ -38,11 +41,17 @@ impl qobject::Controller {
         let shown = chosen.and_then(|v| s.schedule_sorted(&v.id, &sort));
         let choices = ScheduleChoices::default();
 
-        q(&to_json(&Board {
+        let board = q(&to_json(&Board {
             versions,
             shown,
             choices,
-        }))
+        }));
+        // What can be reported is part of the project's view.
+        if reports_changed {
+            self.refresh();
+        }
+
+        board
     }
 
     /// What the `ScheduleEdit` `edit` (a rough plan or a splitting) would give; empty when it
