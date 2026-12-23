@@ -140,6 +140,11 @@ thread_local! {
     static LAST_KINDS: RefCell<(String, Vec<TextKind>)> = const { RefCell::new((String::new(), Vec::new())) };
 }
 
+/// Forgets the kept kinds: the same text reads differently with other words (K-24).
+pub(crate) fn forget_kinds() {
+    LAST_KINDS.with_borrow_mut(|last| last.1.clear());
+}
+
 /// The kind of every line of `text` (split at `\n`).
 ///
 /// The editor asks for the kinds of the same text again and again: after an edit for the new

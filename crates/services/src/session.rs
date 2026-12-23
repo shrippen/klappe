@@ -71,6 +71,7 @@ mod versions;
 mod vfx;
 mod video;
 mod views;
+mod word_lists;
 mod words;
 
 pub use book::Answer;

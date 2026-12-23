@@ -44,7 +44,7 @@ pub(crate) fn draw_suggest(frame: &mut Frame, app: &App, cell: Position) {
     let options = &open.items.options;
     let shown = options.len().min(SUGGEST_ROWS);
     // Keep the chosen row in the window of rows.
-    let first = list_top(open.sel, shown);
+    let first = list_top(open.sel.unwrap_or(0), shown);
     let width = options.iter().map(|o| cols(o.chars())).max().unwrap_or(0) + 4;
 
     let screen = frame.area();
@@ -72,7 +72,7 @@ pub(crate) fn draw_suggest(frame: &mut Frame, app: &App, cell: Position) {
         .style(Style::new().fg(theme::TEXT).bg(theme::SURFACE))
         .highlight_symbol(CHOSEN)
         .highlight_style(Style::new().fg(theme::ACCENT).bg(theme::RAISED));
-    let mut state = ListState::default().with_selected(Some(open.sel - first));
+    let mut state = ListState::default().with_selected(open.sel.map(|at| at - first));
     frame.render_widget(Clear, area);
     frame.render_stateful_widget(list, area, &mut state);
 }

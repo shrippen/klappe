@@ -1,7 +1,7 @@
 //! The screenplay changed outside (the window beside the terminal): the editor follows while
 //! untouched, a save asks when it changed both here and there.
 
-use klappe_services::{OnOutside, Session};
+use klappe_services::{Daylight, OnOutside, Session, WordList};
 
 use super::support::*;
 use super::*;
@@ -124,4 +124,40 @@ fn a_writer_of_the_project_leaves_typing_to_the_question_of_the_save() {
     assert_eq!(app.mode, Mode::Outside);
     assert_eq!(scratch.script(), OTHER_BOOK, "nothing was written");
     assert_eq!(app.text(), format!("neu {BOOK}"));
+}
+
+// Review #668: words added outside reread the untouched editor's book and its pages.
+#[test]
+fn words_changed_outside_reread_the_book() {
+    let scratch = Scratch::new("INT. A - TAG\n\nx\n\nTRAUM HOF - VORABEND\n\ny\n");
+    let mut app = scratch.app();
+    let _ = screen(&mut app, 100, 24);
+    assert_eq!(app.analysis.scenes.len(), 1);
+
+    let mut other = Session::open(&scratch.dir).unwrap_or_else(|e| unreachable!("{e}"));
+    other
+        .add_word(WordList::Prefixes, "TRAUM", Daylight::Day)
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    other
+        .save(OnOutside::Overwrite)
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    ctrl(&mut app, 's');
+    let _ = screen(&mut app, 100, 24);
+
+    assert_eq!(app.analysis.scenes.len(), 2);
+    assert!(
+        app.pages_wait(Instant::now()).is_some(),
+        "the pages are due"
+    );
+}
+
+// Review #668: capitals without `>` mark no transition; Enter breaks the line.
+#[test]
+fn enter_takes_no_unasked_transition() {
+    let (_scratch, mut app) = app_with("INT. A - TAG\n\n");
+
+    typed(&mut app, "ABBL");
+    press(&mut app, KeyCode::Enter);
+
+    assert!(app.text().contains("\nABBL\n"), "{:?}", app.text());
 }
