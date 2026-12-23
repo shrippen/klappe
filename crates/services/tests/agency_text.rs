@@ -15,7 +15,7 @@ use dav_server::Dav;
 use klappe_model::Project;
 use klappe_services::{
     error_text, load_notes_text, project_card, Abgleich, BackupState, CardState, Konto, Language,
-    OnOutside, ServiceError, Session,
+    OnOutside, Saved, ServiceError, Session,
 };
 use klappe_store::StoreError;
 use team_common::dir_of;
@@ -109,12 +109,12 @@ fn a_person_with_an_agency_keeps_it() {
 
     let s = Session::open(&dir).unwrap();
 
-    assert_eq!(agencies(&s), ["Funke", "nordlicht", "Funke"]);
+    assert_eq!(agencies(&s), ["Funke", "Nordlicht", "Funke"]);
     assert_eq!(s.project().team.agencies.len(), 2);
     let told = load_notes_text(Language::German, s.load_notes());
     assert_eq!(
         told,
-        "Ines: Agentur bleibt „Funke“, der alte Eintrag „Nordlicht“ wurde nicht übernommen."
+        "Ines: Agentur bleibt „Funke“, „Nordlicht“ aus dem alten Eintrag steht bei den Agenturen."
     );
 }
 
@@ -254,27 +254,84 @@ fn texts_back_in_a_closed_project_are_converted() {
     assert_converted(&dir);
 }
 
+/// Taken over like any change from outside: the user's unsaved work and the agencies both
+/// stay, also through a backup that is restored.
 #[test]
-fn texts_back_in_an_open_project_are_reported_and_not_written() {
+fn texts_back_in_an_open_project_are_taken_over() {
     let dir = dir_of("convert-people-open");
+    klappe_store::save(&dir, &Project::new("T"), None).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    s.set_script_text("INT. SAAL - TAG\n");
+    write(&dir, PEOPLE, OLD_PEOPLE);
+    write(&dir, CONTACTS, OLD_CONTACTS);
+
+    let taken = s.check().unwrap();
+
+    assert_eq!((taken.taken.len(), taken.both.len()), (2, 0));
+    assert_eq!(agencies(&s), ["Nordlicht", "Nordlicht", "Funke"]);
+    s.autosave().unwrap();
+    drop(s);
+    let mut s = Session::open(&dir).unwrap();
+    s.restore_backup().unwrap();
+    assert!(s.script_text().contains("SAAL"));
+    assert_eq!(s.save(OnOutside::Ask).unwrap(), Saved::Done);
+    assert_converted(&dir);
+}
+
+/// Both sides changed the persons: saving asks, as for any file.
+#[test]
+fn saving_asks_about_texts_that_came_back() {
+    let dir = dir_of("convert-people-both");
     klappe_store::save(&dir, &Project::new("T"), None).unwrap();
     let mut s = Session::open(&dir).unwrap();
     s.add_person("Neu", None).unwrap();
     write(&dir, PEOPLE, OLD_PEOPLE);
     write(&dir, CONTACTS, OLD_CONTACTS);
-    let outside = files(&dir);
 
-    assert_older(s.check().map(|_| ()));
-    for on in [OnOutside::Ask, OnOutside::Overwrite] {
-        assert_older(s.save(on).map(|_| ()));
-    }
+    assert_eq!(s.save(OnOutside::Ask).unwrap(), Saved::Conflict);
 
-    assert_eq!(files(&dir), outside);
-    let told = error_text(Language::German, &s.check().map(|_| ()).unwrap_err());
-    assert!(told.contains("erneut öffnen"), "{told}");
-    let told = error_text(Language::English, &s.check().map(|_| ()).unwrap_err());
-    assert!(told.contains("open it again"), "{told}");
     assert_converted(&dir);
+}
+
+/// The person keeps the agency of `kontakte.toml`; the one of the text is still in the list
+/// when the first opening fails after the files were rewritten.
+#[test]
+fn another_agency_outlives_an_opening_that_fails() {
+    let contacts = "[[kontakt]]\nperson = \"p1\"\nagency = \"a1\"\n\n\
+        [[agentur]]\nid = \"a1\"\nname = \"Funke\"\n";
+    let people = "[[person]]\nid = \"p1\"\nname = \"Ines\"\nagency = \"Nordlicht\"\n";
+    let names = |s: &Session| -> Vec<String> {
+        let agencies = &s.project().team.agencies;
+        agencies.iter().map(|a| a.name.clone()).collect()
+    };
+
+    let dir = folder("convert-fails-load", people, contacts);
+    let scenes = read(&dir, "szenen.toml");
+    write(&dir, "szenen.toml", "[[kaputt");
+    open_error(&dir);
+    write(&dir, "szenen.toml", &scenes);
+    let s = Session::open(&dir).unwrap();
+    assert_eq!(names(&s), ["Funke", "Nordlicht"]);
+    assert_eq!(agencies(&s)[0], "Funke");
+
+    let dir = folder("convert-fails-write", people, contacts);
+    let block = dir.join(format!(".{PROJECT}.tmp"));
+    std::fs::create_dir(&block).unwrap();
+    open_error(&dir);
+    std::fs::remove_dir(&block).unwrap();
+    assert_eq!(names(&Session::open(&dir).unwrap()), ["Funke", "Nordlicht"]);
+}
+
+/// `p9` points at an agency that is gone (a Git merge): a new one does not take its id.
+#[test]
+fn a_new_agency_takes_no_id_in_use() {
+    let contacts = "[[kontakt]]\nperson = \"p9\"\nagency = \"a1\"\n";
+    let dir = folder("convert-dangling", OLD_PEOPLE, contacts);
+
+    let s = Session::open(&dir).unwrap();
+
+    assert!(s.project().team.agency_for("p9").is_none());
+    assert_eq!(agencies(&s), ["Nordlicht", "Nordlicht", "Funke"]);
 }
 
 /// The other computer, not updated yet, names an agency; this one converts the project when it
@@ -296,11 +353,7 @@ fn texts_from_the_sync_are_not_lost() {
     let run = sync.run().unwrap();
     assert!(run.conflicts.is_empty(), "{:?}", run.conflicts);
     assert_eq!(read(&dir, PEOPLE), old);
-    assert_older(s.check().map(|_| ()));
-    let _ = s.add_person("Neu", None);
-    assert_older(s.save(OnOutside::Ask).map(|_| ()));
-
-    let s = Session::open(&dir).unwrap();
+    s.check().unwrap();
     assert_eq!(agencies(&s)[0], "Komet");
     sync.run().unwrap();
     let remote = dav.get(&format!("Film/{CONTACTS}")).unwrap();

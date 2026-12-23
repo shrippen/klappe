@@ -68,7 +68,7 @@ pub use camera::builtin_camera_presets;
 use characters::{encode_characters, load_characters};
 pub use characters::{load_figures, save_characters};
 use checks::{check_gazes, check_labels, check_sets, check_shot_images};
-pub use convert::{convert_older, TEXT_AGENCY_VERSION};
+pub use convert::{convert_older, convert_people, TEXT_AGENCY_VERSION};
 pub use disk::{
     encode_tree, file_name, kind_of, load_tree, read_tree, write_changes, FileKind, Tree,
 };
@@ -173,7 +173,7 @@ pub enum LoadNote {
     /// not in the book.
     OrphanScene { id: String },
     /// The conversion (`convert_older`) found the agency text `text` at `person`, who has the
-    /// agency `kept` already: that one stays.
+    /// agency `kept` already: that one stays, `text` is in the list of agencies.
     AgencyText {
         person: String,
         text: String,

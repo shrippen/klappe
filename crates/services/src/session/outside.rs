@@ -109,7 +109,7 @@ impl Session {
     /// stays as the session has it, until `save` or `reload` settles it. An unreadable
     /// outside file is an error and changes nothing.
     pub fn check(&mut self) -> Result<Outside, ServiceError> {
-        klappe_store::check_format(&self.dir)?;
+        self.check_format()?;
         self.settle_figures()?;
         let mut scan = self.scan()?;
         let both = self.files(&scan.both);

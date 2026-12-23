@@ -1223,7 +1223,7 @@
  "error.noSynopses": "No scene has a synopsis",
  "error.noReplies": "No replies in the book",
  "note.orphanScene": "Scene without a register entry (file {id}.json) taken in as “not in script”.",
- "note.agencyText": "{person}: the agency stays “{kept}”, the old entry “{text}” was not taken over.",
+ "note.agencyText": "{person}: the agency stays “{kept}”, “{text}” from the old entry is in the list of agencies.",
  "error.conflict": "Unresolved Git conflict markers in {detail}; the project is not opened.",
  "undo.tip": "Undo: {step} ({key})",
  "redo.tip": "Redo: {step} ({key})",

@@ -142,6 +142,15 @@ impl Session {
     pub(super) fn check_writable(&self) -> Result<(), ServiceError> {
         self.check_folder()?;
 
+        self.check_format()
+    }
+
+    /// Refuses a folder of another format version. A `personen.toml` alone in the old form
+    /// (sync, Git) is converted instead: closing for it would put the unsaved work, without
+    /// its agencies, over it.
+    pub(super) fn check_format(&self) -> Result<(), ServiceError> {
+        klappe_store::convert_people(&self.dir)?;
+
         Ok(klappe_store::check_format(&self.dir)?)
     }
 

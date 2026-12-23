@@ -1223,7 +1223,7 @@
  "error.noSynopses": "Keine Szene hat eine Synopse",
  "error.noReplies": "Keine Repliken im Buch",
  "note.orphanScene": "Szene ohne Eintrag im Register (Datei {id}.json) als „nicht im Buch“ übernommen.",
- "note.agencyText": "{person}: Agentur bleibt „{kept}“, der alte Eintrag „{text}“ wurde nicht übernommen.",
+ "note.agencyText": "{person}: Agentur bleibt „{kept}“, „{text}“ aus dem alten Eintrag steht bei den Agenturen.",
  "error.conflict": "Ungelöste Git-Konfliktmarken in {detail}; das Projekt wird nicht geöffnet.",
  "undo.tip": "Rückgängig: {step} ({key})",
  "redo.tip": "Wiederholen: {step} ({key})",

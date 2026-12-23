@@ -36,7 +36,8 @@ struct TextAgency {
 }
 
 /// Brings the project folder `dir` and its backup into the current form; any other version
-/// stays as it is, for `load` to read or refuse. Returns the agency texts not taken over.
+/// stays as it is, for `load` to read or refuse. Returns the agency texts that name another
+/// agency than the person has.
 pub fn convert_older(dir: &Path) -> Result<Vec<LoadNote>, StoreError> {
     // The backup first. One that cannot be converted keeps its files and is reported as
     // unreadable, which is no reason to refuse the project.
@@ -57,6 +58,17 @@ pub fn convert_older(dir: &Path) -> Result<Vec<LoadNote>, StoreError> {
     }
 
     Ok(notes)
+}
+
+/// Brings a `personen.toml` that came back in the old form, beside a `projekt.toml` of today's
+/// format, into the current one; any other folder stays as it is. For an open project: what
+/// this writes is then a change from outside like any other.
+pub fn convert_people(dir: &Path) -> Result<(), StoreError> {
+    match files::read_toml::<Version>(&dir.join(PROJECT_FILE)) {
+        Ok(version) if version.format_version == FORMAT_VERSION => convert(dir).map(|_| ()),
+        // Another version is `check_format`'s, an unreadable file whoever reads it.
+        _ => Ok(()),
+    }
 }
 
 /// The one test for "still to be converted": `dir`, whose `projekt.toml` says `version`, is of
@@ -125,8 +137,8 @@ fn move_agencies(dir: &Path) -> Result<Vec<LoadNote>, StoreError> {
 }
 
 /// Makes agencies of the texts: texts equal but for case become one agency, spelled as the
-/// first. A person who already has an agency keeps it, so a second run adds none; a text that
-/// names another one is returned as a note.
+/// first. A person who already has an agency keeps it; one the text names instead still joins
+/// the list, so its name is in the file whatever happens to the note about it.
 ///
 /// `agency = "Nordlicht"` at p1 and p2 ──► `[[agentur]] id = "a1"`, both `agency = "a1"`
 fn take_text_agencies(team: &mut Team, texts: Vec<TextAgency>) -> Vec<LoadNote> {
@@ -134,47 +146,59 @@ fn take_text_agencies(team: &mut Team, texts: Vec<TextAgency>) -> Vec<LoadNote> 
 
     for text in texts {
         let name = text.agency.trim();
-        let folded = name.to_lowercase();
-        if let Some(held) = team.agency_for(&text.id) {
-            if held.name.trim().to_lowercase() != folded {
-                let person = team.persons.iter().find(|p| p.id == text.id);
-                notes.push(LoadNote::AgencyText {
-                    person: person.map_or_else(|| text.id.clone(), |p| p.name.clone()),
-                    text: name.to_owned(),
-                    kept: held.name.clone(),
-                });
-            }
+        let held = team.agency_for(&text.id).map(|a| a.name.clone());
+        let Some(kept) = held else {
+            let id = agency_named(team, name);
+            team.agency_of.insert(text.id, id);
+            continue;
+        };
+        if same_name(&kept, name) {
             continue;
         }
 
-        let known = team
-            .agencies
-            .iter()
-            .find(|a| a.name.to_lowercase() == folded);
-        let id = match known {
-            Some(agency) => agency.id.clone(),
-            None => {
-                let id = free_agency_id(&team.agencies);
-                team.agencies.push(Agency {
-                    id: id.clone(),
-                    name: name.to_owned(),
-                    ..Agency::default()
-                });
-                id
-            }
-        };
-        team.agency_of.insert(text.id, id);
+        agency_named(team, name);
+        let person = team.persons.iter().find(|p| p.id == text.id);
+        notes.push(LoadNote::AgencyText {
+            person: person.map_or_else(|| text.id.clone(), |p| p.name.clone()),
+            text: name.to_owned(),
+            kept,
+        });
     }
 
     notes
 }
 
-/// The first of `a1`, `a2`, … no agency has.
-fn free_agency_id(agencies: &[Agency]) -> String {
+fn same_name(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
+/// The id of the agency `name`, which joins the list if it is not there.
+fn agency_named(team: &mut Team, name: &str) -> String {
+    if let Some(agency) = team.agencies.iter().find(|a| same_name(&a.name, name)) {
+        return agency.id.clone();
+    }
+
+    let id = free_agency_id(team);
+    team.agencies.push(Agency {
+        id: id.clone(),
+        name: name.to_owned(),
+        ..Agency::default()
+    });
+
+    id
+}
+
+/// The first of `a1`, `a2`, … no agency has and no person or list still points at.
+fn free_agency_id(team: &Team) -> String {
+    let taken = |id: &String| {
+        team.agencies.iter().any(|a| a.id == *id)
+            || team.agency_of.values().any(|a| a == id)
+            || team.lists.iter().any(|l| l.agencies.contains(id))
+    };
     let mut number = 1;
     loop {
         let id = format!("a{number}");
-        if agencies.iter().all(|a| a.id != id) {
+        if !taken(&id) {
             return id;
         }
         number += 1;
