@@ -3,7 +3,7 @@
 //! ```text
 //! save(dir, project, script) ──► store ──► projekt.toml, figuren.toml, drehorte/, szenen.toml, szenen/, breakdown/, personen.toml, kontakte.toml, drehplan/
 //! load(dir)                  ◄──         drehbuch.fountain
-//! convert_older(dir)         ──►         a folder of format 5 in today's form, once (convert.rs); check_format refuses another version
+//! convert_older(dir)         ──►         format 5 or agency texts in today's form (convert.rs); load and check_format refuse both
 //! add_image(dir, file)       ───►         bilder/ (the user's images; `save` never deletes them)
 //! add_photo(dir, jpeg)       ───►         fotos/ (photos; `save` never deletes them)
 //! save_backup(dir, ..)       ──► store ──► .sicherung/ (the same files; load_backup, drop_backup)
@@ -172,6 +172,13 @@ pub enum LoadNote {
     /// `szenen/<id>.json` has no entry in `szenen.toml`; it was taken in as a scene that is
     /// not in the book.
     OrphanScene { id: String },
+    /// The conversion (`convert_older`) found the agency text `text` at `person`, who has the
+    /// agency `kept` already: that one stays.
+    AgencyText {
+        person: String,
+        text: String,
+        kept: String,
+    },
 }
 
 /// `projekt.toml`.
@@ -255,11 +262,18 @@ fn read_header(dir: &Path) -> Result<Header, StoreError> {
 }
 
 /// Only the current format version is read: a newer one belongs to a newer program, and an older
-/// one is not migrated here (`convert_older` does, for format 5).
+/// one is not migrated here. A folder `convert_older` still has to convert counts as format 5.
 fn check_version(dir: &Path, found: u32) -> Result<(), StoreError> {
-    let path = dir.join(PROJECT_FILE);
     let supported = FORMAT_VERSION;
+    if let Some(path) = convert::unconverted(dir, found) {
+        return Err(StoreError::OlderFormat {
+            path,
+            found: convert::TEXT_AGENCY_VERSION,
+            supported,
+        });
+    }
 
+    let path = dir.join(PROJECT_FILE);
     match found.cmp(&supported) {
         std::cmp::Ordering::Greater => Err(StoreError::NewerFormat {
             path,

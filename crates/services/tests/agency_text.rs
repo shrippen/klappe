@@ -2,6 +2,9 @@
 //! once moves the texts into `kontakte.toml`; an interrupted run goes on at the next opening.
 #![allow(clippy::unwrap_used)]
 
+// The test server of the sync; only a part of it is used here.
+#[allow(dead_code)]
+mod dav_server;
 // Only a part of the shared helpers is used here.
 #[allow(dead_code)]
 mod team_common;
@@ -9,9 +12,11 @@ mod team_common;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use dav_server::Dav;
 use klappe_model::Project;
 use klappe_services::{
-    error_text, project_card, BackupState, Language, OnOutside, ServiceError, Session,
+    error_text, load_notes_text, project_card, Abgleich, BackupState, Konto, Language, OnOutside,
+    ServiceError, Session,
 };
 use klappe_store::StoreError;
 use team_common::dir_of;
@@ -107,6 +112,11 @@ fn a_person_with_an_agency_keeps_it() {
 
     assert_eq!(agencies(&s), ["Funke", "nordlicht", "Funke"]);
     assert_eq!(s.project().team.agencies.len(), 2);
+    let told = load_notes_text(Language::German, s.load_notes());
+    assert_eq!(
+        told,
+        "Ines: Agentur bleibt „Funke“, der alte Eintrag „Nordlicht“ wurde nicht übernommen."
+    );
 }
 
 #[test]
@@ -221,6 +231,82 @@ fn a_backup_of_format_5_stays_readable() {
     assert_eq!(agencies(&s), ["Nordlicht", "Nordlicht", "Funke"]);
 }
 
+/// A converted project whose `personen.toml` alone came back in the old form (sync, Git).
+fn people_back(name: &str) -> PathBuf {
+    let dir = dir_of(name);
+    klappe_store::save(&dir, &Project::new("T"), None).unwrap();
+    write(&dir, PEOPLE, OLD_PEOPLE);
+    write(&dir, CONTACTS, OLD_CONTACTS);
+
+    dir
+}
+
+#[test]
+fn texts_back_in_a_closed_project_are_converted() {
+    let dir = people_back("convert-people-closed");
+
+    assert_converted(&dir);
+}
+
+#[test]
+fn texts_back_in_an_open_project_are_reported_and_not_written() {
+    let dir = dir_of("convert-people-open");
+    klappe_store::save(&dir, &Project::new("T"), None).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    s.add_person("Neu", None).unwrap();
+    write(&dir, PEOPLE, OLD_PEOPLE);
+    write(&dir, CONTACTS, OLD_CONTACTS);
+    let outside = files(&dir);
+
+    assert_older(s.check().map(|_| ()));
+    for on in [OnOutside::Ask, OnOutside::Overwrite] {
+        assert_older(s.save(on).map(|_| ()));
+    }
+
+    assert_eq!(files(&dir), outside);
+    assert_converted(&dir);
+}
+
+/// The other computer, not updated yet, names an agency; this one converts the project when it
+/// opens it and the sync then brings `personen.toml` alone down.
+#[test]
+fn texts_from_the_sync_are_not_lost() {
+    std::env::set_var("XDG_CONFIG_HOME", dir_of("convert-sync-config"));
+    let ines = "[[person]]\nid = \"p1\"\nname = \"Ines\"\n";
+    let dir = folder("convert-sync", ines, "");
+    let dav = Dav::start();
+    let sync =
+        Abgleich::with_roots(&dir, &Konto::new(&dav.url, "anna"), "geheim", &dav.ca).unwrap();
+    sync.set_link("Film").unwrap();
+    sync.run().unwrap();
+    let old = format!("{ines}agency = \"Komet\"\n");
+    dav.put(&format!("Film/{PEOPLE}"), old.as_bytes());
+
+    let mut s = Session::open(&dir).unwrap();
+    let run = sync.run().unwrap();
+    assert!(run.conflicts.is_empty(), "{:?}", run.conflicts);
+    assert_eq!(read(&dir, PEOPLE), old);
+    assert_older(s.check().map(|_| ()));
+    let _ = s.add_person("Neu", None);
+    assert_older(s.save(OnOutside::Ask).map(|_| ()));
+
+    let s = Session::open(&dir).unwrap();
+    assert_eq!(agencies(&s)[0], "Komet");
+    sync.run().unwrap();
+    let remote = dav.get(&format!("Film/{CONTACTS}")).unwrap();
+    assert!(String::from_utf8(remote).unwrap().contains("Komet"));
+}
+
+fn assert_older(result: Result<(), ServiceError>) {
+    assert!(
+        matches!(
+            result,
+            Err(ServiceError::Store(StoreError::OlderFormat { .. }))
+        ),
+        "{result:?}"
+    );
+}
+
 /// An older Klappe or a sync brings format 5 back while the project is open.
 #[test]
 fn a_returned_folder_of_format_5_is_reported_and_not_written() {
@@ -233,22 +319,13 @@ fn a_returned_folder_of_format_5_is_reported_and_not_written() {
     write(&dir, CONTACTS, OLD_CONTACTS);
     let outside = files(&dir);
 
-    let older = |result: Result<(), ServiceError>| {
-        assert!(
-            matches!(
-                result,
-                Err(ServiceError::Store(StoreError::OlderFormat { .. }))
-            ),
-            "{result:?}"
-        );
-    };
-    older(s.check().map(|_| ()));
+    assert_older(s.check().map(|_| ()));
     for on in [OnOutside::Ask, OnOutside::Overwrite] {
-        older(s.save(on).map(|_| ()));
-        older(s.save_script(on).map(|_| ()));
+        assert_older(s.save(on).map(|_| ()));
+        assert_older(s.save_script(on).map(|_| ()));
     }
-    older(s.save_register());
-    older(s.keep_contd(true));
+    assert_older(s.save_register());
+    assert_older(s.keep_contd(true));
 
     assert_eq!(files(&dir), outside);
 }

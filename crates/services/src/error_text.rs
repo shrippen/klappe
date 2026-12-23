@@ -279,6 +279,11 @@ pub fn load_notes_text(language: Language, notes: &[klappe_store::LoadNote]) -> 
             klappe_store::LoadNote::OrphanScene { id } => {
                 language.text("note.orphanScene").replace("{id}", id)
             }
+            klappe_store::LoadNote::AgencyText { person, text, kept } => language
+                .text("note.agencyText")
+                .replace("{person}", person)
+                .replace("{kept}", kept)
+                .replace("{text}", text),
         })
         .collect();
 

@@ -18,9 +18,11 @@ impl Session {
     /// Opens a project folder; the first scene with a plan is current. A folder of format 5 is
     /// converted and saved first (`klappe_store::convert_older`).
     pub fn open(dir: &Path) -> Result<Self, ServiceError> {
-        klappe_store::convert_older(dir)?;
+        let notes = klappe_store::convert_older(dir)?;
+        let mut session = Self::read(dir)?;
+        session.load_notes.extend(notes);
 
-        Self::read(dir)
+        Ok(session)
     }
 
     /// `open` without writing: a folder of another format version is refused.

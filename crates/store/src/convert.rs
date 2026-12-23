@@ -1,24 +1,25 @@
 //! Format 5 to 6 (N-54): the agency was a text of the person in `personen.toml`, now it is an
 //! `[[agentur]]` of `kontakte.toml`. A folder is converted once, when it is opened; `load`
-//! reads format 6 alone.
+//! reads format 6 alone. A `personen.toml` in the old form may come back on its own (sync,
+//! Git), so its texts make a folder of format 6 one to convert, too (`unconverted`).
 //!
 //! ```text
 //! kontakte.toml ──► personen.toml ──► projekt.toml (format_version = 6)
-//!        cut off anywhere: still format 5, the next opening goes on
+//!        cut off anywhere: still to be converted, the next opening goes on
 //! ```
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use klappe_model::{Agency, Team, FORMAT_VERSION};
 use serde::Deserialize;
 
 use crate::{
-    files, read_header, team, StoreError, Version, BACKUP_DIR, BACKUP_DONE_FILE, BACKUP_NEW_DIR,
-    PEOPLE_FILE, PROJECT_FILE,
+    files, read_header, team, LoadNote, StoreError, Version, BACKUP_DIR, BACKUP_DONE_FILE,
+    BACKUP_NEW_DIR, PEOPLE_FILE, PROJECT_FILE,
 };
 
 /// The format whose agencies are texts of the persons.
-const TEXT_AGENCY_VERSION: u32 = 5;
+pub(crate) const TEXT_AGENCY_VERSION: u32 = 5;
 
 /// The agency as a text of the person in `personen.toml`.
 #[derive(Deserialize)]
@@ -34,51 +35,85 @@ struct TextAgency {
     agency: String,
 }
 
-/// Brings the project folder `dir` and its backup from format 5 to the current one; any other
-/// version stays as it is, for `load` to read or refuse.
-pub fn convert_older(dir: &Path) -> Result<(), StoreError> {
+/// Brings the project folder `dir` and its backup into the current form; any other version
+/// stays as it is, for `load` to read or refuse. Returns the agency texts not taken over.
+pub fn convert_older(dir: &Path) -> Result<Vec<LoadNote>, StoreError> {
     // The backup first. One that cannot be converted keeps its files and is reported as
     // unreadable, which is no reason to refuse the project.
+    let mut left_out = Vec::new();
     for name in [BACKUP_NEW_DIR, BACKUP_DIR] {
         let backup = dir.join(name);
         if files::exists(&backup.join(BACKUP_DONE_FILE))? {
-            let _ = convert(&backup);
+            left_out.extend(convert(&backup).unwrap_or_default());
         }
     }
 
-    convert(dir)
+    let mut notes = convert(dir)?;
+    // The backup mostly names the same: each is told once.
+    for note in left_out {
+        if !notes.contains(&note) {
+            notes.push(note);
+        }
+    }
+
+    Ok(notes)
 }
 
-fn convert(dir: &Path) -> Result<(), StoreError> {
+/// The one test for "still to be converted": `dir`, whose `projekt.toml` says `version`, is of
+/// format 5, or of today's and holds agency texts again. Returns the file that says so.
+pub(crate) fn unconverted(dir: &Path, version: u32) -> Option<PathBuf> {
+    match version {
+        TEXT_AGENCY_VERSION => Some(dir.join(PROJECT_FILE)),
+        // A `personen.toml` that cannot be read passes: whoever loads it says what is wrong.
+        FORMAT_VERSION if text_agencies(dir).is_ok_and(|texts| !texts.is_empty()) => {
+            Some(dir.join(PEOPLE_FILE))
+        }
+        _ => None,
+    }
+}
+
+fn convert(dir: &Path) -> Result<Vec<LoadNote>, StoreError> {
     let path = dir.join(PROJECT_FILE);
     let version: Version = files::read_toml(&path)?;
-    if version.format_version != TEXT_AGENCY_VERSION {
-        return Ok(());
+    if unconverted(dir, version.format_version).is_none() {
+        return Ok(Vec::new());
     }
 
     // Read before the first write: a broken `projekt.toml` changes nothing.
     let mut header = read_header(dir)?;
-    move_agencies(dir)?;
+    let notes = move_agencies(dir)?;
 
-    // Last: only this says the folder is converted.
-    header.format_version = FORMAT_VERSION;
-    let bytes = files::encode_toml(&path, &header)?;
-    files::write_atomic(&path, &bytes)
+    // Last: only this says a folder of format 5 is converted.
+    if version.format_version == TEXT_AGENCY_VERSION {
+        header.format_version = FORMAT_VERSION;
+        let bytes = files::encode_toml(&path, &header)?;
+        files::write_atomic(&path, &bytes)?;
+    }
+
+    Ok(notes)
+}
+
+/// The persons of `personen.toml` with an agency text; none without the file.
+fn text_agencies(dir: &Path) -> Result<Vec<TextAgency>, StoreError> {
+    let path = dir.join(PEOPLE_FILE);
+    if !files::exists(&path)? {
+        return Ok(Vec::new());
+    }
+    let mut texts = files::read_toml::<TextAgencies>(&path)?.person;
+    texts.retain(|p| !p.agency.trim().is_empty());
+
+    Ok(texts)
 }
 
 /// Writes the agency texts as agencies; nothing without a text.
-fn move_agencies(dir: &Path) -> Result<(), StoreError> {
-    let path = dir.join(PEOPLE_FILE);
-    if !files::exists(&path)? {
-        return Ok(());
-    }
-    let texts = files::read_toml::<TextAgencies>(&path)?.person;
-    if texts.iter().all(|p| p.agency.trim().is_empty()) {
-        return Ok(());
+fn move_agencies(dir: &Path) -> Result<Vec<LoadNote>, StoreError> {
+    let texts = text_agencies(dir)?;
+    if texts.is_empty() {
+        return Ok(Vec::new());
     }
 
     let mut team = team::load(dir)?;
-    take_text_agencies(&mut team, texts);
+    let notes = take_text_agencies(&mut team, texts);
     // `kontakte.toml` comes first: the texts go only once the agencies are written.
     for (path, bytes) in team::encode(dir, &team)? {
         if let Some(bytes) = bytes {
@@ -86,21 +121,32 @@ fn move_agencies(dir: &Path) -> Result<(), StoreError> {
         }
     }
 
-    Ok(())
+    Ok(notes)
 }
 
 /// Makes agencies of the texts: texts equal but for case become one agency, spelled as the
-/// first. A person who already has an agency keeps it, so a second run adds none.
+/// first. A person who already has an agency keeps it, so a second run adds none; a text that
+/// names another one is returned as a note.
 ///
 /// `agency = "Nordlicht"` at p1 and p2 ──► `[[agentur]] id = "a1"`, both `agency = "a1"`
-fn take_text_agencies(team: &mut Team, texts: Vec<TextAgency>) {
+fn take_text_agencies(team: &mut Team, texts: Vec<TextAgency>) -> Vec<LoadNote> {
+    let mut notes = Vec::new();
+
     for text in texts {
         let name = text.agency.trim();
-        if name.is_empty() || team.agency_of.contains_key(&text.id) {
+        let folded = name.to_lowercase();
+        if let Some(held) = team.agency_for(&text.id) {
+            if held.name.trim().to_lowercase() != folded {
+                let person = team.persons.iter().find(|p| p.id == text.id);
+                notes.push(LoadNote::AgencyText {
+                    person: person.map_or_else(|| text.id.clone(), |p| p.name.clone()),
+                    text: name.to_owned(),
+                    kept: held.name.clone(),
+                });
+            }
             continue;
         }
 
-        let folded = name.to_lowercase();
         let known = team
             .agencies
             .iter()
@@ -119,6 +165,8 @@ fn take_text_agencies(team: &mut Team, texts: Vec<TextAgency>) {
         };
         team.agency_of.insert(text.id, id);
     }
+
+    notes
 }
 
 /// The first of `a1`, `a2`, … no agency has.
