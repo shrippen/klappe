@@ -30,10 +30,26 @@ Item {
         return view.outline.map(e => e.text).join("|")
     }
 
+    // Another project: nothing folded, or still remembered for a hidden title, is carried over.
+    function carriesNothingOver() {
+        const list = view.sceneList
+        const book = "# Akt\n\nINT. A - TAG\n"
+        ctl.openBlank()
+        ctl.editScript(book)
+        list.setFolded(list.items.find(i => i.line === 0), true)
+        ctl.editScript("# Bild\n\nINT. A - TAG\n")
+        ctl.openBlank()
+        ctl.editScript(book)
+        return list.items.find(i => i.line === 0).folded === false
+    }
+
     Timer {
         interval: 0
         running: true
         onTriggered: {
+            if (!root.carriesNothingOver()) {
+                return root.fail("folded sections of another project")
+            }
             const example = Qt.resolvedUrl("../../../../testdata/beispiel.klappe")
             if (!ctl.openProject(example)) {
                 return root.fail("project did not open")
@@ -91,6 +107,17 @@ Item {
             }
             if (list.collapsed[akt1.key]) {
                 return root.fail("the section around the block is open")
+            }
+
+            // Like sections are known by their scenes: a third one typed above the folded one
+            // is open, the folded one stays folded.
+            const twins = "# Akt\n\nINT. A - TAG\n\n# Akt\n\nINT. B - TAG\n"
+            ctl.editScript(twins)
+            list.setFolded(list.items.find(i => i.line === 0), true)
+            ctl.editScript("# Akt\n\nINT. C - TAG\n\n" + twins)
+            const folded = () => list.items.filter(i => i.kind === "section").map(i => i.folded).join()
+            if (folded() !== "false,true,false") {
+                return root.fail("a like section before: " + folded())
             }
             Qt.exit(0)
         }

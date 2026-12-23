@@ -388,6 +388,7 @@ impl qobject::Controller {
             this.session = Some(session);
             this.set_read = Default::default();
             this.drop_drafts();
+            this.tools.folds = Default::default();
         }
         self.as_mut().switched();
         self.as_mut().project_opened();

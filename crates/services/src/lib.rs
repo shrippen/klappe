@@ -97,7 +97,7 @@ pub use material::{
 };
 pub use measure::measure_angle_deg;
 pub use number::{read_number, Range, Unit};
-pub use outline_info::{outline_info, OutlineInfo};
+pub use outline_info::{outline_info, refold, FoldMemory, OutlineInfo};
 pub use places::{PendingPlace, PlaceChoice, PlaceEdit};
 pub use plan_edit::{
     can_label, layer_of_source, Grid, MarkInfo, ObjectChange, Pace, PlanEdit, Snapping,

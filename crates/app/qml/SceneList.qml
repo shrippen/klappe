@@ -366,6 +366,17 @@ ColumnLayout {
         focusAt(item.line)
     }
 
+    // Takes the folded `keys` as the text now names them (`refoldOutline`), in place: without a
+    // signal, as the owner reads the outline with them.
+    function carry(keys) {
+        for (const key in collapsed) {
+            delete collapsed[key]
+        }
+        for (const key of keys) {
+            collapsed[key] = true
+        }
+    }
+
     // Opens the sections with these `key`s (a block moved into them stays on screen).
     function unfold(keys) {
         const next = Object.assign({}, collapsed)

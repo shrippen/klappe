@@ -824,6 +824,12 @@ pub mod qobject {
         #[cxx_name = "scriptOutlineJson"]
         fn script_outline_json(self: Pin<&mut Self>, folded: &QString) -> QString;
 
+        /// `folded` (a JSON array of `key`s, set on the outline last seen here) as the outline of
+        /// the text now names the same sections (`refold`); call before `scriptOutlineJson`.
+        #[qinvokable]
+        #[cxx_name = "refoldOutline"]
+        fn refold_outline(self: Pin<&mut Self>, folded: &QString) -> QString;
+
         /// Moves the scene or section at text line `line` one place, `way` `up` or `down`
         /// (DB-21): `{ from, to, lines, line, unfold }`, the text lines `from..to` to be replaced
         /// by `lines`, `line` where the block starts then, `unfold` the `key`s of the folded

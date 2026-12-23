@@ -55,7 +55,10 @@ RowLayout {
     readonly property var outline: {
         controller.scriptText
         controller.projectJson
-        return JSON.parse(controller.scriptOutlineJson(JSON.stringify(Object.keys(sceneList.collapsed))))
+        // Like titled sections change their keys with the text.
+        const folded = controller.refoldOutline(JSON.stringify(Object.keys(sceneList.collapsed)))
+        sceneList.carry(JSON.parse(folded))
+        return JSON.parse(controller.scriptOutlineJson(folded))
     }
     /// Typing since the last layout: the lines and the scene lengths are of an older text (DN-02).
     property bool stale: false
@@ -362,12 +365,13 @@ RowLayout {
             return
         }
         const m = JSON.parse(move)
-        // The block may have stepped into a folded section: open the sections around it.
-        sceneList.unfold(m.unfold)
         const text = doc.read()
         const [from, end] = doc.lineStarts([m.from, m.to])
         putText(from, end < 0 ? text.length : end, m.lines.join("\n") + (end < 0 ? "" : "\n"))
         flush()
+        // The block may have stepped into a folded section: open the sections around it. After
+        // the text: `unfold` has the keys of the text as moved.
+        sceneList.unfold(m.unfold)
         sceneList.focusAt(m.line)
     }
 
@@ -431,6 +435,10 @@ RowLayout {
             if (view.layout === "print") {
                 printView.reload()
             }
+        }
+        // What was folded belongs to the project before.
+        function onProjectOpened() {
+            sceneList.collapsed = ({})
         }
         function onScriptTextChanged() {
             view.load()
