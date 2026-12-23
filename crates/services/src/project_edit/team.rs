@@ -92,7 +92,8 @@ pub enum TeamEdit {
         id: String,
         name: String,
     },
-    /// The persons and agencies on the list, by id. Refused: an unknown one.
+    /// The persons and agencies on the list, by id. Refused: an unknown one the list does not
+    /// already hold; those it holds leave it.
     SetListMembers {
         id: String,
         persons: Vec<String>,

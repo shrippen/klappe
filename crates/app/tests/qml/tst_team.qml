@@ -290,4 +290,54 @@ TestCase {
         compare(findChild(mailing, "listClipboard").text, "jo@example.org, a@example.org")
         verify(findChild(mailing, "copyNote").visible)
     }
+
+    // A typed agency is taken with Tab and with Apply, as Enter takes it; Escape drops it.
+    function type_agency(v, text) {
+        const form = pick(v, "p1")
+        const box = findChild(form, "agencyBox")
+        box.forceActiveFocus()
+        for (const c of text) {
+            keyClick(c)
+        }
+        return form
+    }
+
+    function test_a_typed_agency_is_kept_on_tab() {
+        const form = type_agency(view(), "Zwei")
+
+        keyClick(Qt.Key_Tab)
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls.length, 1)
+        compare(fake.calls[0][5], "Zwei")
+    }
+
+    function test_a_typed_agency_is_taken_by_apply() {
+        const form = type_agency(view(), "eins")
+
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls.length, 1)
+        compare(fake.calls[0][5], "Agentur Eins")
+    }
+
+    function test_escape_drops_a_typed_agency() {
+        const form = type_agency(view(), "Zwei")
+
+        keyClick(Qt.Key_Escape)
+        keyClick(Qt.Key_Tab)
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls.length, 0)
+    }
+
+    function test_the_details_fold_for_another_person() {
+        const v = view()
+        const form = pick(v, "p1")
+        findChild(form, "moreButton").clicked()
+
+        pick(v, "p2")
+
+        verify(!findChild(form, "moreFields").visible)
+    }
 }

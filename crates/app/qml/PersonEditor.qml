@@ -17,6 +17,8 @@ EditorPane {
     property var agencies: []
     /// The agency the box stands for, "" for none; a new name makes one on apply.
     property string agencyName: ""
+    /// What is typed into the agency box and not yet taken; "" for nothing.
+    property string typedAgency: ""
     readonly property var agencyNames: {
         const names = agencies.map(a => a.name)
         return agencyName === "" || names.indexOf(agencyName) >= 0 ? names : names.concat([agencyName])
@@ -45,6 +47,7 @@ EditorPane {
         chosen = item && item.department ? item.department : ""
         functionField.text = item ? item.function : ""
         agencyName = item ? item.agency : ""
+        typedAgency = ""
         phoneField.text = item ? item.phone : ""
         mailField.text = item ? item.mail : ""
         addressField.text = item ? item.address : ""
@@ -57,6 +60,25 @@ EditorPane {
         agencyBox.currentIndex = agencyName === "" ? 0 : agencyNames.indexOf(agencyName) + 1
     }
 
+    // Takes what is typed, as Enter does: the agency of that name, else the first one holding
+    // the text, else a new one.
+    function takeAgency() {
+        const text = typedAgency
+        if (text === "") {
+            return
+        }
+        typedAgency = ""
+        const folded = text.toLowerCase()
+        const lower = agencyBox.model.map(name => name.toLowerCase())
+        let at = lower.indexOf(folded)
+        if (at < 0) {
+            at = lower.findIndex(name => name.indexOf(folded) >= 0)
+        }
+        agencyName = at < 0 ? text : at === 0 ? "" : agencyNames[at - 1]
+        agencyBox.close()
+        showAgency()
+    }
+
     function showDepartment() {
         departmentBox.currentIndex = departments.indexOf(chosen) + 1
     }
@@ -66,6 +88,7 @@ EditorPane {
 
     // One edit for the whole form, only when something changed: one undo step.
     submit: function () {
+        takeAgency()
         if (!item) {
             return controller.addPerson(nameField.text, chosenDepartment())
         }
@@ -120,10 +143,26 @@ EditorPane {
         model: [form.texts.t("team.noAgency")].concat(form.agencyNames)
         // The agencies may have moved in the list.
         onModelChanged: form.showAgency()
-        onActivated: index => form.agencyName = index > 0 ? form.agencyNames[index - 1] : ""
+        onActivated: index => {
+            form.typedAgency = ""
+            form.agencyName = index > 0 ? form.agencyNames[index - 1] : ""
+        }
         onNewEntered: text => {
+            form.typedAgency = ""
             form.agencyName = text.trim()
             form.showAgency()
+        }
+        // The box forgets the text when the focus leaves it (Tab), so it is kept here; Escape
+        // empties it with the focus still there.
+        onQueryChanged: {
+            if (query !== "" || activeFocus) {
+                form.typedAgency = query
+            }
+        }
+        onActiveFocusChanged: {
+            if (!activeFocus) {
+                form.takeAgency()
+            }
         }
     }
 

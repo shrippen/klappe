@@ -11,6 +11,8 @@ ColumnLayout {
 
     required property var texts
     property bool expanded: false
+    /// Whose fields are shown; "" for none.
+    property string shownId: ""
 
     /// The keys of the fields, as `PersonDetails` names them.
     readonly property var keys: ["clothing_size", "height", "shoe_size", "diet", "allergies", "emergency_name", "emergency_phone"]
@@ -22,6 +24,12 @@ ColumnLayout {
     }
 
     function show(person) {
+        const id = person ? person.id : ""
+        // Folded again for another person: the details are confidential.
+        if (id !== shownId) {
+            expanded = false
+            shownId = id
+        }
         stored(person).forEach((value, i) => fields[i].text = value)
     }
 

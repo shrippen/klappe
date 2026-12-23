@@ -6,11 +6,12 @@ mod team_common;
 
 use std::path::Path;
 
+use klappe_model::{Agency, MailingList};
 use klappe_services::{
     Contact, Language, OnOutside, PersonDetails, ProjectEdit, Report, ReportFormat, Session,
     TeamEdit,
 };
-use team_common::{dir_of, open, set_contact, team};
+use team_common::{dir_of, open, open_with, project, set_contact, team, BOOK};
 
 /// One word per field, so a leak names it.
 const DETAIL_SECRETS: [&str; 7] = [
@@ -259,5 +260,61 @@ fn a_name_makes_one_agency_and_no_two_share_one() {
     let refused = s.edit_project(ProjectEdit::Team(TeamEdit::AddAgency {
         name: "NORDLICHT".into(),
     }));
+    assert!(refused.is_err());
+}
+
+/// Two agencies that differ in case only (a Git merge) can still be given a phone.
+#[test]
+fn an_agency_keeps_its_own_name() {
+    let mut twins = project();
+    twins.team.agencies = ["Nordlicht", "nordlicht"]
+        .iter()
+        .enumerate()
+        .map(|(i, name)| Agency {
+            id: format!("a{i}"),
+            name: (*name).into(),
+            ..Agency::default()
+        })
+        .collect();
+    let mut s = open_with("person-twins", &twins, BOOK);
+
+    team(
+        &mut s,
+        TeamEdit::EditAgency {
+            id: "a1".into(),
+            name: "nordlicht".into(),
+            contact_person: String::new(),
+            phone: "030".into(),
+            mail: String::new(),
+        },
+    );
+
+    assert_eq!(s.project().team.agencies[1].phone, "030");
+}
+
+/// An id without a person or agency (a Git merge) blocks no tick and leaves with it; a new
+/// unknown one is refused.
+#[test]
+fn an_unknown_member_leaves_with_the_next_change() {
+    let mut merged = project();
+    merged.team.lists = vec![MailingList {
+        id: "l1".into(),
+        name: "Cast".into(),
+        persons: vec!["weg".into()],
+        agencies: vec!["fort".into()],
+    }];
+    let mut s = open_with("person-unknown", &merged, BOOK);
+    let jo = s.add_person("Jo", None).unwrap();
+    let members = |persons: &[&str]| TeamEdit::SetListMembers {
+        id: "l1".into(),
+        persons: persons.iter().map(|p| (*p).to_owned()).collect(),
+        agencies: vec!["fort".into()],
+    };
+
+    team(&mut s, members(&["weg", &jo]));
+
+    let list = s.project().team.lists[0].clone();
+    assert_eq!((list.persons, list.agencies), (vec![jo], vec![]));
+    let refused = s.edit_project(ProjectEdit::Team(members(&["nie"])));
     assert!(refused.is_err());
 }

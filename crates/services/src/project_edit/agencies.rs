@@ -102,8 +102,16 @@ fn edit_agency(
     name: &str,
     (contact_person, phone, mail): (&str, &str, &str),
 ) -> Result<(), ServiceError> {
+    let kept = project
+        .team
+        .agency(id)
+        .is_some_and(|a| a.name == name.trim());
     let others = project.team.agencies.iter().filter(|a| a.id != id);
-    let name = free_name(name, others.map(|a| a.name.as_str()));
+    // The name as it is stays, even beside one that differs in case only (older files).
+    let name = match kept {
+        true => Ok(name.trim().to_owned()),
+        false => free_name(name, others.map(|a| a.name.as_str())),
+    };
 
     let Some(agency) = project.team.agencies.iter_mut().find(|a| a.id == id) else {
         return Err(unknown(id));
@@ -175,16 +183,29 @@ fn set_members(
     persons: &[String],
     agencies: &[String],
 ) -> Result<(), ServiceError> {
+    let old = list_mut(project, id)?.clone();
+    // An id without a person or agency that the list already holds (a Git merge) is dropped;
+    // a new one is refused.
+    let mut known_persons = Vec::new();
     for person in persons {
-        check_person(project, person)?;
+        match check_person(project, person) {
+            Ok(()) => known_persons.push(person.clone()),
+            Err(_) if old.persons.contains(person) => {}
+            Err(error) => return Err(error),
+        }
     }
+    let mut known_agencies = Vec::new();
     for agency in agencies {
-        check_agency(project, agency)?;
+        match check_agency(project, agency) {
+            Ok(()) => known_agencies.push(agency.clone()),
+            Err(_) if old.agencies.contains(agency) => {}
+            Err(error) => return Err(error),
+        }
     }
 
     let list = list_mut(project, id)?;
-    list.persons = persons.to_vec();
-    list.agencies = agencies.to_vec();
+    list.persons = known_persons;
+    list.agencies = known_agencies;
 
     Ok(())
 }
