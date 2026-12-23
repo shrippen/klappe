@@ -1,6 +1,6 @@
 //! A version of the shooting schedule as the surfaces show it (Drehplan, DP-01 to DP-06).
 
-use klappe_model::{DayKind, FreeKind};
+use klappe_model::{DayKind, DayMeasure, FreeKind, SortKey};
 use serde::Serialize;
 
 /// A version as the list of versions names it.
@@ -20,6 +20,8 @@ pub struct ScheduleView {
     pub days: Vec<DayView>,
     /// Register entries on no day, in register order.
     pub unscheduled: Vec<StripRow>,
+    /// The scene ids of the register in book order.
+    pub book: Vec<String>,
     /// The calendar days the marks of `dood` stand for, e.g. two units on one date once.
     pub dood_days: Vec<DoodDayView>,
     pub dood: Vec<DoodLine>,
@@ -58,6 +60,8 @@ pub struct DayView {
     pub pages: String,
     pub prestop: String,
     pub planned: String,
+    /// The head count of the groups of extras in its scenes, each group once (N-25).
+    pub extras: u64,
     pub free: String,
     /// Who and what its scenes need and cannot have on its date (N-51), each once.
     pub blocked: Vec<BlockedRow>,
@@ -140,4 +144,57 @@ pub struct DoodLine {
     /// Its first and last working day, as indexes into `dood_days`.
     pub first: usize,
     pub last: usize,
+}
+
+/// What the dialogs of the rough plan and of the splitting offer.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ScheduleChoices {
+    pub sort_keys: [SortKey; 6],
+    /// The keys a rough plan starts with.
+    pub rough_sort: [SortKey; 4],
+    pub measures: Vec<MeasureChoice>,
+}
+
+/// A way to fill a day, with the limit offered, as typed.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MeasureChoice {
+    pub name: DayMeasure,
+    pub limit: &'static str,
+}
+
+impl Default for ScheduleChoices {
+    fn default() -> Self {
+        let offered = |name| {
+            let limit = match name {
+                DayMeasure::Scenes => "6",
+                DayMeasure::Planned => "10:00",
+                DayMeasure::Prestop => "4:00",
+                DayMeasure::Pages => "4",
+            };
+            MeasureChoice { name, limit }
+        };
+
+        Self {
+            sort_keys: SortKey::ALL,
+            rough_sort: SortKey::ROUGH,
+            measures: DayMeasure::ALL.map(offered).into(),
+        }
+    }
+}
+
+/// What a rough plan or a splitting would give, in numbers.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlanPreview {
+    /// Shooting days.
+    pub days: usize,
+    /// Scenes counted with `fallback`.
+    pub without_length: usize,
+    /// What such a scene counts as: `0:30`, `0:30` or `1/8`.
+    pub fallback: String,
+    /// The numbers of the scenes longer than a day.
+    pub oversize: Vec<String>,
+    /// Scenes struck from the book: kept on their strips, counted as nothing.
+    pub struck: usize,
+    /// A shooting day of the version has a date.
+    pub dated: bool,
 }

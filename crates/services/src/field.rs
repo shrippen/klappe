@@ -17,6 +17,8 @@ pub enum Field {
     Count,
     Crew,
     Date,
+    /// The most a shooting day takes (N-05).
+    DayLimit,
     Depth,
     Description,
     Distance,
@@ -71,7 +73,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 60] = [
+    pub const ALL: [Field; 61] = [
         Self::Age,
         Self::Alias,
         Self::Angle,
@@ -84,6 +86,7 @@ impl Field {
         Self::Count,
         Self::Crew,
         Self::Date,
+        Self::DayLimit,
         Self::Depth,
         Self::Description,
         Self::Distance,
@@ -135,7 +138,7 @@ impl Field {
     ];
 
     /// The names in the order of the variants; tests hold it to them.
-    const NAMES: [&'static str; 60] = [
+    const NAMES: [&'static str; 61] = [
         "age",
         "alias",
         "angle",
@@ -148,6 +151,7 @@ impl Field {
         "count",
         "crew",
         "date",
+        "day_limit",
         "depth",
         "description",
         "distance",

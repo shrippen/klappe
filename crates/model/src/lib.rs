@@ -110,7 +110,8 @@ pub use register::{
 pub use role_profile::{Gender, RoleProfile, RoleSize, MAX_PLAYING_AGE};
 pub use saved_view::SavedView;
 pub use schedule::{
-    DayKind, FreeKind, FreeLine, LineTemplate, Schedule, ShootDay, Strip, FIRST_UNIT,
+    DayKind, DayMeasure, FreeKind, FreeLine, LineTemplate, Schedule, ShootDay, SortKey, Strip,
+    FIRST_UNIT,
 };
 pub use script_setup::{
     LineSlack, SceneContinued, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup,

@@ -17,6 +17,7 @@ mod blocked;
 mod book;
 mod book_links;
 mod breakdown;
+mod day_report;
 mod element_report;
 mod export;
 mod fade;
@@ -49,6 +50,7 @@ mod saved;
 mod scene;
 mod scene_book;
 mod schedule;
+mod schedule_auto;
 mod script_export;
 mod script_pages;
 mod set_data;
@@ -90,8 +92,8 @@ pub use speech::{Speech, SpokenLine};
 pub use statistics::DialogueFigure;
 pub use timeline::track_of;
 pub use treatment::treatment_missing_text;
-pub(crate) use versions::Revision;
 pub use versions::{Draft, Revisions};
+pub(crate) use versions::{Revision, Strip};
 pub use video::{frame_count as video_frame_count, VideoJob};
 
 /// Groups of the plan the timeline's layer switches show or hide.
@@ -215,6 +217,8 @@ pub struct Session {
     plan: usize,
     time_s: f64,
     selected_shot: Option<String>,
+    /// The version of the shooting schedule the window shows; `None`: the active one.
+    shown_schedule: Option<String>,
     plan_view: PlanView,
     locked_layers: HashSet<Layer>,
     snapping: Snapping,

@@ -5,7 +5,8 @@
 use std::path::Path;
 
 use klappe_services::{
-    Language, OnOutside, Revisions, SceneContinued, SceneNumbers, ScriptPrint, ScriptSetup, Session,
+    Language, OnOutside, RevisionStrip, Revisions, SceneContinued, SceneNumbers, ScriptPrint,
+    ScriptSetup, Session,
 };
 
 const PRINT: ScriptPrint = ScriptPrint {
@@ -14,6 +15,7 @@ const PRINT: ScriptPrint = ScriptPrint {
     revisions: Revisions::Off,
     watermark: None,
     highlight: Vec::new(),
+    revision_strip: RevisionStrip::Off,
 };
 
 /// Five scenes of 40 rows: every page break falls within a scene.

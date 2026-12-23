@@ -10,10 +10,11 @@
 use std::collections::HashMap;
 
 use klappe_model::{
-    BookState, Daylight, FreeKind, LineTemplate, Scene, Schedule, ShootDay, Strip, WordLists,
+    BookState, Daylight, FreeKind, LineTemplate, Scene, Schedule, ShootDay, SortKey, Strip,
+    WordLists,
 };
 use klappe_planung::{
-    day_out_of_days, day_totals, shoot_numbers, unscheduled, DoodDay, DoodRow, SceneFacts,
+    day_totals, dood_of, shoot_numbers, unscheduled, DoodDay, DoodRow, SceneFacts,
 };
 use klappe_script::{heading_place, heading_setting, heading_time, length_text, Setting};
 
@@ -28,8 +29,8 @@ use crate::views::{
 type Strips<'a> = HashMap<&'a str, StripRow>;
 
 /// The words of a heading's time of day that have a strip colour, in capitals.
-const DAY_WORDS: [&str; 2] = ["TAG", "DAY"];
-const NIGHT_WORDS: [&str; 2] = ["NACHT", "NIGHT"];
+pub(super) const DAY_WORDS: [&str; 2] = ["TAG", "DAY"];
+pub(super) const NIGHT_WORDS: [&str; 2] = ["NACHT", "NIGHT"];
 
 impl Session {
     /// The versions of the shooting schedule, in the project's order.
@@ -47,23 +48,37 @@ impl Session {
 
     /// The version `id` with its days, the scenes on no day and the Day out of Days.
     pub fn schedule(&self, id: &str) -> Option<ScheduleView> {
+        self.schedule_sorted(id, &[])
+    }
+
+    /// Like `schedule`, the scenes on no day sorted by `sort`.
+    pub fn schedule_sorted(&self, id: &str, sort: &[SortKey]) -> Option<ScheduleView> {
         let schedule = self.project.schedules.iter().find(|s| s.id == id)?;
         let facts = self.scene_facts();
         let numbers = self.cast_numbers();
         let strips = self.strips(&facts, &numbers);
 
-        Some(self.schedule_view(schedule, (&facts, &numbers), &strips))
+        let mut view = self.schedule_view(schedule, (&facts, &numbers), &strips);
+        if !sort.is_empty() {
+            let order = self.sorted_ids(sort);
+            let at: HashMap<&str, usize> = order.iter().map(String::as_str).zip(0..).collect();
+            view.unscheduled
+                .sort_by_key(|row| at.get(row.scene.as_str()).copied());
+        }
+
+        Some(view)
     }
 
     /// What the schedule needs of each register entry: its length in the book, the sheet's
     /// times and its characters.
-    fn scene_facts(&self) -> Vec<SceneFacts> {
+    pub(super) fn scene_facts(&self) -> Vec<SceneFacts> {
         self.project
             .scenes
             .iter()
             .enumerate()
             .map(|(entry, scene)| SceneFacts {
                 id: scene.id.clone(),
+                book: scene.state,
                 eighths: self.laid_eighths(&scene.id) as u32,
                 prestop_s: scene.sheet.prestop_s,
                 planned_min: scene.sheet.planned_min,
@@ -83,13 +98,21 @@ impl Session {
         strips: &Strips,
     ) -> ScheduleView {
         let needs = self.needs(facts);
-        let day = |d: &ShootDay| day_view(d, facts, (strips, &needs));
+        let cast = self.cast_needs(facts);
+        let day = |d: &ShootDay| {
+            let extras = self.day_extras(d, &cast);
+
+            DayView {
+                extras: extras.iter().map(|(_, heads)| u64::from(*heads)).sum(),
+                ..day_view(d, facts, (strips, &needs))
+            }
+        };
         let open = unscheduled(schedule, &self.project.scenes)
             .into_iter()
             .filter_map(|s| strips.get(s.id.as_str()).cloned())
             .collect();
 
-        let dood = day_out_of_days(schedule, facts);
+        let dood = dood_of(schedule, &cast);
         let column = |d: &DoodDay| DoodDayView {
             date: d.date.clone(),
             days: d
@@ -110,6 +133,7 @@ impl Session {
                 .map(|(d, number)| DayView { number, ..day(d) })
                 .collect(),
             unscheduled: open,
+            book: self.project.scenes.iter().map(|s| s.id.clone()).collect(),
             dood_days: dood.days.iter().map(column).collect(),
             dood: self.dood_lines(dood.rows, numbers),
             templates: self.project.line_templates.iter().map(template).collect(),
@@ -151,10 +175,10 @@ impl Session {
             .map(|row| DoodLine {
                 name: self
                     .project
-                    .character(&row.character)
+                    .character(&row.id)
                     .map(|c| c.name.clone())
                     .unwrap_or_default(),
-                cast_number: numbers.get(&row.character).copied(),
+                cast_number: numbers.get(&row.id).copied(),
                 marks: row
                     .days
                     .iter()
@@ -164,7 +188,7 @@ impl Session {
                 hold: row.hold,
                 first: row.first,
                 last: row.last,
-                character: row.character,
+                character: row.id,
             })
             .collect()
     }
@@ -288,6 +312,7 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], (strips, needs): (&Strips, &Ne
         unit: day.unit,
         strips: rows,
         blocked,
+        extras: 0,
         scenes: totals.scenes,
         eighths: totals.eighths,
         prestop_s: totals.prestop_s,

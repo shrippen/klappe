@@ -46,6 +46,21 @@ impl PageKind {
 
         Margin { x, width, align }
     }
+
+    /// The same within a column of a dual dialogue, `DUAL_WIDTH` wide.
+    pub(crate) fn dual_margin(self) -> Margin {
+        let (x, width) = match self {
+            PageKind::Character => (DUAL_CHARACTER_X, DUAL_CHARACTER_WIDTH),
+            PageKind::Parenthetical => (DUAL_PAREN_X, DUAL_PAREN_WIDTH),
+            _ => (0, DUAL_WIDTH),
+        };
+
+        Margin {
+            x,
+            width,
+            align: Align::Left,
+        }
+    }
 }
 
 const TERMINATORS: [char; 4] = ['.', '!', '?', '…'];

@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use klappe_model::RevisionColor;
 use serde_json::Value;
 
 use crate::error::ExportError;
@@ -102,6 +103,28 @@ pub(crate) fn highlight(nth: usize) -> Option<[u8; 3]> {
 /// The `nth` tone, `None` past the last.
 pub(crate) fn highlight_once(nth: usize) -> Option<[u8; 3]> {
     let tone = highlights().get(nth)?;
+
+    Some([tone.r, tone.g, tone.b])
+}
+
+/// The colour of a revision on paper (K-52), from Kante's `revision` group: the readings for
+/// dark screens, as they are the colours of the papers themselves;
+/// `None` only for a palette that lacks it.
+pub(crate) fn revision(color: RevisionColor) -> Option<[u8; 3]> {
+    static ROOT: OnceLock<Value> = OnceLock::new();
+
+    // White comes back after the ninth: only its light reading, a grey, shows on paper.
+    let reading = match color {
+        RevisionColor::White => "light",
+        _ => "dark",
+    };
+    let root = ROOT.get_or_init(|| serde_json::from_str(PALETTE_JSON).unwrap_or_default());
+    let text = root
+        .get("revision")?
+        .get(reading)?
+        .get(color.name())?
+        .as_str()?;
+    let tone = Rgb::parse(text)?;
 
     Some([tone.r, tone.g, tone.b])
 }

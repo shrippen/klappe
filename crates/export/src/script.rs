@@ -15,10 +15,11 @@
 //! One column is 1/10 inch (7.2 pt, Courier 12 pt), one row 1/6 inch (12 pt).
 
 mod highlight;
+mod strip;
 
 use std::fmt::Write;
 
-use klappe_model::Paper;
+use klappe_model::{Paper, RevisionColor};
 
 use crate::canvas::num;
 use crate::layout::{paper_mm, PT_PER_MM};
@@ -153,6 +154,15 @@ pub struct ScriptPage {
     /// The texts above and below the rows, e.g. the page number `2.` top right.
     pub head: PageLine,
     pub foot: PageLine,
+    /// The revision the sheet belongs to (K-52): a strip down the right side and its name.
+    pub strip: Option<SheetRevision>,
+}
+
+/// The revision of a sheet: the colour of its strip and the name beside it, `Blue 2`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetRevision {
+    pub color: RevisionColor,
+    pub name: String,
 }
 
 /// The title page, from the title page keys of the screenplay. Empty parts are left out.
@@ -246,7 +256,9 @@ pub(crate) fn sheet_pages(sheet: &ScriptSheet) -> Vec<SheetPage> {
         pages.push(page(texts, Vec::new()));
     }
     for one in &sheet.pages {
-        pages.push(page(page_texts(sheet, one), highlight::boxes(one)));
+        let mut boxes = highlight::boxes(one);
+        boxes.extend(strip::boxes(sheet, one));
+        pages.push(page(page_texts(sheet, one), boxes));
     }
     if pages.is_empty() {
         pages.push(page(Vec::new(), Vec::new()));
@@ -484,12 +496,12 @@ fn right_pt(columns: usize) -> f64 {
 }
 
 /// Where a revision mark stands: right of the text, and of the scene number if the line has
-/// one. Where that would end within 10 mm of the paper's edge, it stands left of the number
+/// one. Where that would end past `limit_pt` (10 mm from the paper's edge, or the revision
+/// strip), it stands left of the number
 /// (or of the text without one) on the left instead, so it is printed and covers nothing.
-fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, mark: &str) -> f64 {
+fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, (mark, limit_pt): (&str, f64)) -> f64 {
     let gap_pt = NUMBER_GAP_COLUMNS as f64 * COLUMN_PT;
     let beside_pt = right_pt(sheet.columns) + gap_pt + number.map_or(0.0, |n| width_pt(n) + gap_pt);
-    let limit_pt = size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT;
 
     if beside_pt + width_pt(mark) <= limit_pt {
         return beside_pt;
@@ -510,11 +522,25 @@ fn place_fields(out: &mut Vec<Placed>, line: &PageLine, columns: usize, at_pt: f
 
 fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
     let mut out = Vec::new();
+    let mark_limit_pt = match page.strip {
+        Some(_) => strip::limit_pt(sheet),
+        None => size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT,
+    };
 
+    // The name of the sheet's revision stands on the line above the head; the line of the
+    // running revision, if any, then shares it, left of the name.
+    let name = page.strip.as_ref().map(|s| s.name.as_str());
+    let (header_end_pt, header_at_pt) = match name {
+        Some(name) => {
+            let x_pt = strip::name_x_pt(sheet, name);
+            place(&mut out, Face::Regular, x_pt, strip::NAME_BASELINE_PT, name);
+            (x_pt - COLUMN_PT, strip::NAME_BASELINE_PT)
+        }
+        None => (right_pt(sheet.columns), HEADER_BASELINE_PT - ROW_PT),
+    };
     if let Some(revision) = &sheet.revision {
-        let x_pt = right_pt(sheet.columns) - width_pt(revision);
-        let at_pt = HEADER_BASELINE_PT - ROW_PT;
-        place(&mut out, Face::Regular, x_pt, at_pt, revision);
+        let x_pt = header_end_pt - width_pt(revision);
+        place(&mut out, Face::Regular, x_pt, header_at_pt, revision);
     }
     let foot_pt = size_pt(sheet.paper).1 - FOOT_BASELINE_PT;
     place_fields(&mut out, &page.head, sheet.columns, HEADER_BASELINE_PT);
@@ -530,7 +556,7 @@ fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
             .as_ref()
             .filter(|_| sheet.scene_numbers == SceneNumbers::Shown);
         if let Revised::Marked(mark) = line.revised {
-            let mark_pt = mark_x_pt(sheet, number, mark);
+            let mark_pt = mark_x_pt(sheet, number, (mark, mark_limit_pt));
             place(&mut out, Face::Regular, mark_pt, at_pt, mark);
         }
 

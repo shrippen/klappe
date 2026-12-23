@@ -8,7 +8,7 @@ import "ScheduleData.js" as ScheduleData
 // travel day has no number but a pill, and warns of scenes left on it (N-02). The planned time
 // holds the free lines' time, named apart.
 //
-//  Drehtag 3 · 17.03.2027 · Unit 1 · 4 Szenen · … · Drehzeit 9:00 · davon freie Zeilen 1:00 [⋮]
+//  Drehtag 3 · 17.03.2027 · Unit 1 · 4 Szenen · … · Drehzeit 9:00 · davon freie Zeilen 1:00 · Komparsen 12  [⋮]
 //  [Drehfrei] 18.03.2027 · Unit 1 · 1 Szenen                                              [⋮]
 Item {
     id: head
@@ -34,6 +34,9 @@ Item {
         }
         if (day.free) {
             parts.push(texts.t("schedule.freeTime", { time: day.free }))
+        }
+        if (day.extras > 0) {
+            parts.push(texts.t("schedule.extras", { n: day.extras }))
         }
         return parts.join(" · ")
     }
