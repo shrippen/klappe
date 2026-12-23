@@ -53,9 +53,17 @@ fn settings_are_shown() {
          script-paper\ta4\n\
          contd-after-action\toff\n\
          line-slack\toff\n\
+         scene-continued\ton\n\
          scene-numbering\tautomatic\n\
          first-scene\t1\n\
-         shot-numbering\tscene\n"
+         shot-numbering\tscene\n\
+         header-left\t\n\
+         header-center\t\n\
+         header-right\t{page}.\n\
+         footer-left\t\n\
+         footer-center\t\n\
+         footer-right\t\n\
+         first-page-lines\toff\n"
     );
 }
 
@@ -103,6 +111,82 @@ fn settings_are_set_without_touching_the_book() {
     let again = stdout(&cli(&["--first-scene", "3"], &dir));
     assert!(again.contains("scene-numbering\tlocked\n"), "{again}");
     assert!(again.contains("script-paper\tletter\n"), "{again}");
+}
+
+/// K-38: the six texts and the switch, in the words of `--language`; an empty text clears.
+#[test]
+fn head_and_foot_are_set_and_shown() {
+    let dir = project("cli-settings-lines");
+
+    let shown = stdout(&cli(
+        &[
+            "--header-left",
+            "{title} draft",
+            "--header-right",
+            "",
+            "--footer-center",
+            "{page}/{pages}",
+            "--first-page-lines",
+            "on",
+        ],
+        &dir,
+    ));
+
+    assert!(shown.contains("header-left\t{title} draft\n"), "{shown}");
+    assert!(shown.contains("header-right\t\n"), "{shown}");
+    assert!(shown.contains("footer-center\t{page}/{pages}\n"), "{shown}");
+    assert!(shown.contains("first-page-lines\ton\n"), "{shown}");
+    let lines = Session::open(&dir).unwrap().page_lines(Language::German);
+    assert_eq!(lines.bottom_center, "{seite}/{seiten}");
+    assert!(lines.first_page && lines.top_right.is_empty());
+
+    // What is not named stays.
+    let again = stdout(&cli(&["--footer-right", "{scene}"], &dir));
+    assert!(again.contains("header-left\t{title} draft\n"), "{again}");
+    assert!(again.contains("footer-right\t{scene}\n"), "{again}");
+}
+
+/// `- {page} -` is a usual way to write a page number, not an option.
+#[test]
+fn a_text_may_start_with_a_hyphen() {
+    let dir = project("cli-settings-hyphen");
+    let options = [
+        "--header-left",
+        "--header-center",
+        "--header-right",
+        "--footer-left",
+        "--footer-center",
+        "--footer-right",
+    ];
+
+    for option in options {
+        let shown = stdout(&cli(&[option, "- {page} -"], &dir));
+        let name = option.trim_start_matches('-');
+        assert!(
+            shown.contains(&format!("{name}\t- {{page}} -\n")),
+            "{shown}"
+        );
+    }
+}
+
+/// The other settings stay as the file has them, also where `settings` would settle them.
+#[test]
+fn head_and_foot_alone_leave_the_screenplay_settings() {
+    let dir = project("cli-settings-lines-only");
+    let file = dir.join("projekt.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    // International words in an English project: only a hand-edited file holds that.
+    let edited = text.replace(
+        "language = \"de\"",
+        "language = \"en\"\nwords = \"international\"",
+    );
+    assert_ne!(edited, text);
+    std::fs::write(&file, &edited).unwrap();
+
+    stdout(&cli(&["--header-left", "Draft"], &dir));
+
+    let after = std::fs::read_to_string(&file).unwrap();
+    assert!(after.contains("words = \"international\""), "{after}");
 }
 
 /// The window offers international words for a German project only.

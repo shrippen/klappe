@@ -4,6 +4,7 @@ use crate::blocked::Blocked;
 use crate::breakdown::{Element, Look, Sheet};
 use crate::format_checks::FormatChecks;
 use crate::library::LibraryItem;
+use crate::page_lines::PageLines;
 use crate::paper::PaperSetup;
 use crate::place::capitals;
 use crate::plan::FloorPlan;
@@ -59,6 +60,8 @@ pub struct Project {
     /// The project's own VFX checklist (LH-125); `None` is the standard list, which is not
     /// copied into the project until the project changes it.
     pub vfx: Option<Vec<VfxPoint>>,
+    /// The running head and foot of the screenplay PDF (K-38).
+    pub page_lines: PageLines,
 }
 
 impl Project {
@@ -83,6 +86,7 @@ impl Project {
             script: ScriptSetup::default(),
             format_checks: FormatChecks::default(),
             vfx: None,
+            page_lines: PageLines::default(),
         }
     }
 
