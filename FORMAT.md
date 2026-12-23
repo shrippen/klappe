@@ -810,7 +810,10 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   eine Datei unlesbar ist: liegt daneben nur außen Geändertes, wird zuerst die eigene Fassung
   über die unlesbare geschrieben, das andere wie sonst übernommen und dann gespeichert; bleibt
   etwas unlesbar, das die Sitzung nicht ersetzen kann, wird nichts davon überschrieben, sondern
-  der Fehler gemeldet. Antworten des
+  der Fehler gemeldet. Eine lesbare `personen.toml` in alter Form gilt dabei nicht als
+  unlesbar: sie wird nach der Reparatur umgestellt, nicht überschrieben. Eine Antwort im TUI
+  schreibt `szenen.toml` ganz aus der Sitzung; ist etwas unlesbar und die Datei außen geändert,
+  wird nichts geschrieben und der Fehler gemeldet. Antworten des
   Terminals in `figuren.toml` (neue Figuren, Aliase, Nicht-Figuren) sind keine Änderung, die
   gefragt wird. Eine von außen neu angelegte Datei zählt als Änderung von außen und bleibt.
   `drehbuch/fassungen.toml` gehört nicht zum Projekt: Speichern schreibt und löscht sie nie, und

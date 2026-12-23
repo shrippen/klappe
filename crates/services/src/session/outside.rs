@@ -17,7 +17,7 @@
 use std::collections::BTreeSet;
 
 use klappe_model::Version;
-use klappe_store::{file_name, kind_of, FileKind, Loaded, Tree};
+use klappe_store::{file_name, kind_of, FileKind, Loaded, StoreError, Tree};
 
 use super::word_lists;
 use super::Session;
@@ -301,15 +301,22 @@ impl Session {
         crate::load::load_overlay(&self.dir, &scan.own_now)?;
 
         // Read one at a time beside the session's files, so a broken one takes no other along.
-        let mut writes = Vec::new();
+        let (mut writes, mut texts) = (Vec::new(), false);
         for name in scan.taken.iter().chain(&scan.both) {
-            let (Some(_), Some(own)) = (scan.disk_now.get(name), scan.own_now.get(name)) else {
+            if !scan.disk_now.contains_key(name) {
                 continue;
-            };
+            }
             let mut tree = scan.own_now.clone();
             copy_entry(&mut tree, &scan.disk_now, name);
-            if crate::load::load_overlay(&self.dir, &tree).is_err() {
-                writes.push((name.clone(), Some(own.clone())));
+            match crate::load::load_overlay(&self.dir, &tree) {
+                Ok(_) => {}
+                // Readable, only its agency texts are still to be converted: `check` does that
+                // once `projekt.toml` can be read. Writing over it would lose them.
+                Err(ServiceError::Store(StoreError::OlderFormat { .. })) => texts = true,
+                Err(_) => {
+                    let own = scan.own_now.get(name);
+                    writes.extend(own.map(|own| (name.clone(), Some(own.clone()))));
+                }
             }
         }
 
@@ -318,7 +325,7 @@ impl Session {
             .taken
             .iter()
             .any(|n| n != VERSIONS_FILE && writes.iter().all(|(broken, _)| broken != n));
-        if !at_stake {
+        if !at_stake && !texts {
             return Ok(());
         }
 
@@ -539,12 +546,17 @@ impl Session {
         Ok(())
     }
 
-    /// For a writer of the one file `name` that changes only its part of it: takes over what
-    /// changed outside first (`check`; a file it cannot read is no reason to refuse, the writer
-    /// reads its own), and notes where `name` stands. Call before the session changes.
+    /// For a writer of the one file `name`: takes over what changed outside first (`check`) and
+    /// notes where `name` stands. A file `check` cannot read is no reason to refuse a writer
+    /// that changes only its part of `name`; the register is written whole from the session, so
+    /// one that changed outside and was not taken over refuses. Call before the session changes.
     pub(super) fn before(&mut self, name: &str) -> Result<Before, ServiceError> {
         self.check_beside_people()?;
-        let _ = self.check();
+        if let Err(error) = self.check() {
+            if name == REGISTER_FILE && self.moved(&[name])? {
+                return Err(error);
+            }
+        }
         let tree = klappe_store::read_tree(&self.dir)?;
         let mine = self
             .encode()

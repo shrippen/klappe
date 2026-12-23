@@ -457,3 +457,71 @@ fn an_open_project_tells_a_differing_agency() {
     );
     assert!(s.take_notes().is_empty(), "told once");
 }
+
+/// What a Git merge with an older state leaves in `projekt.toml`.
+const MERGED_HEADER: &str =
+    "<<<<<<< a\nformat_version = 6\n=======\nformat_version = 5\n>>>>>>> b\n";
+
+/// A project with unsaved screenplay, beside which `personen.toml` came back in the old form
+/// and `projekt.toml` broke.
+fn header_broke(name: &str) -> (PathBuf, Session, String) {
+    let dir = dir_of(name);
+    klappe_store::save(&dir, &Project::new("T"), None).unwrap();
+    let good = read(&dir, PROJECT);
+    let mut s = Session::open(&dir).unwrap();
+    // The session has a `personen.toml` of its own to write.
+    s.add_person("Alt", None).unwrap();
+    assert_eq!(s.save(OnOutside::Ask).unwrap(), Saved::Done);
+    s.set_script_text("INT. SAAL - TAG\n");
+    write(&dir, PEOPLE, OLD_PEOPLE);
+    write(&dir, PROJECT, MERGED_HEADER);
+
+    (dir, s, good)
+}
+
+/// The texts are readable: overwriting the broken header must not write over them.
+#[test]
+fn overwrite_beside_a_broken_header_converts_the_texts() {
+    let (dir, mut s, good) = header_broke("convert-overwrite");
+    let contacts = "[[kontakt]]\nperson = \"p1\"\nagency = \"a1\"\n\n\
+        [[agentur]]\nid = \"a1\"\nname = \"Funke\"\n";
+    write(&dir, CONTACTS, contacts);
+
+    assert_eq!(s.save(OnOutside::Overwrite).unwrap(), Saved::Done);
+
+    assert_eq!(read(&dir, PROJECT), good);
+    assert_eq!(agencies(&s), ["Funke", "Nordlicht", "Funke"]);
+    assert!(read(&dir, "drehbuch.fountain").contains("SAAL"));
+    assert_eq!(s.take_notes().len(), 1, "the kept agency is told");
+}
+
+#[test]
+fn overwrite_keeps_texts_that_cannot_be_converted() {
+    let (dir, mut s, good) = header_broke("convert-overwrite-fails");
+    write(&dir, CONTACTS, "[[kaputt");
+
+    assert!(s.save(OnOutside::Overwrite).is_err());
+
+    assert_eq!(read(&dir, PROJECT), good);
+    assert_eq!(read(&dir, PEOPLE), OLD_PEOPLE);
+}
+
+/// Persons changed on both sides: overwriting takes the session's, the agencies are moved
+/// first all the same.
+#[test]
+fn overwrite_converts_texts_beside_own_persons() {
+    let dir = dir_of("convert-overwrite-both");
+    klappe_store::save(&dir, &Project::new("T"), None).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    s.add_person("Neu", None).unwrap();
+    write(&dir, PEOPLE, OLD_PEOPLE);
+    write(&dir, PROJECT, MERGED_HEADER);
+
+    assert_eq!(s.save(OnOutside::Overwrite).unwrap(), Saved::Done);
+
+    let contacts = read(&dir, CONTACTS);
+    assert!(
+        contacts.contains("Nordlicht") && contacts.contains("Funke"),
+        "{contacts}"
+    );
+}
