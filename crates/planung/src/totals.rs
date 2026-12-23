@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use klappe_model::{Scene, Schedule, ShootDay};
+use klappe_model::{Scene, Schedule, ShootDay, Strip};
 
 use crate::SceneFacts;
 
@@ -12,7 +12,10 @@ pub struct DayTotals {
     pub scenes: usize,
     pub eighths: u64,
     pub prestop_s: u64,
+    /// The scenes' planned time and the free lines' minutes.
     pub planned_min: u64,
+    /// The free lines' minutes alone.
+    pub free_min: u64,
 }
 
 /// The register's entries that stand on no day of `schedule`, in register order.
@@ -38,13 +41,32 @@ pub fn day_totals(day: &ShootDay, facts: &[SceneFacts]) -> DayTotals {
         totals.prestop_s += u64::from(scene.prestop_s.unwrap_or(0));
         totals.planned_min += u64::from(scene.planned_min.unwrap_or(0));
     }
+    let lines = day.strips.iter().filter_map(Strip::line);
+    totals.free_min = lines.map(|(_, l)| u64::from(l.minutes.unwrap_or(0))).sum();
+    totals.planned_min += totals.free_min;
 
     totals
 }
 
+/// Each day's number as a shooting day, counted from 1; none for a day without shooting.
+pub fn shoot_numbers(schedule: &Schedule) -> Vec<Option<usize>> {
+    let mut next = 0;
+
+    schedule
+        .days
+        .iter()
+        .map(|day| {
+            day.kind.is_shoot().then(|| {
+                next += 1;
+                next
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use klappe_model::{Strip, FIRST_UNIT};
+    use klappe_model::{DayKind, FreeLine, FIRST_UNIT};
 
     use super::*;
 
@@ -55,13 +77,12 @@ mod tests {
                 scene: s.to_string(),
             })
             .collect();
-        strips.push(Strip::Break {
-            note: "Mittag".into(),
-        });
+        strips.push(Strip::Break(FreeLine::default()));
 
         ShootDay {
             id: "d".into(),
             date: None,
+            kind: DayKind::Shoot,
             unit: FIRST_UNIT,
             strips,
         }
@@ -115,6 +136,7 @@ mod tests {
                 eighths: 12,
                 prestop_s: 60,
                 planned_min: 60,
+                free_min: 0,
             }
         );
     }
@@ -136,5 +158,48 @@ mod tests {
         let sum = u64::from(u32::MAX) + 1;
         let sums = [totals.eighths, totals.prestop_s, totals.planned_min];
         assert_eq!(sums, [sum; 3]);
+    }
+
+    /// Free lines count into the planned time and are summed apart; a line without a time
+    /// counts as nothing.
+    #[test]
+    fn free_lines_count_into_the_time() {
+        let timed = |minutes| {
+            Strip::free(
+                klappe_model::FreeKind::Rebuild,
+                FreeLine {
+                    minutes,
+                    ..FreeLine::default()
+                },
+            )
+        };
+        let mut day = day(&["1"]);
+        day.strips
+            .extend([timed(Some(45)), timed(None), timed(Some(15))]);
+
+        let totals = day_totals(&day, &[facts("1", 8, None)]);
+
+        assert_eq!((totals.planned_min, totals.free_min), (90, 60));
+    }
+
+    /// Days without shooting get no number and do not use one up.
+    #[test]
+    fn only_shooting_days_are_numbered() {
+        let kinds = [
+            DayKind::Shoot,
+            DayKind::Off,
+            DayKind::Travel,
+            DayKind::Shoot,
+        ];
+        let schedule = Schedule {
+            id: "s".into(),
+            name: "A".into(),
+            days: kinds
+                .into_iter()
+                .map(|kind| ShootDay { kind, ..day(&[]) })
+                .collect(),
+        };
+
+        assert_eq!(shoot_numbers(&schedule), [Some(1), None, None, Some(2)]);
     }
 }
