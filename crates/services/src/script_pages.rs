@@ -327,6 +327,11 @@ impl Layout {
         (title, draft_date)
     }
 
+    /// What the last page is called, `8` or `7A`; empty for a book without pages.
+    pub(crate) fn last_label(&self) -> &str {
+        self.pagination.pages.last().map_or("", |p| &p.label)
+    }
+
     /// The elements the pages are made of, with their text lines.
     pub(crate) fn located(&self) -> &[Located] {
         &self.located

@@ -94,8 +94,9 @@ pub(crate) struct Running<'a> {
     pub(crate) version: String,
     /// The day of the print.
     pub(crate) date: String,
-    /// The pages of the whole book, also where a part is printed.
-    pub(crate) pages: usize,
+    /// The label of the last page of the whole book, also where a part is printed: the number
+    /// of pages, but `8` of six sheets where pages are locked.
+    pub(crate) pages: String,
 }
 
 /// What differs from page to page.
@@ -143,7 +144,7 @@ impl Running<'_> {
             Placeholder::Version => self.version.clone(),
             Placeholder::Date => self.date.clone(),
             Placeholder::Page => page.label.to_owned(),
-            Placeholder::Pages => self.pages.to_string(),
+            Placeholder::Pages => self.pages.clone(),
             Placeholder::Scene => page.scene.to_owned(),
         }
     }

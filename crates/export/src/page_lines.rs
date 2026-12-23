@@ -5,6 +5,8 @@
 //! left ..........  centre  .......... right
 //! ```
 
+use crate::winansi::printed;
+
 /// Columns kept free between two fields.
 const GAP: usize = 2;
 const ELLIPSIS: char = '…';
@@ -23,7 +25,10 @@ pub(crate) type Fitted = (usize, String);
 impl PageLine {
     /// Left, centre and right of a line `columns` wide.
     pub(crate) fn fitted(&self, columns: usize) -> [Fitted; 3] {
-        let [left, center, right] = [&self.left, &self.center, &self.right].map(|t| t.trim());
+        // As printed: `u` and `¨` typed apart are one letter.
+        let [left, center, right] = [&self.left, &self.center, &self.right]
+            .map(|t| printed(t.trim()).trim_end().to_owned());
+        let (left, center, right) = (left.as_str(), center.as_str(), right.as_str());
         let (left_width, right_width) = side_widths(length(left), length(right), columns);
         let left = cut(left, left_width);
         let right = cut(right, right_width);
@@ -100,6 +105,14 @@ mod tests {
 
     fn at(col: usize, text: &str) -> Fitted {
         (col, text.to_owned())
+    }
+
+    /// `u` and `¨` print as one letter, so the right field still ends at the edge.
+    #[test]
+    fn a_field_is_as_wide_as_what_is_printed() {
+        let [_, _, right] = fitted("", "", "Mu\u{308}ller");
+
+        assert_eq!(right, at(14, "Müller"));
     }
 
     #[test]
