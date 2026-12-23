@@ -133,6 +133,7 @@ KanteDialog {
         pageLines.fill(controller.pageLinesJson())
         lineEdits = 0
         previewFrom = PrintPreview.From.Start
+        page.clear()
         readBook()
         tabs.currentIndex = 0
         settings.scrollToTop()
@@ -239,6 +240,8 @@ KanteDialog {
                 objectName: "tabs"
                 visible: dialog.narrow
                 model: [dialog.texts.t("script.settings"), dialog.texts.t("script.preview")]
+                Accessible.role: Accessible.Grouping
+                Accessible.name: dialog.texts.t("script.pdfView")
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -347,6 +350,7 @@ KanteDialog {
 
         property string folder: ""
         property var found: []
+        readonly property int listHeight: Kirigami.Units.gridUnit * 10
 
         function ask(url, names) {
             folder = url
@@ -367,11 +371,22 @@ KanteDialog {
         // Back to the settings, nothing written.
         onRejected: dialog.open()
 
-        KanteCallout {
-            objectName: "overwriteText"
+        // Many names scroll, so the buttons stay in the window.
+        KanteScrollArea {
+            id: foundList
+            objectName: "overwriteList"
             width: parent ? parent.width : implicitWidth
-            kind: KanteCallout.Kind.Warn
-            text: dialog.texts.t("script.overwriteText", { files: overwrite.found.join(", ") })
+            implicitHeight: Math.min(warning.implicitHeight, overwrite.listHeight)
+            activeFocusOnTab: scrollable
+            Accessible.name: overwrite.title
+
+            KanteCallout {
+                id: warning
+                objectName: "overwriteText"
+                width: parent.width
+                kind: KanteCallout.Kind.Warn
+                text: dialog.texts.t("script.overwriteText", { files: overwrite.found.join(", ") })
+            }
         }
     }
 }

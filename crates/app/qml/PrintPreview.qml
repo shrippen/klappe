@@ -25,7 +25,16 @@ FocusScope {
     readonly property var noSheet: ({ fontPt: 0, ascentPt: 0, pages: [] })
 
     activeFocusOnTab: true
+    Accessible.role: Accessible.Graphic
     Accessible.name: texts.t("script.preview")
+
+    /// Drops the pages: they may be another project's.
+    function clear() {
+        pages = 0
+        page = 0
+        stale = false
+        view.sheet = noSheet
+    }
 
     /// Lays `request` out; returns why it cannot be printed, else "".
     function refresh(request, from) {

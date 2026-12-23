@@ -19,6 +19,7 @@ KanteScrollArea {
     signal toggled(string name, bool on)
 
     implicitHeight: Math.min(column.implicitHeight, maxHeight)
+    Accessible.role: Accessible.List
 
     KanteFocusFollow {
         // The area has no property for its Flickable; it is its first child.

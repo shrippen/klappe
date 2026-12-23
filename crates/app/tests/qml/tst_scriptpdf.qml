@@ -466,6 +466,56 @@ TestCase {
         verify(part(dialog, "settings").visible && part(dialog, "preview").visible)
     }
 
+    // A project switched while the dialog was closed: its pages must not show in the next one.
+    function test_opening_shows_no_page_of_before() {
+        const dialog = opened()
+        const preview = part(dialog, "preview")
+        compare(preview.pages, 5)
+        dialog.close()
+        tryCompare(dialog, "visible", false)
+
+        fake.log.error = "Kein Drehbuch"
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        tryCompare(preview, "stale", true)
+
+        compare(preview.pages, 0)
+        compare(part(dialog, "pageNumber").text, "")
+        compare(part(dialog, "sheet").count, 0)
+    }
+
+    // Many files there: the list scrolls, the buttons stay in the window.
+    function test_many_files_to_overwrite_scroll_above_the_buttons() {
+        width = 720
+        height = 468
+        const dialog = opened()
+        fake.log.exist = Array.from({ length: 40 }, (_, i) => "Wartburg - Komparsin " + i + ".pdf")
+        dialog.close()
+        tryCompare(dialog, "opened", false)
+
+        dialog.saveFolder("file:///work", "keep")
+        const ask = findChild(dialog, "overwrite")
+        tryCompare(ask, "opened", true)
+
+        const list = findChild(ask.contentItem, "overwriteList")
+        verify(list)
+        tryVerify(() => list.scrollable)
+        const footer = ask.footer
+        tryVerify(() => footer.mapToItem(null, 0, footer.height).y <= height)
+        verify(list.mapToItem(null, 0, list.height).y <= footer.mapToItem(null, 0, 0).y)
+    }
+
+    function test_the_controls_have_names_and_roles() {
+        const dialog = opened()
+
+        compare(part(dialog, "tabs").Accessible.name, "Ansicht")
+        compare(part(dialog, "tabs").Accessible.role, Accessible.Grouping)
+        compare(part(dialog, "preview").Accessible.role, Accessible.Graphic)
+        compare(part(dialog, "highlight").Accessible.role, Accessible.List)
+        compare(part(dialog, "recipients").Accessible.role, Accessible.List)
+        verify(part(dialog, "recipients").Accessible.name !== "")
+    }
+
     // At the smallest height the messages keep their height and the settings scroll.
     function test_the_messages_are_not_squeezed_at_the_smallest_height() {
         width = 720

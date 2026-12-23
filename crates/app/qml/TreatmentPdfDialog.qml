@@ -56,7 +56,7 @@ FormDialog {
         objectName: "files"
         parentWindow: dialog.hostWindow
         fileMode: FileDialog.SaveFile
-        title: dialog.texts.t("script.pdfPick")
+        title: dialog.texts.t("script.treatmentPick")
         nameFilters: [dialog.texts.t("script.pdfFilter")]
         defaultSuffix: "pdf"
         onAccepted: dialog.save(selectedFile.toString())

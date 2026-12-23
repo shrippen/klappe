@@ -352,6 +352,7 @@
  "script.pdf": "Drehbuch als PDF …",
  "script.pdfTitle": "Drehbuch ausgeben",
  "script.pdfPick": "Drehbuch als PDF speichern",
+  "script.pdfView": "Ansicht",
  "script.pdfFilter": "PDF (*.pdf)",
  "script.pdfSaved": "Drehbuch-PDF gespeichert: {path}",
  "script.treatment": "Treatment als PDF …",
