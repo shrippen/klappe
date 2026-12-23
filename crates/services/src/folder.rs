@@ -126,17 +126,20 @@ pub(crate) fn name_folder(dir: &Path, title: &str) -> Result<PathBuf, ServiceErr
     Ok(target)
 }
 
-/// The path beside `dir` it gets for `stem`: a free one, but `<stem>.klappe` itself where that
-/// name, in other case, is `dir` (macOS, Windows: `film.klappe` becomes `Film.klappe`).
+/// The path beside `dir` it gets for `stem`: a free one, but `dir`'s own name where that only
+/// differs in case (macOS, Windows: `film.klappe` becomes `Film.klappe`, `film (2).klappe`
+/// becomes `Film (2).klappe`).
 fn name_target(
     dir: &Path,
     stem: &str,
     is_own: fn(&Path, &Path) -> bool,
 ) -> Result<PathBuf, ServiceError> {
-    let wanted = dir.with_file_name(format!("{stem}.{PROJECT_EXT}"));
-    let lower = |path: &Path| path.to_string_lossy().to_lowercase();
-    if lower(&wanted) == lower(dir) && is_own(&wanted, dir) {
-        return Ok(wanted);
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    if let Some(rest) = name.to_lowercase().strip_prefix(&stem.to_lowercase()) {
+        let wanted = dir.with_file_name(format!("{stem}{rest}"));
+        if has_name(&wanted, stem) && is_own(&wanted, dir) {
+            return Ok(wanted);
+        }
     }
 
     Ok(klappe_store::free_sibling(
@@ -210,6 +213,23 @@ mod tests {
         let target = name_target(&dir, "Film", |_, _| true).unwrap();
 
         assert_eq!(target, root.join("Film.klappe"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The same with a number: `film (2).klappe` titled "Film" keeps its 2, not `Film (3)`.
+    #[test]
+    fn a_numbered_name_in_other_case_is_the_folder_itself() {
+        let (root, dir) = film_folder("case-number");
+        let numbered = root.join("film (2).klappe");
+        std::fs::create_dir(&numbered).unwrap();
+        for taken in ["Film.klappe", "Film (2).klappe"] {
+            std::fs::write(root.join(taken), "").unwrap();
+        }
+        let _ = std::fs::remove_dir(&dir);
+
+        let target = name_target(&numbered, "Film", |_, _| true).unwrap();
+
+        assert_eq!(target, root.join("Film (2).klappe"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

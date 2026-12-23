@@ -55,6 +55,8 @@ pub enum Field {
     Props,
     Rig,
     RoomHeight,
+    /// Seconds from the start of the scene: when a mark or a gaze is.
+    SceneTime,
     Sensor,
     SetWidth,
     Setup,
@@ -75,7 +77,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 62] = [
+    pub const ALL: [Field; 63] = [
         Self::Age,
         Self::Alias,
         Self::Angle,
@@ -122,6 +124,7 @@ impl Field {
         Self::Props,
         Self::Rig,
         Self::RoomHeight,
+        Self::SceneTime,
         Self::Sensor,
         Self::SetWidth,
         Self::Setup,
@@ -141,7 +144,7 @@ impl Field {
     ];
 
     /// The names in the order of the variants; tests hold it to them.
-    const NAMES: [&'static str; 62] = [
+    const NAMES: [&'static str; 63] = [
         "age",
         "alias",
         "angle",
@@ -188,6 +191,7 @@ impl Field {
         "props",
         "rig",
         "room height",
+        "scene time",
         "sensor",
         "set width",
         "setup",

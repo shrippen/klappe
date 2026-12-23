@@ -769,6 +769,7 @@
  "field.head": "Head (m)",
  "field.sill": "Sill (m)",
  "field.room height": "Room height (m)",
+ "field.scene time": "Time in the scene (s)",
  "field.title": "Title",
  "field.sensor": "Sensor width (mm)",
  "field.aspect": "Aspect ratio",

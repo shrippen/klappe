@@ -20,10 +20,10 @@ pub(crate) fn check_mark_bounds(before: &FloorPlan, after: &FloorPlan) -> Result
             .figures
             .iter()
             .find(|t| t.character == track.character)
-            .map_or(0, |t| figure_faults(t).len());
+            .map_or_else(Vec::new, figure_faults);
 
-        if faults.len() > known {
-            return Err(refused(faults[0]));
+        if faults.len() > known.len() {
+            return Err(refused(new_fault(&faults, &known)));
         }
     }
 
@@ -33,15 +33,15 @@ pub(crate) fn check_mark_bounds(before: &FloorPlan, after: &FloorPlan) -> Result
             .iter()
             .filter_map(camera_mark_fault_no_height)
             .collect();
-        let known = before.camera(&camera.id).map_or(0, |c| {
+        let known: Vec<_> = before.camera(&camera.id).map_or_else(Vec::new, |c| {
             c.marks
                 .iter()
                 .filter_map(camera_mark_fault_no_height)
-                .count()
+                .collect()
         });
 
-        if faults.len() > known {
-            return Err(refused(faults[0]));
+        if faults.len() > known.len() {
+            return Err(refused(new_fault(&faults, &known)));
         }
     }
 
@@ -55,11 +55,23 @@ fn figure_faults(track: &FigureTrack) -> Vec<MarkFault> {
     marks.chain(gazes_fault(&track.gaze)).collect()
 }
 
+/// The first of `faults` that was not there before, so the refusal does not name an old one;
+/// else the first (the same fault twice).
+fn new_fault(faults: &[MarkFault], known: &[MarkFault]) -> MarkFault {
+    let new = faults.iter().find(|f| !known.contains(f));
+
+    *new.unwrap_or(&faults[0])
+}
+
 /// The error that names the part of the mark that fails.
 pub(crate) fn refused(fault: MarkFault) -> ServiceError {
+    let value = match fault {
+        MarkFault::Place(at) => format!("{}, {}", at.x_m, at.y_m),
+        _ => String::new(),
+    };
     let field = match fault {
-        MarkFault::Place => Field::Point,
-        MarkFault::Time => Field::Time,
+        MarkFault::Place(_) => Field::Point,
+        MarkFault::Time => Field::SceneTime,
         MarkFault::Facing => Field::Angle,
         MarkFault::Hold => Field::HoldS,
         MarkFault::Tilt => Field::Tilt,
@@ -67,5 +79,21 @@ pub(crate) fn refused(fault: MarkFault) -> ServiceError {
         MarkFault::Lens => Field::Lens,
     };
 
-    bad_mark(field, "")
+    bad_mark(field, &value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A mark's time is in seconds of the scene, not the time of day (`Field::Time`).
+    #[test]
+    fn a_bad_time_is_the_scenes_not_the_days() {
+        let refused = refused(MarkFault::Time);
+
+        let ServiceError::BadValue { field, .. } = refused else {
+            unreachable!("{refused:?}");
+        };
+        assert_eq!(field.name(), "scene time");
+    }
 }
