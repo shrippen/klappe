@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::autocorrect::Autocorrect;
 use crate::blocked::Blocked;
 use crate::breakdown::{Element, Look, Sheet};
 use crate::format_checks::FormatChecks;
@@ -55,6 +56,8 @@ pub struct Project {
     pub script: ScriptSetup,
     /// Which format checks run (K-23).
     pub format_checks: FormatChecks,
+    /// What typing in the screenplay corrects (K-25).
+    pub autocorrect: Autocorrect,
     /// The project's own VFX checklist (LH-125); `None` is the standard list, which is not
     /// copied into the project until the project changes it.
     pub vfx: Option<Vec<VfxPoint>>,
@@ -82,6 +85,7 @@ impl Project {
             numbering: Numbering::default(),
             script: ScriptSetup::default(),
             format_checks: FormatChecks::default(),
+            autocorrect: Autocorrect::default(),
             vfx: None,
             page_lines: PageLines::default(),
         }

@@ -60,6 +60,9 @@ QtObject {
 
     /// The source changed by typing, a replacement or an undo step (not by `load`).
     signal edited()
+    /// `typed`, one character from a key, is in the source and ends at `end`; a paste and
+    /// every other change is none.
+    signal keyed(int end, string typed)
 
     property string _source: ""
     /// Per source line `{ text, runs, cols }` as `scriptShownJson` gives them, cleaned for the area.
@@ -326,12 +329,13 @@ QtObject {
         }
 
         // A step of its own: what was typed before and after is none of it.
-        _seal()
+        seal()
         _take(JSON.parse(done), ScriptDoc.Origin.Replaced)
-        _seal()
+        seal()
     }
 
-    function _seal() {
+    /// The next change of the history is a step of its own.
+    function seal() {
         if (tools && tools.seal) {
             tools.seal()
         }
@@ -443,6 +447,14 @@ QtObject {
             return
         }
         _take(JSON.parse(done), ScriptDoc.Origin.Typed)
+        _tellKeyed(start, typed)
+    }
+
+    /// Says so when `typed`, put in at shown position `start`, came from a key.
+    function _tellKeyed(start, typed) {
+        if (typed !== "" && tools && tools.takeTyped && tools.takeTyped() === typed) {
+            keyed(toSourceEnd(start + typed.length), typed)
+        }
     }
 
     /// What `typed` has of emphasis: what a key chose for it (`chosen`), else that of the

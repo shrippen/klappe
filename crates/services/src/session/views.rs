@@ -178,6 +178,7 @@ impl Session {
     fn script_row(&self) -> ScriptRow {
         ScriptRow {
             locked_pages: self.page_lock_id().is_some(),
+            autocorrect: self.project.autocorrect,
             ..ScriptRow::from(&self.project.script)
         }
     }

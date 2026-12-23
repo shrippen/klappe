@@ -5,7 +5,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 
 ```
 <name>.klappe/
-├── projekt.toml         Formatversion, Titel, Papier, Drehbuchseiten ([script]), Formatprüfung ([format_checks]), Kopf- und Fußzeile ([page_lines]), gespeicherte Ansichten
+├── projekt.toml         Formatversion, Titel, Papier, Drehbuchseiten ([script]), Formatprüfung ([format_checks]), Autokorrektur ([autocorrect]), Kopf- und Fußzeile ([page_lines]), gespeicherte Ansichten
 ├── figuren.toml         Figuren, je ein [[figur]]
 ├── orte.toml            Spielorte der Szenenköpfe, je ein [[ort]] (optional)
 ├── bibliothek.toml      eigene Objekte der Bibliothek, je ein [[objekt]] (optional)
@@ -189,6 +189,12 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   kein `true` oder `false` ist, lädt nicht. Gilt im Fenster und für `klappe-cli script-check`.
   Keine neue Formatversion: ältere Fassungen kennen die Tabelle nicht und verlieren sie beim
   Speichern.
+- **Autokorrektur (K-25):** Tabelle `[autocorrect]` in `projekt.toml`; fehlt sie, solange alle
+  fünf Regeln an sind. Die Schlüssel, je `true` (Standard) oder `false`: `quotes` (typografische
+  Anführungszeichen), `ellipsis` (`...` zu `…`), `dash` (`--` zu Gedankenstrich), `capitals`
+  („DIe“ zu „Die“), `spaces` (keine doppelten Leerzeichen). Ein fehlender Schlüssel gilt als
+  `true`, ein unbekannter wird überlesen. Keine neue Formatversion: ältere Fassungen kennen die
+  Tabelle nicht und verlieren sie beim Speichern.
 - **Kopf- und Fußzeile (K-38):** Tabelle `[page_lines]` in `projekt.toml`; fehlt sie, solange
   alles Vorgabe ist, und sie wird dann nicht geschrieben. Texte `top_left`, `top_center`,
   `top_right`, `bottom_left`, `bottom_center`, `bottom_right` (Vorgabe leer, nur `top_right`

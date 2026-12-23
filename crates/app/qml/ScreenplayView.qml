@@ -219,7 +219,14 @@ RowLayout {
         controller: view.controller
         tools: view.tools
         onEdited: view.sourceEdited()
+        onKeyed: (end, typed) => autocorrect.typed(end, typed)
     }
+    ScriptAutocorrect {
+        id: autocorrect
+        doc: doc
+        controller: view.controller
+    }
+    readonly property alias autocorrect: autocorrect
     readonly property alias doc: doc
 
     ScriptFlow {
@@ -254,8 +261,9 @@ RowLayout {
     /// project's. A step back is no typing: its text keeps the case it had.
     property bool _replaying: false
     function undoText() {
+        const before = doc.read()
         _replaying = true
-        moveCursor(doc.undo())
+        moveCursor(autocorrect.cursorAfterUndo(before, doc.undo()))
         _replaying = false
     }
 
@@ -298,9 +306,7 @@ RowLayout {
 
     /// The next change of the history is a step of its own.
     function seal() {
-        if (tools.item && tools.item.seal) {
-            tools.item.seal()
-        }
+        doc.seal()
     }
 
     /// An assistant's change (D-65): `text` in place of `from` to `to` of the controller's
@@ -438,6 +444,7 @@ RowLayout {
         source: view.toolsSource
         onLoaded: {
             item.document = doc.document
+            item.target = area
             item.mutedColor = Qt.binding(() => KanteStyle.mutedTextColor)
             view.restyle()
             doc.redrawRuns()

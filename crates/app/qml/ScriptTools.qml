@@ -3,11 +3,13 @@ import io.github.shrippen.klappe
 
 // The native helpers of the screenplay editor (D-15): ScriptLook sets each line as its kind and
 // draws its emphasis (D-36), ScriptHistory keeps the undo history of the source, ScriptClipboard
-// copies it. Their own file, so the QML tests, which do
+// copies it, ScriptTyped knows what was typed (K-25). Their own file, so the QML tests, which do
 // not know native types, load `ScreenplayView` with a stand-in (`toolsSource`).
 Item {
     property alias document: look.document
     property alias mutedColor: look.mutedColor
+    /// The text area whose keys are watched.
+    property alias target: typing.target
     readonly property alias canUndo: history.canUndo
     readonly property alias canRedo: history.canRedo
 
@@ -19,6 +21,11 @@ Item {
     /// How line `line` is drawn: "bold", "muted" or ""; only the test of the look asks.
     function faceOf(line) {
         return look.drawnFace(line)
+    }
+
+    /// The character the last key sent, once; "" for none (a paste).
+    function takeTyped() {
+        return typing.take()
     }
 
     /// The text came from outside: nothing to take back.
@@ -68,6 +75,7 @@ Item {
     }
 
     ScriptLook { id: look }
+    ScriptTyped { id: typing }
     ScriptHistory { id: history }
     ScriptClipboard { id: clipboard }
 }

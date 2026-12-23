@@ -63,7 +63,12 @@ fn settings_are_shown() {
          footer-left\t\n\
          footer-center\t\n\
          footer-right\t\n\
-         first-page-lines\toff\n"
+         first-page-lines\toff\n\
+         autocorrect-quotes\ton\n\
+         autocorrect-ellipsis\ton\n\
+         autocorrect-dash\ton\n\
+         autocorrect-capitals\ton\n\
+         autocorrect-spaces\ton\n"
     );
 }
 
@@ -111,6 +116,19 @@ fn settings_are_set_without_touching_the_book() {
     let again = stdout(&cli(&["--first-scene", "3"], &dir));
     assert!(again.contains("scene-numbering\tlocked\n"), "{again}");
     assert!(again.contains("script-paper\tletter\n"), "{again}");
+}
+
+/// K-25: one rule goes off, the others and the rest of the settings stay.
+#[test]
+fn an_autocorrect_rule_is_switched() {
+    let dir = project("cli-settings-autocorrect");
+
+    let shown = stdout(&cli(&["--autocorrect-dash", "off"], &dir));
+
+    assert!(shown.contains("autocorrect-dash\toff\n"), "{shown}");
+    assert!(shown.contains("autocorrect-quotes\ton\n"), "{shown}");
+    let rules = Session::open(&dir).unwrap().project().autocorrect;
+    assert!(!rules.dash && rules.quotes && rules.spaces);
 }
 
 /// K-38: the six texts and the switch, in the words of `--language`; an empty text clears.

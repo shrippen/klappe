@@ -10,6 +10,7 @@ Item {
     property var looks: ({})
     property int forgets: 0
     property int undos: 0
+    property var target: null
 
     function setLooks(kinds, looks) {
         this.kinds = kinds

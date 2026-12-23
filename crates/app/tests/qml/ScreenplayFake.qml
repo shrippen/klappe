@@ -34,6 +34,10 @@ QtObject {
     function versionsJson() { return JSON.stringify({ versions: [], next: null }) }
     function revisionJson() { return "[]" }
     // A heading's line is "h", every other line "a": enough to see the kinds arrive.
+    function scriptCorrect(text, at, typed) {
+        return ""
+    }
+
     function scriptKinds(text) {
         return text.split("\n").map(l => l.startsWith("INT.") || l.startsWith("EXT.") ? "h" : "a").join("")
     }

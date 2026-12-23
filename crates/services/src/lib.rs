@@ -154,12 +154,12 @@ pub use klappe_export::{
     Watermark as PrintWatermark, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT,
 };
 pub use klappe_model::{
-    same_character_name, same_place_name, Angle, Arrival, Blocked, CameraBody, CameraPresets,
-    Contact, Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory,
-    ElementStatus, FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Gender,
-    Hinge, LensSet, LightKind, LightPreset, LineSlack, LocationKind, Movement, Numbering,
-    ObjectShape, OpeningKind, Orientation, PageLines, Paper, PaperSetup, Point, Pose, Rig,
-    RoleProfile, RoleSize, SceneContinued, SceneNumbering, ScriptLanguage, ScriptPaper,
+    same_character_name, same_place_name, Angle, Arrival, AutoRule, Autocorrect, Blocked,
+    CameraBody, CameraPresets, Contact, Curve, Dash, Department, Departure, DoorSide, DrawingShape,
+    ElementCategory, ElementStatus, FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks,
+    GazeTarget, Gender, Hinge, LensSet, LightKind, LightPreset, LineSlack, LocationKind, Movement,
+    Numbering, ObjectShape, OpeningKind, Orientation, PageLines, Paper, PaperSetup, Point, Pose,
+    Rig, RoleProfile, RoleSize, SceneContinued, SceneNumbering, ScriptLanguage, ScriptPaper,
     ScriptSetup, ScriptWords, Sensor, ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint,
     MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
 };
@@ -174,6 +174,7 @@ pub use klappe_stellprobe::{
 pub use klappe_script::{parse, parse_located, Element, Located};
 // What `compare_drafts` and `revision` return (DB-41, DB-42, DB-44).
 pub use klappe_model::{RevisionColor, Version};
+pub use klappe_script::Correction;
 pub use klappe_script::{Comparison, Edit, LineChange, SceneDiff, ScenePlace, SceneStatus};
 
 // The writing aids of `script/` (completion, Enter and Tab flow, search, title page, inline

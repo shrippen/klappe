@@ -13,6 +13,8 @@ Item {
     /// Loading 120 pages, and a key: one frame (D-36).
     readonly property int loadMs: 300
     readonly property int keyMs: 16
+    /// A corrected key is two edits of the text.
+    readonly property int correctedMs: 2 * keyMs
     readonly property int keys: 30
     readonly property int pages: 120
     readonly property int linesPerPage: 50
@@ -84,8 +86,21 @@ Item {
             const key = median(times)
             console.log("perf script editor: a key:", key, "ms (median of", keys + ")")
 
-            if (loaded > loadMs || key > keyMs) {
-                return root.fail("over the budgets: load " + loaded + " ms (" + loadMs + "), key " + key + " ms (" + keyMs + ")")
+            // A key that is corrected (K-25) writes the source twice: a quote becomes „.
+            const quotes = []
+            for (let i = 0; i < keys; i++) {
+                area.insert(area.cursorPosition, " ")
+                start = Date.now()
+                area.insert(area.cursorPosition, '"')
+                view.autocorrect.typed(view.doc.cursor, '"')
+                quotes.push(Date.now() - start)
+            }
+            const quote = median(quotes)
+            console.log("perf script editor: a corrected key:", quote, "ms")
+
+            if (loaded > loadMs || key > keyMs || quote > correctedMs) {
+                return root.fail("over the budgets: load " + loaded + " ms (" + loadMs + "), key " + key
+                                 + " ms, corrected key " + quote + " ms (" + correctedMs + ")")
             }
             Qt.exit(0)
         }
