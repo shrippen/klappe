@@ -138,6 +138,7 @@ const PAGES: &[&str] = &[
     "qml/ScheduleDayHead.qml",
     "qml/ScheduleDialogs.qml",
     "qml/ScheduleList.qml",
+    "qml/ScheduleInsertMenu.qml",
     "qml/ScheduleMenus.qml",
     "qml/ScheduleStrip.qml",
     "qml/ScheduleVersions.qml",

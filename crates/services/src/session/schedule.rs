@@ -9,15 +9,17 @@
 
 use std::collections::HashMap;
 
-use klappe_model::{BookState, Scene, Schedule, ShootDay, Strip};
-use klappe_planung::{day_out_of_days, day_totals, unscheduled, DoodDay, DoodRow, SceneFacts};
+use klappe_model::{BookState, FreeKind, LineTemplate, Scene, Schedule, ShootDay, Strip};
+use klappe_planung::{
+    day_out_of_days, day_totals, shoot_numbers, unscheduled, DoodDay, DoodRow, SceneFacts,
+};
 use klappe_script::{heading_place, heading_setting, heading_time, length_text, Setting};
 
 use super::blocked::{add_once, blocked_on, Needs};
 use super::Session;
 use crate::sheet_time::{show_planned, show_prestop};
 use crate::views::{
-    BlockedRow, DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow,
+    BlockedRow, DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow, TemplateLine,
 };
 
 /// Every register entry as its strip, by scene id.
@@ -99,10 +101,16 @@ impl Session {
             id: schedule.id.clone(),
             name: schedule.name.clone(),
             active: self.project.active_schedule.as_ref() == Some(&schedule.id),
-            days: schedule.days.iter().map(day).collect(),
+            days: schedule
+                .days
+                .iter()
+                .zip(shoot_numbers(schedule))
+                .map(|(d, number)| DayView { number, ..day(d) })
+                .collect(),
             unscheduled: open,
             dood_days: dood.days.iter().map(column).collect(),
             dood: self.dood_lines(dood.rows, numbers),
+            templates: self.project.line_templates.iter().map(template).collect(),
         }
     }
 
@@ -180,7 +188,28 @@ fn blank_strip(kind: &'static str) -> StripRow {
         note: String::new(),
         strands: Vec::new(),
         stamp: String::new(),
+        duration: String::new(),
+        no_print: false,
         blocked: Vec::new(),
+    }
+}
+
+fn template(template: &LineTemplate) -> TemplateLine {
+    TemplateLine {
+        kind: template.kind,
+        note: template.line.note.clone(),
+        duration: show_planned(template.line.minutes),
+        no_print: template.line.no_print,
+    }
+}
+
+fn line_kind(kind: FreeKind) -> &'static str {
+    match kind {
+        FreeKind::Move => "move",
+        FreeKind::Break => "break",
+        FreeKind::Rebuild => "rebuild",
+        FreeKind::Costume => "costume",
+        FreeKind::Banner => "banner",
     }
 }
 
@@ -234,14 +263,7 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], (strips, needs): (&Strips, &Ne
                 scene: scene.clone(),
                 ..blank_strip("scene")
             }),
-        Strip::Move { note } => StripRow {
-            note: note.clone(),
-            ..blank_strip("move")
-        },
-        Strip::Break { note } => StripRow {
-            note: note.clone(),
-            ..blank_strip("break")
-        },
+        line => free_strip(line),
     };
     let mut rows: Vec<StripRow> = day.strips.iter().map(row).collect();
     let blocked = mark_blocked(day.date.as_deref(), &mut rows, needs);
@@ -250,6 +272,9 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], (strips, needs): (&Strips, &Ne
     DayView {
         id: day.id.clone(),
         date: day.date.clone(),
+        kind: day.kind,
+        // Numbered by the view, which sees all days.
+        number: None,
         unit: day.unit,
         strips: rows,
         blocked,
@@ -257,12 +282,28 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], (strips, needs): (&Strips, &Ne
         eighths: totals.eighths,
         prestop_s: totals.prestop_s,
         planned_min: totals.planned_min,
+        free_min: totals.free_min,
         pages: match totals.eighths {
             0 => String::new(),
             eighths => length_text(usize::try_from(eighths).unwrap_or(usize::MAX)),
         },
         prestop: show_prestop(printable(totals.prestop_s)),
         planned: show_planned(printable(totals.planned_min)),
+        free: show_planned(printable(totals.free_min)),
+    }
+}
+
+/// The row of a free line; `scene_strip` makes a scene's.
+fn free_strip(strip: &Strip) -> StripRow {
+    let Some((kind, line)) = strip.line() else {
+        return blank_strip("scene");
+    };
+
+    StripRow {
+        note: line.note.clone(),
+        duration: show_planned(line.minutes),
+        no_print: line.no_print,
+        ..blank_strip(line_kind(kind))
     }
 }
 

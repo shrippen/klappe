@@ -52,7 +52,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    Element, FORMAT_VERSION, FormatChecks, Location, Look, Numbering, PageLines, PaperSetup, Project, SavedView, Scene, ScriptSetup, Strand, Team, VfxPoint,
+    Element, FormatChecks, LineTemplate, Location, Look, Numbering, PageLines, PaperSetup, Project,
+    SavedView, Scene, ScriptSetup, Strand, Team, VfxPoint, FORMAT_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -178,6 +179,9 @@ struct Header {
     /// The id of the active version of the shooting schedule; left out while none is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     aktiver_drehplan: Option<String>,
+    /// The schedule's free lines kept to insert again, each a `[[drehplan_vorlage]]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    drehplan_vorlage: Vec<LineTemplate>,
     /// Left out while it is the default, so older projects save unchanged.
     #[serde(default, skip_serializing_if = "is_default_paper")]
     paper: PaperSetup,
@@ -305,6 +309,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             looks,
             schedules: schedule::load(dir)?,
             active_schedule: header.aktiver_drehplan,
+            line_templates: header.drehplan_vorlage,
             characters: characters.figur,
             not_figures: characters.not_figures,
             locations,
@@ -397,6 +402,7 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
         format_version: FORMAT_VERSION,
         title: project.title.clone(),
         aktiver_drehplan: schedule::active(project).map(str::to_owned),
+        drehplan_vorlage: project.line_templates.clone(),
         paper: project.paper,
         numbering: project.numbering,
         script: project.script,
@@ -582,13 +588,14 @@ fn check_views(views: &[SavedView]) -> Result<(), String> {
     Ok(())
 }
 
-/// The register of the project `dir`, its labels and shot pictures checked.
+/// Every strand has an id of its own.
 fn check_strands(strands: &[Strand]) -> Result<(), String> {
     let ids = strands.iter().map(|s| s.id.as_str());
 
     files::check_entry_ids(ids, "a strand has no id")
 }
 
+/// The register of the project `dir`, its labels and shot pictures checked.
 fn load_scenes(dir: &Path) -> Result<(Vec<Scene>, Vec<LoadNote>), StoreError> {
     let (mut scenes, notes) = register::load(dir)?;
 
