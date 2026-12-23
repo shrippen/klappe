@@ -31,7 +31,8 @@ pub enum Light {
     Unknown,
 }
 
-/// What a scene is sorted by. An empty name or cast comes last.
+/// What a scene is sorted by. A place is the key of its name, compared as it is; an empty one
+/// or an empty cast comes last.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SortFacts {
     pub id: String,

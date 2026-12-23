@@ -22,7 +22,7 @@ use crate::field::Field;
 use crate::project_edit::{ProjectEdit, ScheduleEdit};
 use crate::scene_location;
 use crate::sheet_time::{read_planned, read_prestop, show_planned, show_prestop};
-use crate::views::PlanPreview;
+use crate::views::{text_key, PlanPreview};
 
 /// The eighths of a page.
 const EIGHTHS: u64 = 8;
@@ -59,6 +59,7 @@ impl Session {
             without_length: made.without_length.len(),
             fallback: shown_fallback(measure),
             oversize: made.oversize.iter().filter_map(number).collect(),
+            struck: made.struck.len(),
             dated,
         })
     }
@@ -155,6 +156,7 @@ impl Session {
             days,
             without_length: found.without_length,
             oversize: found.oversize,
+            struck: found.struck,
         }
     }
 
@@ -179,8 +181,8 @@ impl Session {
 
                 SortFacts {
                     id: scene.id.clone(),
-                    shooting_place: shot_at.map_or_else(String::new, |l| l.name.to_uppercase()),
-                    script_place: script_place.to_uppercase(),
+                    shooting_place: shot_at.map_or_else(String::new, |l| text_key(&l.name)),
+                    script_place: text_key(script_place),
                     side: side(&scene.heading),
                     light: light(&scene.heading),
                     cast,
@@ -210,6 +212,18 @@ fn light(heading: &str) -> Light {
     }
 }
 
+/// A day's limit without a colon is in the larger unit: `10` hours of shooting time, `4`
+/// minutes of pre-stop.
+fn larger_unit(text: &str) -> String {
+    let typed = text.trim();
+    let bare = !typed.is_empty() && typed.bytes().all(|b| b.is_ascii_digit());
+    if !bare {
+        return typed.to_owned();
+    }
+
+    format!("{typed}:00")
+}
+
 /// The limit as typed for its measure; refused: empty, 0 or unreadable.
 fn read_limit(measure: DayMeasure, text: &str) -> Result<Limit, ServiceError> {
     let bad = || ServiceError::BadValue {
@@ -218,8 +232,14 @@ fn read_limit(measure: DayMeasure, text: &str) -> Result<Limit, ServiceError> {
     };
     let max = match measure {
         DayMeasure::Scenes => text.trim().parse::<u64>().ok(),
-        DayMeasure::Planned => read_planned(text).ok().flatten().map(u64::from),
-        DayMeasure::Prestop => read_prestop(text).ok().flatten().map(u64::from),
+        DayMeasure::Planned => read_planned(&larger_unit(text))
+            .ok()
+            .flatten()
+            .map(u64::from),
+        DayMeasure::Prestop => read_prestop(&larger_unit(text))
+            .ok()
+            .flatten()
+            .map(u64::from),
         DayMeasure::Pages => read_eighths(text),
     };
 

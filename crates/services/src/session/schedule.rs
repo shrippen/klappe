@@ -75,6 +75,7 @@ impl Session {
             .enumerate()
             .map(|(entry, scene)| SceneFacts {
                 id: scene.id.clone(),
+                book: scene.state,
                 eighths: self.laid_eighths(&scene.id) as u32,
                 prestop_s: scene.sheet.prestop_s,
                 planned_min: scene.sheet.planned_min,

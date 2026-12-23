@@ -2,12 +2,13 @@
 //!
 //! ```text
 //! limit 2 scenes:  A  B │ [lunch] C  D │ E
-//!                          └ a free line stays with the strip that follows it
+//!                          └ a free line stays with the strip that follows it,
+//!                            so does a scene struck from the book
 //! ```
 
 use std::collections::HashMap;
 
-use klappe_model::{DayMeasure, Strip};
+use klappe_model::{BookState, DayMeasure, Strip};
 
 use crate::SceneFacts;
 
@@ -31,6 +32,8 @@ pub struct Split {
     pub without_length: Vec<String>,
     /// Scenes longer than a day alone.
     pub oversize: Vec<String>,
+    /// Scenes struck from the book, counted as nothing.
+    pub struck: Vec<String>,
 }
 
 /// What a scene without the value counts as, in the measure's unit; none where no scene lacks
@@ -60,8 +63,16 @@ pub fn split(strips: &[Strip], facts: &[SceneFacts], limit: Limit) -> Split {
             waiting.push(strip.clone());
             continue;
         };
+        let found = known.get(id);
+        // A scene struck from the book waits like a free line and takes nothing.
+        if found.is_some_and(|f| f.book == BookState::NotInBook) {
+            out.struck.push(id.to_owned());
+            waiting.push(strip.clone());
+            continue;
+        }
+
         // A scene gone from the register is still a scene to count, but has no time.
-        let own = match known.get(id) {
+        let own = match found {
             Some(found) => scene_load(found, limit.measure, &mut out),
             None => u64::from(limit.measure == DayMeasure::Scenes),
         };
@@ -140,6 +151,7 @@ mod tests {
     fn facts(id: &str, value: Option<u32>) -> SceneFacts {
         SceneFacts {
             id: id.into(),
+            book: BookState::InBook,
             eighths: value.unwrap_or(0),
             prestop_s: value,
             planned_min: value,

@@ -34,6 +34,7 @@ pub use set_data::{
     SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView,
 };
 pub use shots::{AxisChoice, SetupOption, ShotFigure, ShotRow, FALLBACK_ASPECT};
+pub(crate) use sort_key::text_key;
 pub use team::{CastingRow, PersonRow};
 pub use timeline::{
     BookLinks, Chip, LinkKind, Marker, SceneLinks, ScriptLine, Segment, Track, TrackKind,

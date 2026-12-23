@@ -33,6 +33,8 @@ pub struct Relaid {
     pub without_length: Vec<String>,
     /// Scenes longer than a day alone.
     pub oversize: Vec<String>,
+    /// Scenes struck from the book, counted as nothing.
+    pub struck: Vec<String>,
 }
 
 /// `days` with the strips of the shooting days on days of at most `limit`. A unit without any
@@ -72,6 +74,7 @@ fn relay_unit(out: &mut Relaid, unit: (u8, Weekends), facts: &[SceneFacts], limi
     let found = split(&strips, facts, limit);
     out.without_length.extend(found.without_length);
     out.oversize.extend(found.oversize);
+    out.struck.extend(found.struck);
 
     let last_date = out
         .days

@@ -14,6 +14,8 @@
 //! book (length, speaking characters) and the scene sheet (pre-stop, planned time, silent
 //! characters).
 
+use klappe_model::BookState;
+
 mod date;
 mod dood;
 mod relay;
@@ -32,6 +34,8 @@ pub use totals::{day_totals, shoot_numbers, unscheduled, DayTotals};
 pub struct SceneFacts {
     /// The scene's id in the register.
     pub id: String,
+    /// A scene struck from the book stays on its strip and takes nothing of a day.
+    pub book: BookState,
     /// Its length in eighths of a page; 0 without a book.
     pub eighths: u32,
     pub prestop_s: Option<u32>,

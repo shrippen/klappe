@@ -191,6 +191,8 @@ pub struct PlanPreview {
     pub fallback: String,
     /// The numbers of the scenes longer than a day.
     pub oversize: Vec<String>,
+    /// Scenes struck from the book: kept on their strips, counted as nothing.
+    pub struck: usize,
     /// A shooting day of the version has a date.
     pub dated: bool,
 }

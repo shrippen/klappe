@@ -12,7 +12,7 @@ use klappe_services::{
     BreakdownEdit, DayKind, DayMeasure, DoodLine, FreeKind, FreeLine, Language, OnOutside,
     ProjectEdit, Saved, ScheduleEdit, ScheduleView, ServiceError, Session, SortKey, Strip,
 };
-use team_common::{open, open_with, project, BOOK};
+use team_common::{open, open_with, project, scene, BOOK};
 
 fn edit(s: &mut Session, edit: ScheduleEdit) {
     s.edit_project(ProjectEdit::Schedule(edit)).unwrap();
@@ -610,4 +610,98 @@ fn many_scenes_are_planned() {
     rough(&mut s, &SortKey::ROUGH, DayMeasure::Scenes, "10");
 
     assert_eq!(view(&s).days.len(), 30);
+}
+
+/// A scene struck from the book stays on the strips, takes nothing and opens no day.
+#[test]
+fn struck_scenes_count_nothing_when_split() {
+    let only_first = &BOOK[..BOOK.find("INT. HAFEN").unwrap()];
+    let mut s = open_with("schedule-struck", &project(), only_first);
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+    let schedule = view(&s).id;
+    let add = ScheduleEdit::AddDay {
+        schedule: schedule.clone(),
+        date: None,
+        unit: NonZeroU8::MIN,
+    };
+    edit(&mut s, add);
+    let day = view(&s).days[0].id.clone();
+    for scene in ["aaaa", "bbbb", "cccc"] {
+        let place = ScheduleEdit::PlaceStrip {
+            schedule: schedule.clone(),
+            day: day.clone(),
+            at: usize::MAX,
+            strip: Strip::Scene {
+                scene: scene.into(),
+            },
+        };
+        edit(&mut s, place);
+    }
+    s.paginate(Language::English);
+    let split = |by, limit: &str| ScheduleEdit::SplitDays {
+        schedule: schedule.clone(),
+        by,
+        limit: limit.into(),
+        skip_weekends: false,
+    };
+
+    let pages = s.preview_plan(&split(DayMeasure::Pages, "4")).unwrap();
+    assert_eq!((pages.days, pages.without_length), (1, 0));
+    let preview = s.preview_plan(&split(DayMeasure::Scenes, "1")).unwrap();
+    assert_eq!((preview.days, preview.struck), (1, 2));
+
+    edit(&mut s, split(DayMeasure::Scenes, "1"));
+    assert_eq!(numbers(&view(&s)), ["123"]);
+}
+
+/// Places sort as names are read: umlauts with their letter, numbers by value.
+#[test]
+fn places_sort_by_letter_and_number() {
+    let headings = [
+        "ZOO",
+        "ZIMMER 10",
+        "ÖLMÜHLE",
+        "ZIMMER 2",
+        "BAD",
+        "ÄRZTEHAUS",
+    ];
+    let mut named = project();
+    let mut book = String::new();
+    named.scenes.clear();
+    for (i, place) in headings.iter().enumerate() {
+        let (number, heading) = ((i + 1).to_string(), format!("INT. {place} – TAG"));
+        book += &format!("{heading} #{number}#\n\nStille.\n\n");
+        named
+            .scenes
+            .push(scene(&format!("s{i}"), &number, &heading));
+    }
+    let mut s = open_with("schedule-places", &named, &book);
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+
+    let view = s
+        .schedule_sorted(&view(&s).id, &[SortKey::ScriptPlace])
+        .unwrap();
+
+    let shown: Vec<&str> = view.unscheduled.iter().map(|r| r.number.as_str()).collect();
+    // ÄRZTEHAUS, BAD, ÖLMÜHLE, ZIMMER 2, ZIMMER 10, ZOO.
+    assert_eq!(shown, ["6", "5", "3", "4", "2", "1"]);
+}
+
+/// A day's limit typed without a colon is hours of shooting time, minutes of pre-stop.
+#[test]
+fn a_bare_day_limit_is_the_larger_unit() {
+    let s = planned("schedule-bare-limit");
+    let days = |by, limit: &str| {
+        let plan = ScheduleEdit::RoughPlan {
+            name: "R".into(),
+            sort: Vec::new(),
+            by,
+            limit: limit.into(),
+        };
+        let found = s.preview_plan(&plan).unwrap();
+        (found.days, found.oversize.len())
+    };
+
+    assert_eq!(days(DayMeasure::Planned, "10"), (1, 0));
+    assert_eq!(days(DayMeasure::Prestop, " 4 "), (1, 0));
 }
