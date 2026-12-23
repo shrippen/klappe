@@ -32,11 +32,11 @@ Item {
         if (day.planned) {
             parts.push(texts.t("schedule.planned", { time: day.planned }))
         }
-        if (day.extras > 0) {
-            parts.push(texts.t("schedule.extras", { n: day.extras }))
-        }
         if (day.free) {
             parts.push(texts.t("schedule.freeTime", { time: day.free }))
+        }
+        if (day.extras > 0) {
+            parts.push(texts.t("schedule.extras", { n: day.extras }))
         }
         return parts.join(" · ")
     }

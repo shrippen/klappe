@@ -327,6 +327,7 @@ TestCase {
         const view = makeView(1500)
         const board = fake.example()
         board.shown.days[0].extras = 12
+        board.shown.days[0].free = "1:00"
         board.shown.days[1].extras = 0
         fake.board = board
         fake.sessionRevision++
@@ -336,6 +337,7 @@ TestCase {
         const second = findChild(strip(view, "day.d2"), "summary").text
 
         verify(first.includes("Komparsen 12"), first)
+        verify(/Drehzeit [0-9:]+ · davon freie Zeilen 1:00 · /.test(first), first)
         verify(!second.includes("Komparsen"), second)
     }
 
