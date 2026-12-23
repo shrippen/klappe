@@ -17,6 +17,7 @@ mod blocked;
 mod book;
 mod book_links;
 mod breakdown;
+mod day_report;
 mod element_report;
 mod export;
 mod fade;
@@ -214,6 +215,8 @@ pub struct Session {
     plan: usize,
     time_s: f64,
     selected_shot: Option<String>,
+    /// The version of the shooting schedule the window shows; `None`: the active one.
+    shown_schedule: Option<String>,
     plan_view: PlanView,
     locked_layers: HashSet<Layer>,
     snapping: Snapping,

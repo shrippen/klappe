@@ -109,6 +109,20 @@ TestCase {
         compare(fake.calls, [["save"]])
     }
 
+    // K-13: the Word file asks numbers and notes first.
+    function test_the_export_menu_outputs_a_word_file() {
+        const header = make()
+
+        compare(entry(header, "exportMenu", "scriptWord").text, "Drehbuch als Word-Datei …")
+        verify(header.commands.find(c => c.id === "export.docx"))
+        pick(header, "exportMenu", "scriptWord")
+
+        const dialog = findChild(header, "scriptWordDialog")
+        tryCompare(dialog, "opened", true)
+        compare(fake.calls, [])
+        dialog.close()
+    }
+
     // DB-70: the output menu has a section for the screenplay; its entry asks how first.
     function test_the_export_menu_outputs_the_screenplay() {
         const header = make()

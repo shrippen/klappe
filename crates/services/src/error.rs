@@ -183,6 +183,9 @@ pub enum ServiceError {
     /// A report has no scene to list: none is in the book.
     #[error("no scenes in the book")]
     NoBookScenes,
+    /// The reports by shooting day have no version of the schedule with a day (N-24).
+    #[error("no shooting day in the schedule")]
+    NoShootDays,
     /// A plan with no figure and no camera has nothing to file as a template.
     #[error("the plan has no figure and no camera")]
     EmptyTemplate,

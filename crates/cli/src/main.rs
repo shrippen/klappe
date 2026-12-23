@@ -7,7 +7,8 @@
 //!                   [--language de|en] [--format pdf|svg|png|csv|ods|xlsx|frames|camera|
 //!                                                shotpages|camerapages|shotfiles|camerafiles|mp4]
 //!                   [--camera <id>]
-//! klappe-cli report --project <folder> --report <szenen|spielorte|figuren|auszug|kontakte|statistik|notizen|revisionen|elemente> --out <file>
+//! klappe-cli report --project <folder> --report <szenen|spielorte|figuren|auszug|kontakte|statistik|notizen|revisionen|elemente|
+//!                    dood|dood-orte|dood-elemente|komparsen> --out <file>
 //! klappe-cli report --project <folder> --report dialog --figure <id|name> --out <file>
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
@@ -19,6 +20,7 @@
 //! klappe-cli treatment-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
+//! klappe-cli script-word --project <folder> --out <file> [--scene-numbers] [--comments] [--language de|en]
 //! klappe-cli script-fadein --project <folder> --out <file> [--language de|en]
 //! klappe-cli script-osf --project <folder> --out <file> [--language de|en]
 //! klappe-cli sides --project <folder> --figure <name> --out <file> [--language de|en]
@@ -50,7 +52,9 @@ use klappe_services::{
     ScriptPaper, Sensor, ShotOrder, Size, Unit,
 };
 use open::open_project;
-use script::{script_check, script_file, sides_pdf, treatment_pdf, ScriptPdfArgs};
+use script::{
+    script_check, script_file, sides_pdf, treatment_pdf, word_file, ScriptPdfArgs, WordArgs,
+};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -119,12 +123,15 @@ enum Command {
     /// scripted locations with their shooting locations, the characters by scene, the
     /// extract of the breakdown, the statistics (DB-53) or the dialogue of one character
     /// (DB-52, with --figure), the notes and synopses (K-80), the scenes changed since the last
-    /// locked version (K-53) or the elements with their scenes and pages (K-70).
+    /// locked version (K-53), the elements with their scenes and pages (K-70), or from the
+    /// active shooting schedule the Day out of Days (N-24) and the extras per day (N-25).
     Report {
         /// The project folder.
         #[arg(long)]
         project: PathBuf,
-        /// `szenen`, `spielorte`, `figuren`, `auszug`, `kontakte`, `statistik`, `dialog`, `notizen`, `revisionen` or `elemente`.
+        /// `szenen`, `spielorte`, `figuren`, `auszug`, `kontakte`, `statistik`, `dialog`,
+        /// `notizen`, `revisionen`, `elemente`, `dood`, `dood-orte`, `dood-elemente` or
+        /// `komparsen`.
         #[arg(long, value_parser = report_arg())]
         report: Report,
         /// The character of `dialog`, by id, name or alias.
@@ -227,6 +234,9 @@ enum Command {
         #[arg(long, value_enum)]
         language: Option<LanguageArg>,
     },
+    /// The screenplay as a Word file (.docx) on the project's paper, to edit in Word or
+    /// LibreOffice (K-13).
+    ScriptWord(WordArgs),
     /// The screenplay as a Final Draft file (DB-72); says on stderr what FDX has no place for.
     ScriptFdx {
         /// The project folder.
@@ -296,6 +306,7 @@ fn main() -> ExitCode {
             language,
         } => treatment_pdf(&project, &out, paper, language_of(language)),
         Command::ScriptCheck { project, language } => script_check(&project, language_of(language)),
+        Command::ScriptWord(args) => word_file(args),
         Command::ScriptFdx {
             project,
             out,
