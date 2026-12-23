@@ -19,6 +19,8 @@ Window {
     /// Loading 120 pages, and a key: one frame (D-36).
     readonly property int loadMs: 300
     readonly property int keyMs: 16
+    /// A corrected key takes at most this many pressed keys of the same run (owner).
+    readonly property real correctedFactor: 1.5
     readonly property int keys: 30
     readonly property int pages: 120
     readonly property int linesPerPage: 50
@@ -67,6 +69,12 @@ Window {
             if (!ctl.openProject(example)) {
                 return root.fail("project did not open")
             }
+            // German quotes, whatever the language of the machine.
+            const setup = JSON.parse(ctl.projectJson).script
+            if (!ctl.setScriptSetup("de", setup.words, setup.paper, setup.contd_after_action ? "on" : "off",
+                                    setup.line_slack, setup.scene_numbering, setup.first_scene, setup.scene_continued)) {
+                return root.fail("the language is not set: " + ctl.status)
+            }
             const text = script()
             const area = view.area
 
@@ -100,7 +108,8 @@ Window {
                 events.keyClickChar("y", Qt.NoModifier, -1)
                 pressed.push(Date.now() - start)
             }
-            console.log("perf script editor: a pressed key:", median(pressed), "ms")
+            const plain = median(pressed)
+            console.log("perf script editor: a pressed key:", plain, "ms")
 
             // A key that is corrected (K-25): a quote becomes „.
             const quotes = []
@@ -117,9 +126,10 @@ Window {
                 return root.fail("corrected " + corrected + " of " + keys + " keys")
             }
 
-            if (loaded > loadMs || key > keyMs || quote > keyMs) {
-                return root.fail("over the budgets: load " + loaded + " ms (" + loadMs + "), key " + key
-                                 + " ms, corrected key " + quote + " ms")
+            if (loaded > loadMs || key > keyMs || quote > plain * correctedFactor) {
+                return root.fail("over the budgets: load " + loaded + " ms (" + loadMs + "), key " + key + " ms ("
+                                 + keyMs + "), corrected key " + quote + " ms (pressed key " + plain + " ms, factor "
+                                 + correctedFactor + ")")
             }
             Qt.exit(0)
         }
