@@ -4,12 +4,13 @@
 
 mod team_common;
 
+use std::num::NonZeroU8;
 use std::path::Path;
 
 use klappe_model::{Agency, MailingList};
 use klappe_services::{
-    Contact, Language, OnOutside, PersonDetails, ProjectEdit, Report, ReportFormat, Session,
-    TeamEdit,
+    Contact, Language, OnOutside, PersonDetails, ProjectEdit, Report, ReportFormat, ScheduleEdit,
+    Session, Strip, TeamEdit,
 };
 use team_common::{dir_of, open, open_with, project, set_contact, team, BOOK};
 
@@ -104,8 +105,35 @@ fn filled(name: &str) -> (Session, String) {
     (s, ines)
 }
 
-fn report(s: &mut Session, report: Report, format: ReportFormat) -> String {
-    let path = dir_of("person-report").with_extension(format.name());
+/// A shooting day with a scene, which the daily reports ask for.
+fn shooting_day(s: &mut Session) {
+    let add = ScheduleEdit::AddSchedule {
+        name: "Plan".into(),
+    };
+    s.edit_project(ProjectEdit::Schedule(add)).unwrap();
+    let schedule = s.schedule_list()[0].id.clone();
+    let add = ScheduleEdit::AddDay {
+        schedule: schedule.clone(),
+        date: Some("2027-03-15".into()),
+        unit: NonZeroU8::MIN,
+    };
+    s.edit_project(ProjectEdit::Schedule(add)).unwrap();
+    let day = s.schedule(&schedule).unwrap().days[0].id.clone();
+    let place = ScheduleEdit::PlaceStrip {
+        schedule,
+        day,
+        at: 0,
+        strip: Strip::Scene {
+            scene: "aaaa".into(),
+        },
+    };
+    s.edit_project(ProjectEdit::Schedule(place)).unwrap();
+}
+
+/// The report as text, written to `<name>.<format>`: tests run at the same time, so each has a
+/// name of its own.
+fn report(s: &mut Session, name: &str, report: Report, format: ReportFormat) -> String {
+    let path = dir_of(&format!("{name}-report")).with_extension(format.name());
     match report {
         Report::Dialogue => s.export_dialogue("anna", format, &path, Language::German),
         _ => s.export_report(report, format, &path, Language::German),
@@ -174,12 +202,13 @@ fn only_the_contacts_file_holds_what_is_confidential() {
 #[test]
 fn no_report_tells_the_confidential_details() {
     let (mut s, _) = filled("person-reports");
+    shooting_day(&mut s);
     s.lock_version("Weiß", Language::German, OnOutside::Ask)
         .unwrap();
 
     for which in Report::ALL {
         for format in ReportFormat::ALL {
-            let text = report(&mut s, which, format);
+            let text = report(&mut s, "person-reports", which, format);
             for secret in DETAIL_SECRETS {
                 assert!(!text.contains(secret), "{secret} in {}", which.name());
             }
@@ -197,8 +226,8 @@ fn no_report_tells_the_confidential_details() {
 fn the_reports_say_the_marks_of_a_role() {
     let (mut s, _) = filled("person-marks");
 
-    let cast = report(&mut s, Report::Cast, ReportFormat::Csv);
-    let agencies = report(&mut s, Report::Agencies, ReportFormat::Csv);
+    let cast = report(&mut s, "person-marks", Report::Cast, ReportFormat::Csv);
+    let agencies = report(&mut s, "person-marks", Report::Agencies, ReportFormat::Csv);
 
     assert!(cast.contains("ANNA (Off)"), "{cast}");
     assert!(!cast.contains("minderjährig"), "{cast}");

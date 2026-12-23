@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use klappe_services::{Layer, Lock, PersonDetails, ProjectEdit, TeamEdit};
+use klappe_services::{Layer, Lock, PersonDetails, ProjectEdit, ScheduleEdit, TeamEdit};
 
 use super::*;
 
@@ -533,6 +533,10 @@ fn no_tool_tells_the_confidential_details() {
         })),
     }))
     .expect("the edit");
+    s.edit_project(ProjectEdit::Schedule(ScheduleEdit::AddSchedule {
+        name: "Plan".into(),
+    }))
+    .expect("a version");
     let (overview, _) = call_on(&mut session, "overview", json!({}));
     let overview_value: Value = serde_json::from_str(&overview).unwrap_or_default();
     let scene = &overview_value["scenes"][0];
@@ -547,6 +551,10 @@ fn no_tool_tells_the_confidential_details() {
             json!({ "location": overview_value["locations"][0]["id"] }),
         ),
         ("plan_edits", json!({})),
+        (
+            "schedule",
+            json!({ "schedule": overview_value["schedules"][0]["id"] }),
+        ),
     ];
 
     assert!(!overview.contains(SECRET), "{overview}");
