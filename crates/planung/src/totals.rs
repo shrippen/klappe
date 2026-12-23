@@ -66,7 +66,7 @@ pub fn shoot_numbers(schedule: &Schedule) -> Vec<Option<usize>> {
 
 #[cfg(test)]
 mod tests {
-    use klappe_model::{DayKind, FreeLine, FIRST_UNIT};
+    use klappe_model::{BookState, DayKind, FreeLine, FIRST_UNIT};
 
     use super::*;
 
@@ -91,6 +91,7 @@ mod tests {
     fn facts(id: &str, eighths: u32, prestop_s: Option<u32>) -> SceneFacts {
         SceneFacts {
             id: id.into(),
+            book: BookState::InBook,
             eighths,
             prestop_s,
             planned_min: Some(30),

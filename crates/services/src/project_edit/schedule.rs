@@ -6,7 +6,8 @@ mod lines;
 use std::num::NonZeroU8;
 
 use klappe_model::{
-    free_random_id, is_version_date, DayKind, FreeKind, IdCase, Project, Schedule, ShootDay, Strip,
+    free_random_id, is_version_date, DayKind, DayMeasure, FreeKind, IdCase, Project, Schedule,
+    ShootDay, SortKey, Strip,
 };
 use lines::Typed;
 
@@ -131,6 +132,24 @@ pub enum ScheduleEdit {
     RemoveLineTemplate {
         template: usize,
     },
+    /// A new version of all scenes of the book, sorted by `sort` and split into days of at
+    /// most `limit`: scenes `6`, planned time `10:00`, pre-stop `4:00`, pages `4` or `3 4/8`.
+    /// A taken name is numbered. The session makes its days (N-03, N-05).
+    RoughPlan {
+        name: String,
+        sort: Vec<SortKey>,
+        by: DayMeasure,
+        limit: String,
+    },
+    /// The strips of the version on days of at most `limit`, in their order. Days off and
+    /// travel days stay; new dates leave out weekends on request. The session makes its days.
+    SplitDays {
+        schedule: String,
+        by: DayMeasure,
+        limit: String,
+        #[serde(default)]
+        skip_weekends: bool,
+    },
 }
 
 /// What the schedule edits do: those of the versions here, those of the days in `apply_day`.
@@ -141,6 +160,11 @@ pub(super) fn apply(project: &mut Project, edit: &ScheduleEdit) -> Result<(), Se
         ScheduleEdit::RenameSchedule { schedule, name } => rename(project, schedule, name),
         ScheduleEdit::RemoveSchedule { schedule } => remove(project, schedule),
         ScheduleEdit::ActivateSchedule { schedule } => activate(project, schedule),
+        ScheduleEdit::RoughPlan { name, .. } => {
+            let name = free_name(project, &name_of(name)?);
+            add(project, &name, None)
+        }
+        ScheduleEdit::SplitDays { schedule, .. } => version(project, schedule).map(|_| ()),
         ScheduleEdit::AddDay { .. }
         | ScheduleEdit::EditDay { .. }
         | ScheduleEdit::RemoveDay { .. }
