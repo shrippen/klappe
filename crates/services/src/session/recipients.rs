@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::export::write_file;
+use super::export::write_export;
 use super::team::fold_name;
 use super::Session;
 use crate::error::ServiceError;
@@ -74,7 +74,7 @@ impl Session {
         for (i, (name, path)) in names.into_iter().zip(&paths).enumerate() {
             sheet.watermark = Some(name);
             let bytes = klappe_export::script_pdf(&sheet);
-            let Err(error) = write_file(&self.dir, path, bytes) else {
+            let Err(error) = write_export(&self.dir, path, bytes, existing) else {
                 continue;
             };
 

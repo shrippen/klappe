@@ -191,6 +191,25 @@ fn existing_files_are_reported_and_kept() {
     assert!(read(&old).starts_with("%PDF"));
 }
 
+/// A file that turns up after the check is not replaced. A link to nothing stands in for it:
+/// the check does not see it. Linux, where the system renames without replacing.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_the_check_missed_is_kept() {
+    let (mut s, out) = open("wm-missed", "Nachtwache");
+    std::fs::create_dir_all(&out).unwrap();
+    let late = out.join("Nachtwache - Bo.pdf");
+    std::os::unix::fs::symlink(out.join("nowhere"), &late).unwrap();
+
+    let failed = export(&mut s, &out, &["Al", "Bo"], Existing::Keep).unwrap_err();
+
+    assert!(matches!(
+        failed,
+        ServiceError::Recipients(RecipientProblem::Partly { .. })
+    ));
+    assert!(late.symlink_metadata().unwrap().is_symlink());
+}
+
 #[test]
 fn a_failed_file_names_what_was_written() {
     let (mut s, out) = open("wm-failed", "Nachtwache");
