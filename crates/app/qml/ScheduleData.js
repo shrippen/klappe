@@ -8,7 +8,7 @@ function row(key, kind, day, at, data) {
     return { key: key, kind: kind, day: day, at: at, payload: JSON.stringify(data) }
 }
 
-// A move or break has no id: it is known by its day and its count there.
+// A free line has no id: it is known by its day and its count there.
 function stripKey(strip, day, notes) {
     return strip.kind === "scene" ? "scene:" + strip.scene : strip.kind + ":" + day + ":" + notes
 }
@@ -82,4 +82,33 @@ function blockedText(texts, rows) {
         const hours = hoursText(texts, row)
         return hours ? text + " (" + hours + ")" : text
     }).join(" · ")
+}
+
+// `Drehtag 3`, or what a day without shooting is, with its date if it has one.
+function dayName(texts, day) {
+    if (!day) {
+        return ""
+    }
+    if (day.number) {
+        return texts.t("schedule.day", { n: day.number })
+    }
+    const name = texts.t("schedule.kind." + day.kind)
+    return day.date ? name + " " + dateText(texts, day.date) : name
+}
+
+// `2027-03-15` in the surface's language; empty without.
+function dateText(texts, date) {
+    if (!date) {
+        return ""
+    }
+    const [year, month, of] = date.split("-").map(Number)
+    return Qt.formatDate(new Date(year, month - 1, of), texts.t("version.dateFormat"))
+}
+
+// A kept line as a menu names it: "Umbau · Licht · 0:45".
+function templateName(texts, line) {
+    if (!line) {
+        return ""
+    }
+    return [texts.t("schedule." + line.kind), line.note, line.duration].filter(s => s !== "").join(" · ")
 }

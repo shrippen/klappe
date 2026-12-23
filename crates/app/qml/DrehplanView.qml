@@ -13,7 +13,7 @@ import "ScheduleData.js" as ScheduleData
 //  ┌ [★ Fassung A ▾] ⋮                  [Drehtag anlegen] ┬ NICHT DISPONIERT (2) ┬─┐
 //  │ Drehtag 1 · 15.03.2027 · Unit 1 · 2 Szenen …      ⋮ │ 2  INT TAG  HOF      │ │
 //  │ ▇ 1  INT  TAG   SAAL                  1 3/8  1, 2   │ 5  EXT NACHT TOR     │ │
-//  │ ▇ Umzug  Burghof                                    │                      │ │
+//  │ ▇ Umzug  Burghof  0:30                                   │                      │ │
 //  └─────────────────────────────────────────────────────┴──────────────────────┴─┘
 // A strip is dragged within a day, to another day, on and off the scenes on no day; Alt and the
 // arrows and the menu do the same. Each move is one `ScheduleEdit`, one undo step. The session
@@ -143,7 +143,7 @@ Item {
     }
 
     function editDay(day) {
-        dialogs.askDay(day, (date, unit) => change("EditDay", { day: day.id, date: date, unit: unit }))
+        dialogs.askDay(day, (date, unit, kind) => change("EditDay", { day: day.id, date: date, unit: unit, kind: kind }))
     }
 
     function moveDay(day, at) {
@@ -169,13 +169,27 @@ Item {
         return found ? found.strips.length : 0
     }
 
-    function addNote(kind, day, at) {
-        dialogs.askNote(kind, "", note => change("PlaceStrip", { day: day, at: at, strip: { kind: kind, note: note } }))
+    // A free line of `kind` before the `at`th strip of `day`, asked for first.
+    function addLine(kind, day, at) {
+        dialogs.askLine(kind, {}, line => change("AddLine", Object.assign({ day: day, at: at, kind: kind }, line)))
     }
 
-    function editNote(source) {
-        dialogs.askNote(source.kind, source.note,
-                        note => change("EditStripNote", { day: source.day, at: source.at, note: note }))
+    function editLine(source) {
+        dialogs.askLine(source.kind, source,
+                        line => change("EditLine", Object.assign({ day: source.day, at: source.at }, line)))
+    }
+
+    // Keeps the free line, to insert it again.
+    function remember(source) {
+        change("RememberLine", { day: source.day, at: source.at })
+    }
+
+    function insertTemplate(template, day, at) {
+        change("InsertLineTemplate", { day: day, at: at, template: template })
+    }
+
+    function forgetTemplate(template) {
+        change("RemoveLineTemplate", { template: template })
     }
 
     // Puts the strip `source` before the `insert`th strip of `day` (as the board shows it now);
@@ -192,7 +206,7 @@ Item {
         change("MoveStrip", { day: source.day, from: source.at, to_day: day, at: at })
     }
 
-    // Off its day: a scene becomes unscheduled, a move or break is gone.
+    // Off its day: a scene becomes unscheduled, a free line is gone.
     function remove(source) {
         if (source.day !== "") {
             change("RemoveStrip", { day: source.day, at: source.at })
@@ -230,7 +244,7 @@ Item {
         focusStrip(source, next.id, at)
     }
 
-    // The focus follows a strip moved by key: a scene by its id, a move or break by its place.
+    // The focus follows a strip moved by key: a scene by its id, a free line by its place.
     function focusStrip(source, day, at) {
         if (day === "") {
             openList.focusRow(r => r.key === "scene:" + source.scene)
@@ -266,7 +280,7 @@ Item {
     // Delete and the menu take the strip off its day; the focus stays in the board.
     function removeKeyed(source) {
         remove(source)
-        // A scene shows again among those on no day, if they are in view; a move or break is gone.
+        // A scene shows again among those on no day, if they are in view; a free line is gone.
         if (source.day !== "" && (openFolded || source.kind !== "scene")) {
             focusPlace(source.day, source.at)
             return
@@ -293,10 +307,10 @@ Item {
         }
     }
 
-    // Return: a note is edited; a scene gets its menu, the way onto a day.
+    // Return: a free line is edited; a scene gets its menu, the way onto a day.
     function entered(source, item) {
         if (source.kind !== "scene") {
-            editNote(source)
+            editLine(source)
             return
         }
         pick(source)

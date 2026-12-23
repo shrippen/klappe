@@ -127,6 +127,7 @@ fn on(s: &mut Session, date: &str) -> ScheduleView {
         day: shown.days[0].id.clone(),
         date: Some(date.into()),
         unit: NonZeroU8::MIN,
+        kind: None,
     };
     s.edit_project(ProjectEdit::Schedule(edit)).unwrap();
 

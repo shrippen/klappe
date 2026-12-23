@@ -17,12 +17,13 @@ QtObject {
     function scene(id, number, synopsis, tone) {
         return { kind: "scene", scene: id, number: number, heading: "INT. SAAL " + number, place: "SAAL " + number,
                  setting: "INT", time: "TAG", tone: tone === undefined ? "int-day" : tone, synopsis: synopsis,
-                 length: "1 3/8", not_in_book: false, eighths: 11, cast: [1, 2], note: "" }
+                 length: "1 3/8", not_in_book: false, eighths: 11, cast: [1, 2], note: "", duration: "", no_print: false }
     }
 
     function day(id, strips) {
-        return { id: id, date: "2027-03-15", unit: 1, strips: strips, scenes: strips.length, eighths: 11,
-                 prestop_s: 250, planned_min: 540, pages: "1 3/8", prestop: "4:10", planned: "9:00" }
+        const n = Number(id.slice(1))
+        return { id: id, date: "2027-03-15", kind: "shoot", number: n, unit: 1, strips: strips, scenes: strips.length, eighths: 11,
+                 prestop_s: 250, planned_min: 540, pages: "1 3/8", prestop: "4:10", planned: "9:00", free: "" }
     }
 
     function example() {
@@ -31,7 +32,7 @@ QtObject {
             shown: { id: "a", name: "A", active: true,
                      days: [day("d1", [scene("s1", "1", "Die Wache schläft."), scene("s2", "2", "")]),
                             day("d2", [scene("s3", "3", "", "")])],
-                     unscheduled: [scene("s4", "4", "")] }
+                     unscheduled: [scene("s4", "4", "")], templates: [] }
         }
     }
 
@@ -59,7 +60,7 @@ QtObject {
         const next = JSON.parse(JSON.stringify(board))
         const version = { id: "v" + next.versions.length, name: name, active: next.versions.length === 0 }
         next.versions.push(version)
-        next.shown = Object.assign({ days: [], unscheduled: [] }, next.shown, version, isCopy ? {} : { days: [] })
+        next.shown = Object.assign({ days: [], unscheduled: [], templates: [] }, next.shown, version, isCopy ? {} : { days: [] })
         board = next
     }
 

@@ -92,7 +92,7 @@ Item {
 
     // The steps, one after the other; the first that fails says why.
     function run() {
-        for (const step of [ontoDays, betweenDays, byKey, notesAndDays, versions]) {
+        for (const step of [ontoDays, betweenDays, byKey, notesAndDays, freeLines, versions]) {
             const wrong = step()
             if (wrong !== "") {
                 return wrong
@@ -204,7 +204,7 @@ Item {
     function notesAndDays() {
         const d1 = view.days[0].id
         view.change("PlaceStrip", { day: d1, at: 0, strip: { kind: "break", note: "" } })
-        view.change("EditStripNote", { day: d1, at: 0, note: "Mittag" })
+        view.change("EditLine", { day: d1, at: 0, note: "Mittag", duration: "", no_print: false })
         if (on(0) !== "break,1" || view.days[0].strips[0].note !== "Mittag") {
             return "break: " + on(0)
         }
@@ -216,7 +216,7 @@ Item {
         if (view.days[1].id !== d1) {
             return "day not moved"
         }
-        view.change("EditDay", { day: d1, date: "2027-03-15", unit: 2 })
+        view.change("EditDay", { day: d1, date: "2027-03-15", unit: 2, kind: "shoot" })
         if (view.days[1].date !== "2027-03-15" || view.days[1].unit !== 2) {
             return "day not edited: " + JSON.stringify(view.days[1])
         }
@@ -225,6 +225,44 @@ Item {
             return "day not removed: " + open()
         }
 
+        return ""
+    }
+
+    // N-02: a timed line in the day's time, kept and inserted again, a day off without a number;
+    // a time that cannot be read is refused. It ends as it began.
+    function freeLines() {
+        const day = view.days[0].id
+        const before = ctl.editRevision
+        const count = view.days[0].strips.length
+        const line = { day: day, at: count, kind: "rebuild", note: "Licht", duration: "bald", no_print: false }
+        if (view.change("AddLine", line) || ctl.editRevision !== before) {
+            return "a bad duration was taken"
+        }
+        view.change("AddLine", Object.assign(line, { duration: "1:30" }))
+        if (view.days[0].free !== "1:30" || view.days[0].strips[count].duration !== "1:30") {
+            return "timed line: " + JSON.stringify(view.days[0])
+        }
+        view.remember({ day: day, at: count })
+        view.insertTemplate(0, day, 0)
+        if (view.shown.templates.length !== 1 || view.days[0].free !== "3:00") {
+            return "kept line: " + JSON.stringify(view.shown.templates) + view.days[0].free
+        }
+        view.change("EditDay", { day: day, date: null, unit: 1, kind: "off" })
+        if (view.days[0].kind !== "off" || view.days[0].number !== null) {
+            return "day off: " + JSON.stringify(view.days[0])
+        }
+        view.forgetTemplate(0)
+        if (view.shown.templates.length !== 0) {
+            return "template not forgotten"
+        }
+        // Five steps: the line, the keeping, the insert, the day off, the forgetting.
+        for (let i = 0; i < 5; i++) {
+            ctl.undo()
+        }
+        const after = view.days[0]
+        if (after.strips.length !== count || after.kind !== "shoot" || view.shown.templates.length !== 0) {
+            return "undo of the free lines: " + JSON.stringify(after)
+        }
         return ""
     }
 
