@@ -7,7 +7,7 @@
 // What a page sees without a project: every list the pages read is there, and empty.
 const NONE = Object.freeze({
     scenes: [], plans: [], plan: "", characters: [], places: [], locations: [],
-    numberings: [], numbering: "", vfx: []
+    numberings: [], numbering: "", vfx: [], strands: []
 })
 
 let lastJson = ""

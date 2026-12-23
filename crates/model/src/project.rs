@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::autocorrect::Autocorrect;
 use crate::blocked::Blocked;
-use crate::breakdown::{Element, Look, Sheet};
+use crate::breakdown::{Element, Look, Sheet, Strand};
 use crate::format_checks::FormatChecks;
 use crate::library::LibraryItem;
 use crate::page_lines::PageLines;
@@ -20,6 +20,7 @@ use crate::site::{Site, SunTime};
 use crate::team::Team;
 use crate::template::Template;
 use crate::vfx::VfxPoint;
+use crate::word_lists::WordLists;
 
 /// One film: everything every module works on.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +44,8 @@ pub struct Project {
     pub team: Team,
     /// The characters' looks (DB-60); a scene's sheet names them by id.
     pub looks: Vec<Look>,
+    /// The threads of the story (K-43) in the order they are shown; a sheet names them by id.
+    pub strands: Vec<Strand>,
     /// The versions of the shooting schedule, sorted by id.
     pub schedules: Vec<Schedule>,
     /// The id of the version call sheets and reports take. One place, so that there are
@@ -60,6 +63,8 @@ pub struct Project {
     pub format_checks: FormatChecks,
     /// What typing in the screenplay corrects (K-25).
     pub autocorrect: Autocorrect,
+    /// The project's own words for suggestions and headings (K-24).
+    pub words: WordLists,
     /// The project's own VFX checklist (LH-125); `None` is the standard list, which is not
     /// copied into the project until the project changes it.
     pub vfx: Option<Vec<VfxPoint>>,
@@ -81,6 +86,7 @@ impl Project {
             elements: Vec::new(),
             team: Team::default(),
             looks: Vec::new(),
+            strands: Vec::new(),
             schedules: Vec::new(),
             active_schedule: None,
             line_templates: Vec::new(),
@@ -89,6 +95,7 @@ impl Project {
             script: ScriptSetup::default(),
             format_checks: FormatChecks::default(),
             autocorrect: Autocorrect::default(),
+            words: WordLists::default(),
             vfx: None,
             page_lines: PageLines::default(),
         }

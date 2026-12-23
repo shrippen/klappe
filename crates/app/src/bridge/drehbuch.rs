@@ -40,6 +40,8 @@ const KINDS: [(TextKind, char); 14] = [
 
 /// The most choices the list under the line shows.
 const MAX_SUGGESTIONS: usize = 8;
+/// `sel` of suggestions of which none is marked.
+const NONE_MARKED: i64 = -1;
 
 fn letter(kind: TextKind) -> char {
     KINDS
@@ -129,10 +131,14 @@ pub(super) fn suggest_json(text: &str, line: usize, kind: &str, pending: &str) -
     let (next, gap) = found.stage.next_element();
     let head_utf16 = units_at(row, found.from);
     let options: Vec<_> = found.options.iter().take(MAX_SUGGESTIONS).collect();
+    let marked = found
+        .preselected(row)
+        .map_or(NONE_MARKED, |at| i64::try_from(at).unwrap_or(NONE_MARKED));
 
     json!({
         "from": head_utf16,
         "options": options,
+        "sel": marked,
         "finishes": found.stage.finishes(),
         "kind": slot_letter(next),
         "gap": match gap { Gap::Blank => "blank", Gap::None => "none" },

@@ -64,11 +64,14 @@ mod team;
 mod template;
 mod version;
 mod vfx;
+mod word_lists;
 
 pub use autocorrect::{AutoRule, Autocorrect};
 pub use binding::Binding;
 pub use blocked::Blocked;
-pub use breakdown::{Element, ElementCategory, ElementStatus, ElementUse, Look, Sheet, TextMark};
+pub use breakdown::{
+    Element, ElementCategory, ElementStatus, ElementUse, Look, Sheet, Strand, TextMark,
+};
 pub use camera::{Camera, CameraMark, Rig, Sensor, DEFAULT_ASPECT, DEFAULT_LENS_MM};
 pub use camera_preset::{CameraBody, CameraPresets, LensSet};
 pub use curve::Curve;
@@ -133,3 +136,4 @@ pub use vfx::{Vfx, VfxPoint};
 
 /// The version of the project format this model reads and writes (FORMAT.md).
 pub const FORMAT_VERSION: u32 = 5;
+pub use word_lists::{Daylight, TimeWord, WordList, WordLists};

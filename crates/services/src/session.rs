@@ -60,6 +60,7 @@ mod shots;
 mod sketch;
 mod speech;
 mod statistics;
+mod strands;
 mod team;
 mod templates;
 mod text_marks;
@@ -71,6 +72,7 @@ mod versions;
 mod vfx;
 mod video;
 mod views;
+mod word_lists;
 mod words;
 
 pub use book::Answer;

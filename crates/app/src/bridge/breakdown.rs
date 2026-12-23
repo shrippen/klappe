@@ -6,6 +6,7 @@ use core::pin::Pin;
 use cxx_qt_lib::QString;
 use klappe_services::{
     BreakdownEdit, ElementCategory, ElementStatus, Field, MarkTarget, ProjectEdit, ServiceError,
+    StrandEdit,
 };
 
 fn category_of(name: &QString) -> Result<ElementCategory, ServiceError> {
@@ -27,6 +28,19 @@ fn status_of(name: &QString) -> Result<ElementStatus, ServiceError> {
 }
 
 impl qobject::Controller {
+    /// `edit` is a `StrandEdit` as JSON, e.g. `{"RemoveStrand":{"id":"a"}}`.
+    pub(super) fn edit_strand(self: Pin<&mut Self>, edit: &QString) -> bool {
+        let text = edit.to_string();
+        let edit = serde_json::from_str::<StrandEdit>(&text)
+            .map(ProjectEdit::Strand)
+            .map_err(|_| ServiceError::BadValue {
+                field: Field::Kind,
+                value: text,
+            });
+
+        self.commit_project(edit)
+    }
+
     /// The new element's id; empty when it was refused.
     pub(super) fn add_element(
         mut self: Pin<&mut Self>,

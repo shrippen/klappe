@@ -260,6 +260,7 @@ pub fn outside_files_text(language: Language, files: &[OutsideFile]) -> String {
             klappe_store::FileKind::Contacts => "outside.file.contacts",
             klappe_store::FileKind::Schedule => "outside.file.schedule",
             klappe_store::FileKind::Script => "outside.file.script",
+            klappe_store::FileKind::Versions => "outside.file.versions",
         };
         let word = language.text(key);
         if !words.contains(&word) {

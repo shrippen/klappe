@@ -41,8 +41,12 @@ const REPORT_PROJECT: &str = "berichte-projekt";
 const LOOKS_PROJECT: &str = "looks-projekt";
 /// The copy of the example `vfx_window.qml` puts VFX needs and points on.
 const VFX_PROJECT: &str = "vfx-projekt";
+/// The copy of the example `words.qml` adds own words to.
+const WORDS_PROJECT: &str = "woerter-projekt";
 /// The copy of the example `element_use.qml` notes quantities in.
 const USE_PROJECT: &str = "menge-projekt";
+/// The copy of the example `strands.qml` puts scenes on strands in.
+const STRAND_PROJECT: &str = "strang-projekt";
 /// The copy of the example `silent_figures.qml` suggests figures in.
 const SILENT_PROJECT: &str = "stumm-projekt";
 /// The copy of the example `set_data.qml` reads the data from the set of: a phone's file in
@@ -158,6 +162,8 @@ fn copy_example(base: &Path) {
     copy_dir(&example, &base.join(LOOKS_PROJECT));
     copy_dir(&example, &base.join(VFX_PROJECT));
     copy_dir(&example, &base.join(USE_PROJECT));
+    copy_dir(&example, &base.join(STRAND_PROJECT));
+    copy_dir(&example, &base.join(WORDS_PROJECT));
     copy_dir(&example, &base.join(SILENT_PROJECT));
     copy_dir(&example, &base.join(BLOCKED_PROJECT));
     copy_dir(&example, &base.join(VERSIONS_PROJECT));

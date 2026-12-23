@@ -421,6 +421,8 @@ RowLayout {
         // out).
         function onProjectJsonChanged() {
             scriptVersions.readVersions()
+            // The project's own words can turn a line into a heading (K-24).
+            view.restyle()
             if (view.stale) {
                 return
             }

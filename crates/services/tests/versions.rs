@@ -320,10 +320,10 @@ fn the_next_colour_follows_the_last_version_even_after_a_delete() {
 #[test]
 fn the_project_view_counts_the_versions() {
     let (_dir, mut s) = session("versions-count", &book(&THREE));
-    assert_eq!(s.overview().script_versions, 0);
+    assert_eq!(s.overview().script_versions.len(), 0);
 
     lock(&mut s, "Drehfassung");
-    assert_eq!(s.overview().script_versions, 1);
+    assert_eq!(s.overview().script_versions.len(), 1);
 }
 
 /// The revisions report is ready only once a version is locked; the others always.
@@ -335,4 +335,364 @@ fn the_revisions_report_is_ready_with_a_version() {
 
     lock(&mut s, "Drehfassung");
     assert!(s.overview().reports_ready.contains(&"revisionen"));
+}
+
+/// A second session on the folder of `s`: a terminal or another computer beside the window.
+fn beside(dir: &Path) -> Session {
+    Session::open(dir).unwrap()
+}
+
+fn names(s: &Session) -> Vec<&str> {
+    s.versions().iter().map(|v| v.name.as_str()).collect()
+}
+
+fn colours(s: &Session) -> Vec<RevisionColor> {
+    s.versions().iter().map(|v| v.color).collect()
+}
+
+/// #671: the list is read again before a lock, not written from memory.
+#[test]
+fn a_lock_keeps_the_version_another_session_locked() {
+    let (dir, mut a) = session("versions-two-lock", &book(&THREE));
+    lock(&mut a, "White");
+    let mut b = beside(&dir);
+
+    lock(&mut b, "Outside");
+    lock(&mut a, "Window");
+
+    let disk = beside(&dir);
+    assert_eq!(names(&disk), ["White", "Outside", "Window"]);
+    assert_eq!(names(&a), ["White", "Outside", "Window"]);
+    assert_eq!(
+        colours(&disk),
+        [
+            RevisionColor::White,
+            RevisionColor::Blue,
+            RevisionColor::Pink
+        ]
+    );
+}
+
+#[test]
+fn a_delete_keeps_the_version_another_session_locked() {
+    let (dir, mut a) = session("versions-two-delete", &book(&THREE));
+    lock(&mut a, "Eins");
+    let mut b = beside(&dir);
+    lock(&mut b, "Zwei");
+
+    let first = a.versions()[0].id.clone();
+    a.remove_version(&first).unwrap();
+
+    assert_eq!(names(&beside(&dir)), ["Zwei"]);
+    assert_eq!(names(&a), ["Zwei"]);
+}
+
+#[test]
+fn a_version_deleted_elsewhere_does_not_come_back() {
+    let (dir, mut a) = session("versions-two-back", &book(&THREE));
+    lock(&mut a, "Eins");
+    lock(&mut a, "Zwei");
+    let mut b = beside(&dir);
+    let first = b.versions()[0].id.clone();
+    b.remove_version(&first).unwrap();
+
+    lock(&mut a, "Drei");
+
+    assert_eq!(names(&beside(&dir)), ["Zwei", "Drei"]);
+    assert!(matches!(
+        a.remove_version(&first),
+        Err(ServiceError::NoVersion(_))
+    ));
+}
+
+#[test]
+fn a_name_locked_elsewhere_is_used() {
+    let (dir, mut a) = session("versions-two-name", &book(&THREE));
+    lock(&mut a, "Eins");
+    lock(&mut beside(&dir), "Zwei");
+
+    let used = a.lock_version("zwei", Language::English, OnOutside::Ask);
+
+    assert!(matches!(used, Err(ServiceError::NameTaken(_))));
+}
+
+/// The list counts as changed outside like the other files, also a deletion.
+#[test]
+fn the_check_takes_the_list_another_session_wrote() {
+    let (dir, mut a) = session("versions-two-check", &book(&THREE));
+    lock(&mut a, "Eins");
+    let mut b = beside(&dir);
+
+    lock(&mut b, "Zwei");
+    let found = a.check().unwrap();
+
+    assert!(found.taken.iter().any(|f| f.name == VERSIONS_FILE));
+    assert!(found.both.is_empty());
+    assert_eq!(names(&a), ["Eins", "Zwei"]);
+    assert_eq!(a.revision_color(), Some(RevisionColor::Pink));
+
+    let second = b.versions()[1].id.clone();
+    b.remove_version(&second).unwrap();
+    a.check().unwrap();
+
+    assert_eq!(names(&a), ["Eins"]);
+    assert!(a
+        .compare_drafts(&Draft::Version(second), &Draft::Current)
+        .is_err());
+}
+
+/// The list is session-owned: a save neither writes nor removes it, and unsaved work and its
+/// undo stay when only the list changed outside.
+#[test]
+fn a_save_leaves_the_list_of_another_session() {
+    let (dir, mut a) = session("versions-two-save", &book(&THREE));
+    a.save(OnOutside::Ask).unwrap();
+    a.rename_project("Morgenwache").unwrap();
+    lock(&mut beside(&dir), "Outside");
+    let written = read(&dir, VERSIONS_FILE);
+
+    a.check().unwrap();
+    assert!(a.can_undo());
+    a.save(OnOutside::Overwrite).unwrap();
+
+    assert_eq!(read(&dir, VERSIONS_FILE), written);
+}
+
+/// Two computers locked blue each and the lists were merged: both stay, with their colour (it
+/// is on the printed pages), and the next one follows the last of the list.
+#[test]
+fn two_versions_of_one_colour_both_stay() {
+    let (dir, mut a) = session("versions-two-colour", &book(&THREE));
+    lock(&mut a, "Eins");
+    lock(&mut a, "Hier");
+    let list = read(&dir, VERSIONS_FILE);
+    let start = list.rfind("[[fassung]]").unwrap();
+    let id = a.versions()[1].id.clone();
+    let there = list[start..]
+        .replace(&id, "zzzzzzzz")
+        .replace("\"Hier\"", "\"Dort\"");
+    std::fs::write(dir.join(VERSIONS_FILE), format!("{list}\n{there}")).unwrap();
+
+    lock(&mut a, "Danach");
+
+    assert_eq!(names(&a), ["Eins", "Hier", "Dort", "Danach"]);
+    assert_eq!(
+        colours(&a),
+        [
+            RevisionColor::White,
+            RevisionColor::Blue,
+            RevisionColor::Blue,
+            RevisionColor::Pink
+        ]
+    );
+}
+
+/// Enough text for some pages.
+fn long_book() -> String {
+    book(&THREE).repeat(12)
+}
+
+fn labels(s: &Session, at: usize) -> Vec<&str> {
+    s.versions()[at]
+        .pages
+        .iter()
+        .map(|p| p.label.as_str())
+        .collect()
+}
+
+#[test]
+fn a_save_after_a_lock_leaves_nothing_to_find() {
+    let (_dir, mut s) = session("versions-saved-quiet", &book(&THREE));
+    lock(&mut s, "Eins");
+    s.save(OnOutside::Ask).unwrap();
+    s.rename_project("Morgenwache").unwrap();
+    s.set_script_text(&format!("{}{}", s.script_text(), scene("NEU", "Delta")));
+
+    let found = s.check().unwrap();
+
+    assert!(found.taken.is_empty(), "{:?}", found.taken);
+    assert!(s.can_undo());
+}
+
+/// The list deleted outside is noticed after a save, also in a renamed or moved folder.
+#[test]
+fn a_list_deleted_after_a_save_is_noticed() {
+    type Step = fn(&mut Session, &Path);
+    let steps: [(&str, Step); 4] = [
+        ("save", |s, _| {
+            s.save(OnOutside::Ask).unwrap();
+        }),
+        ("overwrite", |s, _| {
+            s.save(OnOutside::Overwrite).unwrap();
+        }),
+        ("rename", |s, _| {
+            s.rename_folder("Umbenannt").unwrap();
+        }),
+        ("move", |s, root| {
+            let parent = root.join("anderswo");
+            std::fs::create_dir_all(&parent).unwrap();
+            s.move_folder(&parent).unwrap();
+        }),
+    ];
+
+    for (name, step) in steps {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("versions-gone-{name}"));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut s = Session::create(&root.join("buch.klappe"), "Buch", Language::English).unwrap();
+        s.set_script_text(&book(&THREE));
+        lock(&mut s, "Eins");
+        step(&mut s, &root);
+
+        std::fs::remove_file(s.dir().join(VERSIONS_FILE)).unwrap();
+        let found = s.check().unwrap();
+
+        assert!(
+            found.taken.iter().any(|f| f.name == VERSIONS_FILE),
+            "{name}"
+        );
+        assert!(s.versions().is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn a_lock_after_the_list_is_deleted_counts_the_pages_anew() {
+    let (dir, mut s) = session("versions-gone-pages", &book(&THREE));
+    lock(&mut s, "Eins");
+    s.set_script_text(&long_book());
+    s.save(OnOutside::Ask).unwrap();
+
+    std::fs::remove_file(dir.join(VERSIONS_FILE)).unwrap();
+    lock(&mut s, "Neu");
+
+    let pages = labels(&s, 0);
+    assert!(pages.len() > 1, "{pages:?}");
+    assert!(pages.iter().all(|p| p.parse::<u32>().is_ok()), "{pages:?}");
+}
+
+/// Only the list changed: nothing else is read, so undo and typed text stay.
+#[test]
+fn a_new_list_alone_keeps_undo_and_an_unsaved_scene() {
+    let (dir, mut a) = session("versions-list-alone", &book(&THREE));
+    lock(&mut a, "Eins");
+    a.rename_project("Morgenwache").unwrap();
+    let typed = format!("{}{}", a.script_text(), scene("NEU", "Delta"));
+    a.set_script_text(&typed);
+    lock(&mut beside(&dir), "Zwei");
+    let project = a.project().clone();
+
+    let found = a.check().unwrap();
+
+    let taken: Vec<&str> = found.taken.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(taken, [VERSIONS_FILE]);
+    assert_eq!(names(&a), ["Eins", "Zwei"]);
+    assert_eq!(a.script_text(), typed);
+    assert!(a.is_dirty());
+    // The register is as it was, so nothing was aligned; the rename is still the step to undo.
+    assert_eq!(a.project(), &project);
+    assert_eq!(a.check().unwrap(), Default::default());
+    a.undo();
+    assert_eq!(a.project().title, "Nachtwache");
+}
+
+/// The print dialog follows `edits`; the list alone is no unsaved work.
+#[test]
+fn a_new_list_moves_the_edits_and_nothing_else() {
+    let (dir, mut a) = session("versions-edits", &book(&THREE));
+    lock(&mut a, "Eins");
+    a.rename_project("Morgenwache").unwrap();
+    a.save(OnOutside::Ask).unwrap();
+    let before = a.edits();
+
+    a.check().unwrap();
+    assert_eq!(a.edits(), before);
+
+    lock(&mut beside(&dir), "Zwei");
+    a.check().unwrap();
+
+    assert_ne!(a.edits(), before);
+    assert!(!a.is_dirty());
+    assert!(a.can_undo());
+}
+
+/// The overview is what the window compares to read the list again.
+#[test]
+fn the_overview_tells_one_version_from_another() {
+    let (dir, mut a) = session("versions-overview-ids", &book(&THREE));
+    lock(&mut a, "Eins");
+    lock(&mut a, "Zwei");
+    let before = a.overview().script_versions;
+
+    let mut b = beside(&dir);
+    let second = b.versions()[1].id.clone();
+    b.remove_version(&second).unwrap();
+    lock(&mut b, "Zwei neu");
+    a.check().unwrap();
+
+    assert_ne!(a.overview().script_versions, before);
+}
+
+/// A version renamed outside (by hand, through Git) is another overview as well.
+#[test]
+fn the_overview_tells_a_renamed_version() {
+    let (dir, mut a) = session("versions-overview-name", &book(&THREE));
+    lock(&mut a, "Eins");
+    let before = a.overview().script_versions;
+
+    let list = dir.join("drehbuch/fassungen.toml");
+    let text = std::fs::read_to_string(&list).unwrap();
+    assert!(text.contains("Eins"));
+    std::fs::write(&list, text.replace("Eins", "Anders")).unwrap();
+    a.check().unwrap();
+
+    assert_ne!(a.overview().script_versions, before);
+}
+
+/// A check that fails over another file takes nothing, and tells the list once it works.
+#[test]
+fn a_failed_check_takes_no_list() {
+    for broken in ["projekt.toml", "orte.toml"] {
+        let (dir, mut a) = session(&format!("versions-half-{broken}"), &book(&THREE));
+        lock(&mut a, "Eins");
+        lock(&mut beside(&dir), "Zwei");
+        let sound = std::fs::read_to_string(dir.join(broken)).ok();
+        std::fs::write(dir.join(broken), "<<<<<<< HEAD\n").unwrap();
+
+        assert!(a.check().is_err(), "{broken}");
+        assert_eq!(names(&a), ["Eins"], "{broken}");
+
+        match sound {
+            Some(text) => std::fs::write(dir.join(broken), text).unwrap(),
+            None => std::fs::remove_file(dir.join(broken)).unwrap(),
+        }
+        let found = a.check().unwrap();
+
+        assert!(
+            found.taken.iter().any(|f| f.name == VERSIONS_FILE),
+            "{broken}"
+        );
+        assert_eq!(names(&a), ["Eins", "Zwei"], "{broken}");
+    }
+}
+
+/// Overwrite answers for the files both changed, never for one only the other side wrote.
+#[test]
+fn an_overwrite_after_a_failed_check_keeps_the_other_text() {
+    let (dir, mut a) = session("versions-overwrite-broken", &book(&THREE));
+    lock(&mut a, "Eins");
+    a.rename_project("Morgenwache").unwrap();
+    let theirs = format!(
+        "{}{}",
+        read(&dir, "drehbuch.fountain"),
+        scene("NEU", "Delta")
+    );
+    std::fs::write(dir.join("drehbuch.fountain"), &theirs).unwrap();
+    std::fs::write(dir.join(VERSIONS_FILE), "<<<<<<< HEAD\n").unwrap();
+
+    assert!(a.save(OnOutside::Overwrite).is_err());
+    assert_eq!(read(&dir, "drehbuch.fountain"), theirs);
+
+    // A broken list alone stops no overwrite.
+    std::fs::write(dir.join("drehbuch.fountain"), a.script_text()).unwrap();
+    assert_eq!(a.save(OnOutside::Overwrite).unwrap(), Saved::Done);
 }

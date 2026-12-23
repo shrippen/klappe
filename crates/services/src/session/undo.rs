@@ -114,6 +114,13 @@ impl Session {
         if self
             .undo
             .last()
+            .is_some_and(|s| s.project.words != self.project.words)
+        {
+            self.apply_words();
+        }
+        if self
+            .undo
+            .last()
             .is_some_and(|s| register_moved(&s.project, &self.project))
         {
             self.refresh_pending();
@@ -188,7 +195,8 @@ impl Session {
 
     /// Names the state of the plan on view: it changes with every edit, undo and redo and with
     /// the scene or plan shown, not with the selection or the playhead, so what is drawn from
-    /// the plan is out of date when it does.
+    /// the plan is out of date when it does. Another list of versions taken from outside
+    /// changes it too: the print preview is drawn from it.
     pub fn edits(&self) -> u64 {
         self.edits
     }
@@ -224,6 +232,7 @@ impl Session {
         current.answer.clone_from(&answer);
         self.disk_step = answer.map(|a| (a, Way::Revert));
         let moved = register_moved(&current.project, &self.project);
+        let reworded = current.project.words != self.project.words;
         self.redo.push(current);
         self.project_changed = true;
         self.edits = next_edit();
@@ -231,6 +240,9 @@ impl Session {
         self.follow_scene(on_view, plan_on_view);
         self.forget_cut_lanes();
         self.end_stale_look();
+        if reworded {
+            self.apply_words();
+        }
         if moved {
             self.refresh_pending();
         }
@@ -249,6 +261,7 @@ impl Session {
         current.answer.clone_from(&answer);
         self.disk_step = answer.map(|a| (a, Way::Apply));
         let moved = register_moved(&current.project, &self.project);
+        let reworded = current.project.words != self.project.words;
         self.undo.push(current);
         self.project_changed = true;
         self.edits = next_edit();
@@ -256,6 +269,9 @@ impl Session {
         self.follow_scene(on_view, plan_on_view);
         self.forget_cut_lanes();
         self.end_stale_look();
+        if reworded {
+            self.apply_words();
+        }
         if moved {
             self.refresh_pending();
         }

@@ -278,7 +278,7 @@ TestCase {
         compare(section(list, 6).text, "Ankunft")
         compare(row(list, "a").text, "INT. SAAL - TAG")
         // The scene without text stays at the bottom, dimmed.
-        compare(rows.model[5].scene.id, "d")
+        compare(list.items[5].scene.id, "d")
         verify(row(list, "d").opacity < 1)
         verify(section(list, 0).Accessible.description.includes("Abschnitt, aufgeklappt"))
     }

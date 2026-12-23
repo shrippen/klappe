@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 /// The variants of `ProjectEdit` that hold the edits of one area.
-const AREAS: [&str; 8] = [
+const AREAS: [&str; 9] = [
     "Names",
     "Library",
     "Template",
@@ -17,6 +17,7 @@ const AREAS: [&str; 8] = [
     "Location",
     "Schedule",
     "Blocked",
+    "Strand",
 ];
 
 /// The calls that take a step's name; the name is the first text in quotes on the call's line,
@@ -122,6 +123,10 @@ fn scans() -> Vec<(Vec<String>, &'static [&'static str])> {
         (
             variants("src/project_edit/schedule.rs", "ScheduleEdit"),
             &["AddSchedule", "PlaceStrip", "RemoveStrip"],
+        ),
+        (
+            variants("src/project_edit/strands.rs", "StrandEdit"),
+            &["AddStrand", "RemoveStrand", "SetStamp"],
         ),
         (
             session_steps()

@@ -12,11 +12,14 @@
 //! A file is a unit of change (`klappe_store::read_tree`). Normalisation on load (a hand
 //! formatted file written the way the program writes it) is no own change: it counts against
 //! `own`, which is taken after it. `orte.toml` and `nummern.toml` are read along, never own.
+//! The list of versions is watched, but never own: no save writes or removes it.
 
 use std::collections::BTreeSet;
 
+use klappe_model::Version;
 use klappe_store::{file_name, kind_of, FileKind, Loaded, Tree};
 
+use super::word_lists;
 use super::Session;
 use crate::error::ServiceError;
 use crate::figure_file;
@@ -26,6 +29,7 @@ pub(super) const PROJECT_FILE: &str = single(FileKind::Project);
 pub(super) const FIGURES_FILE: &str = single(FileKind::Figures);
 pub(super) const REGISTER_FILE: &str = single(FileKind::Register);
 pub(super) const SCRIPT_FILE: &str = single(FileKind::Script);
+pub(super) const VERSIONS_FILE: &str = single(FileKind::Versions);
 
 /// The store's name for a kind with one file; the store alone knows file names. A kind with
 /// many files gets "", which `kind_of` never matches (guarded by `single_files_are_named`).
@@ -79,6 +83,15 @@ pub(super) struct Before {
     held: bool,
 }
 
+/// The list of versions as it changed outside, read but not yet the session's.
+struct ListRead {
+    name: String,
+    /// `None` for a list that was deleted.
+    bytes: Option<Vec<u8>>,
+    versions: Vec<Version>,
+    differs: bool,
+}
+
 /// The files that differ between two trees, by what each side holds.
 struct Scan {
     disk_now: Tree,
@@ -97,21 +110,25 @@ impl Session {
     /// outside file is an error and changes nothing.
     pub fn check(&mut self) -> Result<Outside, ServiceError> {
         self.settle_figures()?;
-        let scan = self.scan()?;
+        let mut scan = self.scan()?;
         let both = self.files(&scan.both);
+        // Only read so far: taken once the rest worked, so a failed check changes nothing.
+        let list = self.read_versions(&mut scan)?;
 
         if scan.taken.is_empty() {
             self.conflicts.clone_from(&both);
             self.agree(&scan);
             self.reload_places()?;
+            let listed = self.take_versions(list);
 
             return Ok(Outside {
-                taken: Vec::new(),
+                taken: self.files(&listed),
                 both,
             });
         }
 
         let changed = self.take_outside(&scan)?;
+        let listed = self.take_versions(list);
         self.conflicts.clone_from(&both);
         if changed {
             self.settle_book()?;
@@ -119,12 +136,51 @@ impl Session {
 
         // A file written differently (another program's formatting) that reads the same is no
         // change to tell about.
-        let taken = match changed {
-            true => self.files(&scan.taken),
-            false => Vec::new(),
-        };
+        let mut names = listed;
+        if changed {
+            names.extend(scan.taken);
+        }
+        let taken = self.files(&names);
 
         Ok(Outside { taken, both })
+    }
+
+    /// Reads the list of versions on its own if it changed outside, and takes it out of
+    /// `scan`: it is no part of the project, so reading it must not touch undo or typed text.
+    fn read_versions(&self, scan: &mut Scan) -> Result<Option<ListRead>, ServiceError> {
+        let Some(at) = scan.taken.iter().position(|n| n == VERSIONS_FILE) else {
+            return Ok(None);
+        };
+
+        let versions = klappe_store::load_versions(&self.dir)?;
+        let name = scan.taken.remove(at);
+
+        Ok(Some(ListRead {
+            differs: self.versions != versions,
+            bytes: scan.disk_now.get(&name).cloned(),
+            name,
+            versions,
+        }))
+    }
+
+    /// Takes the list `read_versions` read. Returns its name if it lists other versions than
+    /// before; what is drawn from them (the print preview) is then out of date (`edits`).
+    fn take_versions(&mut self, list: Option<ListRead>) -> Vec<String> {
+        let Some(list) = list else {
+            return Vec::new();
+        };
+
+        match list.bytes {
+            Some(bytes) => self.disk.insert(list.name.clone(), bytes),
+            None => self.disk.remove(&list.name),
+        };
+        self.versions = list.versions;
+        if !list.differs {
+            return Vec::new();
+        }
+        self.edits = super::undo::next_edit();
+
+        vec![list.name]
     }
 
     /// The files `check` found changed outside and in the session, not yet settled.
@@ -166,13 +222,11 @@ impl Session {
     pub fn save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
         self.check_folder()?;
 
-        match (self.check(), on) {
-            (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => {
-                return Ok(Saved::Conflict);
-            }
-            (Err(error), OnOutside::Ask) => return Err(error),
-            _ => {}
+        if self.check_for_save(on)? == Saved::Conflict {
+            return Ok(Saved::Conflict);
         }
+        // A save neither reads nor writes the list of versions: what was seen of it stays.
+        let listed = self.disk.get(VERSIONS_FILE).cloned();
         if on == OnOutside::Overwrite {
             self.disk = klappe_store::read_tree(&self.dir)?;
             self.conflicts.clear();
@@ -185,6 +239,8 @@ impl Session {
         let now = self.encode()?;
         klappe_store::write_changes(&self.dir, &changes(&self.disk, &now))?;
         self.disk.clone_from(&now);
+        self.disk
+            .extend(listed.map(|bytes| (VERSIONS_FILE.to_owned(), bytes)));
         self.own = now;
         self.know_figures();
         self.write_lock()?;
@@ -200,6 +256,28 @@ impl Session {
         Ok(Saved::Done)
     }
 
+    /// `check` before a save: `Conflict` or an error stops it, `Done` lets it write.
+    fn check_for_save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
+        match (self.check(), on) {
+            (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => Ok(Saved::Conflict),
+            (Err(error), OnOutside::Ask) => Err(error),
+            // A broken list is nothing a save writes, so overwriting repairs nothing: it must
+            // not be why a file only the other side wrote gets written over.
+            (Err(error), OnOutside::Overwrite) if self.list_blocks()? => Err(error),
+            _ => Ok(Saved::Done),
+        }
+    }
+
+    /// Whether the broken list of versions kept a file changed outside only from being
+    /// taken over.
+    fn list_blocks(&self) -> Result<bool, ServiceError> {
+        if klappe_store::load_versions(&self.dir).is_ok() {
+            return Ok(false);
+        }
+
+        Ok(self.scan()?.taken.iter().any(|n| n != VERSIONS_FILE))
+    }
+
     /// Makes `loaded` the project and the screenplay, and brings what follows from them in
     /// line: the numbers of the lock file, the places, the register against the book, the
     /// view (it stays on the scene and plan it showed), a look through a camera that is gone.
@@ -211,6 +289,7 @@ impl Session {
         let (scene, plan) = self.ids_on_view();
 
         shot_edit::clear_orphans(&mut loaded.project);
+        word_lists::activate(&loaded.project);
         self.script = loaded
             .script
             .as_deref()
@@ -451,6 +530,15 @@ impl Session {
         Ok(())
     }
 
+    /// The file `name`, no part of what `save` encodes, was just written: the folder as it
+    /// is now is what the session saw.
+    pub(super) fn saw(&mut self, name: &str) -> Result<(), ServiceError> {
+        let tree = klappe_store::read_tree(&self.dir)?;
+        copy_entry(&mut self.disk, &tree, name);
+
+        Ok(())
+    }
+
     /// The files `names` were just written whole from the session's state (`save_script`):
     /// the folder and the session agree on them.
     pub(super) fn wrote(&mut self, names: &[&str]) -> Result<(), ServiceError> {
@@ -473,7 +561,8 @@ fn copy_entry(to: &mut Tree, from: &Tree, name: &str) {
 }
 
 /// What to write to turn `disk` into `now`: the files that differ, and the files that are gone.
-/// The screenplay is never removed: the session not holding one is no wish to delete it.
+/// The screenplay is never removed: the session not holding one is no wish to delete it. Nor is
+/// the list of versions, which `encode` never holds.
 fn changes(disk: &Tree, now: &Tree) -> Vec<(String, Option<Vec<u8>>)> {
     let written = now
         .iter()
@@ -482,7 +571,7 @@ fn changes(disk: &Tree, now: &Tree) -> Vec<(String, Option<Vec<u8>>)> {
     let removed = disk
         .keys()
         .filter(|name| !now.contains_key(*name))
-        .filter(|name| kind_of(name) != Some(FileKind::Script))
+        .filter(|name| !matches!(kind_of(name), Some(FileKind::Script | FileKind::Versions)))
         .map(|name| (name.clone(), None));
 
     written.chain(removed).collect()
@@ -499,6 +588,7 @@ mod tests {
             (FIGURES_FILE, FileKind::Figures),
             (REGISTER_FILE, FileKind::Register),
             (SCRIPT_FILE, FileKind::Script),
+            (VERSIONS_FILE, FileKind::Versions),
         ];
 
         for (name, kind) in files {

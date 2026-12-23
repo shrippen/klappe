@@ -24,6 +24,8 @@ const PAGES: &[&str] = &[
     "qml/AutocorrectForm.qml",
     "qml/ScriptFlow.qml",
     "qml/FormatChecksForm.qml",
+    "qml/WordListField.qml",
+    "qml/WordsForm.qml",
     "qml/HitCard.qml",
     "qml/ScriptCards.qml",
     "qml/ScriptGoto.qml",
@@ -34,6 +36,10 @@ const PAGES: &[&str] = &[
     "qml/ScriptViewCommands.qml",
     "qml/PrintView.qml",
     "qml/SceneList.qml",
+    "qml/SceneMarkMenu.qml",
+    "qml/StrandLine.qml",
+    "qml/StampTag.qml",
+    "qml/StrandDialog.qml",
     "qml/ScriptImport.qml",
     "qml/ShotPanel.qml",
     "qml/ShotCard.qml",
@@ -179,6 +185,7 @@ const PAGES: &[&str] = &[
     "qml/PersonEditor.qml",
     "qml/BlockedPane.qml",
     "qml/SceneSheet.qml",
+    "qml/DaySuggest.qml",
     "qml/SceneText.qml",
     "qml/ElementList.qml",
     "qml/ElementEditor.qml",
@@ -229,6 +236,7 @@ fn main() {
             "qml/TrackData.js",
             "qml/PlanData.js",
             "qml/ScheduleData.js",
+            "qml/StrandData.js",
         ])
         .qt_module("Quick")
         .qt_module("Widgets")
