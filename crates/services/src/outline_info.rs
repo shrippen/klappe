@@ -145,11 +145,30 @@ fn shared(was: &[String], now: &[String]) -> usize {
 }
 
 /// Shared ids count before shared headings.
-fn likeness(was: &Like, now: &Like) -> (usize, usize) {
+fn shared_scenes(was: &Like, now: &Like) -> (usize, usize) {
     (
         shared(&was.ids, &now.ids),
         shared(&was.headings, &now.headings),
     )
+}
+
+/// Whether both start with the same scene, by id, else by heading.
+fn same_start(was: &Like, now: &Like) -> bool {
+    match (was.ids.first(), now.ids.first()) {
+        (Some(w), Some(n)) => w == n,
+        _ => was
+            .headings
+            .first()
+            .is_some_and(|w| now.headings.first() == Some(w)),
+    }
+}
+
+/// The same first scene counts before shared ones: a section's heading stands before it, so
+/// of a section split in two (`Akt: x y z` to `Akt: x`, `Akt: y z`) it is the first part.
+fn likeness(was: &Like, now: &Like) -> (bool, usize, usize) {
+    let (ids, headings) = shared_scenes(was, now);
+
+    (same_start(was, now), ids, headings)
 }
 
 /// Which of `now` each of `was` is, as `(was, now)`, and how many of these pairs share
@@ -160,7 +179,7 @@ fn same_sections(was: &[Like], now: &[Like]) -> (Vec<(usize, usize)>, usize) {
     for (i, w) in was.iter().enumerate() {
         for (j, n) in now.iter().enumerate() {
             let score = likeness(w, n);
-            if score != (0, 0) {
+            if score != (false, 0, 0) {
                 alike.push((Reverse(score), i.abs_diff(j), i, j));
             }
         }
@@ -189,10 +208,11 @@ impl FoldMemory {
     fn carry(
         &mut self,
         title: &Title,
-        now: &[Like],
+        sections: &HashMap<Title, Vec<Like>>,
         collapsed: &HashSet<String>,
         gone: &mut HashSet<String>,
     ) -> Vec<String> {
+        let now = sections.get(title).map_or(&[][..], Vec::as_slice);
         let was = self.seen.remove(title).unwrap_or_default();
         let (pairs, by_scenes) = same_sections(&was, now);
         let mut folded: Vec<String> = pairs
@@ -201,11 +221,20 @@ impl FoldMemory {
             .map(|&(_, j)| now[j].key.clone())
             .collect();
 
-        // A lost section is back: its scenes stand under the title again.
+        // A lost section is back: its scenes stand under the title again, more of them than
+        // under any other one of its level (deeper and higher ones hold them by nesting).
         let known: HashSet<usize> = pairs[..by_scenes].iter().map(|&(_, j)| j).collect();
         self.lost.retain(|(lost_title, lost)| {
+            let others = sections
+                .iter()
+                .filter(|(other, _)| other.0 == lost_title.0 && *other != lost_title);
+            let elsewhere = others
+                .flat_map(|(_, group)| group)
+                .map(|s| shared_scenes(lost, s))
+                .max()
+                .unwrap_or_default();
             let back = now.iter().enumerate().find(|(j, n)| {
-                lost_title == title && !known.contains(j) && likeness(lost, n) != (0, 0)
+                lost_title == title && !known.contains(j) && shared_scenes(lost, n) > elsewhere
             });
             folded.extend(back.map(|(_, n)| n.key.clone()));
             back.is_none()
@@ -248,8 +277,7 @@ pub fn refold(
     let mut folded = Vec::new();
 
     for title in &titles {
-        let group = now.get(title).map_or(&[][..], Vec::as_slice);
-        folded.extend(memory.carry(title, group, collapsed, &mut gone));
+        folded.extend(memory.carry(title, &now, collapsed, &mut gone));
     }
     memory.seen = std::mem::take(&mut now);
 
@@ -354,13 +382,15 @@ mod tests {
         );
     }
 
-    /// Outline text written short: `A` is the section "Akt", `B` "Bild", `x` a scene `INT. x`.
+    /// Outline text written short: `A` is the section "Akt", `B` "Bild", `C` "Teil" one level
+    /// down, `x` a scene `INT. x`.
     fn book(parts: &str) -> Vec<Entry> {
         let text: String = parts
             .split_whitespace()
             .map(|p| match p {
                 "A" => "# Akt\n\n".to_string(),
                 "B" => "# Bild\n\n".to_string(),
+                "C" => "## Teil\n\n".to_string(),
                 _ => format!("INT. {p}\n\n"),
             })
             .collect();
@@ -445,6 +475,25 @@ mod tests {
             through(&[FIRST], &["A x A y", "B x A y", "A A x A y"]),
             [SECOND]
         );
+    }
+
+    /// A heading splits its twin: the part that keeps the first scene is the section.
+    #[test]
+    fn a_split_section_stays_at_its_start() {
+        assert_eq!(folded(&[FIRST], "A x y z", "A x A y z"), [FIRST]);
+        assert_eq!(folded(&[FIRST], "A x A y z", "A x y z"), [FIRST]);
+        let renamed = ["A x y z", "A x A y z", "A x B y z"];
+        assert_eq!(through(&[FIRST], &renamed), [FIRST]);
+    }
+
+    /// Scenes still under another title do not bring a section back.
+    #[test]
+    fn a_renamed_section_takes_its_scenes() {
+        let states = ["A x y", "B x y", "B x y A", "B x y A x"];
+        assert!(through(&[FIRST], &states).is_empty());
+        // One like heading elsewhere does not hold it back, nor does a section inside it.
+        assert_eq!(through(&[FIRST], &["A x q", "B w", "B x A x q"]), [FIRST]);
+        assert_eq!(through(&[FIRST], &["A C x", "B C x", "A C x"]), [FIRST]);
     }
 
     /// The register's ids tell twins with the same headings apart.
