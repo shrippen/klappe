@@ -209,7 +209,7 @@ Item {
         controller: root.controller
         papers: (root.project.papers || []).filter(p => (root.project.script_papers || []).includes(p.id))
         projectPaper: root.project.script ? root.project.script.paper : ""
-        versions: root.project.script_versions || 0
+        versions: (root.project.script_versions || []).length
     }
 
     // K-13: the screenplay as a Word file; asks numbers and notes, then where.

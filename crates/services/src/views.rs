@@ -25,7 +25,7 @@ pub use output::{
 };
 pub use overview::{
     CastUse, CharacterRow, Elsewhere, LibraryEntry, LocationPlace, LocationRow, NotShot, Overview,
-    PlaceRow, PlanRow, SceneCard, SceneRow, SceneUse, SunTexts, TemplateEntry,
+    PlaceRow, PlanRow, SceneCard, SceneRow, SceneUse, SunTexts, TemplateEntry, VersionHead,
 };
 pub use schedule::{
     BlockedKind, BlockedRow, DayView, DoodDayView, DoodLine, MeasureChoice, PlanPreview,
