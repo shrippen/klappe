@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use crate::{numbered_head, parse_located, split_number, Element};
+use crate::{numbered_head, parse_located, split_number, Bare, Element};
 
 /// The word a struck scene's heading is, in a German and in an English book.
 pub const OMITTED_DE: &str = "ENTFÄLLT";
@@ -65,6 +65,8 @@ fn headings(text: &str) -> Vec<Heading> {
             return None;
         };
         let line = *located.lines.first()?;
+
+        let text = text.to_string();
 
         Some(Heading { line, text, number })
     });
@@ -310,10 +312,12 @@ fn with_number(line: &str, number: &str) -> String {
     let (line, ret) = line
         .strip_suffix('\r')
         .map_or((line, ""), |line| (line, "\r"));
-    let line = line.trim_end();
-    let (base, _) = split_number(line);
+    let bare = Bare::heading(line.trim_end());
+    let read = bare.text().trim_end();
+    let (base, _) = split_number(read);
+    let base = bare.splice(base.len()..read.len(), "");
 
-    numbered_head(base, number) + ret
+    numbered_head(base.trim_end(), number) + ret
 }
 
 /// The struck numbers of the Sperrstand with the line each heading goes in front of; `None`

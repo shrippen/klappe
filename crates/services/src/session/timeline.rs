@@ -382,13 +382,13 @@ fn line_of(element: &Element) -> (&'static str, String) {
         Element::Character {
             name, extension, ..
         } => match extension {
-            Some(ext) => ("character", format!("{name} ({ext})")),
-            None => ("character", name.clone()),
+            Some(ext) => ("character", format!("{} ({})", &**name, &**ext)),
+            None => ("character", name.to_string()),
         },
         Element::Parenthetical(t) => ("parenthetical", t.clone()),
         Element::Dialogue(t) => ("dialogue", t.clone()),
         Element::Transition(t) => ("transition", t.clone()),
-        Element::SceneHeading { text, .. } => ("other", text.clone()),
+        Element::SceneHeading { text, .. } => ("other", text.to_string()),
         Element::Centered(t) | Element::Synopsis(t) | Element::Note(t) | Element::Lyrics(t) => {
             ("other", t.clone())
         }

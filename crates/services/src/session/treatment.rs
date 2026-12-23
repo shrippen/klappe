@@ -12,7 +12,7 @@ use std::path::Path;
 
 use klappe_export::{treatment_pdf, Paper, Treatment, TreatmentPart};
 use klappe_model::{BookState, ScriptPaper};
-use klappe_script::{is_omitted, plain_text, title_fields, Element, SceneView, TITLE_KEYS};
+use klappe_script::{is_omitted, plain_text, title_fields, Element, Noted, SceneView, TITLE_KEYS};
 
 use super::export::write_file;
 use super::Session;
@@ -57,7 +57,11 @@ impl Session {
 
         let (parts, missing) = self.treatment_parts();
         let title_page = title_fields(self.script_text());
-        let field = |rank: usize| title_page.get(rank).map(|(_, v)| v.clone());
+        let field = |rank: usize| {
+            title_page
+                .get(rank)
+                .map(|(_, v)| Noted::from(v.as_str()).to_string())
+        };
         debug_assert_eq!(TITLE_KEYS.len(), title_page.len());
         let treatment = Treatment {
             title: field(TITLE_RANK)

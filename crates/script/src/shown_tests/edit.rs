@@ -214,9 +214,6 @@ enum Limit {
     DotHeading,
     /// A transition cannot end with `<`: `>Text<` is centered.
     TransitionEnd,
-    /// A note in front of a `#` or `=`, or around `(leise)`, keeps the line from being a
-    /// section, a synopsis or a parenthetical: the mark must open the line (and `)` end it).
-    NoteBreaksLine,
     /// A heading cannot end with `#12#`: that is its number.
     HeadingEndsWithNumber,
     /// A blank with a note is a note.
@@ -237,10 +234,9 @@ enum Limit {
     TouchingStars,
 }
 
-const LIMITS: [Limit; 8] = [
+const LIMITS: [Limit; 7] = [
     Limit::DotHeading,
     Limit::TransitionEnd,
-    Limit::NoteBreaksLine,
     Limit::HeadingEndsWithNumber,
     Limit::BlankWithNote,
     Limit::NoteAlone,
@@ -304,14 +300,6 @@ impl Case {
         let text = self.text();
         let expected = self.kind();
         let trimmed: String = text.iter().collect::<String>().trim_end().to_owned();
-        let notes = moved(&self.shown.notes, &self.change);
-        let first = text
-            .iter()
-            .position(|c| !c.is_whitespace())
-            .unwrap_or(text.len());
-        let note_in_front = notes.iter().any(|n| n.at <= first);
-        let kept_len = trimmed.chars().count();
-        let note_behind = notes.iter().any(|n| n.at >= kept_len);
         let numbered = trimmed
             .strip_suffix('#')
             .is_some_and(|rest| rest.contains('#'));
@@ -328,13 +316,6 @@ impl Case {
                 trimmed.ends_with('<'),
                 Limit::TransitionEnd,
             ),
-            (
-                TextKind::Parenthetical,
-                note_in_front || note_behind,
-                Limit::NoteBreaksLine,
-            ),
-            (TextKind::Section, note_in_front, Limit::NoteBreaksLine),
-            (TextKind::Synopsis, note_in_front, Limit::NoteBreaksLine),
             (
                 TextKind::Blank,
                 !self.shown.notes.is_empty(),

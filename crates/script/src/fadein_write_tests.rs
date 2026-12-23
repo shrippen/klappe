@@ -326,7 +326,7 @@ ANNA\nHallo [[laut]].\n\nCUT TO:\n";
             Element::Action("Er geht fort.".to_owned()),
             note("leise"),
             Element::Character {
-                name: "ANNA".to_owned(),
+                name: "ANNA".into(),
                 extension: None,
                 dual: false
             },

@@ -1,9 +1,9 @@
 //! What the screenplay formats made of XML paragraphs (FDX, Fade In) share: the emphasis of
 //! a text run, notes taken out of a line, and the rules for reading a speech block.
 
-use crate::inline::{inline_runs, visible_runs, Marks};
+use crate::inline::{visible_runs, Marks};
 use crate::title::TITLE_KEYS;
-use crate::Element;
+use crate::{Bare, Element, Noted};
 
 /// The `TITLE_KEYS` spellings the readers and writers place by name.
 pub(crate) const TITLE: &str = TITLE_KEYS[0];
@@ -34,19 +34,29 @@ pub(crate) fn centered_lines(text: &str) -> impl Iterator<Item = Element> + '_ {
 
 /// `ELISABETH (V.O.)` is the name and its extension.
 pub(crate) fn cue(text: &str, dual: bool) -> Element {
-    let split = text
+    let bare = Bare::of(text);
+    let split = bare
+        .text()
+        .trim_end()
         .strip_suffix(')')
         .and_then(|head| head.rsplit_once('('))
-        .map(|(name, ext)| (name.trim(), ext.trim()))
-        .filter(|(name, ext)| !name.is_empty() && !ext.is_empty());
+        .filter(|(name, ext)| !name.trim().is_empty() && !ext.trim().is_empty());
 
     let (name, extension) = match split {
-        Some((name, ext)) => (name, Some(ext.to_owned())),
+        Some((head, ext)) => {
+            let open = bare.typed_at(head.len());
+            let close = bare.typed_at(head.len() + ext.len() + 1);
+            let after = text[close + 1..].trim();
+            let gap = if after.is_empty() { "" } else { " " };
+            let ext = format!("{}{gap}{after}", text[open + 1..close].trim());
+
+            (text[..open].trim(), Some(Noted::from(ext)))
+        }
         None => (text, None),
     };
 
     Element::Character {
-        name: name.to_owned(),
+        name: name.into(),
         extension,
         dual,
     }
@@ -95,99 +105,14 @@ pub(crate) fn note_runs(text: &str, notes: &mut Vec<String>) -> Vec<(Style, Stri
         if n > 0 {
             push_piece(&mut pieces, Style::default(), "\n");
         }
-        for (marks, part) in without_notes(visible_runs(line), notes) {
+        let bare = Bare::of(line);
+        notes.extend(bare.notes().iter().map(|(_, note)| (*note).to_owned()));
+        for (marks, part) in visible_runs(bare.text()) {
             push_piece(&mut pieces, style_of(marks), &part);
         }
     }
 
     pieces
-}
-
-/// The parts of a line without its notes, which go to `notes` in text order, without their
-/// brackets. A note taken out leaves no double space (`a [[x]] b` gives `a b`) and none at
-/// the start or end of the line; notes with only spaces between them count as one.
-fn without_notes(parts: Vec<(Marks, String)>, notes: &mut Vec<String>) -> Vec<(Marks, String)> {
-    let mut kept = Vec::new();
-    for (marks, part) in gapless(parts) {
-        if !marks.note {
-            kept.push((marks, part));
-            continue;
-        }
-
-        // Neighbouring notes are one run: `[[a]][[b]]`.
-        let inner = part.trim_start_matches("[[").trim_end_matches("]]");
-        notes.extend(inner.split("]][[").map(str::to_owned));
-    }
-
-    kept
-}
-
-/// The parts of a line with its notes still in place (brackets included), each a part of its
-/// own, and no gap left where one will be taken out.
-pub(crate) fn gapless(parts: Vec<(Marks, String)>) -> Vec<(Marks, String)> {
-    let mut joined: Vec<(Marks, String)> = Vec::new();
-    for (n, (marks, part)) in parts.iter().enumerate() {
-        let between = n > 0
-            && !marks.note
-            && part.trim().is_empty()
-            && parts[n - 1].0.note
-            && parts.get(n + 1).is_some_and(|next| next.0.note);
-        if between {
-            continue;
-        }
-
-        match joined.last_mut() {
-            Some((last, text)) if last.note && marks.note => text.push_str(part),
-            _ => joined.push((*marks, part.clone())),
-        }
-    }
-
-    for at in 0..joined.len() {
-        close_gap(&mut joined, at);
-    }
-
-    joined
-}
-
-/// The text of a line that is no inline Fountain (heading, name, transition) without its
-/// notes, which go to `notes`; its marks of emphasis stay.
-pub(crate) fn text_without_notes(text: &str, notes: &mut Vec<String>) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let (runs, _) = inline_runs(text, false);
-    let parts = runs
-        .iter()
-        .map(|run| (run.marks, chars[run.start..run.end].iter().collect()))
-        .collect();
-
-    without_notes(parts, notes)
-        .into_iter()
-        .map(|(_, part)| part)
-        .collect()
-}
-
-/// A note taken out between two spaces, or at the start or end of the line next to one, would
-/// leave a double or a stray space: the one after it (or before it, at the end) goes.
-fn close_gap(parts: &mut [(Marks, String)], at: usize) {
-    if !parts[at].0.note {
-        return;
-    }
-
-    let spaced = at == 0 || parts[at - 1].1.ends_with(' ');
-    if !spaced {
-        return;
-    }
-
-    match parts.get_mut(at + 1) {
-        Some((_, next)) => {
-            if next.starts_with(' ') {
-                next.remove(0);
-            }
-        }
-        None if at > 0 => {
-            parts[at - 1].1.pop();
-        }
-        None => {}
-    }
 }
 
 /// Neighbours of one style join into one run.

@@ -1,5 +1,6 @@
 //! Elements to Fountain text.
 
+use crate::bare::Bare;
 use crate::parse::{
     builtin_prefix, escape_openers, numbered_head, parse, parse_elements, Escape, FORCE_ACTION,
     FORCE_CHARACTER, FORCE_HEADING, FORCE_TRANSITION,
@@ -89,8 +90,8 @@ fn render(el: &Element, next: Option<&Element>) -> String {
     match el {
         Element::SceneHeading { text, number } => {
             let plain = match number {
-                Some(n) => numbered_head(text, n),
-                None => text.clone(),
+                Some(n) => numbered_head(text.typed(), n),
+                None => text.typed().to_string(),
             };
             forced_heading(el, &plain)
         }
@@ -100,9 +101,9 @@ fn render(el: &Element, next: Option<&Element>) -> String {
             extension,
             dual,
         } => {
-            let mut plain = name.clone();
+            let mut plain = name.typed().to_string();
             if let Some(ext) = extension {
-                plain.push_str(&format!(" ({ext})"));
+                plain.push_str(&format!(" ({})", ext.typed()));
             }
             if *dual {
                 plain.push('^');
@@ -130,7 +131,7 @@ fn render(el: &Element, next: Option<&Element>) -> String {
 /// `plain` if every Fountain program reads it as the heading `el`, else forced: one with a
 /// prefix of the project's own (K-24) is forced though Klappe reads it without.
 fn forced_heading(el: &Element, plain: &str) -> String {
-    if builtin_prefix(plain).is_none() {
+    if builtin_prefix(Bare::heading(plain).text()).is_none() {
         return format!("{FORCE_HEADING}{plain}");
     }
 

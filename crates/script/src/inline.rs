@@ -1,6 +1,7 @@
 //! Marks inside a line of Fountain text: emphasis, notes and boneyards, so a surface can
 //! show them without reading the rules again.
 
+use crate::bare::Bare;
 use crate::parse::{BONEYARD_CLOSE, BONEYARD_OPEN, ESCAPE, NOTE_CLOSE, NOTE_OPEN, STAR};
 
 pub(crate) const UNDERLINE: char = '_';
@@ -215,11 +216,9 @@ fn toggle_underline(chars: &[char], at: usize, now: &mut Marks) -> usize {
 pub fn plain_text(text: &str) -> String {
     let mut out = String::new();
 
-    for line in text.lines() {
-        for (marks, part) in visible_runs(line) {
-            if !marks.note {
-                out.push_str(&part);
-            }
+    for line in Bare::lines(text).text().lines() {
+        for (_, part) in visible_runs(line) {
+            out.push_str(&part);
         }
         out.push(' ');
     }

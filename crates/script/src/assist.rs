@@ -4,6 +4,9 @@
 
 use klappe_model::{same_character_name, WordList};
 
+use std::borrow::Cow;
+
+use crate::bare::Bare;
 use crate::flow::{Gap, Slot};
 use crate::parse::{
     builtin_prefix, heading_prefix, DUAL_MARK, FORCE_CHARACTER, FORCE_HEADING, FORCE_TRANSITION,
@@ -103,8 +106,21 @@ fn same_lower(a: &str, b: &str) -> bool {
     a.to_lowercase() == b.to_lowercase()
 }
 
+/// A heading's text without its notes, cut into location and time of day.
+fn split_heading(heading: &str) -> (Cow<'_, str>, Option<Cow<'_, str>>) {
+    let bare = Bare::heading(heading);
+    if bare.text().len() == heading.len() {
+        let (place, time) = cut_heading(heading);
+        return (place.into(), time.map(Into::into));
+    }
+
+    let (place, time) = cut_heading(bare.text().trim());
+
+    (place.to_owned().into(), time.map(|t| t.to_owned().into()))
+}
+
 /// A heading's text cut into location and time of day, without its prefix.
-fn split_heading(text: &str) -> (&str, Option<&str>) {
+fn cut_heading(text: &str) -> (&str, Option<&str>) {
     // The prefix is found in lower case, whose bytes differ from the text's (`ẞ` is `ß`): cut
     // the same number of chars from the original.
     let prefix = heading_prefix(text).unwrap_or(0);
@@ -117,6 +133,14 @@ fn split_heading(text: &str) -> (&str, Option<&str>) {
         .unwrap_or(rest)
         .trim_start();
 
+    // `INT. - TAG`: the location is empty.
+    let dashed = SEPARATORS
+        .iter()
+        .find_map(|s| rest.strip_prefix(s.trim_start()));
+    if let Some(time) = dashed {
+        return ("", Some(time.trim()));
+    }
+
     let cut = SEPARATORS
         .iter()
         .filter_map(|s| rest.rfind(s).map(|at| (at, s.len())))
@@ -128,13 +152,13 @@ fn split_heading(text: &str) -> (&str, Option<&str>) {
 }
 
 /// The time of day of a heading (`TAG` of `INT. SAAL - TAG`); `None` without one.
-pub fn heading_time(text: &str) -> Option<&str> {
+pub fn heading_time(text: &str) -> Option<Cow<'_, str>> {
     split_heading(text).1.filter(|time| !time.is_empty())
 }
 
 /// The location of a scene heading without prefix (`INT.`, `INNEN`), time of day (`TAG`) and
 /// scene number: `INT. SÄNGERSAAL – TAG #12#` has the location `SÄNGERSAAL`.
-pub fn heading_place(heading: &str) -> &str {
+pub fn heading_place(heading: &str) -> Cow<'_, str> {
     split_heading(heading).0
 }
 
@@ -149,7 +173,7 @@ pub enum Setting {
 
 /// The setting of a heading's prefix; `None` without a prefix and for `EST.`.
 pub fn heading_setting(heading: &str) -> Option<Setting> {
-    let setting = match builtin_prefix(heading.trim())? {
+    let setting = match builtin_prefix(Bare::heading(heading).text().trim())? {
         "int" | "innen" => Setting::Interior,
         "ext" | "aussen" | "außen" => Setting::Exterior,
         "est" => return None,
@@ -162,7 +186,7 @@ pub fn heading_setting(heading: &str) -> Option<Setting> {
 /// Whether the heading says the scene is outdoors only: `EXT.`, `AUSSEN`; `INT./EXT.` is both.
 pub fn heading_outdoor(heading: &str) -> bool {
     matches!(
-        builtin_prefix(heading.trim()),
+        builtin_prefix(Bare::heading(heading).text().trim()),
         Some("ext" | "aussen" | "außen")
     )
 }
@@ -178,13 +202,16 @@ impl Vocabulary {
                 Element::Character {
                     name, extension, ..
                 } => {
-                    vocab.cues.push((line, name.clone()));
+                    vocab.cues.push((line, name.to_string()));
                     let groups = extension.iter().flat_map(|e| e.split(EXTENSION_JOIN));
                     vocab
                         .extensions
                         .extend(groups.map(|e| (line, e.to_owned())));
                 }
-                Element::Transition(text) => vocab.transitions.push((line, text.clone())),
+                Element::Transition(text) => {
+                    let text = Bare::of(text).text().to_owned();
+                    vocab.transitions.push((line, text));
+                }
                 Element::SceneHeading { text, .. } => {
                     if let Some(length) = heading_prefix(text) {
                         let prefix = text.chars().take(length).collect();
@@ -192,10 +219,10 @@ impl Vocabulary {
                     }
                     let (place, time) = split_heading(text);
                     if !place.is_empty() {
-                        vocab.places.push((line, place.to_owned()));
+                        vocab.places.push((line, place.into_owned()));
                     }
                     if let Some(time) = time.filter(|t| !t.is_empty()) {
-                        vocab.times.push((line, time.to_owned()));
+                        vocab.times.push((line, time.into_owned()));
                     }
                 }
                 _ => {}

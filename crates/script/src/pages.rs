@@ -22,6 +22,8 @@ mod flow_tests;
 #[cfg(test)]
 mod locked_tests;
 #[cfg(test)]
+mod note_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::{Element, Run};

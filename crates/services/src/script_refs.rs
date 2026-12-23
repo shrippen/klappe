@@ -5,7 +5,7 @@
 
 use klappe_model::{same_character_name, Character, Place, Project};
 use klappe_script::{
-    heading_place, is_omitted, number_token, parse, parse_located, same_number, scene_spans,
+    heading_place, is_omitted, number_token, parse, parse_located, same_number, scene_spans, Bare,
     Element, Located, SceneSpan, FORCE_CHARACTER,
 };
 use serde::Serialize;
@@ -131,17 +131,14 @@ pub(crate) fn place_text(text: &str, place: &Place, name: &str) -> Option<String
             continue;
         };
         let called = heading_place(old);
-        if is_omitted(old) || called.is_empty() || !place.is_called(called) || called == name {
+        if is_omitted(old) || called.is_empty() || !place.is_called(&called) || called == name {
             continue;
         }
 
-        // `called` is a slice of `old`.
-        let at = called.as_ptr() as usize - old.as_ptr() as usize;
-        let renamed = format!("{}{name}{}", &old[..at], &old[at + called.len()..]);
         let line = head.lines.first().copied()?;
         let Some(new_line) = lines
             .get(line)
-            .and_then(|raw| replace_once(raw, old, &renamed))
+            .and_then(|raw| replace_place(raw, old, &called, name))
         else {
             continue;
         };
@@ -149,7 +146,7 @@ pub(crate) fn place_text(text: &str, place: &Place, name: &str) -> Option<String
         changes.push(LineChange {
             line,
             kind: ChangeKind::Heading,
-            from: called.to_owned(),
+            from: called.into_owned(),
             to: name.to_owned(),
             new_line,
         });
@@ -222,7 +219,7 @@ pub(crate) fn cue_names(script: &klappe_script::Script) -> Vec<String> {
         .elements
         .iter()
         .filter_map(|e| match e {
-            Element::Character { name, .. } => Some(name.clone()),
+            Element::Character { name, .. } => Some(name.to_string()),
             _ => None,
         })
         .collect()
@@ -286,14 +283,16 @@ fn scene_lines(
     if heading != scene.heading && old.trim() == scene.heading {
         if let Some(next) = replace_heading(&new_line, old, heading) {
             new_line = next;
-            changes.push((ChangeKind::Heading, old.clone(), heading.to_owned()));
+            changes.push((ChangeKind::Heading, old.to_string(), heading.to_owned()));
         }
     }
     if number != scene.number {
         // The number as the heading carries it: `12A` of the register may be `#12a#`.
         let carried = carried.as_deref().unwrap_or(&scene.number);
         let (from, to) = (number_token(carried), number_token(number));
-        let replaced = replace_once(&new_line, &from, &to).filter(|_| from != to);
+        let replaced = Bare::heading(&new_line)
+            .replace(&from, &to)
+            .filter(|_| from != to);
         if let Some(next) = replaced {
             new_line = next;
             changes.push((ChangeKind::Number, from, to));
@@ -366,15 +365,18 @@ fn cue_lines(project: &Project, text: &str, id: &str, name: &str) -> Vec<LineCha
         }
 
         // A cue in capitals stays in capitals.
-        let to = match *cue == cue.to_uppercase() {
+        let to = match **cue == cue.to_uppercase() {
             true => name.to_uppercase(),
             false => name.to_owned(),
         };
         // Only the case of the name changed: the cue stays.
-        if to == *cue {
+        if *cue == to {
             continue;
         }
-        let Some(mut new_line) = lines.get(line).and_then(|raw| replace_once(raw, cue, &to)) else {
+        let replaced = lines
+            .get(line)
+            .and_then(|raw| Bare::of(raw).replace(cue, &to));
+        let Some(mut new_line) = replaced else {
             continue;
         };
         // `Ext. Agentin` would read as a heading: forced with `@`, as a heading with `.`.
@@ -385,7 +387,7 @@ fn cue_lines(project: &Project, text: &str, id: &str, name: &str) -> Vec<LineCha
         changes.push(LineChange {
             line,
             kind: ChangeKind::Cue,
-            from: cue.clone(),
+            from: cue.to_string(),
             to,
             new_line,
         });
@@ -398,7 +400,7 @@ fn cue_lines(project: &Project, text: &str, id: &str, name: &str) -> Vec<LineCha
 /// new heading goes in front of the number, and the dot that forced the empty heading goes.
 fn replace_heading(raw: &str, old: &str, heading: &str) -> Option<String> {
     if !old.trim().is_empty() {
-        return replace_once(raw, old, heading);
+        return Bare::heading(raw).replace(old, heading);
     }
 
     Some(format!(
@@ -407,9 +409,13 @@ fn replace_heading(raw: &str, old: &str, heading: &str) -> Option<String> {
     ))
 }
 
-/// `raw` with the first `from` replaced; `None` if it is not there (a boneyard may hide it).
-fn replace_once(raw: &str, from: &str, to: &str) -> Option<String> {
-    raw.contains(from).then(|| raw.replacen(from, to, 1))
+/// The heading line `raw`, which reads as `old`, with `name` in place of its location
+/// `place`; `None` if it is not there (a boneyard may hide it). Notes stay.
+fn replace_place(raw: &str, old: &str, place: &str, name: &str) -> Option<String> {
+    let bare = Bare::heading(raw);
+    let at = bare.text().find(old)? + old.find(place)?;
+
+    Some(bare.splice(at..at + place.len(), name))
 }
 
 /// Counts equal changes once: `3 × ANNA → ANNE`.
@@ -663,5 +669,131 @@ mod tests {
         let changes = scene_changes(&p, text, HALL, "m4djbtj6", "12a", "INT. SAAL – TAG");
 
         assert!(changes.is_empty(), "{changes:?}");
+    }
+}
+
+/// A note anywhere in a cue or heading: renaming gives, without the notes, what it gives
+/// without them, and every note stays in its order.
+#[cfg(test)]
+mod note_tests {
+    use super::*;
+    use klappe_model::{FigureColor, Scene};
+    use klappe_script::{inline_notes, plain_text};
+
+    const NOTES: [&str; 4] = ["[[x]]", "[[ANNA?]]", "[[SAAL (a) #1#]]", "[[a]] [[b]]"];
+    const CUES: [&str; 4] = ["ANNA", "ANNA (V.O.)", "@Anna (OFF) ^", "ANNA (ANNA)"];
+    const HEADINGS: [&str; 4] = [
+        "INT. SAAL - TAG",
+        "INT. *SAAL* - TAG #12#",
+        ".SAAL - TAG",
+        "INNEN SAAL – NACHT #12#",
+    ];
+    const HALL: Option<usize> = Some(0);
+
+    fn project() -> Project {
+        let mut p = Project::new("Film");
+        p.characters.push(Character {
+            id: "anna".into(),
+            name: "Anna".into(),
+            short: "A".into(),
+            color: FigureColor::Red,
+            ..Default::default()
+        });
+        p.scenes.push(Scene {
+            id: "s".into(),
+            number: "12".into(),
+            heading: "INT. SAAL - TAG".into(),
+            ..Default::default()
+        });
+        p
+    }
+
+    fn variants(line: &str) -> Vec<String> {
+        let mut places: Vec<usize> = line.char_indices().map(|(at, _)| at).collect();
+        places.push(line.len());
+        let mut out = Vec::new();
+
+        for at in places {
+            let (head, tail) = line.split_at(at);
+            // A blank between two notes is one of the text's, unless beside another.
+            let edge = head.is_empty() || head.ends_with(' ');
+            let edge = edge || tail.is_empty() || tail.starts_with(' ');
+            for note in NOTES.iter().filter(|n| edge || !n.contains("]] [[")) {
+                out.push(format!("{head}{note}{tail}"));
+                if tail.is_empty() || tail.starts_with(' ') {
+                    out.push(format!("{head} {note}{tail}"));
+                }
+            }
+        }
+
+        out
+    }
+
+    fn notes(text: &str) -> Vec<String> {
+        text.lines().flat_map(inline_notes).collect()
+    }
+
+    /// The text `change` makes of `doc` with each variant, without notes, against `doc` of
+    /// the bare line.
+    fn check(
+        lines: &[&str],
+        doc: impl Fn(&str) -> String,
+        change: impl Fn(&str) -> Option<String>,
+    ) {
+        let mut failed = Vec::new();
+
+        for line in lines {
+            let base = doc(line);
+            let wanted = change(&base).unwrap_or(base);
+            for variant in variants(line) {
+                let text = doc(&variant);
+                let got = change(&text).unwrap_or_else(|| text.clone());
+                if plain_text(&got) != plain_text(&wanted) || notes(&got) != notes(&text) {
+                    failed.push(format!("{variant:?} -> {got:?}"));
+                    break;
+                }
+            }
+        }
+
+        assert!(failed.is_empty(), "{failed:#?}");
+    }
+
+    #[test]
+    fn renaming_a_figure_keeps_every_note() {
+        let p = project();
+
+        check(
+            &CUES,
+            |cue| format!("INT. SAAL - TAG\n\n{cue}\nJa.\n"),
+            |text| character_text(&p, text, "anna", "Karl"),
+        );
+    }
+
+    #[test]
+    fn renaming_a_place_keeps_every_note() {
+        let place = Place {
+            id: "p".into(),
+            name: "SAAL".into(),
+            variants: vec!["*SAAL*".into()],
+            location: None,
+            group: None,
+        };
+
+        check(
+            &HEADINGS,
+            |heading| format!("{heading}\n\nAnna.\n"),
+            |text| place_text(text, &place, "HALLE"),
+        );
+    }
+
+    #[test]
+    fn editing_number_and_heading_keeps_every_note() {
+        let p = project();
+
+        check(
+            &["INT. SAAL - TAG #12#", "INT. SAAL - TAG #12# "],
+            |heading| format!("{heading}\n\nAnna.\n"),
+            |text| scene_text(&p, text, HALL, "s", "13", "INT. HOF - TAG"),
+        );
     }
 }

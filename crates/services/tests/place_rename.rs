@@ -72,10 +72,7 @@ fn every_spelling_becomes_the_new_name_and_the_rest_of_the_head_stays() {
         headings.iter().all(|h| !h.contains("SÄNGERSAAL")),
         "{headings:?}"
     );
-    assert!(
-        headings.contains(&"INT. FESTSAAL – TAG [[Hell]]"),
-        "{headings:?}"
-    );
+    assert!(headings.contains(&"INT. FESTSAAL – TAG"), "{headings:?}");
     assert_eq!(s.overview().places[0].headings, 3);
 }
 

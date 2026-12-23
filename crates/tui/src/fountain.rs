@@ -125,7 +125,7 @@ fn place(located: &Located, out: &mut Analysis) {
         out.scenes.push(Scene {
             line,
             number: number.clone(),
-            heading: text.clone(),
+            heading: text.to_string(),
         });
         out.current = (Some(out.scenes.len() - 1), 0);
     } else {
@@ -291,7 +291,7 @@ mod tests {
             .elements
             .iter()
             .filter_map(|el| match el {
-                Element::SceneHeading { text, .. } => Some(text.clone()),
+                Element::SceneHeading { text, .. } => Some(text.to_string()),
                 _ => None,
             })
             .collect();
@@ -354,7 +354,7 @@ mod tests {
             .elements
             .iter()
             .filter_map(|el| match el {
-                Element::SceneHeading { text, .. } => Some(text.clone()),
+                Element::SceneHeading { text, .. } => Some(text.to_string()),
                 _ => None,
             })
             .collect()

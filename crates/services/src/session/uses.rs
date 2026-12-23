@@ -1,6 +1,6 @@
 //! Where scenes and characters occur, and what renaming them does to the script (D-08).
 
-use klappe_script::{heading_time, plain_text, Element};
+use klappe_script::{heading_time, plain_text, Element, Noted};
 
 use super::Session;
 use crate::script_refs::{self, ScriptChange};
@@ -131,9 +131,9 @@ impl Session {
 /// The time of day of the heading as printed (no notes, no emphasis marks), read by the script
 /// crate like the format check does; empty without one.
 pub(super) fn time_of(heading: &str) -> String {
-    heading_time(&plain_text(heading))
+    heading_time(&plain_text(&Noted::heading(heading)))
         .unwrap_or_default()
-        .to_owned()
+        .into_owned()
 }
 
 #[cfg(test)]

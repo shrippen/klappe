@@ -29,7 +29,7 @@ fn german() {
 
 fn heading(text: &str) -> Element {
     Element::SceneHeading {
-        text: text.to_owned(),
+        text: text.into(),
         number: None,
     }
 }
@@ -53,7 +53,10 @@ fn an_own_prefix_reads_as_a_heading() {
     assert_eq!(elements[1], heading("TRAUM. TURM"));
     assert!(matches!(elements[2], Element::Action(_)));
     assert_eq!(heading_place("TRAUM HOF - VORABEND"), "HOF");
-    assert_eq!(heading_time("TRAUM HOF - VORABEND"), Some("VORABEND"));
+    assert_eq!(
+        heading_time("TRAUM HOF - VORABEND").as_deref(),
+        Some("VORABEND")
+    );
     assert_eq!(heading_setting("TRAUM HOF"), None);
 }
 

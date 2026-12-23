@@ -11,7 +11,9 @@
 use std::collections::HashMap;
 
 use klappe_model::{free_random_id, IdCase, PageStart, RevisionColor, SceneNumbering, Version};
-use klappe_script::{compare, lines_text, parse_located, unify_newlines, Comparison};
+use klappe_script::{
+    compare, lines_text, parse_located, plain_text, unify_newlines, Bare, Comparison,
+};
 
 // A child, to read the pages' texts; beside this file, as `session/` is read flat by a test.
 #[path = "revision_strip.rs"]
@@ -255,8 +257,10 @@ fn page_text(lines: &[&str], typed: &HashMap<usize, String>, from: Spot, to: Spo
     };
 
     (from.0.min(end)..after.min(lines.len()))
-        .map(|i| part(i).trim())
-        .filter(|l| !l.is_empty())
+        .map(part)
+        // Notes are not on paper: a new one changes no page, not even between marks.
+        .filter(|l| !plain_text(l).trim().is_empty())
+        .map(|l| Bare::of(l).text().trim().to_owned())
         .collect::<Vec<_>>()
         .join("\n")
 }
