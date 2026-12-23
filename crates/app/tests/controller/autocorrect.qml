@@ -100,6 +100,18 @@ Window {
         return expect("a word between two", "ein neues Wort")
     }
 
+    // A doubled space is taken out again; both steps are in the history, the second as typed.
+    function spaceHolds() {
+        start("ein Wort")
+        view.doc.setCursor(4)
+        type(" ")
+        if (!expect("a doubled space", "ein Wort")) {
+            return false
+        }
+        view.undoText()
+        return expect("undo of the doubled space", "ein  Wort")
+    }
+
     function run() {
         const example = Qt.resolvedUrl("../../../../testdata/beispiel.klappe")
         if (!ctl.openProject(example)) {
@@ -150,7 +162,7 @@ Window {
             return
         }
 
-        if (!cursorHolds() || !wordFits()) {
+        if (!cursorHolds() || !wordFits() || !spaceHolds()) {
             return
         }
 

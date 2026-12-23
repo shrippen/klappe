@@ -60,9 +60,9 @@ QtObject {
 
     /// The source changed by typing, a replacement or an undo step (not by `load`).
     signal edited()
-    /// `typed`, one character from a key, is in the source and ends at `end`; a paste and
-    /// every other change is none.
-    signal keyed(int end, string typed)
+
+    /// The `ScriptAutocorrect` that is asked about typing from a key, never about a paste.
+    property var corrector: null
 
     property string _source: ""
     /// Per source line `{ text, runs, cols }` as `scriptShownJson` gives them, cleaned for the area.
@@ -432,13 +432,45 @@ QtObject {
     /// The area's text changed: the user typed, deleted or pasted. That is one change of the
     /// shown text, from which the source is written.
     function _onArea() {
+        // Reading the area copies all of its text: not for the doc's own changes.
+        if (_busy || loading) {
+            return
+        }
         const now = area.text
-        if (_busy || loading || now === _text) {
+        if (now === _text) {
             return
         }
 
         _tables()
         const old = _text
+        const { start, end, typed } = _changed(old, now)
+        const from = _shownSpot(start)
+        const to = _shownSpot(old.length - end)
+        _text = now
+
+        // A key before the typing set its emphasis, for this place only.
+        const chosen = _pending && _pending.at === start && old.length - end === start ? _pending : null
+        _pending = null
+        const change = { line: from.line, from: from.col, endLine: to.line, to: to.col,
+                         typed: typed, runs: _inherit(from, typed, chosen) }
+        const asked = _asked(change, chosen, start)
+        if (asked && asked.found && _takeCorrected(change, start, asked)) {
+            return
+        }
+
+        const done = controller.scriptEditJson(_source, JSON.stringify(change), _view)
+        if (done === "") {
+            return
+        }
+        _take(JSON.parse(done), ScriptDoc.Origin.Typed)
+        if (asked) {
+            _correctAfter(asked, start, typed)
+        }
+    }
+
+    /// What differs between `old` and `now`: `typed` stands at `start` of `now`, and the last
+    /// `end` characters of both are the same.
+    function _changed(old, now) {
         let start = _same(old, now, 0, ScriptDoc.Edge.Start)
         if (start > 0 && _isHigh(old.charCodeAt(start - 1))) {
             start--
@@ -455,21 +487,7 @@ QtObject {
             start = at
             typed = now.slice(start, now.length - end)
         }
-        const from = _shownSpot(start)
-        const to = _shownSpot(old.length - end)
-        _text = now
-
-        // A key before the typing set its emphasis, for this place only.
-        const chosen = _pending && _pending.at === start && old.length - end === start ? _pending : null
-        _pending = null
-        const change = { line: from.line, from: from.col, endLine: to.line, to: to.col,
-                         typed: typed, runs: _inherit(from, typed, chosen) }
-        const done = controller.scriptEditJson(_source, JSON.stringify(change), _view)
-        if (done === "") {
-            return
-        }
-        _take(JSON.parse(done), ScriptDoc.Origin.Typed)
-        _tellKeyed(start, typed)
+        return { start: start, end: end, typed: typed }
     }
 
     /// Where the `length` characters put into `old`, giving `now`, start: they end at the
@@ -486,10 +504,55 @@ QtObject {
         return same ? start : now.length - end - length
     }
 
-    /// Says so when `typed`, put in at shown position `start`, came from a key.
-    function _tellKeyed(start, typed) {
-        if (typed !== "" && tools && tools.takeTyped && tools.takeTyped() === typed) {
-            keyed(toSourceEnd(start + typed.length), typed)
+    /// Null unless `change`, at shown position `start`, came from a key; else what the
+    /// correction says about the source it will give, nothing where that cannot be guessed.
+    function _asked(change, chosen, start) {
+        const typed = change.typed
+        if (!corrector || typed === "" || !tools || !tools.takeTyped || tools.takeTyped() !== typed) {
+            return null
+        }
+        const over = chosen || change.endLine !== change.line || change.to !== change.from
+        const guess = over ? null : corrector.guess(_source, toSourceEnd(start), typed)
+
+        return guess || { text: "", found: null }
+    }
+
+    /// Makes `change` with its correction in one go, so it is drawn once, and records the two
+    /// as two steps. False, with nothing changed, where the source would not be the guessed
+    /// one corrected.
+    function _takeCorrected(change, start, guess) {
+        const from = guess.found.from
+        // The correction starts in what was typed, or this far before it.
+        const back = Math.max(guess.at - from, 0)
+        if (back > change.from) {
+            return false
+        }
+
+        const at = { line: change.line, col: change.from - back }
+        const corrected = Object.assign({}, change,
+                                        { from: at.col, typed: guess.instead,
+                                          runs: _inherit(at, guess.instead, null) })
+        const done = controller.scriptEditJson(_source, JSON.stringify(corrected), _view)
+        const res = done === "" ? null : JSON.parse(done)
+        if (!res || res.source !== guess.corrected) {
+            return false
+        }
+
+        _take(res, ScriptDoc.Origin.Typed, guess.steps)
+        setCursor(from + guess.found.put.length)
+        return true
+    }
+
+    /// Corrects, as a second change, a key that did not go in one go with its correction,
+    /// unless `asked` already found none for this very source.
+    function _correctAfter(asked, start, typed) {
+        if (!asked.found && asked.text === _source) {
+            return
+        }
+        const end = toSourceEnd(start + typed.length)
+        const found = corrector.find(_source, end, typed)
+        if (found) {
+            corrector.apply(found, end)
         }
     }
 
@@ -511,8 +574,9 @@ QtObject {
     }
 
     /// Makes the answer of the controller the state: the source, the lines, the drawn emphasis,
-    /// the area and the history. `origin` says whether the area holds the change already.
-    function _take(res, origin) {
+    /// the area and the history. `origin` says whether the area holds the change already;
+    /// `steps`, where given, are what the history gets instead of the change.
+    function _take(res, origin, steps) {
         _pending = null
         _tables()
         const count = res.to - res.from
@@ -532,11 +596,18 @@ QtObject {
         }
         _show(shownStart, origin === ScriptDoc.Origin.Typed ? shown.length : count, shown)
         _rev++
+        // A correction can take out all that was typed; the history holds both all the same.
+        if (steps && _recording && tools && tools.record) {
+            for (const step of steps) {
+                tools.record(step.at, step.removed, step.put)
+                seal()
+            }
+        }
         if (unchanged) {
             return
         }
 
-        if (_recording && tools && tools.record) {
+        if (!steps && _recording && tools && tools.record) {
             _record(at, before, after)
         }
         edited()

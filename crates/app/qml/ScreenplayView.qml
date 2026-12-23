@@ -219,7 +219,7 @@ RowLayout {
         controller: view.controller
         tools: view.tools
         onEdited: view.sourceEdited()
-        onKeyed: (end, typed) => autocorrect.typed(end, typed)
+        corrector: autocorrect
     }
     ScriptAutocorrect {
         id: autocorrect

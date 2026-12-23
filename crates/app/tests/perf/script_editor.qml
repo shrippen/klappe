@@ -1,4 +1,5 @@
 import QtQuick
+import QtTest
 import io.github.shrippen.klappe
 import "../controller/lib"
 import "../../qml"
@@ -7,14 +8,17 @@ import "../../qml"
 // build, quiet machine): `cargo test --release -p klappe-app the_editor_of_120_pages -- --ignored
 // --nocapture`. The numbers are in planung/STAND.md. Loading goes up to the text being laid
 // out; a key goes up to the lines being set and the text sent after the pause being scheduled.
-Item {
+Window {
     id: root
+
+    // Shown, so a key reaches the editor.
+    width: 1200
+    height: 800
+    visible: true
 
     /// Loading 120 pages, and a key: one frame (D-36).
     readonly property int loadMs: 300
     readonly property int keyMs: 16
-    /// A corrected key is two edits of the text.
-    readonly property int correctedMs: 2 * keyMs
     readonly property int keys: 30
     readonly property int pages: 120
     readonly property int linesPerPage: 50
@@ -24,8 +28,7 @@ Item {
     Texts { id: texts; source: ctl.texts }
     ScreenplayView {
         id: view
-        width: 1200
-        height: 800
+        anchors.fill: parent
         texts: texts
         controller: ctl
     }
@@ -53,6 +56,8 @@ Item {
         times.sort((a, b) => a - b)
         return times[Math.floor(times.length / 2)]
     }
+
+    TestEvent { id: events }
 
     Timer {
         interval: 0
@@ -86,21 +91,35 @@ Item {
             const key = median(times)
             console.log("perf script editor: a key:", key, "ms (median of", keys + ")")
 
-            // A key that is corrected (K-25) writes the source twice: a quote becomes „.
+            // The same pressed as a key, the measure for a corrected one.
+            const pressed = []
+            area.forceActiveFocus()
+            for (let i = 0; i < keys; i++) {
+                area.insert(area.cursorPosition, " ")
+                start = Date.now()
+                events.keyClickChar("y", Qt.NoModifier, -1)
+                pressed.push(Date.now() - start)
+            }
+            console.log("perf script editor: a pressed key:", median(pressed), "ms")
+
+            // A key that is corrected (K-25): a quote becomes „.
             const quotes = []
             for (let i = 0; i < keys; i++) {
                 area.insert(area.cursorPosition, " ")
                 start = Date.now()
-                area.insert(area.cursorPosition, '"')
-                view.autocorrect.typed(view.doc.cursor, '"')
+                events.keyClickChar('"', Qt.NoModifier, -1)
                 quotes.push(Date.now() - start)
             }
             const quote = median(quotes)
             console.log("perf script editor: a corrected key:", quote, "ms")
+            const corrected = view.doc.read().split("„").length - 1
+            if (corrected !== keys) {
+                return root.fail("corrected " + corrected + " of " + keys + " keys")
+            }
 
-            if (loaded > loadMs || key > keyMs || quote > correctedMs) {
+            if (loaded > loadMs || key > keyMs || quote > keyMs) {
                 return root.fail("over the budgets: load " + loaded + " ms (" + loadMs + "), key " + key
-                                 + " ms, corrected key " + quote + " ms (" + correctedMs + ")")
+                                 + " ms, corrected key " + quote + " ms")
             }
             Qt.exit(0)
         }
