@@ -634,6 +634,14 @@ ColumnLayout {
                     list.openMenu(row.scene, row, row.leadingWidth, row.height)
                 }
             }
+            // A press chooses this row: the focus is due to no other, even if the menu it
+            // closes saw the project change.
+            onPressedChanged: {
+                if (pressed) {
+                    list.focusHeir = ""
+                    list.menuKey = list.keyOf(modelData)
+                }
+            }
             selected: !section && scene.id !== "" && scene.id === list.controller.sceneId
             Accessible.name: lined ? text + ", " + StrandData.listed(list.texts, strands) : text
             Accessible.description: section ? list.describeSection(modelData) : list.describe(scene)
