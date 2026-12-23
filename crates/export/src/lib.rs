@@ -170,6 +170,12 @@ pub fn treatment_pdf(treatment: &Treatment, paper: Paper) -> Result<Vec<u8>, Exp
     treatment::treatment_pdf(treatment, paper)
 }
 
+/// The colours highlighted figures get, in order, from the first again when they run out
+/// (K-15): for a surface that shows which is whose.
+pub fn highlight_colors() -> Vec<[u8; 3]> {
+    (0..).map_while(palette::highlight_once).collect()
+}
+
 /// The pages `script_pdf` prints, each text where it stands on the paper, for a surface that
 /// shows them (D-15).
 pub fn script_sheet_pages(sheet: &ScriptSheet) -> Vec<SheetPage> {

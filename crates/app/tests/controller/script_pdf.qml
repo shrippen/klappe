@@ -25,6 +25,15 @@ Item {
         return request.status === 200 ? request.responseText.length : -1
     }
 
+    // The request as the print dialog words it: scene numbers shown, no marks.
+    function request(more) {
+        return JSON.stringify(Object.assign({ paper: "letter", numbers: true, scope: "book" }, more))
+    }
+
+    function preview(more) {
+        return JSON.parse(ctl.previewScript(request(more), -1))
+    }
+
     Timer {
         interval: 0
         running: true
@@ -41,7 +50,7 @@ Item {
                 return root.fail("the file offered is " + ctl.scriptFile("pdf"))
             }
 
-            if (ctl.exportScript("letter", "shown", "off", "book", "", base + "/Leer.pdf") || size(base + "/Leer.pdf") !== -1) {
+            if (ctl.exportScript(request({}), base + "/Leer.pdf") || size(base + "/Leer.pdf") !== -1) {
                 return root.fail("a project without screenplay wrote a PDF")
             }
             if (script().paper !== "a4") {
@@ -49,7 +58,7 @@ Item {
             }
 
             ctl.editScript("INT. SAAL - TAG\n\nAnna tritt ein.\n")
-            if (!ctl.exportScript("letter", "shown", "off", "book", "", base + "/Buch Ärger")) {
+            if (!ctl.exportScript(request({}), base + "/Buch Ärger")) {
                 return root.fail("export failed: " + ctl.status)
             }
             if (size(base + "/Buch Ärger.pdf") <= 0) {
@@ -64,33 +73,78 @@ Item {
 
             // K-12: the scope of the output. A list the book lacks is told in words and writes
             // nothing; a scene the book has is written; changed pages need a locked version.
-            if (ctl.printPartError("scenes", "1", "a4") !== "" || ctl.printPartError("pages", "1", "a4") !== "") {
-                return root.fail("a list the book has was refused: " + ctl.printPartError("scenes", "1", "a4"))
+            for (const good of [["scenes", "1"], ["pages", "1"]]) {
+                const laid = preview({ scope: good[0], selection: good[1] })
+                if (laid.error !== "" || laid.pages < 1) {
+                    return root.fail("a list the book has was refused: " + JSON.stringify(laid))
+                }
             }
             for (const bad of [["scenes", "7"], ["scenes", ""], ["pages", "x?"], ["sides", "Nobody"]]) {
-                if (ctl.printPartError(bad[0], bad[1], "a4") === "") {
+                if (preview({ scope: bad[0], selection: bad[1] }).error === "") {
                     return root.fail("no message for " + bad)
                 }
             }
-            if (ctl.exportScript("letter", "shown", "off", "scenes", "7", base + "/Szene7") || size(base + "/Szene7.pdf") !== -1) {
+            if (ctl.exportScript(request({ scope: "scenes", selection: "7" }), base + "/Szene7") || size(base + "/Szene7.pdf") !== -1) {
                 return root.fail("an unknown scene wrote a PDF")
             }
-            if (!ctl.exportScript("letter", "shown", "off", "scenes", "1", base + "/Szene1") || size(base + "/Szene1.pdf") <= 0) {
+            if (!ctl.exportScript(request({ scope: "scenes", selection: "1" }), base + "/Szene1") || size(base + "/Szene1.pdf") <= 0) {
                 return root.fail("scene 1 was not written: " + ctl.status)
             }
-            if (ctl.exportScript("letter", "shown", "on", "changed", "", base + "/Geaendert") || size(base + "/Geaendert.pdf") !== -1) {
+            if (ctl.exportScript(request({ scope: "changed", revisions: true }), base + "/Geaendert") || size(base + "/Geaendert.pdf") !== -1) {
                 return root.fail("changed pages without a locked version wrote a PDF")
             }
             // The dialog is told before a file is asked for.
             if (ctl.lockVersion("Drehfassung") !== "") {
                 return root.fail("the version was not locked: " + ctl.status)
             }
-            if (ctl.printPartError("changed", "", "letter") === "") {
+            if (preview({ scope: "changed" }).error === "") {
                 return root.fail("no message although no page changed")
             }
 
+            // D-81: the preview hands out one page, with the first recipient across it, and
+            // keeps neither paper nor head.
+            const head = { top_left: "Entwurf", top_center: "", top_right: "", bottom_left: "",
+                           bottom_center: "", bottom_right: "", first_page: true }
+            if (preview({ paper: "a4", recipients: ["Dora"], lines: head }).error !== "") {
+                return root.fail("the preview was refused")
+            }
+            const page = JSON.parse(ctl.previewPage(0))
+            if (page.pages.length !== 1 || page.pages[0].watermark.text !== "Dora"
+                    || !page.pages[0].texts.some(t => t.text === "Entwurf")) {
+                return root.fail("unexpected preview page: " + JSON.stringify(page))
+            }
+            if (script().paper !== "letter" || JSON.parse(ctl.pageLinesJson()).top_left !== "") {
+                return root.fail("a preview changed the project")
+            }
+
+            // K-16: one recipient is offered by name, several go into a folder, and files
+            // there are named before they are overwritten.
+            const two = request({ recipients: ["Dora", "Emil"] })
+            const target = JSON.parse(ctl.printTarget(request({ recipients: ["Dora"] })))
+            if (target.count !== 1 || !target.url.endsWith("/Nachtwache%20-%20Dora.pdf") && !target.url.endsWith("/Nachtwache - Dora.pdf")) {
+                return root.fail("unexpected target: " + JSON.stringify(target))
+            }
+            let outcome = JSON.parse(ctl.exportScriptFolder(two, base, "keep"))
+            if (!outcome.done || ctl.status.indexOf("2 PDF") < 0 || size(base + "/Nachtwache - Emil.pdf") <= 0) {
+                return root.fail("two PDFs were not written: " + ctl.status)
+            }
+            outcome = JSON.parse(ctl.exportScriptFolder(two, base, "keep"))
+            if (outcome.done || outcome.exist.length !== 2) {
+                return root.fail("files there were not named: " + JSON.stringify(outcome))
+            }
+            if (!JSON.parse(ctl.exportScriptFolder(two, base, "overwrite")).done) {
+                return root.fail("overwriting failed: " + ctl.status)
+            }
+            const jo = ctl.addPerson("Jo Berg", "costume")
+            if (jo === "" || !JSON.parse(ctl.recipientList()).some(r => r.name === "Jo Berg")) {
+                return root.fail("the team is not offered: " + ctl.recipientList())
+            }
+            if (JSON.parse(ctl.highlightColors()).length !== 4) {
+                return root.fail("no highlight colours: " + ctl.highlightColors())
+            }
+
             // Typing the name without the extension does not replace the file under it.
-            if (ctl.exportScript("a4", "shown", "off", "book", "", base + "/Buch Ärger")) {
+            if (ctl.exportScript(request({ paper: "a4" }), base + "/Buch Ärger")) {
                 return root.fail("export over an existing file by typing its name reported success")
             }
             if (script().paper !== "letter") {

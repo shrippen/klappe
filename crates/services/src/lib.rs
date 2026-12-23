@@ -80,6 +80,7 @@ pub use figures::{name_from_capitals, FigureChoice, PendingFigure};
 pub use folder::{
     archive_project, folder_named, move_project, rename_project, trash_project, Renamed,
 };
+pub use klappe_export::highlight_colors;
 pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
 pub use lint_text::{lint_fix, lint_lines, lint_rows, FixReach, LintRow};
@@ -113,6 +114,7 @@ pub use script_refs::{ChangeKind, ScriptChange};
 pub use session::track_of;
 pub use session::treatment_missing_text;
 pub use session::video_frame_count;
+pub use session::PrintOrder;
 pub use session::{
     Aim, Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
     ExportOptions, Fade, FigureAnswer, Goto, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
