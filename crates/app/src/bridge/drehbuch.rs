@@ -8,12 +8,13 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
     can_suggest, cue_above, enter_step, error_text, line_slot, move_entry, outline, outline_info,
-    parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
-    typed_caps, visible_entries, Align, Context, EnterStep, FormatCheck, FormatCheckRow, Gap,
-    ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry, OutlineKind, PlacedBox,
-    PrintUnderline, RevisionStrip, Revisions, SceneContinued, SceneNumbering, SceneNumbers,
-    ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage,
-    Slot, Switch, TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
+    parse_located, refold, sections_around, set_title_fields, suggest, tab_step, text_kinds,
+    title_fields, typed_caps, visible_entries, Align, Context, EnterStep, FoldMemory, FormatCheck,
+    FormatCheckRow, Gap, ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry,
+    OutlineKind, PlacedBox, PrintUnderline, RevisionStrip, Revisions, SceneContinued,
+    SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPages, ScriptPaper, ScriptPrint,
+    ScriptSetup, ScriptWords, SheetPage, Slot, Switch, TextKind, Vocabulary, SCRIPT_ASCENT_PT,
+    SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -509,6 +510,23 @@ impl qobject::Controller {
         };
 
         q(&breaks_json(s.script_pages()))
+    }
+
+    pub(super) fn refold_outline(mut self: Pin<&mut Self>, folded: &QString) -> QString {
+        let folded: HashSet<String> = serde_json::from_str(&folded.to_string()).unwrap_or_default();
+        let mut memory = std::mem::take(&mut self.as_mut().rust_mut().get_mut().tools.folds);
+        // With nothing folded and nothing kept there is nothing to carry over.
+        let idle = folded.is_empty() && memory == FoldMemory::default();
+        let Some(s) = self.as_mut().session().filter(|_| !idle) else {
+            return q("[]");
+        };
+
+        let rows = s.overview().scenes.into_iter();
+        let ids = rows.filter_map(|r| Some((r.line?, r.id))).collect();
+        let folded = refold(&folded, &mut memory, &outline(s.script_text()), &ids);
+        self.as_mut().rust_mut().get_mut().tools.folds = memory;
+
+        q(&json!(folded).to_string())
     }
 
     pub(super) fn script_outline_json(mut self: Pin<&mut Self>, folded: &QString) -> QString {

@@ -2,7 +2,8 @@
 //! last page layout, its printed number and the key a folded section is remembered by. The
 //! window and the terminal take them from here and only show and fold.
 
-use std::collections::HashSet;
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use klappe_script::{length_text, Entry, EntryKind};
 
@@ -83,6 +84,177 @@ pub fn outline_info(entries: &[Entry], pages: Option<&ScriptPages>) -> Vec<Outli
             }
         })
         .collect()
+}
+
+/// What `refold` keeps between two states of an outline; the default knows nothing.
+#[derive(Debug, Default, PartialEq)]
+pub struct FoldMemory {
+    /// The sections last seen, by level and title, each group in text order.
+    seen: HashMap<Title, Vec<Like>>,
+    /// Folded sections with scenes whose title is gone, for now or for good. A heading being
+    /// typed in front of one hides its title until Enter.
+    lost: Vec<(Title, Like)>,
+}
+
+type Title = (usize, String);
+
+/// One of the sections with the same level and title, with what its scenes are known by.
+#[derive(Debug, PartialEq)]
+struct Like {
+    key: String,
+    ids: Vec<String>,
+    headings: Vec<String>,
+}
+
+/// The sections of `entries`; `ids` holds the register's id of a scene by its heading line.
+fn like_sections(entries: &[Entry], ids: &HashMap<usize, String>) -> HashMap<Title, Vec<Like>> {
+    let mut groups: HashMap<_, Vec<_>> = HashMap::new();
+    let mut taken = HashSet::new();
+
+    for section in entries {
+        let EntryKind::Section(level) = section.kind else {
+            continue;
+        };
+        let inside =
+            |e: &&Entry| e.scene.is_some() && e.line > section.line && e.line < section.end;
+        let scenes: Vec<&Entry> = entries.iter().filter(inside).collect();
+        let group = groups.entry((level, section.text.clone())).or_default();
+
+        group.push(Like {
+            key: key_of(section, &mut taken),
+            ids: scenes
+                .iter()
+                .filter_map(|e| ids.get(&e.line).cloned())
+                .collect(),
+            headings: scenes.iter().map(|e| e.text.clone()).collect(),
+        });
+    }
+    groups
+}
+
+/// How many of `was` are in `now`, each counted once.
+fn shared(was: &[String], now: &[String]) -> usize {
+    let mut left: Vec<&String> = now.iter().collect();
+
+    was.iter()
+        .filter(|w| {
+            let found = left.iter().position(|n| n == w);
+            found.map(|i| left.swap_remove(i)).is_some()
+        })
+        .count()
+}
+
+/// Shared ids count before shared headings.
+fn likeness(was: &Like, now: &Like) -> (usize, usize) {
+    (
+        shared(&was.ids, &now.ids),
+        shared(&was.headings, &now.headings),
+    )
+}
+
+/// Which of `now` each of `was` is, as `(was, now)`, and how many of these pairs share
+/// scenes: those come first, the most alike before others, the nearer place on a tie. The
+/// rest goes by order.
+fn same_sections(was: &[Like], now: &[Like]) -> (Vec<(usize, usize)>, usize) {
+    let mut alike = Vec::new();
+    for (i, w) in was.iter().enumerate() {
+        for (j, n) in now.iter().enumerate() {
+            let score = likeness(w, n);
+            if score != (0, 0) {
+                alike.push((Reverse(score), i.abs_diff(j), i, j));
+            }
+        }
+    }
+    alike.sort_unstable();
+
+    let mut pairs = Vec::new();
+    let mut free_was: BTreeSet<usize> = (0..was.len()).collect();
+    let mut free_now: BTreeSet<usize> = (0..now.len()).collect();
+    for (_, _, i, j) in alike {
+        if free_was.contains(&i) && free_now.contains(&j) {
+            free_was.remove(&i);
+            free_now.remove(&j);
+            pairs.push((i, j));
+        }
+    }
+
+    let by_scenes = pairs.len();
+    pairs.extend(free_was.into_iter().zip(free_now));
+    (pairs, by_scenes)
+}
+
+impl FoldMemory {
+    /// The keys of `now` that fold the sections of `title` that were folded; `gone` takes the
+    /// keys that no longer mean the section they were set on.
+    fn carry(
+        &mut self,
+        title: &Title,
+        now: &[Like],
+        collapsed: &HashSet<String>,
+        gone: &mut HashSet<String>,
+    ) -> Vec<String> {
+        let was = self.seen.remove(title).unwrap_or_default();
+        let (pairs, by_scenes) = same_sections(&was, now);
+        let mut folded: Vec<String> = pairs
+            .iter()
+            .filter(|&&(i, _)| collapsed.contains(&was[i].key))
+            .map(|&(_, j)| now[j].key.clone())
+            .collect();
+
+        // A lost section is back: its scenes stand under the title again.
+        let known: HashSet<usize> = pairs[..by_scenes].iter().map(|&(_, j)| j).collect();
+        self.lost.retain(|(lost_title, lost)| {
+            let back = now.iter().enumerate().find(|(j, n)| {
+                lost_title == title && !known.contains(j) && likeness(lost, n) != (0, 0)
+            });
+            folded.extend(back.map(|(_, n)| n.key.clone()));
+            back.is_none()
+        });
+
+        // Keys change only for a title seen before and still there: without a section of it,
+        // the key of an empty one stays, for when it returns.
+        if !was.is_empty() && !now.is_empty() {
+            gone.extend(was.iter().chain(now).map(|s| s.key.clone()));
+        }
+        let paired: HashSet<usize> = pairs.iter().map(|&(i, _)| i).collect();
+        for (i, section) in was.into_iter().enumerate() {
+            let folded_away = !paired.contains(&i) && collapsed.contains(&section.key);
+            if folded_away && !section.headings.is_empty() {
+                gone.insert(section.key.clone());
+                self.lost.push((title.clone(), section));
+            }
+        }
+
+        folded
+    }
+}
+
+/// The keys of the folded sections as `entries` name them, after `memory` saw the outline they
+/// were set on. Sections with the same title are known by their scenes (`ids`: the register's
+/// id of a scene by its heading line, else its heading), then by their order.
+pub fn refold(
+    collapsed: &HashSet<String>,
+    memory: &mut FoldMemory,
+    entries: &[Entry],
+    ids: &HashMap<usize, String>,
+) -> HashSet<String> {
+    if collapsed.is_empty() && memory.lost.is_empty() {
+        *memory = FoldMemory::default();
+        return HashSet::new();
+    }
+    let mut now = like_sections(entries, ids);
+    let titles: HashSet<Title> = memory.seen.keys().chain(now.keys()).cloned().collect();
+    let mut gone = HashSet::new();
+    let mut folded = Vec::new();
+
+    for title in &titles {
+        let group = now.get(title).map_or(&[][..], Vec::as_slice);
+        folded.extend(memory.carry(title, group, collapsed, &mut gone));
+    }
+    memory.seen = std::mem::take(&mut now);
+
+    let untouched = collapsed.iter().filter(|k| !gone.contains(*k));
+    untouched.cloned().chain(folded).collect()
 }
 
 /// The total of the scenes inside `section`, empty when none is laid out.
@@ -179,6 +351,117 @@ mod tests {
         assert_eq!(
             keys,
             ["1Akt I", "1Akt I#2", "1Akt I#3", "1Akt I#4", "2Akt I"]
+        );
+    }
+
+    /// Outline text written short: `A` is the section "Akt", `B` "Bild", `x` a scene `INT. x`.
+    fn book(parts: &str) -> Vec<Entry> {
+        let text: String = parts
+            .split_whitespace()
+            .map(|p| match p {
+                "A" => "# Akt\n\n".to_string(),
+                "B" => "# Bild\n\n".to_string(),
+                _ => format!("INT. {p}\n\n"),
+            })
+            .collect();
+
+        outline(&text)
+    }
+
+    /// The keys folded after the book went through `states`.
+    fn through(keys: &[&str], states: &[&str]) -> Vec<String> {
+        let mut keys = keys.iter().map(|k| k.to_string()).collect();
+        let mut memory = FoldMemory::default();
+        for state in states {
+            keys = refold(&keys, &mut memory, &book(state), &HashMap::new());
+        }
+
+        let mut out: Vec<_> = keys.into_iter().collect();
+        out.sort();
+        out
+    }
+
+    fn folded(keys: &[&str], before: &str, after: &str) -> Vec<String> {
+        through(keys, &[before, after])
+    }
+
+    const FIRST: &str = "1Akt";
+    const SECOND: &str = "1Akt#2";
+    const THIRD: &str = "1Akt#3";
+
+    #[test]
+    fn a_third_like_section_before_leaves_the_folded_one_folded() {
+        assert_eq!(folded(&[FIRST], "A x A y", "A z A x A y"), [SECOND]);
+        assert_eq!(folded(&[SECOND], "A x A y", "A A x A y"), [THIRD]);
+        // A key left over from an earlier section does not fold the new one.
+        assert_eq!(folded(&[FIRST, THIRD], "A x A y", "A x A y A z"), [FIRST]);
+    }
+
+    #[test]
+    fn swapped_twins_keep_their_state() {
+        assert_eq!(folded(&[FIRST], "A x A y", "A y A x"), [SECOND]);
+        assert_eq!(folded(&[SECOND], "A x A y", "A y A x"), [FIRST]);
+    }
+
+    #[test]
+    fn a_deleted_first_twin_leaves_the_other_as_it_was() {
+        assert_eq!(folded(&[SECOND], "A x A y", "A y"), [FIRST]);
+        assert!(folded(&[FIRST], "A x A y", "A y").is_empty());
+    }
+
+    #[test]
+    fn changed_scenes_leave_the_section_folded() {
+        // Typed below, a scene added, removed, renamed.
+        assert_eq!(folded(&[SECOND], "A x A y", "A x q A y"), [SECOND]);
+        assert_eq!(folded(&[SECOND], "A x A y", "A x A y q"), [SECOND]);
+        assert_eq!(folded(&[SECOND], "A x A y q", "A x A q"), [SECOND]);
+        assert_eq!(folded(&[SECOND], "A x A y", "A x A q"), [SECOND]);
+        assert_eq!(folded(&[SECOND], "A x A y", "A x A"), [SECOND]);
+    }
+
+    /// Nothing tells them apart: the order counts.
+    #[test]
+    fn empty_or_like_filled_twins_go_by_order() {
+        assert_eq!(folded(&[SECOND], "A A", "A A A"), [SECOND]);
+        assert_eq!(folded(&[FIRST], "A x A x", "A x A x A x"), [FIRST]);
+        assert_eq!(folded(&[SECOND], "A x A x", "A x"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_title_of_its_own_stays_as_it_was() {
+        assert_eq!(folded(&[FIRST], "A x", "w A q"), [FIRST]);
+        // Renamed it is open, renamed back folded, with or without scenes.
+        assert!(folded(&[FIRST], "A x", "B x").is_empty());
+        assert_eq!(through(&[FIRST], &["A x", "B x", "A x"]), [FIRST]);
+        assert_eq!(through(&[FIRST], &["A", "B", "A"]), [FIRST]);
+        assert_eq!(folded(&[], "A x A y", "A y A x"), Vec::<String>::new());
+    }
+
+    /// While a heading is typed in front of a folded one, its title is hidden.
+    #[test]
+    fn a_section_keeps_its_state_while_its_title_is_hidden() {
+        assert_eq!(through(&[FIRST], &["A x", "B x", "A A x"]), [SECOND]);
+        assert_eq!(
+            through(&[FIRST], &["A x A y", "B x A y", "A A x A y"]),
+            [SECOND]
+        );
+    }
+
+    /// The register's ids tell twins with the same headings apart.
+    #[test]
+    fn scene_ids_count_before_headings() {
+        let entries = book("A x A x");
+        let ids = |ids: [&str; 2]| -> HashMap<usize, String> {
+            let scenes = entries.iter().filter(|e| e.scene.is_some());
+            scenes.map(|e| e.line).zip(ids.map(String::from)).collect()
+        };
+        let mut memory = FoldMemory::default();
+        let keys = HashSet::from([FIRST.to_string()]);
+        let keys = refold(&keys, &mut memory, &entries, &ids(["1", "2"]));
+
+        assert_eq!(
+            refold(&keys, &mut memory, &entries, &ids(["2", "1"])),
+            HashSet::from([SECOND.to_string()])
         );
     }
 }

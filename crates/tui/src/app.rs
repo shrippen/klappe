@@ -1,12 +1,12 @@
 //! The editor's state and what keys and the mouse do to it; no drawing, no terminal.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use klappe_services::{
-    error_text, load_notes_text, outline_info, BookLinks, OnOutside, OutlineInfo, Saved,
-    SceneLinks, ServiceError, Session, Slot, WordLists,
+    error_text, load_notes_text, outline_info, refold, BookLinks, FoldMemory, OnOutside,
+    OutlineEntry, OutlineInfo, Saved, SceneLinks, ServiceError, Session, Slot, WordLists,
 };
 use ratatui::layout::Rect;
 
@@ -139,6 +139,7 @@ pub struct App {
     pub(crate) list_sel: usize,
     /// Sections folded in the outline, by the key of `outline_info`.
     collapsed: HashSet<String>,
+    folds: FoldMemory,
     /// What is typed to narrow the outline.
     pub(crate) list_filter: String,
     /// Where the outline's rows were drawn, for the mouse.
@@ -217,6 +218,7 @@ impl App {
             unanswered: Vec::new(),
             list_sel: 0,
             collapsed: HashSet::new(),
+            folds: FoldMemory::default(),
             list_filter: String::new(),
             list_area: Rect::default(),
             scroll: 0,
@@ -348,7 +350,8 @@ impl App {
         }
         self.built_for = Some((key.0, key.1, key.2, words.clone()));
 
-        self.analysis = analyse(self.editor.lines());
+        let before = std::mem::replace(&mut self.analysis, analyse(self.editor.lines()));
+        self.refold(&before.outline);
         self.pair_links();
         self.outline_info = outline_info(&self.analysis.outline, self.pages());
         self.apply_pending();
@@ -366,6 +369,17 @@ impl App {
         self.list_sel = self
             .list_sel
             .min(self.analysis.outline.len().saturating_sub(1));
+    }
+
+    /// Carries the folded sections from the outline `before` over to the one now.
+    fn refold(&mut self, before: &[OutlineEntry]) {
+        // The register's lines are those of the saved text: headings alone tell twins apart.
+        let ids = HashMap::new();
+
+        // `before` first: what is folded was set on it.
+        for entries in [before, &self.analysis.outline] {
+            self.collapsed = refold(&self.collapsed, &mut self.folds, entries, &ids);
+        }
     }
 
     fn clamp_scroll(&mut self) {

@@ -97,6 +97,16 @@ TestCase {
         tryCompare(findChild(list, "section.4"), "text", "Finalexyz")
     }
 
+    // What was folded belongs to the project before, also with like titles in the next one.
+    function test_another_project_starts_unfolded() {
+        const view = make()
+        view.sceneList.collapsed = { "1Akt I": true }
+
+        fake.projectOpened()
+
+        compare(Object.keys(view.sceneList.collapsed), [])
+    }
+
     function test_the_text_is_in_the_editor() {
         const view = make()
 
