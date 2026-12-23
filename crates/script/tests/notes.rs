@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 
 use klappe_model::{LineSlack, WordLists};
 use klappe_script::{
-    check, find_all, heading_place, heading_setting, heading_time, inline_notes, paginate, parse,
-    parse_located, plain_text, replace_hits, use_words, Case, ContdAfterAction, Element,
-    PageOptions, PageSize, Query, Words,
+    check, find_all, heading_place, heading_setting, heading_time, inline_notes, number_scenes,
+    paginate, parse, parse_located, plain_text, replace_hits, use_words, Case, ContdAfterAction,
+    Element, NumberMode, NumberRules, PageOptions, PageSize, Query, Words, OMITTED_DE,
 };
 
 const NOTES: [&str; 5] = [
@@ -324,4 +324,57 @@ fn replacing_keeps_every_note() {
     }
 
     assert_none(&failed);
+}
+
+/// Automatic numbering drops a struck heading, never what someone noted on it.
+#[test]
+fn a_struck_heading_leaves_its_notes() {
+    let rules = NumberRules {
+        mode: NumberMode::Automatic,
+        first: 1,
+        omitted: OMITTED_DE,
+        locked: &[],
+        holders: &[],
+    };
+    let cases = [
+        (".ENTFÄLLT #2# [[Grund: Ort fehlt]]", "[[Grund: Ort fehlt]]"),
+        (".ENTFÄLLT [[warum]] #12#", "[[warum]]"),
+        ("[[a]] .OMITTED [[b (c]] #2#", "[[a]] [[b (c]]"),
+    ];
+
+    for (struck, note) in cases {
+        for end in ["\n", "\r\n"] {
+            let book =
+                |middle: &str| ["INT. SAAL - TAG", "", middle, "", "INT. HOF - TAG", ""].join(end);
+            let wanted = book(note)
+                .replace("SAAL - TAG", "SAAL - TAG #1#")
+                .replace("HOF - TAG", "HOF - TAG #2#");
+
+            assert_eq!(number_scenes(&book(struck), &rules), wanted, "{struck}");
+        }
+    }
+}
+
+/// Note lines without a blank line between them are read in one pass: ten times the lines
+/// take about ten times as long, not a hundred times.
+#[test]
+fn a_block_of_note_lines_reads_in_one_pass() {
+    // The best of several runs: load on the machine only ever adds time.
+    let best = |lines: usize| {
+        let text = "[[x]] [[y]]\n".repeat(lines);
+        let runs = (0..5).map(|_| {
+            let start = std::time::Instant::now();
+            assert!(!parse(&text).elements.is_empty());
+            start.elapsed()
+        });
+
+        runs.min().expect("runs")
+    };
+
+    let (short, long) = (best(200), best(2000));
+
+    assert!(
+        long < short * 40,
+        "200 lines {short:?}, 2000 lines {long:?}"
+    );
 }

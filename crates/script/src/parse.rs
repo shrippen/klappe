@@ -380,6 +380,9 @@ pub(crate) fn parse_elements(text: &str) -> Vec<Element> {
 /// The elements of the text and, for each, the lines it stands on.
 fn parse_with_lines(text: &str) -> (Vec<Element>, Vec<Range<usize>>) {
     let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+    let above = blanks_beside(lines.iter());
+    let mut below = blanks_beside(lines.iter().rev());
+    below.reverse();
     let mut out = Vec::new();
     let mut spans = Vec::new();
     let mut i = 0;
@@ -391,8 +394,8 @@ fn parse_with_lines(text: &str) -> (Vec<Element>, Vec<Range<usize>>) {
         }
 
         let around = Around {
-            prev_blank: beside(lines[..i].iter().rev()),
-            next_blank: beside(lines[i + 1..].iter()),
+            prev_blank: above[i],
+            next_blank: below[i],
         };
         let used = parse_at(&lines, i, &around, &mut out);
 
@@ -422,11 +425,21 @@ fn is_blank(line: &str) -> bool {
     line.trim().is_empty()
 }
 
-/// Whether the next line of `lines` that is not notes only is blank, or there is none.
-fn beside<'a>(mut lines: impl Iterator<Item = &'a &'a str>) -> bool {
+/// Per line whether the one before it in `lines` is blank or missing; lines of notes only
+/// are passed over. One pass, so a long block of notes stays cheap.
+fn blanks_beside<'a>(lines: impl Iterator<Item = &'a &'a str>) -> Vec<bool> {
+    let mut blank = true;
+
     lines
-        .find(|l| !Bare::of(l).is_notes_only())
-        .is_none_or(|l| is_blank(l))
+        .map(|line| {
+            let beside = blank;
+            if !Bare::of(line).is_notes_only() {
+                blank = is_blank(line);
+            }
+
+            beside
+        })
+        .collect()
 }
 
 /// Parses the element starting at line `i`; returns the number of lines it used. The rules
