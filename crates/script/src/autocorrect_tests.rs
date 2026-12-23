@@ -19,7 +19,9 @@ fn type_with(
     for key in keys.chars() {
         head.push(key);
         let text = format!("{head}{after}");
-        if let Some(done) = autocorrect(&text, head.len(), key, rules, language) {
+        // Typed from where `before` ends.
+        let found = autocorrect(&text, head.len(), key, before.len(), rules, language);
+        if let Some(done) = found {
             head.truncate(done.from);
             head.push_str(&done.put);
         }
@@ -222,9 +224,9 @@ fn every_rule_can_be_switched_off() {
 fn nothing_for_a_place_that_is_none() {
     let rules = Autocorrect::default();
 
-    assert_eq!(autocorrect("ab", 9, 'b', &rules, DE), None);
-    assert_eq!(autocorrect("ab", 0, 'b', &rules, DE), None);
-    assert_eq!(autocorrect("ab", 2, 'x', &rules, DE), None);
+    assert_eq!(autocorrect("ab", 9, 'b', 0, &rules, DE), None);
+    assert_eq!(autocorrect("ab", 0, 'b', 0, &rules, DE), None);
+    assert_eq!(autocorrect("ab", 2, 'x', 0, &rules, DE), None);
 }
 
 /// A cue has no speech yet while it is typed: another quote or dash would make it another figure.
@@ -327,5 +329,126 @@ fn a_note_does_not_change_what_a_line_is() {
     ] {
         let done = type_with(before, keys, after, &Autocorrect::default(), DE);
         assert_eq!(done, format!("{before}{want}{after}"), "{before}");
+    }
+}
+
+/// `I` alone is no name in capitals: speech and action take the apostrophe.
+#[test]
+fn a_lone_i_takes_an_apostrophe() {
+    for (before, lead) in [
+        ("x\n\nANNA\n", ""),
+        ("x\n\n", ""),
+        ("x\n\n", "\""),
+        ("x\n\n", "[[x]] "),
+    ] {
+        for word in ["I'm", "I'll", "I'd", "I've"] {
+            let done = typed(before, &format!("{lead}{word}"), EN);
+            let want = word.replace('\'', "’");
+            assert!(done.ends_with(&want), "{before:?} {word}: {done:?}");
+        }
+    }
+
+    // A name in capitals stays.
+    let speech = "x\n\nANNA\n";
+    assert_eq!(typed(speech, "O'NEILL", EN), format!("{speech}O'NEILL"));
+    assert_eq!(typed(BODY, "O'NEILL", EN), format!("{BODY}O'NEILL"));
+}
+
+/// Only two digits are a year; a quotation may start with a number or a shortened word.
+#[test]
+fn a_quotation_may_start_like_a_shortened_word() {
+    check(
+        DE,
+        &[
+            ("Er sagt '3 Tage' dazu.", "Er sagt ‚3 Tage‘ dazu."),
+            ("Er rief 'Raus!' und ging.", "Er rief ‚Raus!‘ und ging."),
+            ("Er rief 'Raus hier.' laut.", "Er rief ‚Raus hier.‘ laut."),
+            ("Die '90s und '68 halt.", "Die ’90s und ’68 halt."),
+            ("Mach 'ne Pause, geh 'raus!", "Mach ’ne Pause, geh ’raus!"),
+        ],
+    );
+    check(EN, &[("He said '3 days' then.", "He said ‘3 days’ then.")]);
+}
+
+#[test]
+fn vat_keeps_its_capitals() {
+    check(DE, &[("Die USt und das UStG.", "Die USt und das UStG.")]);
+}
+
+/// A note is none of the line: not before a quote, and its quotes do not count.
+#[test]
+fn quotes_are_read_without_notes() {
+    check(
+        DE,
+        &[
+            ("Ja [[n]]\"Hallo\"", "Ja [[n]]„Hallo“"),
+            ("Er [[n]] \"Hallo\"", "Er [[n]] „Hallo“"),
+            ("Er ruft [[sagt \"ja]]: \"a\"", "Er ruft [[sagt \"ja]]: „a“"),
+            ("Ein 12[[\"]]\" Rohr", "Ein 12[[\"]]\" Rohr"),
+        ],
+    );
+    check(DE, &[("[[n]]\"Hallo\"", "[[n]]„Hallo“")]);
+}
+
+/// Capitals and quotes in one line of speech or action.
+#[test]
+fn mixed_lines() {
+    check(
+        DE,
+        &[
+            ("Er ruft \"NEIN\" -- laut.", "Er ruft „NEIN“ – laut."),
+            ("Dann geht ANNA 'ran.", "Dann geht ANNA ’ran."),
+        ],
+    );
+}
+
+/// A line behind a blank one may be a cue until a small letter shows it is action: then what
+/// was typed on it is corrected as well.
+#[test]
+fn a_line_that_turns_out_to_be_action_is_corrected_from_its_start() {
+    check(
+        DE,
+        &[
+            ("ANNA \"die Katze\" kommt.", "ANNA „die Katze“ kommt."),
+            ("\"Halt\", ruft er.", "„Halt“, ruft er."),
+            ("ANNA -- jung -- kommt.", "ANNA – jung – kommt."),
+            ("ANNA... geht.", "ANNA… geht."),
+            ("'90s Musik", "’90s Musik"),
+        ],
+    );
+    check(EN, &[("A \"friend\" enters.", "A “friend” enters.")]);
+
+    // Cues stay, also one that starts with a quote.
+    check(
+        DE,
+        &[
+            ("DR. \"NO\"", "DR. \"NO\""),
+            ("\"DER LANGE\" TONI", "\"DER LANGE\" TONI"),
+            ("\"NEIN -- ICH\"", "\"NEIN -- ICH\""),
+        ],
+    );
+    check(EN, &[("O'NEILL", "O'NEILL")]);
+}
+
+/// What was not typed key by key stays, and what closes it stays straight like it.
+#[test]
+fn a_pair_opened_straight_stays_straight() {
+    for (before, keys) in [
+        ("x\n\nANNA \"", "die\" kommt."),
+        ("x\n\nANNA '", "die' kommt."),
+        ("x\n\nANNA -- ", "jung -- kommt."),
+        ("x\n\n\"NEIN -- ICH", " doch\""),
+    ] {
+        let want = format!("{before}{keys}");
+        assert_eq!(typed(before, keys, DE), want, "{before}");
+    }
+
+    // A new pair behind it is corrected.
+    for (before, keys, want) in [
+        ("x\n\nANNA \"", "die\" und \"das\"", "die\" und „das“"),
+        ("x\n\nANNA -- ", "a -- b -- c -- d", "a -- b – c – d"),
+    ] {
+        let want = format!("{before}{want}");
+        assert_eq!(typed(before, keys, DE), want, "{before}");
     }
 }

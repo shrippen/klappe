@@ -112,6 +112,75 @@ Window {
         return expect("undo of the doubled space", "ein  Wort")
     }
 
+    // A closing quote changes one typed far before it; Ctrl+Z gives that back too.
+    function quotationHolds(german) {
+        const word = german ? "Raus" : "Em"
+        const open = german ? "‚" : "‘"
+        const close = german ? "‘" : "’"
+        const before = "x\n\n"
+
+        start(before)
+        type("so '" + word + "!'")
+        if (!expect("a quotation like a short word", before + "so " + open + word + "!" + close)) {
+            return false
+        }
+        view.undoText()
+        return expect("undo of the reopened quote", before + "so ’" + word + "!'")
+    }
+
+    // A line that turns out to be action is corrected from its start, in one step.
+    function actionHolds(german) {
+        const open = german ? "„" : "“"
+        const close = german ? "“" : "”"
+        const before = "x\n\n"
+
+        start(before)
+        type("ANNA \"d")
+        if (!expect("the typed start follows", before + "ANNA " + open + "d")) {
+            return false
+        }
+        view.undoText()
+        if (!expect("undo gives back the typed start", before + "ANNA \"d")) {
+            return false
+        }
+        view.redoText()
+        type("ie Katze\" kommt.")
+        return expect("an action line behind a name", before + "ANNA " + open + "die Katze" + close + " kommt.")
+    }
+
+    // A cue opened with Enter and Tab stays as typed.
+    function cueHolds() {
+        start("x")
+        events.keyClick(Qt.Key_Return, Qt.NoModifier, -1)
+        events.keyClick(Qt.Key_Tab, Qt.NoModifier, -1)
+        type("\"no\" dr. 'x'")
+        const got = view.doc.read()
+        if (!got.endsWith("\"NO\" DR. 'X'")) {
+            fail("a cue with quotes: " + JSON.stringify(got))
+            return false
+        }
+        return true
+    }
+
+    // What was pasted, or typed before a Backspace, stays; what closes it stays like it.
+    function interruptionHolds() {
+        const before = "x\n\n"
+
+        view.tools.copy("ANNA \"")
+        start(before)
+        events.keyClick(Qt.Key_V, Qt.ControlModifier, -1)
+        type("die\" kommt.")
+        if (!expect("behind a paste", before + "ANNA \"die\" kommt.")) {
+            return false
+        }
+
+        start(before)
+        type("ANNA \"X")
+        events.keyClick(Qt.Key_Backspace, Qt.NoModifier, -1)
+        type("die\" kommt.")
+        return expect("behind Backspace", before + "ANNA \"die\" kommt.")
+    }
+
     function run() {
         const example = Qt.resolvedUrl("../../../../testdata/beispiel.klappe")
         if (!ctl.openProject(example)) {
@@ -162,7 +231,8 @@ Window {
             return
         }
 
-        if (!cursorHolds() || !wordFits() || !spaceHolds()) {
+        if (!cursorHolds() || !wordFits() || !spaceHolds() || !quotationHolds(german)
+                || !actionHolds(german) || !interruptionHolds() || !cueHolds()) {
             return
         }
 

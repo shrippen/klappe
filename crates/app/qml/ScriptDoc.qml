@@ -550,7 +550,7 @@ QtObject {
             return
         }
         const end = toSourceEnd(start + typed.length)
-        const found = corrector.find(_source, end, typed)
+        const found = corrector.find(_source, end, typed, asked.since)
         if (found) {
             corrector.apply(found, end)
         }

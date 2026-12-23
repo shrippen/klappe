@@ -785,10 +785,16 @@ pub mod qobject {
 
         /// What `typed`, ending at UTF-16 unit `at` of `text` (the text with it; `"\n"` for
         /// Enter), corrects (K-25): `{ from, put }`, to put from `from` to `at`; empty for
-        /// nothing or without a project.
+        /// nothing or without a project. From unit `since` on `text` was typed key by key.
         #[qinvokable]
         #[cxx_name = "scriptCorrect"]
-        fn script_correct(self: &Self, text: &QString, at: i32, typed: &QString) -> QString;
+        fn script_correct(
+            self: &Self,
+            text: &QString,
+            at: i32,
+            typed: &QString,
+            since: i32,
+        ) -> QString;
 
         /// Switches the autocorrect rule `rule` (a key of `[autocorrect]`) of the project;
         /// false for an unknown rule or without a project.

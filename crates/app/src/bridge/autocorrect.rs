@@ -23,7 +23,13 @@ fn byte_at(text: &str, units: usize) -> Option<usize> {
 }
 
 impl qobject::Controller {
-    pub(super) fn script_correct(&self, text: &QString, at: i32, typed: &QString) -> QString {
+    pub(super) fn script_correct(
+        &self,
+        text: &QString,
+        at: i32,
+        typed: &QString,
+        since: i32,
+    ) -> QString {
         let text = text.to_string();
         let typed = typed.to_string().chars().next();
         let end = usize::try_from(at).ok().and_then(|at| byte_at(&text, at));
@@ -31,7 +37,11 @@ impl qobject::Controller {
         let (Some(session), Some(typed), Some(end)) = (session, typed, end) else {
             return QString::default();
         };
-        let Some(done) = session.autocorrect(&text, end, typed, self.rust().language) else {
+        // A start that is no place of the text: nothing before the key counts as typed.
+        let since = usize::try_from(since).ok();
+        let typed_from = since.and_then(|at| byte_at(&text, at)).unwrap_or(end);
+        let language = self.rust().language;
+        let Some(done) = session.autocorrect(&text, end, typed, typed_from, language) else {
             return QString::default();
         };
 

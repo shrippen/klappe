@@ -11,11 +11,40 @@ QtObject {
 
     required property var doc
     required property var controller
+    required property var flow
+
+    // Typed key by key from `since` on: the last key left the source as `left`, ending at
+    // `upTo`. A paste, a jump, Backspace or undo makes the next key differ from that.
+    property int since: 0
+    property int upTo: -1
+    property string left: ""
 
     /// The `{ from, put }` that corrects what `typed`, ending at `end` of `text`, finished.
-    function find(text, end, typed) {
-        const found = controller.scriptCorrect(text, end, typed)
-        return found === "" ? null : JSON.parse(found)
+    /// `known` is the `since` of a key asked about before.
+    function find(text, end, typed, known) {
+        since = known !== undefined ? known : _begins(text, end - typed.length, end)
+        const found = _capitalized(text, end - typed.length, typed)
+                    ? "" : controller.scriptCorrect(text, end, typed, since)
+        const done = found === "" ? null : JSON.parse(found)
+
+        left = done ? text.slice(0, done.from) + done.put + text.slice(end) : text
+        upTo = done ? done.from + done.put.length : end
+        return done
+    }
+
+    /// Whether the small letter `typed` at `at` turns to a capital right behind the key, in
+    /// a cue or heading (DB-01): the line is no action then.
+    function _capitalized(text, at, typed) {
+        if (typed === typed.toUpperCase()) {
+            return false
+        }
+        return flow.capsOf(text, text.slice(0, at).split("\n").length - 1) !== ""
+    }
+
+    /// Where the typing began that the key from `at` to `end` of `text` belongs to.
+    function _begins(text, at, end) {
+        const goesOn = at === upTo && text.slice(0, at) + text.slice(end) === left
+        return goesOn ? since : at
     }
 
     /// What to correct once `typed` stands at `at` of `source`; null for a line break.
@@ -31,10 +60,10 @@ QtObject {
         const end = at + typed.length
         const found = find(text, end, typed)
         if (!found) {
-            return { at: at, text: text, found: null }
+            return { at: at, text: text, since: since, found: null }
         }
 
-        return { at: at, text: text, found: found,
+        return { at: at, text: text, since: since, found: found,
                  corrected: text.slice(0, found.from) + found.put + text.slice(end),
                  instead: typed.slice(0, Math.max(found.from - at, 0)) + found.put,
                  steps: [{ at: at, removed: "", put: typed },

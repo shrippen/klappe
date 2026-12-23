@@ -228,12 +228,17 @@ QtObject {
         return true
     }
 
+    /// Line `line` of `text` in the capitals of a heading or cue; "" where it stays.
+    function capsOf(text, line) {
+        // A pending heading takes capitals once it is one (`INT.`), not while it may be prose.
+        const pending = line === pendingLine && pendingKind !== letters.heading ? pendingKind : ""
+        return controller.typedCaps(text, line, pending)
+    }
+
     /// The cursor line in capitals if it is a heading or cue; true when it changed the text.
     function capitalize() {
         const line = cursorLine()
-        // A pending heading takes capitals once it is one (`INT.`), not while it may be prose.
-        const pending = line === pendingLine && pendingKind !== letters.heading ? pendingKind : ""
-        const caps = controller.typedCaps(doc.read(), line, pending)
+        const caps = capsOf(doc.read(), line)
         if (caps === "") {
             return false
         }

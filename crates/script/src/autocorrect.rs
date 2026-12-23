@@ -1,6 +1,7 @@
 //! What a typed character corrects in the screenplay (K-25). Only the neighbourhood of that
 //! character is looked at, so text that stood there before never changes on its own, and an
-//! undone correction does not come back with the next key.
+//! undone correction does not come back with the next key. A line typed from its start that
+//! only now turns out to be no cue is corrected as a whole.
 //!
 //! ```text
 //! typed  before       after
@@ -30,7 +31,9 @@ const ELLIPSIS: &str = "…";
 
 /// How words with two capitals start that are no slip of the shift key, in lower case:
 /// `VWler`, `DJane`, `OKed`, `MHz`.
-const KEPT_STARTS: [&str; 9] = ["vw", "dj", "ok", "tv", "pc", "cd", "mhz", "ghz", "thz"];
+const KEPT_STARTS: [&str; 10] = [
+    "vw", "dj", "ok", "tv", "pc", "cd", "mhz", "ghz", "thz", "ust",
+];
 
 /// The plural ending of an abbreviation (`CDs`), no slip either.
 const PLURAL: &str = "s";
@@ -43,6 +46,15 @@ const SHORT_EN: [&str; 8] = ["em", "cause", "til", "tis", "twas", "n", "bout", "
 
 /// The one of `SHORT_EN` with an apostrophe behind it too: `rock 'n' roll`.
 const SHORT_AND: &str = "n";
+
+/// The English word in capitals that is no name: `I'm`.
+const PRONOUN: &str = "I";
+
+/// How many digits a shortened year has: `'68`, `'90s`.
+const YEAR_DIGITS: usize = 2;
+
+/// What may stand between a word and the quote that closes its quotation: `'Raus!'`.
+const SENTENCE_ENDS: [char; 5] = ['.', '!', '?', ',', '…'];
 
 /// The quotes of a language.
 struct Quotes {
@@ -72,11 +84,13 @@ fn quotes_of(language: ScriptLanguage) -> Quotes {
 }
 
 /// The correction for `typed`, which ends at byte `end` of `text` (the text with it); `None`
-/// when it stays as typed. A line break stands for Enter.
+/// when it stays as typed. A line break stands for Enter. From byte `typed_from` on `text` was
+/// typed key by key: only then is a line that turns out to be no cue corrected from its start.
 pub fn autocorrect(
     text: &str,
     end: usize,
     typed: char,
+    typed_from: usize,
     rules: &Autocorrect,
     language: ScriptLanguage,
 ) -> Option<Correction> {
@@ -89,15 +103,20 @@ pub fn autocorrect(
     let line = &text[start..at];
     let rest = text[end..].split('\n').next().unwrap_or_default();
 
-    let quotes = quotes_of(language);
-    let mut head = corrected_head(line, typed, rest, rules, &quotes, language);
-    if rules.is_on(AutoRule::Ellipsis) && completes_ellipsis(&head, typed) {
-        head.truncate(head.len() - 2);
-        head.push_str(ELLIPSIS);
-    } else {
-        let out = corrected_key(&head, line, typed, rest, rules, &quotes);
-        head.push_str(&out);
-    }
+    let keys = Keys {
+        rest,
+        rules,
+        quotes: quotes_of(language),
+        language,
+    };
+    // The first small letter of a line that could have become a cue.
+    let turns_action =
+        typed.is_lowercase() && may_be_cue(&format!("{line}{rest}")) && follows_blank(text, start);
+    let head = match turns_action {
+        false => keys.press(line, typed, typed_from.saturating_sub(start)),
+        true if typed_from <= start => keys.replay(line, typed),
+        true => return None,
+    };
 
     let before = &text[start..end];
     if head == before {
@@ -121,33 +140,84 @@ pub fn autocorrect(
     })
 }
 
-/// The line before the typed character, corrected for what that character ends.
-fn corrected_head(
-    line: &str,
-    typed: char,
-    rest: &str,
-    rules: &Autocorrect,
-    quotes: &Quotes,
+/// What holds for every key of one line.
+struct Keys<'a> {
+    /// The line behind the cursor.
+    rest: &'a str,
+    rules: &'a Autocorrect,
+    quotes: Quotes,
     language: ScriptLanguage,
-) -> String {
-    let mut head = line.to_owned();
-    if rules.is_on(AutoRule::Spaces) {
-        collapse_spaces(&mut head, typed, rest);
-    }
-    if rules.is_on(AutoRule::Dash) {
-        shorten_dash(&mut head, typed, language);
-    }
-    if rules.is_on(AutoRule::Capitals)
-        && !typed.is_alphanumeric()
-        && is_prose(Bare::of(line).text())
-    {
-        fix_capitals(&mut head);
-    }
-    if rules.is_on(AutoRule::Quotes) {
-        fix_quotes(&mut head, typed, quotes, language);
+}
+
+impl Keys<'_> {
+    /// `line` with `typed` behind it, both corrected for what that key ends. From byte `mine`
+    /// on the line was typed.
+    fn press(&self, line: &str, typed: char, mine: usize) -> String {
+        let mut head = line.to_owned();
+        if self.rules.is_on(AutoRule::Spaces) {
+            collapse_spaces(&mut head, typed, self.rest);
+        }
+        if self.rules.is_on(AutoRule::Dash) {
+            shorten_dash(&mut head, typed, self.language);
+        }
+        if self.rules.is_on(AutoRule::Capitals)
+            && !typed.is_alphanumeric()
+            && is_prose(Bare::of(line).text())
+        {
+            fix_capitals(&mut head);
+        }
+        if self.rules.is_on(AutoRule::Quotes) {
+            fix_quotes(&mut head, typed, &self.quotes, self.language);
+        }
+
+        if self.rules.is_on(AutoRule::Ellipsis) && completes_ellipsis(&head, typed) {
+            head.truncate(head.len() - 2);
+            head.push_str(ELLIPSIS);
+            return head;
+        }
+        let out = self.key(&mut head, typed, mine);
+        head.push_str(&out);
+
+        head
     }
 
-    head
+    /// `line` and `typed` as if every key of them had gone into action.
+    fn replay(&self, line: &str, typed: char) -> String {
+        let mut head = String::new();
+
+        for key in line.chars().chain([typed]) {
+            // What went into a note or boneyard stays.
+            if in_note(&head, head.len()) || head.rfind("/*") > head.rfind("*/") {
+                head.push(key);
+                continue;
+            }
+            head = self.press(&head, key, 0);
+        }
+
+        head
+    }
+
+    /// The typed character as it goes behind `head`; empty when it is dropped.
+    fn key(&self, head: &mut String, typed: char, mine: usize) -> String {
+        let quoting = self.rules.is_on(AutoRule::Quotes);
+
+        match typed {
+            // A second space between two words.
+            ' ' if self.rules.is_on(AutoRule::Spaces)
+                && head.ends_with(' ')
+                && !head.trim().is_empty()
+                && self.rest.starts_with(|c: char| !c.is_whitespace()) =>
+            {
+                String::new()
+            }
+            '"' if quoting => double_quote(&without_notes(head), &self.quotes),
+            '\'' if quoting => {
+                reopen_quotation(head, &self.quotes, mine);
+                single_quote(&without_notes(head), &self.quotes, self.language)
+            }
+            _ => typed.to_string(),
+        }
+    }
 }
 
 /// Spaces before a word typed at the end of the line: one. At the end of a line two spaces
@@ -163,6 +233,10 @@ fn collapse_spaces(head: &mut String, typed: char, rest: &str) {
 /// `--` becomes the language's dash once another character follows it.
 fn shorten_dash(head: &mut String, typed: char, language: ScriptLanguage) {
     if typed == '-' || typed == '>' || !ends_in_double_hyphen(head) {
+        return;
+    }
+    // Closes a `--` that stayed: the two stay alike.
+    if without_notes(&head[..head.len() - 2]).matches("--").count() % 2 == 1 {
         return;
     }
 
@@ -189,16 +263,17 @@ fn fix_quotes(head: &mut String, typed: char, quotes: &Quotes, language: ScriptL
 /// A `"` behind a letter with no quote open: the one that closed it behind a digit meant
 /// inches (`„Nimm das 12" Rohr“`).
 fn restore_inches(head: &mut String, quotes: &Quotes) {
-    let closes = !opens(head, quotes, (quotes.open, quotes.close));
-    let after_digit = visible_last(head).is_some_and(|c| c.is_ascii_digit());
-    if !closes || after_digit || is_open(head, quotes.open, quotes.close) {
+    let read = without_notes(head);
+    let closes = !opens(&read, quotes, (quotes.open, quotes.close));
+    let after_digit = visible_last(&read).is_some_and(|c| c.is_ascii_digit());
+    if !closes || after_digit || is_open(&read, quotes.open, quotes.close) {
         return;
     }
 
     let inches = head
         .rmatch_indices(quotes.close)
         .map(|(at, _)| at)
-        .find(|at| head[..*at].ends_with(|c: char| c.is_ascii_digit()));
+        .find(|at| head[..*at].ends_with(|c: char| c.is_ascii_digit()) && !in_note(head, *at));
     if let Some(at) = inches {
         head.replace_range(at..at + quotes.close.len_utf8(), "\"");
     }
@@ -218,8 +293,7 @@ fn fix_short_word(head: &mut String, typed: char, quotes: &Quotes, language: Scr
         return;
     }
     let known: &[&str] = if english { &SHORT_EN } else { &SHORT_DE };
-    let year = word.starts_with(|c: char| c.is_ascii_digit());
-    if !year && !known.contains(&word.as_str()) {
+    if !is_year(&word) && !known.contains(&word.as_str()) {
         return;
     }
 
@@ -237,28 +311,26 @@ fn fix_apostrophe(head: &mut String, typed: char, quotes: &Quotes) {
     }
 }
 
-/// The typed character as it goes behind `head`; empty when it is dropped.
-fn corrected_key(
-    head: &str,
-    line: &str,
-    typed: char,
-    rest: &str,
-    rules: &Autocorrect,
-    quotes: &Quotes,
-) -> String {
-    match typed {
-        // A second space between two words.
-        ' ' if rules.is_on(AutoRule::Spaces)
-            && head.ends_with(' ')
-            && !head.trim().is_empty()
-            && rest.starts_with(|c: char| !c.is_whitespace()) =>
-        {
-            String::new()
-        }
-        '"' if rules.is_on(AutoRule::Quotes) => double_quote(head, quotes),
-        '\'' if rules.is_on(AutoRule::Quotes) => single_quote(head, line, quotes),
-        _ => typed.to_string(),
-    }
+/// `90`, `90s`, `68`: not `3` of `'3 Tage'`.
+fn is_year(word: &str) -> bool {
+    let digits = word.strip_suffix(PLURAL).unwrap_or(word);
+
+    digits.len() == YEAR_DIGITS && digits.chars().all(|c| c.is_ascii_digit())
+}
+
+/// `head` as a quote rule reads it, without its notes; blanks in front of the cursor stay.
+fn without_notes(head: &str) -> String {
+    // Stands for the key to come, so that no blank counts as the end of the line.
+    const NEXT: char = 'x';
+
+    let mut read = Bare::of(&format!("{head}{NEXT}")).text().to_owned();
+    read.pop();
+
+    read
+}
+
+fn in_note(head: &str, at: usize) -> bool {
+    head[..at].rfind("[[") > head[..at].rfind("]]")
 }
 
 fn ends_in_double_hyphen(head: &str) -> bool {
@@ -350,9 +422,23 @@ fn is_open(head: &str, open: char, close: char) -> bool {
     head.matches(open).count() > head.matches(close).count()
 }
 
+/// Whether a quotation opened with the straight `mark` still waits in `head`: what closes it
+/// stays straight like it.
+fn opened_straight(head: &str, mark: char, quotes: &Quotes, pair: (char, char)) -> bool {
+    let opened = head
+        .rfind(mark)
+        .is_some_and(|at| opens(&head[..at], quotes, pair));
+
+    opened && !is_open(head, pair.0, pair.1)
+}
+
 fn double_quote(head: &str, quotes: &Quotes) -> String {
-    if opens(head, quotes, (quotes.open, quotes.close)) {
+    let pair = (quotes.open, quotes.close);
+    if opens(head, quotes, pair) {
         return quotes.open.to_string();
+    }
+    if opened_straight(head, '"', quotes, pair) {
+        return '"'.to_string();
     }
 
     // Inches: `12"` with no quote to close.
@@ -364,9 +450,39 @@ fn double_quote(head: &str, quotes: &Quotes) -> String {
     }
 }
 
-fn single_quote(head: &str, line: &str, quotes: &Quotes) -> String {
-    if opens(head, quotes, (quotes.open_single, quotes.close_single)) {
+/// `’Raus!` with a closing quote coming: the word was no shortened one, but opened a
+/// quotation.
+fn reopen_quotation(head: &mut String, quotes: &Quotes, mine: usize) {
+    let read = without_notes(head);
+    let ended = visible_last(&read).is_some_and(|c| SENTENCE_ENDS.contains(&c));
+    if !ended || is_open(&read, quotes.open_single, quotes.close_single) {
+        return;
+    }
+
+    // At the start of a word: not the one of `geht’s`.
+    let taken = head
+        .rmatch_indices(APOSTROPHE)
+        .map(|(at, _)| at)
+        .find(|at| {
+            let starts = head[..*at].chars().next_back();
+            let word = starts.is_none_or(|c| c == ' ' || c == quotes.open);
+            word && *at >= mine && !in_note(head, *at)
+        });
+    if let Some(at) = taken {
+        head.replace_range(
+            at..at + APOSTROPHE.len_utf8(),
+            &quotes.open_single.to_string(),
+        );
+    }
+}
+
+fn single_quote(head: &str, quotes: &Quotes, language: ScriptLanguage) -> String {
+    let pair = (quotes.open_single, quotes.close_single);
+    if opens(head, quotes, pair) {
         return quotes.open_single.to_string();
+    }
+    if opened_straight(head, '\'', quotes, pair) {
+        return '\''.to_string();
     }
 
     // Feet: `6'2"`.
@@ -377,8 +493,9 @@ fn single_quote(head: &str, line: &str, quotes: &Quotes) -> String {
 
     // `O'NEILL` is a name in capitals, maybe a cue being typed: another apostrophe would
     // make it another figure.
-    let capitals = line.chars().any(char::is_alphabetic) && !line.chars().any(char::is_lowercase);
-    if capitals && visible_last(head).is_some_and(char::is_alphabetic) {
+    let capitals = head.chars().any(char::is_alphabetic) && !head.chars().any(char::is_lowercase);
+    let pronoun = language == ScriptLanguage::En && &head[word_start(head)..] == PRONOUN;
+    if capitals && !pronoun && visible_last(head).is_some_and(char::is_alphabetic) {
         return '\''.to_string();
     }
 
@@ -388,25 +505,27 @@ fn single_quote(head: &str, line: &str, quotes: &Quotes) -> String {
     }
 }
 
-/// Whether the line starting at byte `start` is in capitals behind a blank line: a cue, also
-/// before the speech below it makes it one. Notes count as for the parser.
-fn is_new_cue(text: &str, start: usize) -> bool {
-    let bare = Bare::of(text[start..].split('\n').next().unwrap_or_default());
-    let line = bare.text();
-    let capitals = line.chars().any(char::is_alphabetic) && !line.chars().any(char::is_lowercase);
+/// Whether `line` has no small letter, notes aside: behind a blank one it may be a cue, also
+/// one still to be named (`"`), before the speech below it makes it one.
+fn may_be_cue(line: &str) -> bool {
+    !Bare::of(line).text().chars().any(char::is_lowercase)
+}
+
+/// Whether the line starting at byte `start` follows a blank line or starts the text.
+fn follows_blank(text: &str, start: usize) -> bool {
     let above = text[..start].strip_suffix('\n').unwrap_or_default();
 
-    capitals
-        && above
-            .rsplit('\n')
-            .find(|l| !Bare::of(l).is_notes_only())
-            .is_none_or(|l| l.trim().is_empty())
+    above
+        .rsplit('\n')
+        .find(|l| !Bare::of(l).is_notes_only())
+        .is_none_or(|l| l.trim().is_empty())
 }
 
 /// Whether the line starting at byte `start` keeps what is typed at byte `at`: title page,
 /// scene heading, cue, note or boneyard.
 fn is_left_alone(text: &str, start: usize, at: usize) -> bool {
-    let bare = Bare::of(text[start..].split('\n').next().unwrap_or_default());
+    let line = text[start..].split('\n').next().unwrap_or_default();
+    let bare = Bare::of(line);
     let trimmed = bare.text().trim_start();
     let forced = trimmed.starts_with(FORCE_HEADING) && !trimmed.starts_with("..");
     if forced || heading_prefix(trimmed).is_some() || trimmed.starts_with(FORCE_CHARACTER) {
@@ -417,7 +536,7 @@ fn is_left_alone(text: &str, start: usize, at: usize) -> bool {
     let open = |before: &str, from: &str, to: &str| before.rfind(from) > before.rfind(to);
     if open(&text[start..at], "[[", "]]")
         || open(&text[..at], "/*", "*/")
-        || is_new_cue(text, start)
+        || (may_be_cue(line) && follows_blank(text, start))
     {
         return true;
     }

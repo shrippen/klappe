@@ -225,6 +225,7 @@ RowLayout {
         id: autocorrect
         doc: doc
         controller: view.controller
+        flow: flow
     }
     readonly property alias autocorrect: autocorrect
     readonly property alias doc: doc

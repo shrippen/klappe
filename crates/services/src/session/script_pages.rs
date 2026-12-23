@@ -230,17 +230,20 @@ impl Session {
     }
 
     /// What `typed`, ending at byte `end` of `text`, corrects (K-25): the project's rules and
-    /// language, else the surface's.
+    /// language, else the surface's. From byte `typed_from` on `text` was typed key by key.
     pub fn autocorrect(
         &self,
         text: &str,
         end: usize,
         typed: char,
+        typed_from: usize,
         surface: Language,
     ) -> Option<Correction> {
         let language = layout_language(&self.project.script, surface);
 
-        autocorrect(text, end, typed, &self.project.autocorrect, language)
+        let rules = &self.project.autocorrect;
+
+        autocorrect(text, end, typed, typed_from, rules, language)
     }
 
     /// Takes the setup the project form chose (DN-05, DB-31, DB-33): the words at a page
