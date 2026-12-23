@@ -1,10 +1,13 @@
 import QtQuick
+import org.kde.kirigami as Kirigami
 import Kante
 
 // K-43, D-31: the strands of a scene on a line of their own, each a bar in its colour with its
 // name, never the colour alone. What the width cannot hold is counted.
 //
 //  ┌ ▌Liebe  ▌Erbe  +2 ┐
+//
+// From `leastWidth` on, the first strand shows four grid units of its name.
 Item {
     id: line
 
@@ -13,7 +16,10 @@ Item {
     property color ink: KanteStyle.textColor
 
     /// Every name is shown in full.
-    readonly property bool complete: width <= 0 || (fit.count === strands.length && fit.cut === 0)
+    readonly property bool complete: fit.count === strands.length && fit.cut === 0
+    /// Room for the first strand's bar and name (four grid units at most) and the "+n".
+    readonly property real leastWidth: strands.length === 0 ? 0
+        : Math.min(itemWidth(strands[0]), barWidth + barGap + Kirigami.Units.gridUnit * 4) + moreWidth(strands.length - 1)
     /// The strands shown, and the width of a name that had to be cut (0 for none).
     readonly property var fit: fitted(width)
 

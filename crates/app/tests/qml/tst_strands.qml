@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import org.kde.kirigami as Kirigami
 import Kante
 import "../../qml"
 
@@ -50,6 +51,16 @@ TestCase {
 
     TestTexts { id: de; language: "de" }
 
+    TextMetrics {
+        id: metrics
+        font: KanteStyle.smallFont
+    }
+
+    Component {
+        id: lineComponent
+        StrandLine {}
+    }
+
     Component {
         id: listComponent
         SceneList {
@@ -82,6 +93,7 @@ TestCase {
     function init() {
         fake.edits = []
         fake.refuse = false
+        fake.projectJson = tc.fixture
         fake.status = ""
     }
 
@@ -107,6 +119,178 @@ TestCase {
                           plans: 0, shots: 0, strands: [tc.love], stamp: i === 202 ? stamp : "" })
         }
         return JSON.stringify({ scenes: scenes, strands: [] })
+    }
+
+    // Scenes with markers and a length, one per stamp and number of strands, plain or in a section.
+    readonly property var stamps: ["NEU", "PRÜFEN", "UMSCHREIBEN", "NOCHMAL GANZ NEU!!"]
+    readonly property var longNamed: [{ id: "g", name: "Der lange Schatten der Burg", color: "red" }].concat(tc.all.slice(1))
+
+    function crowded() {
+        const scenes = []
+        for (const strands of [[tc.love], tc.longNamed]) {
+            for (const stamp of tc.stamps) {
+                scenes.push({ id: "c" + scenes.length, number: String(scenes.length + 1), heading: "INT. SAAL - TAG",
+                              inBook: true, plans: 1, shots: 5, length: "1 3/8", strands: strands, stamp: stamp,
+                              line: scenes.length + 2 })
+            }
+        }
+        return scenes
+    }
+
+    function sectioned(scenes) {
+        return [{ kind: "section", depth: 0, line: 1, text: "Akt I", length: "", key: "1:Akt I" }]
+            .concat(scenes.map(s => ({ kind: "scene", depth: 1, line: s.line, text: s.heading, length: s.length })))
+    }
+
+    // Where `item` lies in `row`.
+    function box(item, row) {
+        const at = item.mapToItem(row, 0, 0)
+        return { left: at.x, top: at.y, right: at.x + item.width, bottom: at.y + item.height }
+    }
+
+    function meet(a, b) {
+        return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 2 && b.top < a.bottom - 2
+    }
+
+    function test_the_stamp_leaves_the_strands_their_room_data() {
+        const out = []
+        for (const width of [288, 252, 216]) {
+            for (const tree of [false, true]) {
+                out.push({ tag: width + (tree ? " in a section" : ""), width: width, tree: tree })
+            }
+        }
+        return out
+    }
+
+    function test_the_stamp_leaves_the_strands_their_room(data) {
+        const scenes = crowded()
+        fake.projectJson = JSON.stringify({ scenes: scenes, strands: [] })
+        const list = createTemporaryObject(listComponent, tc, { width: data.width, height: 2000,
+                                                                 outline: data.tree ? sectioned(scenes) : [] })
+        wait(100)
+
+        for (const scene of scenes) {
+            const item = row(list, scene.id)
+            const what = scene.id + " " + scene.stamp + ", " + scene.strands.length + " strands: "
+            const first = scene.strands[0]
+            const bar = findChild(item, "strandBar." + first.id)
+            const name = findChild(item, "strandName." + first.id)
+            const stamp = findChild(item, "stamp." + scene.id)
+            verify(bar !== null && name !== null, what + "bar and name")
+            verify(stamp !== null, what + "stamp")
+
+            // Four grid units of the name, or all of a shorter one.
+            metrics.text = first.name
+            const least = Math.min(Math.floor(metrics.advanceWidth), Kirigami.Units.gridUnit * 4)
+            const shown = name.width - name.leftPadding
+            verify(shown >= least - 1, what + "name " + shown + " of " + least)
+            verify(box(name, item).right <= item.width + 0.5, what + "name past the row")
+
+            const more = findChild(item, "strandMore")
+            for (const other of [name, more.visible ? more : name]) {
+                verify(!meet(box(stamp, item), box(other, item)), what + "stamp over " + other.objectName)
+            }
+            // Beside the strands, at most two fifths of their line.
+            if (Math.abs(box(stamp, item).top - box(name, item).top) < name.height / 2) {
+                const line = findChild(item, "listRowSubtitle").width
+                verify(stamp.width <= line * 0.4 + 0.5, what + "stamp " + stamp.width + " of " + line)
+            }
+            verify(box(stamp, item).bottom <= item.height + 1, what + "stamp below the row")
+        }
+        fake.projectJson = tc.fixture
+    }
+
+    function test_a_cut_stamp_beside_strands_has_a_tooltip() {
+        const scenes = crowded()
+        fake.projectJson = JSON.stringify({ scenes: [scenes[3]], strands: [] })
+        const list = createTemporaryObject(listComponent, tc, { width: 288 })
+        const item = row(list, scenes[3].id)
+        wait(100)
+
+        mouseMove(item, 40, 5)
+        mouseMove(item, 41, 6)
+        tryVerify(() => findChild(item, "strandTip") !== null && findChild(item, "strandTip").shown)
+        verify(findChild(item, "strandTip").text.includes("NOCHMAL GANZ NEU!!"))
+        mouseMove(tc, tc.width - 2, tc.height - 2)
+        fake.projectJson = tc.fixture
+    }
+
+    function test_too_little_room_is_never_complete() {
+        for (const width of [0, 2, 30]) {
+            const line = createTemporaryObject(lineComponent, tc, { width: width, strands: tc.all })
+            wait(20)
+            verify(!line.complete, "complete at " + width)
+            verify(line.fit.cut >= 0)
+        }
+    }
+
+    function test_a_moved_row_keeps_scroll_and_focus() {
+        const controller = createTemporaryObject(manyComponent, tc)
+        const list = createTemporaryObject(listComponent, tc, { controller: controller })
+        const view = findChild(list, "sceneRows")
+        view.positionViewAtIndex(20, ListView.Beginning)
+        view.forceLayout()
+        const focused = view.itemAtIndex(22)
+        focused.forceActiveFocus()
+        const moved = (from, to) => {
+            const project = JSON.parse(controller.projectJson)
+            project.scenes.splice(to, 0, project.scenes.splice(from, 1)[0])
+            controller.projectJson = JSON.stringify(project)
+            view.forceLayout()
+            wait(50)
+        }
+        const top = () => view.itemAt(10, view.contentY + 5).leadingText
+
+        // Another row, from far below to above the view.
+        moved(50, 10)
+        compare(top(), "21")
+        verify(focused.activeFocus, "focus lost")
+        compare(focused.leadingText, "23")
+
+        // The focused row itself, one step.
+        const at = view.contentY
+        moved(23, 24)
+        compare(view.contentY, at)
+        verify(focused.activeFocus, "focus lost with its row")
+        compare(focused.leadingText, "23")
+    }
+
+    function test_a_row_filtered_away_hands_the_focus_on() {
+        const controller = createTemporaryObject(manyComponent, tc)
+        const project = JSON.parse(controller.projectJson)
+        for (const i of [3, 4, 5, 6]) {
+            project.scenes[i].stamp = "NEU"
+        }
+        controller.projectJson = JSON.stringify(project)
+        const list = createTemporaryObject(listComponent, tc, { controller: controller })
+        findChild(list, "sceneFilter").text = "neu"
+        const menu = findChild(list, "sceneMarkMenu")
+
+        row(list, "s5").forceActiveFocus()
+        keyClick(Qt.Key_F10, Qt.ShiftModifier)
+        tryVerify(() => menu.opened)
+        const sub = findChild(list, "stampMenu")
+        sub.popup(tc, 100, 100)
+        tryVerify(() => sub.opened)
+        // As "no stamp" on the third row.
+        project.scenes[5].stamp = ""
+        controller.projectJson = JSON.stringify(project)
+        sub.close()
+        menu.close()
+        tryVerify(() => !menu.visible && !sub.visible)
+
+        tryVerify(() => row(list, "s6").activeFocus, 1000, "the neighbour has no focus")
+    }
+
+    function test_typing_in_the_filter_keeps_the_focus_there() {
+        const list = createTemporaryObject(listComponent, tc)
+        const filter = findChild(list, "sceneFilter")
+        row(list, "a").forceActiveFocus()
+        filter.forceActiveFocus()
+        filter.text = "hof"
+
+        wait(50)
+        verify(filter.activeFocus)
     }
 
     function row(list, id) {

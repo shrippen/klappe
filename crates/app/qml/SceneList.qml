@@ -65,8 +65,8 @@ ColumnLayout {
     // Stands for a row that is going while the rows change.
     readonly property var noItem: ({ kind: "scene", depth: 0, scene: { id: "", number: "", heading: "" } })
 
-    // The rows, one key each: only rows that differ are made anew, so a change of the project
-    // keeps the scroll position and the focus.
+    // The rows, one key each: only rows that come are made and a moved row only moves, so a
+    // change of the project keeps the scroll position and the focus.
     ListModel {
         id: rowKeys
     }
@@ -78,25 +78,92 @@ ColumnLayout {
         return item.scene.id !== "" ? "scene:" + item.scene.id : "line:" + item.line
     }
 
-    // Removes and inserts what lies between the unchanged start and end.
+    // The row that has the list's focus, also while its menu is open; -1 for none.
+    function focusedRow() {
+        for (let i = 0; i < rowKeys.count; i++) {
+            if (rows.itemAtIndex(i)?.focus) {
+                return i
+            }
+        }
+        return -1
+    }
+
+    // The key that takes over from the row `at`, which goes: the next one that stays, else the
+    // one before.
+    function heirOf(at, kept) {
+        const old = []
+        for (let i = 0; i < rowKeys.count; i++) {
+            old.push(rowKeys.get(i).key)
+        }
+        return old.slice(at + 1).find(key => kept.has(key))
+            ?? old.slice(0, at).reverse().find(key => kept.has(key))
+    }
+
+    // Removes the rows that are gone, then inserts the new ones and moves those out of place.
     function syncRows() {
         const next = items.map(item => keyOf(item))
-        const most = Math.min(rowKeys.count, next.length)
+        const kept = new Set(next)
+        const held = focusedRow()
+        const heir = held >= 0 && !kept.has(rowKeys.get(held).key) ? heirOf(held, kept) : undefined
 
-        let head = 0
-        while (head < most && rowKeys.get(head).key === next[head]) {
-            head++
+        const present = new Set()
+        for (let i = rowKeys.count - 1; i >= 0; i--) {
+            const key = rowKeys.get(i).key
+            if (kept.has(key)) {
+                present.add(key)
+            } else {
+                rowKeys.remove(i)
+            }
         }
-        let tail = 0
-        while (tail < most - head && rowKeys.get(rowKeys.count - 1 - tail).key === next[next.length - 1 - tail]) {
-            tail++
+        for (let i = 0; i < next.length; i++) {
+            placeRow(i, next, present)
         }
 
-        if (rowKeys.count > head + tail) {
-            rowKeys.remove(head, rowKeys.count - head - tail)
+        if (heir !== undefined) {
+            focusHeir = heir
+            handOn()
         }
-        for (let i = head; i < next.length - tail; i++) {
+    }
+
+    // The key of the row the focus is due to; "" for none.
+    property string focusHeir: ""
+
+    // Gives that row the focus. Not under the menu or a dialog: closing, they give it back to
+    // the row that is gone, so this waits for them.
+    function handOn() {
+        if (focusHeir === "" || markMenu.busy) {
+            return
+        }
+        const at = items.findIndex(item => keyOf(item) === focusHeir)
+        focusHeir = ""
+        if (at < 0) {
+            return
+        }
+        rows.positionViewAtIndex(at, ListView.Contain)
+        rows.forceLayout()
+        rows.itemAtIndex(at)?.forceActiveFocus()
+    }
+
+    // Puts the row of `next[i]` at `i`; the rows before are in place.
+    function placeRow(i, next, present) {
+        const here = i < rowKeys.count ? rowKeys.get(i).key : ""
+        if (here === next[i]) {
+            return
+        }
+        if (!present.has(next[i])) {
             rowKeys.insert(i, { key: next[i] })
+            return
+        }
+        // The row here went down (one move), or the wanted one came up.
+        if (i + 1 < rowKeys.count && rowKeys.get(i + 1).key === next[i] && next[i + 1] !== here) {
+            rowKeys.move(i, Math.min(next.indexOf(here), rowKeys.count - 1), 1)
+            return
+        }
+        for (let j = i + 1; j < rowKeys.count; j++) {
+            if (rowKeys.get(j).key === next[i]) {
+                rowKeys.move(j, i, 1)
+                return
+            }
         }
     }
 
@@ -114,6 +181,11 @@ ColumnLayout {
             }
         }
         return null
+    }
+
+    FontMetrics {
+        id: noteMetrics
+        font: KanteStyle.smallFont
     }
 
     FontMetrics {
@@ -356,8 +428,18 @@ ColumnLayout {
             readonly property bool lined: !section && strands.length > 0
             readonly property string note: modelData.synopsis ? modelData.synopsis
                 : (!section && !scene.inBook && scene.heading !== "" ? list.texts.t("scene.notInBook") : "")
-            // A line of the row's subtitle is kept empty for the strands, which lie on it.
-            subtitle: !lined ? note : (note !== "" ? note + "\n " : " ")
+            // Lines of the row's subtitle are kept empty for the strands, which lie on them, and
+            // for a stamp that needs its own.
+            subtitle: {
+                if (!lined) {
+                    return note
+                }
+                // A stacked row would wrap a long synopsis over many lines.
+                const shown = stacked ? noteMetrics.elidedText(note, Qt.ElideRight, lineWidth) : note
+                return (shown !== "" ? shown + "\n " : " ") + (stampOwnLine ? "\n " : "")
+            }
+            // Markers and length go under the texts when the strands would get too little room.
+            minTextWidth: lined && strandLine ? strandLine.leastWidth : 0
             meta: section ? "" : list.marks(scene)
             property Item subtitleItem: null
             Component.onCompleted: subtitleItem = list.childNamed(row, "listRowSubtitle")
@@ -373,6 +455,15 @@ ColumnLayout {
             }
             readonly property real stampFull: stamp !== "" ? list.stampWidth(stamp) : 0
             readonly property bool stampBelow: lined && stampFull > stampRoom
+            // Beside the strands the stamp gets two fifths of their line at most; where that
+            // leaves it or the first strand too little, it gets a line of its own.
+            readonly property real lineWidth: subtitleItem ? subtitleItem.width : 0
+            readonly property real sharedStamp: Math.min(stampFull, Math.floor(lineWidth * 0.4))
+            readonly property bool stampOwnLine: stampBelow && strandLine !== null
+                && (sharedStamp < Math.min(stampFull, KanteStyle.unit(40))
+                    || strandLine.leastWidth + Kirigami.Units.smallSpacing + sharedStamp > lineWidth)
+            property StampTag lowStamp: null
+            readonly property bool stampCut: headStamp.item?.cut === true || lowStamp?.cut === true
 
             // The indent of the tree and a section's arrow.
             Row {
@@ -439,29 +530,32 @@ ColumnLayout {
                 width: parent ? parent.width : 0
                 anchors.bottom: parent ? parent.bottom : undefined
                 sourceComponent: Item {
-                    implicitHeight: strandNames.implicitHeight
+                    implicitHeight: strandNames.implicitHeight * (row.stampOwnLine ? 2 : 1)
                     StrandLine {
                         id: strandNames
-                        width: parent.width - (below.active ? below.width + Kirigami.Units.smallSpacing : 0)
+                        readonly property bool shared: below.active && !row.stampOwnLine
+                        width: Math.max(0, parent.width - (shared ? row.sharedStamp + Kirigami.Units.smallSpacing : 0))
                         height: implicitHeight
                         strands: row.strands
                         Component.onCompleted: row.strandLine = strandNames
                     }
                     Loader {
                         id: below
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
+                        x: row.stampOwnLine ? 0 : parent.width - width
+                        y: row.stampOwnLine ? strandNames.height : 0
                         active: row.stampBelow
                         sourceComponent: StampTag {
+                            id: lowTag
                             objectName: "stamp." + row.scene.id
                             text: row.stamp
-                            width: row.stampFull
+                            width: row.stampOwnLine ? Math.min(row.stampFull, row.lineWidth) : row.sharedStamp
+                            height: strandNames.height
+                            Component.onCompleted: row.lowStamp = lowTag
                         }
                     }
                 }
             }
-            // The names a narrow row cannot show, or the cut stamp of a row without strands, on the
-            // mouse only. Made on the first hover: a tip per row would slow the scrolling.
+            // The names a narrow row cannot show, or a cut stamp, on the mouse only. Made on the first hover: a tip per row would slow the scrolling.
             property bool hoveredOnce: false
             HoverHandler {
                 id: rowHover
@@ -476,8 +570,8 @@ ColumnLayout {
             }
             Loader {
                 parent: row
-                active: row.hoveredOnce && (row.lined ? row.strandLine !== null && !row.strandLine.complete
-                                                      : headStamp.item?.cut === true)
+                active: row.hoveredOnce && (row.stampCut
+                    || (row.lined && row.strandLine !== null && !row.strandLine.complete))
                 sourceComponent: KanteHoverTip {
                     objectName: "strandTip"
                     target: row
@@ -531,5 +625,6 @@ ColumnLayout {
         id: markMenu
         texts: list.texts
         controller: list.controller
+        onBusyChanged: Qt.callLater(list.handOn)
     }
 }

@@ -21,6 +21,8 @@ Item {
 
     /// The scene asked about, a row of the project view (`{ id, stamp, strands }`).
     property var scene: null
+    /// The menu or one of its dialogs is on screen.
+    readonly property bool busy: menu.visible || form.visible || manage.visible
 
     readonly property var strands: ProjectData.of(controller.projectJson).strands ?? []
     readonly property string stamp: scene?.stamp ?? ""
