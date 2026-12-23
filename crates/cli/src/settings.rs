@@ -126,8 +126,12 @@ fn settings(
     if international && setup.language == Some(ScriptLanguage::En) {
         return Err(language.text("cli.wordsGermanOnly"));
     }
-    session
-        .keep_settings(setup, numbering)
+    // Head and foot alone write only themselves: the settings stay as the file has them.
+    let settings = match changes.is_empty() {
+        true => Ok(()),
+        false => session.keep_settings(setup, numbering),
+    };
+    settings
         .and_then(|()| page_lines.keep(&mut session, language))
         .map_err(|e| error_text(language, &e))?;
 

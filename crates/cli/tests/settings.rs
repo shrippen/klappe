@@ -146,6 +146,26 @@ fn head_and_foot_are_set_and_shown() {
     assert!(again.contains("footer-right\t{scene}\n"), "{again}");
 }
 
+/// The other settings stay as the file has them, also where `settings` would settle them.
+#[test]
+fn head_and_foot_alone_leave_the_screenplay_settings() {
+    let dir = project("cli-settings-lines-only");
+    let file = dir.join("projekt.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    // International words in an English project: only a hand-edited file holds that.
+    let edited = text.replace(
+        "language = \"de\"",
+        "language = \"en\"\nwords = \"international\"",
+    );
+    assert_ne!(edited, text);
+    std::fs::write(&file, &edited).unwrap();
+
+    stdout(&cli(&["--header-left", "Draft"], &dir));
+
+    let after = std::fs::read_to_string(&file).unwrap();
+    assert!(after.contains("words = \"international\""), "{after}");
+}
+
 /// The window offers international words for a German project only.
 #[test]
 fn english_words_are_never_international() {
