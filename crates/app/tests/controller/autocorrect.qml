@@ -150,14 +150,23 @@ Window {
 
     // A cue opened with Enter and Tab stays as typed.
     function cueHolds() {
-        start("x")
-        events.keyClick(Qt.Key_Return, Qt.NoModifier, -1)
-        events.keyClick(Qt.Key_Tab, Qt.NoModifier, -1)
-        type("\"no\" dr. 'x'")
-        const got = view.doc.read()
-        if (!got.endsWith("\"NO\" DR. 'X'")) {
-            fail("a cue with quotes: " + JSON.stringify(got))
-            return false
+        // The last one has a small letter behind the extension, which no rule of the text
+        // alone can tell from action.
+        const rows = [["\"no\" dr. 'x'", "\"NO\" DR. 'X'"],
+                      ["dr. \"no\" (leise)", "DR. \"NO\" (leise)"],
+                      ["mann -- alt (off)", "MANN -- ALT (off)"],
+                      ["dr. \"no\" (leise) x", "DR. \"NO\" (leise) x"]]
+
+        for (const [keys, want] of rows) {
+            start("x")
+            events.keyClick(Qt.Key_Return, Qt.NoModifier, -1)
+            events.keyClick(Qt.Key_Tab, Qt.NoModifier, -1)
+            type(keys)
+            const got = view.doc.read()
+            if (!got.endsWith("\n" + want)) {
+                fail("a cue opened with Tab: " + JSON.stringify(got))
+                return false
+            }
         }
         return true
     }

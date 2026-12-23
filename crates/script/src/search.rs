@@ -62,8 +62,21 @@ fn fold(c: char) -> char {
     }
 }
 
+/// A quote as the keyboard types it, so that what the autocorrection set is found by what
+/// was typed and the other way round: `geht’s` by `geht's`, `„Hallo“` by `"Hallo"`. One
+/// character for one, so columns hold.
+fn typewriter(c: char) -> char {
+    match c {
+        '’' | '‚' | '‘' => '\'',
+        '„' | '“' | '”' => '"',
+        other => other,
+    }
+}
+
 /// A character as it is compared under the case option.
 fn keyed(c: char, case: Case) -> char {
+    let c = typewriter(c);
+
     match case {
         Case::Ignore => fold(c),
         Case::Match => c,
@@ -462,6 +475,39 @@ mod tests {
         let query = query(find, Case::Ignore, speaker);
 
         find_all(&lines(text), &parse_located(text), &query)
+    }
+
+    #[test]
+    fn a_typed_quote_and_the_corrected_one_find_each_other() {
+        let text = "Er ruft „Hallo“, ‚ja‘ – geht’s?\n\"Hallo\" 'ja' geht's “x”";
+        let spots = |find: &str, case: Case| {
+            find_all(&lines(text), &parse_located(text), &query(find, case, None))
+                .iter()
+                .map(|h| (h.line, h.start, h.end))
+                .collect::<Vec<_>>()
+        };
+
+        for case in [Case::Ignore, Case::Match] {
+            for find in ["\"Hallo\"", "„Hallo“", "“Hallo”"] {
+                assert_eq!(spots(find, case), [(0, 8, 15), (1, 0, 7)], "{find}");
+            }
+            for find in ["geht's", "geht’s"] {
+                assert_eq!(spots(find, case), [(0, 24, 30), (1, 13, 19)], "{find}");
+            }
+            for find in ["'ja'", "‚ja‘"] {
+                assert_eq!(spots(find, case), [(0, 17, 21), (1, 8, 12)], "{find}");
+            }
+        }
+        assert_eq!(spots("\"x\"", Case::Match), [(1, 20, 23)]);
+        // Dashes and dots stay what they are.
+        assert!(spots("- geht", Case::Ignore).is_empty());
+
+        // Replacing writes what was entered.
+        let edit = replaced(text, "geht's", "ist's");
+        assert_eq!(
+            edit.lines,
+            lines("Er ruft „Hallo“, ‚ja‘ – ist's?\n\"Hallo\" 'ja' ist's “x”")
+        );
     }
 
     #[test]

@@ -348,9 +348,9 @@ fn a_lone_i_takes_an_apostrophe() {
         }
     }
 
-    // A name in capitals stays.
+    // A name that may be a cue stays; in a speech it is text.
     let speech = "x\n\nANNA\n";
-    assert_eq!(typed(speech, "O'NEILL", EN), format!("{speech}O'NEILL"));
+    assert_eq!(typed(speech, "O'NEILL", EN), format!("{speech}O’NEILL"));
     assert_eq!(typed(BODY, "O'NEILL", EN), format!("{BODY}O'NEILL"));
 }
 
@@ -451,4 +451,69 @@ fn a_pair_opened_straight_stays_straight() {
         let want = format!("{before}{want}");
         assert_eq!(typed(before, keys, DE), want, "{before}");
     }
+}
+
+/// Small letters in brackets are a cue's extension, no proof of action.
+#[test]
+fn a_cue_with_a_small_extension_stays() {
+    check(
+        DE,
+        &[
+            ("DR. \"NO\" (leise)", "DR. \"NO\" (leise)"),
+            ("MANN -- ALT (off)", "MANN -- ALT (off)"),
+            (
+                "DR. \"NO\" (V.O.) (leise \"x\"",
+                "DR. \"NO\" (V.O.) (leise \"x\"",
+            ),
+            ("(leise) er geht \"raus\".", "(leise) er geht „raus“."),
+            ("ANNA (30) \"lacht\" laut.", "ANNA (30) „lacht“ laut."),
+            ("MANN -- ALT (off) geht.", "MANN – ALT (off) geht."),
+        ],
+    );
+}
+
+/// Outside a line that may be a cue every apostrophe is one, capitals or not.
+#[test]
+fn an_apostrophe_behind_capitals_is_one() {
+    assert_eq!(
+        typed(BODY, "ANNA'S phone rings. It's Ben.", EN),
+        format!("{BODY}ANNA’S phone rings. It’s Ben.")
+    );
+
+    let speech = "x\n\nANNA\n";
+    for (language, keys, want) in [
+        (EN, "I'M HERE. IT'S ME.", "I’M HERE. IT’S ME."),
+        (EN, "DON'T! I'm not armed.", "DON’T! I’m not armed."),
+        (EN, "Y'all ain't", "Y’all ain’t"),
+        (
+            DE,
+            "DAS GEHT'S NICHT! Wie geht's?",
+            "DAS GEHT’S NICHT! Wie geht’s?",
+        ),
+    ] {
+        let done = typed(speech, keys, language);
+        assert_eq!(done, format!("{speech}{want}"), "{keys}");
+    }
+}
+
+/// An inch mark is given back only where it was typed: pasted quotes stay.
+#[test]
+fn pasted_quotes_around_a_number_stay() {
+    let before = "x\n\nZimmer „12“ und Haus";
+
+    assert_eq!(typed(before, "\"", DE), format!("{before}“"));
+}
+
+#[test]
+fn words_with_one_capital_in_front_keep_it() {
+    check(
+        DE,
+        &[
+            (
+                "Die UBahn, SBahn, EMails, TShirt, IPhone und IPad.",
+                "Die UBahn, SBahn, EMails, TShirt, IPhone und IPad.",
+            ),
+            ("Der UBahnhof und EMma.", "Der UBahnhof und Emma."),
+        ],
+    );
 }

@@ -23,7 +23,7 @@ QtObject {
     /// `known` is the `since` of a key asked about before.
     function find(text, end, typed, known) {
         since = known !== undefined ? known : _begins(text, end - typed.length, end)
-        const found = _capitalized(text, end - typed.length, typed)
+        const found = _isCue(text, end - typed.length, typed)
                     ? "" : controller.scriptCorrect(text, end, typed, since)
         const done = found === "" ? null : JSON.parse(found)
 
@@ -32,13 +32,15 @@ QtObject {
         return done
     }
 
-    /// Whether the small letter `typed` at `at` turns to a capital right behind the key, in
-    /// a cue or heading (DB-01): the line is no action then.
-    function _capitalized(text, at, typed) {
-        if (typed === typed.toUpperCase()) {
-            return false
+    /// Whether nothing is to correct on the line of the key `typed` at `at`: Tab made it a
+    /// cue, or it is a cue or heading where a small letter turns to a capital right behind
+    /// the key (DB-01).
+    function _isCue(text, at, typed) {
+        const line = text.slice(0, at).split("\n").length - 1
+        if (line === flow.pendingLine && flow.pendingKind === flow.letters.character) {
+            return true
         }
-        return flow.capsOf(text, text.slice(0, at).split("\n").length - 1) !== ""
+        return typed !== typed.toUpperCase() && flow.capsOf(text, line) !== ""
     }
 
     /// Where the typing began that the key from `at` to `end` of `text` belongs to.
