@@ -1631,6 +1631,22 @@ pub mod qobject {
         #[cxx_name = "reportTables"]
         fn report_tables(self: Pin<&mut Self>, report: &QString, figure: &QString) -> QString;
 
+        /// The figures over the running time (K-76) as `{ course: { scenes, rows } }` in the
+        /// order `order` (`auftritt` or `szenen`), or `{ error }`.
+        #[qinvokable]
+        #[cxx_name = "figureCourse"]
+        fn figure_course(self: Pin<&mut Self>, order: &QString) -> QString;
+
+        /// Writes them to `path` as `format`, drawn as PDF, else as a table.
+        #[qinvokable]
+        #[cxx_name = "exportCourse"]
+        fn export_course(
+            self: Pin<&mut Self>,
+            order: &QString,
+            format: &QString,
+            path: &QString,
+        ) -> bool;
+
         /// The file URL a report is offered under: next to the project folder, named by the
         /// report as a PDF; empty without a project.
         #[qinvokable]
