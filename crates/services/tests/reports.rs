@@ -332,7 +332,7 @@ fn the_overview_offers_the_reports() {
         ]
     );
     assert_eq!(ReportRow::all()[0].key, "report.szenen");
-    assert_eq!(overview.reports_ready.len(), 10);
+    assert_eq!(overview.reports_ready.len(), 11);
     assert_eq!(overview.report_formats, ["pdf", "csv", "ods", "xlsx"]);
 }
 
