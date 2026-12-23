@@ -526,9 +526,9 @@ impl Session {
         lines: &'a PageLines,
         print: &ScriptPrint,
     ) -> Running<'a> {
-        let pages = layout.view.pages;
+        let last = layout.last_label().to_owned();
 
-        self.running(lines, layout.title_and_draft(), print.language, pages)
+        self.running(lines, layout.title_and_draft(), print.language, last)
     }
 
     /// Lays the text out for the preview unless its last layout still holds.

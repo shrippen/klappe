@@ -146,6 +146,29 @@ fn head_and_foot_are_set_and_shown() {
     assert!(again.contains("footer-right\t{scene}\n"), "{again}");
 }
 
+/// `- {page} -` is a usual way to write a page number, not an option.
+#[test]
+fn a_text_may_start_with_a_hyphen() {
+    let dir = project("cli-settings-hyphen");
+    let options = [
+        "--header-left",
+        "--header-center",
+        "--header-right",
+        "--footer-left",
+        "--footer-center",
+        "--footer-right",
+    ];
+
+    for option in options {
+        let shown = stdout(&cli(&[option, "- {page} -"], &dir));
+        let name = option.trim_start_matches('-');
+        assert!(
+            shown.contains(&format!("{name}\t- {{page}} -\n")),
+            "{shown}"
+        );
+    }
+}
+
 /// The other settings stay as the file has them, also where `settings` would settle them.
 #[test]
 fn head_and_foot_alone_leave_the_screenplay_settings() {

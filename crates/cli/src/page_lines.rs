@@ -10,23 +10,23 @@ use crate::settings::{switch_arg, switch_name};
 #[derive(Debug, Args)]
 pub(crate) struct PageLineArgs {
     /// Head of every screenplay page, left, e.g. "{title}"; also {version}, {date}, {page},
-    /// {pages} and {scene}.
-    #[arg(long)]
+    /// {pages} (the last page's number) and {scene}.
+    #[arg(long, allow_hyphen_values = true)]
     header_left: Option<String>,
     /// Head, centred.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     header_center: Option<String>,
     /// Head, right; "{page}." unless chosen otherwise.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     header_right: Option<String>,
     /// Foot, left.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     footer_left: Option<String>,
     /// Foot, centred.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     footer_center: Option<String>,
     /// Foot, right.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     footer_right: Option<String>,
     /// Head and foot on the first page too: on or off.
     #[arg(long, value_parser = switch_arg())]

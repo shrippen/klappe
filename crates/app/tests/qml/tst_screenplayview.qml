@@ -340,6 +340,16 @@ TestCase {
         compare(fake.prints, 2)
     }
 
+    // Head, foot, paper: a setting changes the project, not the text; the pages show it.
+    function test_the_pages_follow_the_project() {
+        const view = make()
+        view.showLayout("print")
+
+        fake.projectJson = JSON.stringify({ page_lines: { top_left: "Turm" } })
+
+        compare(fake.prints, 2)
+    }
+
     // Review of PR 279: the print view is for reading. Picked with the mouse while writing, a
     // key must not change the hidden text.
     function test_keys_in_the_print_view_leave_the_text() {
