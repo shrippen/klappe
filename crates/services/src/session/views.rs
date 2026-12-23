@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use klappe_model::{
     BookState, CameraPresets, Character, Department, DrawingShape, ElementCategory, ElementStatus,
     FloorPlan, Location, LocationKind, Numbering, Orientation, Paper, Place, Scene, ScriptPaper,
-    SetPlan,
+    SetPlan, Version,
 };
 use klappe_script::{Element, SceneView};
 use klappe_stellprobe::{
@@ -20,7 +20,7 @@ use crate::scene_location;
 use crate::script_pages::layout_language;
 use crate::views::{
     AxisChoice, CameraSpot, CharacterRow, ExportRow, Hint, LocationPlace, LocationRow, Overview,
-    PaperRow, PlanRow, SceneRow, ScriptRow, SunTexts, ViewRow,
+    PaperRow, PlanRow, SceneRow, ScriptRow, SunTexts, VersionHead, ViewRow,
 };
 use crate::{ExportFormat, Language, Report, ReportFormat};
 
@@ -255,7 +255,7 @@ impl Session {
             format_checks: project.format_checks,
             words: project.words.clone(),
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
-            script_versions: self.versions().len(),
+            script_versions: self.versions().iter().map(version_head).collect(),
         }
     }
 
@@ -683,5 +683,14 @@ fn character_row(c: &Character) -> CharacterRow {
         size_m: c.size_m,
         aliases: c.aliases.clone(),
         profile: c.profile.clone(),
+    }
+}
+
+fn version_head(version: &Version) -> VersionHead {
+    VersionHead {
+        id: version.id.clone(),
+        name: version.name.clone(),
+        date: version.date.clone(),
+        color: version.color,
     }
 }

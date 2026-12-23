@@ -19,7 +19,7 @@ use crate::files::{self, io_err, Dir, Kind};
 use crate::{
     encode_project, load, write_tree, Loaded, StoreError, CHARACTERS_FILE, CONTACTS_FILE,
     ELEMENTS_FILE, LIBRARY_FILE, LOCATIONS_DIR, LOOKS_FILE, PEOPLE_FILE, PROJECT_FILE, SCENES_DIR,
-    SCENES_FILE, SCHEDULES_DIR, SCRIPT_FILE, SHEETS_DIR, TEMPLATES_FILE,
+    SCENES_FILE, SCHEDULES_DIR, SCRIPT_FILE, SHEETS_DIR, TEMPLATES_FILE, VERSIONS_FILE,
 };
 
 /// Where `load_tree` builds the folder it reads; hidden, so listings and `project_mtime`
@@ -51,6 +51,8 @@ pub enum FileKind {
     /// `drehplan/<id>.toml`: a version of the shooting schedule.
     Schedule,
     Script,
+    /// `drehbuch/fassungen.toml`: the list of locked versions, written by lock and delete only.
+    Versions,
 }
 
 /// What the file `name` of a `Tree` is; `None` for a name that is no file of the project.
@@ -65,8 +67,8 @@ pub fn kind_of(name: &str) -> Option<FileKind> {
         .map(|(_, _, kind)| *kind)
 }
 
-/// The project's files that stand alone, not in a folder, with their kind.
-const SINGLE_FILES: [(&str, FileKind); 10] = [
+/// The project's files of which there is one, with their kind.
+const SINGLE_FILES: [(&str, FileKind); 11] = [
     (PROJECT_FILE, FileKind::Project),
     (CHARACTERS_FILE, FileKind::Figures),
     (LIBRARY_FILE, FileKind::Library),
@@ -77,6 +79,7 @@ const SINGLE_FILES: [(&str, FileKind); 10] = [
     (PEOPLE_FILE, FileKind::Team),
     (CONTACTS_FILE, FileKind::Contacts),
     (LOOKS_FILE, FileKind::Breakdown),
+    (VERSIONS_FILE, FileKind::Versions),
 ];
 
 /// The project's folders of one file per id, with the files' format and kind.
@@ -231,6 +234,7 @@ mod tests {
             FileKind::Templates,
             FileKind::Register,
             FileKind::Script,
+            FileKind::Versions,
         ];
 
         for kind in kinds {
