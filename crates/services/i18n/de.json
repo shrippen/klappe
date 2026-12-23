@@ -824,6 +824,7 @@
  "start.open": "Projekt öffnen…",
  "start.missing": "Ordner fehlt",
  "start.unreadable": "Projekt nicht lesbar",
+ "start.unconverted": "Wird beim Öffnen umgestellt",
  "start.scene1": "1 Szene",
  "start.scenes": "{count} Szenen",
  "start.forget": "Aus der Liste entfernen",

@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use dav_server::Dav;
 use klappe_model::Project;
 use klappe_services::{
-    error_text, load_notes_text, project_card, Abgleich, BackupState, Konto, Language, OnOutside,
-    ServiceError, Session,
+    error_text, load_notes_text, project_card, Abgleich, BackupState, CardState, Konto, Language,
+    OnOutside, ServiceError, Session,
 };
 use klappe_store::StoreError;
 use team_common::dir_of;
@@ -194,6 +194,8 @@ fn other_versions_are_refused_and_left() {
             ),
         };
         assert!(refused, "{error:?}");
+        let card = project_card(&dir, &dir_of("convert-refused-cache"), Language::German);
+        assert_eq!(card.state, CardState::Unreadable);
         if version == 4 {
             let told = error_text(Language::German, &error);
             assert!(told.contains("wird nicht umgewandelt"), "{told}");
@@ -208,9 +210,10 @@ fn a_card_and_a_load_write_nothing() {
     let dir = old_folder("convert-card");
     let before = files(&dir);
 
-    project_card(&dir, &dir_of("convert-card-cache"), Language::German);
+    let card = project_card(&dir, &dir_of("convert-card-cache"), Language::German);
     let loaded = klappe_store::load(&dir);
 
+    assert_eq!(card.state, CardState::Unconverted);
     assert!(matches!(loaded, Err(StoreError::OlderFormat { .. })));
     assert_eq!(files(&dir), before);
     assert_converted(&dir);

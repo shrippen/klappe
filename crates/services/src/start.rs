@@ -9,7 +9,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::{Language, Session};
+use klappe_store::{StoreError, TEXT_AGENCY_VERSION};
+
+use crate::{Language, ServiceError, Session};
 
 const PREVIEW_DIR: &str = "previews";
 const PREVIEW_EXT: &str = "png";
@@ -25,6 +27,8 @@ pub enum CardState {
     Ready,
     /// The folder is gone.
     Missing,
+    /// The project is of format 5 or holds its old agency texts: opening converts it.
+    Unconverted,
     /// The folder is there, the project does not load.
     Unreadable,
 }
@@ -71,10 +75,13 @@ pub fn project_card(dir: &Path, cache: &Path, language: Language) -> ProjectCard
     let _words = klappe_script::keep_words();
     let newest = klappe_store::project_mtime(dir);
     card.modified_s = newest.and_then(seconds).unwrap_or(0);
-    // Reading only: a card writes nothing, so a folder of format 5 is `Unreadable` until opened.
-    let Ok(session) = Session::read(dir) else {
-        card.state = CardState::Unreadable;
-        return card;
+    // Reading only: a card writes nothing, so a project still to be converted says so.
+    let session = match Session::read(dir) {
+        Ok(session) => session,
+        Err(error) => {
+            card.state = refused_state(&error);
+            return card;
+        }
     };
 
     card.state = CardState::Ready;
@@ -87,6 +94,18 @@ pub fn project_card(dir: &Path, cache: &Path, language: Language) -> ProjectCard
     }
 
     card
+}
+
+/// The state of a card whose project was refused with `error`.
+fn refused_state(error: &ServiceError) -> CardState {
+    match error {
+        ServiceError::Store(StoreError::OlderFormat { found, .. })
+            if *found == TEXT_AGENCY_VERSION =>
+        {
+            CardState::Unconverted
+        }
+        _ => CardState::Unreadable,
+    }
 }
 
 /// The cached preview of this state of the project, else a fresh one. The file is named after

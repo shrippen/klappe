@@ -824,6 +824,7 @@
  "start.open": "Open project…",
  "start.missing": "Folder missing",
  "start.unreadable": "Project cannot be read",
+ "start.unconverted": "Will be converted when opened",
  "start.scene1": "1 scene",
  "start.scenes": "{count} scenes",
  "start.forget": "Remove from list",
