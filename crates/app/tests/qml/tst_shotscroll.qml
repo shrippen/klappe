@@ -50,15 +50,11 @@ ShotListCase {
         }
         const before = outer.map(f => [f.contentX, f.contentY])
 
-        // A wheel step at a time, as a hand turns it, until the rows reach their end; how many
-        // steps that takes depends on the machine's speed (the last ones flick).
-        for (let i = 0; i < 80 && !list.atYEnd; ++i) {
-            mouseWheel(table, 200, 200, 0, -120)
-            wait(10)
-        }
+        // Set, not turned there: how far a wheel step flicks depends on the machine's speed.
+        list.positionViewAtEnd()
         tryVerify(() => list.atYEnd, 5000, "the rows reached their end")
 
-        // Then more steps past the end: they move nothing else, either way.
+        // Wheel steps past the end move nothing else, either way.
         for (let i = 0; i < 20; ++i) {
             mouseWheel(table, 200, 200, 0, -120)
             wait(10)
