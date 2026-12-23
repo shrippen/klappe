@@ -34,6 +34,7 @@ mod number;
 mod outline_info;
 mod page_lines;
 mod place_file;
+mod placeholders;
 mod places;
 mod plan_edit;
 mod project_edit;

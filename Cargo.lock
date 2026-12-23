@@ -1674,6 +1674,7 @@ dependencies = [
  "serde_json",
  "serde_norway",
  "thiserror 2.0.21",
+ "unicode-normalization",
  "uuid",
 ]
 

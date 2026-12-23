@@ -25,6 +25,7 @@ serde_norway.workspace = true
 jiff = { workspace = true, features = ["tz-system"] }
 serde_json.workspace = true
 thiserror.workspace = true
+unicode-normalization.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
