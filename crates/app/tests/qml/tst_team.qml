@@ -340,4 +340,34 @@ TestCase {
 
         verify(!findChild(form, "moreFields").visible)
     }
+
+    // Tab takes the marked row, as Enter does: here "new", below the partial match.
+    function test_tab_takes_the_marked_new_row() {
+        const form = type_agency(view(), "Eins")
+
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Tab)
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls[0][5], "Eins")
+    }
+
+    // Without a marked row only an exact name is an agency of the list; other text stays.
+    function test_tab_without_a_marked_row_data() {
+        return [{ typed: "Agent", sent: "Agent" }, { typed: "agentur eins", sent: "Agentur Eins" }]
+    }
+
+    function test_tab_without_a_marked_row(row) {
+        const form = type_agency(view(), row.typed)
+        const box = findChild(form, "agencyBox")
+        const popup = findChild(box, "popup")
+        popup.close()
+        tryVerify(() => !popup.visible)
+
+        keyClick(Qt.Key_Tab)
+
+        compare(box.currentText, row.sent)
+        findChild(form, "apply").clicked()
+        compare(fake.calls[0][5], row.sent)
+    }
 }

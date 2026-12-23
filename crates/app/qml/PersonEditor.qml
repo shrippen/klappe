@@ -60,20 +60,20 @@ EditorPane {
         agencyBox.currentIndex = agencyName === "" ? 0 : agencyNames.indexOf(agencyName) + 1
     }
 
-    // Takes what is typed, as Enter does: the agency of that name, else the first one holding
-    // the text, else a new one.
+    // Takes what is typed: the marked row of the open list, as Enter does; without one the
+    // agency of exactly that name, else the text as a new one. Never a partial match by itself.
     function takeAgency() {
         const text = typedAgency
         if (text === "") {
             return
         }
         typedAgency = ""
-        const folded = text.toLowerCase()
-        const lower = agencyBox.model.map(name => name.toLowerCase())
-        let at = lower.indexOf(folded)
-        if (at < 0) {
-            at = lower.findIndex(name => name.indexOf(folded) >= 0)
+        const popup = Array.from(agencyBox.resources).find(o => o.objectName === "popup")
+        if (agencyBox.filtering && popup.visible) {
+            agencyBox.choose(agencyBox.highlighted)
+            return
         }
+        const at = agencyBox.model.map(name => name.toLowerCase()).indexOf(text.toLowerCase())
         agencyName = at < 0 ? text : at === 0 ? "" : agencyNames[at - 1]
         agencyBox.close()
         showAgency()
@@ -158,6 +158,15 @@ EditorPane {
             if (query !== "" || activeFocus) {
                 form.typedAgency = query
             }
+        }
+        // Before the focus moves, while the list still shows its mark.
+        Keys.onTabPressed: event => {
+            form.takeAgency()
+            event.accepted = false
+        }
+        Keys.onBacktabPressed: event => {
+            form.takeAgency()
+            event.accepted = false
         }
         onActiveFocusChanged: {
             if (!activeFocus) {
