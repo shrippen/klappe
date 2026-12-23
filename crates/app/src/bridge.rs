@@ -2078,12 +2078,19 @@ pub mod qobject {
         fn shoot_scene_at(self: Pin<&mut Self>, location: &QString) -> bool;
 
         /// The shooting schedule (D-79) as JSON: `{ versions: [{ id, name, active }], shown }`,
-        /// `shown` the version `id`, else the active one (null without any); empty without a
-        /// project. Ask again when `sessionRevision` changes. The reports of the schedule
-        /// (N-24, N-25) are of the version last asked for by id.
+        /// `shown` the version `id`, else the active one (null without any), its scenes on no
+        /// day ordered by the JSON list of sort keys `sort`; `choices` what the dialogs offer.
+        /// Empty without a project. Ask again when `sessionRevision` changes. The reports of the
+        /// schedule (N-24, N-25) are of the version last asked for by id.
         #[qinvokable]
         #[cxx_name = "scheduleJson"]
-        fn schedule_json(self: Pin<&mut Self>, id: &QString) -> QString;
+        fn schedule_json(self: Pin<&mut Self>, id: &QString, sort: &QString) -> QString;
+
+        /// What a `RoughPlan` or `SplitDays` edit as JSON would give, as `PlanPreview`; empty
+        /// when it would be refused.
+        #[qinvokable]
+        #[cxx_name = "previewSchedule"]
+        fn preview_schedule(self: &Self, edit: &QString) -> QString;
 
         /// Makes one change of the schedule, a `ScheduleEdit` as JSON; one undo step.
         #[qinvokable]

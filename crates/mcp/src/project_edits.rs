@@ -150,6 +150,8 @@ EditLine { schedule, day, at: index of a free line, note, duration: as in AddLin
 RememberLine { schedule, day, at }  (keeps the free line as a template of the project)
 InsertLineTemplate { schedule, day, at, template: index in the view's templates }
 RemoveLineTemplate { template: index }
+RoughPlan { name, sort: ["shooting-place" | "script-place" | "setting" | "time" | "cast" | "book"], by: "scenes" | "planned" | "prestop" | "pages", limit: text }  (a new version of all scenes of the book; limit per day as in scenes "6", planned "10:00", prestop "4:00", pages "3 4/8")
+SplitDays { schedule, by: as in RoughPlan, limit: as in RoughPlan, skip_weekends }  (splits the version's strips into days anew, order kept)
 
 Blocked:
 AddBlocked { owner: BlockedOwner, blocked: Blocked }
