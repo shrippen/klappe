@@ -38,6 +38,57 @@ fn a_figure_mark_cannot_be_dragged_beyond_the_set() {
 }
 
 #[test]
+fn the_refusal_of_a_far_mark_names_the_place() {
+    let mut s = open();
+
+    let result = s.edit_plan(PlanEdit::Move {
+        source: Source::Figure("elisabeth".into()),
+        to: far(),
+    });
+
+    assert!(
+        matches!(&result, Err(ServiceError::BadValue { value, .. }) if value == "5000, 0"),
+        "{result:?}"
+    );
+}
+
+/// The refusal names the place the edit made, not the old far mark before it.
+#[test]
+fn the_refusal_beside_an_old_far_mark_names_the_new_place() {
+    let mut s = old_project("far-marks-new-place", |text| {
+        text.replacen("\"x_m\": 3.0,", "\"x_m\": 1500.0,", 1)
+    });
+
+    let result = s.edit_plan(PlanEdit::Move {
+        source: mark(2),
+        to: far(),
+    });
+
+    assert!(
+        matches!(&result, Err(ServiceError::BadValue { value, .. }) if value == "5000, 0"),
+        "{result:?}"
+    );
+}
+
+#[test]
+fn the_refusal_beside_an_old_far_camera_mark_names_the_new_place() {
+    let mut s = old_project("far-marks-new-camera-place", |text| {
+        text.replacen("\"x_m\": 8.0,", "\"x_m\": 1500.0,", 1)
+    });
+    s.set_time(6.0);
+
+    let result = s.edit_plan(PlanEdit::Move {
+        source: Source::Camera("a".into()),
+        to: far(),
+    });
+
+    assert!(
+        matches!(&result, Err(ServiceError::BadValue { value, .. }) if value == "5000, 0"),
+        "{result:?}"
+    );
+}
+
+#[test]
 fn a_camera_mark_cannot_be_dragged_beyond_the_set() {
     let mut s = open();
 

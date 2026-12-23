@@ -221,7 +221,7 @@ pub(super) fn headings_of(text: &str) -> Vec<BookHeading> {
 
             Some(BookHeading {
                 line: *head.lines.first()?,
-                text: text.clone(),
+                text: text.to_string(),
                 number: number.clone(),
             })
         })

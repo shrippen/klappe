@@ -24,8 +24,8 @@ fn loss(body: &str) -> FadeInLoss {
 
 fn cue(name: &str, extension: Option<&str>, dual: bool) -> Element {
     Element::Character {
-        name: name.to_owned(),
-        extension: extension.map(str::to_owned),
+        name: name.into(),
+        extension: extension.map(Into::into),
         dual,
     }
 }
@@ -48,7 +48,7 @@ fn every_base_style_becomes_its_element() {
         read(&body),
         vec![
             Element::SceneHeading {
-                text: "INT. SÄNGERSAAL - TAG".to_owned(),
+                text: "INT. SÄNGERSAAL - TAG".into(),
                 number: None
             },
             Element::Action("Licht fällt durchs Fenster.".to_owned()),
@@ -218,7 +218,7 @@ fn a_scene_number_is_kept() {
     assert_eq!(
         read(body),
         vec![Element::SceneHeading {
-            text: "INT. HOF - TAG".to_owned(),
+            text: "INT. HOF - TAG".into(),
             number: Some("12A".to_owned())
         }]
     );
@@ -343,8 +343,8 @@ fn doc_styled(styles: &str, body: &str) -> String {
 
 fn first_text(xml: &str) -> String {
     match read_fadein(xml).unwrap().0.elements.remove(0) {
-        Element::SceneHeading { text, .. } => text,
-        Element::Character { name, .. } => name,
+        Element::SceneHeading { text, .. } => text.to_string(),
+        Element::Character { name, .. } => name.to_string(),
         Element::Action(text) => text,
         other => panic!("{other:?}"),
     }
@@ -406,7 +406,7 @@ fn an_own_style_is_its_base_style_and_asks_it_for_capitals() {
         elements,
         vec![
             Element::SceneHeading {
-                text: "Int. Garten".to_owned(),
+                text: "Int. Garten".into(),
                 number: None
             },
             cue_of("ANNA"),

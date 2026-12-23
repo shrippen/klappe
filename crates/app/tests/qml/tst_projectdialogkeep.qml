@@ -47,6 +47,8 @@ TestCase {
             return true
         }
         function clearStatus() { status = "" }
+        function formatCheckList() { return "[]" }
+        function removeLocationAsk(id) { return "" }
         function sameFigureName(a, b) { return a === b }
         function samePlaceName(a, b) { return a === b }
         function placeEditOk(id, name, variants) { return true }
@@ -74,7 +76,7 @@ TestCase {
 
     // A call the fake lacks shows up as a TypeError only.
     function init() {
-        failOnWarning(/placeEditOk/)
+        failOnWarning(/TypeError/)
     }
 
     // Opens the tab `index`, scrolls its list to row `far` and selects it.

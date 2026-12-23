@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use klappe_model::{
     Department, ElementCategory, FigureColor, FloorPlan, Project, Scene, Site, Venue,
 };
-use klappe_script::same_number;
+use klappe_script::{plain_text, same_number, Noted};
 
 use super::undo::{next_edit, step_name, AnswerDelta};
 use super::Session;
@@ -230,6 +230,28 @@ impl Session {
 
         self.add_and_name(edit, |p| {
             p.team.persons.iter().map(|p| p.id.as_str()).collect()
+        })
+    }
+
+    /// Adds the agency and returns its id; undoable. Refused like `AddAgency`.
+    pub fn add_agency(&mut self, name: &str) -> Result<String, ServiceError> {
+        let edit = ProjectEdit::Team(TeamEdit::AddAgency {
+            name: name.to_owned(),
+        });
+
+        self.add_and_name(edit, |p| {
+            p.team.agencies.iter().map(|a| a.id.as_str()).collect()
+        })
+    }
+
+    /// Adds the distribution list and returns its id; undoable. Refused like `AddList`.
+    pub fn add_list(&mut self, name: &str) -> Result<String, ServiceError> {
+        let edit = ProjectEdit::Team(TeamEdit::AddList {
+            name: name.to_owned(),
+        });
+
+        self.add_and_name(edit, |p| {
+            p.team.lists.iter().map(|l| l.id.as_str()).collect()
         })
     }
 
@@ -488,7 +510,9 @@ impl Session {
         let (Some(scene), Some(plan)) = (self.scene(), self.plan()) else {
             return String::new();
         };
-        format!("{number} · {} · {}", scene.heading, plan.name)
+        // As printed: a note of the heading is not for the paper or the file name.
+        let heading = plain_text(&Noted::heading(scene.heading.as_str()));
+        format!("{number} · {heading} · {}", plan.name)
     }
 }
 

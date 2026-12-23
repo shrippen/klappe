@@ -51,6 +51,7 @@ TestCase {
         }
         function samePlaceName(a, b) { return a.split(/\s+/).join(" ").toUpperCase() === b.split(/\s+/).join(" ").toUpperCase() }
         function clearStatus() { status = "" }
+        function formatCheckList() { return "[]" }
         // Another program adds a location right before the dialog's own.
         property bool outside: false
         function sceneChanges(id, n, h) { return "[]" }
@@ -89,7 +90,7 @@ TestCase {
 
     function init() {
         // A call the fake lacks shows up as a TypeError only.
-        failOnWarning(/placeEditOk/)
+        failOnWarning(/TypeError/)
         fake.status = ""
         fake.accept = true
         fake.outside = false

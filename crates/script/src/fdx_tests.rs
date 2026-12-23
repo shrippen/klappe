@@ -11,8 +11,8 @@ fn read(text: &str) -> Result<Script, XmlError> {
 
 fn cue(name: &str, extension: Option<&str>, dual: bool) -> Element {
     Element::Character {
-        name: name.to_owned(),
-        extension: extension.map(str::to_owned),
+        name: name.into(),
+        extension: extension.map(Into::into),
         dual,
     }
 }
@@ -36,7 +36,7 @@ fn full() -> Script {
         ]),
         elements: vec![
             Element::SceneHeading {
-                text: "INT. SÄNGERSAAL – TAG".to_owned(),
+                text: "INT. SÄNGERSAAL – TAG".into(),
                 number: Some("12A".to_owned()),
             },
             Element::Action("Licht fällt *durch* die **Fenster**.\nStille.".to_owned()),
@@ -48,7 +48,7 @@ fn full() -> Script {
             Element::Transition("CUT TO:".to_owned()),
             Element::PageBreak,
             Element::SceneHeading {
-                text: "EXT. HOF - NACHT".to_owned(),
+                text: "EXT. HOF - NACHT".into(),
                 number: None,
             },
             Element::Centered("ENDE".to_owned()),
@@ -92,7 +92,7 @@ fn a_note_in_a_heading_name_or_transition_is_counted() {
         title_page: Vec::new(),
         elements: vec![
             Element::SceneHeading {
-                text: "INT. HOF - TAG [[im Kopf]]".to_owned(),
+                text: "INT. HOF - TAG [[im Kopf]]".into(),
                 number: None,
             },
             cue("ANNA [[laut]]", None, false),
@@ -222,7 +222,7 @@ fn a_hand_written_file_is_read() {
         script.elements,
         vec![
             Element::SceneHeading {
-                text: "INT. KÜCHE & FLUR – TAG".to_owned(),
+                text: "INT. KÜCHE & FLUR – TAG".into(),
                 number: Some("3".to_owned()),
             },
             Element::Action("Sie **räumt auf**.".to_owned()),
@@ -456,8 +456,9 @@ fn heading_cue_and_transition_keep_their_text() {
         let script = read(&xml).unwrap();
 
         let shown = match &script.elements[0] {
-            Element::SceneHeading { text, .. } | Element::Transition(text) => text.clone(),
-            Element::Character { name, .. } => name.clone(),
+            Element::SceneHeading { text, .. } => text.to_string(),
+            Element::Transition(text) => text.clone(),
+            Element::Character { name, .. } => name.to_string(),
             other => panic!("{other:?}"),
         };
         assert_eq!(shown, text, "{kind}");

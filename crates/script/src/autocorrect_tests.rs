@@ -314,3 +314,18 @@ fn a_note_left_open_ends_with_its_line() {
 
     assert_eq!(typed(before, "a...", DE), format!("{before}a…"));
 }
+
+/// Notes disturb no reading rule: the line reads as without them.
+#[test]
+fn a_note_does_not_change_what_a_line_is() {
+    for (before, keys, after, want) in [
+        ("x\n\n[[Frage]] DR. ", "\"NO\"", "", "\"NO\""),
+        ("x\n\n[[Frage]]\nDR. ", "\"NO\"", "", "\"NO\""),
+        ("x\n\n[[x]] INT. Saal ", "\"a\"", "\ny", "\"a\""),
+        // A synopsis keeps its capitals, its quotes are the language's.
+        ("x\n\n[[x]] = ", "DIe \"a\"", "", "DIe „a“"),
+    ] {
+        let done = type_with(before, keys, after, &Autocorrect::default(), DE);
+        assert_eq!(done, format!("{before}{want}{after}"), "{before}");
+    }
+}

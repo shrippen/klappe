@@ -167,15 +167,22 @@ fn found_in(element: &Element) -> Vec<(Found, String)> {
 
             return found;
         }
-        Element::SceneHeading { text, .. }
-        | Element::Action(text)
+        Element::SceneHeading { text, .. } => text.typed(),
+        Element::Character {
+            name, extension, ..
+        } => {
+            let mut found = notes_of(name.typed());
+            found.extend(extension.iter().flat_map(|e| notes_of(e.typed())));
+
+            return found;
+        }
+        Element::Action(text)
         | Element::Parenthetical(text)
         | Element::Dialogue(text)
         | Element::Transition(text)
         | Element::Centered(text)
         | Element::Section { text, .. }
-        | Element::Lyrics(text)
-        | Element::Character { name: text, .. } => text,
+        | Element::Lyrics(text) => text,
         Element::PageBreak => return Vec::new(),
     };
 

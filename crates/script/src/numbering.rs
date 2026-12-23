@@ -2,9 +2,11 @@
 //! new scene numbered between its neighbours (12A) and a struck one, by the Sperrstand, left
 //! as "OMITTED".
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 
-use crate::{numbered_head, parse_located, split_number, Element};
+use crate::parse::{NOTE_CLOSE, NOTE_OPEN};
+use crate::{numbered_head, parse_located, split_number, Bare, Element};
 
 /// The word a struck scene's heading is, in a German and in an English book.
 pub const OMITTED_DE: &str = "ENTFÄLLT";
@@ -66,6 +68,8 @@ fn headings(text: &str) -> Vec<Heading> {
         };
         let line = *located.lines.first()?;
 
+        let text = text.to_string();
+
         Some(Heading { line, text, number })
     });
 
@@ -100,7 +104,8 @@ pub fn number_scenes(text: &str, rules: &NumberRules) -> String {
     lines.join("\n")
 }
 
-/// `text` without its struck headings and the blank line behind each.
+/// `text` without its struck headings and the blank line behind each. Notes on such a
+/// heading stay, as a line of their own: `.OMITTED [[why]] #2#` leaves `[[why]]`.
 fn without_omitted(text: &str) -> String {
     let heads = headings(text);
     let struck: Vec<usize> = heads
@@ -112,9 +117,17 @@ fn without_omitted(text: &str) -> String {
         return text.to_owned();
     }
 
-    let lines: Vec<&str> = text.split('\n').collect();
+    let mut lines: Vec<Cow<str>> = text.split('\n').map(Cow::Borrowed).collect();
+    let mut gone = Vec::new();
+    for at in struck {
+        match notes_of(&lines[at]) {
+            Some(notes) => lines[at] = Cow::Owned(notes),
+            None => gone.push(at),
+        }
+    }
+
     let blank_after = |at: &usize| lines.get(at + 1).is_some_and(|l| l.trim().is_empty());
-    let dropped: HashSet<usize> = struck
+    let dropped: HashSet<usize> = gone
         .iter()
         .flat_map(|at| std::iter::once(*at).chain(blank_after(at).then_some(at + 1)))
         .collect();
@@ -122,15 +135,28 @@ fn without_omitted(text: &str) -> String {
         .iter()
         .enumerate()
         .filter(|(at, _)| !dropped.contains(at))
-        .map(|(_, line)| *line);
+        .map(|(_, line)| line.as_ref());
 
-    let mut joined = kept.collect::<Vec<_>>().join("\n");
+    let mut joined = kept.collect::<Vec<&str>>().join("\n");
     // The dropped last blank line leaves the `\r` of the one before it behind.
     if joined.ends_with('\r') && !text.ends_with('\r') {
         joined.pop();
     }
 
     joined
+}
+
+/// The notes of `line` alone, with its line end; `None` without any.
+fn notes_of(line: &str) -> Option<String> {
+    let bare = Bare::of(line);
+    let notes: Vec<String> = bare
+        .notes()
+        .iter()
+        .map(|(_, note)| format!("{NOTE_OPEN}{note}{NOTE_CLOSE}"))
+        .collect();
+    let end = if line.ends_with('\r') { "\r" } else { "" };
+
+    (!notes.is_empty()).then(|| notes.join(" ") + end)
 }
 
 /// The number of every heading, empty for a struck heading that has none. A struck scene's
@@ -310,10 +336,12 @@ fn with_number(line: &str, number: &str) -> String {
     let (line, ret) = line
         .strip_suffix('\r')
         .map_or((line, ""), |line| (line, "\r"));
-    let line = line.trim_end();
-    let (base, _) = split_number(line);
+    let bare = Bare::heading(line.trim_end());
+    let read = bare.text().trim_end();
+    let (base, _) = split_number(read);
+    let base = bare.splice(base.len()..read.len(), "");
 
-    numbered_head(base, number) + ret
+    numbered_head(base.trim_end(), number) + ret
 }
 
 /// The struck numbers of the Sperrstand with the line each heading goes in front of; `None`

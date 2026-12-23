@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use crate::inline::{runs, seen_chars};
-use crate::{Marks, Run};
+use crate::{Bare, Marks, Run};
 
 /// The visible text of typed text, with per byte its emphasis and its place in the typed text.
 #[derive(Debug, Clone)]
@@ -13,24 +13,31 @@ pub(super) struct Shown {
     pub marks: Vec<Marks>,
     /// The byte of the typed text each byte comes from; ascending.
     pub raw: Vec<usize>,
+    /// Bytes of the typed text before the first printed line: lines of notes only.
+    pub skipped: usize,
 }
 
 impl Shown {
-    /// Reads `typed` line by line: emphasis never runs over a line break.
+    /// Reads `typed` without its notes, line by line: emphasis never runs over a line break.
     pub(super) fn of(typed: &str) -> Self {
+        let bare = Bare::lines(typed);
         let mut shown = Shown {
             text: String::new(),
             marks: Vec::new(),
             raw: Vec::new(),
+            skipped: typed[..bare.typed_at(0).min(typed.len())]
+                .rfind('\n')
+                .map_or(0, |at| at + 1),
         };
         let mut start = 0;
 
-        for (i, line) in typed.split('\n').enumerate() {
+        for (i, line) in bare.text().split('\n').enumerate() {
             if i > 0 {
-                shown.push('\n', Marks::default(), start - 1);
+                shown.push('\n', Marks::default(), bare.typed_at(start - 1));
             }
             for seen in seen_chars(line) {
-                shown.push(seen.ch, seen.marks.emphasis_only(), start + seen.at);
+                let at = bare.typed_at(start + seen.at);
+                shown.push(seen.ch, seen.marks.emphasis_only(), at);
             }
             start += line.len() + 1;
         }
@@ -51,6 +58,10 @@ impl Shown {
         Shown {
             text: self.text[range.clone()].to_string(),
             marks: self.marks[range.clone()].to_vec(),
+            skipped: match range.start {
+                0 => self.skipped,
+                _ => 0,
+            },
             raw: self.raw[range].to_vec(),
         }
     }

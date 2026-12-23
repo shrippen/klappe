@@ -69,14 +69,14 @@ pub(crate) fn speakers(text: &str, project: &Project) -> Vec<(String, usize)> {
             .characters
             .iter()
             .find(|c| c.is_called(cue))
-            .map_or(cue, |c| &c.name);
+            .map_or(&**cue, |c| &c.name);
 
         match speakers
             .iter_mut()
             .find(|(n, _)| same_character_name(n, name))
         {
             Some((_, cues)) => *cues += 1,
-            None => speakers.push((name.clone(), 1)),
+            None => speakers.push((name.to_owned(), 1)),
         }
     }
     speakers.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
@@ -100,7 +100,7 @@ fn figure_cues(
 
     located.iter().find_map(|l| match &l.element {
         Element::Character { name, .. } if same_character_name(name, figure) => {
-            Some((name.clone(), vec![name.clone()]))
+            Some((name.to_string(), vec![name.to_string()]))
         }
         _ => None,
     })

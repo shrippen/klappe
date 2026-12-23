@@ -208,6 +208,39 @@ fn an_old_violation_does_not_block_an_insert_in_front() {
     assert_eq!(heights_and_rigs(&s).len(), 3);
 }
 
+/// Mark 2 is too high for its dolly already: the refusal names the rig chosen at mark 3, not
+/// the old mark's.
+#[test]
+fn an_old_violation_leaves_the_chosen_rig_in_the_refusal() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("drone-chosen-rig");
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_dir(&example(), &dir);
+    let file = dir.join("szenen/m4djbtj6.json");
+    let text = std::fs::read_to_string(&file).unwrap();
+    // The second 1.6 in the file is mark 2 of camera a, its last one.
+    let first = text.find("\"height_m\": 1.6").unwrap();
+    let second = first + 1 + text[first + 1..].find("\"height_m\": 1.6").unwrap();
+    let end = second + text[second..].find("\n          ],").unwrap();
+    let third = r#",{"at_s": 12.0, "at": {"x_m": 9.0, "y_m": 7.0}, "facing_deg": 320.0,
+        "height_m": 80.0, "tilt_deg": 0.0, "hold_s": 0.0, "rig": "drone"}"#;
+    let high = format!(
+        "{}\"height_m\": 100.0{}{third}{}",
+        &text[..second],
+        &text[second + 15..end],
+        &text[end..]
+    );
+    std::fs::write(&file, high).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    s.set_time(2.0 * LEG_S);
+
+    let refused = set_rig(&mut s, Rig::Crane);
+
+    assert!(
+        matches!(&refused, Err(ServiceError::BadValue { value, .. }) if value == "crane"),
+        "{refused:?}"
+    );
+}
+
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap() {

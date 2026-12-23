@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use crate::text::unify_newlines;
 use klappe_model::FormatCheck;
 
-use crate::{Finding, Splice};
+use crate::{Bare, Finding, Splice};
 
 /// The problem has one answer, which `fix` applies.
 pub fn fixable(problem: FormatCheck) -> bool {
@@ -68,7 +68,9 @@ fn mended(line: &str, found: &[&Finding]) -> String {
     for finding in sorted {
         let span = finding.start..finding.end;
         let new = match finding.problem {
-            FormatCheck::LowercaseCharacter => row[span.clone()].to_uppercase(),
+            FormatCheck::LowercaseCharacter => {
+                Bare::of(&row[span.clone()]).map_text(str::to_uppercase)
+            }
             _ => String::new(),
         };
         row.replace_range(span, &new);

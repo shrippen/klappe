@@ -3,7 +3,8 @@
 
 use std::collections::HashSet;
 
-use crate::{located_kinds, Element, Located, TextKind};
+use crate::parse::{NOTE_CLOSE, NOTE_OPEN};
+use crate::{located_kinds, Bare, Element, Located, TextKind};
 use klappe_model::same_character_name;
 
 /// Whether upper and lower case count as different.
@@ -32,6 +33,15 @@ pub struct Hit {
     pub start: usize,
     pub end_line: usize,
     pub end: usize,
+    /// The match reads over a note, which stays when it is replaced.
+    pub over: Over,
+}
+
+/// Whether a match reads over a note `[[…]]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Over {
+    Text,
+    Note,
 }
 
 /// New text for the lines `from..to` (`to` exclusive) after replacing hits.
@@ -174,7 +184,8 @@ fn matches_at(cells: &[Cell], needle: &[char]) -> bool {
 /// Every match in text order, not overlapping. `located` is the screenplay's reading of
 /// `lines`; it tells the speaker's dialogue and which line breaks a space may match: a space
 /// in `query.find` also matches a break between two lines of one action or speech, so a
-/// match with a speaker never leaves one speech.
+/// match with a speaker never leaves one speech. A match also reads over notes, as a reader
+/// does: `AN[[x]]NA` is `ANNA`.
 pub fn find_all(lines: &[String], located: &[Located], query: &Query) -> Vec<Hit> {
     if query.find.is_empty() {
         return Vec::new();
@@ -182,14 +193,47 @@ pub fn find_all(lines: &[String], located: &[Located], query: &Query) -> Vec<Hit
 
     let allowed = open_lines(lines, located, query);
     let breaks = spaced_breaks(lines, located);
-    let text = cells(lines, allowed.as_ref(), &breaks, query.case);
     let needle: Vec<char> = query.find.chars().map(|c| keyed(c, query.case)).collect();
+    let text = cells(lines, allowed.as_ref(), &breaks, query.case);
+    let mut hits = matches(&text, &needle);
+
+    // A search for brackets means the text as typed.
+    let typed_only = query.find.contains(NOTE_OPEN) || query.find.contains(NOTE_CLOSE);
+    if typed_only || !lines.iter().any(|l| l.contains(NOTE_OPEN)) {
+        return hits;
+    }
+
+    let mut bare = cells(lines, allowed.as_ref(), &breaks, query.case);
+    without_notes(lines, &mut bare);
+    let over = matches(&bare, &needle).into_iter().filter(|hit| {
+        // `hits` are sorted and apart: only the first ending behind the start of `hit` can
+        // overlap it, also across a line break.
+        let next = hits.partition_point(|h| (h.end_line, h.end) <= (hit.line, hit.start));
+        let next = hits.get(next);
+        let taken = next.is_some_and(|h| (h.line, h.start) < (hit.end_line, hit.end));
+
+        !taken && reads_over_note(lines, hit)
+    });
+    let over: Vec<Hit> = over
+        .map(|hit| Hit {
+            over: Over::Note,
+            ..hit
+        })
+        .collect();
+    hits.extend(over);
+    hits.sort_by_key(|h| (h.line, h.start));
+
+    hits
+}
+
+/// The matches of `needle` in `text`.
+fn matches(text: &[Cell], needle: &[char]) -> Vec<Hit> {
     let mut hits = Vec::new();
     let mut at = 0;
 
     while at + needle.len() <= text.len() {
         let span = &text[at..at + needle.len()];
-        if !matches_at(span, &needle) {
+        if !matches_at(span, needle) {
             at += 1;
             continue;
         }
@@ -205,11 +249,50 @@ pub fn find_all(lines: &[String], located: &[Located], query: &Query) -> Vec<Hit
             start: first.col,
             end_line,
             end,
+            over: Over::Text,
         });
         at += needle.len();
     }
 
     hits
+}
+
+/// Drops the cells of what a reader does not see in a line with notes.
+fn without_notes(lines: &[String], cells: &mut Vec<Cell>) {
+    let seen: Vec<Option<HashSet<usize>>> = lines
+        .iter()
+        .map(|line| {
+            let bare = Bare::of(line);
+            let at = |(i, _): (usize, char)| line[..bare.typed_at(i)].chars().count();
+
+            line.contains(NOTE_OPEN)
+                .then(|| bare.text().char_indices().map(at).collect())
+        })
+        .collect();
+
+    cells.retain(|cell| {
+        let line_end = cell.col == lines[cell.line].chars().count();
+
+        line_end
+            || seen[cell.line]
+                .as_ref()
+                .is_none_or(|s| s.contains(&cell.col))
+    });
+}
+
+/// Whether a note stands between the two ends of `hit`, on any of its lines.
+fn reads_over_note(lines: &[String], hit: &Hit) -> bool {
+    (hit.line..=hit.end_line).any(|n| {
+        let from = if n == hit.line { hit.start } else { 0 };
+        let to = if n == hit.end_line {
+            hit.end
+        } else {
+            usize::MAX
+        };
+        let taken: String = lines[n].chars().take(to).skip(from).collect();
+
+        taken.contains(NOTE_OPEN) || taken.contains(NOTE_CLOSE)
+    })
 }
 
 /// The lines changed by replacing every hit (sorted, apart) with `replacement`; `None` for
@@ -232,9 +315,17 @@ pub fn replace_hits(lines: &[String], hits: &[Hit], replacement: &str) -> Option
     let mut out = String::new();
     let mut at = 0;
     for hit in hits {
-        out.extend(&chars[at..place(hit.line, hit.start)]);
-        out.push_str(replacement);
+        let start = place(hit.line, hit.start);
+        out.extend(&chars[at..start]);
         at = place(hit.end_line, hit.end).min(chars.len());
+        match hit.over {
+            Over::Text => out.push_str(replacement),
+            Over::Note => {
+                let taken: String = chars[start..at].iter().collect();
+                let bare = Bare::of(&taken);
+                out.push_str(&bare.splice(0..bare.text().len(), replacement));
+            }
+        }
     }
     out.extend(&chars[at..]);
 
@@ -333,6 +424,7 @@ mod tests {
         assert_eq!(
             h,
             [Hit {
+                over: Over::Text,
                 line: 0,
                 start: 15,
                 end_line: 1,

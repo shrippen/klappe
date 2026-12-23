@@ -17,7 +17,7 @@ use crate::parse::{
     NOTE_OPEN,
 };
 use crate::text::unify_newlines;
-use crate::{Element, Located, Script};
+use crate::{Element, Located, Noted, Script};
 
 /// The book and the notes' texts by the number that stands for each.
 pub(crate) struct Book {
@@ -112,8 +112,8 @@ impl Lines {
 
         let (element, shown) = match element {
             Element::SceneHeading { text, number } => {
-                let text = marked(&text);
-                let shown = text.clone();
+                let shown = marked(text.typed());
+                let text = Noted::heading(shown.clone());
                 (Element::SceneHeading { text, number }, shown)
             }
             Element::Character {
@@ -122,12 +122,13 @@ impl Lines {
                 dual,
             } => {
                 let mut cursor = self.cursor(first);
-                let name = cursor.mark(&name);
-                let extension = extension.map(|e| cursor.mark(&e)).filter(|e| !e.is_empty());
-                let shown = name.clone();
+                let shown = cursor.mark(name.typed());
+                let extension = extension
+                    .map(|e| cursor.mark(e.typed()))
+                    .filter(|e| !e.is_empty());
                 let element = Element::Character {
-                    name,
-                    extension,
+                    name: shown.as_str().into(),
+                    extension: extension.map(Noted::from),
                     dual,
                 };
                 (element, shown)

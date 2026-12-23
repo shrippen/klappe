@@ -332,7 +332,7 @@ impl Line {
 pub(crate) fn kind_text(el: &Element) -> Option<(LineKind, &str)> {
     Some(match el {
         Element::Action(t) => (LineKind::Action, t.as_str()),
-        Element::Character { name, .. } => (LineKind::Character, name.as_str()),
+        Element::Character { name, .. } => (LineKind::Character, &**name),
         Element::Parenthetical(t) => (LineKind::Parenthetical, t.as_str()),
         Element::Dialogue(t) => (LineKind::Dialogue, t.as_str()),
         Element::Transition(t) => (LineKind::Transition, t.as_str()),
@@ -359,7 +359,7 @@ fn line(scene: &[Element], index: usize) -> Option<Line> {
 /// The cue above a parenthetical or dialogue.
 fn speaker(scene: &[Element], index: usize) -> Option<String> {
     scene[..index].iter().rev().find_map(|el| match el {
-        Element::Character { name, .. } => Some(Some(name.clone())),
+        Element::Character { name, .. } => Some(Some(name.to_string())),
         Element::Parenthetical(_) | Element::Dialogue(_) => None,
         _ => Some(None),
     })?

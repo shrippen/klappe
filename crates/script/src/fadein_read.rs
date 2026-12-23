@@ -17,7 +17,7 @@ use crate::paragraphs::{
     CREDIT, DRAFT_DATE, SOURCE,
 };
 use crate::xml::{parse_xml, Node, XmlError};
-use crate::{Element, Script};
+use crate::{Element, Noted, Script};
 
 const ROOT: &str = "document";
 const TYPE: &str = "type";
@@ -121,7 +121,7 @@ struct Out {
     /// The left voice of a dual dialogue has been read: the next cue is the right one.
     left_open: bool,
     /// The name of the last cue of the scene: who speaks on after an action.
-    speaker: Option<String>,
+    speaker: Option<Noted>,
     /// Synopses of the paragraphs of the speech block being read; they stand behind it.
     held: Vec<Element>,
     /// The `<styles>` element, for the capitals a definition asks for.
@@ -219,7 +219,7 @@ fn read_para(par: &Node, out: &mut Out) {
 
     let element = match kind {
         Kind::Heading => Element::SceneHeading {
-            text: text.to_owned(),
+            text: Noted::heading(text),
             number: par
                 .attr(NUMBER)
                 .or_else(|| style.and_then(|s| s.attr(NUMBER)))

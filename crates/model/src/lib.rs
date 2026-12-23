@@ -129,11 +129,11 @@ pub use set::{
 pub use shot::{Angle, Movement, Numbering, Shot, ShotSize, VersionOf};
 pub use site::{Site, SunTime, MAX_UTC_OFFSET_MIN};
 pub use sketch::Sketch;
-pub use team::{Casting, Contact, Department, Person, Team};
+pub use team::{Agency, Casting, Contact, Department, MailingList, Person, PersonDetails, Team};
 pub use template::{Template, TemplateFigure};
 pub use version::{is_version_date, PageStart, RevisionColor, Version};
 pub use vfx::{Vfx, VfxPoint};
 
 /// The version of the project format this model reads and writes (FORMAT.md).
-pub const FORMAT_VERSION: u32 = 5;
+pub const FORMAT_VERSION: u32 = 6;
 pub use word_lists::{Daylight, TimeWord, WordList, WordLists};

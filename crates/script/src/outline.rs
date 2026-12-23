@@ -10,7 +10,7 @@
 
 use std::ops::Range;
 
-use crate::{Element, Located};
+use crate::{Bare, Element, Located};
 
 /// What an outline entry is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,7 +118,7 @@ fn entry(kind: EntryKind, depth: usize, line: usize, end: usize, text: &str) -> 
         end,
         scene: None,
         number: None,
-        text: text.to_string(),
+        text: Bare::of(text).text().to_string(),
     }
 }
 

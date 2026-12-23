@@ -432,15 +432,16 @@ fn too_high(plan: &FloorPlan) -> Vec<(&str, Vec<(&CameraMark, Rig)>)> {
 /// so an old violation that an insert moves along the list is not new.
 pub(crate) fn check_rig_heights(before: &FloorPlan, after: &FloorPlan) -> Result<(), ServiceError> {
     let known = too_high(before);
-    let known_count = |id: &str| {
+    let known_of = |id: &str| {
         known
             .iter()
             .find(|(known_id, _)| *known_id == id)
-            .map_or(0, |(_, marks)| marks.len())
+            .map_or(&[][..], |(_, marks)| marks.as_slice())
     };
 
     for (id, marks) in too_high(after) {
-        if marks.len() <= known_count(id) {
+        let old = known_of(id);
+        if marks.len() <= old.len() {
             continue;
         }
 
@@ -454,7 +455,11 @@ pub(crate) fn check_rig_heights(before: &FloorPlan, after: &FloorPlan) -> Result
 
         return Err(match new {
             Some((mark, _)) => bad_mark(Field::Height, &mark.height_m.to_string()),
-            None => bad_mark(Field::Rig, marks[0].1.name()),
+            // The rig of the mark that is too high only now, not of one that was before.
+            None => {
+                let lost = marks.iter().find(|m| !old.contains(m)).unwrap_or(&marks[0]);
+                bad_mark(Field::Rig, lost.1.name())
+            }
         });
     }
 

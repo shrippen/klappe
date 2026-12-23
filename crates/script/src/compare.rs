@@ -292,7 +292,7 @@ fn read(text: &str) -> Book {
         if let Some(Element::SceneHeading { text, number }) = span.head.map(|i| &located[i].element)
         {
             scene.number = number.clone();
-            scene.heading = Some(text.clone());
+            scene.heading = Some(text.to_string());
             scene.at = span.head.and_then(|i| located[i].lines.first().copied());
         }
 
@@ -349,14 +349,14 @@ fn printed(element: &Element) -> Vec<String> {
     match element {
         Element::SceneHeading { text, number } => match number {
             Some(n) => vec![numbered_head(text, n)],
-            None => vec![text.clone()],
+            None => vec![text.to_string()],
         },
         Element::Character {
             name, extension, ..
         } => {
-            let extension = extension.as_ref().map(|e| format!(" ({e})"));
+            let extension = extension.as_ref().map(|e| format!(" ({})", &**e));
 
-            vec![format!("{name}{}", extension.unwrap_or_default())]
+            vec![format!("{}{}", &**name, extension.unwrap_or_default())]
         }
         Element::Action(t)
         | Element::Dialogue(t)

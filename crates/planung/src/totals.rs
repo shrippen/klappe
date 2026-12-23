@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use klappe_model::{Scene, Schedule, ShootDay, Strip};
+use klappe_model::{BookState, Scene, Schedule, ShootDay, Strip};
 
 use crate::SceneFacts;
 
@@ -28,7 +28,8 @@ pub fn unscheduled<'a>(schedule: &Schedule, scenes: &'a [Scene]) -> Vec<&'a Scen
         .collect()
 }
 
-/// The totals of `day`; a strip whose scene has no facts (gone from the register) is skipped.
+/// The totals of `day`; skipped are a scene struck from the book and a strip whose scene has no
+/// facts (gone from the register).
 pub fn day_totals(day: &ShootDay, facts: &[SceneFacts]) -> DayTotals {
     let mut totals = DayTotals::default();
 
@@ -36,6 +37,9 @@ pub fn day_totals(day: &ShootDay, facts: &[SceneFacts]) -> DayTotals {
         let Some(scene) = facts.iter().find(|f| f.id == id) else {
             continue;
         };
+        if scene.book == BookState::NotInBook {
+            continue;
+        }
         totals.scenes += 1;
         totals.eighths += u64::from(scene.eighths);
         totals.prestop_s += u64::from(scene.prestop_s.unwrap_or(0));
@@ -66,7 +70,7 @@ pub fn shoot_numbers(schedule: &Schedule) -> Vec<Option<usize>> {
 
 #[cfg(test)]
 mod tests {
-    use klappe_model::{BookState, DayKind, FreeLine, FIRST_UNIT};
+    use klappe_model::{DayKind, FreeLine, FIRST_UNIT};
 
     use super::*;
 
@@ -140,6 +144,20 @@ mod tests {
                 free_min: 0,
             }
         );
+    }
+
+    /// A scene struck from the book stays on its strip and counts for nothing.
+    #[test]
+    fn totals_skip_struck_scenes() {
+        let struck = SceneFacts {
+            book: BookState::NotInBook,
+            ..facts("2", 3, Some(40))
+        };
+
+        let totals = day_totals(&day(&["1", "2"]), &[facts("1", 9, Some(60)), struck]);
+
+        let sums = [totals.eighths, totals.prestop_s, totals.planned_min];
+        assert_eq!((totals.scenes, sums), (1, [9, 60, 30]));
     }
 
     /// Sums past `u32::MAX` are kept whole.

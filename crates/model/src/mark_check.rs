@@ -8,10 +8,10 @@ use crate::limits::{
 use crate::{CameraMark, Gaze, GazeTarget, Mark, ObjectMark, Point};
 
 /// The part of a mark that is out of bounds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MarkFault {
-    /// The place or a bend of the way.
-    Place,
+    /// The place or a bend of the way: the first one out of bounds.
+    Place(Point),
     /// The time of arrival.
     Time,
     Facing,
@@ -43,11 +43,9 @@ fn common_fault(
     if !is_hold_s(hold_s) {
         return Some(MarkFault::Hold);
     }
-    if !is_place(at) || !via.iter().all(is_place) {
-        return Some(MarkFault::Place);
-    }
+    let far = std::iter::once(at).chain(via).find(|p| !is_place(p));
 
-    None
+    far.map(|p| MarkFault::Place(*p))
 }
 
 /// What is wrong with a figure's mark, if anything: `nan`, `inf` and `1e307` are valid TOML
@@ -63,7 +61,7 @@ pub fn gaze_fault(gaze: &Gaze) -> Option<MarkFault> {
     }
 
     match &gaze.target {
-        GazeTarget::Point { at } if !is_place(at) => Some(MarkFault::Place),
+        GazeTarget::Point { at } if !is_place(at) => Some(MarkFault::Place(*at)),
         _ => None,
     }
 }
@@ -149,7 +147,10 @@ mod tests {
             gazes_fault(&[point(2.0, 1.0), point(0.0, 1.0)]),
             Some(MarkFault::Time)
         );
-        assert_eq!(gazes_fault(&[point(0.0, 1e307)]), Some(MarkFault::Place));
+        assert_eq!(
+            gazes_fault(&[point(0.0, 1e307)]),
+            Some(MarkFault::Place(Point::new(1e307, 0.0)))
+        );
     }
 
     #[test]
@@ -157,15 +158,16 @@ mod tests {
         assert_eq!(figure_mark_fault(&mark_at(MAX_SET_M, -MAX_SET_M)), None);
         assert_eq!(
             figure_mark_fault(&mark_at(MAX_SET_M + 1.0, 0.0)),
-            Some(MarkFault::Place)
+            Some(MarkFault::Place(Point::new(MAX_SET_M + 1.0, 0.0)))
         );
-        assert_eq!(
+        // NaN equals nothing, so only the variant can be asked for.
+        assert!(matches!(
             figure_mark_fault(&mark_at(f64::NAN, 0.0)),
-            Some(MarkFault::Place)
-        );
+            Some(MarkFault::Place(_))
+        ));
         assert_eq!(
             figure_mark_fault(&mark_at(0.0, f64::INFINITY)),
-            Some(MarkFault::Place)
+            Some(MarkFault::Place(Point::new(0.0, f64::INFINITY)))
         );
     }
 }

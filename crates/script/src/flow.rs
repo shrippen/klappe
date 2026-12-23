@@ -1,9 +1,10 @@
 //! The element flow of the editor: the element a line becomes on Enter at its end, and
 //! on Tab on an empty line. `assist.rs` offers the suggestions for the same line.
 
+use crate::bare::Bare;
 use crate::parse::{
-    boneyard_lines, builtin_prefix, parse_located, split_number, title_page_lines, DUAL_MARK,
-    FORCE_ACTION, FORCE_CHARACTER, FORCE_HEADING, FORCE_TRANSITION,
+    boneyard_lines, builtin_prefix, parse_located, split_number, title_page_lines, unmarked,
+    DUAL_MARK, FORCE_ACTION, FORCE_CHARACTER, FORCE_HEADING, FORCE_TRANSITION,
 };
 use crate::text::SHARP_S;
 use crate::Element;
@@ -111,10 +112,15 @@ fn at_element_end(text: &str, col: usize, slot: Slot) -> bool {
 
 /// The cue of the speech that is split: as it stands, without the `^` of a dual dialogue,
 /// for the second speech stands alone.
-fn split_cue(cue: &str) -> &str {
-    let cue = cue.trim_end();
+fn split_cue(cue: &str) -> String {
+    let bare = Bare::of(cue.trim_end());
+    let read = bare.text().trim_end();
+    if !read.ends_with(DUAL_MARK) {
+        return cue.trim_end().to_string();
+    }
+    let cue = bare.splice(read.len() - DUAL_MARK.len_utf8()..read.len(), "");
 
-    cue.strip_suffix(DUAL_MARK).unwrap_or(cue).trim_end()
+    cue.trim_end().to_string()
 }
 
 /// Enter inside a speech: its text split at `col` with the cue between; none at the start or
@@ -227,37 +233,45 @@ pub fn upper(text: &str) -> String {
     text.chars().map(one).collect()
 }
 
-/// `text` in capitals, a trailing scene number `#12a#` as typed.
+/// `text` in capitals, a trailing scene number `#12a#` and the notes as typed.
 fn capitals(text: &str) -> String {
-    let (head, number) = split_number(text);
-    if number.is_none() {
-        return upper(text);
-    }
+    let bare = Bare::heading(text);
+    let read = bare.text().trim_end();
+    let (head, number) = split_number(read);
+    let end = match number {
+        Some(_) => bare.typed_at(head.len()),
+        None => text.len(),
+    };
 
-    upper(head) + &text[head.len()..]
+    in_upper(&text[..end]) + &text[end..]
+}
+
+/// `text` in capitals, its notes as typed.
+fn in_upper(text: &str) -> String {
+    Bare::of(text).map_text(upper)
 }
 
 /// `text` without a leading forcing marker (and the `<` of a centered `>text<`).
-fn unforced(text: &str) -> &str {
+fn unforced(text: &str) -> String {
     let text = text.trim();
+    let bare = Bare::of(text);
+    let read = bare.text().trim();
     let marked = [
         FORCE_HEADING,
         FORCE_ACTION,
         FORCE_CHARACTER,
         FORCE_TRANSITION,
     ];
-    let Some(first) = text.chars().next().filter(|c| marked.contains(c)) else {
-        return text;
+    let Some(first) = read.chars().next().filter(|c| marked.contains(c)) else {
+        return text.to_string();
     };
-    let rest = &text[first.len_utf8()..];
-    if first == FORCE_HEADING && rest.starts_with(FORCE_HEADING) {
-        return text;
+    if first == FORCE_HEADING && read[first.len_utf8()..].starts_with(FORCE_HEADING) {
+        return text.to_string();
     }
+    let centered = first == FORCE_TRANSITION && read.ends_with(CENTER_END);
+    let tail = if centered { CENTER_END.len_utf8() } else { 0 };
 
-    match first == FORCE_TRANSITION {
-        true => rest.strip_suffix(CENTER_END).unwrap_or(rest).trim(),
-        false => rest.trim(),
-    }
+    unmarked(&bare, first.len_utf8(), tail)
 }
 
 /// The text after [`force_line`] and the line the forced element stands on.
@@ -270,7 +284,7 @@ pub struct Forced {
 /// Whether line `at` of `lines` is, alone, an element of `slot`. A heading with a prefix of
 /// the project's own is none to other Fountain programs, so it does not stand (K-24).
 fn stands_as(lines: &[String], at: usize, slot: Slot) -> bool {
-    if slot == Slot::Heading && builtin_prefix(&lines[at]).is_none() {
+    if slot == Slot::Heading && builtin_prefix(Bare::of(&lines[at]).text()).is_none() {
         return false;
     }
 
@@ -335,8 +349,8 @@ pub fn force_line(text: &str, line: usize, slot: Slot) -> Option<Forced> {
     }
 
     let plain = match slot {
-        Slot::Heading => capitals(unforced(&lines[line])),
-        _ => upper(unforced(&lines[line])),
+        Slot::Heading => capitals(&unforced(&lines[line])),
+        _ => in_upper(&unforced(&lines[line])),
     };
     if slot == Slot::Heading && plain.starts_with(ELLIPSIS) {
         return None;

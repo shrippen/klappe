@@ -8,6 +8,7 @@ mod align;
 mod anchor;
 mod assist;
 mod autocorrect;
+mod bare;
 mod caps;
 mod change;
 mod compare;
@@ -49,6 +50,7 @@ pub use assist::{
     is_built_in_word, line_slot, suggest, Context, Setting, Stage, Suggestions, Vocabulary,
 };
 pub use autocorrect::{autocorrect, Correction};
+pub use bare::{Bare, Noted};
 pub use caps::typed_caps;
 pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSpot, SourceSpot};
 pub use compare::{compare, Comparison, Edit, LineChange, SceneDiff, ScenePlace, SceneStatus};
@@ -85,7 +87,7 @@ pub use parse::{
     split_number, title_page_lines, FORCE_CHARACTER, NUMBER_MARK,
 };
 pub use quote::{find_quote, find_quotes, quote_at, Found, LineKind, Quote};
-pub use search::{find_all, replace_hits, Case, Hit, Query, Splice};
+pub use search::{find_all, replace_hits, Case, Hit, Over, Query, Splice};
 pub use shown::{
     edit_line, marks_around, shown_lines, splice_lines, Hidden, Hide, LineEdit, Shape, ShownLine,
     ShownNote,
@@ -101,7 +103,7 @@ pub use xml::XmlError;
 pub enum Element {
     /// `INT. SÄNGERSAAL – TAG #12#`; `text` has the number cut off.
     SceneHeading {
-        text: String,
+        text: Noted,
         number: Option<String>,
     },
     /// Lines of description; several lines are joined with `\n`.
@@ -109,8 +111,8 @@ pub enum Element {
     /// Cue of a dialogue: `ELISABETH (V.O.)`, trailing `^` marks the second voice of a
     /// dual dialogue.
     Character {
-        name: String,
-        extension: Option<String>,
+        name: Noted,
+        extension: Option<Noted>,
         dual: bool,
     },
     /// Text between the parentheses of `(ohne aufzusehen)`.
@@ -229,7 +231,7 @@ impl Script {
 fn view(elements: &[Element], span: SceneSpan) -> SceneView<'_> {
     let head = span.head.map(|i| &elements[i]);
     let (heading, number) = match head {
-        Some(Element::SceneHeading { text, number }) => (Some(text.as_str()), number.as_deref()),
+        Some(Element::SceneHeading { text, number }) => (Some(&**text), number.as_deref()),
         _ => (None, None),
     };
 

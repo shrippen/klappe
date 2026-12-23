@@ -110,6 +110,175 @@ TestCase {
         verify(filter.activeFocus)
     }
 
+    function test_a_click_on_another_row_after_a_change_under_the_menu() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc)
+        const menu = findChild(list, "sceneMarkMenu")
+        settled(list)
+        row(list, "t2").forceActiveFocus()
+        keyClick(Qt.Key_F10, Qt.ShiftModifier)
+        tryVerify(() => menu.opened)
+        const project = JSON.parse(tc.three)
+        project.scenes[1].heading = "EXT. GARTEN"
+        fake.projectJson = JSON.stringify(project)
+
+        mouseClick(row(list, "t0"), 40, 5)
+        tryVerify(() => !menu.visible)
+        settled(list)
+
+        verify(row(list, "t0").activeFocus)
+    }
+
+    // The press alone chooses nothing: dragged off, the focus still goes to a row.
+    function test_a_press_dragged_off_after_a_change_under_the_menu() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc)
+        const menu = findChild(list, "sceneMarkMenu")
+        settled(list)
+        row(list, "t2").forceActiveFocus()
+        keyClick(Qt.Key_F10, Qt.ShiftModifier)
+        tryVerify(() => menu.opened)
+        const project = JSON.parse(tc.three)
+        project.scenes.splice(2, 1)
+        fake.projectJson = JSON.stringify(project)
+
+        mousePress(row(list, "t0"), 40, 5)
+        mouseMove(list, 40, list.height - 5)
+        mouseRelease(list, 40, list.height - 5)
+        tryVerify(() => !menu.visible)
+        settled(list)
+
+        verify(row(list, "t1").activeFocus)
+    }
+
+    Component {
+        id: otherWindow
+        Window {
+            width: 100
+            height: 100
+        }
+    }
+
+    // Activates another window, so no row of the list has the active focus.
+    function leave() {
+        const other = createTemporaryObject(otherWindow, null)
+        other.show()
+        other.requestActivate()
+        tryVerify(() => other.active && !tc.Window.window.active)
+        return other
+    }
+
+    function comeBack(other) {
+        other.close()
+        tc.Window.window.requestActivate()
+        tryVerify(() => tc.Window.window.active)
+    }
+
+    function test_a_focused_row_that_goes_in_an_inactive_window_leaves_its_heir() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc)
+        settled(list)
+        row(list, "t1").forceActiveFocus()
+        const other = leave()
+
+        const project = JSON.parse(tc.three)
+        project.scenes.splice(1, 1)
+        fake.projectJson = JSON.stringify(project)
+        settled(list)
+        // Its heir goes too, still away.
+        project.scenes.splice(1, 1)
+        fake.projectJson = JSON.stringify(project)
+        settled(list)
+        comeBack(other)
+
+        tryVerify(() => row(list, "t0").activeFocus)
+    }
+
+    function test_the_filter_keeps_the_focus_over_a_change_in_an_inactive_window() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc)
+        const filter = findChild(list, "sceneFilter")
+        settled(list)
+        row(list, "t1").forceActiveFocus()
+        filter.forceActiveFocus()
+        const other = leave()
+
+        const project = JSON.parse(tc.three)
+        project.scenes.splice(1, 1)
+        fake.projectJson = JSON.stringify(project)
+        settled(list)
+        comeBack(other)
+
+        tryVerify(() => filter.activeFocus)
+    }
+
+    function many(count) {
+        return Array.from({ length: count }, (none, i) =>
+            ({ id: "t" + i, number: String(i + 1), heading: "INT. " + i, inBook: true, plans: 0, shots: 0 }))
+    }
+
+    // A row that stays is left alone, so the list keeps its place under a scroll.
+    function test_an_inactive_window_keeps_the_scroll_position_data() {
+        return [{ tag: "another renamed", at: 120, moved: -1 }, { tag: "further down", at: 250, moved: -1 },
+                { tag: "focused moved", at: 250, moved: 60 }]
+    }
+
+    function test_an_inactive_window_keeps_the_scroll_position(data) {
+        const scenes = many(100)
+        fake.projectJson = JSON.stringify({ scenes: scenes, strands: [] })
+        const list = createTemporaryObject(listComponent, tc, { height: 400 })
+        const view = findChild(list, "sceneRows")
+        settled(list)
+        mouseClick(row(list, "t3"), 40, 5)
+        const other = leave()
+        view.contentY = data.at
+        settled(list)
+
+        if (data.moved < 0) {
+            scenes[50].heading = "EXT. GARTEN"
+        } else {
+            scenes.splice(data.moved, 0, ...scenes.splice(3, 1))
+        }
+        fake.projectJson = JSON.stringify({ scenes: scenes, strands: [] })
+        settled(list)
+
+        compare(view.contentY, data.at)
+        comeBack(other)
+        settled(list)
+        compare(view.contentY, data.at)
+    }
+
+    Component {
+        id: fieldComponent
+        FocusScope {
+            width: 100
+            height: 30
+            TextInput {
+                objectName: "field"
+                anchors.fill: parent
+            }
+        }
+    }
+
+    function test_a_field_focused_in_an_inactive_window_keeps_the_focus() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc, { height: 400 })
+        const field = findChild(createTemporaryObject(fieldComponent, tc, { y: 500 }), "field")
+        settled(list)
+        row(list, "t1").forceActiveFocus()
+        const other = leave()
+        field.forceActiveFocus()
+
+        const project = JSON.parse(tc.three)
+        project.scenes.splice(1, 1)
+        fake.projectJson = JSON.stringify(project)
+        settled(list)
+        comeBack(other)
+        settled(list)
+
+        verify(field.activeFocus)
+    }
+
     // A tree of sections and scenes; the keys as `outline_info` numbers like sections.
     function keyed(entries) {
         const seen = {}

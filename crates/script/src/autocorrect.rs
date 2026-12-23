@@ -16,7 +16,7 @@
 use klappe_model::{AutoRule, Autocorrect, ScriptLanguage};
 
 use crate::parse::{heading_prefix, FORCE_CHARACTER, FORCE_HEADING};
-use crate::{text_kinds, TextKind};
+use crate::{text_kinds, Bare, TextKind};
 
 /// What to put in place of the text from byte `from` to behind the typed character; `put`
 /// holds that character, changed or not.
@@ -137,7 +137,10 @@ fn corrected_head(
     if rules.is_on(AutoRule::Dash) {
         shorten_dash(&mut head, typed, language);
     }
-    if rules.is_on(AutoRule::Capitals) && !typed.is_alphanumeric() && is_prose(line) {
+    if rules.is_on(AutoRule::Capitals)
+        && !typed.is_alphanumeric()
+        && is_prose(Bare::of(line).text())
+    {
         fix_capitals(&mut head);
     }
     if rules.is_on(AutoRule::Quotes) {
@@ -386,24 +389,25 @@ fn single_quote(head: &str, line: &str, quotes: &Quotes) -> String {
 }
 
 /// Whether the line starting at byte `start` is in capitals behind a blank line: a cue, also
-/// before the speech below it makes it one.
+/// before the speech below it makes it one. Notes count as for the parser.
 fn is_new_cue(text: &str, start: usize) -> bool {
-    let line = text[start..].split('\n').next().unwrap_or_default();
+    let bare = Bare::of(text[start..].split('\n').next().unwrap_or_default());
+    let line = bare.text();
     let capitals = line.chars().any(char::is_alphabetic) && !line.chars().any(char::is_lowercase);
     let above = text[..start].strip_suffix('\n').unwrap_or_default();
 
     capitals
         && above
             .rsplit('\n')
-            .next()
+            .find(|l| !Bare::of(l).is_notes_only())
             .is_none_or(|l| l.trim().is_empty())
 }
 
 /// Whether the line starting at byte `start` keeps what is typed at byte `at`: title page,
 /// scene heading, cue, note or boneyard.
 fn is_left_alone(text: &str, start: usize, at: usize) -> bool {
-    let line = text[start..].split('\n').next().unwrap_or_default();
-    let trimmed = line.trim_start();
+    let bare = Bare::of(text[start..].split('\n').next().unwrap_or_default());
+    let trimmed = bare.text().trim_start();
     let forced = trimmed.starts_with(FORCE_HEADING) && !trimmed.starts_with("..");
     if forced || heading_prefix(trimmed).is_some() || trimmed.starts_with(FORCE_CHARACTER) {
         return true;

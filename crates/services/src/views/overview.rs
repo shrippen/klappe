@@ -7,8 +7,8 @@ use klappe_model::{
 use serde::Serialize;
 
 use super::{
-    CastingRow, ElementRow, ExportRow, LookRow, PaperRow, PersonRow, ScriptRow, SheetView,
-    StrandMark, StrandRow, VideoChoices, ViewRow,
+    AgencyRows, CastingRow, ElementRow, ExportRow, LookRow, PaperRow, PersonRow, ScriptRow,
+    SheetView, StrandMark, StrandRow, VideoChoices, ViewRow,
 };
 
 /// A scene a character plays in (D-08): how often it speaks there and in how many plans it
@@ -336,6 +336,9 @@ pub struct Overview {
     pub sheet: Option<SheetView>,
     /// The persons of the team (Besetzung/Team), in the order they were made.
     pub persons: Vec<PersonRow>,
+    /// The agencies and distribution lists (N-54).
+    #[serde(flatten)]
+    pub groups: AgencyRows,
     /// The departments a person can be in, as `lighting` (`department.<name>`).
     pub departments: Vec<&'static str>,
     /// The casting of every character, in the order of `characters`.

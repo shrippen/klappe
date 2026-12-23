@@ -8,6 +8,7 @@ use std::ops::Range;
 use klappe_model::{character_key, FormatCheck, FormatChecks};
 
 use crate::assist::heading_time;
+use crate::bare::Bare;
 use crate::parse::{
     boneyard_spans, heading_prefix, FORCE_ACTION, FORCE_HEADING, NOTE_CLOSE, NOTE_OPEN,
 };
@@ -39,6 +40,8 @@ pub struct Finding {
 /// What each line of the text is, and which lines the check leaves alone.
 struct Doc<'a> {
     lines: Vec<&'a str>,
+    /// Each line as the rules read it.
+    bare: Vec<Bare<'a>>,
     kinds: Vec<TextKind>,
     /// Lines of a boneyard.
     boneyard: Vec<bool>,
@@ -76,6 +79,7 @@ pub fn check_with(text: &str, checks: &FormatChecks) -> Vec<Finding> {
     let doc = Doc {
         boneyard: boneyard_flags(&text, lines.len()),
         in_note: note_flags(&lines),
+        bare: lines.iter().map(|l| Bare::of(l)).collect(),
         lines,
         kinds,
         cues,
@@ -167,25 +171,34 @@ impl Doc<'_> {
 
     /// The line before is blank (or there is none).
     fn after_blank(&self, line: usize) -> bool {
-        line == 0 || self.is_blank(line - 1)
+        let before = (0..line).rev().find(|&i| !self.bare[i].is_notes_only());
+
+        before.is_none_or(|i| self.is_blank(i))
     }
 
     /// A line of text follows.
     fn text_follows(&self, line: usize) -> bool {
-        line + 1 < self.lines.len() && !self.is_blank(line + 1)
+        let next = (line + 1..self.lines.len()).find(|&i| !self.bare[i].is_notes_only());
+
+        next.is_some_and(|i| !self.is_blank(i))
     }
 
-    /// The bytes of the line without the blanks at its ends.
+    /// The line as the rules read it.
+    fn read(&self, line: usize) -> &str {
+        self.bare[line].text().trim()
+    }
+
+    /// The bytes of the line that `read` stands on.
     fn trimmed(&self, line: usize) -> Range<usize> {
-        let text = self.lines[line];
-        let start = text.len() - text.trim_start().len();
+        let bare = &self.bare[line];
+        let start = bare.text().len() - bare.text().trim_start().len();
 
-        start..start + text.trim().len()
+        bare.typed_span(start..start + self.read(line).len())
     }
 
-    /// The line holds a part of a note.
-    fn has_note(&self, line: usize) -> bool {
-        self.in_note[line] || self.lines[line].contains(NOTE_OPEN)
+    /// The line reads no note: none runs into it, none stays open on it.
+    fn is_plain(&self, line: usize) -> bool {
+        !self.in_note[line] && !self.read(line).contains(NOTE_OPEN)
     }
 
     fn found(&self, line: usize, span: Range<usize>, problem: FormatCheck) -> Finding {
@@ -202,7 +215,7 @@ impl Doc<'_> {
 /// indented in Fountain, dialogue and centered text are indented by habit.
 fn edge_space(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
     let text = doc.lines[line];
-    if doc.kinds[line] == TextKind::Title || doc.has_note(line) || text.is_empty() {
+    if doc.kinds[line] == TextKind::Title || !doc.is_plain(line) || text.is_empty() {
         return;
     }
 
@@ -236,8 +249,8 @@ fn double_blank(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
 
 /// A line alone after a blank, text right below, that would be a cue in capitals.
 fn lowercase_cue(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
-    let text = doc.lines[line].trim();
-    let plain = doc.kinds[line] == TextKind::Action && !doc.has_note(line);
+    let text = doc.read(line);
+    let plain = doc.kinds[line] == TextKind::Action && doc.is_plain(line);
     if !plain || !doc.after_blank(line) || !doc.text_follows(line) {
         return;
     }
@@ -291,8 +304,8 @@ fn is_name(text: &str) -> bool {
 
 /// A `(…)` line after a blank line: no cue or dialogue stands before it.
 fn orphan_paren(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
-    let text = doc.lines[line].trim();
-    let plain = doc.kinds[line] == TextKind::Action && !doc.has_note(line);
+    let text = doc.read(line);
+    let plain = doc.kinds[line] == TextKind::Action && doc.is_plain(line);
     let paren = text.starts_with(OPEN_PAREN) && text.ends_with(CLOSE_PAREN);
     if plain && paren && doc.after_blank(line) {
         found.push(doc.found(line, doc.trimmed(line), FormatCheck::OrphanParenthetical));
@@ -301,7 +314,7 @@ fn orphan_paren(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
 
 /// A heading with no time of day; one forced with `.` is the author's choice.
 fn no_time(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
-    let text = doc.lines[line].trim();
+    let text = doc.read(line);
     if doc.kinds[line] != TextKind::Heading || text.starts_with(FORCE_HEADING) {
         return;
     }

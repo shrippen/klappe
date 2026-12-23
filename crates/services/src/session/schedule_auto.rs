@@ -177,7 +177,8 @@ impl Session {
                     .collect();
                 cast.sort_unstable();
                 // Two spellings of one scripted location are one place.
-                let script_place = place.map_or(heading_place(&scene.heading), |p| &p.name);
+                let read = heading_place(&scene.heading);
+                let script_place = place.map_or(&*read, |p| &p.name);
 
                 SortFacts {
                     id: scene.id.clone(),
@@ -204,7 +205,7 @@ fn side(heading: &str) -> Side {
 fn light(heading: &str, words: &WordLists) -> Light {
     let time = heading_time(heading).unwrap_or_default();
 
-    match light_of(time, words) {
+    match light_of(&time, words) {
         Some(Daylight::Day) => Light::Day,
         Some(Daylight::Night) => Light::Night,
         None if time.is_empty() => Light::Unknown,

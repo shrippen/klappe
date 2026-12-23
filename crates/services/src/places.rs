@@ -28,12 +28,14 @@ pub enum PlaceChoice {
 }
 
 /// The place name of every scene heading of the book, in book order.
-fn heading_places(script: &Script) -> Vec<&str> {
+fn heading_places(script: &Script) -> Vec<String> {
     script
         .elements
         .iter()
         .filter_map(|e| match e {
-            Element::SceneHeading { text, .. } if !is_omitted(text) => Some(heading_place(text)),
+            Element::SceneHeading { text, .. } if !is_omitted(text) => {
+                Some(heading_place(text).into_owned())
+            }
             _ => None,
         })
         .filter(|place| !place.is_empty())
@@ -46,14 +48,14 @@ pub(crate) fn pending(places: &[Place], script: &Script) -> Vec<PendingPlace> {
     let mut found: Vec<PendingPlace> = Vec::new();
 
     for place in heading_places(script) {
-        if places.iter().any(|p| p.is_called(place)) {
+        if places.iter().any(|p| p.is_called(&place)) {
             continue;
         }
-        let same = |p: &&mut PendingPlace| klappe_model::same_place_name(&p.name, place);
+        let same = |p: &&mut PendingPlace| klappe_model::same_place_name(&p.name, &place);
         match found.iter_mut().find(same) {
             Some(known) => known.headings += 1,
             None => found.push(PendingPlace {
-                name: place.to_owned(),
+                name: place,
                 headings: 1,
             }),
         }
@@ -85,10 +87,8 @@ pub(crate) fn clear(places: &[Place], script: &Script) -> Vec<String> {
     let own = places
         .iter()
         .flat_map(|p| std::iter::once(&p.name).chain(&p.variants));
-    let others: Vec<&str> = heading_places(script)
-        .into_iter()
-        .chain(own.map(String::as_str))
-        .collect();
+    let named = heading_places(script);
+    let others: Vec<&str> = named.iter().chain(own).map(String::as_str).collect();
 
     let mixed_up = |name: &String| {
         others

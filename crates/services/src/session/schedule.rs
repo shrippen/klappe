@@ -247,15 +247,15 @@ fn scene_strip(scene: &Scene, words: &WordLists) -> StripRow {
     StripRow {
         scene: scene.id.clone(),
         heading: scene.heading.clone(),
-        place: heading_place(&scene.heading).to_owned(),
+        place: heading_place(&scene.heading).into_owned(),
         setting: match setting {
             Some(Setting::Interior) => "INT",
             Some(Setting::Exterior) => "EXT",
             Some(Setting::Both) => "INT/EXT",
             None => "",
         },
-        time: time.to_owned(),
-        tone: tone(setting, time, words),
+        tone: tone(setting, &time, words),
+        time: time.into_owned(),
         not_in_book: scene.state == BookState::NotInBook,
         stamp: scene.sheet.stamp.clone(),
         ..blank_strip("scene")

@@ -12,6 +12,7 @@ pub(crate) use book_links::HeadingKey;
 use plan_view::PlanView;
 use undo::Snapshot;
 
+mod agency_report;
 mod blank;
 mod blocked;
 mod book;

@@ -7,7 +7,7 @@
 //!                   [--language de|en] [--format pdf|svg|png|csv|ods|xlsx|frames|camera|
 //!                                                shotpages|camerapages|shotfiles|camerafiles|mp4]
 //!                   [--camera <id>]
-//! klappe-cli report --project <folder> --report <szenen|spielorte|figuren|auszug|kontakte|statistik|notizen|revisionen|elemente|
+//! klappe-cli report --project <folder> --report <szenen|spielorte|figuren|auszug|kontakte|statistik|notizen|revisionen|elemente|agenturen|
 //!                    dood|dood-orte|dood-elemente|komparsen> --out <file>
 //! klappe-cli report --project <folder> --report verlauf [--sort auftritt|szenen] --out <file>
 //! klappe-cli report --project <folder> --report dialog --figure <id|name> --out <file>
@@ -134,7 +134,8 @@ enum Command {
         #[arg(long)]
         project: PathBuf,
         /// `szenen`, `spielorte`, `figuren`, `auszug`, `kontakte`, `statistik`, `dialog`,
-        /// `notizen`, `revisionen`, `elemente`, `verlauf`, `dood`, `dood-orte`, `dood-elemente` or
+        /// `notizen`, `revisionen`, `elemente`, `agenturen`, `verlauf`, `dood`, `dood-orte`,
+        /// `dood-elemente` or
         /// `komparsen`.
         #[arg(long, value_parser = report_arg())]
         report: Report,

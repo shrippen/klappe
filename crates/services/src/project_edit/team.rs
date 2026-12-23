@@ -2,9 +2,11 @@
 
 use std::collections::HashMap;
 
-use klappe_model::{free_random_id, Casting, Contact, Department, IdCase, Person, Project};
+use klappe_model::{
+    free_random_id, Casting, Contact, Department, IdCase, Person, PersonDetails, Project,
+};
 
-use super::name_of;
+use super::{agencies, name_of};
 use crate::error::ServiceError;
 use crate::field::Field;
 
@@ -22,11 +24,15 @@ pub enum TeamEdit {
         name: String,
         department: Option<Department>,
         function: String,
+        /// The agency's name; a name no agency has makes one, empty for none.
         agency: String,
         contact: Contact,
+        /// `None` keeps them; empty ones remove them.
+        #[serde(default)]
+        details: Option<Box<PersonDetails>>,
     },
-    /// Takes the person out of every casting, every element's answer and every location's
-    /// contact too.
+    /// Takes the person out of every casting, every distribution list, every element's answer
+    /// and every location's contact too.
     RemovePerson {
         id: String,
     },
@@ -61,6 +67,41 @@ pub enum TeamEdit {
     /// The numbers stay as they are now: the session stores them, new characters take the next.
     LockCastNumbers,
     UnlockCastNumbers,
+    /// Refused: an empty name, the name of another agency.
+    AddAgency {
+        name: String,
+    },
+    /// Refused as `AddAgency`.
+    EditAgency {
+        id: String,
+        name: String,
+        contact_person: String,
+        phone: String,
+        mail: String,
+    },
+    /// Its actors have no agency then; the lists lose it.
+    RemoveAgency {
+        id: String,
+    },
+    /// A new distribution list. Refused: an empty name, the name of another list.
+    AddList {
+        name: String,
+    },
+    /// Refused as `AddList`.
+    RenameList {
+        id: String,
+        name: String,
+    },
+    /// The persons and agencies on the list, by id. Refused: an unknown one the list does not
+    /// already hold; those it holds leave it.
+    SetListMembers {
+        id: String,
+        persons: Vec<String>,
+        agencies: Vec<String>,
+    },
+    RemoveList {
+        id: String,
+    },
 }
 
 /// What the team edits do.
@@ -76,11 +117,12 @@ pub(super) fn apply(project: &mut Project, edit: &TeamEdit) -> Result<(), Servic
             function,
             agency,
             contact,
+            details,
         } => edit_person(
             project,
             id,
             (name, *department),
-            (function, agency, contact),
+            (function, agency, contact, details.as_deref()),
         ),
         TeamEdit::RemovePerson { id } => remove_person(project, id),
         TeamEdit::ProposeCast { character, person } => propose(project, character, person),
@@ -96,6 +138,13 @@ pub(super) fn apply(project: &mut Project, edit: &TeamEdit) -> Result<(), Servic
             project.team.numbers_locked = false;
             Ok(())
         }
+        TeamEdit::AddAgency { .. }
+        | TeamEdit::EditAgency { .. }
+        | TeamEdit::RemoveAgency { .. }
+        | TeamEdit::AddList { .. }
+        | TeamEdit::RenameList { .. }
+        | TeamEdit::SetListMembers { .. }
+        | TeamEdit::RemoveList { .. } => agencies::apply(project, edit),
     }
 }
 
@@ -127,7 +176,6 @@ fn add_person(
         name,
         department,
         function: String::new(),
-        agency: String::new(),
     });
 
     Ok(id)
@@ -137,7 +185,7 @@ fn edit_person(
     project: &mut Project,
     id: &str,
     (name, department): (&str, Option<Department>),
-    (function, agency, contact): (&str, &str, &Contact),
+    (function, agency, contact, details): (&str, &str, &Contact, Option<&PersonDetails>),
 ) -> Result<(), ServiceError> {
     check_person(project, id)?;
     let name = name_of(name)?;
@@ -148,8 +196,11 @@ fn edit_person(
     person.name = name;
     person.department = department;
     person.function = function.trim().to_owned();
-    person.agency = agency.trim().to_owned();
     set_contact(project, id, contact);
+    agencies::set_of_person(project, id, agency);
+    if let Some(details) = details {
+        set_details(project, id, details);
+    }
 
     Ok(())
 }
@@ -161,7 +212,12 @@ fn remove_person(project: &mut Project, id: &str) -> Result<(), ServiceError> {
     let team = &mut project.team;
     team.persons.retain(|p| p.id != id);
     team.contacts.remove(id);
+    team.details.remove(id);
+    team.agency_of.remove(id);
     team.blocked.remove(id);
+    for list in &mut team.lists {
+        list.persons.retain(|p| p != id);
+    }
     for casting in &mut team.castings {
         casting.proposed.retain(|p| p != id);
         if casting.fixed.as_deref() == Some(id) {
@@ -195,6 +251,24 @@ fn set_contact(project: &mut Project, person: &str, contact: &Contact) {
     match contact.is_empty() {
         true => project.team.contacts.remove(person),
         false => project.team.contacts.insert(person.to_owned(), contact),
+    };
+}
+
+/// Stores the trimmed details of the person; empty ones are removed.
+fn set_details(project: &mut Project, person: &str, details: &PersonDetails) {
+    let trimmed = |text: &str| text.trim().to_owned();
+    let details = PersonDetails {
+        clothing_size: trimmed(&details.clothing_size),
+        height: trimmed(&details.height),
+        shoe_size: trimmed(&details.shoe_size),
+        diet: trimmed(&details.diet),
+        allergies: trimmed(&details.allergies),
+        emergency_name: trimmed(&details.emergency_name),
+        emergency_phone: trimmed(&details.emergency_phone),
+    };
+    match details.is_empty() {
+        true => project.team.details.remove(person),
+        false => project.team.details.insert(person.to_owned(), details),
     };
 }
 

@@ -36,6 +36,9 @@ Shapes:
   SunTime: {"year": 2026, "month": 6, "day": 21, "hour": 14, "minute": 30,
     "utc_offset_min": 120 (leave out for Central European time)}
   Contact: {"phone": "", "mail": "", "address": ""}
+  PersonDetails: {"clothing_size": "", "height": "", "shoe_size": "", "diet": "", "allergies": "",
+    "emergency_name": "", "emergency_phone": ""}
+    (EditPerson: agency is the agency's name; details is a PersonDetails, null keeps them)
   TextMark: {"element": "id", "text": "the marked words", "occurrence": 0}
   MarkTarget: {"Element": "id"} | {"New": category}
   Strip: {"kind": "scene", "scene": "id"} | {"kind": "move"} | {"kind": "break"} | {"kind": "rebuild"} | {"kind": "costume"} | {"kind": "banner"}
@@ -46,7 +49,8 @@ Shapes:
     list, sorted by first day; `location` shows a location's, a person's are not read back)
   LibraryItem, Template: as in the project files (FORMAT.md)
   RoleProfile: {"role_size": role_size or null, "age_from": years or null, "age_to": years or null,
-    "gender": gender or null, "summary": "one line", "description": ""}
+    "gender": gender or null, "summary": "one line", "description": "", "off_only": false,
+    "minor": false}
     (SetRoleProfile replaces the whole profile: a field left out is cleared, the photo stays;
     `overview` shows it)
   SetProfile (a location) replaces the whole profile, too; `location` shows it
@@ -117,7 +121,7 @@ ForgetMarks { scene, marks: [TextMark] }
 
 Team:
 AddPerson { name, department: or null }
-EditPerson { id, name, department: or null, function, agency, contact: Contact }
+EditPerson { id, name, department: or null, function, agency, contact: Contact, details }
 RemovePerson { id }
 ProposeCast { character, person }
 ProposeNew { character, name }
@@ -126,6 +130,13 @@ DropProposal { character, person }
 SetCastNumber { character, number: number or null }
 LockCastNumbers
 UnlockCastNumbers
+AddAgency { name }
+EditAgency { id, name, contact_person, phone, mail }
+RemoveAgency { id }
+AddList { name }
+RenameList { id, name }
+SetListMembers { id, persons: [person id], agencies: [agency id] }
+RemoveList { id }
 
 Location:
 SetProfile { id, name, kind: location kind or null, address, description, contact: person id or null }
