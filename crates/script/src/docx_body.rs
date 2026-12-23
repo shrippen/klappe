@@ -4,12 +4,10 @@
 use crate::docx::{
     indent, page_setup, root, title_drop, val, DocxNotes, DocxSetup, ACTION, CENTERED, CHARACTER,
     COLUMN, DIALOGUE, EMPTY_HEADER_ID, HEADING, LYRICS, NORMAL, NUMBER_HEADER_ID, PARENTHETICAL,
-    ROW, SECTION, TEXT_WIDTH, TITLE, TITLE_LINE, TRANSITION,
+    ROW, TEXT_WIDTH, TITLE, TITLE_LINE, TRANSITION,
 };
-use crate::inline::visible_runs;
-use crate::paragraphs::{
-    block_end, gapless, AUTHOR, CONTACT, CREDIT, DRAFT_DATE, SOURCE, TITLE as TITLE_KEY,
-};
+use crate::inline::{plain_text, visible_runs};
+use crate::paragraphs::{gapless, AUTHOR, CONTACT, CREDIT, DRAFT_DATE, SOURCE, TITLE as TITLE_KEY};
 use crate::title::rank;
 use crate::xml::{Kid, Node};
 use crate::{Element, PageKind, Script, TEXT_COLUMNS};
@@ -30,6 +28,8 @@ pub(crate) struct Comment(pub String);
 enum Case {
     AsTyped,
     Upper,
+    /// As typed in a style that sets capitals.
+    Exact,
 }
 
 /// A paragraph being made: its properties apart, as they must come first.
@@ -68,7 +68,6 @@ struct Writer<'a> {
     /// Comment marks waiting for a paragraph.
     pending: Vec<Node>,
     page_break: bool,
-    headings: usize,
 }
 
 /// `document.xml` and the comments it refers to, by their ids.
@@ -80,7 +79,6 @@ pub(crate) fn body(script: &Script, notes: &[String], setup: &DocxSetup) -> (Nod
         out: Vec::new(),
         pending: Vec::new(),
         page_break: false,
-        headings: 0,
     };
     let titled = writer.title_page(&script.title_page);
     writer.elements(&script.elements);
@@ -115,9 +113,9 @@ impl Writer<'_> {
 
         while i < elements.len() {
             if let Element::Character { dual: false, .. } = &elements[i] {
-                let end = block_end(elements, i);
+                let end = speech_end(elements, i);
                 if let Some(Element::Character { dual: true, .. }) = elements.get(end) {
-                    let last = block_end(elements, end);
+                    let last = speech_end(elements, end);
                     self.dual(&elements[i..end], &elements[end..last]);
                     i = last;
                     continue;
@@ -130,11 +128,15 @@ impl Writer<'_> {
 
     fn element(&mut self, element: &Element) {
         match element {
-            Element::SceneHeading { text, .. } => self.heading(text),
+            Element::SceneHeading { text, number } => self.heading(text, number.as_deref()),
             Element::Action(text) => self.text(ACTION, text, Case::AsTyped),
             Element::Character {
                 name, extension, ..
-            } => self.text(CHARACTER, &cue(name, extension), Case::Upper),
+            } => {
+                let mut par = Para::new(CHARACTER);
+                par.runs = self.cue(name, extension);
+                self.push(par);
+            }
             Element::Parenthetical(text) => {
                 self.text(PARENTHETICAL, &format!("({text})"), Case::AsTyped)
             }
@@ -142,13 +144,13 @@ impl Writer<'_> {
             Element::Transition(text) => self.text(TRANSITION, text, Case::Upper),
             Element::Centered(text) => self.text(CENTERED, text, Case::AsTyped),
             Element::Lyrics(text) => self.text(LYRICS, text, Case::AsTyped),
-            Element::Section { text, .. } => self.text(SECTION, text, Case::AsTyped),
-            Element::Note(number) => {
-                let marks = self.comment(number);
+            Element::Note(marks) => {
+                let marks = self.runs(marks, Case::AsTyped);
                 self.attach(marks);
             }
             Element::PageBreak => self.page_break = true,
-            Element::Synopsis(_) => {}
+            // Not on the page, as in the PDF.
+            Element::Section { .. } | Element::Synopsis(_) => {}
         }
     }
 
@@ -196,6 +198,16 @@ impl Writer<'_> {
         vec![Node::new("w:r").with_node(mark)]
     }
 
+    /// `ELISABETH (V.O.)`: the name in capitals, the extension as typed.
+    fn cue(&mut self, name: &str, extension: &Option<String>) -> Vec<Node> {
+        let mut runs = self.runs(name, Case::Upper);
+        if let Some(extension) = extension {
+            runs.extend(self.runs(&format!(" ({extension})"), Case::Exact));
+        }
+
+        runs
+    }
+
     /// The runs of Fountain text: a break between its lines, a comment mark for each note. A
     /// line of notes only takes no line.
     fn runs(&mut self, text: &str, case: Case) -> Vec<Node> {
@@ -209,10 +221,10 @@ impl Writer<'_> {
                 if !marks.note {
                     let part = match case {
                         Case::Upper => part.to_uppercase(),
-                        Case::AsTyped => part,
+                        Case::AsTyped | Case::Exact => part,
                     };
                     let face = (marks.bold, marks.italic, marks.underline);
-                    runs.extend((!part.is_empty()).then(|| run(face, &part)));
+                    runs.extend((!part.is_empty()).then(|| run(face, case, &part)));
                     continue;
                 }
                 noted = true;
@@ -242,9 +254,7 @@ impl Writer<'_> {
     /// 12  INT. HALL - DAY                                    12
     /// ◄──┤ hanging indent        right tab stop past the margin ┤
     /// ```
-    fn heading(&mut self, text: &str) {
-        let number = self.setup.numbers.get(self.headings).cloned();
-        self.headings += 1;
+    fn heading(&mut self, text: &str, number: Option<&str>) {
         let mut par = Para::new(HEADING);
         par.runs = self.runs(text, Case::Upper);
 
@@ -261,8 +271,8 @@ impl Writer<'_> {
             par.props = vec![Node::new("w:tabs").with_node(stop), hang];
 
             let tab = || Node::new("w:r").with_node(Node::new("w:tab"));
-            par.runs.splice(0..0, [plain(&number), tab()]);
-            par.runs.extend([tab(), plain(&number)]);
+            par.runs.splice(0..0, [plain(number), tab()]);
+            par.runs.extend([tab(), plain(number)]);
         }
         self.push(par);
     }
@@ -295,30 +305,29 @@ impl Writer<'_> {
         let mut cell = Node::new("w:tc").with_node(Node::new("w:tcPr").with_node(width));
 
         for element in elements {
-            let (kind, style, text, case) = match element {
+            let (kind, style, runs) = match element {
                 Element::Character {
                     name, extension, ..
-                } => (
-                    PageKind::Character,
-                    CHARACTER,
-                    cue(name, extension),
-                    Case::Upper,
-                ),
-                Element::Parenthetical(text) => (
-                    PageKind::Parenthetical,
-                    PARENTHETICAL,
-                    format!("({text})"),
-                    Case::AsTyped,
-                ),
+                } => (PageKind::Character, CHARACTER, self.cue(name, extension)),
+                Element::Parenthetical(text) => {
+                    let runs = self.runs(&format!("({text})"), Case::AsTyped);
+                    (PageKind::Parenthetical, PARENTHETICAL, runs)
+                }
                 Element::Dialogue(text) => {
-                    (PageKind::Dialogue, DIALOGUE, text.clone(), Case::AsTyped)
+                    let runs = self.runs(text, Case::AsTyped);
+                    (PageKind::Dialogue, DIALOGUE, runs)
+                }
+                Element::Note(marks) => {
+                    let marks = self.runs(marks, Case::AsTyped);
+                    self.pending.extend(marks);
+                    continue;
                 }
                 _ => continue,
             };
             let margin = kind.dual_margin();
             let mut par = Para::new(style);
             par.props = vec![indent(margin.x, columns - margin.x - margin.width)];
-            par.runs = self.runs(&text, case);
+            par.runs = runs;
             par.runs.splice(0..0, self.pending.drain(..));
             cell = cell.with_node(par.node());
         }
@@ -336,7 +345,8 @@ impl Writer<'_> {
 
             lines
                 .lines()
-                .filter(|l| !l.trim().is_empty())
+                // A line of notes only is none.
+                .filter(|l| !plain_text(l).is_empty())
                 .map(str::to_owned)
                 .collect()
         };
@@ -403,10 +413,12 @@ impl Writer<'_> {
         par
     }
 
-    /// The lines of a title field; notes there are left out.
+    /// The lines of a title field; notes there are not in the file at all.
     fn title_runs(&mut self, lines: &[String], case: Case) -> Vec<Node> {
+        let comments = self.comments.len();
         let mut runs = self.runs(&lines.join("\n"), case);
         runs.retain(|r| r.child("w:commentReference").is_none());
+        self.comments.truncate(comments);
 
         runs
     }
@@ -428,12 +440,21 @@ fn space_above(twips: usize) -> Node {
     Node::new("w:spacing").with_attr("w:before", &twips.to_string())
 }
 
-/// `ELISABETH (V.O.)`.
-fn cue(name: &str, extension: &Option<String>) -> String {
-    match extension {
-        Some(extension) => format!("{name} ({extension})"),
-        None => name.to_owned(),
-    }
+/// The index after the cue at `start` and what it says. Notes, sections and synopses in
+/// between are not on the page, so they end no speech.
+fn speech_end(elements: &[Element], start: usize) -> usize {
+    let rest = elements[start + 1..].iter().take_while(|el| {
+        matches!(
+            el,
+            Element::Parenthetical(_)
+                | Element::Dialogue(_)
+                | Element::Note(_)
+                | Element::Section { .. }
+                | Element::Synopsis(_)
+        )
+    });
+
+    start + 1 + rest.count()
 }
 
 /// Whether the run shows something: not only a comment mark or a line break.
@@ -442,17 +463,20 @@ fn has_text(run: &Node) -> bool {
 }
 
 fn plain(text: &str) -> Node {
-    run((false, false, false), text)
+    run((false, false, false), Case::AsTyped, text)
 }
 
 /// A run of one face (bold, italic, underline); tabs in the text become tab elements.
-fn run((bold, italic, underline): (bool, bool, bool), text: &str) -> Node {
+fn run((bold, italic, underline): (bool, bool, bool), case: Case, text: &str) -> Node {
     let mut face = Node::new("w:rPr");
     if bold {
         face = face.with_node(Node::new("w:b"));
     }
     if italic {
         face = face.with_node(Node::new("w:i"));
+    }
+    if case == Case::Exact {
+        face = face.with_node(val("w:caps", "0"));
     }
     if underline {
         face = face.with_node(val("w:u", "single"));

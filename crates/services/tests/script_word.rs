@@ -77,3 +77,27 @@ fn no_screenplay_no_file() {
     assert!(matches!(written, Err(ServiceError::NoScript)));
     assert!(!path.exists());
 }
+
+/// The texts of the runs in the archive, in order.
+fn texts(path: &Path) -> Vec<String> {
+    read(path)
+        .split("</w:t>")
+        .filter_map(|cut| cut.rsplit_once('>').map(|(_, text)| text.to_owned()))
+        .collect()
+}
+
+#[test]
+fn a_heading_in_a_note_keeps_the_numbers() {
+    let book = "INT. A - TAG #11#\n\n[[Idee:\n  \nINT. ALT - TAG\n  \nraus]]\n\nINT. B - TAG #12#\n\nINT. C - TAG #13#\n";
+    let path = out("word-numbers.docx");
+    session("word-numbers", book)
+        .write_word(&path, SceneNumbers::Shown, DocxNotes::Left)
+        .unwrap();
+
+    let texts = texts(&path);
+    for (number, heading) in [("12", "INT. B - TAG"), ("13", "INT. C - TAG")] {
+        let at = texts.iter().position(|t| t == heading).unwrap();
+        assert_eq!(&texts[at - 1..=at + 1], [number, heading, number]);
+    }
+    assert!(!texts.iter().any(|t| t.contains("ALT")));
+}

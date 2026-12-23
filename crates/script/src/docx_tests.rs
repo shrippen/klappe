@@ -59,6 +59,11 @@ fn text(par: &Node) -> String {
     out
 }
 
+/// `text`, where a book of that name hides it.
+fn text_of(par: &Node) -> String {
+    text(par)
+}
+
 /// Style and text of every paragraph.
 fn lines(document: &Node) -> Vec<(String, String)> {
     found(document, "w:p")
@@ -91,7 +96,6 @@ fn each_element_has_its_style_and_text() {
             ("Title", "DIE <NACHT> & \"TAG\""),
             ("TitleLine", "A. Ärmel"),
             ("Normal", "Erste Zeile\nZweite Zeile\t1.2."),
-            ("Section", "Akt eins"),
             ("Heading1", "INT. HALLE - TAG"),
             ("Action", "Er ruft laut & leise hier <jetzt>."),
             ("Character", "ANNA (V.O.)"),
@@ -146,7 +150,7 @@ fn the_page_break_stays_and_the_heading_keeps_with_next() {
         .filter(|s| !found(s, "w:keepNext").is_empty())
         .filter_map(|s| s.attr("w:styleId"))
         .collect();
-    assert_eq!(keeps, ["Heading1", "Character", "Parenthetical", "Section"]);
+    assert_eq!(keeps, ["Heading1", "Character", "Parenthetical"]);
 }
 
 #[test]
@@ -289,4 +293,105 @@ fn the_package_names_no_one() {
         part(&parts, name);
     }
     assert_eq!(found(&types, "Override").len(), 4);
+}
+
+/// Every text of the package, comments included.
+fn everything(text: &str, notes: DocxNotes) -> String {
+    let parts = parts(text, &[], notes);
+
+    parts.into_iter().map(|(_, xml)| xml).collect()
+}
+
+#[test]
+fn a_boneyard_opened_in_a_note_stays_out() {
+    let text = "[[Idee\nsiehe /* alt]]\n\nGeheim gestrichen.\n\n*/\n\nDann.\n";
+
+    for notes in [DocxNotes::Left, DocxNotes::Comments] {
+        let all = everything(text, notes);
+        assert!(!all.contains("Geheim") && !all.contains("*/"), "{notes:?}");
+    }
+}
+
+#[test]
+fn a_comment_never_holds_boneyard_text() {
+    let text = "Er geht. [[Idee\n/* geheim */\nrest]]\n";
+    let parts = parts(text, &[], DocxNotes::Comments);
+
+    let comments = part(&parts, "word/comments.xml");
+    let lines: Vec<String> = found(&comments, "w:p").iter().map(|p| text_of(p)).collect();
+    assert_eq!(lines, ["Idee", "", "rest"]);
+    assert!(parts.iter().all(|(_, xml)| !xml.contains("geheim")));
+}
+
+#[test]
+fn text_around_a_note_over_lines_stays_one_line() {
+    let document = part(
+        &parts("Er [[a\nb]] geht.\n", &[], DocxNotes::Left),
+        "word/document.xml",
+    );
+
+    assert_eq!(lines(&document), pairs(&[("Action", "Er geht.")]));
+}
+
+#[test]
+fn sections_are_not_in_the_document() {
+    let text = "# Akt 1 - muss noch besser werden\n\nINT. A - DAY\n\n## Teil\n\nEr geht.\n";
+    let all = everything(text, DocxNotes::Comments);
+
+    assert!(!all.contains("besser") && !all.contains("Teil"));
+}
+
+#[test]
+fn a_note_between_two_speeches_keeps_them_side_by_side() {
+    for note in ["[[Notiz]]", "[[eine\nNotiz]]", "[[eine\n  \nNotiz]]"] {
+        let text = format!("BEN\nIch.\n\n{note}\n\nCARLA ^\nDu.\n");
+
+        for notes in [DocxNotes::Left, DocxNotes::Comments] {
+            let parts = parts(&text, &[], notes);
+            let document = part(&parts, "word/document.xml");
+            let cells: Vec<Vec<String>> = found(&document, "w:tc")
+                .iter()
+                .map(|c| found(c, "w:p").iter().map(|p| text_of(p)).collect())
+                .collect();
+            assert_eq!(cells, [["BEN", "Ich."], ["CARLA", "Du."]], "{note}");
+
+            let marks = found(&document, "w:commentReference").len();
+            assert_eq!(marks, usize::from(notes == DocxNotes::Comments), "{note}");
+        }
+    }
+}
+
+#[test]
+fn notes_of_the_title_page_are_not_in_the_file() {
+    let text =
+        "Title: Buch [[Arbeitstitel]]\nCredit: [[ganz\n   geheim]]\nAuthor: Ada\n\nEr geht.\n";
+    let parts = parts(text, &[], DocxNotes::Comments);
+    let document = part(&parts, "word/document.xml");
+
+    assert_eq!(
+        lines(&document),
+        pairs(&[
+            ("Title", "BUCH"),
+            ("TitleLine", "Ada"),
+            ("Action", "Er geht.")
+        ])
+    );
+    assert!(parts.iter().all(|(name, _)| *name != "word/comments.xml"));
+    for gone in ["Arbeitstitel", "geheim"] {
+        assert!(parts.iter().all(|(_, xml)| !xml.contains(gone)), "{gone}");
+    }
+}
+
+#[test]
+fn an_extension_of_a_name_stays_as_typed() {
+    let text = "ANNA (on phone)\nHallo.\n\nBEN (leise)\nIch.\n\nCARLA (am Tor) ^\nDu.\n";
+    let document = part(&parts(text, &[], DocxNotes::Left), "word/document.xml");
+
+    for wanted in ["ANNA (on phone)", "BEN (leise)", "CARLA (am Tor)"] {
+        // The style sets capitals, so the run of the extension says no.
+        let cue = paragraph(&document, wanted);
+        let off = found(cue, "w:caps");
+        assert_eq!(off.len(), 1, "{wanted}");
+        assert_eq!(off[0].attr("w:val"), Some("0"));
+    }
 }

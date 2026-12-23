@@ -2,15 +2,14 @@
 //! caller zips. Written only; Word and LibreOffice edit it and break its pages themselves.
 //!
 //! ```text
-//! text ─► docx_notes (notes aside) ─► parse ─► docx_body (paragraphs, tables, comments)
+//! text ─► docx_notes (read, notes marked) ─► docx_body (paragraphs, tables, comments)
 //!                                          └─► here: styles, headers, sections, package
 //! ```
 //!
 //! Lengths are twips (1/20 point): a column of the page layout is 144, a row 240.
 
 use crate::docx_body::{body, Comment};
-use crate::docx_notes::set_aside;
-use crate::parse::parse;
+use crate::docx_notes::read;
 use crate::xml::Node;
 use crate::{Align, PageKind, PageSize, TEXT_COLUMNS};
 
@@ -41,7 +40,6 @@ pub(crate) const DIALOGUE: &str = "Dialogue";
 pub(crate) const TRANSITION: &str = "Transition";
 pub(crate) const CENTERED: &str = "Centered";
 pub(crate) const LYRICS: &str = "Lyrics";
-pub(crate) const SECTION: &str = "Section";
 pub(crate) const TITLE: &str = "Title";
 pub(crate) const TITLE_LINE: &str = "TitleLine";
 pub(crate) const NORMAL: &str = "Normal";
@@ -76,9 +74,8 @@ pub struct DocxSetup<'a> {
 
 /// The files of the package, by their path in it.
 pub fn write_docx(text: &str, setup: &DocxSetup) -> Vec<(&'static str, String)> {
-    let (text, notes) = set_aside(text);
-    let script = parse(&text);
-    let (document, comments) = body(&script, &notes, setup);
+    let book = read(text, setup.numbers);
+    let (document, comments) = body(&book.script, &book.notes, setup);
     let commented = !comments.is_empty();
 
     let mut parts = vec![
@@ -337,16 +334,6 @@ fn style_list() -> Vec<Style> {
             above: 1,
             joined: true,
             ..placed(LYRICS, PageKind::Lyrics)
-        },
-        Style {
-            id: SECTION,
-            name: SECTION,
-            next: Some(ACTION),
-            above: 2,
-            keep_next: true,
-            bold: true,
-            outline: true,
-            ..Style::default()
         },
         Style {
             id: TITLE,
