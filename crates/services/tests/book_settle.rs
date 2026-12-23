@@ -455,3 +455,27 @@ fn a_book_taken_while_the_figures_file_is_in_conflict_is_settled() {
         .iter()
         .any(|c| c.name == "Bert"));
 }
+
+/// The undo of an answer is still written by the next try when the first one is refused.
+#[test]
+fn a_refused_write_keeps_the_answer_to_take_back() {
+    let mut s = imported("settle-answer-refused");
+    let dir = s.dir().to_path_buf();
+    s.answer_figure("MAX", 0).unwrap();
+    s.save_register().unwrap();
+    s.undo();
+    let register = fs::read_to_string(dir.join("szenen.toml")).unwrap();
+    fs::write(
+        dir.join("szenen.toml"),
+        format!("{register}\n# von draussen\n"),
+    )
+    .unwrap();
+    fs::write(dir.join("kontakte.toml"), "[[kaputt").unwrap();
+
+    assert!(s.save_answer().is_err());
+    fs::remove_file(dir.join("kontakte.toml")).unwrap();
+    s.save_answer().unwrap();
+
+    let figures = fs::read_to_string(dir.join("figuren.toml")).unwrap();
+    assert!(!figures.contains("\"Max\""), "{figures}");
+}

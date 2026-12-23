@@ -7,7 +7,7 @@ use super::set_data::Reread;
 use crate::notice::outside_taken_text;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use klappe_services::{error_text, outside_files_text};
+use klappe_services::{error_text, load_notes_text, outside_files_text};
 
 impl qobject::Controller {
     /// What the project folder changed outside: the window takes over files it did not change
@@ -29,14 +29,20 @@ impl qobject::Controller {
 
         self.as_mut().show_outside();
         self.as_mut().show_set(Reread::Always);
+        // What a conversion found since the last check: told with what was taken over.
+        let notes = self.as_mut().session().map(|s| s.take_notes());
+        let note = load_notes_text(language, &notes.unwrap_or_default());
         if outside.taken.is_empty() {
+            if !note.is_empty() {
+                self.outside_taken(&q(&note));
+            }
             return;
         }
 
         self.as_mut().changed();
         self.as_mut().refresh();
         let text = outside_taken_text(language, &outside.taken, unsaved);
-        self.outside_taken(&q(&text));
+        self.outside_taken(&q(format!("{text} {note}").trim_end()));
     }
 
     /// Drops the window's changes and reads the folder again.

@@ -83,6 +83,14 @@ pub(super) struct Before {
     held: bool,
 }
 
+/// What the session had last seen of the folder, and of it as its own, at one moment.
+#[derive(Debug)]
+pub(super) struct Baseline {
+    disk: Tree,
+    own: Tree,
+    figures: figure_file::Figures,
+}
+
 /// The list of versions as it changed outside, read but not yet the session's.
 struct ListRead {
     name: String,
@@ -189,9 +197,25 @@ impl Session {
         &self.conflicts
     }
 
+    pub(super) fn baseline(&self) -> Baseline {
+        Baseline {
+            disk: self.disk.clone(),
+            own: self.own.clone(),
+            figures: self.file_figures.clone(),
+        }
+    }
+
+    /// Forgets what was seen of the folder since `seen`: the next `check` finds it again.
+    pub(super) fn rewind(&mut self, seen: Baseline) {
+        self.disk = seen.disk;
+        self.own = seen.own;
+        self.file_figures = seen.figures;
+    }
+
     /// Drops the session's own changes and reads the folder again; undo is cleared. A backup
     /// not yet answered (`Found`, `Unreadable`) stays, as with a save.
     pub fn reload(&mut self) -> Result<(), ServiceError> {
+        self.check_format()?;
         let disk = klappe_store::read_tree(&self.dir)?;
         let loaded = crate::load::load_project(&self.dir)?;
 
@@ -492,12 +516,17 @@ impl Session {
         Ok(())
     }
 
-    /// For a writer of the one file `name` that changes only its part of it: takes over what
-    /// changed outside first (`check`; a file it cannot read is no reason to refuse, the writer
-    /// reads its own), and notes where `name` stands. Call before the session changes.
+    /// For a writer of the one file `name`: takes over what changed outside first (`check`) and
+    /// notes where `name` stands. A file `check` cannot read is no reason to refuse a writer
+    /// that changes only its part of `name`; the register is written whole from the session, so
+    /// one that changed outside and was not taken over refuses. Call before the session changes.
     pub(super) fn before(&mut self, name: &str) -> Result<Before, ServiceError> {
-        self.check_writable()?;
-        let _ = self.check();
+        self.check_beside_people()?;
+        if let Err(error) = self.check() {
+            if name == REGISTER_FILE && self.moved(&[name])? {
+                return Err(error);
+            }
+        }
         let tree = klappe_store::read_tree(&self.dir)?;
         let mine = self
             .encode()

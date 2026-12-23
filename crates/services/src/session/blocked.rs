@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use klappe_model::Blocked;
+use klappe_model::{Blocked, BookState};
 use klappe_planung::SceneFacts;
 
 use super::Session;
@@ -45,6 +45,8 @@ impl Session {
 
         let entries = self.project.scenes.iter().zip(places).zip(facts);
         entries
+            // A struck scene is not shot: nothing blocked concerns it.
+            .filter(|((scene, _), _)| scene.state == BookState::InBook)
             .map(|((scene, place), fact)| {
                 let location = scene_location::shot_at(&self.project, scene, place)
                     .filter(|l| !l.blocked.is_empty())

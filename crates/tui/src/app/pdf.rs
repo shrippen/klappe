@@ -135,9 +135,14 @@ impl App {
         })
         .and_then(|()| self.session.export_script_pdf(&path, &print));
 
-        self.notice = Some(Notice::Pdf(match done {
+        let mut told = match done {
             Ok(()) => self.texts.pdf_done(PDF_FILE),
             Err(e) => error_text(self.lang, &e),
-        }));
+        };
+        // What `hand_over` found out stays beside the result: the session gives it only once.
+        if let Some(Notice::Loaded(found) | Notice::Outside(found)) = self.notice.take() {
+            told = format!("{told} {found}");
+        }
+        self.notice = Some(Notice::Pdf(told));
     }
 }

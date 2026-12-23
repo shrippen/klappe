@@ -161,3 +161,74 @@ fn enter_takes_no_unasked_transition() {
 
     assert!(app.text().contains("\nABBL\n"), "{:?}", app.text());
 }
+
+/// What a sync brings: an agency text beside another agency of the same person.
+fn agency_back(scratch: &Scratch) {
+    let write = |name, text| {
+        std::fs::write(scratch.dir.join(name), text).unwrap_or_else(|e| unreachable!("{e}"));
+    };
+    write(
+        "personen.toml",
+        "[[person]]\nid = \"p1\"\nname = \"Ines\"\nagency = \"Nordlicht\"\n",
+    );
+    write(
+        "kontakte.toml",
+        "[[kontakt]]\nperson = \"p1\"\nagency = \"a1\"\n\n[[agentur]]\nid = \"a1\"\nname = \"Funke\"\n",
+    );
+}
+
+/// `personen.toml` came back in the old form while typing: the save converts it and says that
+/// the other agency was kept.
+#[test]
+fn a_save_tells_a_differing_agency() {
+    let scratch = Scratch::new(BOOK);
+    let mut app = scratch.app();
+    typed(&mut app, "neu ");
+    agency_back(&scratch);
+
+    ctrl(&mut app, 's');
+
+    let shown = screen(&mut app, 200, 24);
+    assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
+}
+
+#[test]
+fn a_taken_screenplay_and_a_differing_agency_are_both_told() {
+    let scratch = Scratch::new(BOOK);
+    let mut app = scratch.app();
+    change_outside(&scratch);
+    agency_back(&scratch);
+
+    ctrl(&mut app, 's');
+
+    let shown = screen(&mut app, 200, 24);
+    assert!(shown.contains("Screenplay"), "{shown}");
+    assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
+}
+
+#[test]
+fn a_pdf_export_tells_a_differing_agency() {
+    let scratch = Scratch::new(BOOK);
+    let mut app = scratch.app();
+    ctrl(&mut app, 'e');
+    agency_back(&scratch);
+
+    press(&mut app, KeyCode::Enter);
+
+    let shown = screen(&mut app, 200, 24);
+    assert!(shown.contains("PDF written"), "{shown}");
+    assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
+}
+
+/// Nothing typed and the screenplay unchanged: "saved" must not replace what was converted.
+#[test]
+fn an_untouched_save_tells_a_differing_agency() {
+    let scratch = Scratch::new(BOOK);
+    let mut app = scratch.app();
+    agency_back(&scratch);
+
+    ctrl(&mut app, 's');
+
+    let shown = screen(&mut app, 200, 24);
+    assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
+}

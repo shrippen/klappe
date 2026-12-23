@@ -392,3 +392,68 @@ fn a_returned_folder_of_format_5_is_reported_and_not_written() {
 
     assert_eq!(files(&dir), outside);
 }
+
+/// Texts that cannot be converted hold back no screenplay-only save, which leaves them alone.
+#[test]
+fn a_script_is_saved_beside_texts_that_cannot_be_converted() {
+    let twice = format!("{OLD_PEOPLE}\n[[person]]\nid = \"p1\"\nname = \"Zwei\"\n");
+    for (name, people, contacts) in [
+        ("convert-script-broken", OLD_PEOPLE, "[[kaputt"),
+        ("convert-script-twice", twice.as_str(), OLD_CONTACTS),
+    ] {
+        let dir = dir_of(name);
+        klappe_store::save(&dir, &Project::new("T"), None).unwrap();
+        let mut s = Session::open(&dir).unwrap();
+        // A new cue: the save makes its character, a write of its own.
+        s.set_script_text("INT. SAAL - TAG\n\nGUSTAV\nHallo.\n");
+        write(&dir, PEOPLE, people);
+        write(&dir, CONTACTS, contacts);
+
+        assert!(s.save(OnOutside::Ask).is_err());
+        assert!(s.save(OnOutside::Overwrite).is_err());
+        let saved = s.save_script(OnOutside::Ask);
+
+        assert_eq!(saved.ok(), Some(Saved::Done), "{name}");
+        assert!(read(&dir, "drehbuch.fountain").contains("SAAL"));
+        assert!(read(&dir, "figuren.toml").contains("Gustav"));
+        assert_eq!(read(&dir, PEOPLE), people);
+        assert_eq!(read(&dir, CONTACTS), contacts);
+        write(&dir, PEOPLE, OLD_PEOPLE);
+        write(&dir, CONTACTS, OLD_CONTACTS);
+        s.check().unwrap();
+        assert_eq!(agencies(&s), ["Nordlicht", "Nordlicht", "Funke"]);
+    }
+}
+
+#[test]
+fn reload_converts_texts_that_came_back() {
+    let dir = dir_of("convert-people-reload");
+    klappe_store::save(&dir, &Project::new("T"), None).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    write(&dir, PEOPLE, OLD_PEOPLE);
+    write(&dir, CONTACTS, OLD_CONTACTS);
+
+    let reloaded = s.reload();
+
+    assert!(reloaded.is_ok(), "{reloaded:?}");
+    assert_eq!(agencies(&s), ["Nordlicht", "Nordlicht", "Funke"]);
+}
+
+#[test]
+fn an_open_project_tells_a_differing_agency() {
+    let dir = dir_of("convert-people-told");
+    klappe_store::save(&dir, &Project::new("T"), None).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+    let contacts = "[[kontakt]]\nperson = \"p1\"\nagency = \"a1\"\n\n\
+        [[agentur]]\nid = \"a1\"\nname = \"Funke\"\n";
+    write(&dir, PEOPLE, OLD_PEOPLE);
+    write(&dir, CONTACTS, contacts);
+
+    s.check().unwrap();
+
+    assert_eq!(
+        load_notes_text(Language::German, &s.take_notes()),
+        "Ines: Agentur bleibt „Funke“, „Nordlicht“ aus dem alten Eintrag steht bei den Agenturen."
+    );
+    assert!(s.take_notes().is_empty(), "told once");
+}
