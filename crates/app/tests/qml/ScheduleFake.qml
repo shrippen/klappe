@@ -9,6 +9,10 @@ QtObject {
     property string status: ""
     property string sceneId: ""
     property int sessionRevision: 0
+    property string projectJson: JSON.stringify({ folder: { path: "fake" } })
+    /// The sort keys asked for last, and what `previewSchedule` answers.
+    property var sorted: []
+    property var preview: ({ days: 14, without_length: 3, fallback: "1/8", oversize: [], dated: false })
     property var edits: []
     property var picked: []
     property var board: fake.example()
@@ -32,7 +36,7 @@ QtObject {
             shown: { id: "a", name: "A", active: true,
                      days: [day("d1", [scene("s1", "1", "Die Wache schläft."), scene("s2", "2", "")]),
                             day("d2", [scene("s3", "3", "", "")])],
-                     unscheduled: [scene("s4", "4", "")], templates: [] }
+                     unscheduled: [scene("s4", "4", "")], book: ["s1", "s2", "s3", "s4"], templates: [] }
         }
     }
 
@@ -50,8 +54,20 @@ QtObject {
         return board
     }
 
-    function scheduleJson(id) {
-        return JSON.stringify(board)
+    readonly property var choices: ({
+        sort_keys: ["shooting-place", "script-place", "setting", "time", "cast", "book"],
+        rough_sort: ["shooting-place", "script-place", "setting", "time"],
+        measures: [{ name: "scenes", limit: "6" }, { name: "planned", limit: "10:00" },
+                   { name: "prestop", limit: "4:00" }, { name: "pages", limit: "4" }]
+    })
+
+    function previewSchedule(edit) {
+        return preview ? JSON.stringify(preview) : ""
+    }
+
+    function scheduleJson(id, sort) {
+        sorted = JSON.parse(sort || "[]")
+        return JSON.stringify(Object.assign({ choices: choices }, board))
     }
 
     // As the session does: a new or copied version is listed, and it is the one asked for next.
@@ -67,7 +83,7 @@ QtObject {
     function editSchedule(edit) {
         const parsed = JSON.parse(edit)
         edits = edits.concat([parsed])
-        const added = parsed.AddSchedule || parsed.CopySchedule
+        const added = parsed.AddSchedule || parsed.CopySchedule || parsed.RoughPlan
         if (added) {
             addVersion(added.name, "CopySchedule" in parsed)
         }

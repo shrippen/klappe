@@ -38,6 +38,28 @@ function openRows(view) {
     return (view ? view.unscheduled : []).map((strip, at) => row("scene:" + strip.scene, "scene", "", at, strip))
 }
 
+// Every scene in book order with the name of its day, `onNoDay` for none.
+function bookRows(texts, view) {
+    if (!view) {
+        return []
+    }
+    const found = {}
+    for (const day of view.days) {
+        const date = day.kind === "shoot" ? dateText(texts, day.date) : ""
+        const name = [dayName(texts, day), date].filter(s => s !== "").join(" · ")
+        for (const strip of day.strips) {
+            if (strip.kind === "scene") {
+                found[strip.scene] = { day: day.id, strip: strip, name: name }
+            }
+        }
+    }
+    for (const strip of view.unscheduled) {
+        found[strip.scene] = { day: "", strip: strip, name: texts.t("schedule.onNoDay") }
+    }
+    return (view.book || []).filter(id => found[id]).map((id, at) =>
+        row("scene:" + id, "scene", found[id].day, at, Object.assign({ dayName: found[id].name }, found[id].strip)))
+}
+
 // Where a strip dropped before the `insert`th one stands afterwards: the edit counts without
 // the moved strip, so below its own place in its own day it is one less.
 function landing(source, day, insert) {

@@ -92,7 +92,7 @@ Item {
 
     // The steps, one after the other; the first that fails says why.
     function run() {
-        for (const step of [ontoDays, betweenDays, byKey, notesAndDays, freeLines, versions]) {
+        for (const step of [ontoDays, betweenDays, byKey, notesAndDays, freeLines, versions, byRules]) {
             const wrong = step()
             if (wrong !== "") {
                 return wrong
@@ -285,6 +285,43 @@ Item {
         view.askVersion("remove")
         if (view.versions.length !== 1 || view.versionId !== first) {
             return "remove: " + JSON.stringify(view.versions)
+        }
+        return ""
+    }
+
+    // N-03, N-05: a rough plan as a new version and its days split anew, each one undo step.
+    function byRules() {
+        const count = view.versions.length
+        const scenes = view.shown.book.length
+        const rough = { RoughPlan: { name: "Rohplan", sort: ["setting", "book"], by: "scenes", limit: "3" } }
+        const preview = JSON.parse(ctl.previewSchedule(JSON.stringify(rough)))
+        if (preview.days !== Math.ceil(scenes / 3)) {
+            return "preview: " + JSON.stringify(preview)
+        }
+        if (!view.makeVersion(rough) || view.versions.length !== count + 1 || view.shown.name !== "Rohplan"
+                || view.days.length !== preview.days || view.open.length !== 0) {
+            return "rough plan: " + JSON.stringify(view.shown)
+        }
+        const split = { SplitDays: { schedule: view.versionId, by: "scenes", limit: "1" } }
+        const before = ctl.editRevision
+        if (ctl.editSchedule(JSON.stringify({ SplitDays: { schedule: view.versionId, by: "scenes", limit: "x" } }))
+                || ctl.editRevision !== before) {
+            return "a bad limit was taken"
+        }
+        if (!ctl.editSchedule(JSON.stringify(split))) {
+            return "split refused"
+        }
+        view.reload()
+        if (view.days.length !== scenes) {
+            return "split: " + view.days.length
+        }
+        ctl.undo()
+        if (view.days.length !== preview.days) {
+            return "undo of the split: " + view.days.length
+        }
+        ctl.undo()
+        if (view.versions.length !== count) {
+            return "undo of the rough plan: " + view.versions.length
         }
         return ""
     }

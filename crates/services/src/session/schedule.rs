@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use klappe_model::{BookState, FreeKind, LineTemplate, Scene, Schedule, ShootDay, Strip};
+use klappe_model::{BookState, FreeKind, LineTemplate, Scene, Schedule, ShootDay, SortKey, Strip};
 use klappe_planung::{
     day_out_of_days, day_totals, shoot_numbers, unscheduled, DoodDay, DoodRow, SceneFacts,
 };
@@ -26,8 +26,8 @@ use crate::views::{
 type Strips<'a> = HashMap<&'a str, StripRow>;
 
 /// The words of a heading's time of day that have a strip colour, in capitals.
-const DAY_WORDS: [&str; 2] = ["TAG", "DAY"];
-const NIGHT_WORDS: [&str; 2] = ["NACHT", "NIGHT"];
+pub(super) const DAY_WORDS: [&str; 2] = ["TAG", "DAY"];
+pub(super) const NIGHT_WORDS: [&str; 2] = ["NACHT", "NIGHT"];
 
 impl Session {
     /// The versions of the shooting schedule, in the project's order.
@@ -45,17 +45,30 @@ impl Session {
 
     /// The version `id` with its days, the scenes on no day and the Day out of Days.
     pub fn schedule(&self, id: &str) -> Option<ScheduleView> {
+        self.schedule_sorted(id, &[])
+    }
+
+    /// Like `schedule`, the scenes on no day sorted by `sort`.
+    pub fn schedule_sorted(&self, id: &str, sort: &[SortKey]) -> Option<ScheduleView> {
         let schedule = self.project.schedules.iter().find(|s| s.id == id)?;
         let facts = self.scene_facts();
         let numbers = self.cast_numbers();
         let strips = self.strips(&facts, &numbers);
 
-        Some(self.schedule_view(schedule, (&facts, &numbers), &strips))
+        let mut view = self.schedule_view(schedule, (&facts, &numbers), &strips);
+        if !sort.is_empty() {
+            let order = self.sorted_ids(sort);
+            let at: HashMap<&str, usize> = order.iter().map(String::as_str).zip(0..).collect();
+            view.unscheduled
+                .sort_by_key(|row| at.get(row.scene.as_str()).copied());
+        }
+
+        Some(view)
     }
 
     /// What the schedule needs of each register entry: its length in the book, the sheet's
     /// times and its characters.
-    fn scene_facts(&self) -> Vec<SceneFacts> {
+    pub(super) fn scene_facts(&self) -> Vec<SceneFacts> {
         self.project
             .scenes
             .iter()
@@ -108,6 +121,7 @@ impl Session {
                 .map(|(d, number)| DayView { number, ..day(d) })
                 .collect(),
             unscheduled: open,
+            book: self.project.scenes.iter().map(|s| s.id.clone()).collect(),
             dood_days: dood.days.iter().map(column).collect(),
             dood: self.dood_lines(dood.rows, numbers),
             templates: self.project.line_templates.iter().map(template).collect(),

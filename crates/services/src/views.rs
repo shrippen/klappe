@@ -26,8 +26,8 @@ pub use overview::{
     PlaceRow, PlanRow, SceneCard, SceneRow, SceneUse, SunTexts, TemplateEntry,
 };
 pub use schedule::{
-    BlockedKind, BlockedRow, DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow,
-    TemplateLine,
+    BlockedKind, BlockedRow, DayView, DoodDayView, DoodLine, MeasureChoice, PlanPreview,
+    ScheduleChoices, ScheduleName, ScheduleView, StripRow, TemplateLine,
 };
 pub use script::ScriptRow;
 pub use set_data::{
