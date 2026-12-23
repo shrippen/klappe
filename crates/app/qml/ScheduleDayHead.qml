@@ -6,7 +6,7 @@ import "ScheduleData.js" as ScheduleData
 
 // D-79: the line before a shooting day: its number, date, unit and sums, and its menu.
 //
-//  Drehtag 3 · 17.03.2027 · Unit 1 · 4 Szenen · 3 2/8 Seiten · Vorstopp 4:10 · Drehzeit 9:00  [⋮]
+//  Drehtag 3 · 17.03.2027 · Unit 1 · 4 Szenen · 3 2/8 Seiten · Vorstopp 4:10 · Drehzeit 9:00 · Komparsen 12  [⋮]
 Item {
     id: head
 
@@ -26,6 +26,9 @@ Item {
         }
         if (day.planned) {
             parts.push(texts.t("schedule.planned", { time: day.planned }))
+        }
+        if (day.extras > 0) {
+            parts.push(texts.t("schedule.extras", { n: day.extras }))
         }
         return parts.join(" · ")
     }

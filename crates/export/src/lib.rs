@@ -14,6 +14,7 @@ mod canvas;
 mod deflate;
 mod error;
 mod font;
+mod grid_sheets;
 mod image;
 mod jpeg;
 mod lamps;
@@ -55,8 +56,8 @@ pub use page::{
 };
 pub use palette::Theme;
 pub use report::{
-    extract_pdf, report_csv, report_ods, report_pdf, report_xlsx, tables_csv, tables_ods,
-    tables_pdf, tables_xlsx, ExtractBox, ExtractPage, ReportTable,
+    extract_pdf, grid_pdf, report_csv, report_ods, report_pdf, report_xlsx, tables_csv, tables_ods,
+    tables_pdf, tables_xlsx, DayGrid, ExtractBox, ExtractPage, ReportTable,
 };
 pub use script::{
     Face, Placed, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptRun, ScriptSection,

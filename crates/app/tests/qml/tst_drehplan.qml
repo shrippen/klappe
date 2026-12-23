@@ -321,6 +321,23 @@ TestCase {
         verify(text.includes("Seiten: 1 3/8 · Vorstopp 4:10 · Drehzeit 9:00"), text)
     }
 
+    // N-25: the head names the extras of the day only when there are any.
+    function test_a_day_head_counts_the_extras() {
+        const view = makeView(1500)
+        const board = fake.example()
+        board.shown.days[0].extras = 12
+        board.shown.days[1].extras = 0
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+
+        const first = findChild(strip(view, "day.d1"), "summary").text
+        const second = findChild(strip(view, "day.d2"), "summary").text
+
+        verify(first.includes("Komparsen 12"), first)
+        verify(!second.includes("Komparsen"), second)
+    }
+
     function test_no_plan_offers_one() {
         failOnWarning(/TypeError/)
         const view = makeView(1500)

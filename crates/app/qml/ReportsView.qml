@@ -54,6 +54,9 @@ RowLayout {
     /// The pause after the last change before the tables are made again; a run of changes (the
     /// controller says `switched` twice for one scene chosen) is one calculation.
     readonly property int pauseMs: 300
+    /// The rows of the Day out of Days, each a report of its own (N-24); the list shows the
+    /// first, the switch over the table chooses.
+    readonly property var dayRows: ["dood", "dood-orte", "dood-elemente"]
     /// What the session said: `{ tables }` or `{ error }`.
     property var shown: ({ tables: [], error: "" })
     readonly property var tables: shown.tables || []
@@ -173,7 +176,7 @@ RowLayout {
         KanteSectionLabel { text: view.texts.t("report.viewList"); rule: true; Layout.fillWidth: true }
 
         Repeater {
-            model: view.reports
+            model: view.reports.filter(r => view.dayRows.indexOf(r.id) <= 0)
 
             KanteListRow {
                 required property var modelData
@@ -183,6 +186,7 @@ RowLayout {
                 enabled: view.ready.includes(modelData.id)
                 disabledReason: view.texts.t("report.reason." + modelData.id)
                 selected: modelData.id === view.report
+                    || (modelData.id === view.dayRows[0] && view.dayRows.includes(view.report))
                 onClicked: view.pick(modelData.id)
             }
         }
@@ -212,6 +216,20 @@ RowLayout {
                 text: view.texts.t("report.viewSave")
                 enabled: view.error === ""
                 onClicked: exportDialog.requestReport(view.report, view.report === "dialog" ? view.figure : undefined)
+            }
+        }
+
+        KanteSegmented {
+            objectName: "dayRows"
+            visible: view.dayRows.includes(view.report)
+            model: [view.texts.t("report.doodCast"), view.texts.t("report.doodPlaces"),
+                    view.texts.t("report.doodElements")]
+            currentIndex: view.dayRows.indexOf(view.report)
+            Accessible.name: view.texts.t("report.doodRows")
+            onActivated: index => {
+                view.pick(view.dayRows[index])
+                // The control assigns its index and so drops the binding.
+                currentIndex = Qt.binding(() => view.dayRows.indexOf(view.report))
             }
         }
 

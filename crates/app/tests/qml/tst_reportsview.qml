@@ -17,6 +17,14 @@ TestCase {
 
     ReportsFake { id: fake }
 
+    ReportsFake {
+        id: dayFake
+        rows: [{ id: "dood", key: "report.dood" }, { id: "dood-orte", key: "report.dood-orte" },
+               { id: "dood-elemente", key: "report.dood-elemente" }]
+        projectJson: JSON.stringify({ reports_ready: ["dood", "dood-orte", "dood-elemente"],
+                                      report_formats: ["pdf"] })
+    }
+
     TestTexts { id: de; language: "de" }
 
     // Numbers as text sort differently from their keys: the session's keys decide.
@@ -57,6 +65,54 @@ TestCase {
         fake.folder = "/projekte/a"
         fake.scriptText = ""
         fake.answers = ({ szenen: numbered, statistik: statistics })
+    }
+
+    // N-24: one entry in the list, the switch over the table chooses the rows; blocked cells
+    // are grey with a word, a sum stays at the end of a sorted table.
+    readonly property var byDay: ({
+        tables: [{
+            title: "Day out of Days",
+            head: ["Rolle", "Tag 1"],
+            rows: [["BOB", "SW"], ["ANNA", "H ×"], ["Summe", "2"]],
+            keys: [["bob", "sw"], ["anna", "h"], ["summe", "0002"]],
+            scenes: ["", "", ""],
+            shaded: [[1, 1]],
+            foot: 1
+        }]
+    })
+
+    function test_the_rows_of_a_day_out_of_days_are_switched() {
+        dayFake.answers = ({ dood: byDay, "dood-orte": byDay })
+        const view = createTemporaryObject(viewComponent, tc, { controller: dayFake })
+        verify(view)
+        verify(!findChild(view, "report.dood-orte"), "one entry in the list")
+        const rows = findChild(view, "dayRows")
+        verify(!rows.visible)
+
+        show(view, "dood")
+        verify(rows.visible)
+        rows.activated(1)
+
+        compare(view.report, "dood-orte")
+        compare(rows.currentIndex, 1)
+        verify(row(view, "dood").selected)
+    }
+
+    function test_blocked_cells_are_grey_and_the_sum_stays_last() {
+        fake.answers = ({ szenen: byDay })
+        const view = make()
+        show(view, "szenen")
+
+        const blocked = lineOf(view, "ANNA").children[0].children[1]
+        verify(blocked.background.visible)
+        compare(blocked.Accessible.description, de.t("report.blockedCell"))
+        verify(!lineOf(view, "BOB").children[0].children[1].background.visible)
+
+        const table = findChild(view, "reportTables")
+        table.cycleSort(byDay.tables[0].title + "\u001f1", 0)
+        compare(firstColumn(view), ["ANNA", "BOB", "Summe"])
+        findChild(view, "reportFilter").text = "bob"
+        compare(firstColumn(view), ["BOB", "Summe"])
     }
 
     function make() {

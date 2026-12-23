@@ -40,6 +40,8 @@ pub struct DayView {
     pub pages: String,
     pub prestop: String,
     pub planned: String,
+    /// The head count of the groups of extras in its scenes, each group once (N-25).
+    pub extras: u64,
     /// Who and what its scenes need and cannot have on its date (N-51), each once.
     pub blocked: Vec<BlockedRow>,
 }

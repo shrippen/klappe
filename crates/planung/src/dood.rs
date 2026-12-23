@@ -1,5 +1,5 @@
-//! Day out of Days per character (DP-06): on which shooting days a character works, from its
-//! first to its last day.
+//! Day out of Days (DP-06, N-24): on which shooting days a character, location or element
+//! works, from its first to its last day.
 //!
 //! ```text
 //! day        1    2    3    4    5
@@ -7,7 +7,8 @@
 //! Burgvogt   .    SWF  .    .    .      work 1
 //! ```
 //!
-//! Every day between two working days is a hold (DP-F2: no drop and pick-up yet).
+//! Every shooting day between two working days is a hold (DP-F2: no drop and pick-up yet). A
+//! day of the schedule without a scene is no shooting day: nobody works and nobody holds.
 //!
 //! A day here is a calendar day: two units on one date are one, and dates are in order whatever
 //! the order of the schedule's days. A day without a date is a day of its own, at its place.
@@ -16,6 +17,8 @@
 //! schedule   17.   15. unit 1   (none)   15. unit 2
 //! here       15. (units 1, 2)   17.   (none)
 //! ```
+
+use std::collections::HashMap;
 
 use klappe_model::Schedule;
 
@@ -63,11 +66,11 @@ pub struct DoodDay {
     pub units: Vec<usize>,
 }
 
-/// One character's row; `days` has one entry per `Dood::days`, `None` outside its first and
-/// last day.
+/// One row; `days` has one entry per `Dood::days`, `None` outside its first and last day.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DoodRow {
-    pub character: String,
+    /// The id of the character, location or element.
+    pub id: String,
     pub days: Vec<Option<DayMark>>,
     pub work: usize,
     pub hold: usize,
@@ -79,30 +82,46 @@ pub struct DoodRow {
 /// A row for each character who works on a day of `schedule`, in the order they first
 /// appear in shooting order. Scenes without facts are skipped.
 pub fn day_out_of_days(schedule: &Schedule, facts: &[SceneFacts]) -> Dood {
-    let days = calendar(schedule);
-    let mut working: Vec<(String, Vec<bool>)> = Vec::new();
+    let needs = facts
+        .iter()
+        .map(|f| (f.id.clone(), f.characters.clone()))
+        .collect();
 
-    // Who works on which day: the characters of each scene of the day.
+    dood_of(schedule, &needs)
+}
+
+/// A row for each id that a scene on a day of `schedule` needs, in the order they first appear
+/// in shooting order. `needs` has the ids of every scene that is shot; one it has not (struck
+/// from the book, say) does not count, not even as a day of shooting.
+pub fn dood_of(schedule: &Schedule, needs: &HashMap<String, Vec<String>>) -> Dood {
+    let days = calendar(schedule);
+    let mut working: Vec<(&str, Vec<bool>)> = Vec::new();
+    let mut shot = vec![false; days.len()];
+
+    // Who works on which day: what each scene of the day needs.
     for (index, day) in days.iter().enumerate() {
         let units = day.units.iter().map(|at| &schedule.days[*at]);
-        let scenes = units
+        for ids in units
             .flat_map(|unit| unit.scenes())
-            .filter_map(|id| facts.iter().find(|f| f.id == id));
-        for character in scenes.flat_map(|f| &f.characters) {
-            let at = match working.iter().position(|(c, _)| c == character) {
-                Some(at) => at,
-                None => {
-                    working.push((character.clone(), vec![false; days.len()]));
-                    working.len() - 1
-                }
-            };
-            working[at].1[index] = true;
+            .filter_map(|id| needs.get(id))
+        {
+            shot[index] = true;
+            for id in ids {
+                let at = match working.iter().position(|(c, _)| c == id) {
+                    Some(at) => at,
+                    None => {
+                        working.push((id, vec![false; days.len()]));
+                        working.len() - 1
+                    }
+                };
+                working[at].1[index] = true;
+            }
         }
     }
 
     let rows = working
         .into_iter()
-        .filter_map(|(character, on)| row(character, &on))
+        .filter_map(|(id, on)| row(id, &on, &shot))
         .collect();
 
     Dood { days, rows }
@@ -134,19 +153,24 @@ fn calendar(schedule: &Schedule) -> Vec<DoodDay> {
     days
 }
 
-/// The row of a character working on the days `on`; `None` if it works on none.
-fn row(character: String, on: &[bool]) -> Option<DoodRow> {
+/// The row of `id` working on the days `on`, of which `shot` shoot anything; `None` if it
+/// works on none.
+fn row(id: &str, on: &[bool], shot: &[bool]) -> Option<DoodRow> {
     let first = on.iter().position(|w| *w)?;
     let last = on.iter().rposition(|w| *w)?;
 
     let days: Vec<Option<DayMark>> = on
         .iter()
+        .zip(shot)
         .enumerate()
-        .map(|(index, works)| mark(index, *works, first, last))
+        .map(|(index, (works, shot))| match (works, shot) {
+            (false, false) => None,
+            _ => mark(index, *works, first, last),
+        })
         .collect();
 
     Some(DoodRow {
-        character,
+        id: id.to_owned(),
         work: on.iter().filter(|w| **w).count(),
         hold: days.iter().filter(|d| **d == Some(DayMark::Hold)).count(),
         days,
@@ -155,7 +179,7 @@ fn row(character: String, on: &[bool]) -> Option<DoodRow> {
     })
 }
 
-/// The mark of day `index` for a character working from day `first` to day `last`.
+/// The mark of day `index` for one working from day `first` to day `last`.
 fn mark(index: usize, works: bool, first: usize, last: usize) -> Option<DayMark> {
     if !works {
         let between = index > first && index < last;
@@ -221,14 +245,14 @@ mod tests {
         let rows = day_out_of_days(&schedule, &facts).rows;
 
         assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0].character, "anna");
+        assert_eq!(rows[0].id, "anna");
         assert_eq!(
             rows[0].days,
             [Some(Start), Some(Hold), Some(Work), Some(Finish), None]
         );
         assert_eq!((rows[0].work, rows[0].hold), (3, 1));
         assert_eq!((rows[0].first, rows[0].last), (0, 3));
-        assert_eq!(rows[1].character, "vogt");
+        assert_eq!(rows[1].id, "vogt");
         assert_eq!(rows[1].days, [None, Some(StartFinish), None, None, None]);
     }
 
@@ -276,6 +300,22 @@ mod tests {
             [Some(DayMark::Start), Some(DayMark::Finish), None]
         );
         assert_eq!((anna.work, anna.first, anna.last), (2, 0, 1));
+    }
+
+    /// A day between two working days that shoots nothing is no hold: empty, or only a scene
+    /// that does not count (struck from the book).
+    #[test]
+    fn a_day_without_a_scene_is_no_hold() {
+        let facts = [facts("1", &["anna"]), facts("3", &["anna"])];
+        let schedule = schedule(&[&["1"], &[], &["struck"], &["3"]]);
+
+        let rows = day_out_of_days(&schedule, &facts).rows;
+
+        assert_eq!(
+            rows[0].days,
+            [Some(DayMark::Start), None, None, Some(DayMark::Finish)]
+        );
+        assert_eq!((rows[0].work, rows[0].hold), (2, 0));
     }
 
     #[test]

@@ -24,7 +24,7 @@ ColumnLayout {
     id: block
 
     required property var texts
-    /// `[{ title, head, rows, scenes, keys }]`, as `controller.reportTables` has them.
+    /// `[{ title, head, rows, scenes, keys, shaded, foot }]`, as `controller.reportTables` has them.
     property var tables: []
     /// The rows keep what has this text in a cell.
     property string filter: ""
@@ -135,26 +135,33 @@ ColumnLayout {
     }
 
     // The numbers of the rows of `table` that stay, in the order to show: sorted by the keys the
-    // session made, rows alike in the order of the file.
+    // session made, rows alike in the order of the file. The last `foot` rows (a sum) stay at
+    // the end of what is left.
     function order(table, id, sortOf) {
+        const end = table.rows.length - (table.foot || 0)
         const kept = []
-        for (let i = 0; i < table.rows.length; i++) {
+        for (let i = 0; i < end; i++) {
             if (matches(table.rows[i])) {
                 kept.push(i)
             }
         }
-
         const sort = sortOf[id]
-        if (!sort) {
-            return kept
+        if (sort) {
+            const sign = sort.descending ? -1 : 1
+            const key = i => table.keys[i][sort.column]
+            kept.sort((a, b) => {
+                const by = key(a) < key(b) ? -1 : (key(a) > key(b) ? 1 : 0)
+                return by * sign || a - b
+            })
         }
 
-        const sign = sort.descending ? -1 : 1
-        const key = i => table.keys[i][sort.column]
-        return kept.sort((a, b) => {
-            const by = key(a) < key(b) ? -1 : (key(a) > key(b) ? 1 : 0)
-            return by * sign || a - b
-        })
+        if (needle !== "" && kept.length === 0) {
+            return kept
+        }
+        for (let i = end; i < table.rows.length; i++) {
+            kept.push(i)
+        }
+        return kept
     }
 
     // What each row of `table` (named `id`) is: its table, its scene and its cells, and which
@@ -192,7 +199,8 @@ ColumnLayout {
             out.push({ kind: "head", widths: widths, titles: table.head, width: width, table: id,
                        sorted: sort ? sort.column : -1, descending: sort ? sort.descending : false })
             for (const i of rows) {
-                out.push({ kind: "row", widths: widths, cells: table.rows[i], width: width,
+                const shaded = (table.shaded || []).filter(s => s[0] === i).map(s => s[1])
+                out.push({ kind: "row", widths: widths, cells: table.rows[i], width: width, shaded: shaded,
                            scene: (table.scenes || [])[i] || "", key: keys[i] })
             }
             shown += rows.length
@@ -385,12 +393,23 @@ ColumnLayout {
                                 model: line.datum.cells
 
                                 QQC2.Label {
+                                    id: cell
                                     required property int index
                                     required property string modelData
+                                    // A blocked day (N-51) is grey; its sign is in the text.
+                                    readonly property bool blocked: (line.datum.shaded || []).includes(index)
+                                    readonly property string hint: blocked ? block.texts.t("report.blockedCell") : ""
                                     width: line.datum.widths[index]
                                     wrapMode: Text.Wrap
                                     color: KanteStyle.textColor
                                     text: modelData
+                                    Accessible.description: hint
+                                    background: Rectangle {
+                                        objectName: "blockedCell"
+                                        visible: cell.blocked
+                                        color: KanteStyle.tint2Color
+                                    }
+                                    KanteHoverTip { text: cell.hint }
                                 }
                             }
                         }

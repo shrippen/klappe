@@ -92,7 +92,7 @@ Item {
 
     // The steps, one after the other; the first that fails says why.
     function run() {
-        for (const step of [ontoDays, betweenDays, byKey, notesAndDays, versions]) {
+        for (const step of [ontoDays, betweenDays, byKey, notesAndDays, versions, reports]) {
             const wrong = step()
             if (wrong !== "") {
                 return wrong
@@ -248,6 +248,26 @@ Item {
         if (view.versions.length !== 1 || view.versionId !== first) {
             return "remove: " + JSON.stringify(view.versions)
         }
+        return ""
+    }
+
+    // The reports by shooting day are of the version on view, not of the active one (N-24).
+    function reports() {
+        const days = () => JSON.parse(ctl.reportTables("komparsen", "")).tables[0].head.length - 2
+        const active = view.versionId
+        if (!JSON.parse(ctl.projectJson).reports_ready.includes("dood") || days() !== 1) {
+            return "reports of the plan: " + ctl.reportTables("komparsen", "")
+        }
+        view.addVersion("C", active)
+        view.addDay()
+        if (view.shown.active || days() !== 2) {
+            return "report of the version on view: " + days()
+        }
+        view.askVersion("remove")
+        if (days() !== 1) {
+            return "report after the version is gone: " + days()
+        }
+
         return ""
     }
 

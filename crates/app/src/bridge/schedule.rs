@@ -18,11 +18,14 @@ struct Board {
 
 impl qobject::Controller {
     /// The versions and the one to show: `id`, else the active one, else the first.
-    pub(super) fn schedule_json(&self, id: &QString) -> QString {
-        let Some(s) = &self.rust().session else {
+    pub(super) fn schedule_json(self: Pin<&mut Self>, id: &QString) -> QString {
+        let id = id.to_string();
+        let mut rust = self.rust_mut();
+        let Some(s) = rust.session.as_mut() else {
             return q("");
         };
-        let id = id.to_string();
+        // The reports of the schedule follow the version on view.
+        s.show_schedule(&id);
         let versions = s.schedule_list();
         let chosen = versions
             .iter()

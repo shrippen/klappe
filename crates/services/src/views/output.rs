@@ -116,6 +116,10 @@ pub struct ReportTableView {
     pub scenes: Vec<String>,
     /// What each cell is sorted by (`keys[row][column]`): plain text, compared as it is.
     pub keys: Vec<Vec<String>>,
+    /// Cells shown on grey, as (row, column): blocked days of a report by day.
+    pub shaded: Vec<(usize, usize)>,
+    /// Rows at the end that stay there, neither sorted nor filtered away: a sum.
+    pub foot: usize,
 }
 
 impl ReportTableView {
@@ -144,6 +148,8 @@ impl ReportTableView {
             rows: table.rows,
             scenes,
             keys,
+            shaded: Vec::new(),
+            foot: 0,
         }
     }
 }

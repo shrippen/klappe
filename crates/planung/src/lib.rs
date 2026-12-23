@@ -5,6 +5,7 @@
 //! Schedule + register ──► unscheduled   scenes on no day, in register order
 //! ShootDay + facts    ──► day_totals    scenes, eighths, pre-stop, planned time
 //! Schedule + facts    ──► day_out_of_days  per character: SW W H W WF over the days
+//!                         (dood_of: per location or element too)
 //! ```
 //!
 //! `SceneFacts` is what a schedule needs to know of a scene; the services fill it from the
@@ -14,7 +15,7 @@
 mod dood;
 mod totals;
 
-pub use dood::{day_out_of_days, DayMark, Dood, DoodDay, DoodRow};
+pub use dood::{day_out_of_days, dood_of, DayMark, Dood, DoodDay, DoodRow};
 pub use totals::{day_totals, unscheduled, DayTotals};
 
 /// What the schedule needs to know of one scene.
