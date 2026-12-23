@@ -4,8 +4,8 @@
 use std::path::Path;
 
 use klappe_services::{
-    error_text, Laid, Language, OnOutside, PrintPart, Revisions, SceneNumbers, ScriptPaper,
-    ScriptPrint, ServiceError, Session,
+    error_text, Laid, Language, OnOutside, PrintOrder, PrintPart, Revisions, SceneNumbers,
+    ScriptPaper, ScriptPrint, ServiceError, Session,
 };
 
 fn base_print() -> ScriptPrint {
@@ -13,6 +13,19 @@ fn base_print() -> ScriptPrint {
         scene_numbers: SceneNumbers::Shown,
         ..Default::default()
     }
+}
+
+/// What the print dialog asks while `part` is chosen: its preview.
+fn check(s: &mut Session, part: PrintPart, paper: ScriptPaper) -> Result<(), ServiceError> {
+    let order = PrintOrder {
+        print: base_print(),
+        part,
+        paper,
+        lines: None,
+        recipients: Vec::new(),
+    };
+
+    s.preview_pages(&order).map(|_| ())
 }
 
 /// Rows of action in a scene; one A4 page holds 59 rows, so a scene runs over a page.
@@ -122,60 +135,38 @@ fn sides_go_the_way_of_the_sides_export() {
 
     assert!(sides.contains("Hallo."), "{sides}");
     assert!(!sides.contains("Scene 1 line 5."), "{sides}");
-    assert!(s
-        .check_part(
-            &PrintPart::Sides("Nobody".into()),
-            ScriptPaper::A4,
-            Language::English
-        )
-        .is_err());
-    assert!(s
-        .check_part(
-            &PrintPart::Scenes("2-3".into()),
-            ScriptPaper::A4,
-            Language::English
-        )
-        .is_ok());
-    assert!(s
-        .check_part(
-            &PrintPart::Scenes("x".into()),
-            ScriptPaper::A4,
-            Language::English
-        )
-        .is_err());
+    let nobody = PrintPart::Sides("Nobody".into());
+    assert!(check(&mut s, nobody, ScriptPaper::A4).is_err());
+    assert!(check(&mut s, PrintPart::Scenes("2-3".into()), ScriptPaper::A4).is_ok());
+    assert!(check(&mut s, PrintPart::Scenes("x".into()), ScriptPaper::A4).is_err());
 }
 
 /// The dialog may choose another paper than the project's: 57 rows are one page of A4 and two
 /// of Letter.
 #[test]
-fn the_check_asks_the_chosen_paper() {
+fn the_preview_asks_the_chosen_paper() {
     let mut s = session("part-paper");
     let rows: Vec<String> = (0..56).map(|i| format!("Row {i}.")).collect();
     s.set_script_text(&format!("INT. ROOM - DAY\n\n{}\n", rows.join("\n")));
     let second = PrintPart::Pages("2".into());
 
-    let a4 = s.check_part(&second, ScriptPaper::A4, Language::English);
-    let letter = s.check_part(&second, ScriptPaper::Letter, Language::English);
+    let a4 = check(&mut s, second.clone(), ScriptPaper::A4);
+    let letter = check(&mut s, second, ScriptPaper::Letter);
 
     assert!(matches!(a4, Err(ServiceError::UnknownPick(_))), "{a4:?}");
     assert!(letter.is_ok(), "{letter:?}");
 }
 
-/// The window shows the scene lengths of the last layout: a check must not make a new one
+/// The window shows the scene lengths of the last layout: a preview must not make a new one
 /// behind its back.
 #[test]
-fn the_check_keeps_the_layout() {
+fn the_preview_keeps_the_layout() {
     let mut s = session("part-layout");
     s.paginate(Language::English);
     let longer = format!("{}{}", s.script_text(), scene(7));
     s.set_script_text(&longer);
 
-    s.check_part(
-        &PrintPart::Scenes("7".into()),
-        ScriptPaper::A4,
-        Language::English,
-    )
-    .unwrap();
+    check(&mut s, PrintPart::Scenes("7".into()), ScriptPaper::A4).unwrap();
 
     assert_eq!(s.paginate_if_changed(Language::English), Laid::Anew);
 }

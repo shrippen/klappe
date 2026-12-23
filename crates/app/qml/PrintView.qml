@@ -16,8 +16,15 @@ import Kante
 KanteListView {
     id: sheetList
 
+    /// What the page is scaled to: the view's width, or so that one page shows whole.
+    enum Fit {
+        Width,
+        Page
+    }
+
     required property var controller
     required property var texts
+    property int fit: PrintView.Fit.Width
     /// `{ fontPt, ascentPt, pages: [{ width, height, watermark: null | { x, y, size, angle, text },
     ///    boxes: [{ x, y, width, height, color }],
     ///    texts: [{ x, y, bold, italic, underline, text, shaded }] }] }`.
@@ -27,7 +34,11 @@ KanteListView {
     readonly property real pageWidth: sheet.pages.length > 0 ? sheet.pages[0].width : 1
     /// Leaves the bar's room whether it shows or not: a zoom that followed the bar would hide
     /// the bar by shrinking the page, then show it again, without end.
-    readonly property real zoom: Math.min(fullScale, (width - barWidth - 2 * Kirigami.Units.largeSpacing) / pageWidth)
+    readonly property real widthZoom: (width - barWidth - 2 * Kirigami.Units.largeSpacing) / pageWidth
+    readonly property real pageHeight: sheet.pages.length > 0 ? sheet.pages[0].height : 1
+    readonly property real zoom: fit === PrintView.Fit.Width
+        ? Math.min(fullScale, widthZoom)
+        : Math.min(fullScale, widthZoom, (height - 2 * Kirigami.Units.largeSpacing) / pageHeight)
 
     /// The index of the title page among the pages, -1 without one: a click on it asks for the form.
     property int titleIndex: -1
