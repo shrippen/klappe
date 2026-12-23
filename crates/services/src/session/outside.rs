@@ -12,6 +12,7 @@
 //! A file is a unit of change (`klappe_store::read_tree`). Normalisation on load (a hand
 //! formatted file written the way the program writes it) is no own change: it counts against
 //! `own`, which is taken after it. `orte.toml` and `nummern.toml` are read along, never own.
+//! The list of versions is watched, but never own: no save writes or removes it.
 
 use std::collections::BTreeSet;
 
@@ -26,6 +27,7 @@ pub(super) const PROJECT_FILE: &str = single(FileKind::Project);
 pub(super) const FIGURES_FILE: &str = single(FileKind::Figures);
 pub(super) const REGISTER_FILE: &str = single(FileKind::Register);
 pub(super) const SCRIPT_FILE: &str = single(FileKind::Script);
+pub(super) const VERSIONS_FILE: &str = single(FileKind::Versions);
 
 /// The store's name for a kind with one file; the store alone knows file names. A kind with
 /// many files gets "", which `kind_of` never matches (guarded by `single_files_are_named`).
@@ -111,7 +113,10 @@ impl Session {
             });
         }
 
+        let versions = self.versions.clone();
         let changed = self.take_outside(&scan)?;
+        // The list is no part of the project: a change of it alone keeps undo.
+        let listed = self.versions != versions;
         self.conflicts.clone_from(&both);
         if changed {
             self.settle_book()?;
@@ -119,7 +124,7 @@ impl Session {
 
         // A file written differently (another program's formatting) that reads the same is no
         // change to tell about.
-        let taken = match changed {
+        let taken = match changed || listed {
             true => self.files(&scan.taken),
             false => Vec::new(),
         };
@@ -451,6 +456,15 @@ impl Session {
         Ok(())
     }
 
+    /// The file `name`, no part of what `save` encodes, was just written: the folder as it
+    /// is now is what the session saw.
+    pub(super) fn saw(&mut self, name: &str) -> Result<(), ServiceError> {
+        let tree = klappe_store::read_tree(&self.dir)?;
+        copy_entry(&mut self.disk, &tree, name);
+
+        Ok(())
+    }
+
     /// The files `names` were just written whole from the session's state (`save_script`):
     /// the folder and the session agree on them.
     pub(super) fn wrote(&mut self, names: &[&str]) -> Result<(), ServiceError> {
@@ -473,7 +487,8 @@ fn copy_entry(to: &mut Tree, from: &Tree, name: &str) {
 }
 
 /// What to write to turn `disk` into `now`: the files that differ, and the files that are gone.
-/// The screenplay is never removed: the session not holding one is no wish to delete it.
+/// The screenplay is never removed: the session not holding one is no wish to delete it. Nor is
+/// the list of versions, which `encode` never holds.
 fn changes(disk: &Tree, now: &Tree) -> Vec<(String, Option<Vec<u8>>)> {
     let written = now
         .iter()
@@ -482,7 +497,7 @@ fn changes(disk: &Tree, now: &Tree) -> Vec<(String, Option<Vec<u8>>)> {
     let removed = disk
         .keys()
         .filter(|name| !now.contains_key(*name))
-        .filter(|name| kind_of(name) != Some(FileKind::Script))
+        .filter(|name| !matches!(kind_of(name), Some(FileKind::Script | FileKind::Versions)))
         .map(|name| (name.clone(), None));
 
     written.chain(removed).collect()
@@ -499,6 +514,7 @@ mod tests {
             (FIGURES_FILE, FileKind::Figures),
             (REGISTER_FILE, FileKind::Register),
             (SCRIPT_FILE, FileKind::Script),
+            (VERSIONS_FILE, FileKind::Versions),
         ];
 
         for (name, kind) in files {

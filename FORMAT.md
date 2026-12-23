@@ -729,7 +729,10 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   (`true`, sonst nicht geschrieben): die Seiten wurden mit den Zeilen für Szenen über den
   Seitenumbruch (K-40) gezählt; fehlt es (auch in älteren Fassungen), ohne. Beides gehört der Sitzung, nicht
   dem Projekt, wie `nummern.toml`: Speichern, Rückgängig und die Sicherung tragen sie nicht;
-  nur Sperren und Löschen einer Fassung schreiben sie (erst der Text, dann die Liste). Fehlt
+  nur Sperren und Löschen einer Fassung schreiben sie (erst der Text, dann die Liste). Beide lesen
+  die Liste unmittelbar vorher, sodass bleibt, was eine andere Sitzung oder ein anderer Rechner
+  gesperrt oder gelöscht hat; ein offenes Fenster übernimmt eine außen geänderte Liste (#671).
+  Fassungen mit gleicher Farbe (zusammengeführte Listen) bleiben beide und behalten sie. Fehlt
   die Liste, gibt es keine Fassungen (keine neue Formatversion). Eine kaputte Liste
   (Git-Konfliktmarken, ein Wert falschen Typs, unbekannte Farbe oder Schlüssel, ein Datum, das
   es nicht gibt, eine unsichere oder doppelte Id) lässt das Projekt nicht laden, wie bei

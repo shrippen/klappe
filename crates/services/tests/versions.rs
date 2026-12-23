@@ -336,3 +336,153 @@ fn the_revisions_report_is_ready_with_a_version() {
     lock(&mut s, "Drehfassung");
     assert!(s.overview().reports_ready.contains(&"revisionen"));
 }
+
+/// A second session on the folder of `s`: a terminal or another computer beside the window.
+fn beside(dir: &Path) -> Session {
+    Session::open(dir).unwrap()
+}
+
+fn names(s: &Session) -> Vec<&str> {
+    s.versions().iter().map(|v| v.name.as_str()).collect()
+}
+
+fn colours(s: &Session) -> Vec<RevisionColor> {
+    s.versions().iter().map(|v| v.color).collect()
+}
+
+/// #671: the list is read again before a lock, not written from memory.
+#[test]
+fn a_lock_keeps_the_version_another_session_locked() {
+    let (dir, mut a) = session("versions-two-lock", &book(&THREE));
+    lock(&mut a, "White");
+    let mut b = beside(&dir);
+
+    lock(&mut b, "Outside");
+    lock(&mut a, "Window");
+
+    let disk = beside(&dir);
+    assert_eq!(names(&disk), ["White", "Outside", "Window"]);
+    assert_eq!(names(&a), ["White", "Outside", "Window"]);
+    assert_eq!(
+        colours(&disk),
+        [
+            RevisionColor::White,
+            RevisionColor::Blue,
+            RevisionColor::Pink
+        ]
+    );
+}
+
+#[test]
+fn a_delete_keeps_the_version_another_session_locked() {
+    let (dir, mut a) = session("versions-two-delete", &book(&THREE));
+    lock(&mut a, "Eins");
+    let mut b = beside(&dir);
+    lock(&mut b, "Zwei");
+
+    let first = a.versions()[0].id.clone();
+    a.remove_version(&first).unwrap();
+
+    assert_eq!(names(&beside(&dir)), ["Zwei"]);
+    assert_eq!(names(&a), ["Zwei"]);
+}
+
+#[test]
+fn a_version_deleted_elsewhere_does_not_come_back() {
+    let (dir, mut a) = session("versions-two-back", &book(&THREE));
+    lock(&mut a, "Eins");
+    lock(&mut a, "Zwei");
+    let mut b = beside(&dir);
+    let first = b.versions()[0].id.clone();
+    b.remove_version(&first).unwrap();
+
+    lock(&mut a, "Drei");
+
+    assert_eq!(names(&beside(&dir)), ["Zwei", "Drei"]);
+    assert!(matches!(
+        a.remove_version(&first),
+        Err(ServiceError::NoVersion(_))
+    ));
+}
+
+#[test]
+fn a_name_locked_elsewhere_is_used() {
+    let (dir, mut a) = session("versions-two-name", &book(&THREE));
+    lock(&mut a, "Eins");
+    lock(&mut beside(&dir), "Zwei");
+
+    let used = a.lock_version("zwei", Language::English, OnOutside::Ask);
+
+    assert!(matches!(used, Err(ServiceError::NameTaken(_))));
+}
+
+/// The list counts as changed outside like the other files, also a deletion.
+#[test]
+fn the_check_takes_the_list_another_session_wrote() {
+    let (dir, mut a) = session("versions-two-check", &book(&THREE));
+    lock(&mut a, "Eins");
+    let mut b = beside(&dir);
+
+    lock(&mut b, "Zwei");
+    let found = a.check().unwrap();
+
+    assert!(found.taken.iter().any(|f| f.name == VERSIONS_FILE));
+    assert!(found.both.is_empty());
+    assert_eq!(names(&a), ["Eins", "Zwei"]);
+    assert_eq!(a.revision_color(), Some(RevisionColor::Pink));
+
+    let second = b.versions()[1].id.clone();
+    b.remove_version(&second).unwrap();
+    a.check().unwrap();
+
+    assert_eq!(names(&a), ["Eins"]);
+    assert!(a
+        .compare_drafts(&Draft::Version(second), &Draft::Current)
+        .is_err());
+}
+
+/// The list is session-owned: a save neither writes nor removes it, and unsaved work and its
+/// undo stay when only the list changed outside.
+#[test]
+fn a_save_leaves_the_list_of_another_session() {
+    let (dir, mut a) = session("versions-two-save", &book(&THREE));
+    a.save(OnOutside::Ask).unwrap();
+    a.rename_project("Morgenwache").unwrap();
+    lock(&mut beside(&dir), "Outside");
+    let written = read(&dir, VERSIONS_FILE);
+
+    a.check().unwrap();
+    assert!(a.can_undo());
+    a.save(OnOutside::Overwrite).unwrap();
+
+    assert_eq!(read(&dir, VERSIONS_FILE), written);
+}
+
+/// Two computers locked blue each and the lists were merged: both stay, with their colour (it
+/// is on the printed pages), and the next one follows the last of the list.
+#[test]
+fn two_versions_of_one_colour_both_stay() {
+    let (dir, mut a) = session("versions-two-colour", &book(&THREE));
+    lock(&mut a, "Eins");
+    lock(&mut a, "Hier");
+    let list = read(&dir, VERSIONS_FILE);
+    let start = list.rfind("[[fassung]]").unwrap();
+    let id = a.versions()[1].id.clone();
+    let there = list[start..]
+        .replace(&id, "zzzzzzzz")
+        .replace("\"Hier\"", "\"Dort\"");
+    std::fs::write(dir.join(VERSIONS_FILE), format!("{list}\n{there}")).unwrap();
+
+    lock(&mut a, "Danach");
+
+    assert_eq!(names(&a), ["Eins", "Hier", "Dort", "Danach"]);
+    assert_eq!(
+        colours(&a),
+        [
+            RevisionColor::White,
+            RevisionColor::Blue,
+            RevisionColor::Blue,
+            RevisionColor::Pink
+        ]
+    );
+}

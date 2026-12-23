@@ -1502,6 +1502,7 @@
  "outside.file.scene": "Pläne",
  "outside.file.breakdown": "Breakdown",
  "outside.file.script": "Drehbuch",
+ "outside.file.versions": "Fassungen",
  "outside.taken": "Neu geladen: {files} (außerhalb geändert).",
  "outside.cleared": "Rückgängig geleert.",
  "outside.both": "Außerhalb und hier geändert: {files}.",
