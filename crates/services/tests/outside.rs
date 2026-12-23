@@ -388,6 +388,29 @@ fn an_answer_writes_over_no_register_that_was_not_taken_over() {
     }
 }
 
+/// A deleted header leaves the folder unreadable: the session's is written back, and what
+/// changed only outside is taken over.
+#[test]
+fn overwrite_writes_a_deleted_header_back() {
+    for (case, beside) in [("alone", false), ("beside", true)] {
+        let (dir, mut s) = conflict(&format!("outside-header-gone-{case}"));
+        let good = read(&dir, PROJECT_FILE);
+        assert_eq!(s.save(OnOutside::Ask).unwrap(), Saved::Conflict);
+        let script = match beside {
+            true => append_line(&dir),
+            false => read(&dir, SCRIPT_FILE),
+        };
+        std::fs::remove_file(dir.join(PROJECT_FILE)).unwrap();
+
+        let saved = s.save(OnOutside::Overwrite);
+
+        assert!(matches!(saved, Ok(Saved::Done)), "{case}: {saved:?}");
+        assert_eq!(read(&dir, PROJECT_FILE), good);
+        assert_eq!(read(&dir, SCRIPT_FILE), script);
+        assert!(read(&dir, SCENE_FILE).contains("Plan B"));
+    }
+}
+
 #[test]
 fn keep_contd_after_an_outside_header_change_keeps_both() {
     let dir = copy("outside-contd");

@@ -303,9 +303,7 @@ impl Session {
         // Read one at a time beside the session's files, so a broken one takes no other along.
         let (mut writes, mut texts) = (Vec::new(), false);
         for name in scan.taken.iter().chain(&scan.both) {
-            if !scan.disk_now.contains_key(name) {
-                continue;
-            }
+            // A deleted file is missing from the tree too: unreadable only if the folder needs it.
             let mut tree = scan.own_now.clone();
             copy_entry(&mut tree, &scan.disk_now, name);
             match crate::load::load_overlay(&self.dir, &tree) {
