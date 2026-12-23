@@ -7,6 +7,7 @@ use super::Session;
 use crate::catalog::Language;
 use crate::error::ServiceError;
 use crate::page_lines::{shown, stored, Placeholder, Running};
+use crate::placeholders::replaced;
 use crate::versions::{color_text, text_language, today};
 use crate::views::PlaceholderRow;
 
@@ -66,10 +67,11 @@ impl Session {
     ) -> Running<'a> {
         let language = text_language(&self.project.script, language);
         let version = self.versions.last().map(|v| {
-            language
-                .text("pageLines.versionName")
-                .replace("{name}", &v.name)
-                .replace("{color}", &color_text(language, v.color))
+            replaced(&language.text("pageLines.versionName"), |word| match word {
+                "name" => Some(v.name.clone()),
+                "color" => Some(color_text(language, v.color)),
+                _ => None,
+            })
         });
         let title = match title.is_empty() {
             true => self.project.title.clone(),

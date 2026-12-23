@@ -144,6 +144,47 @@ fn is_slack_off(slack: &LineSlack) -> bool {
     *slack == LineSlack::Off
 }
 
+/// Whether a scene that runs over a page break is marked at both pages: `(CONTINUED)` below
+/// and `CONTINUED:` above (K-40).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum SceneContinued {
+    #[default]
+    On,
+    Off,
+}
+
+impl SceneContinued {
+    pub const ALL: [SceneContinued; 2] = [SceneContinued::On, SceneContinued::Off];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            SceneContinued::On => "on",
+            SceneContinued::Off => "off",
+        }
+    }
+}
+
+impl From<String> for SceneContinued {
+    /// Any other text is on, as a missing one is.
+    fn from(name: String) -> Self {
+        match name.as_str() {
+            "off" => SceneContinued::Off,
+            _ => SceneContinued::On,
+        }
+    }
+}
+
+impl From<SceneContinued> for String {
+    fn from(continued: SceneContinued) -> Self {
+        continued.name().to_owned()
+    }
+}
+
+fn is_continued_on(continued: &SceneContinued) -> bool {
+    *continued == SceneContinued::On
+}
+
 /// A language that is not `de` or `en` counts as not chosen.
 fn lenient_language<'de, D: Deserializer<'de>>(d: D) -> Result<Option<ScriptLanguage>, D::Error> {
     let name = Option::<String>::deserialize(d)?;
@@ -245,6 +286,9 @@ pub struct ScriptSetup {
         skip_serializing_if = "is_default_first"
     )]
     pub first_scene: u32,
+    /// Scenes over a page break are marked (K-40).
+    #[serde(default, skip_serializing_if = "is_continued_on")]
+    pub scene_continued: SceneContinued,
 }
 
 impl Default for ScriptSetup {
@@ -257,6 +301,7 @@ impl Default for ScriptSetup {
             line_slack: LineSlack::Off,
             scene_numbering: SceneNumbering::default(),
             first_scene: DEFAULT_FIRST_SCENE,
+            scene_continued: SceneContinued::On,
         }
     }
 }

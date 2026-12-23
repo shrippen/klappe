@@ -228,6 +228,7 @@ mod tests {
             date: "2026-11-25".into(),
             color,
             pages: Vec::new(),
+            continued: klappe_services::SceneContinued::Off,
         }
     }
 

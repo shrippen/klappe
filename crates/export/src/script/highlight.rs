@@ -8,7 +8,7 @@
 
 use std::fmt::Write;
 
-use super::{ScriptPage, COLUMN_PT, LEFT_PT, ROW_PT, TOP_PT};
+use super::{printed_pt, ScriptPage, COLUMN_PT, LEFT_PT, ROW_PT, TOP_PT};
 use crate::canvas::num;
 use crate::palette::highlight;
 
@@ -39,12 +39,12 @@ pub(super) fn boxes(page: &ScriptPage) -> Vec<PlacedBox> {
         .iter()
         .filter_map(|line| {
             let color = highlight(line.highlight?)?;
-            let chars = line.text.trim_end().chars().count();
+            let width_pt = printed_pt(&line.text);
 
-            (chars > 0).then_some(PlacedBox {
+            (width_pt > 0.0).then_some(PlacedBox {
                 x_pt: LEFT_PT + line.col as f64 * COLUMN_PT,
                 y_pt: TOP_PT + line.row as f64 * ROW_PT,
-                width_pt: chars as f64 * COLUMN_PT,
+                width_pt,
                 height_pt: ROW_PT,
                 color,
             })

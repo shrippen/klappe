@@ -9,10 +9,12 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use klappe_export::{
-    Face, Paper, Revised, ScriptLine, ScriptPage, ScriptRun, ScriptSection, ScriptSheet, TitlePage,
-    Underline,
+    Bookmarked, Face, Paper, Revised, ScriptLine, ScriptPage, ScriptRun, ScriptSection,
+    ScriptSheet, TitlePage, Underline,
 };
-use klappe_model::{PageStart, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
+use klappe_model::{
+    PageStart, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+};
 use klappe_script::{
     carry, length_text, lines_text, page_starts, paginate_locked, parse_located, title_fields,
     unify_newlines, ContdAfterAction, Element, Located, Marks, PageKind, PageOptions, PageSize,
@@ -128,6 +130,9 @@ pub(crate) struct Layout {
     /// What it was laid out from: the text (as a hash), the setup, the fallback language and
     /// the locked version.
     made_for: Source,
+    /// Whether it was laid out with scene continuations (K-40); a version locked from it
+    /// keeps that.
+    pub(crate) continued: SceneContinued,
 }
 
 /// The pages of the last locked version (DB-34): its text and where each page started.
@@ -136,6 +141,8 @@ pub(crate) struct PageLock {
     pub(crate) id: String,
     pub(crate) text: String,
     pub(crate) starts: Vec<PageStart>,
+    /// Whether its pages carry scene continuations (K-40): it decides, not the project.
+    pub(crate) continued: SceneContinued,
 }
 
 /// The input of a layout, to see whether it is still the one for the text.
@@ -145,6 +152,12 @@ pub(crate) struct Source {
     setup: ScriptSetup,
     fallback: Language,
     lock: Option<String>,
+}
+
+/// Whether scene continuations are laid out: as the locked pages were, else as the project
+/// says (K-40).
+fn continued(setup: &ScriptSetup, lock: Option<&PageLock>) -> SceneContinued {
+    lock.map_or(setup.scene_continued, |l| l.continued)
 }
 
 impl Source {
@@ -206,6 +219,7 @@ pub(crate) fn lay_out(
         options.contd_after_action = ContdAfterAction::On;
     }
     options.line_slack = setup.line_slack;
+    options.scene_continued = continued(setup, lock);
     let starts = lock.map(|l| carry(&l.text, text, &l.starts));
     let pagination = paginate_locked(&elements, &located, &options, &starts.unwrap_or_default());
 
@@ -222,6 +236,7 @@ pub(crate) fn lay_out(
         made_for: Source::of(text, setup, fallback, lock.map(|l| l.id.as_str())),
         pagination,
         located,
+        continued: options.scene_continued,
         title_page: title_fields(text),
         view,
     }
@@ -493,8 +508,14 @@ impl Layout {
                             _ => Vec::new(),
                         },
                         scene_number: match (line.kind, line.offset) {
-                            (PageKind::Heading, 0) => number_of(line.element),
+                            (PageKind::Heading | PageKind::ContinuedTop, 0) => {
+                                number_of(line.element)
+                            }
                             _ => None,
+                        },
+                        bookmarked: match line.kind {
+                            PageKind::ContinuedTop => Bookmarked::No,
+                            _ => Bookmarked::Yes,
                         },
                     })
                     .collect();

@@ -94,12 +94,13 @@ pub use material::{
     SortSettings, SourcePaths, SourceTree, Spelling, Tool, TreeFile,
 };
 pub use partial::{
-    save_contd, save_page_lines, save_register, save_scene_numbering, save_script, save_settings,
+    save_contd, save_continued, save_page_lines, save_register, save_scene_numbering, save_script,
+    save_settings,
 };
 pub use photos::{add_photo, is_photo_path};
 pub use places::{load_places, save_places};
 pub use template::{builtin_templates, check_template, load_template_file, save_template_file};
-pub use tree::{is_empty_dir, project_mtime, remove_prefixed, write_atomic, write_tree};
+pub use tree::{is_empty_dir, project_mtime, remove_prefixed, write_atomic, write_new, write_tree};
 pub use unterwegs::{read_device_files, take_replaced_device, this_device, write_device_file};
 pub use versions::{
     load_version_text, load_versions, remove_version_text, save_version_text, save_versions,

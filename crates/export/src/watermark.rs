@@ -1,4 +1,4 @@
-//! The recipient's name across a page (K-16), in light grey under the text. Every PDF writer
+//! The recipient's name across a page (K-16), in light grey under the text. A PDF writer
 //! places it with `across` and draws it with `ops` first on each page.
 //!
 //! ```text
@@ -14,6 +14,7 @@ use std::fmt::Write;
 use crate::canvas::num;
 use crate::palette::{palette, Theme};
 use crate::pdf::pdf_string;
+use crate::winansi::printed;
 
 /// Free room to every edge.
 const MARGIN_PT: f64 = 36.0;
@@ -38,11 +39,16 @@ pub struct Watermark {
     pub baseline_pt: f64,
 }
 
+/// `text` with its words one space apart.
+fn one_spaced(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 impl Watermark {
     /// `name` across a page of this size; none for a blank name.
     pub(crate) fn across(name: &str, width_pt: f64, height_pt: f64) -> Option<Watermark> {
-        // A line break or tab would print as `?`.
-        let text = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        // What is printed, so a surface shows the same; a line break or tab would print as `?`.
+        let text = one_spaced(&printed(&one_spaced(name)));
         if text.is_empty() {
             return None;
         }

@@ -7,8 +7,8 @@ use std::process::ExitCode;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::Args;
 use klappe_services::{
-    error_text, Language, LineSlack, Numbering, SceneNumbering, ScriptLanguage, ScriptPaper,
-    ScriptSetup, ScriptWords, Session,
+    error_text, Language, LineSlack, Numbering, SceneContinued, SceneNumbering, ScriptLanguage,
+    ScriptPaper, ScriptSetup, ScriptWords, Session,
 };
 
 use crate::open::open_project;
@@ -48,6 +48,10 @@ pub(crate) struct SettingsArgs {
     /// (K-41): on or off.
     #[arg(long, value_parser = line_slack_arg())]
     line_slack: Option<LineSlack>,
+    /// (CONTINUED) and CONTINUED: where a scene runs over a page break (K-40): on or off.
+    /// Locked pages keep what they were locked with.
+    #[arg(long, value_parser = scene_continued_arg())]
+    scene_continued: Option<SceneContinued>,
     /// Who sets the scene numbers (DB-33): `automatic` (in order from --first-scene) or
     /// `locked` (no number changes; a new scene gets 12A). The text follows with the next save.
     #[arg(long, value_parser = scene_numbering_arg())]
@@ -72,6 +76,7 @@ struct Changes {
     paper: Option<ScriptPaper>,
     contd: Option<bool>,
     line_slack: Option<LineSlack>,
+    scene_continued: Option<SceneContinued>,
     scene_numbering: Option<SceneNumbering>,
     first_scene: Option<u32>,
     shot_numbering: Option<Numbering>,
@@ -86,6 +91,7 @@ impl SettingsArgs {
             paper: self.script_paper,
             contd: self.contd_after_action,
             line_slack: self.line_slack,
+            scene_continued: self.scene_continued,
             scene_numbering: self.scene_numbering,
             first_scene: self.first_scene,
             shot_numbering: self.shot_numbering,
@@ -120,8 +126,12 @@ fn settings(
     if international && setup.language == Some(ScriptLanguage::En) {
         return Err(language.text("cli.wordsGermanOnly"));
     }
-    session
-        .keep_settings(setup, numbering)
+    // Head and foot alone write only themselves: the settings stay as the file has them.
+    let settings = match changes.is_empty() {
+        true => Ok(()),
+        false => session.keep_settings(setup, numbering),
+    };
+    settings
         .and_then(|()| page_lines.keep(&mut session, language))
         .map_err(|e| error_text(language, &e))?;
 
@@ -136,6 +146,7 @@ impl Changes {
             paper,
             contd,
             line_slack,
+            scene_continued,
             scene_numbering,
             first_scene,
             shot_numbering,
@@ -146,6 +157,7 @@ impl Changes {
             && paper.is_none()
             && contd.is_none()
             && line_slack.is_none()
+            && scene_continued.is_none()
             && scene_numbering.is_none()
             && first_scene.is_none()
             && shot_numbering.is_none()
@@ -163,6 +175,7 @@ impl Changes {
             line_slack: self.line_slack.unwrap_or(now.line_slack),
             scene_numbering: self.scene_numbering.unwrap_or(now.scene_numbering),
             first_scene: self.first_scene.unwrap_or(now.first_scene),
+            scene_continued: self.scene_continued.unwrap_or(now.scene_continued),
         };
 
         (setup, self.shot_numbering.unwrap_or(project.numbering))
@@ -183,6 +196,7 @@ fn settings_text(session: &Session, language: Language) -> String {
         ("script-paper", script.paper.name()),
         ("contd-after-action", switch_name(script.contd_after_action)),
         ("line-slack", script.line_slack.name()),
+        ("scene-continued", script.scene_continued.name()),
         ("scene-numbering", script.scene_numbering.name()),
         ("first-scene", &script.first_scene.to_string()),
         ("shot-numbering", project.numbering.name()),
@@ -222,6 +236,11 @@ pub(crate) fn switch_arg() -> impl TypedValueParser<Value = bool> {
 
 fn line_slack_arg() -> impl TypedValueParser<Value = LineSlack> {
     PossibleValuesParser::new(LineSlack::ALL.map(LineSlack::name)).map(LineSlack::from)
+}
+
+fn scene_continued_arg() -> impl TypedValueParser<Value = SceneContinued> {
+    PossibleValuesParser::new(SceneContinued::ALL.map(SceneContinued::name))
+        .map(SceneContinued::from)
 }
 
 fn scene_numbering_arg() -> impl TypedValueParser<Value = SceneNumbering> {

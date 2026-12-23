@@ -191,6 +191,25 @@ fn existing_files_are_reported_and_kept() {
     assert!(read(&old).starts_with("%PDF"));
 }
 
+/// A file that turns up after the check is not replaced. A link to nothing stands in for it:
+/// the check does not see it. Linux, where the system renames without replacing.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_the_check_missed_is_kept() {
+    let (mut s, out) = open("wm-missed", "Nachtwache");
+    std::fs::create_dir_all(&out).unwrap();
+    let late = out.join("Nachtwache - Bo.pdf");
+    std::os::unix::fs::symlink(out.join("nowhere"), &late).unwrap();
+
+    let failed = export(&mut s, &out, &["Al", "Bo"], Existing::Keep).unwrap_err();
+
+    assert!(matches!(
+        failed,
+        ServiceError::Recipients(RecipientProblem::Partly { .. })
+    ));
+    assert!(late.symlink_metadata().unwrap().is_symlink());
+}
+
 #[test]
 fn a_failed_file_names_what_was_written() {
     let (mut s, out) = open("wm-failed", "Nachtwache");
@@ -290,4 +309,26 @@ fn sides_per_recipient_keep_their_colours() {
         assert!(pdf.contains("re f Q"), "{pdf}");
         assert!(pdf.contains(&format!("({name}) Tj")), "{pdf}");
     }
+}
+
+#[test]
+fn a_name_the_pdf_cannot_print_writes_nothing() {
+    let (mut s, out) = open("wm-unprintable", "Nachtwache");
+    let list = ["Alma", "Иван", "Łukasz", "Ελένη"];
+
+    let refused = export(&mut s, &out, &list, Existing::Keep).unwrap_err();
+
+    let text = error_text(Language::English, &refused);
+    assert!(text.contains("Иван") && text.contains("Ελένη"), "{text}");
+    assert!(!text.contains("Alma") && !text.contains("Łukasz"), "{text}");
+    assert!(!out.exists());
+
+    // One PDF for one name is refused the same way.
+    let one = out.join("one.pdf");
+    let print = ScriptPrint {
+        watermark: Some("Иван".into()),
+        ..base_print()
+    };
+    assert!(s.export_script_pdf(&one, &print).is_err());
+    assert!(!one.exists());
 }

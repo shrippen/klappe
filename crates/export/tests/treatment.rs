@@ -33,7 +33,6 @@ fn title_author_headings_and_paragraphs_are_in_the_pdf() {
             heading(2, "Zweiter Teil"),
             paragraph("Das Licht erlischt."),
         ],
-        watermark: None,
     };
 
     let pdf = treatment_pdf(&treatment, Paper::A4).unwrap();

@@ -25,6 +25,7 @@ use crate::layout::{paper_mm, PT_PER_MM};
 use crate::page_lines::PageLine;
 use crate::pdf::{pdf_string, write_text, Bookmark, DocInfo, TextPage};
 use crate::watermark::Watermark;
+use crate::winansi::printed;
 
 pub use highlight::PlacedBox;
 
@@ -114,6 +115,15 @@ pub struct ScriptSection {
     pub title: String,
 }
 
+/// Whether a line with a scene number gets a bookmark in the PDF.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bookmarked {
+    #[default]
+    Yes,
+    /// It repeats the number: the scene started on an earlier page (K-40).
+    No,
+}
+
 /// Text at a column and row of a page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptLine {
@@ -126,13 +136,15 @@ pub struct ScriptLine {
     pub face: Face,
     /// Sections of the text in a face of their own, ascending; text between them has `face`.
     pub runs: Vec<ScriptRun>,
-    /// The number of the scene a heading starts: printed at both sides if asked for.
+    /// The number of the line's scene, on its heading and on `CONTINUED:`: printed at both
+    /// sides if asked for.
     pub scene_number: Option<String>,
     /// The sections that stand above the scene this heading starts, outermost first.
     pub sections: Vec<ScriptSection>,
     pub revised: Revised,
     /// The place of its speaker among the highlighted figures (K-15): picks the colour.
     pub highlight: Option<usize>,
+    pub bookmarked: Bookmarked,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -305,7 +317,11 @@ fn bookmarks(sheet: &ScriptSheet) -> Vec<Bookmark> {
     }
 
     for (i, page) in sheet.pages.iter().enumerate() {
-        for line in page.lines.iter().filter(|l| l.scene_number.is_some()) {
+        let starts = page
+            .lines
+            .iter()
+            .filter(|l| l.bookmarked == Bookmarked::Yes);
+        for line in starts.filter(|l| l.scene_number.is_some()) {
             let y_pt = height_pt - (TOP_PT + line.row as f64 * ROW_PT);
             for one in &line.sections {
                 section_mark(&mut marks, &mut open, one, first + i, y_pt);
@@ -404,7 +420,7 @@ fn text_ops(out: &mut String, placed: &Placed, height_pt: f64) {
         num(UNDERLINE_PT),
         num(placed.x_pt),
         num(under_pt),
-        num(placed.x_pt + width_pt(placed.text.trim_end())),
+        num(placed.x_pt + printed_pt(&placed.text)),
         num(under_pt)
     );
 }
@@ -455,6 +471,11 @@ fn place_line(out: &mut Vec<Placed>, line: &ScriptLine, x_pt: f64, at_pt: f64) {
 
 fn width_pt(text: &str) -> f64 {
     text.chars().count() as f64 * COLUMN_PT
+}
+
+/// As wide as what is printed of it, without the spaces at the end.
+fn printed_pt(text: &str) -> f64 {
+    width_pt(printed(text).trim_end())
 }
 
 /// The right edge of the text.

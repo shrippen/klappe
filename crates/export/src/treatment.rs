@@ -11,8 +11,8 @@ use klappe_model::Paper;
 use crate::error::ExportError;
 use crate::page_lines::PageLine;
 use crate::script::{
-    pdf, size_pt, Face, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptSheet, TitlePage,
-    BOTTOM_PT, ROW_PT, TOP_PT,
+    pdf, size_pt, Bookmarked, Face, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptSheet,
+    TitlePage, BOTTOM_PT, ROW_PT, TOP_PT,
 };
 
 /// Columns of the text, as in the screenplay.
@@ -34,8 +34,6 @@ pub struct Treatment {
     pub title: String,
     pub author: String,
     pub parts: Vec<TreatmentPart>,
-    /// The recipient's name, across every page (K-16).
-    pub watermark: Option<String>,
 }
 
 /// A row of text and how many rows from here on must stay on one page with it (0: none).
@@ -61,7 +59,7 @@ pub(crate) fn treatment_pdf(treatment: &Treatment, paper: Paper) -> Result<Vec<u
         revision: None,
         title_page_mark: String::new(),
         closing_sections: Vec::new(),
-        watermark: treatment.watermark.clone(),
+        watermark: None,
     };
 
     Ok(pdf(&sheet))
@@ -137,6 +135,7 @@ fn pages_of(rows: Vec<Row>, height: usize) -> Vec<ScriptPage> {
             face: row.face,
             runs: Vec::new(),
             scene_number: None,
+            bookmarked: Bookmarked::Yes,
             sections: Vec::new(),
             revised: Revised::No,
             highlight: None,

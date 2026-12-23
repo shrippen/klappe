@@ -11,9 +11,9 @@ use klappe_services::{
     parse_located, sections_around, set_title_fields, suggest, tab_step, text_kinds, title_fields,
     typed_caps, visible_entries, Align, Context, EnterStep, FormatCheck, FormatCheckRow, Gap,
     ImportReport, Laid, Language, LineSlack, MoveWay, OutlineEntry, OutlineKind, PlacedBox,
-    PrintUnderline, Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPages,
-    ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage, Slot, Switch, TextKind,
-    Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
+    PrintUnderline, Revisions, SceneContinued, SceneNumbering, SceneNumbers, ScriptLanguage,
+    ScriptPages, ScriptPaper, ScriptPrint, ScriptSetup, ScriptWords, SheetPage, Slot, Switch,
+    TextKind, Vocabulary, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT, TEXT_COLUMNS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -602,6 +602,7 @@ impl qobject::Controller {
         slack: &QString,
         numbering: &QString,
         first: i32,
+        continued: &QString,
     ) -> bool {
         let Some(s) = self.as_mut().session() else {
             return false;
@@ -617,6 +618,7 @@ impl qobject::Controller {
             line_slack: LineSlack::from(slack.to_string()),
             scene_numbering: SceneNumbering::from(numbering.to_string()),
             first_scene: u32::try_from(first).unwrap_or(current.first_scene),
+            scene_continued: SceneContinued::from(continued.to_string()),
         };
         let result = s.choose_script_setup(setup);
 

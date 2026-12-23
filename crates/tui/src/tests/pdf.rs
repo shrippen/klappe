@@ -2,6 +2,7 @@
 
 use super::support::*;
 use super::*;
+use klappe_services::{OnOutside, Session};
 
 const BOOK: &str = "INT. A - TAG\n\nAnna sieht Anna.\n\nANNA\nIch bin anna.";
 
@@ -77,6 +78,24 @@ fn the_contd_setting_writes_no_other_file() {
 
     assert!(contd_saved(&s));
     assert_eq!(std::fs::read_to_string(&characters).unwrap(), theirs);
+}
+
+/// K-40: on locked pages the switch for scene continuations changes nothing, and says so.
+#[test]
+fn locked_pages_say_the_switch_changes_nothing() {
+    const NOTE: &str = "The pages are locked.";
+    let s = Scratch::new(BOOK);
+    let mut app = s.app();
+    ctrl(&mut app, 'e');
+    assert!(!screen(&mut app, 100, 24).contains(NOTE));
+
+    Session::open(&s.dir)
+        .and_then(|mut s| s.lock_version("Eins", Language::English, OnOutside::Ask))
+        .unwrap();
+    let mut app = s.app();
+    ctrl(&mut app, 'e');
+
+    assert!(screen(&mut app, 100, 24).contains(NOTE));
 }
 
 /// Audit A17, finding 5: a failed PDF says so in the language of the terminal, as the window
