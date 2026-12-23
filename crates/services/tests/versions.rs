@@ -320,10 +320,10 @@ fn the_next_colour_follows_the_last_version_even_after_a_delete() {
 #[test]
 fn the_project_view_counts_the_versions() {
     let (_dir, mut s) = session("versions-count", &book(&THREE));
-    assert_eq!(s.overview().script_versions, 0);
+    assert_eq!(s.overview().script_versions.len(), 0);
 
     lock(&mut s, "Drehfassung");
-    assert_eq!(s.overview().script_versions, 1);
+    assert_eq!(s.overview().script_versions.len(), 1);
 }
 
 /// The revisions report is ready only once a version is locked; the others always.
@@ -593,4 +593,90 @@ fn a_new_list_alone_keeps_undo_and_an_unsaved_scene() {
     assert_eq!(a.check().unwrap(), Default::default());
     a.undo();
     assert_eq!(a.project().title, "Nachtwache");
+}
+
+/// The print dialog follows `edits`; the list alone is no unsaved work.
+#[test]
+fn a_new_list_moves_the_edits_and_nothing_else() {
+    let (dir, mut a) = session("versions-edits", &book(&THREE));
+    lock(&mut a, "Eins");
+    a.rename_project("Morgenwache").unwrap();
+    a.save(OnOutside::Ask).unwrap();
+    let before = a.edits();
+
+    a.check().unwrap();
+    assert_eq!(a.edits(), before);
+
+    lock(&mut beside(&dir), "Zwei");
+    a.check().unwrap();
+
+    assert_ne!(a.edits(), before);
+    assert!(!a.is_dirty());
+    assert!(a.can_undo());
+}
+
+/// The overview is what the window compares to read the list again.
+#[test]
+fn the_overview_tells_one_version_from_another() {
+    let (dir, mut a) = session("versions-overview-ids", &book(&THREE));
+    lock(&mut a, "Eins");
+    lock(&mut a, "Zwei");
+    let before = a.overview().script_versions;
+
+    let mut b = beside(&dir);
+    let second = b.versions()[1].id.clone();
+    b.remove_version(&second).unwrap();
+    lock(&mut b, "Zwei neu");
+    a.check().unwrap();
+
+    assert_ne!(a.overview().script_versions, before);
+}
+
+/// A check that fails over another file takes nothing, and tells the list once it works.
+#[test]
+fn a_failed_check_takes_no_list() {
+    for broken in ["projekt.toml", "orte.toml"] {
+        let (dir, mut a) = session(&format!("versions-half-{broken}"), &book(&THREE));
+        lock(&mut a, "Eins");
+        lock(&mut beside(&dir), "Zwei");
+        let sound = std::fs::read_to_string(dir.join(broken)).ok();
+        std::fs::write(dir.join(broken), "<<<<<<< HEAD\n").unwrap();
+
+        assert!(a.check().is_err(), "{broken}");
+        assert_eq!(names(&a), ["Eins"], "{broken}");
+
+        match sound {
+            Some(text) => std::fs::write(dir.join(broken), text).unwrap(),
+            None => std::fs::remove_file(dir.join(broken)).unwrap(),
+        }
+        let found = a.check().unwrap();
+
+        assert!(
+            found.taken.iter().any(|f| f.name == VERSIONS_FILE),
+            "{broken}"
+        );
+        assert_eq!(names(&a), ["Eins", "Zwei"], "{broken}");
+    }
+}
+
+/// Overwrite answers for the files both changed, never for one only the other side wrote.
+#[test]
+fn an_overwrite_after_a_failed_check_keeps_the_other_text() {
+    let (dir, mut a) = session("versions-overwrite-broken", &book(&THREE));
+    lock(&mut a, "Eins");
+    a.rename_project("Morgenwache").unwrap();
+    let theirs = format!(
+        "{}{}",
+        read(&dir, "drehbuch.fountain"),
+        scene("NEU", "Delta")
+    );
+    std::fs::write(dir.join("drehbuch.fountain"), &theirs).unwrap();
+    std::fs::write(dir.join(VERSIONS_FILE), "<<<<<<< HEAD\n").unwrap();
+
+    assert!(a.save(OnOutside::Overwrite).is_err());
+    assert_eq!(read(&dir, "drehbuch.fountain"), theirs);
+
+    // A broken list alone stops no overwrite.
+    std::fs::write(dir.join("drehbuch.fountain"), a.script_text()).unwrap();
+    assert_eq!(a.save(OnOutside::Overwrite).unwrap(), Saved::Done);
 }

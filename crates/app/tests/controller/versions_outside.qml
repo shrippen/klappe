@@ -63,6 +63,20 @@ Item {
                 return root.fail("after the answer the lock must go through: '" + again + "'")
             }
 
+            // A list locked elsewhere reaches the open print dialog, which follows
+            // `editRevision`; it is no unsaved work.
+            if (!other.openProject(folder) || other.lockVersion("Nebenan") !== "") {
+                return root.fail("the other window did not lock: " + other.status)
+            }
+            const step = ctl.editRevision
+            ctl.checkOutside()
+            if (ctl.editRevision === step) {
+                return root.fail("the new list must move editRevision")
+            }
+            if (ctl.dirty || JSON.parse(ctl.versionsJson()).versions.length !== 2) {
+                return root.fail("taken, and nothing unsaved: " + ctl.dirty + " " + ctl.versionsJson())
+            }
+
             Qt.exit(0)
         }
     }

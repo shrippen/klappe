@@ -254,7 +254,7 @@ impl Session {
             script: self.script_row(),
             format_checks: project.format_checks,
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
-            script_versions: self.versions().len(),
+            script_versions: self.versions().iter().map(|v| v.id.clone()).collect(),
         }
     }
 

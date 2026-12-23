@@ -16,6 +16,7 @@
 
 use std::collections::BTreeSet;
 
+use klappe_model::Version;
 use klappe_store::{file_name, kind_of, FileKind, Loaded, Tree};
 
 use super::Session;
@@ -81,6 +82,15 @@ pub(super) struct Before {
     held: bool,
 }
 
+/// The list of versions as it changed outside, read but not yet the session's.
+struct ListRead {
+    name: String,
+    /// `None` for a list that was deleted.
+    bytes: Option<Vec<u8>>,
+    versions: Vec<Version>,
+    differs: bool,
+}
+
 /// The files that differ between two trees, by what each side holds.
 struct Scan {
     disk_now: Tree,
@@ -101,12 +111,14 @@ impl Session {
         self.settle_figures()?;
         let mut scan = self.scan()?;
         let both = self.files(&scan.both);
-        let listed = self.take_versions(&mut scan)?;
+        // Only read so far: taken once the rest worked, so a failed check changes nothing.
+        let list = self.read_versions(&mut scan)?;
 
         if scan.taken.is_empty() {
             self.conflicts.clone_from(&both);
             self.agree(&scan);
             self.reload_places()?;
+            let listed = self.take_versions(list);
 
             return Ok(Outside {
                 taken: self.files(&listed),
@@ -115,6 +127,7 @@ impl Session {
         }
 
         let changed = self.take_outside(&scan)?;
+        let listed = self.take_versions(list);
         self.conflicts.clone_from(&both);
         if changed {
             self.settle_book()?;
@@ -133,21 +146,40 @@ impl Session {
 
     /// Reads the list of versions on its own if it changed outside, and takes it out of
     /// `scan`: it is no part of the project, so reading it must not touch undo or typed text.
-    /// Returns its name if it lists other versions than before.
-    fn take_versions(&mut self, scan: &mut Scan) -> Result<Vec<String>, ServiceError> {
+    fn read_versions(&self, scan: &mut Scan) -> Result<Option<ListRead>, ServiceError> {
         let Some(at) = scan.taken.iter().position(|n| n == VERSIONS_FILE) else {
-            return Ok(Vec::new());
+            return Ok(None);
         };
 
         let versions = klappe_store::load_versions(&self.dir)?;
         let name = scan.taken.remove(at);
-        copy_entry(&mut self.disk, &scan.disk_now, &name);
-        if self.versions == versions {
-            return Ok(Vec::new());
-        }
-        self.versions = versions;
 
-        Ok(vec![name])
+        Ok(Some(ListRead {
+            differs: self.versions != versions,
+            bytes: scan.disk_now.get(&name).cloned(),
+            name,
+            versions,
+        }))
+    }
+
+    /// Takes the list `read_versions` read. Returns its name if it lists other versions than
+    /// before; what is drawn from them (the print preview) is then out of date (`edits`).
+    fn take_versions(&mut self, list: Option<ListRead>) -> Vec<String> {
+        let Some(list) = list else {
+            return Vec::new();
+        };
+
+        match list.bytes {
+            Some(bytes) => self.disk.insert(list.name.clone(), bytes),
+            None => self.disk.remove(&list.name),
+        };
+        self.versions = list.versions;
+        if !list.differs {
+            return Vec::new();
+        }
+        self.edits = super::undo::next_edit();
+
+        vec![list.name]
     }
 
     /// The files `check` found changed outside and in the session, not yet settled.
@@ -189,12 +221,8 @@ impl Session {
     pub fn save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
         self.check_folder()?;
 
-        match (self.check(), on) {
-            (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => {
-                return Ok(Saved::Conflict);
-            }
-            (Err(error), OnOutside::Ask) => return Err(error),
-            _ => {}
+        if self.check_for_save(on)? == Saved::Conflict {
+            return Ok(Saved::Conflict);
         }
         // A save neither reads nor writes the list of versions: what was seen of it stays.
         let listed = self.disk.get(VERSIONS_FILE).cloned();
@@ -225,6 +253,28 @@ impl Session {
         klappe_store::drop_backup(&self.dir)?;
 
         Ok(Saved::Done)
+    }
+
+    /// `check` before a save: `Conflict` or an error stops it, `Done` lets it write.
+    fn check_for_save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
+        match (self.check(), on) {
+            (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => Ok(Saved::Conflict),
+            (Err(error), OnOutside::Ask) => Err(error),
+            // A broken list is nothing a save writes, so overwriting repairs nothing: it must
+            // not be why a file only the other side wrote gets written over.
+            (Err(error), OnOutside::Overwrite) if self.list_blocks()? => Err(error),
+            _ => Ok(Saved::Done),
+        }
+    }
+
+    /// Whether the broken list of versions kept a file changed outside only from being
+    /// taken over.
+    fn list_blocks(&self) -> Result<bool, ServiceError> {
+        if klappe_store::load_versions(&self.dir).is_ok() {
+            return Ok(false);
+        }
+
+        Ok(self.scan()?.taken.iter().any(|n| n != VERSIONS_FILE))
     }
 
     /// Makes `loaded` the project and the screenplay, and brings what follows from them in

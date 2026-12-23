@@ -333,6 +333,7 @@ pub struct Overview {
     pub format_checks: FormatChecks,
     /// The papers the screenplay can be paged for, as `a4`; the labels are those of `papers`.
     pub script_papers: Vec<&'static str>,
-    /// How many versions of the screenplay are locked (DB-40).
-    pub script_versions: usize,
+    /// The ids of the locked versions of the screenplay (DB-40), so another list of the same
+    /// length is another overview.
+    pub script_versions: Vec<String>,
 }
