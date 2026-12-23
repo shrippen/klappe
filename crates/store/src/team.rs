@@ -121,15 +121,22 @@ fn take_entry(team: &mut Team, entry: Entry) {
 }
 
 /// The team files of `dir` in today's form, when its `personen.toml` still holds agency texts;
-/// `None` otherwise, and when the files do not load.
+/// `None` otherwise. When `kontakte.toml` does not load, only `personen.toml`, without the
+/// texts: they must not bring back an agency the other side took away.
 pub(crate) fn upgraded(dir: &Path) -> Option<Vec<OptionalFile>> {
-    let people: TextAgencies = files::read_toml(&dir.join(PEOPLE_FILE)).ok()?;
-    if people.person.iter().all(|p| p.agency.trim().is_empty()) {
+    let path = dir.join(PEOPLE_FILE);
+    let texts: TextAgencies = files::read_toml(&path).ok()?;
+    if texts.person.iter().all(|p| p.agency.trim().is_empty()) {
         return None;
     }
-    let team = load(dir).ok()?;
+    if let Ok(team) = load(dir) {
+        return encode(dir, &team).ok();
+    }
 
-    encode(dir, &team).ok()
+    let people: People = files::read_toml(&path).ok()?;
+    let bytes = files::encode_toml(&path, &people).ok()?;
+
+    Some(vec![(path, Some(bytes))])
 }
 
 /// Makes agencies of the texts of older files: texts equal but for case become one agency,
