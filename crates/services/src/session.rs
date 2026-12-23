@@ -17,6 +17,7 @@ mod blocked;
 mod book;
 mod book_links;
 mod breakdown;
+mod course_report;
 mod element_report;
 mod export;
 mod fade;

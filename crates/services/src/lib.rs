@@ -106,7 +106,7 @@ pub use project_edit::{
 };
 pub use recipients::{Existing, Recipient, RecipientProblem};
 pub use removal::{LocationRemoval, RemovedPlan};
-pub use report::{Report, ReportFormat};
+pub use report::{CourseOrder, Report, ReportFormat};
 pub use script_format::{ScriptFormat, ScriptLoss};
 pub use script_pages::{PageBreak, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint};
 pub use script_part::PrintPart;
@@ -134,14 +134,15 @@ pub use klappe_datenblatt::{
 pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};
 pub use views::{
     AxisChoice, BlockedKind, BlockedRow, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow,
-    Chip, DayView, DoodDayView, DoodLine, ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow,
-    LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow, Marker, NotShot,
-    Overview, PersonRow, PlaceRow, PlaceholderRow, PlanRow, ReportRow, ReportTableView, SceneCard,
-    SceneLinks, SceneRef, SceneRow, SceneUse, ScheduleName, ScheduleView, ScriptFormatRow,
-    ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter,
-    SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory, SheetElement, SheetFigure,
-    SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow, Suggestion, SunTexts,
-    TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
+    Chip, CourseMark, CourseRow, CourseScene, DayView, DoodDayView, DoodLine, ElementRow,
+    Elsewhere, FigureCourse, FormatCheckRow, Hint, KindRow, LibraryEntry, LinkKind, LocationPlace,
+    LocationRow, LookElement, LookRow, Marker, NotShot, Overview, PersonRow, PlaceRow,
+    PlaceholderRow, PlanRow, ReportRow, ReportTableView, SceneCard, SceneLinks, SceneRef, SceneRow,
+    SceneUse, ScheduleName, ScheduleView, ScriptFormatRow, ScriptLine, ScriptRow, Segment,
+    SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView,
+    SetupOption, SheetCategory, SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure,
+    ShotRow, StripRow, Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices,
+    VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.

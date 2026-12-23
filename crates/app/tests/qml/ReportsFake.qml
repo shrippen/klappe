@@ -34,6 +34,20 @@ QtObject {
         call("reportTables", [report, figure])
         return JSON.stringify(answers[report] || { error: "Keine Szenen im Buch" })
     }
+    // BOB speaks in the first and is silent in the last of four scenes; ANNA speaks in two.
+    property var course: ({
+        scenes: [1, 2, 3, 4].map(n => ({ id: "s" + n, number: String(n), heading: "INT. " + n,
+                                          eighths: 8, length: "1" })),
+        rows: [{ id: "bob", name: "BOB", pause: "2",
+                 marks: [{ scene: 0, speaks: true }, { scene: 3, speaks: false }] },
+               { id: "anna", name: "ANNA", pause: "1",
+                 marks: [{ scene: 1, speaks: true }, { scene: 3, speaks: true }] }]
+    })
+    function figureCourse(order) {
+        call("figureCourse", [order])
+        return JSON.stringify({ course: course })
+    }
+    function exportCourse(order, format, path) { return call("exportCourse", [order, format, path]) }
     function dialogueFigures() { return JSON.stringify(figures) }
     function reportFile(report) { return "file:///work/" + report + ".pdf" }
     function exportReport(report, format, path) { return call("exportReport", [report, format, path]) }

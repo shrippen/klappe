@@ -157,6 +157,45 @@ impl ReportTableView {
     }
 }
 
+/// The figures over the running time (K-76).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FigureCourse {
+    /// Every scene of the book in order.
+    pub scenes: Vec<CourseScene>,
+    /// Every figure that is in a scene, in the order asked for.
+    pub rows: Vec<CourseRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CourseScene {
+    pub id: String,
+    /// As printed.
+    pub number: String,
+    pub heading: String,
+    pub eighths: usize,
+    /// The length in pages, as `1 3/8`.
+    pub length: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CourseRow {
+    pub id: String,
+    pub name: String,
+    /// The scenes the figure is in, in book order.
+    pub marks: Vec<CourseMark>,
+    /// The longest stretch without the figure between two of its scenes, in pages; `–` for
+    /// none.
+    pub pause: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct CourseMark {
+    /// The place of the scene in `FigureCourse::scenes`.
+    pub scene: usize,
+    /// Whether the figure has a reply there.
+    pub speaks: bool,
+}
+
 /// Where a camera's body stands on the plan at the playhead, in metres (LH-113).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CameraSpot {

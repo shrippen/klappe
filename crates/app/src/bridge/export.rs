@@ -8,7 +8,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::Language;
 use klappe_services::{
-    error_text, treatment_missing_text, ReportRow, ScriptFormat, ScriptFormatRow,
+    error_text, treatment_missing_text, CourseOrder, ReportRow, ScriptFormat, ScriptFormatRow,
 };
 use klappe_services::{
     ExportFormat, ExportOptions, Laid, PaperSetup, PrintPart, Report, ReportFormat, Revisions,
@@ -355,6 +355,43 @@ impl qobject::Controller {
         self.write_table(&report, format, path, |s, format, path| match kind {
             Report::Dialogue => s.export_dialogue(figure, format, path, language),
             _ => s.export_report(kind, format, path, language),
+        })
+    }
+
+    /// The figures over the running time (K-76) as `{ course: { scenes, rows } }`, the rows in
+    /// the order `order` (`auftritt` or `szenen`); or `{ error }` as `report_tables` has it.
+    pub(super) fn figure_course(mut self: Pin<&mut Self>, order: &QString) -> QString {
+        let language = self.rust().language;
+        let order = CourseOrder::from_name(&order.to_string()).unwrap_or_default();
+        let Some(s) = self.as_mut().session() else {
+            return QString::default();
+        };
+
+        let laid = s.paginate_if_changed(language);
+        let result = s.figure_course(order, language);
+        if laid == Laid::Anew {
+            self.as_mut().refresh();
+        }
+        let json = match result {
+            Ok(course) => serde_json::json!({ "course": course }),
+            Err(e) => serde_json::json!({ "error": error_text(language, &e) }),
+        };
+
+        QString::from(json.to_string())
+    }
+
+    /// Writes the figures over the running time to `path` as `format`, in the order `order`.
+    pub(super) fn export_course(
+        self: Pin<&mut Self>,
+        order: &QString,
+        format: &QString,
+        path: &QString,
+    ) -> bool {
+        let language = self.rust().language;
+        let order = CourseOrder::from_name(&order.to_string()).unwrap_or_default();
+
+        self.write_table(Report::Course.name(), format, path, |s, format, path| {
+            s.export_course(order, format, path, language)
         })
     }
 

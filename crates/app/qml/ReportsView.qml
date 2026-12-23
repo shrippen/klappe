@@ -22,6 +22,8 @@ import "ProjectData.js" as ProjectData
 // double click on a row with a scene asks for it (`sceneRequested`). While the module is in view
 // the tables are made again a moment after the book or the project changed, once for a run of
 // changes; sort, filter and place stay. Out of view nothing is made; coming back makes them once.
+// The figures over the running time are drawn, not tabled (`FigureCourseChart`), in an order
+// chosen over them.
 RowLayout {
     id: view
 
@@ -54,15 +56,20 @@ RowLayout {
     /// The pause after the last change before the tables are made again; a run of changes (the
     /// controller says `switched` twice for one scene chosen) is one calculation.
     readonly property int pauseMs: 300
-    /// What the session said: `{ tables }` or `{ error }`.
+    /// The ids of the orders of the figures over the running time (K-76), and the one chosen.
+    readonly property var orders: ["auftritt", "szenen"]
+    property string order: orders[0]
+    readonly property bool drawn: report === "verlauf"
+    /// What the session said: `{ tables }`, `{ course }` or `{ error }`.
     property var shown: ({ tables: [], error: "" })
     readonly property var tables: shown.tables || []
     readonly property string error: shown.error || ""
     /// Nothing to set: no report chosen, or one that failed or has no row at all.
     /// The extract has a section for each scene even without an element, as the PDF a page.
-    readonly property bool bare: report === "" || error !== ""
-        || (report !== "auszug" && tables.every(t => t.rows.length === 0))
-    /// What `reportTables` answered last, to leave the tables as they are when it is the same.
+    readonly property bool bare: report === "" || error !== "" || (drawn ? courseEmpty
+        : (report !== "auszug" && tables.every(t => t.rows.length === 0)))
+    readonly property bool courseEmpty: !shown.course || shown.course.rows.length === 0
+    /// What the session answered last, to leave the tables as they are when it is the same.
     property string answer: ""
     /// The controller is being asked: what it changes on the way (a layout of the book) is no
     /// new change.
@@ -101,7 +108,7 @@ RowLayout {
         }
 
         asking = true
-        const text = controller.reportTables(report, figure)
+        const text = drawn ? controller.figureCourse(order) : controller.reportTables(report, figure)
         asking = false
         if (text === answer && fresh === ReportsView.NewReport.No) {
             return
@@ -211,7 +218,31 @@ RowLayout {
                 objectName: "saveAs"
                 text: view.texts.t("report.viewSave")
                 enabled: view.error === ""
-                onClicked: exportDialog.requestReport(view.report, view.report === "dialog" ? view.figure : undefined)
+                onClicked: exportDialog.requestReport(view.report, view.report === "dialog" ? view.figure
+                    : (view.drawn ? view.order : undefined))
+            }
+        }
+
+        Flow {
+            visible: view.drawn && !view.bare
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                text: view.texts.t("report.courseOrder")
+                height: orderBox.height
+                verticalAlignment: Text.AlignVCenter
+            }
+            KanteSegmented {
+                id: orderBox
+                objectName: "courseOrder"
+                Accessible.name: view.texts.t("report.courseOrder")
+                model: view.orders.map(id => view.texts.t("report.order." + id))
+                currentIndex: view.orders.indexOf(view.order)
+                onActivated: index => {
+                    view.order = view.orders[index]
+                    view.refresh()
+                }
             }
         }
 
@@ -227,11 +258,22 @@ RowLayout {
         ReportTables {
             id: tableView
             objectName: "reportTables"
-            visible: !view.bare
+            visible: !view.bare && !view.drawn
             Layout.fillWidth: true
             Layout.fillHeight: true
             texts: view.texts
             tables: view.tables
+            filter: filterField.text
+            onSceneRequested: id => view.sceneRequested(id)
+        }
+
+        FigureCourseChart {
+            objectName: "figureCourse"
+            visible: !view.bare && view.drawn
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            texts: view.texts
+            course: view.drawn && view.shown.course ? view.shown.course : ({ scenes: [], rows: [] })
             filter: filterField.text
             onSceneRequested: id => view.sceneRequested(id)
         }
