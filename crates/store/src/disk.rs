@@ -5,6 +5,7 @@
 //! read_tree(dir)          folder ──► Tree   (name ──► bytes, the files a project is made of)
 //! encode_tree(project)    project ─► Tree   (what `save` would write)
 //! load_tree(dir, tree)    Tree ────► Loaded (through `.abgleich/`, a copy `load` can read)
+//! upgrade_tree(dir, tree) Tree ────► Tree   (team files of an older form in today's)
 //! write_changes(dir, ..)  Tree diff ► folder (changed files only, removals last)
 //! ```
 
@@ -17,7 +18,7 @@ use klappe_model::Project;
 
 use crate::files::{self, io_err, Dir, Kind};
 use crate::{
-    encode_project, load, write_tree, Loaded, StoreError, CHARACTERS_FILE, CONTACTS_FILE,
+    encode_project, load, team, write_tree, Loaded, StoreError, CHARACTERS_FILE, CONTACTS_FILE,
     ELEMENTS_FILE, LIBRARY_FILE, LOCATIONS_DIR, LOOKS_FILE, PEOPLE_FILE, PROJECT_FILE, SCENES_DIR,
     SCENES_FILE, SCHEDULES_DIR, SCRIPT_FILE, SHEETS_DIR, TEMPLATES_FILE,
 };
@@ -183,6 +184,38 @@ pub fn load_tree(dir: &Path, tree: &Tree) -> Result<Loaded, StoreError> {
     files::remove_dir(&overlay)?;
 
     loaded
+}
+
+/// `tree` with `personen.toml` and `kontakte.toml` in today's form, if they are of an older one,
+/// whose agency texts move from the one to the other: only then may a caller mix the files of
+/// two trees one by one. Else `tree` as it is.
+pub fn upgrade_tree(dir: &Path, tree: &Tree) -> Result<Tree, StoreError> {
+    // Only `personen.toml` can be of an older form.
+    if !tree.contains_key(PEOPLE_FILE) {
+        return Ok(tree.clone());
+    }
+
+    let overlay = dir.join(OVERLAY_DIR);
+    files::remove_dir(&overlay)?;
+    let named: Vec<(&str, &[u8])> = [PEOPLE_FILE, CONTACTS_FILE]
+        .into_iter()
+        .filter_map(|name| Some((name, tree.get(name)?.as_slice())))
+        .collect();
+    let upgraded = write_tree(&overlay, &named).map(|()| team::upgraded(&overlay));
+    files::remove_dir(&overlay)?;
+
+    let mut current = tree.clone();
+    for (path, bytes) in upgraded?.into_iter().flatten() {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        match bytes {
+            Some(bytes) => current.insert(name.to_owned(), bytes),
+            None => current.remove(name),
+        };
+    }
+
+    Ok(current)
 }
 
 /// Writes and removes what `changes` names and nothing else: the scene files first and the

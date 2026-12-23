@@ -676,7 +676,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Personen-Id sortiert. Daneben je Agentur ein `[[agentur]]` mit `id`, `name`, `contact_person`,
   `phone` und `mail` und je Verteiler ein `[[verteiler]]` mit `id`, `name`, `persons` und
   `agencies` (Ids; leere Werte werden nicht geschrieben; N-54). Ältere Dateien mit `agency` als
-  Text an der Person in `personen.toml` laden weiter: gleicher Text wird eine Agentur (`a1`,
+  Text an der Person in `personen.toml` laden weiter: gleicher Text (Groß/Klein egal) wird eine Agentur (`a1`,
   `a2`, …), ein Speichern verschiebt sie nach `kontakte.toml`. Die Datei steht in einer eigenen Datei als Grenze für Rechte
   (`planung/DATENMODELL.md`, Abschnitt 10). Beide Dateien sind optional und fehlen, solange es
   nichts gibt. Jede `id` und jede `person` kommt einmal vor und ist nicht leer, jede `character`

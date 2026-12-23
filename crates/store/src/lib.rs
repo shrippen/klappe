@@ -10,7 +10,7 @@
 //! load_library, save_library ◄──►          bibliothek.toml, or any library file to pass on
 //!                            builtin_templates, vorlagen.toml (the project's own templates)
 //! load_template_file, save_template_file ◄──► vorlagen.toml, or any template file to pass on
-//! read_tree, encode_tree, load_tree, write_changes   a folder as bytes, what a save writes, reading such bytes as a project, writing only what changed (disk.rs)
+//! read_tree, encode_tree, load_tree, upgrade_tree, write_changes   a folder as bytes, what a save writes, reading such bytes as a project, its older team files in today's form, writing only what changed (disk.rs)
 //! read_catalogs, write_catalog, read_source_paths, scan_folder, probe_folder   the material sources (material.rs): the catalogues of `material/` as bytes, this machine's folders for them, the scan and the metadata of a source folder; read_offload_runs, read_taken_runs, write_taken_runs, offload_stamp: the report of klappe-abzug and the runs taken from it
 //! read_move_logs, write_move_log, remove_move_log, move_file, file_place, sync_moves, lock_moves, Spelling   files of a source moved into other folders, with the log that undoes it and the lock against a second window, and how the project sorts (material/arrange.rs); read_source_tree, copy_checked, folders_overlap, free_bytes, read_copy_logs, write_copy_log, remove_copy_log: a source copied to another folder, each copy proven, and the log of the change (material/arrange/copy.rs); read_klecks_runs, remove_klecks_run: the recordings Klecks is reading (material/klecks.rs)
 //! sync_files, read_sync_file, write_sync_file, remove_sync_file, state_file, read_state, write_state, remove_state, konto_file, read_konto, write_konto, remove_konto, sync_key, move_sync_files, SyncFile   the WebDAV sync's files (abgleich.rs): the project's files with hashes, one file by its plain relative path, the sync state and the account outside the project
@@ -67,7 +67,8 @@ use characters::{encode_characters, load_characters};
 pub use characters::{load_figures, save_characters};
 use checks::{check_gazes, check_labels, check_sets, check_shot_images};
 pub use disk::{
-    encode_tree, file_name, kind_of, load_tree, read_tree, write_changes, FileKind, Tree,
+    encode_tree, file_name, kind_of, load_tree, read_tree, upgrade_tree, write_changes, FileKind,
+    Tree,
 };
 pub use error::StoreError;
 pub use files::{load_fadein_file, load_script_file};

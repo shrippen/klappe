@@ -294,7 +294,7 @@ impl Session {
     fn take_outside(&mut self, scan: &Scan) -> Result<bool, ServiceError> {
         let loaded = match scan.mine.is_empty() {
             true => crate::load::load_project(&self.dir)?,
-            false => crate::load::load_overlay(&self.dir, &self.overlay(scan))?,
+            false => crate::load::load_overlay(&self.dir, &self.overlay(scan)?)?,
         };
         let taken_figures = scan
             .taken
@@ -340,14 +340,16 @@ impl Session {
         Ok(changed)
     }
 
-    /// The folder as it is, with the files the session changed in their own version.
-    fn overlay(&self, scan: &Scan) -> Tree {
-        let mut tree = scan.disk_now.clone();
+    /// The folder as it is, with the files the session changed in their own version. Older
+    /// team files are brought to today's form first: an agency text of `personen.toml` belongs
+    /// to `kontakte.toml`, and mixing the two as they are would lose it.
+    fn overlay(&self, scan: &Scan) -> Result<Tree, ServiceError> {
+        let mut tree = klappe_store::upgrade_tree(&self.dir, &scan.disk_now)?;
         for name in &scan.mine {
             copy_entry(&mut tree, &scan.own_now, name);
         }
 
-        tree
+        Ok(tree)
     }
 
     /// Clears undo and redo: their steps hold the state from before. The answer an undo just

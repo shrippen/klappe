@@ -85,7 +85,7 @@ pub(crate) fn load(dir: &Path) -> Result<Team, StoreError> {
 
     let path = dir.join(CONTACTS_FILE);
     if files::exists(&path)? {
-        let contacts: Contacts = files::read_toml(&path)?;
+        let contacts: Contacts = files::read_toml_private(&path)?;
         let entries: Vec<&str> = contacts.kontakt.iter().map(|e| e.person.as_str()).collect();
         let checked = files::check_entry_ids(entries, NO_ID)
             .and_then(|()| check_entries(&contacts.kontakt))
@@ -120,7 +120,20 @@ fn take_entry(team: &mut Team, entry: Entry) {
     }
 }
 
-/// Makes agencies of the texts of older files: equal texts become one agency. A person who
+/// The team files of `dir` in today's form, when its `personen.toml` still holds agency texts;
+/// `None` otherwise, and when the files do not load.
+pub(crate) fn upgraded(dir: &Path) -> Option<Vec<OptionalFile>> {
+    let people: TextAgencies = files::read_toml(&dir.join(PEOPLE_FILE)).ok()?;
+    if people.person.iter().all(|p| p.agency.trim().is_empty()) {
+        return None;
+    }
+    let team = load(dir).ok()?;
+
+    encode(dir, &team).ok()
+}
+
+/// Makes agencies of the texts of older files: texts equal but for case become one agency,
+/// spelled as the first. A person who
 /// already has an agency keeps it. The ids follow from the files alone, so loading them twice
 /// gives the same team.
 ///
@@ -132,7 +145,11 @@ fn take_text_agencies(team: &mut Team, texts: Vec<TextAgency>) {
             continue;
         }
 
-        let known = team.agencies.iter().find(|a| a.name == name);
+        let folded = name.to_lowercase();
+        let known = team
+            .agencies
+            .iter()
+            .find(|a| a.name.to_lowercase() == folded);
         let id = match known {
             Some(agency) => agency.id.clone(),
             None => {

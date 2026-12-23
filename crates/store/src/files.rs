@@ -254,7 +254,17 @@ fn book_text(text: &str) -> String {
 pub(crate) fn read_toml<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, StoreError> {
     let text = fs::read_to_string(path).map_err(|e| io_err(path, e))?;
 
-    parse_toml(path, &text)
+    parse_toml(path, &text, Quote::Line)
+}
+
+/// Like `read_toml` for a file with health data: an error names line and reason and quotes
+/// nothing of the file, so none of it lands in a report or a screenshot.
+pub(crate) fn read_toml_private<T: for<'de> Deserialize<'de>>(
+    path: &Path,
+) -> Result<T, StoreError> {
+    let text = fs::read_to_string(path).map_err(|e| io_err(path, e))?;
+
+    parse_toml(path, &text, Quote::Nothing)
 }
 
 /// Like `read_toml` for a file Git merges: `None` when it is missing, and a Git conflict
@@ -273,21 +283,57 @@ pub(crate) fn read_toml_merged<T: for<'de> Deserialize<'de>>(
         });
     }
 
-    parse_toml(path, &text).map(Some)
+    parse_toml(path, &text, Quote::Line).map(Some)
 }
 
-fn parse_toml<T: for<'de> Deserialize<'de>>(path: &Path, text: &str) -> Result<T, StoreError> {
+/// How much of the file a parse error repeats.
+#[derive(Clone, Copy)]
+enum Quote {
+    /// The line itself, as `toml` shows it.
+    Line,
+    /// Its number and the reason only.
+    Nothing,
+}
+
+fn worded(error: &toml::de::Error, text: &str, quote: Quote) -> String {
+    if let Quote::Line = quote {
+        return error.to_string();
+    }
+
+    let start = error.span().map_or(0, |span| span.start);
+    let line = 1 + text.bytes().take(start).filter(|&b| b == b'\n').count();
+
+    format!("line {line}: {}", unvalued(error.message()))
+}
+
+/// `reason` without the value `serde` names in it, e.g.
+/// `invalid type: string "Nuss", expected a map` ──► `invalid type, expected a map`.
+fn unvalued(reason: &str) -> String {
+    let named = ["invalid type", "invalid value", "unknown variant"];
+    let Some(kind) = named.into_iter().find(|k| reason.starts_with(k)) else {
+        return reason.to_owned();
+    };
+    let expected = reason.rfind(", expected").map_or("", |at| &reason[at..]);
+
+    format!("{kind}{expected}")
+}
+
+fn parse_toml<T: for<'de> Deserialize<'de>>(
+    path: &Path,
+    text: &str,
+    quote: Quote,
+) -> Result<T, StoreError> {
     let parse = |message: String| StoreError::Parse {
         path: path.to_path_buf(),
         message,
     };
 
-    let value: toml::Value = toml::from_str(text).map_err(|e| parse(e.to_string()))?;
+    let value: toml::Value = toml::from_str(text).map_err(|e| parse(worded(&e, text, quote)))?;
     if let Some(key) = endless(&value, "") {
         return Err(parse(format!("{key} is no finite number")));
     }
 
-    toml::from_str(text).map_err(|e| parse(e.to_string()))
+    toml::from_str(text).map_err(|e| parse(worded(&e, text, quote)))
 }
 
 /// The dotted key of the first number in `value` that is NaN or endless, e.g.

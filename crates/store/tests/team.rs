@@ -207,7 +207,7 @@ fn an_agency_text_becomes_an_agency() {
     let dir = dir("team-agency-text");
     save(&dir, &Project::new("T"), None).unwrap();
     let old = "[[person]]\nid = \"p1\"\nname = \"Ines\"\nagency = \"Licht\"\n\n\
-        [[person]]\nid = \"p2\"\nname = \"Jonas\"\nagency = \" Licht \"\n\n\
+        [[person]]\nid = \"p2\"\nname = \"Jonas\"\nagency = \" LICHT \"\n\n\
         [[person]]\nid = \"p3\"\nname = \"Ole\"\nagency = \"Funke\"\n";
     fs::write(dir.join("personen.toml"), old).unwrap();
     fs::write(
@@ -233,4 +233,26 @@ fn an_agency_text_becomes_an_agency() {
         .unwrap()
         .contains("agency"));
     assert_eq!(load(&dir).unwrap().project.team, loaded.team);
+}
+
+/// A read error of the confidential file names line and reason, not what the line says. A value
+/// of the wrong type is told at the line of its entry: `toml` knows no nearer one.
+#[test]
+fn a_broken_contacts_file_is_not_quoted() {
+    let dir = dir("team-quiet");
+    save(&dir, &project(), None).unwrap();
+    let broken = [
+        ("allergies = \"Nuss\n", "line 3: invalid basic string"),
+        ("allergies = [\"Nuss\"]\n", "line 1: invalid type"),
+        ("height = true # Nuss\n", "line 1: invalid type"),
+    ];
+    for (line, told) in broken {
+        let text = format!("[[kontakt]]\nperson = \"p1\"\n{line}");
+        fs::write(dir.join("kontakte.toml"), text).unwrap();
+
+        let message = load(&dir).unwrap_err().to_string();
+
+        assert!(message.contains(told), "{message}");
+        assert!(!message.contains("Nuss"), "{message}");
+    }
 }
