@@ -1,9 +1,14 @@
 //! The shooting schedule's edits (planung/drehplan/LASTENHEFT.md, DP-01 to DP-03): versions,
 //! days and strips.
 
+mod lines;
+
 use std::num::NonZeroU8;
 
-use klappe_model::{free_random_id, is_version_date, IdCase, Project, Schedule, ShootDay, Strip};
+use klappe_model::{
+    free_random_id, is_version_date, DayKind, FreeKind, IdCase, Project, Schedule, ShootDay, Strip,
+};
+use lines::Typed;
 
 use super::name_of;
 use crate::error::ServiceError;
@@ -46,6 +51,9 @@ pub enum ScheduleEdit {
         day: String,
         date: Option<String>,
         unit: NonZeroU8,
+        /// Shooting day, day off or travel day; none keeps what the day is.
+        #[serde(default)]
+        kind: Option<DayKind>,
     },
     /// Its scenes become unscheduled.
     RemoveDay {
@@ -83,12 +91,45 @@ pub enum ScheduleEdit {
         day: String,
         at: usize,
     },
-    /// The note of the move or break at `at`; nothing for another strip.
-    EditStripNote {
+    /// A free line at `at` of the day (at the end when past it). `duration` as `45` (minutes)
+    /// or `1:30`, empty for none; anything else is refused.
+    AddLine {
+        schedule: String,
+        day: String,
+        at: usize,
+        kind: FreeKind,
+        #[serde(default)]
+        note: String,
+        #[serde(default)]
+        duration: String,
+        #[serde(default)]
+        no_print: bool,
+    },
+    /// The free line at `at` as it shall be; nothing for a scene.
+    EditLine {
         schedule: String,
         day: String,
         at: usize,
         note: String,
+        duration: String,
+        no_print: bool,
+    },
+    /// Keeps the free line at `at` in the project, to insert it again.
+    RememberLine {
+        schedule: String,
+        day: String,
+        at: usize,
+    },
+    /// The kept line number `template` (from 0) as a new strip at `at`.
+    InsertLineTemplate {
+        schedule: String,
+        day: String,
+        at: usize,
+        template: usize,
+    },
+    /// Forgets the kept line number `template` (from 0).
+    RemoveLineTemplate {
+        template: usize,
     },
 }
 
@@ -115,12 +156,62 @@ pub(super) fn apply(project: &mut Project, edit: &ScheduleEdit) -> Result<(), Se
         ScheduleEdit::MoveDay { schedule, day, at } => {
             move_day(version(project, schedule)?, day, *at)
         }
-        ScheduleEdit::EditStripNote {
+        ScheduleEdit::AddLine { .. }
+        | ScheduleEdit::EditLine { .. }
+        | ScheduleEdit::RememberLine { .. }
+        | ScheduleEdit::InsertLineTemplate { .. }
+        | ScheduleEdit::RemoveLineTemplate { .. } => apply_line(project, edit),
+    }
+}
+
+/// The edits of free lines and the kept ones; nothing for the others.
+fn apply_line(project: &mut Project, edit: &ScheduleEdit) -> Result<(), ServiceError> {
+    match edit {
+        ScheduleEdit::AddLine {
+            schedule,
+            day,
+            at,
+            kind,
+            note,
+            duration,
+            no_print,
+        } => {
+            let typed = Typed {
+                note,
+                duration,
+                no_print: *no_print,
+            };
+            lines::add(project, (schedule, day, *at), *kind, &typed)
+        }
+        ScheduleEdit::EditLine {
             schedule,
             day,
             at,
             note,
-        } => edit_note(version(project, schedule)?, (day, *at), note),
+            duration,
+            no_print,
+        } => {
+            let typed = Typed {
+                note,
+                duration,
+                no_print: *no_print,
+            };
+            lines::edit(project, (schedule, day, *at), &typed)
+        }
+        ScheduleEdit::RememberLine { schedule, day, at } => {
+            lines::remember(project, (schedule, day, *at))
+        }
+        ScheduleEdit::InsertLineTemplate {
+            schedule,
+            day,
+            at,
+            template,
+        } => lines::from_template(project, (schedule, day, *at), *template),
+        ScheduleEdit::RemoveLineTemplate { template } => {
+            lines::forget(project, *template);
+            Ok(())
+        }
+        _ => Ok(()),
     }
 }
 
@@ -137,7 +228,11 @@ fn apply_day(project: &mut Project, edit: &ScheduleEdit) -> Result<(), ServiceEr
             day,
             date,
             unit,
-        } => edit_day(version(project, schedule)?, day, (date.as_deref(), *unit)),
+            kind,
+        } => {
+            let new = (date.as_deref(), *unit, *kind);
+            edit_day(version(project, schedule)?, day, new)
+        }
         ScheduleEdit::RemoveDay { schedule, day } => remove_day(version(project, schedule)?, day),
         ScheduleEdit::PlaceStrip {
             schedule,
@@ -194,12 +289,13 @@ fn activate(project: &mut Project, id: &str) -> Result<(), ServiceError> {
 fn edit_day(
     schedule: &mut Schedule,
     id: &str,
-    (date, unit): (Option<&str>, NonZeroU8),
+    (date, unit, kind): (Option<&str>, NonZeroU8, Option<DayKind>),
 ) -> Result<(), ServiceError> {
     let date = date_of(date)?;
     let day = day_of(schedule, id)?;
     day.date = date;
     day.unit = unit.get();
+    day.kind = kind.unwrap_or(day.kind);
 
     Ok(())
 }
@@ -249,19 +345,6 @@ fn move_day(schedule: &mut Schedule, id: &str, at: usize) -> Result<(), ServiceE
 
     let day = schedule.days.remove(from);
     schedule.days.insert(at.min(schedule.days.len()), day);
-
-    Ok(())
-}
-
-fn edit_note(
-    schedule: &mut Schedule,
-    (day, at): (&str, usize),
-    text: &str,
-) -> Result<(), ServiceError> {
-    let strips = &mut day_of(schedule, day)?.strips;
-    if let Some(Strip::Move { note } | Strip::Break { note }) = strips.get_mut(at) {
-        *note = text.trim().to_owned();
-    }
 
     Ok(())
 }
@@ -347,6 +430,7 @@ fn add_day(
     schedule.days.push(ShootDay {
         id,
         date,
+        kind: DayKind::Shoot,
         unit: unit.get(),
         strips: Vec::new(),
     });
@@ -381,282 +465,4 @@ fn place(
 }
 
 #[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-
-    use klappe_model::{Scene, FIRST_UNIT};
-
-    use super::*;
-
-    const ONE: NonZeroU8 = NonZeroU8::MIN;
-
-    fn project() -> Project {
-        let mut project = Project::new("T");
-        for id in ["s1", "s2", "s3"] {
-            project.scenes.push(Scene {
-                id: id.into(),
-                ..Scene::default()
-            });
-        }
-        apply(
-            &mut project,
-            &ScheduleEdit::AddSchedule { name: "A".into() },
-        )
-        .unwrap();
-        let schedule = project.schedules[0].id.clone();
-        for _ in 0..2 {
-            let edit = ScheduleEdit::AddDay {
-                schedule: schedule.clone(),
-                date: None,
-                unit: ONE,
-            };
-            apply(&mut project, &edit).unwrap();
-        }
-
-        project
-    }
-
-    fn ids(project: &Project) -> (String, String, String) {
-        let schedule = &project.schedules[0];
-
-        (
-            schedule.id.clone(),
-            schedule.days[0].id.clone(),
-            schedule.days[1].id.clone(),
-        )
-    }
-
-    fn place(project: &mut Project, day: &str, at: usize, scene: &str) {
-        let (schedule, _, _) = ids(project);
-        let edit = ScheduleEdit::PlaceStrip {
-            schedule,
-            day: day.into(),
-            at,
-            strip: Strip::Scene {
-                scene: scene.into(),
-            },
-        };
-        apply(project, &edit).unwrap();
-    }
-
-    fn scenes(project: &Project, day: usize) -> Vec<&str> {
-        project.schedules[0].days[day].scenes().collect()
-    }
-
-    /// The first version is active, a copy is not; activating one ends the other; removing
-    /// the active one leaves none.
-    #[test]
-    fn one_version_is_active() {
-        let mut project = project();
-        let (first, _, _) = ids(&project);
-        let copy = ScheduleEdit::CopySchedule {
-            schedule: first.clone(),
-            name: "B".into(),
-        };
-        apply(&mut project, &copy).unwrap();
-        let named = |project: &Project, name: &str| {
-            project
-                .schedules
-                .iter()
-                .find(|s| s.name == name)
-                .unwrap()
-                .clone()
-        };
-        let (a, b) = (named(&project, "A"), named(&project, "B"));
-
-        assert_eq!(project.active_schedule.as_ref(), Some(&a.id));
-        assert_eq!(a.id, first);
-        assert_eq!(a.days, b.days);
-
-        let activate = ScheduleEdit::ActivateSchedule {
-            schedule: b.id.clone(),
-        };
-        apply(&mut project, &activate).unwrap();
-
-        assert_eq!(project.active_schedule.as_ref(), Some(&b.id));
-
-        let remove = ScheduleEdit::RemoveSchedule { schedule: b.id };
-        apply(&mut project, &remove).unwrap();
-
-        assert_eq!(project.active_schedule, None);
-    }
-
-    /// A scene placed again moves: it is never on two strips.
-    #[test]
-    fn a_scene_moves_between_days() {
-        let mut project = project();
-        let (_, d1, d2) = ids(&project);
-
-        place(&mut project, &d1, 0, "s1");
-        place(&mut project, &d1, 9, "s2");
-        place(&mut project, &d2, 0, "s1");
-
-        assert_eq!(scenes(&project, 0), ["s2"]);
-        assert_eq!(scenes(&project, 1), ["s1"]);
-
-        place(&mut project, &d2, 0, "s2");
-
-        assert!(scenes(&project, 0).is_empty());
-        assert_eq!(scenes(&project, 1), ["s2", "s1"]);
-    }
-
-    /// Unknown scenes, versions and days and impossible dates are refused.
-    #[test]
-    fn wrong_names_are_refused() {
-        let mut project = project();
-        let (schedule, day, _) = ids(&project);
-        let strip = |scene: &str| Strip::Scene {
-            scene: scene.into(),
-        };
-
-        let unknown = ScheduleEdit::PlaceStrip {
-            schedule: schedule.clone(),
-            day: day.clone(),
-            at: 0,
-            strip: strip("nope"),
-        };
-        let no_day = ScheduleEdit::PlaceStrip {
-            schedule: schedule.clone(),
-            day: "nope".into(),
-            at: 0,
-            strip: strip("s1"),
-        };
-        let bad_date = ScheduleEdit::EditDay {
-            schedule,
-            day,
-            date: Some("2027-02-30".into()),
-            unit: ONE,
-        };
-
-        assert!(matches!(
-            apply(&mut project, &unknown),
-            Err(ServiceError::NoScene(_))
-        ));
-        assert!(matches!(
-            apply(&mut project, &no_day),
-            Err(ServiceError::NoDay(_))
-        ));
-        assert!(matches!(
-            apply(&mut project, &bad_date),
-            Err(ServiceError::BadValue { .. })
-        ));
-        assert!(project.schedules[0].days[0].strips.is_empty());
-    }
-
-    fn move_strip(project: &mut Project, (day, from): (&str, usize), (to_day, at): (&str, usize)) {
-        let (schedule, _, _) = ids(project);
-        let edit = ScheduleEdit::MoveStrip {
-            schedule,
-            day: day.into(),
-            from,
-            to_day: to_day.into(),
-            at,
-        };
-        apply(project, &edit).unwrap();
-    }
-
-    /// The index is the strip's place afterwards, down a day too; a break moves like a scene.
-    #[test]
-    fn a_strip_moves_in_one_edit() {
-        let mut project = project();
-        let (schedule, d1, d2) = ids(&project);
-        for (at, scene) in ["s1", "s2", "s3"].into_iter().enumerate() {
-            place(&mut project, &d1, at, scene);
-        }
-
-        move_strip(&mut project, (&d1, 0), (&d1, 2));
-        assert_eq!(scenes(&project, 0), ["s2", "s3", "s1"]);
-        move_strip(&mut project, (&d1, 2), (&d1, 0));
-        assert_eq!(scenes(&project, 0), ["s1", "s2", "s3"]);
-        move_strip(&mut project, (&d1, 1), (&d2, 9));
-        assert_eq!(scenes(&project, 1), ["s2"]);
-        move_strip(&mut project, (&d1, 9), (&d2, 0));
-        assert_eq!(scenes(&project, 1), ["s2"]);
-
-        let pause = ScheduleEdit::PlaceStrip {
-            schedule: schedule.clone(),
-            day: d1.clone(),
-            at: 0,
-            strip: Strip::Break {
-                note: String::new(),
-            },
-        };
-        apply(&mut project, &pause).unwrap();
-        move_strip(&mut project, (&d1, 0), (&d2, 0));
-        let note = ScheduleEdit::EditStripNote {
-            schedule: schedule.clone(),
-            day: d2.clone(),
-            at: 0,
-            note: " Mittag ".into(),
-        };
-        apply(&mut project, &note).unwrap();
-
-        assert_eq!(
-            project.schedules[0].days[1].strips[0],
-            Strip::Break {
-                note: "Mittag".into()
-            }
-        );
-        let lost = ScheduleEdit::MoveStrip {
-            schedule,
-            day: d1,
-            from: 0,
-            to_day: "nope".into(),
-            at: 0,
-        };
-        assert!(matches!(
-            apply(&mut project, &lost),
-            Err(ServiceError::NoDay(_))
-        ));
-        assert_eq!(scenes(&project, 0), ["s1", "s3"]);
-    }
-
-    /// A day takes its strips to its new place.
-    #[test]
-    fn days_change_their_order() {
-        let mut project = project();
-        let (schedule, d1, d2) = ids(&project);
-        let edit = ScheduleEdit::MoveDay {
-            schedule,
-            day: d1.clone(),
-            at: 1,
-        };
-
-        apply(&mut project, &edit).unwrap();
-
-        let days: Vec<&String> = project.schedules[0].days.iter().map(|d| &d.id).collect();
-        assert_eq!(days, [&d2, &d1]);
-    }
-
-    /// Removing a strip or a day leaves its scenes unscheduled; units are kept.
-    #[test]
-    fn removed_strips_are_unscheduled() {
-        let mut project = project();
-        let (schedule, d1, d2) = ids(&project);
-        place(&mut project, &d1, 0, "s1");
-        place(&mut project, &d2, 0, "s2");
-        let edit = ScheduleEdit::EditDay {
-            schedule: schedule.clone(),
-            day: d2.clone(),
-            date: Some(" 2027-03-16 ".into()),
-            unit: NonZeroU8::new(2).unwrap(),
-        };
-        apply(&mut project, &edit).unwrap();
-
-        let day = &project.schedules[0].days[1];
-        assert_eq!((day.date.as_deref(), day.unit), (Some("2027-03-16"), 2));
-        assert_ne!(day.unit, FIRST_UNIT);
-
-        let remove_strip = ScheduleEdit::RemoveStrip {
-            schedule: schedule.clone(),
-            day: d1,
-            at: 0,
-        };
-        apply(&mut project, &remove_strip).unwrap();
-        let remove_day = ScheduleEdit::RemoveDay { schedule, day: d2 };
-        apply(&mut project, &remove_day).unwrap();
-
-        assert_eq!(project.schedules[0].days.len(), 1);
-        assert_eq!(project.schedules[0].scheduled().count(), 0);
-    }
-}
+mod tests;

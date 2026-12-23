@@ -12,6 +12,9 @@ mod caps;
 mod change;
 mod compare;
 mod conflict;
+mod docx;
+mod docx_body;
+mod docx_notes;
 mod emphasis;
 mod fadein_read;
 mod fadein_write;
@@ -49,6 +52,7 @@ pub use caps::typed_caps;
 pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSpot, SourceSpot};
 pub use compare::{compare, Comparison, Edit, LineChange, SceneDiff, ScenePlace, SceneStatus};
 pub use conflict::conflict_line;
+pub use docx::{write_docx, DocxNotes, DocxSetup};
 pub use emphasis::{emphasis_at, toggle_mark, EmphasisAt, Mark};
 pub use fadein_read::{read_fadein, read_osf, FadeInLoss};
 pub use fadein_write::{write_fadein, FadeInWriteLoss};
@@ -236,6 +240,9 @@ fn view(elements: &[Element], span: SceneSpan) -> SceneView<'_> {
 
 #[cfg(test)]
 mod autocorrect_tests;
+
+#[cfg(test)]
+mod docx_tests;
 
 #[cfg(test)]
 mod fadein_read_tests;

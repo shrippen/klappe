@@ -50,15 +50,11 @@ ShotListCase {
         }
         const before = outer.map(f => [f.contentX, f.contentY])
 
-        // A wheel step at a time, as a hand turns it, until the rows reach their end; how many
-        // steps that takes depends on the machine's speed (the last ones flick).
-        for (let i = 0; i < 80 && !list.atYEnd; ++i) {
-            mouseWheel(table, 200, 200, 0, -120)
-            wait(10)
-        }
+        // Set, not turned there: how far a wheel step flicks depends on the machine's speed.
+        list.positionViewAtEnd()
         tryVerify(() => list.atYEnd, 5000, "the rows reached their end")
 
-        // Then more steps past the end: they move nothing else, either way.
+        // Wheel steps past the end move nothing else, either way.
         for (let i = 0; i < 20; ++i) {
             mouseWheel(table, 200, 200, 0, -120)
             wait(10)
@@ -68,5 +64,10 @@ ShotListCase {
             compare(f.contentX, before[i][0], "a wheel moved " + f + " sideways")
             compare(f.contentY, before[i][1], "a wheel moved " + f + " up or down")
         })
+
+        // The wheel does turn the rows: one step back leaves the end.
+        const end = list.contentY
+        mouseWheel(table, 200, 200, 0, 120)
+        tryVerify(() => list.contentY < end, 5000, "a wheel step moves the rows")
     }
 }

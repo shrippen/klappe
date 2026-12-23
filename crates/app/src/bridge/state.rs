@@ -2,7 +2,7 @@
 //! values the properties show. Its own file so the bridge's declarations have room.
 
 use cxx_qt_lib::QString;
-use klappe_services::{Lengths, PlanMode, Point, Session};
+use klappe_services::{Lengths, PlanMode, Point, Session, SheetPage};
 
 use super::free;
 use super::set_data::SetRead;
@@ -136,6 +136,8 @@ pub(super) struct ToolState {
     pub(super) area: AreaDraft,
     /// The note whose text is asked, if any.
     pub(super) note: NoteDraft,
+    /// The pages the print dialog's preview shows one of (D-81).
+    pub(super) printed: Vec<SheetPage>,
     /// What the plan on screen shows: a drag preview or the project.
     pub(super) preview: Preview,
     /// The last step of the drag in progress (`from_x, from_y, x, y`), shown again as time moves.
@@ -157,6 +159,7 @@ impl Default for ToolState {
             draw: DrawStyle::default(),
             area: AreaDraft::default(),
             note: NoteDraft::Idle,
+            printed: Vec::new(),
             preview: Preview::Hidden,
             drag_step: None,
             grip: Grip::Free,
