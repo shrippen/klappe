@@ -188,7 +188,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `[[words.times]]` je eigene Tageszeit mit `word` und `light` (`day`, Standard, oder `night`:
   Farbe der Streifen im Drehplan). Eine leere Liste wird nicht geschrieben. Eine Zeile mit
   eigenem Präfix ist ein Szenenkopf wie mit `INT.`; schreibt Klappe selbst Fountain (Import,
-  Vorschlag, Enter), setzt es den `.` davor, damit andere Programme den Kopf lesen. Keine neue
+  Vorschlag, Alt+H in der TUI), setzt es den `.` davor, damit andere Programme den Kopf lesen. Keine neue
   Formatversion: ältere Fassungen kennen die Tabelle nicht und verlieren sie beim Speichern.
 - **Ids:** Drehort- und Szenen-Ids sind Dateinamen und müssen mit der `id` in der Datei
   übereinstimmen. Nicht erlaubt: leer, `/`, `\`, `..`, Beginn mit `.`, Ende auf `.` oder Leerzeichen,
