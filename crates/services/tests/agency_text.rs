@@ -2,8 +2,7 @@
 //! once moves the texts into `kontakte.toml`; an interrupted run goes on at the next opening.
 #![allow(clippy::unwrap_used)]
 
-// The test server of the sync; only a part of it is used here.
-#[allow(dead_code)]
+// The test server of the sync.
 mod dav_server;
 // Only a part of the shared helpers is used here.
 #[allow(dead_code)]
