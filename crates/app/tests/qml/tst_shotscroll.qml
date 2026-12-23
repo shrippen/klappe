@@ -64,5 +64,10 @@ ShotListCase {
             compare(f.contentX, before[i][0], "a wheel moved " + f + " sideways")
             compare(f.contentY, before[i][1], "a wheel moved " + f + " up or down")
         })
+
+        // The wheel does turn the rows: one step back leaves the end.
+        const end = list.contentY
+        mouseWheel(table, 200, 200, 0, 120)
+        tryVerify(() => list.contentY < end, 5000, "a wheel step moves the rows")
     }
 }
