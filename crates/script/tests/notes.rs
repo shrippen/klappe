@@ -327,6 +327,18 @@ fn replacing_keeps_every_note() {
     assert_none(&failed);
 }
 
+/// The ranges of the text of `bare` whose replacement does not leave the notes `a` and `b`.
+fn losing(bare: &Bare) -> Vec<String> {
+    let len = bare.text().len();
+    let ranges = (0..=len).flat_map(|from| (from..=len).map(move |to| from..to));
+
+    ranges
+        .map(|range| (range.clone(), bare.splice(range, "X")))
+        .filter(|(_, got)| inline_notes(got) != ["a", "b"])
+        .map(|(range, got)| format!("{range:?} -> {got:?}"))
+        .collect()
+}
+
 /// Whatever part of a line is replaced, two notes with a blank between them both stay, also
 /// where that blank is part of the text: `SAAL[[a]] [[b]]#7#`.
 #[test]
@@ -334,18 +346,12 @@ fn a_splice_keeps_every_note() {
     let mut failed = BTreeSet::new();
 
     for line in ["INT. SAAL - TAG#7#", "Anna (V.O.) *geht*"] {
-        for variant in places(line)
+        let pairs = places(line)
             .into_iter()
-            .flat_map(|at| inserted(line, at, "[[a]] [[b]]"))
-        {
+            .flat_map(|at| inserted(line, at, "[[a]] [[b]]"));
+        for variant in pairs {
             for bare in [Bare::of(&variant), Bare::heading(&variant)] {
-                let len = bare.text().len();
-                for (from, to) in (0..=len).flat_map(|f| (f..=len).map(move |t| (f, t))) {
-                    let got = bare.splice(from..to, "X");
-                    if inline_notes(&got) != ["a", "b"] {
-                        failed.insert(format!("{variant:?} {from}..{to} -> {got:?}"));
-                    }
-                }
+                failed.extend(losing(&bare).iter().map(|l| format!("{variant:?} {l}")));
             }
         }
     }
