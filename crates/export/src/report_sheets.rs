@@ -62,12 +62,16 @@ pub(crate) fn extract_sheets(pages: &[ExtractPage], pal: &Palette) -> Vec<Sheet>
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Orientation {
+pub(crate) enum Orientation {
     Landscape,
     Portrait,
 }
 
-fn writer<'a>(pal: &'a Palette, orientation: Orientation, title: &str) -> SheetWriter<'a> {
+pub(crate) fn writer<'a>(
+    pal: &'a Palette,
+    orientation: Orientation,
+    title: &str,
+) -> SheetWriter<'a> {
     let (short_mm, long_mm) = paper_mm(Paper::A4);
     let (w_mm, h_mm) = match orientation {
         Orientation::Landscape => (long_mm, short_mm),

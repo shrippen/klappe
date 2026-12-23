@@ -105,7 +105,7 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::NoChangedPages => plain("error.noChangedPages"),
         ServiceError::NoChangedPicked => plain("error.noChangedPicked"),
         ServiceError::NoLockedPages => plain("error.noLockedPages"),
-        ServiceError::NoBookScenes => plain("error.noBookScenes"),
+        ServiceError::NoBookScenes | ServiceError::NoShootDays => plain(nothing_key(error)),
         ServiceError::NoPages => plain("error.noPages"),
         ServiceError::LastPlan(_) => plain("error.lastPlan"),
         ServiceError::FewPoints => plain("error.fewPoints"),
@@ -113,6 +113,14 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::NoVersions => plain("error.noVersions"),
         ServiceError::EmptyVersionName => plain("error.versionNameEmpty"),
         ServiceError::VersionCamera(_) => plain("error.versionCamera"),
+    }
+}
+
+/// The key of what a report finds nothing of: scenes of the book or shooting days.
+fn nothing_key(error: &ServiceError) -> &'static str {
+    match error {
+        ServiceError::NoShootDays => "error.noShootDays",
+        _ => "error.noBookScenes",
     }
 }
 
@@ -688,6 +696,7 @@ mod tests {
             ServiceError::BadPick("x".to_owned()),
             ServiceError::UnknownPick("9".to_owned()),
             ServiceError::NoBookScenes,
+            ServiceError::NoShootDays,
             ServiceError::NoDuration,
             ServiceError::EmptyRange,
             ServiceError::Cancelled,

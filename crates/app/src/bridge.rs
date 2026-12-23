@@ -2063,10 +2063,11 @@ pub mod qobject {
 
         /// The shooting schedule (D-79) as JSON: `{ versions: [{ id, name, active }], shown }`,
         /// `shown` the version `id`, else the active one (null without any); empty without a
-        /// project. Ask again when `sessionRevision` changes.
+        /// project. Ask again when `sessionRevision` changes. The reports of the schedule
+        /// (N-24, N-25) are of the version last asked for by id.
         #[qinvokable]
         #[cxx_name = "scheduleJson"]
-        fn schedule_json(self: &Self, id: &QString) -> QString;
+        fn schedule_json(self: Pin<&mut Self>, id: &QString) -> QString;
 
         /// Makes one change of the schedule, a `ScheduleEdit` as JSON; one undo step.
         #[qinvokable]
