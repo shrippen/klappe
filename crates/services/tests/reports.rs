@@ -322,11 +322,12 @@ fn the_overview_offers_the_reports() {
             "dialog",
             "notizen",
             "revisionen",
-            "elemente"
+            "elemente",
+            "agenturen"
         ]
     );
     assert_eq!(ReportRow::all()[0].key, "report.szenen");
-    assert_eq!(overview.reports_ready.len(), 9);
+    assert_eq!(overview.reports_ready.len(), 10);
     assert_eq!(overview.report_formats, ["pdf", "csv", "ods", "xlsx"]);
 }
 
@@ -378,8 +379,11 @@ fn a_book_without_scenes_has_no_report() {
     let mut s = open_struck("report-none", false);
     let path = dir_of("report-none-file").with_extension("csv");
 
-    // The contact list lists no scenes and so has none missing.
-    for report in Report::ALL.into_iter().filter(|r| *r != Report::Contacts) {
+    // The lists of persons list no scenes and so have none missing.
+    for report in Report::ALL
+        .into_iter()
+        .filter(|r| ![Report::Contacts, Report::Agencies].contains(r))
+    {
         let result = s.export_report(report, ReportFormat::Csv, &path, Language::German);
 
         let error = result.unwrap_err();
@@ -623,7 +627,10 @@ fn the_dialogue_view_is_of_the_figure() {
 fn the_view_of_an_empty_book_is_the_files_error() {
     let mut s = open_struck("report-view-none", false);
 
-    for report in Report::ALL.into_iter().filter(|r| *r != Report::Contacts) {
+    for report in Report::ALL
+        .into_iter()
+        .filter(|r| ![Report::Contacts, Report::Agencies].contains(r))
+    {
         let error = s.report_tables(report, "", Language::German).unwrap_err();
 
         assert_eq!(

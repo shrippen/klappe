@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use klappe_services::{Layer, Lock};
+use klappe_services::{Layer, Lock, PersonDetails, ProjectEdit, TeamEdit};
 
 use super::*;
 
@@ -505,4 +505,54 @@ fn a_plan_edit_field_left_out_is_asked_for() {
     let (text, failed) = plan_edit(&mut session, clear);
     assert!(!failed, "{text}");
     assert_eq!(camera_color(&session), Value::Null);
+}
+
+/// N-52: sizes, diet, allergies and the emergency contact reach no tool's answer.
+#[test]
+fn no_tool_tells_the_confidential_details() {
+    const SECRET: &str = "GEHEIMWORT";
+    let mut session = example();
+    let s = session.as_mut().expect("the example opens");
+    let id = s.add_person("Ines", None).expect("a person");
+    let secret = || SECRET.to_owned();
+    s.edit_project(ProjectEdit::Team(TeamEdit::EditPerson {
+        id: id.clone(),
+        name: "Ines".into(),
+        department: None,
+        function: String::new(),
+        agency: secret(),
+        contact: Default::default(),
+        details: Some(Box::new(PersonDetails {
+            clothing_size: secret(),
+            height: secret(),
+            shoe_size: secret(),
+            diet: secret(),
+            allergies: secret(),
+            emergency_name: secret(),
+            emergency_phone: secret(),
+        })),
+    }))
+    .expect("the edit");
+    let (overview, _) = call_on(&mut session, "overview", json!({}));
+    let overview_value: Value = serde_json::from_str(&overview).unwrap_or_default();
+    let scene = &overview_value["scenes"][0];
+    let calls = [
+        ("script", json!({})),
+        (
+            "plan",
+            json!({ "scene": scene["id"], "plan": scene["plans"][0]["id"] }),
+        ),
+        (
+            "location",
+            json!({ "location": overview_value["locations"][0]["id"] }),
+        ),
+        ("plan_edits", json!({})),
+    ];
+
+    assert!(!overview.contains(SECRET), "{overview}");
+    for (name, args) in calls {
+        let (text, failed) = call_on(&mut session, name, args);
+        assert!(!failed, "{name}: {text}");
+        assert!(!text.contains(SECRET), "{name}: {text}");
+    }
 }

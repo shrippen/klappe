@@ -244,6 +244,7 @@ impl Session {
             element_statuses: ElementStatus::ALL.map(ElementStatus::name).into(),
             sheet: self.sheet_view(&shot),
             persons: self.listed_person_rows(),
+            groups: self.agency_rows(),
             departments: Department::ALL.map(Department::name).into(),
             castings: self.casting_rows(),
             numbers_locked: project.team.numbers_locked,

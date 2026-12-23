@@ -7,7 +7,7 @@
 //!                   [--language de|en] [--format pdf|svg|png|csv|ods|xlsx|frames|camera|
 //!                                                shotpages|camerapages|shotfiles|camerafiles|mp4]
 //!                   [--camera <id>]
-//! klappe-cli report --project <folder> --report <szenen|spielorte|figuren|auszug|kontakte|statistik|notizen|revisionen|elemente> --out <file>
+//! klappe-cli report --project <folder> --report <szenen|spielorte|figuren|auszug|kontakte|statistik|notizen|revisionen|elemente|agenturen> --out <file>
 //! klappe-cli report --project <folder> --report dialog --figure <id|name> --out <file>
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
@@ -120,7 +120,7 @@ enum Command {
         /// The project folder.
         #[arg(long)]
         project: PathBuf,
-        /// `szenen`, `spielorte`, `figuren`, `auszug`, `kontakte`, `statistik`, `dialog`, `notizen`, `revisionen` or `elemente`.
+        /// `szenen`, `spielorte`, `figuren`, `auszug`, `kontakte`, `statistik`, `dialog`, `notizen`, `revisionen`, `elemente` or `agenturen`.
         #[arg(long, value_parser = report_arg())]
         report: Report,
         /// The character of `dialog`, by id, name or alias.

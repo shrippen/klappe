@@ -24,11 +24,14 @@ pub enum Report {
     Revisions,
     /// Every element of the book with the scenes and pages that need it (K-70).
     Elements,
+    /// The actors of each agency with the agency's contact and their roles (N-54). It holds
+    /// confidential data, as the contact list does.
+    Agencies,
 }
 
 impl Report {
     /// Every report, in the order the menu offers them.
-    pub const ALL: [Report; 10] = [
+    pub const ALL: [Report; 11] = [
         Report::Scenes,
         Report::Places,
         Report::Cast,
@@ -39,6 +42,7 @@ impl Report {
         Report::Notes,
         Report::Revisions,
         Report::Elements,
+        Report::Agencies,
     ];
 
     /// How surfaces, the command line and the catalogue (`report.<name>`) call the report.
@@ -54,12 +58,13 @@ impl Report {
             Report::Notes => "notizen",
             Report::Revisions => "revisionen",
             Report::Elements => "elemente",
+            Report::Agencies => "agenturen",
         }
     }
 
     /// Whether the report lists the scenes of the book and so has nothing to write without them.
     pub(crate) fn needs_scenes(self) -> bool {
-        self != Report::Contacts
+        !matches!(self, Report::Contacts | Report::Agencies)
     }
 
     /// Whether the report can be written with `versions` locked versions: the revisions

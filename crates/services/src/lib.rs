@@ -129,15 +129,15 @@ pub use klappe_datenblatt::{
 };
 pub use video_options::{VideoOptions, VideoRange, VideoSize, VIDEO_RATES, VIDEO_RATE_DEFAULT};
 pub use views::{
-    AxisChoice, BlockedKind, BlockedRow, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow,
-    Chip, DayView, DoodDayView, DoodLine, ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow,
-    LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow, Marker, NotShot,
-    Overview, PersonRow, PlaceRow, PlanRow, ReportRow, ReportTableView, SceneCard, SceneLinks,
-    SceneRef, SceneRow, SceneUse, ScheduleName, ScheduleView, ScriptFormatRow, ScriptLine,
-    ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone,
-    SetLens, SetShot, SetView, SetupOption, SheetCategory, SheetElement, SheetFigure,
-    SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow, Suggestion, SunTexts,
-    TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
+    AgencyRows, AxisChoice, BlockedKind, BlockedRow, BookLinks, CameraSpot, CastUse, CastingRow,
+    CharacterRow, Chip, DayView, DoodDayView, DoodLine, ElementRow, Elsewhere, FormatCheckRow,
+    Hint, KindRow, LibraryEntry, LinkKind, ListRow, LocationPlace, LocationRow, LookElement,
+    LookRow, Marker, NotShot, Overview, PersonRow, PlaceRow, PlanRow, ReportRow, ReportTableView,
+    SceneCard, SceneLinks, SceneRef, SceneRow, SceneUse, ScheduleName, ScheduleView,
+    ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault,
+    SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory,
+    SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow,
+    Suggestion, SunTexts, TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.
@@ -154,9 +154,9 @@ pub use klappe_model::{
     Contact, Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory,
     ElementStatus, FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Gender,
     Hinge, LensSet, LightKind, LightPreset, LineSlack, LocationKind, Movement, Numbering,
-    ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, Point, Pose, Rig, RoleProfile,
-    RoleSize, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor,
-    ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
+    ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, PersonDetails, Point, Pose, Rig,
+    RoleProfile, RoleSize, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    Sensor, ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
     MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{

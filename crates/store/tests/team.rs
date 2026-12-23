@@ -24,7 +24,6 @@ fn person(id: &str, name: &str) -> Person {
         name: name.into(),
         department: Some(Department::Lighting),
         function: "Oberbeleuchter".into(),
-        agency: "Agentur Licht".into(),
     }
 }
 
@@ -199,4 +198,39 @@ fn the_files_are_part_of_the_tree_and_the_backup() {
         load_backup(&dir).unwrap().unwrap().project.team,
         project.team
     );
+}
+
+/// N-54: an older file holds the agency as a text of the person. Equal texts become one agency,
+/// and a save moves it to `kontakte.toml` without losing anything.
+#[test]
+fn an_agency_text_becomes_an_agency() {
+    let dir = dir("team-agency-text");
+    save(&dir, &Project::new("T"), None).unwrap();
+    let old = "[[person]]\nid = \"p1\"\nname = \"Ines\"\nagency = \"Licht\"\n\n\
+        [[person]]\nid = \"p2\"\nname = \"Jonas\"\nagency = \" Licht \"\n\n\
+        [[person]]\nid = \"p3\"\nname = \"Ole\"\nagency = \"Funke\"\n";
+    fs::write(dir.join("personen.toml"), old).unwrap();
+    fs::write(
+        dir.join("kontakte.toml"),
+        "[[kontakt]]\nperson = \"p1\"\nphone = \"0151\"\n",
+    )
+    .unwrap();
+
+    let loaded = load(&dir).unwrap().project;
+
+    let names = |p: &Project| -> Vec<String> {
+        ["p1", "p2", "p3"]
+            .map(|id| p.team.agency_for(id).unwrap().name.clone())
+            .into()
+    };
+    assert_eq!(names(&loaded), ["Licht", "Licht", "Funke"]);
+    assert_eq!(loaded.team.agencies.len(), 2);
+    assert_eq!(loaded.team.contacts["p1"].phone, "0151");
+    assert_eq!(load(&dir).unwrap().project.team, loaded.team);
+
+    save(&dir, &loaded, None).unwrap();
+    assert!(!fs::read_to_string(dir.join("personen.toml"))
+        .unwrap()
+        .contains("agency"));
+    assert_eq!(load(&dir).unwrap().project.team, loaded.team);
 }

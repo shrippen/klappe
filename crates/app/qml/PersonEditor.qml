@@ -4,8 +4,8 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 
-// D-26: one person of the team. Name, department, function and agency, and the contact: phone,
-// mail and address (one line each). Without an `item` the form makes a new person: name and
+// D-26, N-52, N-54: one person of the team. Name, department, function and agency, the contact:
+// phone, mail and address (one line each), and the folded details. Without an `item` the form makes a new person: name and
 // department only, the rest is changed afterwards. Deleting asks first and says that the castings
 // and responsibilities of the person go too.
 EditorPane {
@@ -13,6 +13,14 @@ EditorPane {
 
     /// The department names in the catalogue's order.
     property var departments: []
+    /// The agencies, `{ id, name }` each.
+    property var agencies: []
+    /// The agency the box stands for, "" for none; a new name makes one on apply.
+    property string agencyName: ""
+    readonly property var agencyNames: {
+        const names = agencies.map(a => a.name)
+        return agencyName === "" || names.indexOf(agencyName) >= 0 ? names : names.concat([agencyName])
+    }
     /// What the department box stands for: it falls back to its first entry when its model
     /// changes, so the choice is kept here.
     property string chosen: ""
@@ -29,17 +37,24 @@ EditorPane {
 
     values: function () {
         return [item.name, item.department, item.function, item.agency, item.phone, item.mail, item.address]
+            .concat(more.stored(item))
     }
 
     load: function () {
         nameField.text = item ? item.name : ""
         chosen = item && item.department ? item.department : ""
         functionField.text = item ? item.function : ""
-        agencyField.text = item ? item.agency : ""
+        agencyName = item ? item.agency : ""
         phoneField.text = item ? item.phone : ""
         mailField.text = item ? item.mail : ""
         addressField.text = item ? item.address : ""
+        more.show(item)
         showDepartment()
+        showAgency()
+    }
+
+    function showAgency() {
+        agencyBox.currentIndex = agencyName === "" ? 0 : agencyNames.indexOf(agencyName) + 1
     }
 
     function showDepartment() {
@@ -47,6 +62,7 @@ EditorPane {
     }
 
     onDepartmentsChanged: showDepartment()
+    onAgenciesChanged: showAgency()
 
     // One edit for the whole form, only when something changed: one undo step.
     submit: function () {
@@ -54,12 +70,13 @@ EditorPane {
             return controller.addPerson(nameField.text, chosenDepartment())
         }
         const changed = nameField.text !== item.name || chosenDepartment() !== (item.department || "")
-            || functionField.text !== item.function || agencyField.text !== item.agency
+            || functionField.text !== item.function || agencyName !== item.agency
             || phoneField.text !== item.phone || mailField.text !== item.mail
-            || addressField.text !== item.address
+            || addressField.text !== item.address || more.differs(item)
         return !changed || controller.editPerson(item.id, nameField.text, chosenDepartment(),
-                                                 functionField.text, agencyField.text,
-                                                 phoneField.text, mailField.text, addressField.text)
+                                                 functionField.text, agencyName,
+                                                 phoneField.text, mailField.text, addressField.text,
+                                                 more.differs(item) ? JSON.stringify(more.typed()) : "")
     }
     remove: function () { return controller.removePerson(item.id) }
 
@@ -92,12 +109,22 @@ EditorPane {
     }
 
     KanteSectionLabel { visible: form.item !== null; text: form.texts.t("team.agency") }
-    KanteTextField {
-        id: agencyField
-        objectName: "agencyField"
+    KanteSearchCombo {
+        id: agencyBox
+        objectName: "agencyBox"
         visible: form.item !== null
         Layout.fillWidth: true
         Accessible.name: form.texts.t("team.agency")
+        allowNew: true
+        newText: form.texts.t("team.newAgency")
+        model: [form.texts.t("team.noAgency")].concat(form.agencyNames)
+        // The agencies may have moved in the list.
+        onModelChanged: form.showAgency()
+        onActivated: index => form.agencyName = index > 0 ? form.agencyNames[index - 1] : ""
+        onNewEntered: text => {
+            form.agencyName = text.trim()
+            form.showAgency()
+        }
     }
 
     KanteSectionLabel { visible: form.item !== null; text: form.texts.t("team.phone") }
@@ -125,5 +152,13 @@ EditorPane {
         visible: form.item !== null
         Layout.fillWidth: true
         Accessible.name: form.texts.t("team.address")
+    }
+
+    PersonMore {
+        id: more
+        objectName: "personMore"
+        visible: form.item !== null
+        Layout.fillWidth: true
+        texts: form.texts
     }
 }

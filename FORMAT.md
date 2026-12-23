@@ -17,7 +17,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── breakdown/looks.toml  Looks der Figuren, je ein [[look]] (optional)
 ├── breakdown/szenen/<id>.toml  Szenenblatt der Szene <id> (optional)
 ├── personen.toml        Personen, Besetzung, Cast-Nummern gesperrt (optional)
-├── kontakte.toml        Telefon, Mail, Adresse und Sperrzeiten je Person, getrennt von den Personen (optional)
+├── kontakte.toml        Vertrauliches: Kontakt, Angaben und Sperrzeiten je Person, Agenturen, Verteiler (optional)
 ├── drehplan/<id>.toml   eine Version des Drehplans: Drehtage und Streifen (optional)
 ├── bilder/<name>.png    Bilder für Hintergründe (PNG, JPEG), vom Nutzer hinzugefügt
 ├── fotos/<hash>.jpg     Fotos der Drehorte, von Klappe geschrieben (optional)
@@ -622,7 +622,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Neben-, `minor` Kleindarsteller, `extra` Komparse), `age_from` und `age_to` (Spielalter in
   Jahren, 0 bis 120, `age_from` nicht über `age_to`), `gender` (`female`, `male`, `diverse`;
   fehlt: keine Angabe), `summary` (ein Satz), `description` (mehrzeilig) und `photo` (das eine
-  Foto der Rolle, `"fotos/<hash>.jpg"`, siehe Fotos; ein anderer Pfad lädt nicht). Jeder Schlüssel ist
+  Foto der Rolle, `"fotos/<hash>.jpg"`, siehe Fotos; ein anderer Pfad lädt nicht), `off_only`
+  (nur im Off) und `minor` (minderjährig; beide N-53, nur als `true` geschrieben). Jeder Schlüssel ist
   optional; leere werden nicht geschrieben, ohne Inhalt fehlt die Tabelle. Ein Alter außerhalb
   der Grenzen lädt nicht. Keine neue Formatversion: ältere Fassungen verlieren das Profil beim
   Speichern.
@@ -656,7 +657,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Kameras und Wegen übersprungen; ist ihre `id` sonst schon vergeben (eigen oder eingebaut), bekommt sie
   eine freie (`id-2`, `id-3` …).
 - **Team (Besetzung/Team):** `personen.toml` hat je Person ein `[[person]]` mit `id` (zufällig,
-  stabil), `name`, `department` (nur geschrieben, wenn gesetzt), `function` und `agency` (nur
+  stabil), `name`, `department` (nur geschrieben, wenn gesetzt), `function` (nur
   geschrieben, wenn nicht leer) und je Rolle ein `[[besetzung]]` mit `character` (die Figuren-Id),
   `fixed` (die Id der festen Person, immer auch in `proposed`), `proposed` (Personen-Ids in der
   Folge der Vorschläge) und `cast_number` (die gespeicherte Cast-Nummer, 1 oder mehr: von Hand
@@ -669,8 +670,14 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `production`, `unit-management`, `casting`, `camera`, `lighting`, `sound`, `production-design`,
   `set-decoration`, `props`, `costume`, `makeup`, `editing`, `vfx`, `sfx`, `stunt`, `cast` (in
   dieser Folge). `kontakte.toml` hat je Person mit Kontakt ein `[[kontakt]]` mit `person` (die
-  Personen-Id), `phone`, `mail` und `address` (mehrzeilig möglich; je nur geschrieben, wenn nicht
-  leer), nach Personen-Id sortiert; sie steht in einer eigenen Datei als Grenze für Rechte
+  Personen-Id), `phone`, `mail` und `address` (mehrzeilig möglich), `agency` (die Id der
+  Agentur) und den weiteren Angaben `clothing_size`, `height`, `shoe_size`, `diet`, `allergies`,
+  `emergency_name` und `emergency_phone` (N-52; je nur geschrieben, wenn nicht leer), nach
+  Personen-Id sortiert. Daneben je Agentur ein `[[agentur]]` mit `id`, `name`, `contact_person`,
+  `phone` und `mail` und je Verteiler ein `[[verteiler]]` mit `id`, `name`, `persons` und
+  `agencies` (Ids; leere Werte werden nicht geschrieben; N-54). Ältere Dateien mit `agency` als
+  Text an der Person in `personen.toml` laden weiter: gleicher Text wird eine Agentur (`a1`,
+  `a2`, …), ein Speichern verschiebt sie nach `kontakte.toml`. Die Datei steht in einer eigenen Datei als Grenze für Rechte
   (`planung/DATENMODELL.md`, Abschnitt 10). Beide Dateien sind optional und fehlen, solange es
   nichts gibt. Jede `id` und jede `person` kommt einmal vor und ist nicht leer, jede `character`
   einmal, eine unbekannte `department`, eine `cast_number` von 0 oder eine, die zwei

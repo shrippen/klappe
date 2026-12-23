@@ -1,11 +1,12 @@
 //! The team (DATENMODELL §3): `personen.toml` (persons, casting, whether the cast numbers are
-//! locked) and `kontakte.toml` (how to reach the persons and when they cannot be had, a file of
-//! its own for the rights of DATENMODELL §10). Both are optional.
+//! locked) and `kontakte.toml` (all that is confidential: how to reach the persons, their
+//! details, agencies, distribution lists and when they cannot be had; a file of its own for the
+//! rights of DATENMODELL §10). Both are optional.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 
-use klappe_model::{Blocked, Casting, Contact, Person, Team};
+use klappe_model::{Agency, Blocked, Casting, Contact, MailingList, Person, PersonDetails, Team};
 use serde::{Deserialize, Serialize};
 
 use crate::files;
@@ -30,24 +31,50 @@ struct People {
 struct Contacts {
     #[serde(default)]
     kontakt: Vec<Entry>,
+    #[serde(default, rename = "agentur", skip_serializing_if = "Vec::is_empty")]
+    agencies: Vec<Agency>,
+    #[serde(default, rename = "verteiler", skip_serializing_if = "Vec::is_empty")]
+    lists: Vec<MailingList>,
 }
 
-/// One `[[kontakt]]`: the contact of a person and, below it, the times they cannot be had.
+/// One `[[kontakt]]`: the contact of a person, their agency and details and, below them, the
+/// times they cannot be had.
 #[derive(Serialize, Deserialize)]
 struct Entry {
     person: String,
     #[serde(flatten)]
     contact: Contact,
+    /// The agency's id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    agency: Option<String>,
+    #[serde(flatten)]
+    details: PersonDetails,
     #[serde(default, rename = "sperrzeit", skip_serializing_if = "Vec::is_empty")]
     blocked: Vec<Blocked>,
+}
+
+/// The agency as a text of the person in `personen.toml`, as older files have it.
+#[derive(Deserialize)]
+struct TextAgencies {
+    #[serde(default)]
+    person: Vec<TextAgency>,
+}
+
+#[derive(Deserialize)]
+struct TextAgency {
+    id: String,
+    #[serde(default)]
+    agency: String,
 }
 
 /// The team of the folder `dir`; ids that name no person or character are left in.
 pub(crate) fn load(dir: &Path) -> Result<Team, StoreError> {
     let mut team = Team::default();
 
+    let mut texts = Vec::new();
     let path = dir.join(PEOPLE_FILE);
     if files::exists(&path)? {
+        texts = files::read_toml::<TextAgencies>(&path)?.person;
         let people: People = files::read_toml(&path)?;
         check_people(&people.person, &people.besetzung)
             .map_err(|message| StoreError::Parse { path, message })?;
@@ -60,22 +87,84 @@ pub(crate) fn load(dir: &Path) -> Result<Team, StoreError> {
     if files::exists(&path)? {
         let contacts: Contacts = files::read_toml(&path)?;
         let entries: Vec<&str> = contacts.kontakt.iter().map(|e| e.person.as_str()).collect();
-        let checked =
-            files::check_entry_ids(entries, NO_ID).and_then(|()| check_entries(&contacts.kontakt));
+        let checked = files::check_entry_ids(entries, NO_ID)
+            .and_then(|()| check_entries(&contacts.kontakt))
+            .and_then(|()| check_groups(&contacts.agencies, &contacts.lists));
         checked.map_err(|message| StoreError::Parse { path, message })?;
 
+        team.agencies = contacts.agencies;
+        team.lists = contacts.lists;
         for entry in contacts.kontakt {
-            if !entry.blocked.is_empty() {
-                team.blocked.insert(entry.person.clone(), entry.blocked);
-            }
-            // A person kept only for blocked times has no contact.
-            if !entry.contact.is_empty() {
-                team.contacts.insert(entry.person, entry.contact);
-            }
+            take_entry(&mut team, entry);
         }
     }
+    take_text_agencies(&mut team, texts);
 
     Ok(team)
+}
+
+/// Sorts the parts of one `[[kontakt]]` into the team; a part that says nothing is left out.
+fn take_entry(team: &mut Team, entry: Entry) {
+    if !entry.blocked.is_empty() {
+        team.blocked.insert(entry.person.clone(), entry.blocked);
+    }
+    if let Some(agency) = entry.agency {
+        team.agency_of.insert(entry.person.clone(), agency);
+    }
+    if !entry.details.is_empty() {
+        team.details.insert(entry.person.clone(), entry.details);
+    }
+    // A person kept only for blocked times has no contact.
+    if !entry.contact.is_empty() {
+        team.contacts.insert(entry.person, entry.contact);
+    }
+}
+
+/// Makes agencies of the texts of older files: equal texts become one agency. A person who
+/// already has an agency keeps it. The ids follow from the files alone, so loading them twice
+/// gives the same team.
+///
+/// `agency = "Nordlicht"` at p1 and p2 ──► `[[agentur]] id = "a1"`, both `agency = "a1"`
+fn take_text_agencies(team: &mut Team, texts: Vec<TextAgency>) {
+    for text in texts {
+        let name = text.agency.trim();
+        if name.is_empty() || team.agency_of.contains_key(&text.id) {
+            continue;
+        }
+
+        let known = team.agencies.iter().find(|a| a.name == name);
+        let id = match known {
+            Some(agency) => agency.id.clone(),
+            None => {
+                let id = free_agency_id(&team.agencies);
+                team.agencies.push(Agency {
+                    id: id.clone(),
+                    name: name.to_owned(),
+                    ..Agency::default()
+                });
+                id
+            }
+        };
+        team.agency_of.insert(text.id, id);
+    }
+}
+
+/// The first of `a1`, `a2`, … no agency has.
+fn free_agency_id(agencies: &[Agency]) -> String {
+    let mut number = 1;
+    loop {
+        let id = format!("a{number}");
+        if agencies.iter().all(|a| a.id != id) {
+            return id;
+        }
+        number += 1;
+    }
+}
+
+/// Ids of agencies and lists are not empty and used once.
+fn check_groups(agencies: &[Agency], lists: &[MailingList]) -> Result<(), String> {
+    files::check_entry_ids(agencies.iter().map(|a| a.id.as_str()), NO_ID)?;
+    files::check_entry_ids(lists.iter().map(|l| l.id.as_str()), NO_ID)
 }
 
 /// Ids are not empty and used once; one casting per character; a stored number is above 0 and
@@ -141,31 +230,45 @@ pub(crate) fn encode(dir: &Path, team: &Team) -> Result<Vec<OptionalFile>, Store
     };
 
     let contacts_path = dir.join(CONTACTS_FILE);
-    let held = entries(team);
-    let contacts = match held.is_empty() {
-        true => None,
-        false => {
-            check_entries(&held).map_err(|message| StoreError::Parse {
-                path: contacts_path.clone(),
-                message,
-            })?;
-            Some(files::encode_toml(
-                &contacts_path,
-                &Contacts { kontakt: held },
-            )?)
-        }
-    };
+    let contacts = encode_contacts(&contacts_path, team)?;
 
-    Ok(vec![(path, people), (contacts_path, contacts)])
+    // The contacts first: a crash in between never loses the agency an older file held.
+    Ok(vec![(contacts_path, contacts), (path, people)])
 }
 
-/// The entries of `kontakte.toml`, by person id: everyone with a contact or a blocked time.
+/// `kontakte.toml`; `None` when there is nothing for it.
+fn encode_contacts(path: &Path, team: &Team) -> Result<Option<Vec<u8>>, StoreError> {
+    let held = entries(team);
+    if held.is_empty() && team.agencies.is_empty() && team.lists.is_empty() {
+        return Ok(None);
+    }
+
+    check_entries(&held)
+        .and_then(|()| check_groups(&team.agencies, &team.lists))
+        .map_err(|message| StoreError::Parse {
+            path: path.to_owned(),
+            message,
+        })?;
+    let file = Contacts {
+        kontakt: held,
+        agencies: team.agencies.clone(),
+        lists: team.lists.clone(),
+    };
+
+    files::encode_toml(path, &file).map(Some)
+}
+
+/// The entries of `kontakte.toml`, by person id: everyone with a contact, an agency, details or
+/// a blocked time.
 fn entries(team: &Team) -> Vec<Entry> {
     let reachable = team.contacts.iter().filter(|(_, c)| !c.is_empty());
+    let described = team.details.iter().filter(|(_, d)| !d.is_empty());
     let away = team.blocked.iter().filter(|(_, b)| !b.is_empty());
     let persons: BTreeSet<&String> = reachable
         .map(|(p, _)| p)
+        .chain(described.map(|(p, _)| p))
         .chain(away.map(|(p, _)| p))
+        .chain(team.agency_of.keys())
         .collect();
 
     persons
@@ -173,6 +276,8 @@ fn entries(team: &Team) -> Vec<Entry> {
         .map(|person| Entry {
             person: person.clone(),
             contact: team.contacts.get(person).cloned().unwrap_or_default(),
+            agency: team.agency_of.get(person).cloned(),
+            details: team.details.get(person).cloned().unwrap_or_default(),
             blocked: team.blocked.get(person).cloned().unwrap_or_default(),
         })
         .collect()

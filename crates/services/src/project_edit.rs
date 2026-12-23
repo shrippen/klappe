@@ -13,6 +13,7 @@ use klappe_script::same_number;
 use crate::error::ServiceError;
 use crate::field::Field;
 
+mod agencies;
 mod blocked;
 mod breakdown;
 mod copy;

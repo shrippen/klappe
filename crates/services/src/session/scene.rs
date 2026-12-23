@@ -232,6 +232,28 @@ impl Session {
         })
     }
 
+    /// Adds the agency and returns its id; undoable. Refused like `AddAgency`.
+    pub fn add_agency(&mut self, name: &str) -> Result<String, ServiceError> {
+        let edit = ProjectEdit::Team(TeamEdit::AddAgency {
+            name: name.to_owned(),
+        });
+
+        self.add_and_name(edit, |p| {
+            p.team.agencies.iter().map(|a| a.id.as_str()).collect()
+        })
+    }
+
+    /// Adds the distribution list and returns its id; undoable. Refused like `AddList`.
+    pub fn add_list(&mut self, name: &str) -> Result<String, ServiceError> {
+        let edit = ProjectEdit::Team(TeamEdit::AddList {
+            name: name.to_owned(),
+        });
+
+        self.add_and_name(edit, |p| {
+            p.team.lists.iter().map(|l| l.id.as_str()).collect()
+        })
+    }
+
     /// Adds the look of `character` and returns its id; undoable. Refused like `AddLook`.
     pub fn add_look(&mut self, character: &str, name: &str) -> Result<String, ServiceError> {
         let edit = ProjectEdit::Breakdown(BreakdownEdit::AddLook {

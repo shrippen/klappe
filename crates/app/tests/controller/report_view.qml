@@ -68,7 +68,7 @@ Item {
             view.visible = true
 
             // The list is the controller's, every report once; only the revisions wait for a version.
-            if (view.reports.length !== 10 || view.ready.includes("revisionen") || !view.ready.includes("szenen")) {
+            if (view.reports.length !== 11 || view.ready.includes("revisionen") || !view.ready.includes("szenen")) {
                 return fail("the list: " + JSON.stringify(view.reports) + " ready " + JSON.stringify(view.ready))
             }
 

@@ -2255,6 +2255,7 @@ pub mod qobject {
             phone: &QString,
             mail: &QString,
             address: &QString,
+            details: &QString,
         ) -> bool;
 
         /// Takes the person out of every casting and every element's answer too.
@@ -2314,6 +2315,59 @@ pub mod qobject {
             from: &QString,
             to: &QString,
         ) -> bool;
+
+        /// The two marks of the role's profile (N-53): only heard, and a child's part.
+        #[qinvokable]
+        #[cxx_name = "setRoleFlags"]
+        fn set_role_flags(
+            self: Pin<&mut Self>,
+            character: &QString,
+            off_only: bool,
+            minor: bool,
+        ) -> bool;
+
+        /// The new agency's id (N-54); empty when it was refused.
+        #[qinvokable]
+        #[cxx_name = "addAgency"]
+        fn add_agency(self: Pin<&mut Self>, name: &QString) -> QString;
+
+        #[qinvokable]
+        #[cxx_name = "editAgency"]
+        fn edit_agency(
+            self: Pin<&mut Self>,
+            id: &QString,
+            name: &QString,
+            contact_person: &QString,
+            phone: &QString,
+            mail: &QString,
+        ) -> bool;
+
+        #[qinvokable]
+        #[cxx_name = "removeAgency"]
+        fn remove_agency(self: Pin<&mut Self>, id: &QString) -> bool;
+
+        /// The new distribution list's id (N-54); empty when it was refused.
+        #[qinvokable]
+        #[cxx_name = "addList"]
+        fn add_list(self: Pin<&mut Self>, name: &QString) -> QString;
+
+        #[qinvokable]
+        #[cxx_name = "renameList"]
+        fn rename_list(self: Pin<&mut Self>, id: &QString, name: &QString) -> bool;
+
+        /// `persons` and `agencies` are JSON arrays of ids.
+        #[qinvokable]
+        #[cxx_name = "setListMembers"]
+        fn set_list_members(
+            self: Pin<&mut Self>,
+            id: &QString,
+            persons: &QString,
+            agencies: &QString,
+        ) -> bool;
+
+        #[qinvokable]
+        #[cxx_name = "removeList"]
+        fn remove_list(self: Pin<&mut Self>, id: &QString) -> bool;
 
         /// The character's cast number as typed; empty gives it back to the book. False when
         /// it is no number or another character has it.
@@ -2398,6 +2452,7 @@ use cxx_qt_lib::QString;
 pub use state::ControllerRust;
 
 mod abgleich;
+mod agencies;
 mod arm;
 mod assistant;
 mod blocked;
