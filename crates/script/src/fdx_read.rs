@@ -11,7 +11,7 @@ use crate::paragraphs::{
     centered_lines, cue, no_blank_lines, unwrap_parens, CENTERED_KEYS, CONTACT, DRAFT_DATE,
 };
 use crate::xml::{parse_xml, Node, XmlError};
-use crate::{Element, Script};
+use crate::{Element, Noted, Script};
 
 /// Reads an FDX file. Paragraph types FDX has beyond the screenplay's (`Shot`, `General`,
 /// `Cast List`) become action; empty paragraphs are dropped. The loss says what Fountain could
@@ -95,7 +95,7 @@ fn read_paragraph(par: &Node, dual: bool, out: &mut Out) {
 
     let element = match kind {
         fdx::HEADING => Element::SceneHeading {
-            text: text.to_owned(),
+            text: Noted::heading(text),
             number: par
                 .attr(NUMBER)
                 .filter(|n| !n.is_empty())

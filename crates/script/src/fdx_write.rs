@@ -5,10 +5,11 @@ use crate::fdx::{
     NEW_PAGE, NUMBER, PARAGRAPH, PARENTHETICAL, RIGHT, ROOT, STYLE, TEXT, TITLE_PAGE, TRANSITION,
     TYPE, YES,
 };
-use crate::paragraphs::{block_end, style_runs, text_without_notes, Style};
+use crate::inline::inline_notes;
+use crate::paragraphs::{block_end, style_runs, Style};
 use crate::title::TITLE_KEYS;
 use crate::xml::{Kid, Node};
-use crate::{Element, Script};
+use crate::{Element, Noted, Script};
 
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?>\n";
 /// The key of the draft date in `TITLE_KEYS`: it sits at the right of the sheet.
@@ -159,14 +160,14 @@ impl Writer {
                 name, extension, ..
             } => {
                 let text = match extension {
-                    Some(ext) => format!("{name} ({ext})"),
+                    Some(ext) => format!("{} ({})", name.typed(), ext.typed()).into(),
                     None => name.clone(),
                 };
                 self.raw_par(CHARACTER, &text)
             }
             Element::Parenthetical(text) => self.par(PARENTHETICAL, &format!("({text})")),
             Element::Dialogue(text) => self.par(DIALOGUE, text),
-            Element::Transition(text) => self.raw_par(TRANSITION, text),
+            Element::Transition(text) => self.raw_par(TRANSITION, &Noted::from(text.as_str())),
             Element::Centered(text) => {
                 let par = self.par(ACTION, text);
                 par.with_attr(ALIGNMENT, CENTER)
@@ -186,13 +187,11 @@ impl Writer {
 
     /// A paragraph whose text is no inline Fountain (heading, name, transition): one run, as
     /// is, without its notes, which FDX has no place for and which are counted.
-    fn raw_par(&mut self, kind: &str, text: &str) -> Node {
-        let mut notes = Vec::new();
-        let text = text_without_notes(text, &mut notes);
-        self.loss.notes += notes.len();
+    fn raw_par(&mut self, kind: &str, text: &Noted) -> Node {
+        self.loss.notes += inline_notes(text.typed()).len();
 
         let mut par = Node::new(PARAGRAPH).with_attr(TYPE, kind);
-        par.kids.push(Kid::Node(Node::new(TEXT).with_text(&text)));
+        par.kids.push(Kid::Node(Node::new(TEXT).with_text(text)));
 
         par
     }

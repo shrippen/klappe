@@ -2,12 +2,14 @@
 
 use super::shown::Shown;
 use super::wrap::{wrap, wrap_slack};
-use super::{
-    Align, ContdAfterAction, Line, Margin, PageKind, PageOptions, Words, LINE_SLACK, TEXT_COLUMNS,
-};
+use super::{Align, Line, Margin, PageKind, PageOptions, Words, LINE_SLACK, TEXT_COLUMNS};
 use crate::Element;
 use klappe_model::LineSlack;
 use std::ops::Range;
+
+mod dialogue;
+
+use dialogue::dialogue;
 
 /// A block cut in two keeps at least this many rows (not counting the name) on each page.
 pub(super) const MIN_SPLIT_ROWS: usize = 2;
@@ -146,6 +148,24 @@ impl Part {
         }
     }
 
+    /// Whether the part was notes only: it takes no room, not even a block of its own.
+    fn is_notes(&self, typed: &str) -> bool {
+        self.shown.text.trim().is_empty() && !typed.trim().is_empty()
+    }
+
+    /// Whether nothing of the part stands at or behind byte `offset` of `element`.
+    fn ends_before(&self, element: usize, offset: usize) -> bool {
+        if self.element != element {
+            return self.element < element;
+        }
+        let at = self.shown.raw.partition_point(|r| *r < offset);
+
+        self.shown
+            .text
+            .get(at..)
+            .is_some_and(|t| t.trim().is_empty())
+    }
+
     fn at(mut self, x: usize, width: usize) -> Self {
         self.x = x;
         self.width = width;
@@ -183,7 +203,7 @@ impl Part {
         // The first row starts where the part does, even if a mark comes before its first
         // visible character: `**INT. X**` is a heading at offset 0.
         let offset = match range.start {
-            0 => self.base,
+            0 => self.base + self.shown.skipped,
             at => self.shown.raw[at],
         };
         let room = self.width.saturating_sub(text.chars().count());
@@ -329,6 +349,8 @@ pub(super) enum Hit {
     Before,
     /// Inside: the block cut in two there.
     Inside(Block, Block),
+    /// Behind everything the block prints.
+    After,
     /// Nowhere the text can be cut at.
     Nowhere,
 }
@@ -384,36 +406,65 @@ impl Block {
     }
 
     /// Where a locked page starting at `offset` bytes into the text of `element` falls in
-    /// the block: the cut gives the dialogue its `(MORE)` and `(CONT'D)` like any other.
+    /// the block: the cut gives the dialogue its `(MORE)` and `(CONT'D)` like any other. A
+    /// start on what is not printed (a note) moves to the next part that is.
     pub(super) fn hit(&self, element: usize, offset: usize, words: Words) -> Hit {
-        let Body::Single(parts) = &self.body else {
-            return Hit::Nowhere;
+        match &self.body {
+            Body::Single(parts) => self.hit_column(parts, element, offset, words),
+            // Two columns are not cut; a start behind both still holds.
+            Body::Dual(left, right)
+                if left
+                    .iter()
+                    .chain(right)
+                    .all(|p| p.ends_before(element, offset)) =>
+            {
+                Hit::After
+            }
+            _ => Hit::Nowhere,
+        }
+    }
+
+    fn hit_column(&self, parts: &[Part], element: usize, offset: usize, words: Words) -> Hit {
+        let next = parts.iter().position(|p| p.element >= element && !p.added);
+        let Some(i) = next else {
+            return Hit::After;
         };
-        let found = parts.iter().position(|p| p.element == element && !p.added);
-        let Some(i) = found else {
-            return Hit::Nowhere;
-        };
+        // The element prints nothing: the page starts with the one that does.
+        if parts[i].element > element {
+            return self.hit_part(parts, i, words);
+        }
         if offset < parts[i].base {
             return Hit::Nowhere;
         }
         // The first visible byte from the typed `offset` on; a mark before it is skipped.
         let at = parts[i].shown.raw.partition_point(|r| *r < offset);
-
-        // Between parts; a name stays with the words after it.
         if at == 0 {
-            if i == 0 || parts[i - 1].kind == PageKind::Character {
-                return Hit::Before;
-            }
-
-            return self.cut_spot(parts, i, 0, words);
+            return self.hit_part(parts, i, words);
         }
 
         let text = &parts[i].shown.text;
-        if !text.is_char_boundary(at) || text.get(at..).is_none_or(|t| t.trim().is_empty()) {
+        // The page began with what is not printed any more, the notes at the part's end.
+        if text.get(at..).is_some_and(|t| t.trim().is_empty()) {
+            if i + 1 == parts.len() {
+                return Hit::After;
+            }
+
+            return self.hit_part(parts, i + 1, words);
+        }
+        if !text.is_char_boundary(at) {
             return Hit::Nowhere;
         }
 
         self.cut_spot(parts, i, at, words)
+    }
+
+    /// A start at the top of part `i`; a name stays with the words after it.
+    fn hit_part(&self, parts: &[Part], i: usize, words: Words) -> Hit {
+        if i == 0 || parts[i - 1].kind == PageKind::Character {
+            return Hit::Before;
+        }
+
+        self.cut_spot(parts, i, 0, words)
     }
 
     fn cut_spot(&self, parts: &[Part], i: usize, at: usize, words: Words) -> Hit {
@@ -652,8 +703,11 @@ fn one(
         }
         // Words without a name above them print as action.
         Element::Action(text) | Element::Dialogue(text) | Element::Parenthetical(text) => {
-            speaker.after_action = true;
             let mut part = Part::new(PageKind::Action, i, text.clone());
+            if part.is_notes(text) {
+                return 1;
+            }
+            speaker.after_action = true;
             part.cut = Cut::BetweenSentences;
             out.push(Block::new(BLOCK_SPACE, vec![part]));
         }
@@ -665,10 +719,16 @@ fn one(
         }
         Element::Centered(text) => {
             let part = Part::new(PageKind::Centered, i, text.clone());
+            if part.is_notes(text) {
+                return 1;
+            }
             out.push(Block::new(BLOCK_SPACE, vec![part]));
         }
         Element::Lyrics(text) => {
             let part = Part::new(PageKind::Lyrics, i, text.clone());
+            if part.is_notes(text) {
+                return 1;
+            }
             // Lines of one song stay together.
             let joined = matches!(
                 i.checked_sub(1).map(|p| &elements[p]),
@@ -685,115 +745,4 @@ fn one(
     }
 
     1
-}
-
-/// A name and what it says; a second voice (`^`) joins the block before it.
-fn dialogue(
-    elements: &[Element],
-    i: usize,
-    options: &PageOptions,
-    speaker: &mut Speaker,
-    out: &mut Vec<Block>,
-) -> usize {
-    let Element::Character {
-        name,
-        extension,
-        dual,
-    } = &elements[i]
-    else {
-        return 1;
-    };
-
-    let mut cue = name.to_uppercase();
-    if let Some(ext) = extension {
-        cue.push_str(&format!(" ({ext})"));
-    }
-    let again = speaker.name.as_deref() == Some(name.as_str()) && speaker.after_action;
-    if again && options.contd_after_action == ContdAfterAction::On && !*dual {
-        cue = with_contd(&cue, options.words.contd);
-    }
-    *speaker = Speaker {
-        name: Some(name.clone()),
-        after_action: false,
-    };
-
-    let side = *dual;
-    let cue = Part::new(PageKind::Character, i, cue);
-    let mut parts = vec![if side {
-        cue.at(DUAL_CHARACTER_X, DUAL_CHARACTER_WIDTH)
-    } else {
-        cue
-    }];
-    let mut used = 1;
-
-    while let Some(element) = elements.get(i + used) {
-        match element {
-            Element::Parenthetical(text) => {
-                let part = Part::new(PageKind::Parenthetical, i + used, format!("({text})"));
-                parts.push(if side {
-                    part.at(DUAL_PAREN_X, DUAL_PAREN_WIDTH)
-                } else {
-                    part
-                });
-            }
-            Element::Dialogue(text) => {
-                let mut part = Part::new(PageKind::Dialogue, i + used, text.clone());
-                part.cut = Cut::BetweenSentences;
-                parts.push(if side { part.at(0, DUAL_WIDTH) } else { part });
-            }
-            _ => break,
-        }
-        used += 1;
-    }
-
-    if *dual {
-        join_dual(parts, out);
-        return used;
-    }
-    out.push(Block::new(BLOCK_SPACE, parts));
-
-    used
-}
-
-/// Puts the second voice beside the dialogue block before it; alone, it stays a block of
-/// its own in the left column.
-fn join_dual(right: Vec<Part>, out: &mut Vec<Block>) {
-    let left = match out.pop() {
-        Some(Block {
-            body: Body::Single(parts),
-            before,
-            ..
-        }) if parts.first().is_some_and(|p| p.kind == PageKind::Character) => Some((parts, before)),
-        Some(other) => {
-            out.push(other);
-            None
-        }
-        None => None,
-    };
-    let Some((left, before)) = left else {
-        out.push(Block::new(BLOCK_SPACE, right));
-        return;
-    };
-
-    // The first voice was set at full width; narrow it to its column.
-    let left = left.into_iter().map(narrow).collect();
-    let right = right.into_iter().map(|mut p| {
-        p.x += DUAL_RIGHT_X;
-        p
-    });
-    let mut block = Block::new(before, Vec::new());
-    block.body = Body::Dual(left, right.collect());
-    out.push(block);
-}
-
-fn narrow(mut part: Part) -> Part {
-    let (x, width) = match part.kind {
-        PageKind::Character => (DUAL_CHARACTER_X, DUAL_CHARACTER_WIDTH),
-        PageKind::Parenthetical => (DUAL_PAREN_X, DUAL_PAREN_WIDTH),
-        _ => (0, DUAL_WIDTH),
-    };
-    part.x = x;
-    part.width = width;
-
-    part
 }

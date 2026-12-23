@@ -40,8 +40,8 @@ pub(crate) fn shown(scene: &[Line]) -> Vec<Shown> {
             Line::Character {
                 name, extension, ..
             } => match extension {
-                Some(x) => ("character", format!("{name} ({x})")),
-                None => ("character", name.clone()),
+                Some(x) => ("character", format!("{} ({})", &**name, &**x)),
+                None => ("character", name.to_string()),
             },
             Line::Parenthetical(t) => ("parenthetical", format!("({t})")),
             Line::Dialogue(t) => ("dialogue", t.clone()),

@@ -115,7 +115,7 @@ mod tests {
 
     fn cue(name: &str, links: &[f64]) -> Entry {
         let element = Element::Character {
-            name: name.to_owned(),
+            name: name.into(),
             extension: None,
             dual: false,
         };

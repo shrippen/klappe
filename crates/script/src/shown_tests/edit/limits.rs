@@ -80,7 +80,7 @@ fn a_cue_cannot_end_with_a_caret() {
 }
 
 #[test]
-fn a_note_behind_a_parenthetical_makes_it_speech() {
+fn a_note_behind_a_parenthetical_leaves_it_one() {
     let source = "Hallo[[n]]";
     let shown = read_as(TextKind::Dialogue, source, &ALL);
     let new = edit_line(
@@ -95,7 +95,7 @@ fn a_note_behind_a_parenthetical_makes_it_speech() {
     assert_eq!(new, "(leise)[[n]]");
     assert_eq!(
         (read.kind, read.text.as_str()),
-        (TextKind::Dialogue, "(leise)")
+        (TextKind::Parenthetical, "(leise)")
     );
 }
 

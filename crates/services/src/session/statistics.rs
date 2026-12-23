@@ -188,8 +188,9 @@ impl Session {
                     }
                 }
                 Element::Parenthetical(text) if open => {
-                    if let Some(reply) = out.last_mut() {
-                        reply.add_bracket(text);
+                    let said = plain_text(text);
+                    if let Some(reply) = out.last_mut().filter(|_| !said.is_empty()) {
+                        reply.add_bracket(&said);
                     }
                 }
                 Element::Dialogue(text) if open => {
@@ -625,7 +626,10 @@ impl SceneCount {
             } => match extension {
                 Some(ext) => {
                     // The extension counts as text, but is no word of the book.
-                    self.count(&plain_text(&format!("{name} ({ext})")), Use::Other);
+                    self.count(
+                        &plain_text(&format!("{} ({})", &**name, &**ext)),
+                        Use::Other,
+                    );
                     self.list(&plain_text(name));
                 }
                 None => self.add(name, Use::Other),

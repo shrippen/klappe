@@ -22,15 +22,15 @@ fn action(text: &str) -> Element {
 
 fn cue(name: &str, extension: Option<&str>, dual: bool) -> Element {
     Element::Character {
-        name: name.to_string(),
-        extension: extension.map(str::to_string),
+        name: name.into(),
+        extension: extension.map(Into::into),
         dual,
     }
 }
 
 fn heading(text: &str, number: Option<&str>) -> Element {
     Element::SceneHeading {
-        text: text.to_string(),
+        text: text.into(),
         number: number.map(str::to_string),
     }
 }

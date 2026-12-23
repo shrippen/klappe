@@ -2,9 +2,10 @@
 
 use std::ops::Range;
 
+use crate::bare::Bare;
 use crate::text::{in_capitals, unify_newlines};
 use crate::words;
-use crate::{Element, Located, Script};
+use crate::{Element, Located, Noted, Script};
 
 pub(crate) const FORCE_ACTION: char = '!';
 pub(crate) const FORCE_HEADING: char = '.';
@@ -320,13 +321,15 @@ fn split_title_page(text: &str) -> (Vec<(String, String)>, &str) {
             continue;
         }
 
-        let Some((key, value)) = line.split_once(':') else {
+        let bare = Bare::of(line);
+        let Some((key, _)) = bare.text().split_once(':') else {
             return (Vec::new(), text);
         };
         if !is_key(key) {
             return (Vec::new(), text);
         }
-        let first = value.trim();
+        let first = &line[bare.typed_at(key.len()) + 1..];
+        let first = first.trim();
         pairs.push((key.trim().to_string(), vec![first]));
     }
 
@@ -377,6 +380,9 @@ pub(crate) fn parse_elements(text: &str) -> Vec<Element> {
 /// The elements of the text and, for each, the lines it stands on.
 fn parse_with_lines(text: &str) -> (Vec<Element>, Vec<Range<usize>>) {
     let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+    let above = blanks_beside(lines.iter());
+    let mut below = blanks_beside(lines.iter().rev());
+    below.reverse();
     let mut out = Vec::new();
     let mut spans = Vec::new();
     let mut i = 0;
@@ -388,8 +394,8 @@ fn parse_with_lines(text: &str) -> (Vec<Element>, Vec<Range<usize>>) {
         }
 
         let around = Around {
-            prev_blank: i == 0 || is_blank(lines[i - 1]),
-            next_blank: i + 1 >= lines.len() || is_blank(lines[i + 1]),
+            prev_blank: above[i],
+            next_blank: below[i],
         };
         let used = parse_at(&lines, i, &around, &mut out);
 
@@ -419,27 +425,54 @@ fn is_blank(line: &str) -> bool {
     line.trim().is_empty()
 }
 
-/// Parses the element starting at line `i`; returns the number of lines it used.
+/// Per line whether the one before it in `lines` is blank or missing; lines of notes only
+/// are passed over. One pass, so a long block of notes stays cheap.
+fn blanks_beside<'a>(lines: impl Iterator<Item = &'a &'a str>) -> Vec<bool> {
+    let mut blank = true;
+
+    lines
+        .map(|line| {
+            let beside = blank;
+            if !Bare::of(line).is_notes_only() {
+                blank = is_blank(line);
+            }
+
+            beside
+        })
+        .collect()
+}
+
+/// Parses the element starting at line `i`; returns the number of lines it used. The rules
+/// read the line without its notes, the element keeps them.
 fn parse_at(lines: &[&str], i: usize, around: &Around, out: &mut Vec<Element>) -> usize {
     let line = lines[i];
-    let t = line.trim();
+
+    if let Some(note) = note_inner(line.trim()) {
+        out.push(Element::Note(note.to_string()));
+        return 1;
+    }
+
+    // Notes only: nothing on the page, and nothing of the lines below is taken with it.
+    let bare = Bare::of(line);
+    if bare.is_notes_only() {
+        out.push(Element::Action(line.to_string()));
+        return 1;
+    }
+    let t = bare.text().trim();
 
     if is_page_break(t) {
         out.push(Element::PageBreak);
         return 1;
     }
 
-    if let Some(note) = note_inner(t) {
-        out.push(Element::Note(note.to_string()));
-        return 1;
-    }
-
     // A forced action takes its whole paragraph, like an unforced one.
-    if let Some(first) = t.strip_prefix(FORCE_ACTION) {
-        return action(lines, i, first, out);
+    if t.starts_with(FORCE_ACTION) {
+        let at = bare.text().len() - bare.text().trim_start().len();
+        let first = bare.splice(at..at + FORCE_ACTION.len_utf8(), "");
+        return action(lines, i, &first, out);
     }
 
-    if let Some(element) = marked(t) {
+    if let Some(element) = marked(line) {
         let is_cue = matches!(element, Element::Character { .. });
         out.push(element);
         if is_cue {
@@ -448,20 +481,33 @@ fn parse_at(lines: &[&str], i: usize, around: &Around, out: &mut Vec<Element>) -
         return 1;
     }
 
+    unforced_at(lines, i, around, t, out)
+}
+
+/// Line `i`, read as `t`, without a leading mark: what it is shows from its text and the
+/// blank lines around it.
+fn unforced_at(
+    lines: &[&str],
+    i: usize,
+    around: &Around,
+    t: &str,
+    out: &mut Vec<Element>,
+) -> usize {
+    let line = lines[i];
     let blank_both = around.prev_blank && around.next_blank;
 
     if blank_both && has_heading_prefix(t) {
-        out.push(heading(t));
+        out.push(heading(line.trim()));
         return 1;
     }
 
     if blank_both && is_upper(t) && t.ends_with(TRANSITION_END) {
-        out.push(Element::Transition(t.to_string()));
+        out.push(Element::Transition(line.trim().to_string()));
         return 1;
     }
 
     if around.prev_blank && !around.next_blank {
-        if let Some(cue) = cue(t, Cue::Auto) {
+        if let Some(cue) = cue(line.trim(), Cue::Auto) {
             out.push(cue);
             return 1 + dialogue(lines, i + 1, out);
         }
@@ -470,34 +516,52 @@ fn parse_at(lines: &[&str], i: usize, around: &Around, out: &mut Vec<Element>) -
     action(lines, i, line, out)
 }
 
+/// The text of a line without the bytes `lead` at the start and `tail` at the end of what
+/// the reader sees of it (`bare`), trimmed.
+pub(crate) fn unmarked(bare: &Bare, lead: usize, tail: usize) -> String {
+    let text = bare.text();
+    let start = text.len() - text.trim_start().len();
+    let end = text.trim_end().len();
+
+    let cut = bare.splice(end - tail..end, "");
+    let cut = Bare::of(&cut).splice(start..start + lead, "");
+
+    cut.trim().to_string()
+}
+
 /// Elements that announce themselves with a leading character.
-fn marked(t: &str) -> Option<Element> {
+fn marked(line: &str) -> Option<Element> {
+    let bare = Bare::of(line);
+    let t = bare.text().trim();
     let first = t.chars().next()?;
     let rest = &t[first.len_utf8()..];
+    let typed = || unmarked(&bare, first.len_utf8(), 0);
 
     match first {
         SECTION => {
             let depth = t.chars().take_while(|&c| c == SECTION).count();
             Some(Element::Section {
                 depth,
-                text: t[depth..].trim().to_string(),
+                text: unmarked(&bare, depth, 0),
             })
         }
-        SYNOPSIS => Some(Element::Synopsis(rest.trim().to_string())),
+        SYNOPSIS => Some(Element::Synopsis(typed())),
         // `...` is an ellipsis, not a heading.
-        FORCE_HEADING if !rest.starts_with(FORCE_HEADING) => Some(heading(rest.trim())),
-        FORCE_CHARACTER => cue(rest.trim(), Cue::Forced),
-        LYRICS => Some(Element::Lyrics(rest.trim().to_string())),
-        FORCE_TRANSITION => Some(forced_transition(rest)),
+        FORCE_HEADING if !rest.starts_with(FORCE_HEADING) => Some(heading(&typed())),
+        FORCE_CHARACTER => cue(&typed(), Cue::Forced),
+        LYRICS => Some(Element::Lyrics(typed())),
+        FORCE_TRANSITION => Some(forced_transition(&bare)),
         _ => None,
     }
 }
 
 /// `>text<` is centered, any other `>text` a transition.
-fn forced_transition(rest: &str) -> Element {
-    match rest.strip_suffix(CENTER_END) {
-        Some(inner) => Element::Centered(inner.trim().to_string()),
-        None => Element::Transition(rest.trim().to_string()),
+fn forced_transition(bare: &Bare) -> Element {
+    let mark = FORCE_TRANSITION.len_utf8();
+
+    match bare.text().trim_end().ends_with(CENTER_END) {
+        true => Element::Centered(unmarked(bare, mark, CENTER_END.len_utf8())),
+        false => Element::Transition(unmarked(bare, mark, 0)),
     }
 }
 
@@ -552,11 +616,14 @@ pub(crate) fn builtin_prefix(t: &str) -> Option<&'static str> {
 }
 
 /// Splits a trailing `#12A#` off the heading.
-fn heading(t: &str) -> Element {
-    let (text, number) = split_number(t);
+fn heading(typed: &str) -> Element {
+    let bare = Bare::heading(typed);
+    let read = bare.text().trim_end();
+    let (text, number) = split_number(read);
+    let typed = bare.splice(text.len()..read.len(), "");
 
     Element::SceneHeading {
-        text: text.to_string(),
+        text: Noted::heading(typed.trim()),
         number: number.map(str::to_string),
     }
 }
@@ -595,21 +662,22 @@ fn is_upper(s: &str) -> bool {
 }
 
 /// Parses `NAME (EXT)^`; `Auto` also demands an all-uppercase name.
-fn cue(t: &str, mode: Cue) -> Option<Element> {
-    let (t, dual) = match t.strip_suffix(DUAL_MARK) {
+pub(crate) fn cue(typed: &str, mode: Cue) -> Option<Element> {
+    let bare = Bare::of(typed);
+    let read = bare.text().trim_end();
+    let (t, dual) = match read.strip_suffix(DUAL_MARK) {
         Some(rest) => (rest.trim_end(), true),
-        None => (t, false),
+        None => (read, false),
     };
 
     // `ANNA (V.O.) (FORTS.)`: every trailing group is an extension, kept as `V.O.) (FORTS.`
     // so the writer's `({extension})` gives the line back.
     let mut name = t;
-    let mut extensions: Vec<&str> = Vec::new();
-    while let Some((head, ext)) = name.strip_suffix(')').and_then(|b| b.rsplit_once('(')) {
-        extensions.insert(0, ext.trim());
+    let mut groups: Vec<Range<usize>> = Vec::new();
+    while let Some((head, _)) = name.strip_suffix(')').and_then(|b| b.rsplit_once('(')) {
+        groups.insert(0, head.len()..name.len());
         name = head.trim_end();
     }
-    let extension = (!extensions.is_empty()).then(|| extensions.join(") ("));
 
     if name.is_empty() {
         return None;
@@ -619,11 +687,41 @@ fn cue(t: &str, mode: Cue) -> Option<Element> {
         return None;
     }
 
+    // The mark of a dual dialogue goes; the notes stay with the part they stand in.
+    let typed = match dual {
+        true => bare.splice(t.len()..read.len(), ""),
+        false => typed.to_string(),
+    };
+    let bare = Bare::of(&typed);
+    let (name, extension) = cue_parts(&bare, &typed, &groups);
+
     Some(Element::Character {
-        name: name.to_string(),
+        name,
         extension,
         dual,
     })
+}
+
+/// The typed name and extension of a cue whose brackets stand at `groups` of `bare`.
+fn cue_parts(bare: &Bare, typed: &str, groups: &[Range<usize>]) -> (Noted, Option<Noted>) {
+    let starts: Vec<usize> = groups.iter().map(|g| bare.typed_at(g.start)).collect();
+    let name = &typed[..starts.first().copied().unwrap_or(typed.len())];
+    let extensions: Vec<String> = groups
+        .iter()
+        .enumerate()
+        .map(|(i, group)| {
+            let close = bare.typed_at(group.end - 1);
+            let next = starts.get(i + 1).copied().unwrap_or(typed.len());
+            let inner = typed[starts[i] + 1..close].trim();
+            let after = typed[close + 1..next].trim();
+            let gap = if after.is_empty() { "" } else { " " };
+
+            format!("{inner}{gap}{after}")
+        })
+        .collect();
+    let extension = (!extensions.is_empty()).then(|| Noted::from(extensions.join(") (")));
+
+    (Noted::from(name.trim()), extension)
 }
 
 /// Parses the lines after a cue up to the next blank line; returns the lines used.
@@ -638,14 +736,15 @@ fn dialogue(lines: &[&str], from: usize, out: &mut Vec<Element>) -> usize {
         used += 1;
 
         let t = line.trim();
-        let inner = t.strip_prefix('(').and_then(|r| r.strip_suffix(')'));
-        let Some(inner) = inner else {
+        let bare = Bare::of(t);
+        let read = bare.text().trim();
+        if !(read.starts_with('(') && read.ends_with(')')) {
             text.push(t);
             continue;
-        };
+        }
 
         flush_dialogue(&mut text, out);
-        out.push(Element::Parenthetical(inner.trim().to_string()));
+        out.push(Element::Parenthetical(unmarked(&bare, 1, 1)));
     }
 
     flush_dialogue(&mut text, out);

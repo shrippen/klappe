@@ -10,11 +10,11 @@
 //! Written so that `read_fadein` gives the book back (`fadein_read.rs` is the other half).
 
 use crate::fadein_read::{MARK_AUTHOR, MARK_CONTACT, MARK_COPYRIGHT, MARK_DRAFT, MARK_TITLE};
-use crate::inline::plain_text;
-use crate::paragraphs::{block_end, note_runs, text_without_notes, Style};
+use crate::inline::{inline_notes, plain_text};
+use crate::paragraphs::{block_end, note_runs, Style};
 use crate::title::rank;
 use crate::xml::{Kid, Node};
-use crate::{Element, PageSize, Script};
+use crate::{Element, Noted, PageSize, Script};
 
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const FORMAT: &str = "Open Screenplay Format document";
@@ -355,7 +355,7 @@ fn lists(elements: &[Element]) -> Node {
         let Element::Character { name, .. } = el else {
             continue;
         };
-        if !names.contains(&name.as_str()) {
+        if !names.contains(&&**name) {
             names.push(name);
         }
     }
@@ -449,7 +449,7 @@ impl Writer<'_> {
                 name, extension, ..
             } => {
                 let text = match extension {
-                    Some(ext) => format!("{name} ({ext})"),
+                    Some(ext) => format!("{} ({})", name.typed(), ext.typed()).into(),
                     None => name.clone(),
                 };
                 let style = voice.style([CHARACTER, CHARACTER_LEFT, CHARACTER_RIGHT]);
@@ -464,7 +464,10 @@ impl Writer<'_> {
                 // A paragraph for each line, as Fade In has them.
                 text.split('\n').for_each(|line| self.styled(style, line));
             }
-            Element::Transition(text) => self.out.push(raw_para(TRANSITION, text)),
+            Element::Transition(text) => {
+                let text = Noted::from(text.as_str());
+                self.out.push(raw_para(TRANSITION, &text));
+            }
             Element::Centered(text) => {
                 let mut par = self.para(ACTION, text);
                 if let Some(Kid::Node(style)) = par.kids.first_mut() {
@@ -546,12 +549,11 @@ fn add_note(par: &mut Node, text: &str) {
 
 /// A paragraph whose text is no inline Fountain (heading, name, transition): one run, as is,
 /// except the notes in it, which are the paragraph's `note`.
-fn raw_para(style: &str, text: &str) -> Node {
-    let mut notes = Vec::new();
-    let text = text_without_notes(text, &mut notes);
+fn raw_para(style: &str, text: &Noted) -> Node {
+    let notes = inline_notes(text.typed());
     let mut par = Node::new(PARA)
         .with_node(Node::new(STYLE_NODE).with_attr(BASE_STYLE, style))
-        .with_node(Node::new(RUN).with_text(&text));
+        .with_node(Node::new(RUN).with_text(text));
     notes.iter().for_each(|note| add_note(&mut par, note));
 
     par

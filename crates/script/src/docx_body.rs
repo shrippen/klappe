@@ -6,11 +6,11 @@ use crate::docx::{
     COLUMN, DIALOGUE, EMPTY_HEADER_ID, HEADING, LYRICS, NORMAL, NUMBER_HEADER_ID, PARENTHETICAL,
     ROW, TEXT_WIDTH, TITLE, TITLE_LINE, TRANSITION,
 };
-use crate::inline::{plain_text, visible_runs};
-use crate::paragraphs::{gapless, AUTHOR, CONTACT, CREDIT, DRAFT_DATE, SOURCE, TITLE as TITLE_KEY};
+use crate::inline::{plain_text, seen_chars};
+use crate::paragraphs::{AUTHOR, CONTACT, CREDIT, DRAFT_DATE, SOURCE, TITLE as TITLE_KEY};
 use crate::title::rank;
 use crate::xml::{Kid, Node};
-use crate::{Element, PageKind, Script, TEXT_COLUMNS};
+use crate::{Bare, Element, Noted, PageKind, Script, TEXT_COLUMNS};
 
 /// Width of a column of a dual dialogue, and the blank columns between the two.
 const DUAL_COLUMNS: usize = 29;
@@ -128,7 +128,7 @@ impl Writer<'_> {
 
     fn element(&mut self, element: &Element) {
         match element {
-            Element::SceneHeading { text, number } => self.heading(text, number.as_deref()),
+            Element::SceneHeading { text, number } => self.heading(text.typed(), number.as_deref()),
             Element::Action(text) => self.text(ACTION, text, Case::AsTyped),
             Element::Character {
                 name, extension, ..
@@ -199,10 +199,10 @@ impl Writer<'_> {
     }
 
     /// `ELISABETH (V.O.)`: the name in capitals, the extension as typed.
-    fn cue(&mut self, name: &str, extension: &Option<String>) -> Vec<Node> {
-        let mut runs = self.runs(name, Case::Upper);
+    fn cue(&mut self, name: &Noted, extension: &Option<Noted>) -> Vec<Node> {
+        let mut runs = self.runs(name.typed(), Case::Upper);
         if let Some(extension) = extension {
-            runs.extend(self.runs(&format!(" ({extension})"), Case::Exact));
+            runs.extend(self.runs(&format!(" ({})", extension.typed()), Case::Exact));
         }
 
         runs
@@ -211,30 +211,17 @@ impl Writer<'_> {
     /// The runs of Fountain text: a break between its lines, a comment mark for each note. A
     /// line of notes only takes no line.
     fn runs(&mut self, text: &str, case: Case) -> Vec<Node> {
+        self.read_runs(text.split('\n').map(Bare::of), case)
+    }
+
+    /// The runs of the lines as they are read.
+    fn read_runs<'a>(&mut self, read: impl Iterator<Item = Bare<'a>>, case: Case) -> Vec<Node> {
         let mut out: Vec<Node> = Vec::new();
         let mut lines = 0;
 
-        for line in text.split('\n') {
-            let mut runs = Vec::new();
-            let mut noted = false;
-            for (marks, part) in gapless(visible_runs(line)) {
-                if !marks.note {
-                    let part = match case {
-                        Case::Upper => part.to_uppercase(),
-                        Case::AsTyped | Case::Exact => part,
-                    };
-                    let face = (marks.bold, marks.italic, marks.underline);
-                    runs.extend((!part.is_empty()).then(|| run(face, case, &part)));
-                    continue;
-                }
-                noted = true;
-                let inner = part.trim_start_matches("[[").trim_end_matches("]]");
-                for number in inner.split("]][[") {
-                    runs.extend(self.comment(number));
-                }
-            }
-
-            if noted && !runs.iter().any(has_text) {
+        for bare in read {
+            let runs = self.line_runs(&bare, case);
+            if !bare.notes().is_empty() && !runs.iter().any(has_text) {
                 out.extend(runs);
                 continue;
             }
@@ -248,6 +235,40 @@ impl Writer<'_> {
         out
     }
 
+    /// The runs of one line, each comment mark where its note stood.
+    fn line_runs(&mut self, bare: &Bare, case: Case) -> Vec<Node> {
+        let mut notes = bare.notes().into_iter().peekable();
+        let mut runs = Vec::new();
+        let mut part = String::new();
+        let mut face = (false, false, false);
+        let cased = |part: &str| match case {
+            Case::Upper => part.to_uppercase(),
+            Case::AsTyped | Case::Exact => part.to_owned(),
+        };
+
+        for seen in seen_chars(bare.text()) {
+            let due = notes.peek().is_some_and(|(at, _)| *at <= seen.at);
+            let now = (seen.marks.bold, seen.marks.italic, seen.marks.underline);
+            if (due || now != face) && !part.is_empty() {
+                runs.push(run(face, case, &cased(&part)));
+                part.clear();
+            }
+            while let Some((_, note)) = notes.next_if(|(at, _)| *at <= seen.at) {
+                runs.extend(self.comment(note));
+            }
+            face = now;
+            part.push(seen.ch);
+        }
+        if !part.is_empty() {
+            runs.push(run(face, case, &cased(&part)));
+        }
+        for (_, note) in notes {
+            runs.extend(self.comment(note));
+        }
+
+        runs
+    }
+
     /// The heading with its number left and right of the text area, held by tab stops.
     ///
     /// ```text
@@ -256,7 +277,7 @@ impl Writer<'_> {
     /// ```
     fn heading(&mut self, text: &str, number: Option<&str>) {
         let mut par = Para::new(HEADING);
-        par.runs = self.runs(text, Case::Upper);
+        par.runs = self.read_runs(std::iter::once(Bare::heading(text)), Case::Upper);
 
         if let Some(number) = number {
             // The number and one column between it and the text.
