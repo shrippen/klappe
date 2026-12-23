@@ -4,8 +4,10 @@
 use std::fs;
 use std::path::Path;
 
+use klappe_model::Numbering;
 use klappe_services::{
-    lint_lines, FormatCheck, FormatCheckRow, FormatChecks, Language, OnOutside, Session, Switch,
+    lint_lines, FormatCheck, FormatCheckRow, FormatChecks, Language, OnOutside, ProjectEdit,
+    Session, Switch,
 };
 
 fn fresh(name: &str) -> std::path::PathBuf {
@@ -31,6 +33,23 @@ fn the_choice_is_saved_and_read_back() {
 
     assert_eq!(again.project().format_checks, off);
     assert!(!again.overview().format_checks.edge_space);
+}
+
+/// A setting, no edit: undo of the edit before it leaves the choice as it is.
+#[test]
+fn undo_and_redo_keep_the_choice() {
+    let mut s = Session::create(&fresh("format-checks-undo"), "Film", Language::German).unwrap();
+    let off = FormatChecks::default().with(FormatCheck::EdgeSpace, Switch::Off);
+    s.edit_project(ProjectEdit::SetNumbering {
+        numbering: Numbering::Camera,
+    })
+    .unwrap();
+    s.set_format_checks(off);
+
+    s.undo();
+    assert_eq!(s.project().format_checks, off);
+    s.redo();
+    assert_eq!(s.project().format_checks, off);
 }
 
 #[test]

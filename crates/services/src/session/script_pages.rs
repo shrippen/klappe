@@ -6,16 +6,18 @@ use super::outside::PROJECT_FILE;
 use super::Session;
 use crate::catalog::Language;
 use crate::error::ServiceError;
+use crate::page_lines::Running;
+use crate::recipients::check_printable;
 use crate::script_pages::{
-    lay_out, HeaderLine, Layout, PageLock, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint,
-    Source,
+    lay_out, Layout, PageLock, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint, Source,
 };
 use crate::script_part::PrintPart;
 use crate::session::Revisions;
-use crate::sides::{sides, speakers};
+use crate::sides::{sides, speakers, speech, Speech};
 use klappe_export::{ScriptSheet, SheetPage};
 use klappe_model::{
-    FormatChecks, Numbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    FormatChecks, Numbering, PageLines, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup,
+    ScriptWords,
 };
 
 /// Whether `paginate_if_changed` laid the screenplay out.
@@ -119,10 +121,13 @@ impl Session {
         let text = klappe_store::load_version_text(&self.dir, id).ok()?;
         let starts = self.versions.last()?.pages.clone();
 
+        let continued = self.versions.last()?.continued;
+
         Some(PageLock {
             id: id.to_owned(),
             text,
             starts,
+            continued,
         })
     }
 
@@ -203,6 +208,16 @@ impl Session {
         Ok(())
     }
 
+    /// `keep_contd` for the scene continuations (K-40).
+    pub fn keep_continued(&mut self, continued: SceneContinued) -> Result<(), ServiceError> {
+        let before = self.before(PROJECT_FILE)?;
+        klappe_store::save_continued(&self.dir, continued)?;
+        self.project.script.scene_continued = continued;
+        self.rebase(PROJECT_FILE, before)?;
+
+        Ok(())
+    }
+
     /// The screenplay's pages as `export_script_pdf` prints them, each text where it stands on
     /// the paper, laid out again from the text now: the print view of the window (D-15).
     pub fn print_pages(&mut self, print: &ScriptPrint) -> Vec<SheetPage> {
@@ -212,12 +227,11 @@ impl Session {
         };
         // The view has no way to say a version is unreadable; the export does.
         let revision = self.revision_of(print, layout).unwrap_or_default();
-        let sheet = layout.sheet(
-            &self.project.script,
-            print,
-            &self.project.title,
-            revision.as_ref(),
-        );
+        // Nor one for a name that does not speak.
+        let speech = self.speech_of(layout, print).unwrap_or_default();
+        let running = self.running_of(layout, &self.project.page_lines, print);
+        let (setup, rev) = (&self.project.script, revision.as_ref());
+        let sheet = layout.sheet_of(setup, print, &running, rev, None, &speech);
 
         klappe_export::script_sheet_pages(&sheet)
     }
@@ -250,15 +264,20 @@ impl Session {
         result
     }
 
-    /// Writes the sides of `figure` as PDF (DB-62): the scenes it speaks in, whole, laid out
-    /// as a screenplay of its own (fresh page breaks, the page numbers of the sides), headed
-    /// with its name. No marks of a revision, no title page.
+    /// Writes the sides of `figure` as PDF (DB-62).
     pub fn export_sides_pdf(
         &mut self,
         path: &Path,
         figure: &str,
         print: &ScriptPrint,
     ) -> Result<(), ServiceError> {
+        self.export_part_pdf(path, print, &PrintPart::Sides(figure.to_owned()))
+    }
+
+    /// The sides of `figure`: the scenes it speaks in, whole, laid out as a screenplay of
+    /// its own (fresh page breaks, the page numbers of the sides), headed with its name. No
+    /// marks of a revision, no title page.
+    fn sides_sheet(&self, figure: &str, print: &ScriptPrint) -> Result<ScriptSheet, ServiceError> {
         if self.script_text().trim().is_empty() {
             return Err(ServiceError::NoScript);
         }
@@ -266,12 +285,19 @@ impl Session {
         let sides = sides(self.script_text(), &self.project, figure)?;
         let layout = lay_out(&sides.text, &self.project.script, print.language, None);
         let plain = ScriptPrint {
-            header: HeaderLine::Off,
             revisions: Revisions::Off,
-            ..*print
+            ..print.clone()
         };
-        let mut sheet = layout.sheet(&self.project.script, &plain, &self.project.title, None);
-        sheet.header = Some(sides.name);
+        // Sides keep their own head: the figure's name, and the page number from page 2; not
+        // the project's fields.
+        let speech = self.speech_of(&layout, print)?;
+        let lines = PageLines::default();
+        let running = self.running_of(&layout, &lines, &plain);
+        let setup = &self.project.script;
+        let mut sheet = layout.sheet_of(setup, &plain, &running, None, None, &speech);
+        for page in &mut sheet.pages {
+            page.head.left.clone_from(&sides.name);
+        }
 
         // A few pages outline their scenes only; the sides' text would place an act wrongly.
         for line in sheet.pages.iter_mut().flat_map(|p| &mut p.lines) {
@@ -279,7 +305,7 @@ impl Session {
         }
         sheet.closing_sections.clear();
 
-        write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
+        Ok(sheet)
     }
 
     /// Writes the screenplay as PDF (DB-70) after laying it out again, so the pages are the
@@ -300,8 +326,20 @@ impl Session {
         print: &ScriptPrint,
         part: &PrintPart,
     ) -> Result<(), ServiceError> {
+        let sheet = self.print_sheet(print, part)?;
+
+        write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
+    }
+
+    /// What a PDF of `part` holds, laid out from the text now.
+    pub(super) fn print_sheet(
+        &mut self,
+        print: &ScriptPrint,
+        part: &PrintPart,
+    ) -> Result<ScriptSheet, ServiceError> {
+        check_printable(print.watermark.as_slice())?;
         if let PrintPart::Sides(figure) = part {
-            return self.export_sides_pdf(path, figure, print);
+            return self.sides_sheet(figure, print);
         }
         if self.script_text().trim().is_empty() {
             return Err(ServiceError::NoScript);
@@ -311,9 +349,8 @@ impl Session {
         let Some(layout) = &self.layout else {
             return Err(ServiceError::NoScript);
         };
-        let sheet = self.part_sheet(layout, &self.project.script, print, part)?;
 
-        write_file(&self.dir, path, klappe_export::script_pdf(&sheet))
+        self.part_sheet(layout, &self.project.script, print, part)
     }
 
     /// What `PrintPart::Sides` can print, `(name, replies)`, most replies first. Unlike
@@ -334,18 +371,27 @@ impl Session {
     ) -> Result<ScriptSheet, ServiceError> {
         let revision = self.revision_of(print, layout)?;
         let keep = layout.part_places(part)?;
-        let title = &self.project.title;
-        let sheet = layout.sheet_of(setup, print, title, revision.as_ref(), keep.as_ref());
+        let speech = self.speech_of(layout, print)?;
+        let running = self.running_of(layout, &self.project.page_lines, print);
+        let rev = revision.as_ref();
+        let sheet = layout.sheet_of(setup, print, &running, rev, keep.as_ref(), &speech);
         if print.revisions != Revisions::ChangedPages || !sheet.pages.is_empty() {
             return Ok(sheet);
         }
 
         // Is it the part that has none, or the book?
-        let book = layout.sheet_of(setup, print, title, revision.as_ref(), None);
+        let book = layout.sheet_of(setup, print, &running, rev, None, &speech);
         match book.pages.is_empty() {
             true => Err(ServiceError::NoChangedPages),
             false => Err(ServiceError::NoChangedPicked),
         }
+    }
+
+    /// The speeches `print` highlights on the pages of `layout` (K-15).
+    fn speech_of(&self, layout: &Layout, print: &ScriptPrint) -> Result<Speech, ServiceError> {
+        let (book, names) = (self.script_text(), &print.highlight);
+
+        speech(layout.located(), book, &self.project, names)
     }
 
     /// Whether `part` can be printed on `paper` from the text now, without writing: what a
@@ -373,16 +419,29 @@ impl Session {
         language: Language,
     ) -> Result<(), ServiceError> {
         let (layout, setup) = self.trial_layout(paper, language)?;
-        // Which pages changed depends on neither numbers nor header.
+        // Which pages changed depends on neither numbers nor head and foot.
         let print = ScriptPrint {
             scene_numbers: SceneNumbers::Shown,
-            header: HeaderLine::Off,
             language,
             revisions: Revisions::ChangedPages,
+            watermark: None,
+            highlight: Vec::new(),
         };
 
         self.part_sheet(&layout, &setup, &print, &PrintPart::Book)
             .map(|_| ())
+    }
+
+    /// The head and foot `lines` for a print of `layout`.
+    fn running_of<'a>(
+        &self,
+        layout: &Layout,
+        lines: &'a PageLines,
+        print: &ScriptPrint,
+    ) -> Running<'a> {
+        let last = layout.last_label().to_owned();
+
+        self.running(lines, layout.title_and_draft(), print.language, last)
     }
 
     /// A layout of the text now on `paper`, with its setup, for a check: the session's stays

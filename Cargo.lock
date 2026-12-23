@@ -1575,6 +1575,7 @@ dependencies = [
  "klappe-zip",
  "serde_json",
  "thiserror 2.0.21",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1673,6 +1674,7 @@ dependencies = [
  "serde_json",
  "serde_norway",
  "thiserror 2.0.21",
+ "unicode-normalization",
  "uuid",
 ]
 

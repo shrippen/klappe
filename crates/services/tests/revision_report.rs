@@ -6,16 +6,16 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    error_text, HeaderLine, Language, OnOutside, Report, ReportFormat, Revisions, SceneNumbers,
-    ScriptPrint, ServiceError, Session,
+    error_text, Language, OnOutside, Report, ReportFormat, Revisions, SceneContinued, ScriptPrint,
+    ScriptSetup, ServiceError, Session,
 };
 
-const PRINT: ScriptPrint = ScriptPrint {
-    scene_numbers: SceneNumbers::Hidden,
-    header: HeaderLine::Off,
-    language: Language::English,
-    revisions: Revisions::On,
-};
+fn base_print() -> ScriptPrint {
+    ScriptPrint {
+        revisions: Revisions::On,
+        ..Default::default()
+    }
+}
 
 /// Paragraphs of action in a scene (two rows each; one A4 page holds 59 rows), so scenes
 /// run over page breaks.
@@ -41,6 +41,11 @@ fn session(name: &str, count: usize) -> Session {
     let _ = std::fs::remove_dir_all(&dir);
     let mut s = Session::create(&dir, "Nachtwache", Language::English).unwrap();
     s.set_script_text(&(1..=count).map(scene).collect::<String>());
+    // The pages here are counted without the lines of K-40.
+    s.set_script_setup(ScriptSetup {
+        scene_continued: SceneContinued::Off,
+        ..s.project().script
+    });
 
     s
 }
@@ -83,7 +88,7 @@ fn cells(line: &str) -> Vec<String> {
 
 /// What the screenplay PDF marks: the labels of the pages with a `*`.
 fn marked_labels(s: &mut Session) -> BTreeSet<String> {
-    let pages = s.print_pages(&PRINT);
+    let pages = s.print_pages(&base_print());
     let labels = s.script_pages().unwrap().breaks.clone();
     let mut all = vec!["1".to_owned()];
     all.extend(labels.into_iter().map(|b| b.label));

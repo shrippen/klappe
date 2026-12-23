@@ -5,12 +5,12 @@ import Kante
 
 // DB-70: asks how the screenplay is output as PDF, then where. With `treatment` (K-18) it is the
 // treatment: only the paper is asked, the switches do not apply. The paper starts from the
-// project's and is kept there by the export; scene numbers and header line are asked each
-// time. Cancelling either step writes nothing. The folder of the last output, of any dialog, is
+// project's and is kept there by the export, as are changes to the head and foot (K-38); scene
+// numbers are asked each time. Cancelling either step writes nothing. The folder of the last output, of any dialog, is
 // the controller's to offer.
 //
-//   request() → Papier A4 | Letter, Szenennummern, Kopfzeile, Fassungen, Umfang → file dialog
-//             → controller.exportScript("a4", "shown", "title", "on", "scenes", "12, 14", file)
+//   request() → Papier A4 | Letter, Szenennummern, Kopf-/Fußzeile, Fassungen, Umfang → file dialog
+//             → controller.exportScript("a4", "shown", "on", "scenes", "12, 14", file)
 // The scope (K-12) is the whole book, scenes or pages by their printed numbers, the sides of a
 // character, or the pages changed since the last locked version; the controller says what is
 // wrong with a list, and the dialog does not go on until nothing is.
@@ -28,7 +28,6 @@ FormDialog {
     /// What is chosen.
     property string paper: "a4"
     property bool numbers: true
-    property bool headerLine: false
     /// Mark the revisions (DB-41); asked only while a version is locked, else never sent.
     property bool revisions: true
     /// How many versions are locked; the switch shows from one.
@@ -93,6 +92,9 @@ FormDialog {
         scope = "book"
         selection = ""
         stopTyping()
+        if (!treatment) {
+            pageLines.fill(controller.pageLinesJson())
+        }
         open()
     }
 
@@ -114,7 +116,10 @@ FormDialog {
         if (treatment) {
             return controller.exportTreatment(paper, url)
         }
-        return controller.exportScript(paper, numbers ? "shown" : "hidden", headerLine ? "title" : "off",
+        if (scope !== "sides" && pageLines.edited) {
+            controller.setPageLines(pageLines.values())
+        }
+        return controller.exportScript(paper, numbers ? "shown" : "hidden",
             revisions && versions > 0 ? "on" : "off", scope, selection, url)
     }
 
@@ -142,13 +147,13 @@ FormDialog {
         checked: dialog.numbers
         onToggled: dialog.numbers = checked
     }
-    KanteSwitch {
-        objectName: "header"
-        // Sides print neither this line nor the revision marks.
+    PageLinesForm {
+        id: pageLines
+        objectName: "pageLines"
+        // Sides print neither these lines nor the revision marks.
         visible: !dialog.treatment && dialog.scope !== "sides"
-        text: dialog.texts.t("script.header")
-        checked: dialog.headerLine
-        onToggled: dialog.headerLine = checked
+        Layout.fillWidth: true
+        texts: dialog.texts
     }
     KanteSwitch {
         objectName: "revisions"

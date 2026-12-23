@@ -6,14 +6,15 @@ import Kante
 import "ChoiceData.js" as ChoiceData
 
 // The screenplay's setup in the project dialog (DN-05, DB-31, DB-33): the language, the words
-// at a page break (only for German), the paper, "(CONT'D) after action" and who numbers the
-// scenes with the first number. Each change goes to the controller at once, as a whole setup;
+// at a page break (only for German), the paper, "(CONT'D) after action", the marks of a
+// scene over a page break and who numbers the scenes with the first number. Each change goes to the controller at once, as a whole setup;
 // the paper and the rest are no undo step (as the plan's paper), the numbering is written to
 // the project file at once.
 //
 //   Sprache  [Deutsch|Englisch]      Papier [A4|Letter]
 //   Begriffe am Seitenumbruch  [deutsch|international]
 //   [ ] (FORTS.) auch nach Handlung
+//   [x] Szenen über den Seitenumbruch kennzeichnen
 //   Szenennummern [automatisch|gesperrt]  Erste Nummer [ 1 ]
 ColumnLayout {
     id: form
@@ -38,7 +39,8 @@ ColumnLayout {
         const next = Object.assign({}, script)
         next[key] = value
         return controller.setScriptSetup(next.language, next.words, next.paper,
-            next.contd_after_action ? "on" : "off", next.line_slack, next.scene_numbering, next.first_scene)
+            next.contd_after_action ? "on" : "off", next.line_slack, next.scene_numbering, next.first_scene,
+            next.scene_continued)
     }
 
     spacing: Kirigami.Units.smallSpacing
@@ -101,6 +103,25 @@ ColumnLayout {
             form.change("contd_after_action", checked)
             checked = Qt.binding(() => form.script.contd_after_action)
         }
+    }
+
+    KanteSwitch {
+        id: continuedSwitch
+        objectName: "continuedSwitch"
+        text: form.texts.t("project.sceneContinued")
+        checked: form.script.scene_continued === "on"
+        onToggled: {
+            form.change("scene_continued", checked ? "on" : "off")
+            checked = Qt.binding(() => form.script.scene_continued === "on")
+        }
+    }
+    QQC2.Label {
+        objectName: "continuedHint"
+        Layout.fillWidth: true
+        visible: form.script.locked_pages === true
+        wrapMode: Text.Wrap
+        color: KanteStyle.mutedTextColor
+        text: form.texts.t("project.sceneContinuedLocked")
     }
 
     KanteSwitch {

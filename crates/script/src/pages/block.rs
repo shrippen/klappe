@@ -37,9 +37,11 @@ impl PageKind {
             PageKind::Character | PageKind::More => (CHARACTER_X, CHARACTER_WIDTH, Align::Left),
             PageKind::Parenthetical => (PAREN_X, PAREN_WIDTH, Align::Left),
             PageKind::Dialogue | PageKind::Lyrics => (DIALOGUE_X, DIALOGUE_WIDTH, Align::Left),
-            PageKind::Transition => (0, TEXT_COLUMNS, Align::Right),
+            PageKind::Transition | PageKind::ContinuedFoot => (0, TEXT_COLUMNS, Align::Right),
             PageKind::Centered => (0, TEXT_COLUMNS, Align::Center),
-            PageKind::Heading | PageKind::Action => (0, TEXT_COLUMNS, Align::Left),
+            PageKind::Heading | PageKind::Action | PageKind::ContinuedTop => {
+                (0, TEXT_COLUMNS, Align::Left)
+            }
         };
 
         Margin { x, width, align }
