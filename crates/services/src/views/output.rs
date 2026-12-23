@@ -125,6 +125,10 @@ pub struct ReportTableView {
     pub scenes: Vec<String>,
     /// What each cell is sorted by (`keys[row][column]`): plain text, compared as it is.
     pub keys: Vec<Vec<String>>,
+    /// Cells shown on grey, as (row, column): blocked days of a report by day.
+    pub shaded: Vec<(usize, usize)>,
+    /// Rows at the end that stay there, neither sorted nor filtered away: a sum.
+    pub foot: usize,
 }
 
 impl ReportTableView {
@@ -153,6 +157,18 @@ impl ReportTableView {
             rows: table.rows,
             scenes,
             keys,
+            shaded: Vec::new(),
+            foot: 0,
+        }
+    }
+
+    /// Sorts `column` by the place of each row's day in the plan (`places`, one per row), not by
+    /// the text of its date.
+    pub(crate) fn sort_by_places(&mut self, column: usize, places: &[usize]) {
+        let cells: Vec<String> = places.iter().map(ToString::to_string).collect();
+        let cells: Vec<&str> = cells.iter().map(String::as_str).collect();
+        for (keys, key) in self.keys.iter_mut().zip(column_keys(&cells)) {
+            keys[column] = key;
         }
     }
 }

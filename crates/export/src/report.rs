@@ -6,6 +6,7 @@
 //! ReportTable ─┬─► csv
 //!              ├─► ods / xlsx   (one sheet, every cell text)
 //!              └─► pdf          (A4 landscape, head row on every sheet)
+//! DayGrid ───────► pdf          (A4 landscape, the days split over sheets)
 //! ExtractPage ───► pdf          (A4 portrait, one page per scene)
 //! ```
 
@@ -13,7 +14,7 @@ use crate::canvas::{Doc, Rect, Sheet};
 use crate::error::ExportError;
 use crate::palette::{palette, Theme};
 use crate::shots::{csv_of, Kind, Table};
-use crate::{ods, pdf, report_sheets, sheet, xlsx};
+use crate::{grid_sheets, ods, pdf, report_sheets, sheet, xlsx};
 
 const LINE_END: &str = "\r\n";
 
@@ -25,6 +26,25 @@ pub struct ReportTable {
     pub head: Vec<String>,
     /// Every row has as many cells as `head`.
     pub rows: Vec<Vec<String>>,
+}
+
+/// A table with a column per shooting day (N-24, N-25). On paper, days that do not fit the
+/// width go onto further sheets, each with the leading columns again; the columns after the
+/// days stand once, at their end. CSV, ODS and XLSX take `table` as it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DayGrid {
+    /// A head cell may break its line with `\n`.
+    pub table: ReportTable,
+    /// Leading columns, the names.
+    pub lead: usize,
+    /// Columns after the days, e.g. the sums.
+    pub tail: usize,
+    /// Cells printed on grey, as (row, column): blocked days (N-51).
+    pub shaded: Vec<(usize, usize)>,
+    /// Over the table of every sheet, e.g. what the codes mean; empty for none.
+    pub legend: String,
+    /// Rows at the end printed bold, e.g. a sum.
+    pub foot: usize,
 }
 
 /// One scene of the extract (DB-61): a page of its own.
@@ -121,6 +141,13 @@ pub fn tables_pdf(tables: &[ReportTable], theme: Theme) -> Result<Vec<u8>, Expor
         .collect();
 
     write_sheets(sheets, theme)
+}
+
+/// The grid as PDF 1.4 on A4 landscape sheets (see `DayGrid`).
+pub fn grid_pdf(grid: &DayGrid, theme: Theme) -> Result<Vec<u8>, ExportError> {
+    let pal = palette(theme)?;
+
+    write_sheets(grid_sheets::sheets(grid, pal), theme)
 }
 
 /// The extract as PDF 1.4: a page of A4 portrait for each of `pages`, more where a scene's

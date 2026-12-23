@@ -9,15 +9,17 @@
 
 use std::collections::HashMap;
 
-use klappe_model::{BookState, Scene, Schedule, ShootDay, Strip};
-use klappe_planung::{day_out_of_days, day_totals, unscheduled, DoodDay, DoodRow, SceneFacts};
+use klappe_model::{BookState, FreeKind, LineTemplate, Scene, Schedule, ShootDay, Strip};
+use klappe_planung::{
+    day_totals, dood_of, shoot_numbers, unscheduled, DoodDay, DoodRow, SceneFacts,
+};
 use klappe_script::{heading_place, heading_setting, heading_time, length_text, Setting};
 
 use super::blocked::{add_once, blocked_on, Needs};
 use super::Session;
 use crate::sheet_time::{show_planned, show_prestop};
 use crate::views::{
-    BlockedRow, DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow,
+    BlockedRow, DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow, TemplateLine,
 };
 
 /// Every register entry as its strip, by scene id.
@@ -53,7 +55,7 @@ impl Session {
 
     /// What the schedule needs of each register entry: its length in the book, the sheet's
     /// times and its characters.
-    fn scene_facts(&self) -> Vec<SceneFacts> {
+    pub(super) fn scene_facts(&self) -> Vec<SceneFacts> {
         self.project
             .scenes
             .iter()
@@ -79,13 +81,21 @@ impl Session {
         strips: &Strips,
     ) -> ScheduleView {
         let needs = self.needs(facts);
-        let day = |d: &ShootDay| day_view(d, facts, (strips, &needs));
+        let cast = self.cast_needs(facts);
+        let day = |d: &ShootDay| {
+            let extras = self.day_extras(d, &cast);
+
+            DayView {
+                extras: extras.iter().map(|(_, heads)| u64::from(*heads)).sum(),
+                ..day_view(d, facts, (strips, &needs))
+            }
+        };
         let open = unscheduled(schedule, &self.project.scenes)
             .into_iter()
             .filter_map(|s| strips.get(s.id.as_str()).cloned())
             .collect();
 
-        let dood = day_out_of_days(schedule, facts);
+        let dood = dood_of(schedule, &cast);
         let column = |d: &DoodDay| DoodDayView {
             date: d.date.clone(),
             days: d
@@ -99,10 +109,16 @@ impl Session {
             id: schedule.id.clone(),
             name: schedule.name.clone(),
             active: self.project.active_schedule.as_ref() == Some(&schedule.id),
-            days: schedule.days.iter().map(day).collect(),
+            days: schedule
+                .days
+                .iter()
+                .zip(shoot_numbers(schedule))
+                .map(|(d, number)| DayView { number, ..day(d) })
+                .collect(),
             unscheduled: open,
             dood_days: dood.days.iter().map(column).collect(),
             dood: self.dood_lines(dood.rows, numbers),
+            templates: self.project.line_templates.iter().map(template).collect(),
         }
     }
 
@@ -141,10 +157,10 @@ impl Session {
             .map(|row| DoodLine {
                 name: self
                     .project
-                    .character(&row.character)
+                    .character(&row.id)
                     .map(|c| c.name.clone())
                     .unwrap_or_default(),
-                cast_number: numbers.get(&row.character).copied(),
+                cast_number: numbers.get(&row.id).copied(),
                 marks: row
                     .days
                     .iter()
@@ -154,7 +170,7 @@ impl Session {
                 hold: row.hold,
                 first: row.first,
                 last: row.last,
-                character: row.character,
+                character: row.id,
             })
             .collect()
     }
@@ -177,7 +193,28 @@ fn blank_strip(kind: &'static str) -> StripRow {
         eighths: 0,
         cast: Vec::new(),
         note: String::new(),
+        duration: String::new(),
+        no_print: false,
         blocked: Vec::new(),
+    }
+}
+
+fn template(template: &LineTemplate) -> TemplateLine {
+    TemplateLine {
+        kind: template.kind,
+        note: template.line.note.clone(),
+        duration: show_planned(template.line.minutes),
+        no_print: template.line.no_print,
+    }
+}
+
+fn line_kind(kind: FreeKind) -> &'static str {
+    match kind {
+        FreeKind::Move => "move",
+        FreeKind::Break => "break",
+        FreeKind::Rebuild => "rebuild",
+        FreeKind::Costume => "costume",
+        FreeKind::Banner => "banner",
     }
 }
 
@@ -230,14 +267,7 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], (strips, needs): (&Strips, &Ne
                 scene: scene.clone(),
                 ..blank_strip("scene")
             }),
-        Strip::Move { note } => StripRow {
-            note: note.clone(),
-            ..blank_strip("move")
-        },
-        Strip::Break { note } => StripRow {
-            note: note.clone(),
-            ..blank_strip("break")
-        },
+        line => free_strip(line),
     };
     let mut rows: Vec<StripRow> = day.strips.iter().map(row).collect();
     let blocked = mark_blocked(day.date.as_deref(), &mut rows, needs);
@@ -246,19 +276,39 @@ fn day_view(day: &ShootDay, facts: &[SceneFacts], (strips, needs): (&Strips, &Ne
     DayView {
         id: day.id.clone(),
         date: day.date.clone(),
+        kind: day.kind,
+        // Numbered by the view, which sees all days.
+        number: None,
         unit: day.unit,
         strips: rows,
         blocked,
+        extras: 0,
         scenes: totals.scenes,
         eighths: totals.eighths,
         prestop_s: totals.prestop_s,
         planned_min: totals.planned_min,
+        free_min: totals.free_min,
         pages: match totals.eighths {
             0 => String::new(),
             eighths => length_text(usize::try_from(eighths).unwrap_or(usize::MAX)),
         },
         prestop: show_prestop(printable(totals.prestop_s)),
         planned: show_planned(printable(totals.planned_min)),
+        free: show_planned(printable(totals.free_min)),
+    }
+}
+
+/// The row of a free line; `scene_strip` makes a scene's.
+fn free_strip(strip: &Strip) -> StripRow {
+    let Some((kind, line)) = strip.line() else {
+        return blank_strip("scene");
+    };
+
+    StripRow {
+        note: line.note.clone(),
+        duration: show_planned(line.minutes),
+        no_print: line.no_print,
+        ..blank_strip(line_kind(kind))
     }
 }
 

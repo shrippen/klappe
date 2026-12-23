@@ -171,3 +171,21 @@ fn the_dialogue_without_a_character_is_refused() {
     assert!(stderr(&output).contains("--figure"), "{}", stderr(&output));
     assert!(!out.exists());
 }
+
+/// The help of `--report` names every report.
+#[test]
+fn the_help_names_every_report() {
+    let output = Command::new(env!("CARGO_BIN_EXE_klappe-cli"))
+        .args(["report", "--help"])
+        .output()
+        .unwrap();
+
+    let help = String::from_utf8_lossy(&output.stdout).into_owned();
+    // The last `--report <REPORT>` is the option itself, the first one the usage line.
+    let listed = help.rsplit_once("--report <REPORT>").map_or("", |h| h.1);
+    let listed = listed.split("--figure <FIGURE>").next().unwrap_or_default();
+    for report in klappe_services::Report::ALL {
+        let name = format!("`{}`", report.name());
+        assert!(listed.contains(&name), "{name}: {listed}");
+    }
+}

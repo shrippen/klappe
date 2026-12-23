@@ -33,6 +33,8 @@ pub enum Field {
     Kind,
     Latitude,
     Lens,
+    /// The duration of a free line of the schedule (N-02).
+    LineDuration,
     Longitude,
     /// Words marked in a scene's text (D-23).
     Mark,
@@ -69,7 +71,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 59] = [
+    pub const ALL: [Field; 60] = [
         Self::Age,
         Self::Alias,
         Self::Angle,
@@ -97,6 +99,7 @@ impl Field {
         Self::Kind,
         Self::Latitude,
         Self::Lens,
+        Self::LineDuration,
         Self::Longitude,
         Self::Mark,
         Self::Movement,
@@ -132,7 +135,7 @@ impl Field {
     ];
 
     /// The names in the order of the variants; tests hold it to them.
-    const NAMES: [&'static str; 59] = [
+    const NAMES: [&'static str; 60] = [
         "age",
         "alias",
         "angle",
@@ -160,6 +163,7 @@ impl Field {
         "kind",
         "latitude",
         "lens",
+        "line duration",
         "longitude",
         "mark",
         "movement",

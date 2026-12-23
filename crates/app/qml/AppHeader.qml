@@ -226,6 +226,7 @@ RowLayout {
         }
         KanteMenuSection { text: header.texts.t("script.title") }
         KanteMenuItem { objectName: "scriptPdf"; action: cmds.actScriptPdf; iconRoom: true }
+        KanteMenuItem { objectName: "scriptWord"; action: cmds.actScriptWord; iconRoom: true }
         KanteMenuItem { objectName: "treatmentPdf"; action: cmds.actTreatmentPdf; iconRoom: true }
         // One entry for each file format of the screenplay, behind the last one above.
         Instantiator {

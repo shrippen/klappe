@@ -37,7 +37,7 @@ fn head_line(session: &mut Session, text: &str) {
         first_page: true,
         ..PageLines::default()
     };
-    session.set_page_lines(Language::English, lines);
+    session.keep_page_lines(Language::English, lines).unwrap();
 }
 
 /// Without the lines of K-40, for tests that count rows or texts.

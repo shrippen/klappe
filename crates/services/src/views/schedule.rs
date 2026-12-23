@@ -1,5 +1,6 @@
 //! A version of the shooting schedule as the surfaces show it (Drehplan, DP-01 to DP-06).
 
+use klappe_model::{DayKind, FreeKind};
 use serde::Serialize;
 
 /// A version as the list of versions names it.
@@ -22,6 +23,18 @@ pub struct ScheduleView {
     /// The calendar days the marks of `dood` stand for, e.g. two units on one date once.
     pub dood_days: Vec<DoodDayView>,
     pub dood: Vec<DoodLine>,
+    /// The project's kept free lines, the same for every version.
+    pub templates: Vec<TemplateLine>,
+}
+
+/// A kept free line.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TemplateLine {
+    pub kind: FreeKind,
+    pub note: String,
+    /// `h:mm`; empty without.
+    pub duration: String,
+    pub no_print: bool,
 }
 
 /// A shooting day with its strips and sums.
@@ -29,27 +42,35 @@ pub struct ScheduleView {
 pub struct DayView {
     pub id: String,
     pub date: Option<String>,
+    pub kind: DayKind,
+    /// The number as a shooting day; none for a day without shooting.
+    pub number: Option<usize>,
     pub unit: u8,
     pub strips: Vec<StripRow>,
     pub scenes: usize,
     pub eighths: u64,
     pub prestop_s: u64,
     pub planned_min: u64,
-    /// The sums as printed: pages `2 3/8`, pre-stop `m:ss`, planned time `h:mm`; empty for
-    /// none.
+    /// The part of `planned_min` that is free lines.
+    pub free_min: u64,
+    /// The sums as printed: pages `2 3/8`, pre-stop `m:ss`, planned and free time `h:mm`;
+    /// empty for none.
     pub pages: String,
     pub prestop: String,
     pub planned: String,
+    /// The head count of the groups of extras in its scenes, each group once (N-25).
+    pub extras: u64,
+    pub free: String,
     /// Who and what its scenes need and cannot have on its date (N-51), each once.
     pub blocked: Vec<BlockedRow>,
 }
 
-/// A strip: a scene with what the board prints, or a move or break with its note.
+/// A strip: a scene with what the board prints, or a free line with its note and time.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StripRow {
-    /// `scene`, `move` or `break`.
+    /// `scene`, or a free line's `move`, `break`, `rebuild`, `costume` or `banner`.
     pub kind: &'static str,
-    /// The scene's id; empty for a move or break.
+    /// The scene's id; empty for a free line.
     pub scene: String,
     pub number: String,
     pub heading: String,
@@ -70,8 +91,12 @@ pub struct StripRow {
     pub eighths: u32,
     /// The cast numbers of its characters, ascending; characters without one are left out.
     pub cast: Vec<u32>,
-    /// A move's or break's note.
+    /// A free line's note; a banner's text.
     pub note: String,
+    /// A free line's time, `h:mm`; empty without.
+    pub duration: String,
+    /// The free line is left out of the printed schedule.
+    pub no_print: bool,
     /// What the scene needs and cannot have on the date of its day (N-51).
     pub blocked: Vec<BlockedRow>,
 }

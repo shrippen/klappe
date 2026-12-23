@@ -41,6 +41,9 @@ RowLayout {
     /// go on.
     signal screenplayRequested()
 
+    /// "Open schedule" there for a report by shooting day that lacks one.
+    signal scheduleRequested()
+
     /// A row of the table with a scene was opened: the book is to show the scene `id`.
     signal sceneRequested(string id)
 
@@ -60,6 +63,12 @@ RowLayout {
     readonly property var orders: ["auftritt", "szenen"]
     property string order: orders[0]
     readonly property bool drawn: report === "verlauf"
+    /// The rows of the Day out of Days, each a report of its own (N-24); the list shows the
+    /// first, the switch over the table chooses.
+    readonly property var dayRows: ["dood", "dood-orte", "dood-elemente"]
+    /// The report in view has a column per shooting day and the schedule has none.
+    readonly property bool lacksDays: dayRows.concat(["komparsen"]).includes(report)
+        && !ready.includes(report)
     /// What the session said: `{ tables }`, `{ course }` or `{ error }`.
     property var shown: ({ tables: [], error: "" })
     readonly property var tables: shown.tables || []
@@ -180,7 +189,7 @@ RowLayout {
         KanteSectionLabel { text: view.texts.t("report.viewList"); rule: true; Layout.fillWidth: true }
 
         Repeater {
-            model: view.reports
+            model: view.reports.filter(r => view.dayRows.indexOf(r.id) <= 0)
 
             KanteListRow {
                 required property var modelData
@@ -190,6 +199,7 @@ RowLayout {
                 enabled: view.ready.includes(modelData.id)
                 disabledReason: view.texts.t("report.reason." + modelData.id)
                 selected: modelData.id === view.report
+                    || (modelData.id === view.dayRows[0] && view.dayRows.includes(view.report))
                 onClicked: view.pick(modelData.id)
             }
         }
@@ -246,6 +256,20 @@ RowLayout {
             }
         }
 
+        KanteSegmented {
+            objectName: "dayRows"
+            visible: view.dayRows.includes(view.report)
+            model: [view.texts.t("report.doodCast"), view.texts.t("report.doodPlaces"),
+                    view.texts.t("report.doodElements")]
+            currentIndex: view.dayRows.indexOf(view.report)
+            Accessible.name: view.texts.t("report.doodRows")
+            onActivated: index => {
+                view.pick(view.dayRows[index])
+                // The control assigns its index and so drops the binding.
+                currentIndex = Qt.binding(() => view.dayRows.indexOf(view.report))
+            }
+        }
+
         KanteTextField {
             id: filterField
             objectName: "reportFilter"
@@ -292,9 +316,15 @@ RowLayout {
 
             KanteButton {
                 objectName: "openScreenplay"
-                visible: view.error !== ""
+                visible: view.error !== "" && !view.lacksDays
                 text: view.texts.t("script.open")
                 onClicked: view.screenplayRequested()
+            }
+            KanteButton {
+                objectName: "openSchedule"
+                visible: view.error !== "" && view.lacksDays
+                text: view.texts.t("report.openSchedule")
+                onClicked: view.scheduleRequested()
             }
         }
 

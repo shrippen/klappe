@@ -109,6 +109,20 @@ TestCase {
         compare(fake.calls, [["save"]])
     }
 
+    // K-13: the Word file asks numbers and notes first.
+    function test_the_export_menu_outputs_a_word_file() {
+        const header = make()
+
+        compare(entry(header, "exportMenu", "scriptWord").text, "Drehbuch als Word-Datei …")
+        verify(header.commands.find(c => c.id === "export.docx"))
+        pick(header, "exportMenu", "scriptWord")
+
+        const dialog = findChild(header, "scriptWordDialog")
+        tryCompare(dialog, "opened", true)
+        compare(fake.calls, [])
+        dialog.close()
+    }
+
     // DB-70: the output menu has a section for the screenplay; its entry asks how first.
     function test_the_export_menu_outputs_the_screenplay() {
         const header = make()
@@ -120,7 +134,7 @@ TestCase {
         const dialog = findChild(header, "scriptPdfDialog")
         tryCompare(dialog, "opened", true)
         // Starts from the project's paper.
-        compare(dialog.paper, "letter")
+        compare(dialog.choices.paper, "letter")
         compare(fake.calls, [])
         dialog.close()
     }
@@ -151,9 +165,9 @@ TestCase {
         const dialog = findChild(header, "treatmentPdfDialog")
         tryCompare(dialog, "opened", true)
         compare(dialog.paper, "letter")
-        verify(!findChild(dialog, "numbers").visible)
-        verify(!findChild(dialog, "pageLines").visible)
-        verify(!findChild(dialog, "revisions").visible)
+        verify(!findChild(dialog, "numbers"))
+        verify(!findChild(dialog, "pageLines"))
+        verify(!findChild(dialog, "preview"))
         compare(dialog.title, "Treatment ausgeben")
         compare(fake.calls, [])
 

@@ -1,6 +1,8 @@
 //! Exports of the plan: PDF, PNG, SVG, the shot list (CSV, ODS, XLSX) and the frames; the
 //! reports of DB-61.
 
+mod print;
+
 use super::{q, qobject};
 use crate::fileurl;
 use core::pin::Pin;
@@ -8,12 +10,12 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::Language;
 use klappe_services::{
-    error_text, treatment_missing_text, CourseOrder, ReportRow, ScriptFormat, ScriptFormatRow,
+    error_text, treatment_missing_text, CourseOrder, DocxNotes, ReportRow, ScriptFormat,
+    ScriptFormatRow,
 };
 use klappe_services::{
-    ExportFormat, ExportOptions, Laid, PaperSetup, PrintPart, Report, ReportFormat, Revisions,
-    SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, Session, ShotOrder, Texts, VideoOptions,
-    VideoRange, VideoSize, FFMPEG,
+    ExportFormat, ExportOptions, Laid, PaperSetup, Report, ReportFormat, ScriptPaper, ServiceError,
+    Session, ShotOrder, Texts, VideoOptions, VideoRange, VideoSize, FFMPEG,
 };
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -25,6 +27,7 @@ static VIDEO_RUNNING: AtomicBool = AtomicBool::new(false);
 static VIDEO_STOP: AtomicBool = AtomicBool::new(false);
 const PERCENT: usize = 100;
 const SCRIPT_EXTENSION: &str = "pdf";
+const WORD_EXTENSION: &str = "docx";
 /// Between the saved message and what the file lacks on the status line.
 const STATUS_SEPARATOR: &str = " · ";
 /// How long closing the window waits for ffmpeg to be stopped and its file removed.
@@ -470,76 +473,6 @@ impl qobject::Controller {
         offered_url(&path, folder.as_deref())
     }
 
-    pub(super) fn export_script(
-        mut self: Pin<&mut Self>,
-        paper: &QString,
-        numbers: &QString,
-        revisions: &QString,
-        scope: &QString,
-        selection: &QString,
-        path: &QString,
-    ) -> bool {
-        let language = self.rust().language;
-        let path = fileurl::to_path(&path.to_string());
-        let Some(path) = self.as_mut().named_file(path, SCRIPT_EXTENSION) else {
-            return false;
-        };
-        let Some(s) = self.as_mut().session() else {
-            return false;
-        };
-
-        // An unknown paper is the project's.
-        let paper = ScriptPaper::from_name(&paper.to_string()).unwrap_or(s.project().script.paper);
-        let print = ScriptPrint {
-            scene_numbers: match numbers.to_string().as_str() {
-                "shown" => SceneNumbers::Shown,
-                _ => SceneNumbers::Hidden,
-            },
-            language,
-            revisions: match (scope.to_string().as_str(), revisions.to_string().as_str()) {
-                ("changed", _) => Revisions::ChangedPages,
-                (_, "on") => Revisions::On,
-                _ => Revisions::Off,
-            },
-            watermark: None,
-            highlight: Vec::new(),
-        };
-        let part = print_part(&scope.to_string(), &selection.to_string());
-        let result = s.export_script_on(&path, &print, &part, paper);
-
-        // The sheet was set and the screenplay laid out again; the project view shows both.
-        self.as_mut().refresh();
-        self.say_export(&path, result, |()| {
-            saved_text(language, "script.pdfSaved", &path)
-        })
-    }
-
-    /// The words for what is wrong with `selection` as the `scope` of a PDF, empty if nothing.
-    pub(super) fn print_part_error(
-        mut self: Pin<&mut Self>,
-        scope: &QString,
-        selection: &QString,
-        paper: &QString,
-    ) -> QString {
-        let language = self.rust().language;
-        let part = print_part(&scope.to_string(), &selection.to_string());
-        let Some(s) = self.as_mut().session() else {
-            return QString::default();
-        };
-
-        // An unknown paper is the project's.
-        let paper = ScriptPaper::from_name(&paper.to_string()).unwrap_or(s.project().script.paper);
-        // The changed pages are no `PrintPart`: the export asks for them as a revision.
-        let checked = match scope.to_string().as_str() {
-            "changed" => s.check_changed_pages(paper, language),
-            _ => s.check_part(&part, paper, language),
-        };
-        match checked {
-            Ok(()) => QString::default(),
-            Err(e) => QString::from(error_text(language, &e)),
-        }
-    }
-
     pub(super) fn export_treatment(
         mut self: Pin<&mut Self>,
         paper: &QString,
@@ -568,6 +501,38 @@ impl qobject::Controller {
 
     pub(super) fn script_formats(&self) -> QString {
         q(&serde_json::to_string(&ScriptFormatRow::all()).unwrap_or_default())
+    }
+
+    /// Writes the screenplay to `path` as a Word file; `numbers` is `shown` or `hidden`, `notes`
+    /// `comments` or `left`.
+    pub(super) fn export_script_word(
+        mut self: Pin<&mut Self>,
+        numbers: &QString,
+        notes: &QString,
+        path: &QString,
+    ) -> bool {
+        let language = self.rust().language;
+        let path = fileurl::to_path(&path.to_string());
+        let Some(path) = self.as_mut().named_file(path, WORD_EXTENSION) else {
+            return false;
+        };
+        let Some(s) = self.as_mut().session() else {
+            return false;
+        };
+
+        let numbers = match numbers.to_string().as_str() {
+            "shown" => SceneNumbers::Shown,
+            _ => SceneNumbers::Hidden,
+        };
+        let notes = match notes.to_string().as_str() {
+            "comments" => DocxNotes::Comments,
+            _ => DocxNotes::Left,
+        };
+        let result = s.write_word(&path, numbers, notes);
+
+        self.say_export(&path, result, |()| {
+            saved_text(language, "script.wordSaved", &path)
+        })
     }
 
     pub(super) fn report_list(&self) -> QString {
@@ -676,16 +641,6 @@ fn with_lost(saved: String, lost: String) -> String {
     }
 
     format!("{saved}{STATUS_SEPARATOR}{lost}")
-}
-
-/// What the dialog's `scope` and `selection` ask for; anything else is the whole book.
-fn print_part(scope: &str, selection: &str) -> PrintPart {
-    match scope {
-        "scenes" => PrintPart::Scenes(selection.to_owned()),
-        "pages" => PrintPart::Pages(selection.to_owned()),
-        "sides" => PrintPart::Sides(selection.to_owned()),
-        _ => PrintPart::Book,
-    }
 }
 
 #[cfg(test)]

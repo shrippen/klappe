@@ -323,7 +323,11 @@ fn the_overview_offers_the_reports() {
             "notizen",
             "revisionen",
             "elemente",
-            "verlauf"
+            "verlauf",
+            "dood",
+            "dood-orte",
+            "dood-elemente",
+            "komparsen"
         ]
     );
     assert_eq!(ReportRow::all()[0].key, "report.szenen");
@@ -342,7 +346,8 @@ fn a_report_that_is_not_ready_has_its_reason() {
         .filter(|r| !ready.contains(&r.id))
         .collect();
 
-    assert_eq!(waiting.len(), 1);
+    // The revisions wait for a locked version, the four by shooting day for a schedule.
+    assert_eq!(waiting.len(), 5);
     for row in waiting {
         let key = format!("report.reason.{}", row.id);
         for language in [Language::German, Language::English] {

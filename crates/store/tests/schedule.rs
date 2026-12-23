@@ -4,7 +4,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klappe_model::{Project, Schedule, ShootDay, Strip, FIRST_UNIT};
+use klappe_model::{
+    DayKind, FreeKind, FreeLine, LineTemplate, Project, Schedule, ShootDay, Strip, FIRST_UNIT,
+};
 use klappe_store::{file_name, kind_of, load, read_tree, save, FileKind, StoreError};
 
 fn dir(name: &str) -> PathBuf {
@@ -21,12 +23,14 @@ fn schedule(id: &str) -> Schedule {
         days: vec![ShootDay {
             id: "d1".into(),
             date: Some("2027-03-15".into()),
+            kind: DayKind::Shoot,
             unit: 2,
             strips: vec![
                 Strip::Scene { scene: "s1".into() },
-                Strip::Move {
+                Strip::Move(FreeLine {
                     note: "Burghof".into(),
-                },
+                    ..FreeLine::default()
+                }),
                 // An unknown scene loads and stays.
                 Strip::Scene {
                     scene: "gone".into(),
@@ -123,4 +127,65 @@ fn no_schedule_no_folder() {
 
     save(&dir, &loaded, None).unwrap();
     assert!(!dir.join("drehplan").exists());
+}
+
+/// A day off, a line with time and print switch and the kept lines load back the same.
+#[test]
+fn free_lines_round_trip() {
+    let dir = dir("schedule-lines-round-trip");
+    let line = FreeLine {
+        note: "Licht".into(),
+        minutes: Some(45),
+        no_print: true,
+    };
+    let mut version = schedule("a");
+    version.days[0].kind = DayKind::Off;
+    version.days[0].strips = vec![Strip::Rebuild(line.clone()), Strip::Banner(line.clone())];
+    let mut project = Project::new("T");
+    project.schedules = vec![version];
+    project.line_templates = vec![LineTemplate {
+        kind: FreeKind::Costume,
+        line,
+    }];
+
+    save(&dir, &project, None).unwrap();
+    let loaded = load(&dir).unwrap().project;
+
+    assert_eq!(loaded.schedules, project.schedules);
+    assert_eq!(loaded.line_templates, project.line_templates);
+}
+
+/// A version written before the free lines had times loads as it was: shooting days, lines with
+/// their note alone.
+#[test]
+fn an_older_version_file_loads() {
+    let dir = dir("schedule-older");
+    save(&dir, &Project::new("T"), None).unwrap();
+    fs::create_dir_all(dir.join("drehplan")).unwrap();
+    let text = r#"id = "a"
+name = "A"
+
+[[tag]]
+id = "d1"
+
+[[tag.streifen]]
+kind = "move"
+note = "Burghof"
+
+[[tag.streifen]]
+kind = "break"
+"#;
+    fs::write(dir.join("drehplan/a.toml"), text).unwrap();
+
+    let day = load(&dir).unwrap().project.schedules[0].days.remove(0);
+
+    let move_line = FreeLine {
+        note: "Burghof".into(),
+        ..FreeLine::default()
+    };
+    assert_eq!(day.kind, DayKind::Shoot);
+    assert_eq!(
+        day.strips,
+        [Strip::Move(move_line), Strip::Break(FreeLine::default())]
+    );
 }

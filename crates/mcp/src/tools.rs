@@ -118,10 +118,12 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "schedule",
         description: "One version of the shooting schedule as JSON: its days with id, date, \
-            unit, strips in shooting order and sums (scenes, eighths of a page, pre-stop, \
-            planned minutes), the scenes on no day, and the Day out of Days per character \
-            (SW, W, WF, SWF, H over `dood_days`). `blocked` of a day and of a strip: who and what \
-            it needs and cannot have on that date.",
+            unit, `kind` (shoot, off, travel), `number` as a shooting day (null otherwise), \
+            strips in shooting order and sums (scenes, eighths of a page, pre-stop, planned \
+            minutes), the scenes on no day, the project's kept free lines (`templates`; their \
+            index is what `InsertLineTemplate` and `RemoveLineTemplate` take), and the Day out \
+            of Days per character (SW, W, WF, SWF, H over `dood_days`). `blocked` of a day and \
+            of a strip: who and what it needs and cannot have on that date.",
         args: &[text("schedule", "Schedule id, from `overview`.")],
         run: Run::Read(read::schedule),
     },
