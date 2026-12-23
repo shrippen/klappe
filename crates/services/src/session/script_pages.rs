@@ -121,7 +121,13 @@ impl Session {
     /// calls it after 5 s without a key (DN-02) and need not show the same lengths again.
     pub fn paginate_if_changed(&mut self, fallback: Language) -> Laid {
         let lock = self.page_lock_id();
-        let source = Source::of(self.script_text(), &self.project.script, fallback, lock);
+        let source = Source::of(
+            self.script_text(),
+            &self.project.script,
+            &self.project.words,
+            fallback,
+            lock,
+        );
         if self.layout.as_ref().is_some_and(|l| l.is_for(&source)) {
             return Laid::Kept;
         }
@@ -134,7 +140,13 @@ impl Session {
     /// its text apart until it is saved. The session's screenplay stays as it is.
     pub fn paginate_text(&mut self, text: &str, fallback: Language) {
         let lock = self.page_lock();
-        self.layout = Some(lay_out(text, &self.project.script, fallback, lock.as_ref()));
+        self.layout = Some(lay_out(
+            text,
+            &self.project.script,
+            &self.project.words,
+            fallback,
+            lock.as_ref(),
+        ));
     }
 
     /// The version whose pages the screenplay keeps (DB-34): the last one, if it kept any.
@@ -176,6 +188,7 @@ impl Session {
         }
 
         self.project.script = setup;
+        self.activate_words();
         self.project_changed = true;
         self.touch();
     }
@@ -218,6 +231,7 @@ impl Session {
         let before = self.before(PROJECT_FILE)?;
         klappe_store::save_settings(&self.dir, setup, numbering)?;
         self.project.script = setup;
+        self.activate_words();
         self.project.numbering = numbering;
         self.rebase(PROJECT_FILE, before)?;
 
@@ -396,7 +410,8 @@ impl Session {
         }
 
         let sides = sides(self.script_text(), &self.project, figure)?;
-        let layout = lay_out(&sides.text, setup, print.language, None);
+        let words = &self.project.words;
+        let layout = lay_out(&sides.text, setup, words, print.language, None);
         let plain = ScriptPrint {
             revisions: Revisions::Off,
             revision_strip: RevisionStrip::Off,
@@ -539,7 +554,13 @@ impl Session {
 
     /// Lays the text out for the preview unless its last layout still holds.
     fn lay_preview(&mut self, setup: &ScriptSetup, language: Language) {
-        let source = Source::of(self.script_text(), setup, language, self.page_lock_id());
+        let source = Source::of(
+            self.script_text(),
+            setup,
+            &self.project.words,
+            language,
+            self.page_lock_id(),
+        );
         if self
             .preview_layout
             .as_ref()
@@ -549,7 +570,8 @@ impl Session {
         }
 
         let lock = self.page_lock();
-        let layout = lay_out(self.script_text(), setup, language, lock.as_ref());
+        let words = &self.project.words;
+        let layout = lay_out(self.script_text(), setup, words, language, lock.as_ref());
         self.preview_layout = Some(layout);
     }
 }

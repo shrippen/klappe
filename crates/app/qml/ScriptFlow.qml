@@ -82,7 +82,8 @@ QtObject {
         if (doc.selectedText !== "") {
             return false
         }
-        if (suggestions) {
+        // Unmarked choices wait for Down, Tab or a click.
+        if (suggestions && suggestSel >= 0) {
             return acceptSuggest()
         }
         const all = rows()
@@ -190,7 +191,7 @@ QtObject {
             return
         }
         suggestions = found
-        suggestSel = 0
+        suggestSel = found && found.sel !== undefined ? found.sel : 0
     }
 
     function moveSuggest(delta) {
@@ -215,7 +216,7 @@ QtObject {
         const line = cursorLine()
         const all = rows()
         const start = doc.lineStart(line)
-        const choice = open.options[suggestSel]
+        const choice = open.options[Math.max(0, suggestSel)]
         doc.replace(start + open.from, start + all[line].length, choice)
         const end = start + open.from + choice.length
         doc.setCursor(end)

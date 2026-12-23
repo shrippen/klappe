@@ -1,8 +1,8 @@
 //! Elements to Fountain text.
 
 use crate::parse::{
-    escape_openers, numbered_head, parse, parse_elements, Escape, FORCE_ACTION, FORCE_CHARACTER,
-    FORCE_HEADING, FORCE_TRANSITION,
+    builtin_prefix, escape_openers, numbered_head, parse, parse_elements, Escape, FORCE_ACTION,
+    FORCE_CHARACTER, FORCE_HEADING, FORCE_TRANSITION,
 };
 use crate::{Element, Script};
 
@@ -92,7 +92,7 @@ fn render(el: &Element, next: Option<&Element>) -> String {
                 Some(n) => numbered_head(text, n),
                 None => text.clone(),
             };
-            forced(el, &plain, &plain, FORCE_HEADING)
+            forced_heading(el, &plain)
         }
         Element::Action(text) => forced(el, text, text, FORCE_ACTION),
         Element::Character {
@@ -125,6 +125,16 @@ fn render(el: &Element, next: Option<&Element>) -> String {
         Element::PageBreak => "===".to_string(),
         Element::Lyrics(text) => format!("~{text}"),
     }
+}
+
+/// `plain` if every Fountain program reads it as the heading `el`, else forced: one with a
+/// prefix of the project's own (K-24) is forced though Klappe reads it without.
+fn forced_heading(el: &Element, plain: &str) -> String {
+    if builtin_prefix(plain).is_none() {
+        return format!("{FORCE_HEADING}{plain}");
+    }
+
+    forced(el, plain, plain, FORCE_HEADING)
 }
 
 /// `plain` if parsing `probe` gives back `el`, else `plain` behind `marker`.

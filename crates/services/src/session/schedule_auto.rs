@@ -7,15 +7,15 @@
 //! ```
 
 use klappe_model::{
-    free_random_id, BookState, DayKind, DayMeasure, IdCase, Project, ShootDay, SortKey, Strip,
-    FIRST_UNIT,
+    free_random_id, BookState, DayKind, DayMeasure, Daylight, IdCase, Project, ShootDay, SortKey,
+    Strip, WordLists, FIRST_UNIT,
 };
 use klappe_planung::{
     fallback, relay, sorted, split, Light, Limit, Relaid, Side, SortFacts, Weekends,
 };
 use klappe_script::{heading_place, heading_setting, heading_time, length_text, Setting};
 
-use super::schedule::{DAY_WORDS, NIGHT_WORDS};
+use super::schedule::light_of;
 use super::Session;
 use crate::error::ServiceError;
 use crate::field::Field;
@@ -184,7 +184,7 @@ impl Session {
                     shooting_place: shot_at.map_or_else(String::new, |l| text_key(&l.name)),
                     script_place: text_key(script_place),
                     side: side(&scene.heading),
-                    light: light(&scene.heading),
+                    light: light(&scene.heading, &self.project.words),
                     cast,
                 }
             })
@@ -201,14 +201,14 @@ fn side(heading: &str) -> Side {
     }
 }
 
-fn light(heading: &str) -> Light {
-    let time = heading_time(heading).unwrap_or_default().to_uppercase();
+fn light(heading: &str, words: &WordLists) -> Light {
+    let time = heading_time(heading).unwrap_or_default();
 
-    match time.as_str() {
-        "" => Light::Unknown,
-        word if DAY_WORDS.contains(&word) => Light::Day,
-        word if NIGHT_WORDS.contains(&word) => Light::Night,
-        _ => Light::Other(time),
+    match light_of(time, words) {
+        Some(Daylight::Day) => Light::Day,
+        Some(Daylight::Night) => Light::Night,
+        None if time.is_empty() => Light::Unknown,
+        None => Light::Other(time.to_uppercase()),
     }
 }
 

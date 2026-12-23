@@ -19,6 +19,7 @@ use crate::site::{Site, SunTime};
 use crate::team::Team;
 use crate::template::Template;
 use crate::vfx::VfxPoint;
+use crate::word_lists::WordLists;
 
 /// One film: everything every module works on.
 #[derive(Debug, Clone, PartialEq)]
@@ -57,6 +58,8 @@ pub struct Project {
     pub script: ScriptSetup,
     /// Which format checks run (K-23).
     pub format_checks: FormatChecks,
+    /// The project's own words for suggestions and headings (K-24).
+    pub words: WordLists,
     /// The project's own VFX checklist (LH-125); `None` is the standard list, which is not
     /// copied into the project until the project changes it.
     pub vfx: Option<Vec<VfxPoint>>,
@@ -85,6 +88,7 @@ impl Project {
             numbering: Numbering::default(),
             script: ScriptSetup::default(),
             format_checks: FormatChecks::default(),
+            words: WordLists::default(),
             vfx: None,
             page_lines: PageLines::default(),
         }

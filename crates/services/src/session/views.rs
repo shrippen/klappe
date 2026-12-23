@@ -254,6 +254,7 @@ impl Session {
             numbers_locked: project.team.numbers_locked,
             script: self.script_row(),
             format_checks: project.format_checks,
+            words: project.words.clone(),
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
             script_versions: self.versions().len(),
         }

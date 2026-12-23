@@ -18,6 +18,7 @@ mod blocked;
 mod book;
 mod book_links;
 mod breakdown;
+mod course_report;
 mod day_report;
 mod element_report;
 mod export;
@@ -71,6 +72,7 @@ mod versions;
 mod vfx;
 mod video;
 mod views;
+mod word_lists;
 mod words;
 
 pub use book::Answer;

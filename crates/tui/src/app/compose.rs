@@ -17,7 +17,8 @@ use klappe_services::TextKind;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Suggest {
     pub items: Suggestions,
-    pub sel: usize,
+    /// `None`: nothing marked, Enter breaks the line.
+    pub sel: Option<usize>,
 }
 
 impl App {
@@ -99,10 +100,11 @@ impl App {
     /// Enter: at the end of an element, the next element (Anhang A of the Lastenheft); with a
     /// suggestion open, takes it; elsewhere a plain line break.
     pub(super) fn enter(&mut self) {
-        if self.suggest.is_some() {
+        if self.suggest.as_ref().is_some_and(|s| s.sel.is_some()) {
             self.accept();
             return;
         }
+        self.suggest = None;
 
         let Pos { line, col } = self.editor.cursor();
         let text = self.editor.lines()[line].clone();
@@ -231,7 +233,11 @@ impl App {
             return;
         }
 
-        self.suggest = found.map(|items| Suggest { items, sel: 0 });
+        let line = &self.editor.lines()[self.editor.cursor().line];
+        self.suggest = found.map(|items| Suggest {
+            sel: items.preselected(line),
+            items,
+        });
     }
 
     fn find_suggest(&self) -> Option<Suggestions> {
@@ -260,7 +266,9 @@ impl App {
         };
         let last = open.items.options.len().saturating_sub(1);
 
-        open.sel = open.sel.saturating_add_signed(delta).min(last);
+        let next = open.sel.map_or(0, |at| at.saturating_add_signed(delta));
+
+        open.sel = Some(next.min(last));
     }
 
     /// Takes the chosen suggestion; one that ends the element goes on to the next.
@@ -268,7 +276,7 @@ impl App {
         let Some(open) = self.suggest.take() else {
             return;
         };
-        let Some(choice) = open.items.options.get(open.sel) else {
+        let Some(choice) = open.items.options.get(open.sel.unwrap_or(0)) else {
             return;
         };
         let Pos { line, .. } = self.editor.cursor();

@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use crate::text::{in_capitals, unify_newlines};
+use crate::words;
 use crate::{Element, Located, Script};
 
 pub(crate) const FORCE_ACTION: char = '!';
@@ -518,10 +519,18 @@ fn has_heading_prefix(t: &str) -> bool {
     heading_prefix(t).is_some()
 }
 
-/// The heading prefix `t` starts with, followed by `.` or a space. The German prefixes are
+/// How many characters of `t` its heading prefix takes, a built-in one or one of the
+/// project's own (K-24).
+pub(crate) fn heading_prefix(t: &str) -> Option<usize> {
+    let builtin = builtin_prefix(t).map(|p| p.chars().count());
+
+    builtin.or_else(|| words::own_prefix(t))
+}
+
+/// The built-in heading prefix `t` starts with, followed by `.` or a space. The German prefixes are
 /// words of prose too ("Innen ist es kalt."): before a space they count only in capitals,
 /// e.g. "INNEN KÜCHE" or "innen. küche".
-pub(crate) fn heading_prefix(t: &str) -> Option<&'static str> {
+pub(crate) fn builtin_prefix(t: &str) -> Option<&'static str> {
     let lower = t.to_lowercase();
     let german = GERMAN_PREFIXES.iter().map(|p| (*p, true));
     let mut all = HEADING_PREFIXES.iter().map(|p| (*p, false)).chain(german);

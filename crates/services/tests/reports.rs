@@ -324,6 +324,7 @@ fn the_overview_offers_the_reports() {
             "revisionen",
             "elemente",
             "agenturen",
+            "verlauf",
             "dood",
             "dood-orte",
             "dood-elemente",

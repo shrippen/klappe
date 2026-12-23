@@ -18,6 +18,7 @@ use std::collections::BTreeSet;
 
 use klappe_store::{file_name, kind_of, FileKind, Loaded, Tree};
 
+use super::word_lists;
 use super::Session;
 use crate::error::ServiceError;
 use crate::figure_file;
@@ -219,6 +220,7 @@ impl Session {
         let (scene, plan) = self.ids_on_view();
 
         shot_edit::clear_orphans(&mut loaded.project);
+        word_lists::activate(&loaded.project);
         self.script = loaded
             .script
             .as_deref()

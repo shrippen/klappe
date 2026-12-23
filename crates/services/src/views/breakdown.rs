@@ -50,6 +50,8 @@ pub struct SceneRef {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SheetView {
     pub story_day: String,
+    /// The story days the field offers (K-24).
+    pub story_day_options: Vec<String>,
     /// The pre-stop as `m:ss`, empty for none.
     pub prestop_text: String,
     /// The planned shooting time as `h:mm`, empty for none.

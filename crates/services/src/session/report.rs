@@ -24,7 +24,7 @@ use super::Session;
 use crate::error::ServiceError;
 use crate::sheet_time::{show_planned, show_prestop};
 use crate::views::ReportTableView;
-use crate::{Language, Report, ReportFormat};
+use crate::{CourseOrder, Language, Report, ReportFormat};
 
 /// The cell of a character in a scene of the cross table.
 const IN_SCENE: &str = "X";
@@ -110,6 +110,10 @@ impl Session {
         path: &Path,
         language: Language,
     ) -> Result<(), ServiceError> {
+        if report == Report::Course {
+            return self.export_course(CourseOrder::default(), format, path, language);
+        }
+
         self.write_report(report, "", format, path, language)
     }
 
@@ -186,7 +190,11 @@ impl Session {
     }
 
     /// Lays the text out if it changed, for the lengths; a report of the book needs a scene in it.
-    fn prepare_report(&mut self, report: Report, language: Language) -> Result<(), ServiceError> {
+    pub(super) fn prepare_report(
+        &mut self,
+        report: Report,
+        language: Language,
+    ) -> Result<(), ServiceError> {
         self.paginate_if_changed(language);
         if report.needs_scenes() && self.book_scenes().next().is_none() {
             return Err(ServiceError::NoBookScenes);
@@ -257,6 +265,7 @@ impl Session {
             Report::Notes => vec![self.note_table(language)],
             Report::Revisions => vec![self.revision_table(language)?],
             Report::Elements => vec![none(self.element_table(language))],
+            Report::Course => vec![none(self.course_table(CourseOrder::default(), language))],
             Report::Scenes | Report::Cast => vec![(self.report_table(report, language), book())],
             _ => vec![none(self.report_table(report, language))],
         };
@@ -319,12 +328,13 @@ impl Session {
             Report::Cast => self.cast_table(language),
             Report::Extract => self.extract_table(language),
             // These have tables of their own (`statistics.rs`, `notes.rs`, `revision_report.rs`,
-            // `element_report.rs`, `day_report.rs`).
+            // `element_report.rs`, `course_report.rs`, `day_report.rs`).
             Report::Statistics
             | Report::Dialogue
             | Report::Notes
             | Report::Revisions
             | Report::Elements
+            | Report::Course
             | Report::Dood
             | Report::DoodPlaces
             | Report::DoodElements

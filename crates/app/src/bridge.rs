@@ -939,6 +939,18 @@ pub mod qobject {
         #[cxx_name = "removeVfxPoint"]
         fn remove_vfx_point(self: Pin<&mut Self>, id: &QString) -> bool;
 
+        /// Adds `word` to the project's own list `list` (a key of `[words]`, K-24); `light`
+        /// (`day` or `night`) counts for a time of day. False (and a message in `status`)
+        /// when refused.
+        #[qinvokable]
+        #[cxx_name = "addWord"]
+        fn add_word(self: Pin<&mut Self>, list: &QString, word: &QString, light: &QString) -> bool;
+
+        /// Takes `word` off the project's own list `list`.
+        #[qinvokable]
+        #[cxx_name = "removeWord"]
+        fn remove_word(self: Pin<&mut Self>, list: &QString, word: &QString) -> bool;
+
         /// Ticks the checklist point `point` of shot `shot` done because the data from the set
         /// say so (`fromSetJson.suggestions`); one undo step. False when refused.
         #[qinvokable]
@@ -1630,6 +1642,22 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "reportTables"]
         fn report_tables(self: Pin<&mut Self>, report: &QString, figure: &QString) -> QString;
+
+        /// The figures over the running time (K-76) as `{ course: { scenes, rows } }` in the
+        /// order `order` (`auftritt` or `szenen`), or `{ error }`.
+        #[qinvokable]
+        #[cxx_name = "figureCourse"]
+        fn figure_course(self: Pin<&mut Self>, order: &QString) -> QString;
+
+        /// Writes them to `path` as `format`, drawn as PDF, else as a table.
+        #[qinvokable]
+        #[cxx_name = "exportCourse"]
+        fn export_course(
+            self: Pin<&mut Self>,
+            order: &QString,
+            format: &QString,
+            path: &QString,
+        ) -> bool;
 
         /// The file URL a report is offered under: next to the project folder, named by the
         /// report as a PDF; empty without a project.
@@ -2554,6 +2582,7 @@ mod units;
 mod versions;
 mod vfx;
 mod view;
+mod words;
 
 fn q(s: &str) -> QString {
     QString::from(s)
