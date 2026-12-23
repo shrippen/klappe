@@ -174,6 +174,14 @@ impl Session {
         overview
     }
 
+    /// The screenplay's setup as the project form shows it.
+    fn script_row(&self) -> ScriptRow {
+        ScriptRow {
+            locked_pages: self.page_lock_id().is_some(),
+            ..ScriptRow::from(&self.project.script)
+        }
+    }
+
     /// The lists of the project view.
     pub fn overview(&self) -> Overview {
         let project = self.project();
@@ -243,7 +251,7 @@ impl Session {
             departments: Department::ALL.map(Department::name).into(),
             castings: self.casting_rows(),
             numbers_locked: project.team.numbers_locked,
-            script: ScriptRow::from(&project.script),
+            script: self.script_row(),
             format_checks: project.format_checks,
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
             script_versions: self.versions().len(),

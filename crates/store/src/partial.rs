@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use klappe_model::{Numbering, Scene, SceneNumbering, ScriptSetup};
+use klappe_model::{Numbering, PageLines, Scene, SceneContinued, SceneNumbering, ScriptSetup};
 
 use crate::{check_ids, files, read_header, register, StoreError, PROJECT_FILE, SCRIPT_FILE};
 
@@ -13,6 +13,17 @@ use crate::{check_ids, files, read_header, register, StoreError, PROJECT_FILE, S
 pub fn save_contd(dir: &Path, on: bool) -> Result<(), StoreError> {
     let mut header = read_header(dir)?;
     header.script.contd_after_action = on;
+
+    let path = dir.join(PROJECT_FILE);
+    let bytes = files::encode_toml(&path, &header)?;
+    files::write_atomic(&path, &bytes)
+}
+
+/// Sets the scene continuations (K-40) in `projekt.toml` of `dir` and nothing else, as
+/// `save_contd` does.
+pub fn save_continued(dir: &Path, continued: SceneContinued) -> Result<(), StoreError> {
+    let mut header = read_header(dir)?;
+    header.script.scene_continued = continued;
 
     let path = dir.join(PROJECT_FILE);
     let bytes = files::encode_toml(&path, &header)?;
@@ -45,6 +56,17 @@ pub fn save_settings(
     let mut header = read_header(dir)?;
     header.script = script;
     header.numbering = numbering;
+
+    let path = dir.join(PROJECT_FILE);
+    let bytes = files::encode_toml(&path, &header)?;
+    files::write_atomic(&path, &bytes)
+}
+
+/// Sets the head and foot of the screenplay PDF in `projekt.toml` of `dir` and nothing else,
+/// as `save_contd` does.
+pub fn save_page_lines(dir: &Path, lines: &PageLines) -> Result<(), StoreError> {
+    let mut header = read_header(dir)?;
+    header.page_lines = lines.clone();
 
     let path = dir.join(PROJECT_FILE);
     let bytes = files::encode_toml(&path, &header)?;

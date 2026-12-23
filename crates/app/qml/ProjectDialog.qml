@@ -38,7 +38,8 @@ Item {
 
     // The setup shown while no project is open.
     readonly property var noScript: ({ language: "", words: "local", paper: "a4", contd_after_action: false, line_slack: "off",
-                                       scene_numbering: "locked", first_scene: 1 })
+                                       scene_numbering: "locked", first_scene: 1,
+                                       scene_continued: "on", locked_pages: false })
 
     // The folder shown while no project is open.
     readonly property var noFolder: ({ path: "", short: "", url: "", draft: false, matches: true })

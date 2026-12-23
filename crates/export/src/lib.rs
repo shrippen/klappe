@@ -22,6 +22,7 @@ mod layout;
 mod metrics;
 mod ods;
 mod page;
+mod page_lines;
 mod palette;
 mod pdf;
 mod picture_png;
@@ -43,6 +44,8 @@ mod table;
 mod treatment;
 mod vfx_sheet;
 mod video;
+mod watermark;
+mod winansi;
 mod xlsx;
 
 use klappe_model::FloorPlan;
@@ -54,18 +57,21 @@ pub use klappe_stellprobe::{DisplayList, Lamp, Picture, ShotOrder, VectorView};
 pub use page::{
     DrawingTexts, LampColumns, LampTexts, Page, ShotColumns, ShotTexts, ShotView, Texts, VfxTexts,
 };
+pub use page_lines::PageLine;
 pub use palette::Theme;
 pub use report::{
     extract_pdf, grid_pdf, report_csv, report_ods, report_pdf, report_xlsx, tables_csv, tables_ods,
     tables_pdf, tables_xlsx, DayGrid, ExtractBox, ExtractPage, ReportTable,
 };
 pub use script::{
-    Face, Placed, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptRun, ScriptSection,
-    ScriptSheet, SheetPage, TitlePage, Underline, ASCENT_PT as SCRIPT_ASCENT_PT,
+    Bookmarked, Face, Placed, PlacedBox, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptRun,
+    ScriptSection, ScriptSheet, SheetPage, TitlePage, Underline, ASCENT_PT as SCRIPT_ASCENT_PT,
     FONT_PT as SCRIPT_FONT_PT,
 };
 pub use treatment::{Treatment, TreatmentPart};
 pub use video::{video_program_found, VideoSpec, VideoWriter, FFMPEG};
+pub use watermark::Watermark;
+pub use winansi::pdf_prints;
 
 /// The plan on one page as SVG.
 pub fn svg(list: &DisplayList, page: &Page, theme: Theme) -> Result<String, ExportError> {

@@ -7,11 +7,12 @@ use std::process::ExitCode;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::Args;
 use klappe_services::{
-    error_text, Language, LineSlack, Numbering, SceneNumbering, ScriptLanguage, ScriptPaper,
-    ScriptSetup, ScriptWords, Session,
+    error_text, Language, LineSlack, Numbering, SceneContinued, SceneNumbering, ScriptLanguage,
+    ScriptPaper, ScriptSetup, ScriptWords, Session,
 };
 
 use crate::open::open_project;
+use crate::page_lines::{settings_lines, PageLineArgs};
 use crate::{language_of, refuse, script_paper_arg, LanguageArg};
 
 /// The first scene numbers the window offers.
@@ -47,6 +48,10 @@ pub(crate) struct SettingsArgs {
     /// (K-41): on or off.
     #[arg(long, value_parser = line_slack_arg())]
     line_slack: Option<LineSlack>,
+    /// (CONTINUED) and CONTINUED: where a scene runs over a page break (K-40): on or off.
+    /// Locked pages keep what they were locked with.
+    #[arg(long, value_parser = scene_continued_arg())]
+    scene_continued: Option<SceneContinued>,
     /// Who sets the scene numbers (DB-33): `automatic` (in order from --first-scene) or
     /// `locked` (no number changes; a new scene gets 12A). The text follows with the next save.
     #[arg(long, value_parser = scene_numbering_arg())]
@@ -57,6 +62,8 @@ pub(crate) struct SettingsArgs {
     /// How new shots are numbered (LH-76): `scene` (12.3), `camera` (12A.3) or `group` (12.3A).
     #[arg(long, value_parser = shot_numbering_arg())]
     shot_numbering: Option<Numbering>,
+    #[command(flatten)]
+    page_lines: PageLineArgs,
     /// Language of the messages; the system's if left out.
     #[arg(long, value_enum)]
     language: Option<LanguageArg>,
@@ -69,6 +76,7 @@ struct Changes {
     paper: Option<ScriptPaper>,
     contd: Option<bool>,
     line_slack: Option<LineSlack>,
+    scene_continued: Option<SceneContinued>,
     scene_numbering: Option<SceneNumbering>,
     first_scene: Option<u32>,
     shot_numbering: Option<Numbering>,
@@ -83,12 +91,13 @@ impl SettingsArgs {
             paper: self.script_paper,
             contd: self.contd_after_action,
             line_slack: self.line_slack,
+            scene_continued: self.scene_continued,
             scene_numbering: self.scene_numbering,
             first_scene: self.first_scene,
             shot_numbering: self.shot_numbering,
         };
 
-        match settings(&self.project, &changes, language) {
+        match settings(&self.project, (&changes, &self.page_lines), language) {
             Ok(text) => {
                 print!("{text}");
 
@@ -100,10 +109,14 @@ impl SettingsArgs {
 }
 
 /// Opens `project`, changes what `changes` asks for and words the settings as they stand.
-fn settings(project: &Path, changes: &Changes, language: Language) -> Result<String, String> {
+fn settings(
+    project: &Path,
+    (changes, page_lines): (&Changes, &PageLineArgs),
+    language: Language,
+) -> Result<String, String> {
     let mut session = open_project(project, language)?;
-    if changes.is_empty() {
-        return Ok(settings_text(&session));
+    if changes.is_empty() && page_lines.is_empty() {
+        return Ok(settings_text(&session, language));
     }
 
     // Asked for international words in an English project: refused. Words chosen before
@@ -113,11 +126,16 @@ fn settings(project: &Path, changes: &Changes, language: Language) -> Result<Str
     if international && setup.language == Some(ScriptLanguage::En) {
         return Err(language.text("cli.wordsGermanOnly"));
     }
-    session
-        .keep_settings(setup, numbering)
+    // Head and foot alone write only themselves: the settings stay as the file has them.
+    let settings = match changes.is_empty() {
+        true => Ok(()),
+        false => session.keep_settings(setup, numbering),
+    };
+    settings
+        .and_then(|()| page_lines.keep(&mut session, language))
         .map_err(|e| error_text(language, &e))?;
 
-    Ok(settings_text(&session))
+    Ok(settings_text(&session, language))
 }
 
 impl Changes {
@@ -128,6 +146,7 @@ impl Changes {
             paper,
             contd,
             line_slack,
+            scene_continued,
             scene_numbering,
             first_scene,
             shot_numbering,
@@ -138,6 +157,7 @@ impl Changes {
             && paper.is_none()
             && contd.is_none()
             && line_slack.is_none()
+            && scene_continued.is_none()
             && scene_numbering.is_none()
             && first_scene.is_none()
             && shot_numbering.is_none()
@@ -155,6 +175,7 @@ impl Changes {
             line_slack: self.line_slack.unwrap_or(now.line_slack),
             scene_numbering: self.scene_numbering.unwrap_or(now.scene_numbering),
             first_scene: self.first_scene.unwrap_or(now.first_scene),
+            scene_continued: self.scene_continued.unwrap_or(now.scene_continued),
         };
 
         (setup, self.shot_numbering.unwrap_or(project.numbering))
@@ -163,7 +184,7 @@ impl Changes {
 
 /// One line per setting, its option's name and value, as the options take them:
 /// `scene-numbering<TAB>automatic`.
-fn settings_text(session: &Session) -> String {
+fn settings_text(session: &Session, language: Language) -> String {
     let project = session.project();
     let script = project.script;
     let lines = [
@@ -175,18 +196,21 @@ fn settings_text(session: &Session) -> String {
         ("script-paper", script.paper.name()),
         ("contd-after-action", switch_name(script.contd_after_action)),
         ("line-slack", script.line_slack.name()),
+        ("scene-continued", script.scene_continued.name()),
         ("scene-numbering", script.scene_numbering.name()),
         ("first-scene", &script.first_scene.to_string()),
         ("shot-numbering", project.numbering.name()),
     ];
 
+    let page_lines = session.page_lines(language);
     lines
         .iter()
+        .chain(&settings_lines(&page_lines))
         .map(|(name, value)| format!("{name}\t{value}\n"))
         .collect()
 }
 
-fn switch_name(on: bool) -> &'static str {
+pub(crate) fn switch_name(on: bool) -> &'static str {
     match on {
         true => ON,
         false => OFF,
@@ -206,12 +230,17 @@ fn words_arg() -> impl TypedValueParser<Value = ScriptWords> {
     PossibleValuesParser::new(names).map(ScriptWords::from)
 }
 
-fn switch_arg() -> impl TypedValueParser<Value = bool> {
+pub(crate) fn switch_arg() -> impl TypedValueParser<Value = bool> {
     PossibleValuesParser::new([ON, OFF]).map(|name| name == ON)
 }
 
 fn line_slack_arg() -> impl TypedValueParser<Value = LineSlack> {
     PossibleValuesParser::new(LineSlack::ALL.map(LineSlack::name)).map(LineSlack::from)
+}
+
+fn scene_continued_arg() -> impl TypedValueParser<Value = SceneContinued> {
+    PossibleValuesParser::new(SceneContinued::ALL.map(SceneContinued::name))
+        .map(SceneContinued::from)
 }
 
 fn scene_numbering_arg() -> impl TypedValueParser<Value = SceneNumbering> {

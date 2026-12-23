@@ -152,7 +152,7 @@ TestCase {
         tryCompare(dialog, "opened", true)
         compare(dialog.paper, "letter")
         verify(!findChild(dialog, "numbers").visible)
-        verify(!findChild(dialog, "header").visible)
+        verify(!findChild(dialog, "pageLines").visible)
         verify(!findChild(dialog, "revisions").visible)
         compare(dialog.title, "Treatment ausgeben")
         compare(fake.calls, [])

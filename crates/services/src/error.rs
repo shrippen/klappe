@@ -213,6 +213,9 @@ pub enum ServiceError {
         path: std::path::PathBuf,
         source: std::io::Error,
     },
+    /// The export per recipient refused or stopped (K-16).
+    #[error(transparent)]
+    Recipients(crate::recipients::RecipientProblem),
 }
 
 /// The folder that is gone has its own error, which the surface words alone.

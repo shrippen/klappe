@@ -124,7 +124,7 @@ fn the_pdf_marks_revisions_when_asked() {
     s.save(klappe_services::OnOutside::Ask).unwrap();
 
     let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-version-pdf.pdf");
-    for (flag, marked) in [("--revisions", true), ("--header", false)] {
+    for (flag, marked) in [("--revisions", true), ("--scene-numbers", false)] {
         let output = cli(&["script-pdf", flag, "--out", out.to_str().unwrap()], &dir);
         assert!(
             output.status.success(),
