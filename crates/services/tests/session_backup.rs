@@ -218,3 +218,60 @@ fn a_half_deleted_backup_is_not_found() {
 
     assert_eq!(Session::open(&dir).unwrap().backup(), &BackupState::None);
 }
+
+/// The window checks the folder while the question about the backup is open: restoring must
+/// not turn what that check took over into the session's own change.
+#[test]
+fn a_restore_keeps_what_was_taken_from_outside() {
+    let dir = copy("session-restore-checked");
+    let mut s = Session::open(&dir).unwrap();
+    change_lens(&mut s);
+    s.autosave().unwrap();
+    drop(s);
+    let mut s = Session::open(&dir).unwrap();
+    for (name, from, to) in [
+        ("projekt.toml", "Die Wartburg-Szene", "Von draussen"),
+        ("drehbuch.fountain", "\n", "\n\nVon draussen.\n"),
+    ] {
+        let text = std::fs::read_to_string(dir.join(name)).unwrap();
+        std::fs::write(dir.join(name), text.replacen(from, to, 1)).unwrap();
+    }
+    s.check().unwrap();
+
+    s.restore_backup().unwrap();
+    s.save(klappe_services::OnOutside::Ask).unwrap();
+
+    for name in ["projekt.toml", "drehbuch.fountain"] {
+        let text = std::fs::read_to_string(dir.join(name)).unwrap();
+        assert!(text.contains("Von draussen"), "{name}: {text}");
+    }
+    assert_eq!(s.shots()[0].lens_mm, 85.0);
+}
+
+/// A restore that fails changes nothing: the next one still keeps what was taken from outside.
+#[test]
+fn a_failed_restore_changes_nothing() {
+    let dir = copy("session-restore-failed");
+    let mut s = Session::open(&dir).unwrap();
+    change_lens(&mut s);
+    s.autosave().unwrap();
+    drop(s);
+    let mut s = Session::open(&dir).unwrap();
+    let header = std::fs::read_to_string(dir.join("projekt.toml")).unwrap();
+    let header = header.replace("Die Wartburg-Szene", "Von draussen");
+    std::fs::write(dir.join("projekt.toml"), header).unwrap();
+    std::fs::write(dir.join("orte.toml"), "<<<<<<< a\n=======\n>>>>>>> b\n").unwrap();
+
+    assert!(s.check().is_err());
+    assert!(s.restore_backup().is_err());
+    assert!(!s.can_undo());
+    assert_eq!(s.backup(), &BackupState::Found);
+
+    std::fs::remove_file(dir.join("orte.toml")).unwrap();
+    s.check().unwrap();
+    s.restore_backup().unwrap();
+    s.save(klappe_services::OnOutside::Ask).unwrap();
+
+    let header = std::fs::read_to_string(dir.join("projekt.toml")).unwrap();
+    assert!(header.contains("Von draussen"), "{header}");
+}

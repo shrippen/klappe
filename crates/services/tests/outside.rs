@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use klappe_services::{BackupState, OnOutside, ProjectEdit, Saved, Session};
+use klappe_services::{BackupState, OnOutside, ProjectEdit, Saved, ServiceError, Session};
 use klappe_store::FileKind;
 
 const SCRIPT_FILE: &str = "drehbuch.fountain";
@@ -244,6 +244,44 @@ fn a_broken_outside_file_is_an_error_and_changes_nothing() {
 
     assert_eq!(s.save(OnOutside::Overwrite).unwrap(), Saved::Done);
     assert_eq!(read(&dir, PROJECT_FILE), good);
+}
+
+type Writer = fn(&mut Session) -> Result<(), ServiceError>;
+
+/// The two writers of the whole register: after an answer, and after its undo or redo.
+const REGISTER_WRITERS: [(&str, Writer); 2] = [
+    ("register", Session::save_register),
+    ("answer", Session::save_answer),
+];
+
+/// A `check` that fails takes nothing over: a register changed outside must not be written
+/// whole from the session, one that stayed may be.
+#[test]
+fn an_answer_writes_over_no_register_that_was_not_taken_over() {
+    let people = "[[person]]\nid = \"p1\"\nname = \"Ines\"\nagency = \"Nordlicht\"\n";
+    for (writer, write_register) in REGISTER_WRITERS {
+        for (case, people) in [("texts", Some(people)), ("contacts", None)] {
+            let dir = copy(&format!("outside-register-{writer}-{case}"));
+            let mut s = Session::open(&dir).unwrap();
+            write(&dir, "kontakte.toml", "[[kaputt");
+            if let Some(people) = people {
+                write(&dir, "personen.toml", people);
+            }
+            write_register(&mut s).unwrap();
+            let entry =
+                "\n[[szene]]\nid = \"zzzz1111\"\nnumber = \"9\"\nheading = \"INT. DRAUSSEN\"\n";
+            let outside = read(&dir, "szenen.toml") + entry;
+            write(&dir, "szenen.toml", &outside);
+
+            let written = write_register(&mut s);
+
+            assert!(written.is_err(), "{writer} {case}: {written:?}");
+            assert_eq!(read(&dir, "szenen.toml"), outside, "{writer} {case}");
+            std::fs::remove_file(dir.join("kontakte.toml")).unwrap();
+            write_register(&mut s).unwrap();
+            assert!(read(&dir, "szenen.toml").contains("DRAUSSEN"));
+        }
+    }
 }
 
 #[test]

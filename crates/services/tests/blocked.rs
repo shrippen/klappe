@@ -6,7 +6,7 @@ mod team_common;
 
 use std::num::NonZeroU8;
 
-use klappe_model::{Blocked, Location, Person, Project};
+use klappe_model::{Blocked, BookState, Location, Person, Project};
 use klappe_services::{
     BlockedEdit, BlockedKind, BlockedOwner, BlockedRow, OnOutside, ProjectEdit, ScheduleEdit,
     ScheduleView, ServiceError, Session, Strip, TeamEdit,
@@ -197,6 +197,22 @@ fn a_location_marks_with_its_reason_and_hours() {
     assert_eq!(marked(&view), [true, false]);
     assert_eq!(view.days[0].strips[0].blocked, std::slice::from_ref(&row));
     assert_eq!(view.days[0].blocked, [row]);
+}
+
+/// A scene struck from the book is not shot: its location warns of nothing.
+#[test]
+fn a_struck_scene_brings_no_blocked_location() {
+    let mut project = cast_project();
+    project.scenes[0].state = BookState::NotInBook;
+    let book = &BOOK[BOOK.find("INT. HAFEN").unwrap()..];
+    let mut s = open_with("blocked-struck", &project, book);
+    plan_day(&mut s, &["aaaa"]);
+    add(&mut s, villa(), time("2027-03-15", "2027-03-15", "Führung"));
+
+    let view = on(&mut s, "2027-03-15");
+
+    assert_eq!(marked(&view), [false]);
+    assert!(view.days[0].blocked.is_empty());
 }
 
 /// Only the fixed cast counts: a proposal away that day marks nothing.

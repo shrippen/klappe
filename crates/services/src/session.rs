@@ -238,6 +238,10 @@ pub struct Session {
     backup: BackupState,
     /// What `open` found odd in the project (an orphan scene file …).
     load_notes: Vec<klappe_store::LoadNote>,
+    /// What a conversion found while the project was open, until `take_notes`.
+    notes: Vec<klappe_store::LoadNote>,
+    /// What `open` saw of the folder, kept while its backup is unanswered.
+    opened: Option<outside::Baseline>,
     /// Which view of the set shows, and where the 3D view looks once it has been opened.
     view: View,
     orbit: Option<Orbit>,
