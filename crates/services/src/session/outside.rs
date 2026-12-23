@@ -99,8 +99,9 @@ impl Session {
     /// outside file is an error and changes nothing.
     pub fn check(&mut self) -> Result<Outside, ServiceError> {
         self.settle_figures()?;
-        let scan = self.scan()?;
+        let mut scan = self.scan()?;
         let both = self.files(&scan.both);
+        let listed = self.take_versions(&mut scan)?;
 
         if scan.taken.is_empty() {
             self.conflicts.clone_from(&both);
@@ -108,15 +109,12 @@ impl Session {
             self.reload_places()?;
 
             return Ok(Outside {
-                taken: Vec::new(),
+                taken: self.files(&listed),
                 both,
             });
         }
 
-        let versions = self.versions.clone();
         let changed = self.take_outside(&scan)?;
-        // The list is no part of the project: a change of it alone keeps undo.
-        let listed = self.versions != versions;
         self.conflicts.clone_from(&both);
         if changed {
             self.settle_book()?;
@@ -124,12 +122,32 @@ impl Session {
 
         // A file written differently (another program's formatting) that reads the same is no
         // change to tell about.
-        let taken = match changed || listed {
-            true => self.files(&scan.taken),
-            false => Vec::new(),
-        };
+        let mut names = listed;
+        if changed {
+            names.extend(scan.taken);
+        }
+        let taken = self.files(&names);
 
         Ok(Outside { taken, both })
+    }
+
+    /// Reads the list of versions on its own if it changed outside, and takes it out of
+    /// `scan`: it is no part of the project, so reading it must not touch undo or typed text.
+    /// Returns its name if it lists other versions than before.
+    fn take_versions(&mut self, scan: &mut Scan) -> Result<Vec<String>, ServiceError> {
+        let Some(at) = scan.taken.iter().position(|n| n == VERSIONS_FILE) else {
+            return Ok(Vec::new());
+        };
+
+        let versions = klappe_store::load_versions(&self.dir)?;
+        let name = scan.taken.remove(at);
+        copy_entry(&mut self.disk, &scan.disk_now, &name);
+        if self.versions == versions {
+            return Ok(Vec::new());
+        }
+        self.versions = versions;
+
+        Ok(vec![name])
     }
 
     /// The files `check` found changed outside and in the session, not yet settled.
@@ -178,6 +196,8 @@ impl Session {
             (Err(error), OnOutside::Ask) => return Err(error),
             _ => {}
         }
+        // A save neither reads nor writes the list of versions: what was seen of it stays.
+        let listed = self.disk.get(VERSIONS_FILE).cloned();
         if on == OnOutside::Overwrite {
             self.disk = klappe_store::read_tree(&self.dir)?;
             self.conflicts.clear();
@@ -190,6 +210,8 @@ impl Session {
         let now = self.encode()?;
         klappe_store::write_changes(&self.dir, &changes(&self.disk, &now))?;
         self.disk.clone_from(&now);
+        self.disk
+            .extend(listed.map(|bytes| (VERSIONS_FILE.to_owned(), bytes)));
         self.own = now;
         self.know_figures();
         self.write_lock()?;

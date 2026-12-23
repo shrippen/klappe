@@ -768,7 +768,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   oder geschrieben hat, und was sie selbst daraus kodiert. Einheiten sind `projekt.toml`,
   `figuren.toml`, `bibliothek.toml`, `vorlagen.toml`, `drehorte/<id>.toml`, `szenen.toml`,
   `szenen/<id>.json`, `breakdown/elemente.toml`, `breakdown/looks.toml`, `breakdown/szenen/<id>.toml`,
-  `personen.toml`, `kontakte.toml`, `drehplan/<id>.toml` und `drehbuch.fountain`;
+  `personen.toml`, `kontakte.toml`, `drehplan/<id>.toml`, `drehbuch.fountain` und
+  `drehbuch/fassungen.toml`;
   `orte.toml` und `nummern.toml` liest sie mit, sie
   ändert sie nie als eigene Änderung. `bilder/` und versteckte Ordner gehören nicht dazu.
   Speichern schreibt nur Dateien, deren Kodierung von der Datei auf der Platte abweicht, die
@@ -778,6 +779,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   haben, wird erst beim Speichern gefragt (neu laden oder überschreiben). Antworten des
   Terminals in `figuren.toml` (neue Figuren, Aliase, Nicht-Figuren) sind keine Änderung, die
   gefragt wird. Eine von außen neu angelegte Datei zählt als Änderung von außen und bleibt.
+  `drehbuch/fassungen.toml` gehört nicht zum Projekt: Speichern schreibt und löscht sie nie, und
+  geändert wird nur sie neu gelesen, Rückgängig und ungespeicherter Text bleiben.
   Zum Lesen der Mischung aus Datei und eigener Fassung schreibt `load_tree` sie nach
   `.abgleich/` im Projektordner, liest sie wie ein Projekt und löscht den Ordner; ein Rest
   nach einem Absturz wird beim nächsten Aufruf entfernt. Git soll ihn ignorieren (`.abgleich/`).

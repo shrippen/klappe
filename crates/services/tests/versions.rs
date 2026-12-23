@@ -486,3 +486,111 @@ fn two_versions_of_one_colour_both_stay() {
         ]
     );
 }
+
+/// Enough text for some pages.
+fn long_book() -> String {
+    book(&THREE).repeat(12)
+}
+
+fn labels(s: &Session, at: usize) -> Vec<&str> {
+    s.versions()[at]
+        .pages
+        .iter()
+        .map(|p| p.label.as_str())
+        .collect()
+}
+
+#[test]
+fn a_save_after_a_lock_leaves_nothing_to_find() {
+    let (_dir, mut s) = session("versions-saved-quiet", &book(&THREE));
+    lock(&mut s, "Eins");
+    s.save(OnOutside::Ask).unwrap();
+    s.rename_project("Morgenwache").unwrap();
+    s.set_script_text(&format!("{}{}", s.script_text(), scene("NEU", "Delta")));
+
+    let found = s.check().unwrap();
+
+    assert!(found.taken.is_empty(), "{:?}", found.taken);
+    assert!(s.can_undo());
+}
+
+/// The list deleted outside is noticed after a save, also in a renamed or moved folder.
+#[test]
+fn a_list_deleted_after_a_save_is_noticed() {
+    type Step = fn(&mut Session, &Path);
+    let steps: [(&str, Step); 4] = [
+        ("save", |s, _| {
+            s.save(OnOutside::Ask).unwrap();
+        }),
+        ("overwrite", |s, _| {
+            s.save(OnOutside::Overwrite).unwrap();
+        }),
+        ("rename", |s, _| {
+            s.rename_folder("Umbenannt").unwrap();
+        }),
+        ("move", |s, root| {
+            let parent = root.join("anderswo");
+            std::fs::create_dir_all(&parent).unwrap();
+            s.move_folder(&parent).unwrap();
+        }),
+    ];
+
+    for (name, step) in steps {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("versions-gone-{name}"));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut s = Session::create(&root.join("buch.klappe"), "Buch", Language::English).unwrap();
+        s.set_script_text(&book(&THREE));
+        lock(&mut s, "Eins");
+        step(&mut s, &root);
+
+        std::fs::remove_file(s.dir().join(VERSIONS_FILE)).unwrap();
+        let found = s.check().unwrap();
+
+        assert!(
+            found.taken.iter().any(|f| f.name == VERSIONS_FILE),
+            "{name}"
+        );
+        assert!(s.versions().is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn a_lock_after_the_list_is_deleted_counts_the_pages_anew() {
+    let (dir, mut s) = session("versions-gone-pages", &book(&THREE));
+    lock(&mut s, "Eins");
+    s.set_script_text(&long_book());
+    s.save(OnOutside::Ask).unwrap();
+
+    std::fs::remove_file(dir.join(VERSIONS_FILE)).unwrap();
+    lock(&mut s, "Neu");
+
+    let pages = labels(&s, 0);
+    assert!(pages.len() > 1, "{pages:?}");
+    assert!(pages.iter().all(|p| p.parse::<u32>().is_ok()), "{pages:?}");
+}
+
+/// Only the list changed: nothing else is read, so undo and typed text stay.
+#[test]
+fn a_new_list_alone_keeps_undo_and_an_unsaved_scene() {
+    let (dir, mut a) = session("versions-list-alone", &book(&THREE));
+    lock(&mut a, "Eins");
+    a.rename_project("Morgenwache").unwrap();
+    let typed = format!("{}{}", a.script_text(), scene("NEU", "Delta"));
+    a.set_script_text(&typed);
+    lock(&mut beside(&dir), "Zwei");
+    let project = a.project().clone();
+
+    let found = a.check().unwrap();
+
+    let taken: Vec<&str> = found.taken.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(taken, [VERSIONS_FILE]);
+    assert_eq!(names(&a), ["Eins", "Zwei"]);
+    assert_eq!(a.script_text(), typed);
+    assert!(a.is_dirty());
+    // The register is as it was, so nothing was aligned; the rename is still the step to undo.
+    assert_eq!(a.project(), &project);
+    assert_eq!(a.check().unwrap(), Default::default());
+    a.undo();
+    assert_eq!(a.project().title, "Nachtwache");
+}
