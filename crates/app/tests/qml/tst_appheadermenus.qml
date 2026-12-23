@@ -236,7 +236,7 @@ TestCase {
         header.children.forEach(c => { if (c.menu) { c.menu.close() } })
 
         fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats,
-                                            report_formats: fake.reportFormats, script_versions: ["v1"],
+                                            report_formats: fake.reportFormats, script_versions: [{ id: "v1", name: "Eins", date: "2026-12-23", color: "white" }],
                                             reports_ready: fake.reportsReadyWithVersion, video: fake.video })
         pick(header, "exportMenu", "reportRevisionen")
         compare(dialog.report, "revisionen")
@@ -264,7 +264,7 @@ TestCase {
         compare(enabled(header), ids.filter(i => i !== "report.revisionen"))
 
         fake.projectJson = JSON.stringify({ scenes: fake.scenes, plans: fake.plans, plan: fake.plan, formats: fake.formats,
-                                            report_formats: fake.reportFormats, script_versions: ["v1"],
+                                            report_formats: fake.reportFormats, script_versions: [{ id: "v1", name: "Eins", date: "2026-12-23", color: "white" }],
                                             reports_ready: fake.reportsReadyWithVersion, video: fake.video })
         compare(enabled(header), ids)
 

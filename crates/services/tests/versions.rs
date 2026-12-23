@@ -632,6 +632,22 @@ fn the_overview_tells_one_version_from_another() {
     assert_ne!(a.overview().script_versions, before);
 }
 
+/// A version renamed outside (by hand, through Git) is another overview as well.
+#[test]
+fn the_overview_tells_a_renamed_version() {
+    let (dir, mut a) = session("versions-overview-name", &book(&THREE));
+    lock(&mut a, "Eins");
+    let before = a.overview().script_versions;
+
+    let list = dir.join("drehbuch/fassungen.toml");
+    let text = std::fs::read_to_string(&list).unwrap();
+    assert!(text.contains("Eins"));
+    std::fs::write(&list, text.replace("Eins", "Anders")).unwrap();
+    a.check().unwrap();
+
+    assert_ne!(a.overview().script_versions, before);
+}
+
 /// A check that fails over another file takes nothing, and tells the list once it works.
 #[test]
 fn a_failed_check_takes_no_list() {

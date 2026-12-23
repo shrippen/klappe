@@ -89,7 +89,7 @@ QtObject {
     readonly property var script: ({ language: "de", words: "local", paper: "letter", contd_after_action: false, line_slack: "off",
                                      scene_numbering: "locked", first_scene: 1 })
     property string projectJson: JSON.stringify({ scenes: scenes, plans: plans, plan: plan, formats: formats, report_formats: reportFormats, reports_ready: reportsReadyWithVersion,
-                                                  papers: papers, script_papers: ["a4", "letter"], script: script, script_versions: ["v1"],
+                                                  papers: papers, script_papers: ["a4", "letter"], script: script, script_versions: [{ id: "v1", name: "Eins", date: "2026-12-23", color: "white" }],
 
                                                   video: video })
 

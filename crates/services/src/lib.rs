@@ -147,7 +147,7 @@ pub use views::{
     ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault,
     SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory,
     SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow,
-    Suggestion, SunTexts, TemplateEntry, TemplateLine, Track, TrackKind, VideoChoices,
+    Suggestion, SunTexts, TemplateEntry, TemplateLine, Track, TrackKind, VersionHead, VideoChoices,
     VideoSizeRow, ViewRow,
 };
 
