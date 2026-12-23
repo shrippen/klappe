@@ -76,12 +76,22 @@ Item {
             _done(sortRules.chosen)
             return true
         }
+        // The project may have changed since the last input.
+        refresh()
         if (preview && preview.dated) {
             _asked = edit()
             redate.open()
             return true
         }
         return _done(edit())
+    }
+
+    // The preview follows a change made while the dialog is open: a page break after typing,
+    // another program.
+    Connections {
+        target: dialogs.controller
+        enabled: dialog.visible
+        function onSessionRevisionChanged() { dialogs.refresh() }
     }
 
     FormDialog {
@@ -163,6 +173,9 @@ Item {
                         lines.push(dialogs.texts.t("schedule.withoutLength",
                                                    { n: found.without_length, value: found.fallback }))
                     }
+                    if (found.struck > 0) {
+                        lines.push(dialogs.texts.t("schedule.struck", { n: found.struck }))
+                    }
                     return lines.join("\n")
                 }
             }
@@ -189,6 +202,8 @@ Item {
         acceptText: dialogs.texts.t("schedule.split").replace("…", "")
         rejectText: dialogs.texts.t("form.cancel")
         onAccepted: dialogs._done(dialogs._asked)
+        // Back to the first dialog, with what was typed there.
+        onRejected: dialog.open()
 
         QQC2.Label {
             width: parent ? parent.width : implicitWidth

@@ -1765,6 +1765,7 @@
  "schedule.preview": "Shooting days: {n}",
  "schedule.previewNone": "Enter a limit per day.",
  "schedule.withoutLength": "Scenes without a length: {n} (count {value} each)",
+ "schedule.struck": "Struck scenes: {n}, not counted",
  "schedule.oversize": "Longer than a day, each on its own: {numbers}",
  "schedule.skipWeekends": "No new days at weekends",
  "schedule.redate": "Split days that have a date?",

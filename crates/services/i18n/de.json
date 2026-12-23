@@ -1765,6 +1765,7 @@
  "schedule.preview": "Drehtage: {n}",
  "schedule.previewNone": "Grenze je Tag eingeben.",
  "schedule.withoutLength": "Szenen ohne Länge: {n} (zählen je {value})",
+ "schedule.struck": "Gestrichene Szenen: {n}, zählen nicht",
  "schedule.oversize": "Länger als ein Tag, je ein eigener Tag: {numbers}",
  "schedule.skipWeekends": "Neue Tage nicht am Wochenende",
  "schedule.redate": "Tage mit Datum neu teilen?",

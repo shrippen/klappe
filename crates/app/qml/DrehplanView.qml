@@ -173,12 +173,25 @@ Item {
     function jump(scene) {
         controller.selectScene(scene)
         bookOrder = false
+        // A scene on no day shows only in the open column.
+        if (openFolded && open.some(r => r.scene === scene)) {
+            toggleOpen()
+        }
         Qt.callLater(() => {
             const test = r => r.key === "scene:" + scene
             if (!dayList.focusRow(test)) {
                 openList.focusRow(test)
             }
         })
+    }
+
+    // Folds or unfolds the column of the scenes on no day, kept per width.
+    function toggleOpen() {
+        if (wide) {
+            store.openFolded = !openFolded
+        } else {
+            store.openFoldedCompact = !openFolded
+        }
     }
 
     // A day at the end, for the unit of the last one; its date is set later.
@@ -616,13 +629,7 @@ Item {
             expanded: !view.openFolded
             expandText: view.texts.t("layout.gripOpen")
             collapseText: view.texts.t("layout.gripFold")
-            onToggled: {
-                if (view.wide) {
-                    store.openFolded = !view.openFolded
-                } else {
-                    store.openFoldedCompact = !view.openFolded
-                }
-            }
+            onToggled: view.toggleOpen()
         }
     }
 

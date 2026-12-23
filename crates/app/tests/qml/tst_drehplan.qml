@@ -573,6 +573,73 @@ TestCase {
             schedule: "a", skip_weekends: true, by: "scenes", limit: "6" } }]))
     }
 
+    // The preview follows the project, and OK goes by it as it is now.
+    function test_the_preview_follows_the_project() {
+        const view = makeView(1500)
+        fake.preview = { days: 14, without_length: 0, struck: 0, fallback: "", oversize: [], dated: false }
+        view.askVersion("split")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        findChild(form, "measureBox").currentIndex = 1
+        findChild(form, "measureBox").activated(1)
+
+        const board = fake.example()
+        board.shown.name = "B"
+        fake.board = board
+        fake.preview = { days: 40, without_length: 0, struck: 2, fallback: "", oversize: [], dated: false }
+        fake.sessionRevision++
+
+        compare(findChild(form, "preview").text, "Drehtage: 40\nGestrichene Szenen: 2, zählen nicht")
+        compare(findChild(form, "measureBox").currentIndex, 1)
+        compare(findChild(form, "limitField").text, "10:00")
+
+        // Dates given without a word to the dialog: OK still asks.
+        fake.preview = { days: 40, without_length: 0, struck: 0, fallback: "", oversize: [], dated: true }
+        form.accept()
+        const sure = findChild(view, "redateDialog")
+        tryCompare(sure, "opened", true)
+        compare(edits(), "[]")
+        sure.close()
+    }
+
+    function test_cancel_of_the_second_question_returns_to_the_first() {
+        const view = makeView(1500)
+        fake.preview = { days: 3, without_length: 0, struck: 0, fallback: "", oversize: [], dated: true }
+        view.askVersion("split")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        findChild(form, "measureBox").currentIndex = 1
+        findChild(form, "measureBox").activated(1)
+        findChild(form, "limitField").text = "8:00"
+        findChild(form, "weekendSwitch").checked = true
+        form.accept()
+
+        const sure = findChild(view, "redateDialog")
+        tryCompare(sure, "opened", true)
+        sure.reject()
+
+        tryCompare(form, "opened", true)
+        compare(findChild(form, "measureBox").currentIndex, 1)
+        compare(findChild(form, "limitField").text, "8:00")
+        verify(findChild(form, "weekendSwitch").checked)
+        compare(edits(), "[]")
+        form.reject()
+    }
+
+    function test_a_jump_to_a_scene_on_no_day_unfolds_the_column() {
+        const view = makeView(900)
+        const column = findChild(view, "openColumn")
+        verify(!column.visible)
+        view.bookOrder = true
+
+        view.jump("s4")
+
+        tryCompare(column, "visible", true)
+        tryCompare(findChild(view, "strip.s4"), "activeFocus", true)
+        mouseClick(findChild(view, "openGrip"))
+        tryCompare(column, "visible", false)
+    }
+
     function test_the_scenes_on_no_day_are_sorted_by_the_chosen_keys() {
         const view = makeView(1500)
         mouseClick(findChild(view, "sortOpen"))
