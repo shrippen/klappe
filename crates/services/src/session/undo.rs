@@ -195,7 +195,8 @@ impl Session {
 
     /// Names the state of the plan on view: it changes with every edit, undo and redo and with
     /// the scene or plan shown, not with the selection or the playhead, so what is drawn from
-    /// the plan is out of date when it does.
+    /// the plan is out of date when it does. Another list of versions taken from outside
+    /// changes it too: the print preview is drawn from it.
     pub fn edits(&self) -> u64 {
         self.edits
     }

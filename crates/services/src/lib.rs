@@ -104,7 +104,8 @@ pub use plan_edit::{
 };
 pub use project_edit::{
     BlockedEdit, BlockedOwner, BreakdownEdit, LibraryEdit, LocationEdit, MarkTarget, NameEdit,
-    PlanShift, ProjectEdit, ScheduleEdit, ShotsGo, TeamEdit, TemplateEdit,
+    PlanShift, ProjectEdit, ScheduleEdit, ShotsGo, StrandEdit, TeamEdit, TemplateEdit,
+    MAX_STAMP_CHARS,
 };
 pub use recipients::{Existing, Recipient, RecipientProblem};
 pub use removal::{LocationRemoval, RemovedPlan};
@@ -147,7 +148,7 @@ pub use views::{
     ScriptFormatRow, ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault,
     SetField, SetFilter, SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory,
     SheetElement, SheetFigure, SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow,
-    Suggestion, SunTexts, TemplateEntry, TemplateLine, Track, TrackKind, VideoChoices,
+    Suggestion, SunTexts, TemplateEntry, TemplateLine, Track, TrackKind, VersionHead, VideoChoices,
     VideoSizeRow, ViewRow,
 };
 

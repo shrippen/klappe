@@ -1,6 +1,6 @@
 //! What the header's status line says: translated messages, and when they go stale.
 
-use klappe_services::{outside_files_text, BackupState, Language, OutsideFile};
+use klappe_services::{outside_files_text, BackupState, FileKind, Language, OutsideFile};
 
 /// How QML tells the backup states apart (`Controller.backupState`).
 pub const BACKUP_NONE: &str = "none";
@@ -18,12 +18,14 @@ pub fn backup_view(state: &BackupState) -> (&'static str, String) {
 }
 
 /// The toast after a take-over: which files were read again, and that undo went with them when
-/// there was unsaved work (its steps no longer fit the files).
+/// there was unsaved work (its steps no longer fit the files). The list of versions alone is no
+/// part of the project: undo stays.
 pub fn outside_taken_text(language: Language, files: &[OutsideFile], unsaved: bool) -> String {
     let taken = language
         .text("outside.taken")
         .replace("{files}", &outside_files_text(language, files));
-    if !unsaved {
+    let cleared = unsaved && files.iter().any(|f| f.kind != FileKind::Versions);
+    if !cleared {
         return taken;
     }
 
@@ -88,6 +90,19 @@ mod tests {
         assert_eq!(
             outside_taken_text(Language::English, &files, true),
             "Reloaded: Screenplay (changed outside). Undo history cleared."
+        );
+    }
+
+    #[test]
+    fn the_versions_alone_clear_no_undo() {
+        let files = [OutsideFile {
+            kind: FileKind::Versions,
+            name: "drehbuch/fassungen.toml".into(),
+        }];
+
+        assert_eq!(
+            outside_taken_text(Language::German, &files, true),
+            "Neu geladen: Fassungen (außerhalb geändert)."
         );
     }
 

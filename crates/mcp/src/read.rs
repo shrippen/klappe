@@ -26,6 +26,8 @@ pub(crate) fn overview(s: &Session, _: &Value) -> Outcome {
                 "heading": scene.heading,
                 "location": scene.location,
                 "plans": plans,
+                "strands": scene.sheet.strands,
+                "stamp": scene.sheet.stamp,
             })
         })
         .collect();
@@ -46,8 +48,15 @@ pub(crate) fn overview(s: &Session, _: &Value) -> Outcome {
         .map(|v| json!({ "id": v.id, "name": v.name, "active": active == Some(&v.id) }))
         .collect();
 
+    let strands: Vec<Value> = project
+        .strands
+        .iter()
+        .map(|v| json!({ "id": v.id, "name": v.name, "color": v.color.name() }))
+        .collect();
+
     pretty(&json!({
         "title": project.title,
+        "strands": strands,
         "scenes": scenes,
         "characters": characters,
         "locations": locations,

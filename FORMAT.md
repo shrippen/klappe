@@ -77,7 +77,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Ändern, nicht Laden. `breakdown/szenen/<id>.toml` ist das Szenenblatt der Szene (oder des Content
   Items) mit dieser Id und hat die Schlüssel `story_day` (Spieltag), `prestop_s` (Vorstopp in
   Sekunden), `planned_min` (geplante Drehdauer in Minuten), `continuity`, `note` (Hinweis für die
-  Produktion), `elements` (Element-Ids in der Reihenfolge der Szene), `excluded` (Element-Ids
+  Produktion), `strands` (Strang-Ids aus `projekt.toml`, K-43), `stamp` (Stempel, ein kurzes Wort wie `NEU`, höchstens 20 Zeichen), `elements` (Element-Ids in der Reihenfolge der Szene), `excluded` (Element-Ids
   von Vorschlägen aus dem Set, die der Nutzer ausgeschlossen hat) und `characters` (Figuren-Ids
   ohne Dialog in der Szene: stumme Figuren und Komparsen, eine Figur mit `group` mit ihrer Kopfzahl), `excluded_characters` (Figuren-Ids von Vorschlägen für stumme Figuren, K-68, die der Nutzer ausgeschlossen hat; Löschen der Figur nimmt ihre Id aus allen Blättern) und `marks` (im Text der Szene markierte Stellen, D-23: je Eintrag `element`, die Element-Id, `text`, die markierten Wörter, und `occurrence`, das wievielte Vorkommen dieser Wörter im Text der Szene ab 0, Zeile für Zeile in Lesefolge gezählt; der Fountain-Text bleibt unverändert) und `looks` (Tabelle Figuren-Id → Look-Id: der Look, den die Figur in der Szene trägt); jeder Schlüssel nur
   geschrieben, wenn nicht leer. Die sprechenden Figuren stehen nicht darin, sie folgen aus den
@@ -489,6 +489,12 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Druck zeigen sie nicht. Sie bleiben in der Datei, bis der Bedarf des Shots am Punkt geändert
   wird; Abwählen eines solchen Punkts ist erlaubt und räumt ihn aus `needs` und `done`. Ältere Projekte laden und speichern
   unverändert. Keine neue Formatversion, wie bei `setup_of`.
+- **Stränge (K-43):** `[[strang]]` in `projekt.toml`, je Eintrag `id` (zufällig, stabil,
+  eindeutig, nicht leer), `name` und `color` (eine der Kante-Etikettfarben als Name: `red`,
+  `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`); die Reihenfolge der Liste ist die, in der
+  Klappe sie zeigt. Eine Szene nennt ihre Stränge in `strands` ihres Szenenblatts; eine Id ohne
+  Strang lädt und wirkt nicht. Der Name ist einmalig (Groß- und Kleinschreibung zählt nicht), das
+  prüft das Programm beim Ändern, nicht Laden.
 - **Gespeicherte Ansichten (LH-119):** `[[ansicht]]` in `projekt.toml`, je Eintrag `id`
   (eindeutig, ohne Beachtung der Groß-/Kleinschreibung), `name`, `layers` (Namen der sichtbaren
   Ebenen: `set`, `figures`, `cameras`, `lights`, `notes`, `drawings`, `sketches`), `cameras` (Ids der
@@ -736,7 +742,10 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   (`true`, sonst nicht geschrieben): die Seiten wurden mit den Zeilen für Szenen über den
   Seitenumbruch (K-40) gezählt; fehlt es (auch in älteren Fassungen), ohne. Beides gehört der Sitzung, nicht
   dem Projekt, wie `nummern.toml`: Speichern, Rückgängig und die Sicherung tragen sie nicht;
-  nur Sperren und Löschen einer Fassung schreiben sie (erst der Text, dann die Liste). Fehlt
+  nur Sperren und Löschen einer Fassung schreiben sie (erst der Text, dann die Liste). Beide lesen
+  die Liste unmittelbar vorher, sodass bleibt, was eine andere Sitzung oder ein anderer Rechner
+  gesperrt oder gelöscht hat; ein offenes Fenster übernimmt eine außen geänderte Liste (#671).
+  Fassungen mit gleicher Farbe (zusammengeführte Listen) bleiben beide und behalten sie. Fehlt
   die Liste, gibt es keine Fassungen (keine neue Formatversion). Eine kaputte Liste
   (Git-Konfliktmarken, ein Wert falschen Typs, unbekannte Farbe oder Schlüssel, ein Datum, das
   es nicht gibt, eine unsichere oder doppelte Id) lässt das Projekt nicht laden, wie bei
@@ -772,7 +781,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   oder geschrieben hat, und was sie selbst daraus kodiert. Einheiten sind `projekt.toml`,
   `figuren.toml`, `bibliothek.toml`, `vorlagen.toml`, `drehorte/<id>.toml`, `szenen.toml`,
   `szenen/<id>.json`, `breakdown/elemente.toml`, `breakdown/looks.toml`, `breakdown/szenen/<id>.toml`,
-  `personen.toml`, `kontakte.toml`, `drehplan/<id>.toml` und `drehbuch.fountain`;
+  `personen.toml`, `kontakte.toml`, `drehplan/<id>.toml`, `drehbuch.fountain` und
+  `drehbuch/fassungen.toml`;
   `orte.toml` und `nummern.toml` liest sie mit, sie
   ändert sie nie als eigene Änderung. `bilder/` und versteckte Ordner gehören nicht dazu.
   Speichern schreibt nur Dateien, deren Kodierung von der Datei auf der Platte abweicht, die
@@ -782,6 +792,8 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   haben, wird erst beim Speichern gefragt (neu laden oder überschreiben). Antworten des
   Terminals in `figuren.toml` (neue Figuren, Aliase, Nicht-Figuren) sind keine Änderung, die
   gefragt wird. Eine von außen neu angelegte Datei zählt als Änderung von außen und bleibt.
+  `drehbuch/fassungen.toml` gehört nicht zum Projekt: Speichern schreibt und löscht sie nie, und
+  geändert wird nur sie neu gelesen, Rückgängig und ungespeicherter Text bleiben.
   Zum Lesen der Mischung aus Datei und eigener Fassung schreibt `load_tree` sie nach
   `.abgleich/` im Projektordner, liest sie wie ein Projekt und löscht den Ordner; ein Rest
   nach einem Absturz wird beim nächsten Aufruf entfernt. Git soll ihn ignorieren (`.abgleich/`).

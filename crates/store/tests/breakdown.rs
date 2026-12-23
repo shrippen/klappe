@@ -76,6 +76,8 @@ fn project() -> Project {
                     occurrence: 1,
                 }],
                 looks: [("bob".to_owned(), "l1".to_owned())].into(),
+                strands: vec!["s1".into()],
+                stamp: "NEU".into(),
             },
         ),
         scene("bbbb", "2", Sheet::default()),

@@ -9,6 +9,7 @@ mod script;
 mod set_data;
 mod shots;
 mod sort_key;
+mod strands;
 mod team;
 mod timeline;
 
@@ -24,7 +25,7 @@ pub use output::{
 };
 pub use overview::{
     CastUse, CharacterRow, Elsewhere, LibraryEntry, LocationPlace, LocationRow, NotShot, Overview,
-    PlaceRow, PlanRow, SceneCard, SceneRow, SceneUse, SunTexts, TemplateEntry,
+    PlaceRow, PlanRow, SceneCard, SceneRow, SceneUse, SunTexts, TemplateEntry, VersionHead,
 };
 pub use schedule::{
     BlockedKind, BlockedRow, DayView, DoodDayView, DoodLine, MeasureChoice, PlanPreview,
@@ -36,6 +37,7 @@ pub use set_data::{
 };
 pub use shots::{AxisChoice, SetupOption, ShotFigure, ShotRow, FALLBACK_ASPECT};
 pub(crate) use sort_key::text_key;
+pub use strands::{StrandMark, StrandRow};
 pub use team::{CastingRow, PersonRow};
 pub use timeline::{
     BookLinks, Chip, LinkKind, Marker, SceneLinks, ScriptLine, Segment, Track, TrackKind,

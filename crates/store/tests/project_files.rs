@@ -16,7 +16,7 @@ const EXAMPLE: &str = concat!(
 );
 
 /// One file of every name a project reads, with its kind.
-const FILES: [(&str, FileKind); 14] = [
+const FILES: [(&str, FileKind); 15] = [
     ("projekt.toml", FileKind::Project),
     ("figuren.toml", FileKind::Figures),
     ("bibliothek.toml", FileKind::Library),
@@ -31,6 +31,7 @@ const FILES: [(&str, FileKind); 14] = [
     ("szenen/abcd.json", FileKind::Scene),
     ("breakdown/szenen/abcd.toml", FileKind::Breakdown),
     ("drehplan/abcd.toml", FileKind::Schedule),
+    ("drehbuch/fassungen.toml", FileKind::Versions),
 ];
 
 fn folder(name: &str) -> PathBuf {

@@ -60,6 +60,43 @@ TestCase {
         return view
     }
 
+    // The fake with an outline of its text, sections keyed by level and title.
+    ScreenplayFake {
+        id: outlined
+        function scriptOutlineJson() {
+            const out = []
+            scriptText.split("\n").forEach((text, line) => {
+                if (text.startsWith("# ")) {
+                    out.push({ kind: "section", depth: 0, line: line, text: text.slice(2), length: "",
+                               key: "1" + text.slice(2) })
+                }
+            })
+            return JSON.stringify(out)
+        }
+    }
+
+    function test_typing_a_section_title_keeps_the_focus_in_the_text() {
+        outlined.scriptText = "# Akt I\n\nSie kommt.\n\n# Finale\n\nEr geht.\n"
+        outlined.projectJson = JSON.stringify({ scenes: [] })
+        const view = createTemporaryObject(viewComponent, tc, { controller: outlined })
+        const list = findChild(view, "sceneRows")
+        tryVerify(() => findChild(list, "section.4") !== null)
+        wait(100)
+        mouseClick(findChild(list, "section.4"), 60, 5)
+        verify(view.area.activeFocus)
+
+        keyClick(Qt.Key_End)
+        for (const letter of ["x", "y", "z"]) {
+            keyClick(letter)
+            // Past the pause: the text reaches the controller and the list reads it.
+            wait(200)
+        }
+
+        verify(view.area.text.includes("# Finalexyz\n"), "the text: " + view.area.text)
+        verify(view.area.activeFocus)
+        tryCompare(findChild(list, "section.4"), "text", "Finalexyz")
+    }
+
     function test_the_text_is_in_the_editor() {
         const view = make()
 
