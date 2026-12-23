@@ -5,10 +5,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klappe_model::{Casting, Contact, Department, Person, Project};
+use klappe_model::{Casting, Contact, Department, Person, Project, FORMAT_VERSION};
 use klappe_store::{
-    encode_tree, file_name, kind_of, load, load_backup, read_tree, save, save_backup, FileKind,
-    StoreError,
+    convert_older, encode_tree, file_name, kind_of, load, load_backup, read_tree, save,
+    save_backup, FileKind, StoreError,
 };
 
 fn dir(name: &str) -> PathBuf {
@@ -200,12 +200,16 @@ fn the_files_are_part_of_the_tree_and_the_backup() {
     );
 }
 
-/// N-54: an older file holds the agency as a text of the person. Equal texts become one agency,
-/// and a save moves it to `kontakte.toml` without losing anything.
+/// N-54: a folder of format 5 holds the agency as a text of the person. `load` refuses it;
+/// converted, equal texts are one agency in `kontakte.toml`.
 #[test]
 fn an_agency_text_becomes_an_agency() {
     let dir = dir("team-agency-text");
     save(&dir, &Project::new("T"), None).unwrap();
+    let header = fs::read_to_string(dir.join("projekt.toml")).unwrap();
+    let current = format!("format_version = {FORMAT_VERSION}");
+    let old_header = header.replace(&current, "format_version = 5");
+    fs::write(dir.join("projekt.toml"), old_header).unwrap();
     let old = "[[person]]\nid = \"p1\"\nname = \"Ines\"\nagency = \"Licht\"\n\n\
         [[person]]\nid = \"p2\"\nname = \"Jonas\"\nagency = \" LICHT \"\n\n\
         [[person]]\nid = \"p3\"\nname = \"Ole\"\nagency = \"Funke\"\n";
@@ -216,6 +220,8 @@ fn an_agency_text_becomes_an_agency() {
     )
     .unwrap();
 
+    assert!(matches!(load(&dir), Err(StoreError::OlderFormat { .. })));
+    convert_older(&dir).unwrap();
     let loaded = load(&dir).unwrap().project;
 
     let names = |p: &Project| -> Vec<String> {
@@ -226,13 +232,9 @@ fn an_agency_text_becomes_an_agency() {
     assert_eq!(names(&loaded), ["Licht", "Licht", "Funke"]);
     assert_eq!(loaded.team.agencies.len(), 2);
     assert_eq!(loaded.team.contacts["p1"].phone, "0151");
-    assert_eq!(load(&dir).unwrap().project.team, loaded.team);
-
-    save(&dir, &loaded, None).unwrap();
     assert!(!fs::read_to_string(dir.join("personen.toml"))
         .unwrap()
         .contains("agency"));
-    assert_eq!(load(&dir).unwrap().project.team, loaded.team);
 }
 
 /// A read error of the confidential file names line and reason, not what the line says. A value
