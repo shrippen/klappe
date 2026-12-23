@@ -7,7 +7,7 @@ import Kante
 
 // K-38: the head and foot of the screenplay PDF. Each field mixes free text and placeholders;
 // its button offers them and inserts one at the cursor. The form only holds what is typed:
-// whoever uses it sends `values()` to the controller if `edited`.
+// whoever uses it hands `values()` to the controller if `edited`.
 //
 //   Kopfzeile  [Links      {}] [Mitte      {}] [{seite}.   {}]
 //   Fußzeile   [Links      {}] [Mitte      {}] [Rechts     {}]
@@ -26,6 +26,8 @@ ColumnLayout {
     readonly property int narrowWidth: Kirigami.Units.gridUnit * 20
     /// New values came in: the fields take them.
     signal filled()
+    /// Something was typed or switched.
+    signal changed()
 
     /// Takes `json`, as `controller.pageLinesJson` words it.
     function fill(json) {
@@ -47,6 +49,7 @@ ColumnLayout {
         }
         draft[key] = value
         edited = true
+        changed()
     }
 
     // At the cursor, in place of a selection.
