@@ -437,9 +437,9 @@ impl Session {
         lines: &'a PageLines,
         print: &ScriptPrint,
     ) -> Running<'a> {
-        let pages = layout.view.pages;
+        let last = layout.last_label().to_owned();
 
-        self.running(lines, layout.title_and_draft(), print.language, pages)
+        self.running(lines, layout.title_and_draft(), print.language, last)
     }
 
     /// A layout of the text now on `paper`, with its setup, for a check: the session's stays

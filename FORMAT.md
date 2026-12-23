@@ -196,8 +196,10 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `first_page` (`true`/`false`, Standard `false`): die Zeilen auch auf der ersten Seite.
   Platzhalter in den Texten: `{title}` (Titelseite, sonst Projekttitel), `{version}` (letzte
   gesperrte Fassung „Name (Farbe)“, sonst Draft date der Titelseite), `{date}` (Drucktag,
-  JJJJ-MM-TT), `{page}` (gedruckte Seitenbezeichnung, `3A`), `{pages}` (Seiten des Buchs),
-  `{scene}` (Nummer der Szene oben auf der Seite). Anderes in `{…}` bleibt Text. Die Titelseite
+  JJJJ-MM-TT), `{page}` (gedruckte Seitenbezeichnung, `3A`), `{pages}` (Bezeichnung der letzten
+  Seite des Buchs: ohne Sperre die Seitenzahl, bei gesperrten Seiten etwa `8` oder `7A`),
+  `{scene}` (Nummer der Szene oben auf der Seite). Titel und Draft date der Titelseite stehen
+  als eine Zeile ohne Auszeichnungen und Notizen. Anderes in `{…}` bleibt Text. Die Titelseite
   und Sides nutzen die Tabelle nicht. Keine neue Formatversion: ältere Fassungen verlieren sie
   beim Speichern.
 - **Ids:** Drehort- und Szenen-Ids sind Dateinamen und müssen mit der `id` in der Datei
