@@ -3,8 +3,7 @@
 //!
 //! ```text
 //!            disk (last read or written)      own (the session's encoding at that moment)
-//! check:     disk_now != disk  ──► changed outside (the team files compared in today's form:
-//!                                  an agency text in `personen.toml` is `kontakte.toml`'s)
+//! check:     disk_now != disk  ──► changed outside
 //!            encode(now) != own ─► changed by the session
 //!            outside only ──► taken over     both ──► asked (`Saved::Conflict`)
 //! save:      writes the files where encode(now) != disk, nothing else
@@ -28,10 +27,6 @@ pub(super) const PROJECT_FILE: &str = single(FileKind::Project);
 pub(super) const FIGURES_FILE: &str = single(FileKind::Figures);
 pub(super) const REGISTER_FILE: &str = single(FileKind::Register);
 pub(super) const SCRIPT_FILE: &str = single(FileKind::Script);
-const PEOPLE_FILE: &str = single(FileKind::Team);
-const CONTACTS_FILE: &str = single(FileKind::Contacts);
-/// The two files that are one in older folders (`klappe_store::upgrade_tree`).
-const TEAM_FILES: [&str; 2] = [PEOPLE_FILE, CONTACTS_FILE];
 
 /// The store's name for a kind with one file; the store alone knows file names. A kind with
 /// many files gets "", which `kind_of` never matches (guarded by `single_files_are_named`).
@@ -89,9 +84,6 @@ pub(super) struct Before {
 struct Scan {
     disk_now: Tree,
     own_now: Tree,
-    /// `disk` and `disk_now` with the team files in today's form, to compare them.
-    seen: Tree,
-    found: Tree,
     /// Changed in the session since `own`, by name.
     mine: BTreeSet<String>,
     taken: Vec<String>,
@@ -252,23 +244,20 @@ impl Session {
     fn scan(&self) -> Result<Scan, ServiceError> {
         let disk_now = klappe_store::read_tree(&self.dir)?;
         let own_now = self.encode()?;
-        let (seen, found) = self.in_todays_form(&disk_now)?;
         let mut scan = Scan {
             disk_now,
             own_now,
-            seen,
-            found,
             mine: BTreeSet::new(),
             taken: Vec::new(),
             both: Vec::new(),
         };
 
-        let names: BTreeSet<&String> = [&scan.found, &scan.own_now, &scan.seen, &self.own]
+        let names: BTreeSet<&String> = [&scan.disk_now, &scan.own_now, &self.disk, &self.own]
             .into_iter()
             .flat_map(|tree| tree.keys())
             .collect();
         for name in names {
-            let outside = scan.found.get(name) != scan.seen.get(name);
+            let outside = scan.disk_now.get(name) != self.disk.get(name);
             let mine = scan.own_now.get(name) != self.own.get(name);
             if mine {
                 scan.mine.insert(name.clone());
@@ -278,7 +267,7 @@ impl Session {
             }
 
             // The same change on both sides needs no question.
-            let same = scan.found.get(name) == scan.own_now.get(name);
+            let same = scan.disk_now.get(name) == scan.own_now.get(name);
             match (mine, same) {
                 (false, _) => scan.taken.push(name.clone()),
                 (true, false) => scan.both.push(name.clone()),
@@ -287,22 +276,6 @@ impl Session {
         }
 
         Ok(scan)
-    }
-
-    /// What the session last saw of the folder and what it holds now (`disk_now`), both with
-    /// the team files in today's form; as they are when those did not move.
-    fn in_todays_form(&self, disk_now: &Tree) -> Result<(Tree, Tree), ServiceError> {
-        if TEAM_FILES
-            .iter()
-            .all(|name| disk_now.get(*name) == self.disk.get(*name))
-        {
-            return Ok((self.disk.clone(), disk_now.clone()));
-        }
-
-        Ok((
-            klappe_store::upgrade_tree(&self.dir, &self.disk)?,
-            klappe_store::upgrade_tree(&self.dir, disk_now)?,
-        ))
     }
 
     /// Settles the files both sides changed to the same bytes: nothing to ask or write.
@@ -339,16 +312,8 @@ impl Session {
 
         // What the folder holds now; the files both changed keep the answer they were asked.
         let mut disk = scan.disk_now.clone();
-        // A team file in question keeps the pair in today's form: an old `personen.toml` taken
-        // as seen would answer for `kontakte.toml`, and the question would be gone.
-        let team_asked = scan.both.iter().any(|n| TEAM_FILES.contains(&n.as_str()));
-        if team_asked {
-            for name in TEAM_FILES {
-                copy_entry(&mut disk, &scan.found, name);
-            }
-        }
         for name in &scan.both {
-            copy_entry(&mut disk, &scan.seen, name);
+            copy_entry(&mut disk, &self.disk, name);
         }
         self.disk = disk;
 
@@ -377,10 +342,9 @@ impl Session {
         Ok(changed)
     }
 
-    /// The folder as it is, in today's form (mixing old team files one by one would lose
-    /// agencies), with the files the session changed in their own version.
+    /// The folder as it is, with the files the session changed in their own version.
     fn overlay(&self, scan: &Scan) -> Tree {
-        let mut tree = scan.found.clone();
+        let mut tree = scan.disk_now.clone();
         for name in &scan.mine {
             copy_entry(&mut tree, &scan.own_now, name);
         }
@@ -537,8 +501,6 @@ mod tests {
             (FIGURES_FILE, FileKind::Figures),
             (REGISTER_FILE, FileKind::Register),
             (SCRIPT_FILE, FileKind::Script),
-            (PEOPLE_FILE, FileKind::Team),
-            (CONTACTS_FILE, FileKind::Contacts),
         ];
 
         for (name, kind) in files {

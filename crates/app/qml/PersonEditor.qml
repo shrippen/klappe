@@ -19,6 +19,9 @@ EditorPane {
     property string agencyName: ""
     /// What is typed into the agency box and not yet taken; "" for nothing.
     property string typedAgency: ""
+    /// The row marked in the open list of the box, -1 while it is closed. Kept here: at Tab the
+    /// box closes its list and drops its filter before the focus loss is heard of.
+    property int markedRow: -1
     readonly property var agencyNames: {
         const names = agencies.map(a => a.name)
         return agencyName === "" || names.indexOf(agencyName) >= 0 ? names : names.concat([agencyName])
@@ -60,20 +63,29 @@ EditorPane {
         agencyBox.currentIndex = agencyName === "" ? 0 : agencyNames.indexOf(agencyName) + 1
     }
 
-    // Takes what is typed: the marked row of the open list, as Enter does; without one the
-    // agency of exactly that name, else the text as a new one. Never a partial match by itself.
+    // Only what happens with the focus in the box counts, not its closing when the focus leaves.
+    function noteMark() {
+        if (agencyBox.activeFocus) {
+            markedRow = agencyBox.popupOpen ? agencyBox.highlighted : -1
+        }
+    }
+
+    // Takes what is typed: the marked row of the list, as Enter does; without one the agency
+    // of exactly that name, else the text as a new one. Never a partial match by itself.
     function takeAgency() {
         const text = typedAgency
         if (text === "") {
             return
         }
         typedAgency = ""
-        const popup = Array.from(agencyBox.resources).find(o => o.objectName === "popup")
-        if (agencyBox.filtering && popup.visible) {
-            agencyBox.choose(agencyBox.highlighted)
-            return
+        const folded = text.toLowerCase()
+        const names = agencyBox.model.map(name => name.toLowerCase())
+        let at = names.indexOf(folded)
+        if (markedRow >= 0) {
+            // The rows as the box filters them; the one after the matches is "new".
+            const rows = names.map((name, i) => i).filter(i => names[i].indexOf(folded) >= 0)
+            at = markedRow < rows.length ? rows[markedRow] : -1
         }
-        const at = agencyBox.model.map(name => name.toLowerCase()).indexOf(text.toLowerCase())
         agencyName = at < 0 ? text : at === 0 ? "" : agencyNames[at - 1]
         agencyBox.close()
         showAgency()
@@ -159,15 +171,8 @@ EditorPane {
                 form.typedAgency = query
             }
         }
-        // Before the focus moves, while the list still shows its mark.
-        Keys.onTabPressed: event => {
-            form.takeAgency()
-            event.accepted = false
-        }
-        Keys.onBacktabPressed: event => {
-            form.takeAgency()
-            event.accepted = false
-        }
+        onPopupOpenChanged: form.noteMark()
+        onHighlightedChanged: form.noteMark()
         onActiveFocusChanged: {
             if (!activeFocus) {
                 form.takeAgency()

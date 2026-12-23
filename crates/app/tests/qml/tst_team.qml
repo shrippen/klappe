@@ -352,6 +352,16 @@ TestCase {
         compare(fake.calls[0][5], "Eins")
     }
 
+    function test_tab_takes_the_marked_agency() {
+        const form = type_agency(view(), "Agent")
+
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Tab)
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls[0][5], "Agentur Eins")
+    }
+
     // Without a marked row only an exact name is an agency of the list; other text stays.
     function test_tab_without_a_marked_row_data() {
         return [{ typed: "Agent", sent: "Agent" }, { typed: "agentur eins", sent: "Agentur Eins" }]
