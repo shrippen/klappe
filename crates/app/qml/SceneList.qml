@@ -78,11 +78,21 @@ ColumnLayout {
         return item.scene.id !== "" ? "scene:" + item.scene.id : "line:" + item.line
     }
 
-    // The key of the row that has the focus; "" for none. Active focus only: a row keeps
-    // `focus` when the filter or the text has taken over.
+    // The item that last had the focus: an inactive window has none.
+    property Item lastFocus: null
+    readonly property Item windowFocus: Window.activeFocusItem
+    onWindowFocusChanged: {
+        if (windowFocus && windowFocus !== Window.contentItem) {
+            lastFocus = windowFocus
+        }
+    }
+
+    // The key of the row that has the focus, or had it when the window was left; "" for none.
+    // `focus` alone does not tell: a row keeps it when the filter or the text has taken over.
     function activeKey() {
         for (let i = 0; i < rowKeys.count; i++) {
-            if (rows.itemAtIndex(i)?.activeFocus) {
+            const row = rows.itemAtIndex(i)
+            if (row && (row.activeFocus || (!list.Window.active && row === lastFocus && row.focus))) {
                 return rowKeys.get(i).key
             }
         }
@@ -143,10 +153,13 @@ ColumnLayout {
     // The key of the row the focus is due to; "" for none.
     property string focusHeir: ""
 
+    // The row last pressed: while it is, a click may still choose it.
+    property Item pressedRow: null
+
     // Gives that row the focus, unless it has it. Not under the menu or a dialog: closing, they
-    // give it back to the row that is gone, so this waits for them.
+    // give it back to the row that is gone, so this waits for them, and for a press to end.
     function handOn() {
-        if (focusHeir === "" || markMenu.busy) {
+        if (focusHeir === "" || markMenu.busy || pressedRow?.pressed) {
             return
         }
         const at = items.findIndex(item => keyOf(item) === focusHeir)
@@ -162,6 +175,8 @@ ColumnLayout {
         rows.positionViewAtIndex(at, ListView.Contain)
         rows.forceLayout()
         rows.itemAtIndex(at)?.forceActiveFocus()
+        // In an inactive window that does not show in `activeFocusItem`.
+        lastFocus = rows.itemAtIndex(at)
     }
 
     // Whether a control outside the rows has the focus; what is around the rows does not count.
@@ -641,12 +656,14 @@ ColumnLayout {
                     list.openMenu(row.scene, row, row.leadingWidth, row.height)
                 }
             }
-            // A press chooses this row: the focus is due to no other, even if the menu it
-            // closes saw the project change.
+            // A pressed row holds the focus back; only the click settles it on this row, a
+            // press dragged off leaves it to the heir.
             onPressedChanged: {
                 if (pressed) {
-                    list.focusHeir = ""
+                    list.pressedRow = row
                     list.menuKey = list.keyOf(modelData)
+                } else {
+                    Qt.callLater(list.handOn)
                 }
             }
             selected: !section && scene.id !== "" && scene.id === list.controller.sceneId
@@ -657,6 +674,8 @@ ColumnLayout {
             Keys.onLeftPressed: list.foldKeyed(modelData, index, "close")
             Keys.onRightPressed: list.foldKeyed(modelData, index, "open")
             onClicked: {
+                // The focus is due to no other row, even if the menu this closes saw a change.
+                list.focusHeir = ""
                 // The tap on the arrow has folded; the rest of a section row shows its heading.
                 if (list._arrowTapped) {
                     return

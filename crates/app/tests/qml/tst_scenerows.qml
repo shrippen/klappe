@@ -129,6 +129,89 @@ TestCase {
         verify(row(list, "t0").activeFocus)
     }
 
+    // The press alone chooses nothing: dragged off, the focus still goes to a row.
+    function test_a_press_dragged_off_after_a_change_under_the_menu() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc)
+        const menu = findChild(list, "sceneMarkMenu")
+        settled(list)
+        row(list, "t2").forceActiveFocus()
+        keyClick(Qt.Key_F10, Qt.ShiftModifier)
+        tryVerify(() => menu.opened)
+        const project = JSON.parse(tc.three)
+        project.scenes.splice(2, 1)
+        fake.projectJson = JSON.stringify(project)
+
+        mousePress(row(list, "t0"), 40, 5)
+        mouseMove(list, 40, list.height - 5)
+        mouseRelease(list, 40, list.height - 5)
+        tryVerify(() => !menu.visible)
+        settled(list)
+
+        verify(row(list, "t0").activeFocus || row(list, "t1").activeFocus)
+    }
+
+    Component {
+        id: otherWindow
+        Window {
+            width: 100
+            height: 100
+        }
+    }
+
+    // Activates another window, so no row of the list has the active focus.
+    function leave() {
+        const other = createTemporaryObject(otherWindow, null)
+        other.show()
+        other.requestActivate()
+        tryVerify(() => other.active && !tc.Window.window.active)
+        return other
+    }
+
+    function comeBack(other) {
+        other.close()
+        tc.Window.window.requestActivate()
+        tryVerify(() => tc.Window.window.active)
+    }
+
+    function test_a_focused_row_that_goes_in_an_inactive_window_leaves_its_heir() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc)
+        settled(list)
+        row(list, "t1").forceActiveFocus()
+        const other = leave()
+
+        const project = JSON.parse(tc.three)
+        project.scenes.splice(1, 1)
+        fake.projectJson = JSON.stringify(project)
+        settled(list)
+        // Its heir goes too, still away.
+        project.scenes.splice(1, 1)
+        fake.projectJson = JSON.stringify(project)
+        settled(list)
+        comeBack(other)
+
+        tryVerify(() => row(list, "t0").activeFocus)
+    }
+
+    function test_the_filter_keeps_the_focus_over_a_change_in_an_inactive_window() {
+        fake.projectJson = tc.three
+        const list = createTemporaryObject(listComponent, tc)
+        const filter = findChild(list, "sceneFilter")
+        settled(list)
+        row(list, "t1").forceActiveFocus()
+        filter.forceActiveFocus()
+        const other = leave()
+
+        const project = JSON.parse(tc.three)
+        project.scenes.splice(1, 1)
+        fake.projectJson = JSON.stringify(project)
+        settled(list)
+        comeBack(other)
+
+        tryVerify(() => filter.activeFocus)
+    }
+
     // A tree of sections and scenes; the keys as `outline_info` numbers like sections.
     function keyed(entries) {
         const seen = {}
