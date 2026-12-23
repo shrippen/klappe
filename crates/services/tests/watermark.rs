@@ -25,7 +25,6 @@ fn person(id: &str, name: &str, function: &str) -> Person {
         name: name.into(),
         department: None,
         function: function.into(),
-        agency: "Agentur Nord".into(),
     }
 }
 

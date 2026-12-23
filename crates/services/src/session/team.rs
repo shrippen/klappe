@@ -3,14 +3,14 @@
 
 use std::collections::{HashMap, HashSet};
 
-use klappe_model::{Character, Department, ElementCategory, Person, Project, Team};
+use klappe_model::{Character, Department, ElementCategory, MailingList, Person, Project, Team};
 use klappe_script::Element as Line;
 
 use super::Session;
 use crate::cast_number::{self, Appearance, Numbers};
 use crate::error::ServiceError;
 use crate::project_edit::{self, ProjectEdit, TeamEdit};
-use crate::views::{CastingRow, PersonRow};
+use crate::views::{AgencyRows, CastingRow, ListRow, PersonRow};
 
 impl Session {
     /// The persons with their contact, in the order they were made.
@@ -37,6 +37,27 @@ impl Session {
             .into_iter()
             .map(|p| person_row(p, team))
             .collect()
+    }
+
+    /// The agencies by name and the distribution lists with their addresses.
+    pub fn agency_rows(&self) -> AgencyRows {
+        let team = &self.project.team;
+        let mut agencies = team.agencies.clone();
+        agencies.sort_by_cached_key(|a| fold_name(&a.name));
+
+        let lists = team
+            .lists
+            .iter()
+            .map(|l| ListRow {
+                id: l.id.clone(),
+                name: l.name.clone(),
+                persons: l.persons.clone(),
+                agencies: l.agencies.clone(),
+                addresses: addresses(team, l),
+            })
+            .collect();
+
+        AgencyRows { agencies, lists }
     }
 
     /// The persons for an element of `category` to be put in charge of: those of the
@@ -213,6 +234,22 @@ fn appearance<'a>(
     }
 }
 
+/// The mail addresses of the list's persons, then of its agencies, comma separated, each once.
+fn addresses(team: &Team, list: &MailingList) -> String {
+    let persons = list.persons.iter();
+    let agencies = list.agencies.iter();
+    let mails = persons
+        .filter_map(|id| team.contacts.get(id).map(|c| c.mail.as_str()))
+        .chain(agencies.filter_map(|id| team.agency(id).map(|a| a.mail.as_str())));
+
+    let mut seen = HashSet::new();
+    let wanted: Vec<&str> = mails
+        .filter(|mail| !mail.is_empty() && seen.insert(mail.to_lowercase()))
+        .collect();
+
+    wanted.join(", ")
+}
+
 /// Department place, then the name folded for a German reader: lower case, `ä ö ü` as `a o u`,
 /// `ß` as `ss`.
 fn list_key(person: &Person) -> (usize, String) {
@@ -246,10 +283,14 @@ fn person_row(person: &Person, team: &Team) -> PersonRow {
         name: person.name.clone(),
         department: person.department.map(Department::name),
         function: person.function.clone(),
-        agency: person.agency.clone(),
+        agency: team
+            .agency_for(&person.id)
+            .map(|a| a.name.clone())
+            .unwrap_or_default(),
         phone: contact.phone,
         mail: contact.mail,
         address: contact.address,
+        details: team.details.get(&person.id).cloned().unwrap_or_default(),
         blocked: team.blocked.get(&person.id).cloned().unwrap_or_default(),
     }
 }

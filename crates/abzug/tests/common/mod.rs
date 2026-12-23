@@ -51,7 +51,7 @@ impl Sandbox {
     pub fn project(&self) -> PathBuf {
         let dir = self.root.join("projekt");
         fs::create_dir_all(&dir).expect("mkdir project");
-        fs::write(dir.join("projekt.toml"), "format_version = 5\n").expect("projekt.toml");
+        fs::write(dir.join("projekt.toml"), "format_version = 6\n").expect("projekt.toml");
         dir
     }
 

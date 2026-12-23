@@ -61,7 +61,6 @@ fn cast_project() -> Project {
         name: "Jo".into(),
         department: None,
         function: String::new(),
-        agency: String::new(),
     }];
     project.locations = vec![Location {
         id: "villa".into(),

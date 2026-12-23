@@ -92,8 +92,10 @@ Budget, Finanzierung, Reisen und Postproduktion gehören nicht zu Klappe.
 | Floorplan | Stellprobe | je Szene stabil | **Set, auf dem er gezeichnet ist** (ersetzt `Scene.location`); Marks (mit Id), Kameras, Licht | Storyboard, Breakdown |
 | Shot | Stellprobe | stabil | wie heute; Storyboard-Bild und Notiz | Storyboard, Drehplan, Dispo |
 | Element | Breakdown | zufällig | Kategorie, Name, Beschreibung, verantwortliche Person, Status | Dispo, Stellprobe |
-| Person | Besetzung/Team | zufällig | Name, Department, Funktion, Agentur | Dispo |
-| Kontakt | Besetzung/Team | Personen-Id | Telefon, Mail, Adresse; später weitere persönliche Daten | Dispo |
+| Person | Besetzung/Team | zufällig | Name, Department, Funktion | Dispo |
+| Kontakt | Besetzung/Team (`kontakte.toml`) | Personen-Id | Telefon, Mail, Adresse, Agentur (Id), Konfektion, Größe, Schuhgröße, Ernährung, Allergien, Notfallkontakt, Sperrzeiten | Dispo |
+| Agentur | Besetzung/Team (`kontakte.toml`) | zufällig | Name, Ansprechperson, Telefon, Mail | Berichte, Verteiler |
+| Verteiler | Besetzung/Team (`kontakte.toml`) | zufällig | Name, Personen, Agenturen | Mailadressen kopieren |
 | Besetzung | Besetzung/Team (`personen.toml`) | Figur-Id | Vorgeschlagene Personen (beliebig viele), davon höchstens eine fest; Cast-Nummer (gespeichert, wenn von Hand oder festgeschrieben, sonst aus der Zahl der Szenen im Buch, Gruppen ohne) | Dispo, Drehplan; sie nehmen nur die feste Person |
 | Drehplanversion | Drehplan | zufällig | Name; welche aktiv ist, steht einmal im Projekt (`projekt.toml`) | Dispo |
 | Drehtag | Drehplan | zufällig; Datum und Unit sind Felder | Streifen (Szenen in Reihenfolge, Umzug, Pause), Beginn/Ende | Dispo |

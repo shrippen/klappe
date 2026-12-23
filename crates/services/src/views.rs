@@ -38,7 +38,7 @@ pub use set_data::{
 pub use shots::{AxisChoice, SetupOption, ShotFigure, ShotRow, FALLBACK_ASPECT};
 pub(crate) use sort_key::text_key;
 pub use strands::{StrandMark, StrandRow};
-pub use team::{CastingRow, PersonRow};
+pub use team::{AgencyRows, CastingRow, ListRow, PersonRow};
 pub use timeline::{
     BookLinks, Chip, LinkKind, Marker, SceneLinks, ScriptLine, Segment, Track, TrackKind,
 };

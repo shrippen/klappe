@@ -8,8 +8,8 @@ use super::view::to_json;
 use core::pin::Pin;
 use cxx_qt_lib::QString;
 use klappe_services::{
-    Contact, Department, ElementCategory, Field, Gender, ProjectEdit, RoleProfile, RoleSize,
-    ServiceError, TeamEdit,
+    Contact, Department, ElementCategory, Field, Gender, PersonDetails, ProjectEdit, RoleProfile,
+    RoleSize, ServiceError, TeamEdit,
 };
 
 /// An id; empty is nobody.
@@ -46,7 +46,10 @@ impl qobject::Controller {
         phone: &QString,
         mail: &QString,
         address: &QString,
+        details: &QString,
     ) -> bool {
+        // Unreadable details keep the stored ones.
+        let details: Option<Box<PersonDetails>> = serde_json::from_str(&details.to_string()).ok();
         let edit = choice_of(department, Department::from_name).map(|department| {
             ProjectEdit::Team(TeamEdit::EditPerson {
                 id: id.to_string(),
@@ -59,6 +62,7 @@ impl qobject::Controller {
                     mail: mail.to_string(),
                     address: address.to_string(),
                 },
+                details,
             })
         });
         self.commit_project(edit)
@@ -135,6 +139,18 @@ impl qobject::Controller {
             (profile.role_size, profile.gender) = choices?;
             profile.summary = summary.to_string();
             profile.description = description.to_string();
+            Ok(())
+        })
+    }
+
+    pub(super) fn set_role_flags(
+        self: Pin<&mut Self>,
+        character: &QString,
+        off_only: bool,
+        minor: bool,
+    ) -> bool {
+        self.change_profile(character, |profile| {
+            (profile.off_only, profile.minor) = (off_only, minor);
             Ok(())
         })
     }

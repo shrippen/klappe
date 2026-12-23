@@ -51,7 +51,7 @@ pub fn recent_view(list: &[String]) -> String {
 }
 
 /// `[{ path, shortPath, name, state, scenes, modifiedS, preview }]`, `state` being `loading`,
-/// `ready`, `missing` or `unreadable`, `preview` a `file://` URL or empty. `cards` are the
+/// `ready`, `missing`, `unconverted` or `unreadable`, `preview` a `file://` URL or empty. `cards` are the
 /// first of `list` that are read; the others are `pending_card`s.
 pub fn cards_view(list: &[String], cards: &[ProjectCard]) -> String {
     let rows: Vec<_> = list
@@ -109,6 +109,7 @@ fn card_state(state: CardState) -> &'static str {
         CardState::Loading => "loading",
         CardState::Ready => "ready",
         CardState::Missing => "missing",
+        CardState::Unconverted => "unconverted",
         CardState::Unreadable => "unreadable",
     }
 }

@@ -3,6 +3,7 @@
 //! ```text
 //! save(dir, project, script) ──► store ──► projekt.toml, figuren.toml, drehorte/, szenen.toml, szenen/, breakdown/, personen.toml, kontakte.toml, drehplan/
 //! load(dir)                  ◄──         drehbuch.fountain
+//! convert_older(dir)         ──►         format 5 or agency texts in today's form (convert.rs); load and check_format refuse both
 //! add_image(dir, file)       ───►         bilder/ (the user's images; `save` never deletes them)
 //! add_photo(dir, jpeg)       ───►         fotos/ (photos; `save` never deletes them)
 //! save_backup(dir, ..)       ──► store ──► .sicherung/ (the same files; load_backup, drop_backup)
@@ -26,6 +27,7 @@ mod breakdown;
 mod camera;
 mod characters;
 mod checks;
+mod convert;
 mod disk;
 mod error;
 mod files;
@@ -66,6 +68,7 @@ pub use camera::builtin_camera_presets;
 use characters::{encode_characters, load_characters};
 pub use characters::{load_figures, save_characters};
 use checks::{check_gazes, check_labels, check_sets, check_shot_images};
+pub use convert::{convert_older, convert_people, TEXT_AGENCY_VERSION};
 pub use disk::{
     encode_tree, file_name, kind_of, load_tree, read_tree, write_changes, FileKind, Tree,
 };
@@ -169,6 +172,13 @@ pub enum LoadNote {
     /// `szenen/<id>.json` has no entry in `szenen.toml`; it was taken in as a scene that is
     /// not in the book.
     OrphanScene { id: String },
+    /// The conversion (`convert_older`) found the agency text `text` at `person`, who has the
+    /// agency `kept` already: that one stays, `text` is in the list of agencies.
+    AgencyText {
+        person: String,
+        text: String,
+        kept: String,
+    },
 }
 
 /// `projekt.toml`.
@@ -252,11 +262,18 @@ fn read_header(dir: &Path) -> Result<Header, StoreError> {
 }
 
 /// Only the current format version is read: a newer one belongs to a newer program, and an older
-/// one is not migrated (no release yet).
+/// one is not migrated here. A folder `convert_older` still has to convert counts as format 5.
 fn check_version(dir: &Path, found: u32) -> Result<(), StoreError> {
-    let path = dir.join(PROJECT_FILE);
     let supported = FORMAT_VERSION;
+    if let Some(path) = convert::unconverted(dir, found) {
+        return Err(StoreError::OlderFormat {
+            path,
+            found: TEXT_AGENCY_VERSION,
+            supported,
+        });
+    }
 
+    let path = dir.join(PROJECT_FILE);
     match found.cmp(&supported) {
         std::cmp::Ordering::Greater => Err(StoreError::NewerFormat {
             path,
@@ -269,6 +286,16 @@ fn check_version(dir: &Path, found: u32) -> Result<(), StoreError> {
             supported,
         }),
         std::cmp::Ordering::Equal => Ok(()),
+    }
+}
+
+/// Refuses the folder `dir` when its `projekt.toml` names another format version, e.g. brought
+/// back by an older program while the project is open: nothing may be written into it. A file
+/// that is gone or cannot be read passes: whoever reads it says what is wrong.
+pub fn check_format(dir: &Path) -> Result<(), StoreError> {
+    match files::read_toml::<Version>(&dir.join(PROJECT_FILE)) {
+        Ok(version) => check_version(dir, version.format_version),
+        Err(_) => Ok(()),
     }
 }
 

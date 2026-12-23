@@ -18,6 +18,10 @@ TestCase {
         property var calls: []
         readonly property string fixture: JSON.stringify({
             departments: ["direction", "camera", "props", "cast"],
+            agencies: [{ id: "a1", name: "Agentur Eins", contact_person: "Kim", mail: "a@example.org" }],
+            lists: [{ id: "l1", name: "Cast", persons: ["p2"], agencies: [], addresses: "" },
+                    { id: "l2", name: "Kamera", persons: ["p1"], agencies: ["a1"],
+                      addresses: "jo@example.org, a@example.org" }],
             persons: [
                 { id: "p4", name: "Amy Gold", department: "camera", function: "", agency: "",
                   phone: "", mail: "", address: "" },
@@ -37,7 +41,10 @@ TestCase {
         }
         function clearStatus() { status = "" }
         function addPerson(n, d) { call("addPerson", [n, d]); return "p9" }
-        function editPerson(i, n, d, f, a, p, m, ad) { return call("editPerson", [i, n, d, f, a, p, m, ad]) }
+        function editPerson(i, n, d, f, a, p, m, ad, more) { return call("editPerson", [i, n, d, f, a, p, m, ad, more]) }
+        function editAgency(i, n, c, p, m) { return call("editAgency", [i, n, c, p, m]) }
+        function addAgency(n) { call("addAgency", [n]); return "a9" }
+        function setListMembers(i, p, a) { return call("setListMembers", [i, p, a]) }
         function removePerson(i) { return call("removePerson", [i]) }
     }
 
@@ -132,7 +139,7 @@ TestCase {
         findChild(form, "apply").clicked()
 
         compare(fake.calls, [["editPerson", "p1", "Jo Berger", "cast", "Kamera", "",
-                              "0301", "jo@kamera.example", "Hauptstr. 1"]])
+                              "0301", "jo@kamera.example", "Hauptstr. 1", ""]])
     }
 
     function test_the_contact_alone_is_sent_with_the_person_as_it_is() {
@@ -143,7 +150,7 @@ TestCase {
         findChild(form, "apply").clicked()
 
         compare(fake.calls, [["editPerson", "p1", "Jo Berg", "camera", "Kamera", "",
-                              "0302", "jo@example.org", "Hauptstr. 1"]])
+                              "0302", "jo@example.org", "Hauptstr. 1", ""]])
     }
 
     function test_nothing_is_sent_when_nothing_changed() {
@@ -211,5 +218,166 @@ TestCase {
         compare(findChild(form, "nameField").text, "Jo Berger")
         compare(findChild(form, "departmentBox").currentText, "Darsteller")
         verify(findChild(v, "personBlocked").visible)
+    }
+
+    // N-52: folded away, and sent only when something in it changed.
+    function test_the_details_are_folded_and_sent_when_typed() {
+        const v = view()
+        const form = pick(v, "p1")
+        const fields = findChild(form, "moreFields")
+
+        verify(!fields.visible)
+        findChild(form, "moreButton").clicked()
+        verify(fields.visible)
+        verify(findChild(form, "confidentialHint").visible)
+        findChild(form, "team.vegan").clicked()
+        compare(findChild(form, "dietField").text, "vegan")
+        findChild(form, "apply").clicked()
+
+        compare(JSON.parse(fake.calls[0][9]).diet, "vegan")
+    }
+
+    // N-54: one of the list, or a new name.
+    function test_the_agency_is_picked_or_made() {
+        const v = view()
+        const form = pick(v, "p1")
+        const box = findChild(form, "agencyBox")
+
+        compare(box.model, ["Keine Agentur", "Agentur Eins"])
+        box.newEntered("Nordlicht")
+        compare(box.currentText, "Nordlicht")
+        findChild(form, "apply").clicked()
+        compare(fake.calls[0][5], "Nordlicht")
+        box.activated(1)
+        findChild(form, "apply").clicked()
+        compare(fake.calls[1][5], "Agentur Eins")
+    }
+
+    function test_an_agency_is_changed_and_made() {
+        const v = view()
+        const agencies = findChild(v, "agencyView")
+        findChild(v, "teamTabs").currentIndex = 1
+        tryVerify(() => findChild(agencies, "agency.a1") !== null)
+
+        findChild(agencies, "agency.a1").clicked()
+        const form = findChild(agencies, "agencyForm")
+        compare(findChild(form, "contactPersonField").text, "Kim")
+        findChild(form, "agencyPhoneField").text = "030"
+        findChild(form, "apply").clicked()
+        compare(fake.calls[0], ["editAgency", "a1", "Agentur Eins", "Kim", "030", "a@example.org"])
+
+        findChild(agencies, "newEntry").clicked()
+        findChild(form, "agencyNameField").text = "Zwei"
+        findChild(form, "apply").clicked()
+        compare(fake.calls[1], ["addAgency", "Zwei"])
+        compare(agencies.agencyId, "a9")
+    }
+
+    function test_a_list_ticks_members_and_copies_addresses() {
+        const v = view()
+        const mailing = findChild(v, "mailingView")
+        findChild(v, "teamTabs").currentIndex = 2
+        tryVerify(() => findChild(mailing, "list.l1") !== null)
+
+        findChild(mailing, "list.l1").clicked()
+        verify(!findChild(mailing, "copyAddresses").enabled)
+        compare(findChild(mailing, "member.p2").checked, true)
+        mouseClick(findChild(mailing, "member.a1"))
+        compare(fake.calls, [["setListMembers", "l1", '["p2"]', '["a1"]']])
+
+        findChild(mailing, "list.l2").clicked()
+        findChild(mailing, "copyAddresses").clicked()
+        compare(findChild(mailing, "listClipboard").text, "jo@example.org, a@example.org")
+        verify(findChild(mailing, "copyNote").visible)
+    }
+
+    // A typed agency is taken with Tab and with Apply, as Enter takes it; Escape drops it.
+    function type_agency(v, text) {
+        const form = pick(v, "p1")
+        const box = findChild(form, "agencyBox")
+        box.forceActiveFocus()
+        for (const c of text) {
+            keyClick(c)
+        }
+        return form
+    }
+
+    function test_a_typed_agency_is_kept_on_tab() {
+        const form = type_agency(view(), "Zwei")
+
+        keyClick(Qt.Key_Tab)
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls.length, 1)
+        compare(fake.calls[0][5], "Zwei")
+    }
+
+    function test_a_typed_agency_is_taken_by_apply() {
+        const form = type_agency(view(), "eins")
+
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls.length, 1)
+        compare(fake.calls[0][5], "Agentur Eins")
+    }
+
+    function test_escape_drops_a_typed_agency() {
+        const form = type_agency(view(), "Zwei")
+
+        keyClick(Qt.Key_Escape)
+        keyClick(Qt.Key_Tab)
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls.length, 0)
+    }
+
+    function test_the_details_fold_for_another_person() {
+        const v = view()
+        const form = pick(v, "p1")
+        findChild(form, "moreButton").clicked()
+
+        pick(v, "p2")
+
+        verify(!findChild(form, "moreFields").visible)
+    }
+
+    // Tab takes the marked row, as Enter does: here "new", below the partial match.
+    function test_tab_takes_the_marked_new_row() {
+        const form = type_agency(view(), "Eins")
+
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Tab)
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls[0][5], "Eins")
+    }
+
+    function test_tab_takes_the_marked_agency() {
+        const form = type_agency(view(), "Agent")
+
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Tab)
+        findChild(form, "apply").clicked()
+
+        compare(fake.calls[0][5], "Agentur Eins")
+    }
+
+    // Without a marked row only an exact name is an agency of the list; other text stays.
+    function test_tab_without_a_marked_row_data() {
+        return [{ typed: "Agent", sent: "Agent" }, { typed: "agentur eins", sent: "Agentur Eins" }]
+    }
+
+    function test_tab_without_a_marked_row(row) {
+        const form = type_agency(view(), row.typed)
+        const box = findChild(form, "agencyBox")
+        const popup = findChild(box, "popup")
+        popup.close()
+        tryVerify(() => !popup.visible)
+
+        keyClick(Qt.Key_Tab)
+
+        compare(box.currentText, row.sent)
+        findChild(form, "apply").clicked()
+        compare(fake.calls[0][5], row.sent)
     }
 }

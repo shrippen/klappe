@@ -129,6 +129,7 @@ fn a_person_is_added_edited_and_removed() {
                 phone: " 0151 ".into(),
                 ..Contact::default()
             },
+            details: None,
         },
     );
     assert_eq!(s.undo_step(), Some("EditPerson"));
@@ -558,7 +559,6 @@ fn an_orphan_casting_is_kept() {
         name: "Ines".into(),
         department: None,
         function: String::new(),
-        agency: String::new(),
     }];
     orphaned.team.castings = vec![
         klappe_model::Casting {
@@ -612,7 +612,6 @@ fn the_team_files_are_outside_changes() {
         name: "Ines".into(),
         department: None,
         function: String::new(),
-        agency: String::new(),
     });
     other.team.contacts.insert(
         "p1".into(),
