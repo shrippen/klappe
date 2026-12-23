@@ -53,28 +53,12 @@ struct Entry {
     blocked: Vec<Blocked>,
 }
 
-/// The agency as a text of the person in `personen.toml`, as older files have it.
-#[derive(Deserialize)]
-struct TextAgencies {
-    #[serde(default)]
-    person: Vec<TextAgency>,
-}
-
-#[derive(Deserialize)]
-struct TextAgency {
-    id: String,
-    #[serde(default)]
-    agency: String,
-}
-
 /// The team of the folder `dir`; ids that name no person or character are left in.
 pub(crate) fn load(dir: &Path) -> Result<Team, StoreError> {
     let mut team = Team::default();
 
-    let mut texts = Vec::new();
     let path = dir.join(PEOPLE_FILE);
     if files::exists(&path)? {
-        texts = files::read_toml::<TextAgencies>(&path)?.person;
         let people: People = files::read_toml(&path)?;
         check_people(&people.person, &people.besetzung)
             .map_err(|message| StoreError::Parse { path, message })?;
@@ -98,7 +82,6 @@ pub(crate) fn load(dir: &Path) -> Result<Team, StoreError> {
             take_entry(&mut team, entry);
         }
     }
-    take_text_agencies(&mut team, texts);
 
     Ok(team)
 }
@@ -117,71 +100,6 @@ fn take_entry(team: &mut Team, entry: Entry) {
     // A person kept only for blocked times has no contact.
     if !entry.contact.is_empty() {
         team.contacts.insert(entry.person, entry.contact);
-    }
-}
-
-/// The team files of `dir` in today's form, when its `personen.toml` still holds agency texts;
-/// `None` otherwise. When `kontakte.toml` does not load, only `personen.toml`, without the
-/// texts: they must not bring back an agency the other side took away.
-pub(crate) fn upgraded(dir: &Path) -> Option<Vec<OptionalFile>> {
-    let path = dir.join(PEOPLE_FILE);
-    let texts: TextAgencies = files::read_toml(&path).ok()?;
-    if texts.person.iter().all(|p| p.agency.trim().is_empty()) {
-        return None;
-    }
-    if let Ok(team) = load(dir) {
-        return encode(dir, &team).ok();
-    }
-
-    let people: People = files::read_toml(&path).ok()?;
-    let bytes = files::encode_toml(&path, &people).ok()?;
-
-    Some(vec![(path, Some(bytes))])
-}
-
-/// Makes agencies of the texts of older files: texts equal but for case become one agency,
-/// spelled as the first. A person who
-/// already has an agency keeps it. The ids follow from the files alone, so loading them twice
-/// gives the same team.
-///
-/// `agency = "Nordlicht"` at p1 and p2 ──► `[[agentur]] id = "a1"`, both `agency = "a1"`
-fn take_text_agencies(team: &mut Team, texts: Vec<TextAgency>) {
-    for text in texts {
-        let name = text.agency.trim();
-        if name.is_empty() || team.agency_of.contains_key(&text.id) {
-            continue;
-        }
-
-        let folded = name.to_lowercase();
-        let known = team
-            .agencies
-            .iter()
-            .find(|a| a.name.to_lowercase() == folded);
-        let id = match known {
-            Some(agency) => agency.id.clone(),
-            None => {
-                let id = free_agency_id(&team.agencies);
-                team.agencies.push(Agency {
-                    id: id.clone(),
-                    name: name.to_owned(),
-                    ..Agency::default()
-                });
-                id
-            }
-        };
-        team.agency_of.insert(text.id, id);
-    }
-}
-
-/// The first of `a1`, `a2`, … no agency has.
-fn free_agency_id(agencies: &[Agency]) -> String {
-    let mut number = 1;
-    loop {
-        let id = format!("a{number}");
-        if agencies.iter().all(|a| a.id != id) {
-            return id;
-        }
-        number += 1;
     }
 }
 
@@ -256,7 +174,7 @@ pub(crate) fn encode(dir: &Path, team: &Team) -> Result<Vec<OptionalFile>, Store
     let contacts_path = dir.join(CONTACTS_FILE);
     let contacts = encode_contacts(&contacts_path, team)?;
 
-    // The contacts first: a crash in between never loses the agency an older file held.
+    // The contacts first: the conversion of format 5 relies on it (`convert.rs`).
     Ok(vec![(contacts_path, contacts), (path, people)])
 }
 

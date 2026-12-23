@@ -97,6 +97,7 @@ impl Session {
     /// stays as the session has it, until `save` or `reload` settles it. An unreadable
     /// outside file is an error and changes nothing.
     pub fn check(&mut self) -> Result<Outside, ServiceError> {
+        klappe_store::check_format(&self.dir)?;
         self.settle_figures()?;
         let scan = self.scan()?;
         let both = self.files(&scan.both);
@@ -165,7 +166,7 @@ impl Session {
     /// locations first (`settle_book`), which writes `figuren.toml` and `orte.toml` at once.
     /// An unanswered backup (`Found`, `Unreadable`) stays: the user decides on it.
     pub fn save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
-        self.check_folder()?;
+        self.check_writable()?;
 
         match (self.check(), on) {
             (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => {
@@ -418,6 +419,7 @@ impl Session {
     /// changed outside first (`check`; a file it cannot read is no reason to refuse, the writer
     /// reads its own), and notes where `name` stands. Call before the session changes.
     pub(super) fn before(&mut self, name: &str) -> Result<Before, ServiceError> {
+        self.check_writable()?;
         let _ = self.check();
         let tree = klappe_store::read_tree(&self.dir)?;
         let mine = self

@@ -36,9 +36,15 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 
 ## Regeln
 
-- **Formatversion:** `format_version` in `projekt.toml` (aktuell 5). Eine andere Version als die
-  des Programms wird nicht geladen, sondern gemeldet; ältere Projekte werden nicht migriert (es
-  gibt kein Release).
+- **Formatversion:** `format_version` in `projekt.toml` (aktuell 6). Gelesen wird nur die Version
+  des Programms, jede andere wird gemeldet. Einzige Umstellung: Ein Ordner der Version 5 wird beim
+  Öffnen auf 6 gebracht und gespeichert, samt Sicherung: Der Text `agency` einer Person in
+  `personen.toml` wird ein `[[agentur]]` in `kontakte.toml` (gleicher Text, Groß/Klein egal, eine
+  Agentur `a1`, `a2`, …; wer schon eine Agentur hat, behält sie). Geschrieben wird `kontakte.toml`,
+  dann `personen.toml`, zuletzt `projekt.toml`; nach einem Abbruch setzt das nächste Öffnen fort.
+  Ohne Texte ändert sich nur `projekt.toml`. Die Kacheln der Startseite schreiben nichts. Kommt
+  bei offenem Projekt ein Ordner einer anderen Version zurück, wird er gemeldet und nicht
+  beschrieben. Version 4 und älter wird nicht migriert (es gibt kein Release).
 - **Register `szenen.toml` (Formatversion 3):** je Drehinhalt ein `[[szene]]` mit `id` (zufällig,
   8 Zeichen aus `a-z2-7`, nie aus der Nummer gebildet, bleibt für immer), `art`, `number`,
   `heading`, `state`, `prints` und `refused`. `art`: `scene` (Standard), `interview`, `statement`,
@@ -701,9 +707,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `emergency_name` und `emergency_phone` (N-52; je nur geschrieben, wenn nicht leer), nach
   Personen-Id sortiert. Daneben je Agentur ein `[[agentur]]` mit `id`, `name`, `contact_person`,
   `phone` und `mail` und je Verteiler ein `[[verteiler]]` mit `id`, `name`, `persons` und
-  `agencies` (Ids; leere Werte werden nicht geschrieben; N-54). Ältere Dateien mit `agency` als
-  Text an der Person in `personen.toml` laden weiter: gleicher Text (Groß/Klein egal) wird eine Agentur (`a1`,
-  `a2`, …), ein Speichern verschiebt sie nach `kontakte.toml`. Die Datei steht in einer eigenen Datei als Grenze für Rechte
+  `agencies` (Ids; leere Werte werden nicht geschrieben; N-54). Die Datei steht in einer eigenen Datei als Grenze für Rechte
   (`planung/DATENMODELL.md`, Abschnitt 10). Beide Dateien sind optional und fehlen, solange es
   nichts gibt. Jede `id` und jede `person` kommt einmal vor und ist nicht leer, jede `character`
   einmal, eine unbekannte `department`, eine `cast_number` von 0 oder eine, die zwei

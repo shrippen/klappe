@@ -131,5 +131,5 @@ pub use version::{is_version_date, PageStart, RevisionColor, Version};
 pub use vfx::{Vfx, VfxPoint};
 
 /// The version of the project format this model reads and writes (FORMAT.md).
-pub const FORMAT_VERSION: u32 = 5;
+pub const FORMAT_VERSION: u32 = 6;
 pub use word_lists::{Daylight, TimeWord, WordList, WordLists};

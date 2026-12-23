@@ -1,60 +1,65 @@
-//! N-54: older files hold the agency as a text of the person. No agency is lost when another
-//! program changes `kontakte.toml` or `personen.toml` before the first save.
+//! Format 6 (N-54): a folder of format 5 holds the agency as a text of the person. Opening it
+//! once moves the texts into `kontakte.toml`; an interrupted run goes on at the next opening.
 #![allow(clippy::unwrap_used)]
 
 // Only a part of the shared helpers is used here.
 #[allow(dead_code)]
 mod team_common;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use klappe_model::Project;
-use klappe_services::{Contact, OnOutside, Saved, Session, TeamEdit};
-use team_common::{dir_of, set_contact, team};
+use klappe_services::{
+    error_text, project_card, BackupState, Language, OnOutside, ServiceError, Session,
+};
+use klappe_store::StoreError;
+use team_common::dir_of;
 
 const PEOPLE: &str = "personen.toml";
 const CONTACTS: &str = "kontakte.toml";
+const PROJECT: &str = "projekt.toml";
+/// In the order the conversion writes them; the version comes last.
+const WRITTEN: [&str; 3] = [CONTACTS, PEOPLE, PROJECT];
 const OLD_PEOPLE: &str = "[[person]]\nid = \"p1\"\nname = \"Ines\"\nagency = \"Nordlicht\"\n\n\
-    [[person]]\nid = \"p2\"\nname = \"Jo\"\nagency = \"Nordlicht\"\n\n\
+    [[person]]\nid = \"p2\"\nname = \"Jo\"\nagency = \" nordlicht \"\n\n\
     [[person]]\nid = \"p3\"\nname = \"Ole\"\nagency = \"Funke\"\n";
 const OLD_CONTACTS: &str = "[[kontakt]]\nperson = \"p1\"\nphone = \"0151\"\n";
-
-/// Whether the session changed the persons before the change outside.
-#[derive(Clone, Copy, PartialEq)]
-enum Own {
-    None,
-    NewPerson,
-}
-
-/// What another program, e.g. an older Klappe, changes.
-#[derive(Clone, Copy, PartialEq)]
-enum Change {
-    Phone,
-    Function,
-    Both,
-}
 
 fn write(dir: &Path, name: &str, text: &str) {
     std::fs::write(dir.join(name), text).unwrap();
 }
 
-fn old_folder(name: &str) -> PathBuf {
+fn read(dir: &Path, name: &str) -> String {
+    std::fs::read_to_string(dir.join(name)).unwrap_or_default()
+}
+
+/// Every file of the folder with its text.
+fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    klappe_store::read_files(dir).unwrap().into_iter().collect()
+}
+
+fn set_version(dir: &Path, from: u32, to: u32) {
+    let text = read(dir, PROJECT);
+    let line = |version| format!("format_version = {version}\n");
+    assert!(text.contains(&line(from)), "{text}");
+    write(dir, PROJECT, &text.replace(&line(from), &line(to)));
+}
+
+/// A project of format 5 with the given team files.
+fn folder(name: &str, people: &str, contacts: &str) -> PathBuf {
     let dir = dir_of(name);
     klappe_store::save(&dir, &Project::new("T"), None).unwrap();
-    write(&dir, PEOPLE, OLD_PEOPLE);
-    write(&dir, CONTACTS, OLD_CONTACTS);
+    let current = klappe_model::FORMAT_VERSION;
+    set_version(&dir, current, 5);
+    write(&dir, PEOPLE, people);
+    write(&dir, CONTACTS, contacts);
 
     dir
 }
 
-fn change_outside(dir: &Path, change: Change) {
-    if change != Change::Function {
-        write(dir, CONTACTS, &OLD_CONTACTS.replace("0151", "0170"));
-    }
-    if change != Change::Phone {
-        let people = OLD_PEOPLE.replace("name = \"Ole\"", "name = \"Ole\"\nfunction = \"Ton\"");
-        write(dir, PEOPLE, &people);
-    }
+fn old_folder(name: &str) -> PathBuf {
+    folder(name, OLD_PEOPLE, OLD_CONTACTS)
 }
 
 fn agencies(s: &Session) -> Vec<String> {
@@ -66,265 +71,187 @@ fn agencies(s: &Session) -> Vec<String> {
         .into()
 }
 
-/// Opens the old folder, lets another program change it and saves: every agency, the change
-/// and the assignment are in the files afterwards.
-fn take_over(name: &str, own: Own, change: Change, on: OnOutside) -> Session {
-    let dir = old_folder(name);
-    let mut s = Session::open(&dir).unwrap();
-    if own == Own::NewPerson {
-        s.add_person("Neu", None).unwrap();
-    }
-
-    change_outside(&dir, change);
-    s.check().unwrap();
-    assert_eq!(agencies(&s), ["Nordlicht", "Nordlicht", "Funke"], "{name}");
-    assert!(!s.can_undo() || change == Change::Function && own == Own::NewPerson);
-    assert_eq!(s.save(on).unwrap(), Saved::Done, "{name}");
-
-    let again = Session::open(&dir).unwrap();
-    assert_eq!(
-        agencies(&again),
-        ["Nordlicht", "Nordlicht", "Funke"],
-        "{name}"
-    );
-    let persons = if own == Own::NewPerson { 4 } else { 3 };
-    assert_eq!(again.project().team.persons.len(), persons, "{name}");
-
-    again
-}
-
-fn phone(s: &Session) -> &str {
-    &s.project().team.contacts["p1"].phone
-}
-
-#[test]
-fn contacts_changed_outside_keep_the_agencies() {
-    for (name, own) in [
-        ("agency-phone", Own::None),
-        ("agency-phone-own", Own::NewPerson),
-    ] {
-        let again = take_over(name, own, Change::Phone, OnOutside::Ask);
-
-        assert_eq!(phone(&again), "0170");
-    }
-}
-
-#[test]
-fn persons_changed_outside_keep_the_agencies() {
-    let again = take_over(
-        "agency-function",
-        Own::None,
-        Change::Function,
-        OnOutside::Ask,
-    );
-    assert_eq!(again.project().team.person("p3").unwrap().function, "Ton");
-
-    // Both sides changed `personen.toml`: asked, and the session's version wins.
-    take_over(
-        "agency-function-own",
-        Own::NewPerson,
-        Change::Function,
-        OnOutside::Overwrite,
-    );
-}
-
-#[test]
-fn both_files_changed_outside_keep_the_agencies() {
-    let again = take_over("agency-both", Own::None, Change::Both, OnOutside::Ask);
-    assert_eq!(phone(&again), "0170");
-    assert_eq!(again.project().team.person("p3").unwrap().function, "Ton");
-
-    let again = take_over(
-        "agency-both-own",
-        Own::NewPerson,
-        Change::Both,
-        OnOutside::Overwrite,
-    );
-    assert_eq!(phone(&again), "0170");
-}
-
-/// An agency the session took away does not come back from the old text.
-#[test]
-fn a_removed_agency_stays_removed_after_a_take_over() {
-    let dir = old_folder("agency-removed");
-    let mut s = Session::open(&dir).unwrap();
-    let funke = s.project().team.agency_for("p3").unwrap().id.clone();
-    team(&mut s, TeamEdit::RemoveAgency { id: funke });
-
-    change_outside(&dir, Change::Function);
-    assert_eq!(s.save(OnOutside::Ask).unwrap(), Saved::Done);
-
-    let again = Session::open(&dir).unwrap();
-    assert_eq!(agencies(&again), ["Nordlicht", "Nordlicht", ""]);
-    assert_eq!(again.project().team.person("p3").unwrap().function, "Ton");
-}
-
-/// What another program, e.g. an older Klappe, does before the save.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Outer {
-    /// The agency text of Ole.
-    Agency,
-    Function,
-    /// A person with an agency text of their own.
-    Person,
-    /// Git conflict marks in `kontakte.toml`, beside a new function.
-    Unreadable,
-}
-
-/// What the session did to `kontakte.toml` before that.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Mine {
-    Nothing,
-    Phone,
-    Removed,
-}
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Act {
-    TakeOver,
-    Overwrite,
-    SaveUnchecked,
-}
-
-const OUTER: [Outer; 4] = [
-    Outer::Agency,
-    Outer::Function,
-    Outer::Person,
-    Outer::Unreadable,
-];
-const MINE: [Mine; 3] = [Mine::Nothing, Mine::Phone, Mine::Removed];
-const ACTS: [Act; 3] = [Act::TakeOver, Act::Overwrite, Act::SaveUnchecked];
-const NEW_PERSON: &str = "\n[[person]]\nid = \"p4\"\nname = \"Neu\"\nagency = \"Komet\"\n";
-
-fn outer_change(dir: &Path, outer: Outer) {
-    let with_function = OLD_PEOPLE.replace("name = \"Ole\"", "name = \"Ole\"\nfunction = \"Ton\"");
-    let people = match outer {
-        Outer::Agency => OLD_PEOPLE.replace("Funke", "Stern"),
-        Outer::Person => format!("{OLD_PEOPLE}{NEW_PERSON}"),
-        Outer::Function | Outer::Unreadable => with_function,
-    };
-    write(dir, PEOPLE, &people);
-    if outer == Outer::Unreadable {
-        write(dir, CONTACTS, &format!("<<<<<<< HEAD\n{OLD_CONTACTS}"));
-    }
-}
-
-fn own_change(s: &mut Session, mine: Mine) {
-    match mine {
-        Mine::Nothing => {}
-        Mine::Phone => {
-            let contact = Contact {
-                phone: "0170".into(),
-                ..Contact::default()
-            };
-            set_contact(s, "p1", contact);
-        }
-        Mine::Removed => {
-            let id = s.project().team.agency_for("p3").unwrap().id.clone();
-            team(s, TeamEdit::RemoveAgency { id });
-        }
-    }
-}
-
-fn files(dir: &Path) -> [String; 2] {
-    [PEOPLE, CONTACTS].map(|name| std::fs::read_to_string(dir.join(name)).unwrap())
-}
-
-/// What a saved folder holds: Ines' phone, Ole's agency and function, the fourth person's
-/// agency.
-fn held(dir: &Path) -> (String, String, String, Option<String>) {
+fn assert_converted(dir: &Path) {
     let s = Session::open(dir).unwrap();
-    let team = &s.project().team;
-    let agency = |id: &str| {
-        team.agency_for(id)
-            .map(|a| a.name.clone())
-            .unwrap_or_default()
-    };
 
-    (
-        phone(&s).to_owned(),
-        agency("p3"),
-        team.person("p3").unwrap().function.clone(),
-        team.person("p4").map(|_| agency("p4")),
-    )
+    assert_eq!(agencies(&s), ["Nordlicht", "Nordlicht", "Funke"]);
+    assert_eq!(s.project().team.agencies.len(), 2);
+    assert_eq!(s.project().team.contacts["p1"].phone, "0151");
+    assert!(read(dir, PROJECT).contains("format_version = 6"));
+    assert!(!read(dir, PEOPLE).contains("agency ="));
+    assert_eq!(read(dir, CONTACTS).matches("[[agentur]]").count(), 2);
 }
 
-/// What the folder holds when the save went through. A conflict was then answered with the
-/// session's version of `kontakte.toml`; an unreadable file without own change is written
-/// over as a whole.
-fn expected(outer: Outer, mine: Mine) -> (String, String, String, Option<String>) {
-    let conflict = asked(outer, mine);
-    let lost = outer == Outer::Unreadable && mine == Mine::Nothing;
-    let phone = if mine == Mine::Phone { "0170" } else { "0151" };
-    let agency = match mine {
-        Mine::Removed => "",
-        _ if outer == Outer::Agency && !conflict => "Stern",
-        _ => "Funke",
-    };
-    let function = match outer {
-        Outer::Function => "Ton",
-        Outer::Unreadable if !lost => "Ton",
-        _ => "",
-    };
-    let new = (outer == Outer::Person).then(|| if conflict { "" } else { "Komet" }.to_owned());
-
-    (phone.into(), agency.into(), function.into(), new)
-}
-
-/// Whether the outside change meets one of the session's in `kontakte.toml`.
-fn asked(outer: Outer, mine: Mine) -> bool {
-    outer != Outer::Function && mine != Mine::Nothing
-}
-
-fn case(outer: Outer, mine: Mine, act: Act) {
-    let name = format!("agency-{outer:?}-{mine:?}-{act:?}").to_lowercase();
-    let dir = old_folder(&name);
-    let mut s = Session::open(&dir).unwrap();
-    own_change(&mut s, mine);
-    outer_change(&dir, outer);
-    let outside = files(&dir);
-    let unreadable = outer == Outer::Unreadable && mine == Mine::Nothing;
-
-    if act == Act::TakeOver {
-        let both = s.check().map(|found| !found.both.is_empty());
-        assert_eq!(
-            both.ok(),
-            (!unreadable).then(|| asked(outer, mine)),
-            "{name}"
-        );
+fn open_error(dir: &Path) -> ServiceError {
+    match Session::open(dir) {
+        Ok(_) => panic!("{} opened", dir.display()),
+        Err(e) => e,
     }
-    if act != Act::Overwrite && (unreadable || asked(outer, mine)) {
-        // Asked, or refused, again and again; nothing is written.
-        for _ in 0..2 {
-            let saved = s.save(OnOutside::Ask).ok();
-            assert_eq!(saved, (!unreadable).then_some(Saved::Conflict), "{name}");
-        }
-        assert_eq!(files(&dir), outside, "{name}");
-        return;
-    }
-
-    let on = match act {
-        Act::Overwrite => OnOutside::Overwrite,
-        _ => OnOutside::Ask,
-    };
-    assert_eq!(s.save(on).unwrap(), Saved::Done, "{name}");
-    assert_eq!(held(&dir), expected(outer, mine), "{name}");
 }
 
-/// Every outside change against every own one and every way to save: no value goes without a
-/// question.
 #[test]
-fn no_value_is_lost_without_a_question() {
-    let mut failed = Vec::new();
-    for outer in OUTER {
-        for mine in MINE {
-            for act in ACTS {
-                if std::panic::catch_unwind(|| case(outer, mine, act)).is_err() {
-                    failed.push((outer, mine, act));
-                }
-            }
-        }
-    }
+fn opening_converts_once_and_saves() {
+    let dir = old_folder("convert-once");
 
-    assert!(failed.is_empty(), "{failed:?}");
+    assert_converted(&dir);
+    let first = files(&dir);
+    assert_converted(&dir);
+
+    assert_eq!(files(&dir), first);
+}
+
+#[test]
+fn a_person_with_an_agency_keeps_it() {
+    let contacts = "[[kontakt]]\nperson = \"p1\"\nagency = \"a1\"\n\n\
+        [[agentur]]\nid = \"a1\"\nname = \"Funke\"\n";
+    let dir = folder("convert-held", OLD_PEOPLE, contacts);
+
+    let s = Session::open(&dir).unwrap();
+
+    assert_eq!(agencies(&s), ["Funke", "nordlicht", "Funke"]);
+    assert_eq!(s.project().team.agencies.len(), 2);
+}
+
+#[test]
+fn without_texts_only_the_version_changes() {
+    let people = "# von Hand\n[[person]]\nid = \"p1\"\nname = \"Ines\"\n";
+    let dir = folder("convert-plain", people, "# von Hand\n");
+    let before = files(&dir);
+
+    Session::open(&dir).unwrap();
+
+    let mut after = files(&dir);
+    assert!(read(&dir, PROJECT).contains("format_version = 6"));
+    after.insert(PROJECT.into(), before[PROJECT].clone());
+    assert_eq!(after, before);
+}
+
+/// A folder in the way of a file's temp file stops the run at that write.
+#[test]
+fn a_run_cut_off_at_any_write_goes_on_at_the_next_opening() {
+    for (at, name) in WRITTEN.into_iter().enumerate() {
+        let dir = old_folder(&format!("convert-cut-{at}"));
+        let before = files(&dir);
+        let block = dir.join(format!(".{name}.tmp"));
+        std::fs::create_dir(&block).unwrap();
+
+        let text = error_text(Language::German, &open_error(&dir));
+
+        assert!(text.contains(name), "{text}");
+        for (done, written) in WRITTEN.into_iter().enumerate() {
+            let changed = files(&dir)[written] != before[written];
+            assert_eq!(changed, done < at, "{name}: {written}");
+        }
+        std::fs::remove_dir(&block).unwrap();
+        assert_converted(&dir);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_without_write_access_is_reported_and_left() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = old_folder("convert-locked");
+    let before = files(&dir);
+    let mode = |mode| std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode));
+    mode(0o555).unwrap();
+
+    let opened = Session::open(&dir).map(|_| ());
+    mode(0o755).unwrap();
+
+    assert!(
+        matches!(opened, Err(ServiceError::Store(StoreError::Io { .. }))),
+        "{opened:?}"
+    );
+    assert_eq!(files(&dir), before);
+}
+
+#[test]
+fn other_versions_are_refused_and_left() {
+    for version in [4, 7] {
+        let dir = old_folder(&format!("convert-version-{version}"));
+        set_version(&dir, 5, version);
+        let before = files(&dir);
+
+        let error = open_error(&dir);
+
+        let refused = match version {
+            4 => matches!(
+                error,
+                ServiceError::Store(StoreError::OlderFormat { found: 4, .. })
+            ),
+            _ => matches!(
+                error,
+                ServiceError::Store(StoreError::NewerFormat { found: 7, .. })
+            ),
+        };
+        assert!(refused, "{error:?}");
+        assert_eq!(files(&dir), before);
+    }
+}
+
+/// The start page's cards write nothing; the project still opens.
+#[test]
+fn a_card_and_a_load_write_nothing() {
+    let dir = old_folder("convert-card");
+    let before = files(&dir);
+
+    project_card(&dir, &dir_of("convert-card-cache"), Language::German);
+    let loaded = klappe_store::load(&dir);
+
+    assert!(matches!(loaded, Err(StoreError::OlderFormat { .. })));
+    assert_eq!(files(&dir), before);
+    assert_converted(&dir);
+}
+
+/// Unsaved work of an older Klappe is converted with its project.
+#[test]
+fn a_backup_of_format_5_stays_readable() {
+    let dir = old_folder("convert-backup");
+    let mut unsaved = Project::new("Ungespeichert");
+    unsaved.title = "Ungespeichert".into();
+    klappe_store::save_backup(&dir, &unsaved, None).unwrap();
+    let backup = dir.join(".sicherung");
+    set_version(&backup, klappe_model::FORMAT_VERSION, 5);
+    write(&backup, PEOPLE, OLD_PEOPLE);
+
+    let mut s = Session::open(&dir).unwrap();
+
+    assert_eq!(s.backup(), &BackupState::Found);
+    s.restore_backup().unwrap();
+    assert_eq!(s.project().title, "Ungespeichert");
+    assert_eq!(agencies(&s), ["Nordlicht", "Nordlicht", "Funke"]);
+}
+
+/// An older Klappe or a sync brings format 5 back while the project is open.
+#[test]
+fn a_returned_folder_of_format_5_is_reported_and_not_written() {
+    let dir = old_folder("convert-returned");
+    let mut s = Session::open(&dir).unwrap();
+    s.add_person("Neu", None).unwrap();
+    s.set_script_text("INT. SAAL - TAG\n");
+    set_version(&dir, 6, 5);
+    write(&dir, PEOPLE, OLD_PEOPLE);
+    write(&dir, CONTACTS, OLD_CONTACTS);
+    let outside = files(&dir);
+
+    let older = |result: Result<(), ServiceError>| {
+        assert!(
+            matches!(
+                result,
+                Err(ServiceError::Store(StoreError::OlderFormat { .. }))
+            ),
+            "{result:?}"
+        );
+    };
+    older(s.check().map(|_| ()));
+    for on in [OnOutside::Ask, OnOutside::Overwrite] {
+        older(s.save(on).map(|_| ()));
+        older(s.save_script(on).map(|_| ()));
+    }
+    older(s.save_register());
+    older(s.keep_contd(true));
+
+    assert_eq!(files(&dir), outside);
 }

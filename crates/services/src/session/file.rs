@@ -15,8 +15,16 @@ use crate::script_format::ScriptFormat;
 use crate::shot_edit;
 
 impl Session {
-    /// Opens a project folder; the first scene with a plan is current.
+    /// Opens a project folder; the first scene with a plan is current. A folder of format 5 is
+    /// converted and saved first (`klappe_store::convert_older`).
     pub fn open(dir: &Path) -> Result<Self, ServiceError> {
+        klappe_store::convert_older(dir)?;
+
+        Self::read(dir)
+    }
+
+    /// `open` without writing: a folder of another format version is refused.
+    pub(crate) fn read(dir: &Path) -> Result<Self, ServiceError> {
         // Read first: a change between the two reads is then taken over by the next check.
         let disk = klappe_store::read_tree(dir)?;
         let loaded = crate::load::load_project(dir)?;
@@ -127,6 +135,14 @@ impl Session {
         Err(ServiceError::FolderGone(self.dir.clone()))
     }
 
+    /// `check_folder` for a write of the project's files: also refuses a folder that is of
+    /// another format version by now, which a write would mix with this one.
+    pub(super) fn check_writable(&self) -> Result<(), ServiceError> {
+        self.check_folder()?;
+
+        Ok(klappe_store::check_format(&self.dir)?)
+    }
+
     pub fn dir(&self) -> &Path {
         &self.dir
     }
@@ -205,7 +221,7 @@ impl Session {
     /// A screenplay or register changed outside and in the session is `Conflict` with `Ask`,
     /// written over with `Overwrite`; the other files are not its business.
     pub fn save_script(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
-        self.check_folder()?;
+        self.check_writable()?;
         if self.script_asks(on)? {
             return Ok(Saved::Conflict);
         }

@@ -71,7 +71,8 @@ pub fn project_card(dir: &Path, cache: &Path, language: Language) -> ProjectCard
     let _words = klappe_script::keep_words();
     let newest = klappe_store::project_mtime(dir);
     card.modified_s = newest.and_then(seconds).unwrap_or(0);
-    let Ok(session) = Session::open(dir) else {
+    // Reading only: a card writes nothing, so a folder of format 5 is `Unreadable` until opened.
+    let Ok(session) = Session::read(dir) else {
         card.state = CardState::Unreadable;
         return card;
     };
