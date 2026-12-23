@@ -113,6 +113,66 @@ pub enum FreeKind {
     Banner,
 }
 
+/// What scenes are sorted by (N-03); several keys apply one after another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SortKey {
+    /// Where it is shot (Drehort).
+    ShootingPlace,
+    /// Where it plays (Spielort).
+    ScriptPlace,
+    /// Interior or exterior.
+    Setting,
+    /// Day, night or another time of day.
+    Time,
+    /// The cast numbers.
+    Cast,
+    /// The order of the book.
+    Book,
+}
+
+impl SortKey {
+    pub const ALL: [SortKey; 6] = [
+        SortKey::ShootingPlace,
+        SortKey::ScriptPlace,
+        SortKey::Setting,
+        SortKey::Time,
+        SortKey::Cast,
+        SortKey::Book,
+    ];
+
+    /// The keys a rough plan starts with.
+    pub const ROUGH: [SortKey; 4] = [
+        SortKey::ShootingPlace,
+        SortKey::ScriptPlace,
+        SortKey::Setting,
+        SortKey::Time,
+    ];
+}
+
+/// What a day is filled by when the strips are split into days (N-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DayMeasure {
+    /// The number of scenes.
+    Scenes,
+    /// The planned shooting time.
+    Planned,
+    /// The pre-stop: minutes of film.
+    Prestop,
+    /// Pages of the book.
+    Pages,
+}
+
+impl DayMeasure {
+    pub const ALL: [DayMeasure; 4] = [
+        DayMeasure::Scenes,
+        DayMeasure::Planned,
+        DayMeasure::Prestop,
+        DayMeasure::Pages,
+    ];
+}
+
 /// What a free line carries.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FreeLine {

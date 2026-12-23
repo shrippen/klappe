@@ -148,6 +148,7 @@ impl Session {
             self.seat_new_scene(&mut next);
         }
         self.store_numbers(&edit, &mut next);
+        self.plan_days(&edit, &mut next)?;
         self.check_figure_sizes(&next)?;
         if next == self.project {
             return Ok(());
