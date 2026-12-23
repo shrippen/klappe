@@ -9,10 +9,10 @@ use std::num::NonZeroU8;
 
 use klappe_model::Schedule;
 use klappe_services::{
-    BreakdownEdit, DayKind, DoodLine, FreeKind, FreeLine, Language, OnOutside, ProjectEdit, Saved,
-    ScheduleEdit, ScheduleView, ServiceError, Session, Strip,
+    BreakdownEdit, DayKind, DayMeasure, DoodLine, FreeKind, FreeLine, Language, OnOutside,
+    ProjectEdit, Saved, ScheduleEdit, ScheduleView, ServiceError, Session, SortKey, Strip,
 };
-use team_common::{open, open_with, project, BOOK};
+use team_common::{open, open_with, project, scene, BOOK};
 
 fn edit(s: &mut Session, edit: ScheduleEdit) {
     s.edit_project(ProjectEdit::Schedule(edit)).unwrap();
@@ -477,4 +477,231 @@ fn free_lines_and_days_off() {
 
     s.save(OnOutside::Ask).unwrap();
     assert_eq!(view(&Session::open(s.dir()).unwrap()), after);
+}
+
+fn numbers(view: &ScheduleView) -> Vec<String> {
+    view.days
+        .iter()
+        .map(|d| d.strips.iter().map(|r| r.number.as_str()).collect())
+        .collect()
+}
+
+fn rough(s: &mut Session, sort: &[SortKey], by: DayMeasure, limit: &str) {
+    let plan = ScheduleEdit::RoughPlan {
+        name: "Rohplan".into(),
+        sort: sort.to_vec(),
+        by,
+        limit: limit.into(),
+    };
+    edit(s, plan);
+}
+
+/// A rough plan is a new version of every scene, sorted and split; the old one stays, and one
+/// undo takes it back.
+#[test]
+fn a_rough_plan_is_a_new_version() {
+    let mut s = planned("schedule-rough");
+    let before = view(&s);
+
+    // Interiors first: 1, 2, then the exterior 3.
+    rough(&mut s, &[SortKey::Setting], DayMeasure::Scenes, "2");
+
+    assert_eq!(names(&s).len(), 2);
+    let made = s.schedule(&id_of(&s, "Rohplan")).unwrap();
+    assert_eq!(numbers(&made), ["12", "3"]);
+    assert!(!made.active);
+    assert!(made.unscheduled.is_empty());
+    assert_eq!(s.schedule(&before.id).unwrap(), before);
+
+    rough(&mut s, &[SortKey::Time], DayMeasure::Scenes, "9");
+    let second = s.schedule(&id_of(&s, "Rohplan (2)")).unwrap();
+    assert_eq!(numbers(&second), ["132"]);
+
+    s.undo();
+    s.undo();
+    assert_eq!(names(&s), ["A"]);
+}
+
+/// The strips keep their order, the free line with the scene after it.
+#[test]
+fn days_are_split_anew() {
+    let mut s = planned("schedule-split");
+    let before = view(&s);
+    add_line(&mut s, 0, FreeKind::Move, "0:30");
+
+    let split = ScheduleEdit::SplitDays {
+        schedule: before.id.clone(),
+        by: DayMeasure::Scenes,
+        limit: "5".into(),
+        skip_weekends: false,
+    };
+    let preview = s.preview_plan(&split).unwrap();
+    edit(&mut s, split);
+
+    let after = view(&s);
+    let kinds: Vec<&str> = after.days[0].strips.iter().map(|r| r.kind).collect();
+    assert_eq!(kinds, ["scene", "move", "scene", "break"]);
+    assert_eq!((after.days.len(), preview.days), (1, 1));
+    assert_eq!(after.days[0].id, before.days[0].id);
+
+    s.undo();
+    assert_eq!(view(&s).days.len(), 2);
+}
+
+#[test]
+fn a_preview_names_what_has_no_length() {
+    let mut s = planned("schedule-preview");
+    s.paginate(Language::English);
+    let id = view(&s).id;
+    let of = |by, limit: &str| {
+        s.preview_plan(&ScheduleEdit::RoughPlan {
+            name: "R".into(),
+            sort: Vec::new(),
+            by,
+            limit: limit.into(),
+        })
+    };
+
+    let planned = of(DayMeasure::Planned, "0:20").unwrap();
+    assert_eq!((planned.days, planned.without_length), (3, 3));
+    assert_eq!(planned.fallback, "0:30");
+    assert_eq!(planned.oversize, ["1", "2", "3"]);
+    assert_eq!(of(DayMeasure::Pages, "4").unwrap().without_length, 0);
+    for bad in ["", "0", "x"] {
+        assert!(of(DayMeasure::Scenes, bad).is_err(), "{bad}");
+    }
+    assert!(!id.is_empty());
+}
+
+/// The scenes on no day follow the keys asked for; the book order lists them all.
+#[test]
+fn unscheduled_scenes_are_sorted() {
+    let mut s = open("schedule-sorted");
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+    let id = view(&s).id;
+    let open = |sort: &[SortKey]| -> String {
+        let view = s.schedule_sorted(&id, sort).unwrap();
+        view.unscheduled.iter().map(|r| r.number.as_str()).collect()
+    };
+
+    assert_eq!(open(&[]), "123");
+    // Places: DECK, HAFEN, WACHRAUM.
+    assert_eq!(open(&[SortKey::ScriptPlace]), "321");
+    assert_eq!(open(&[SortKey::Time, SortKey::ScriptPlace]), "312");
+    assert_eq!(view(&s).book, ["aaaa", "bbbb", "cccc"]);
+}
+
+/// 300 scenes are planned in one edit.
+#[test]
+fn many_scenes_are_planned() {
+    let mut big = project();
+    big.scenes = (1..=300)
+        .map(|n| {
+            let place = if n % 2 == 0 { "HOF" } else { "SAAL" };
+            team_common::scene(
+                &format!("s{n:03}"),
+                &n.to_string(),
+                &format!("INT. {place} {n} – TAG"),
+            )
+        })
+        .collect();
+    let mut s = open_with("schedule-many", &big, "");
+
+    rough(&mut s, &SortKey::ROUGH, DayMeasure::Scenes, "10");
+
+    assert_eq!(view(&s).days.len(), 30);
+}
+
+/// A scene struck from the book stays on the strips, takes nothing and opens no day.
+#[test]
+fn struck_scenes_count_nothing_when_split() {
+    let only_first = &BOOK[..BOOK.find("INT. HAFEN").unwrap()];
+    let mut s = open_with("schedule-struck", &project(), only_first);
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+    let schedule = view(&s).id;
+    let add = ScheduleEdit::AddDay {
+        schedule: schedule.clone(),
+        date: None,
+        unit: NonZeroU8::MIN,
+    };
+    edit(&mut s, add);
+    let day = view(&s).days[0].id.clone();
+    for scene in ["aaaa", "bbbb", "cccc"] {
+        let place = ScheduleEdit::PlaceStrip {
+            schedule: schedule.clone(),
+            day: day.clone(),
+            at: usize::MAX,
+            strip: Strip::Scene {
+                scene: scene.into(),
+            },
+        };
+        edit(&mut s, place);
+    }
+    s.paginate(Language::English);
+    let split = |by, limit: &str| ScheduleEdit::SplitDays {
+        schedule: schedule.clone(),
+        by,
+        limit: limit.into(),
+        skip_weekends: false,
+    };
+
+    let pages = s.preview_plan(&split(DayMeasure::Pages, "4")).unwrap();
+    assert_eq!((pages.days, pages.without_length), (1, 0));
+    let preview = s.preview_plan(&split(DayMeasure::Scenes, "1")).unwrap();
+    assert_eq!((preview.days, preview.struck), (1, 2));
+
+    edit(&mut s, split(DayMeasure::Scenes, "1"));
+    assert_eq!(numbers(&view(&s)), ["123"]);
+}
+
+/// Places sort as names are read: umlauts with their letter, numbers by value.
+#[test]
+fn places_sort_by_letter_and_number() {
+    let headings = [
+        "ZOO",
+        "ZIMMER 10",
+        "ÖLMÜHLE",
+        "ZIMMER 2",
+        "BAD",
+        "ÄRZTEHAUS",
+    ];
+    let mut named = project();
+    let mut book = String::new();
+    named.scenes.clear();
+    for (i, place) in headings.iter().enumerate() {
+        let (number, heading) = ((i + 1).to_string(), format!("INT. {place} – TAG"));
+        book += &format!("{heading} #{number}#\n\nStille.\n\n");
+        named
+            .scenes
+            .push(scene(&format!("s{i}"), &number, &heading));
+    }
+    let mut s = open_with("schedule-places", &named, &book);
+    edit(&mut s, ScheduleEdit::AddSchedule { name: "A".into() });
+
+    let view = s
+        .schedule_sorted(&view(&s).id, &[SortKey::ScriptPlace])
+        .unwrap();
+
+    let shown: Vec<&str> = view.unscheduled.iter().map(|r| r.number.as_str()).collect();
+    // ÄRZTEHAUS, BAD, ÖLMÜHLE, ZIMMER 2, ZIMMER 10, ZOO.
+    assert_eq!(shown, ["6", "5", "3", "4", "2", "1"]);
+}
+
+/// A day's limit typed without a colon is hours of shooting time, minutes of pre-stop.
+#[test]
+fn a_bare_day_limit_is_the_larger_unit() {
+    let s = planned("schedule-bare-limit");
+    let days = |by, limit: &str| {
+        let plan = ScheduleEdit::RoughPlan {
+            name: "R".into(),
+            sort: Vec::new(),
+            by,
+            limit: limit.into(),
+        };
+        let found = s.preview_plan(&plan).unwrap();
+        (found.days, found.oversize.len())
+    };
+
+    assert_eq!(days(DayMeasure::Planned, "10"), (1, 0));
+    assert_eq!(days(DayMeasure::Prestop, " 4 "), (1, 0));
 }

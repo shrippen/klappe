@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
+import "ProjectData.js" as ProjectData
 import "ScheduleData.js" as ScheduleData
 
 // D-79 (planung/DESIGN.md): the shooting schedule module (the module bar). The days from top to
@@ -15,6 +16,8 @@ import "ScheduleData.js" as ScheduleData
 //  │ ▇ 1  INT  TAG   SAAL                  1 3/8  1, 2   │ 5  EXT NACHT TOR     │ │
 //  │ ▇ Umzug  Burghof  0:30                                   │                      │ │
 //  └─────────────────────────────────────────────────────┴──────────────────────┴─┘
+// Rough plan, splitting and the order of the scenes on no day are asked for by `planDialog`
+// (N-03, N-05); "Buchfolge" shows all scenes in book order instead (`ScheduleBook`).
 // A strip is dragged within a day, to another day, on and off the scenes on no day; Alt and the
 // arrows and the menu do the same. Each move is one `ScheduleEdit`, one undo step. The session
 // works out what shows (`scheduleJson`), only while the module is in view.
@@ -35,6 +38,12 @@ Item {
     readonly property var open: shown ? shown.unscheduled : []
     /// The day last focused: where a scene goes on Alt+Left.
     property string currentDay: ""
+    /// The scenes in book order are shown instead of the board.
+    property bool bookOrder: false
+    /// The sort keys of the scenes on no day, kept per project folder.
+    readonly property var openSort: (JSON.parse(store.openSorts)[folder] || [])
+    readonly property string folder: ProjectData.of(controller.projectJson).folder?.path ?? ""
+    property var choices: ({ sort_keys: [], rough_sort: [], measures: [] })
 
     /// The strip under the mouse while it is dragged, and where it would go.
     property var dragged: null
@@ -55,7 +64,7 @@ Item {
         if (!visible || !controller.loaded) {
             return
         }
-        const json = controller.scheduleJson(versionId)
+        const json = controller.scheduleJson(versionId, JSON.stringify(openSort))
         if (json === _json) {
             return
         }
@@ -63,10 +72,14 @@ Item {
         const board = json ? JSON.parse(json) : { versions: [], shown: null }
         versions = board.versions
         shown = board.shown
+        choices = board.choices || choices
         versionId = shown ? shown.id : ""
         dayList.fill(ScheduleData.dayRows(shown))
         openList.fill(ScheduleData.openRows(shown))
+        bookList.fill(ScheduleData.bookRows(texts, shown))
     }
+
+    onOpenSortChanged: reload()
 
     onVisibleChanged: reload()
     onVersionIdChanged: reload()
@@ -92,12 +105,16 @@ Item {
 
     // A new or copied version is the one on view afterwards.
     function addVersion(name, from) {
+        return makeVersion(from === "" ? { AddSchedule: { name: name } }
+                                       : { CopySchedule: { schedule: from, name: name } })
+    }
+
+    function makeVersion(edit) {
         const before = versions.map(v => v.id)
-        const edit = from === "" ? { AddSchedule: { name: name } } : { CopySchedule: { schedule: from, name: name } }
         if (!controller.editSchedule(JSON.stringify(edit))) {
             return false
         }
-        const now = JSON.parse(controller.scheduleJson("")).versions
+        const now = JSON.parse(controller.scheduleJson("", "[]")).versions
         versionId = now.find(v => !before.includes(v.id)).id
         reload()
         return true
@@ -124,6 +141,16 @@ Item {
             dialogs.askName(texts.t("schedule.copy"), texts.t("schedule.copyName", { name: shown.name }),
                             name => addVersion(name, shown.id))
             break
+        case "rough":
+            planDialog.askRough(edit => makeVersion(edit))
+            break
+        case "split":
+            planDialog.askSplit(shown.id, edit => {
+                const done = controller.editSchedule(JSON.stringify(edit))
+                reload()
+                return done
+            })
+            break
         case "rename":
             dialogs.askName(texts.t("schedule.rename"), shown.name, name => change("RenameSchedule", { name: name }))
             break
@@ -133,6 +160,37 @@ Item {
         case "remove":
             change("RemoveSchedule", {})
             break
+        }
+    }
+
+    function sortOpen(keys) {
+        const all = JSON.parse(store.openSorts)
+        all[folder] = keys
+        store.openSorts = JSON.stringify(all)
+    }
+
+    // From the book order to the strip of `scene` on the board.
+    function jump(scene) {
+        controller.selectScene(scene)
+        bookOrder = false
+        // A scene on no day shows only in the open column.
+        if (openFolded && open.some(r => r.scene === scene)) {
+            toggleOpen()
+        }
+        Qt.callLater(() => {
+            const test = r => r.key === "scene:" + scene
+            if (!dayList.focusRow(test)) {
+                openList.focusRow(test)
+            }
+        })
+    }
+
+    // Folds or unfolds the column of the scenes on no day, kept per width.
+    function toggleOpen() {
+        if (wide) {
+            store.openFolded = !openFolded
+        } else {
+            store.openFoldedCompact = !openFolded
         }
     }
 
@@ -457,7 +515,14 @@ Item {
                     onAsked: what => view.askVersion(what)
                 }
                 Item { Layout.fillWidth: true }
+                KanteSwitch {
+                    objectName: "bookOrder"
+                    text: view.texts.t("schedule.bookOrder")
+                    checked: view.bookOrder
+                    onToggled: view.bookOrder = checked
+                }
                 KanteButton {
+                    visible: !view.bookOrder
                     objectName: "addDay"
                     text: view.texts.t("schedule.addDay")
                     onClicked: view.addDay()
@@ -480,7 +545,7 @@ Item {
             }
             QQC2.Label {
                 objectName: "noDays"
-                visible: view.shown !== null && view.days.length === 0
+                visible: view.shown !== null && view.days.length === 0 && !view.bookOrder
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: KanteStyle.mutedTextColor
@@ -489,7 +554,7 @@ Item {
             ScheduleList {
                 id: dayList
                 objectName: "dayRows"
-                visible: view.shown !== null
+                visible: view.shown !== null && !view.bookOrder
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 texts: view.texts
@@ -497,15 +562,27 @@ Item {
                 board: view
                 Accessible.name: view.texts.t("module.schedule")
             }
+            ScheduleBook {
+                id: bookList
+                objectName: "bookRows"
+                visible: view.shown !== null && view.bookOrder
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                texts: view.texts
+                controller: view.controller
+                Accessible.name: view.texts.t("schedule.bookOrder")
+                onPicked: scene => view.controller.selectScene(scene)
+                onJumped: scene => view.jump(scene)
+            }
             Item { visible: view.shown === null; Layout.fillHeight: true }
         }
 
-        Kirigami.Separator { visible: view.shown !== null; Layout.fillHeight: true }
+        Kirigami.Separator { visible: view.shown !== null && !view.bookOrder; Layout.fillHeight: true }
 
         ColumnLayout {
             id: openColumn
             objectName: "openColumn"
-            visible: view.shown !== null && !view.openFolded
+            visible: view.shown !== null && !view.openFolded && !view.bookOrder
             Layout.fillHeight: true
             Layout.preferredWidth: view.openWidth
             Layout.maximumWidth: view.openWidth
@@ -513,6 +590,14 @@ Item {
             spacing: Kirigami.Units.smallSpacing
 
             KanteSectionLabel { text: view.texts.t("schedule.open", { n: view.open.length }) }
+            KanteButton {
+                objectName: "sortOpen"
+                Layout.fillWidth: true
+                text: view.openSort.length === 0 ? view.texts.t("schedule.sortOpen")
+                    : view.texts.t("schedule.sortOpenOn",
+                                   { keys: view.openSort.map(k => view.texts.t("schedule.sort." + k)).join(", ") })
+                onClicked: planDialog.askSort(view.openSort, keys => view.sortOpen(keys))
+            }
             QQC2.Label {
                 objectName: "allScheduled"
                 visible: view.open.length === 0
@@ -536,7 +621,7 @@ Item {
         KanteEdgeGrip {
             id: grip
             objectName: "openGrip"
-            visible: view.shown !== null
+            visible: view.shown !== null && !view.bookOrder
             Layout.fillHeight: true
             edge: Qt.RightEdge
             iconSource: "view-list-text"
@@ -544,13 +629,7 @@ Item {
             expanded: !view.openFolded
             expandText: view.texts.t("layout.gripOpen")
             collapseText: view.texts.t("layout.gripFold")
-            onToggled: {
-                if (view.wide) {
-                    store.openFolded = !view.openFolded
-                } else {
-                    store.openFoldedCompact = !view.openFolded
-                }
-            }
+            onToggled: view.toggleOpen()
         }
     }
 
@@ -612,11 +691,21 @@ Item {
         controller: view.controller
     }
 
+    SchedulePlanDialog {
+        id: planDialog
+        objectName: "planDialogs"
+        texts: view.texts
+        controller: view.controller
+        choices: view.choices
+    }
+
     // The column's fold stays over a restart; a window that is not wide starts folded (D-50).
     Settings {
         id: store
         category: "schedule"
         property bool openFolded: false
         property bool openFoldedCompact: true
+        /// `{ folder: [sort key, …] }` of the scenes on no day.
+        property string openSorts: "{}"
     }
 }

@@ -129,7 +129,7 @@ Item {
         if (view.days[0].strips[0].blocked.length !== 2) {
             return "strip: " + JSON.stringify(view.days[0].strips[0])
         }
-        if (ctl.scheduleJson("").includes("Theater Hamburg")) {
+        if (ctl.scheduleJson("", "[]").includes("Theater Hamburg")) {
             return "the schedule holds the person's title"
         }
         const list = child(view, "dayRows")

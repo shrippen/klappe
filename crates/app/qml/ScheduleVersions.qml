@@ -5,7 +5,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 
 // D-79: the version on view, a list to choose it from (the active one with a star) and the menu
-// beside it: New, Copy, Rename, Make active, Delete.
+// beside it: New, Copy, Rough plan, Split days, Rename, Make active, Delete.
 RowLayout {
     id: row
 
@@ -18,7 +18,7 @@ RowLayout {
     readonly property var chosen: versions.find(v => v.id === current) || null
 
     signal picked(string id)
-    /// `what` is "new", "copy", "rename", "activate" or "remove".
+    /// `what` is "new", "copy", "rough", "split", "rename", "activate" or "remove".
     signal asked(string what)
 
     spacing: Kirigami.Units.smallSpacing
@@ -54,6 +54,17 @@ RowLayout {
             text: row.texts.t("schedule.copy")
             onTriggered: row.asked("copy")
         }
+        KanteMenuItem {
+            objectName: "roughVersion"
+            text: row.texts.t("schedule.rough")
+            onTriggered: row.asked("rough")
+        }
+        KanteMenuItem {
+            objectName: "splitDays"
+            text: row.texts.t("schedule.split")
+            onTriggered: row.asked("split")
+        }
+        QQC2.MenuSeparator {}
         KanteMenuItem {
             objectName: "renameVersion"
             text: row.texts.t("schedule.rename")
