@@ -74,7 +74,8 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::Material(_)
         | ServiceError::Sync(_)
         | ServiceError::SetData(_)
-        | ServiceError::Recipients(_) => problem_text(language, error),
+        | ServiceError::Recipients(_)
+        | ServiceError::NoVersionPages(_) => problem_text(language, error),
         // The path and why the system refused, e.g. "/a/b.pdf: Datei fehlt".
         ServiceError::Write { path, source } => {
             let why = format!("{}: {}", path.display(), io_reason(language, source));
@@ -105,7 +106,7 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::NoChangedPages => plain("error.noChangedPages"),
         ServiceError::NoChangedPicked => plain("error.noChangedPicked"),
         ServiceError::NoLockedPages => plain("error.noLockedPages"),
-        ServiceError::NoBookScenes => plain("error.noBookScenes"),
+        ServiceError::NoBookScenes | ServiceError::NoShootDays => plain(nothing_key(error)),
         ServiceError::NoPages => plain("error.noPages"),
         ServiceError::LastPlan(_) => plain("error.lastPlan"),
         ServiceError::FewPoints => plain("error.fewPoints"),
@@ -116,11 +117,22 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
     }
 }
 
+/// The key of what a report finds nothing of: scenes of the book or shooting days.
+fn nothing_key(error: &ServiceError) -> &'static str {
+    match error {
+        ServiceError::NoShootDays => "error.noShootDays",
+        _ => "error.noBookScenes",
+    }
+}
+
 /// The text of a refusal of the material management, the sync, the data from the set or the
-/// recipient export, which each word their own.
+/// recipient export, which each word their own, and of a version without pages.
 fn problem_text(language: Language, error: &ServiceError) -> String {
     match error {
         ServiceError::Material(problem) => problem.text(language),
+        ServiceError::NoVersionPages(name) => {
+            fill(language, "error.noVersionPages", &[("{name}", name)])
+        }
         ServiceError::Sync(problem) => problem.text(language),
         ServiceError::SetData(problem) => problem.text(language),
         ServiceError::Recipients(problem) => problem.text(language),
@@ -689,6 +701,7 @@ mod tests {
             ServiceError::BadPick("x".to_owned()),
             ServiceError::UnknownPick("9".to_owned()),
             ServiceError::NoBookScenes,
+            ServiceError::NoShootDays,
             ServiceError::NoDuration,
             ServiceError::EmptyRange,
             ServiceError::Cancelled,
@@ -713,6 +726,7 @@ mod tests {
             ServiceError::NoVersions,
             ServiceError::EmptyVersionName,
             ServiceError::NameTaken("v".to_owned()),
+            ServiceError::NoVersionPages("v".to_owned()),
             ServiceError::CastNumberTaken(3),
             ServiceError::CameraInUse {
                 camera: "A".to_owned(),

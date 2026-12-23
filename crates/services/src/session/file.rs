@@ -30,6 +30,7 @@ impl Session {
             plan: 0,
             time_s: 0.0,
             selected_shot: None,
+            shown_schedule: None,
             locked_layers: HashSet::new(),
             snapping: Snapping::On,
             grid: Grid::default(),

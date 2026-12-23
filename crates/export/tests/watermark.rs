@@ -20,6 +20,7 @@ fn sheet(paper: Paper, watermark: Option<&str>) -> ScriptSheet {
             ..TitlePage::default()
         },
         pages: vec![ScriptPage {
+            strip: None,
             head: PageLine::default(),
             foot: PageLine::default(),
             lines: vec![ScriptLine {

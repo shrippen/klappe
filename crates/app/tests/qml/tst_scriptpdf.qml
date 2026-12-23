@@ -22,6 +22,8 @@ TestCase {
         /// The speakers and the team of the book.
         property var figures: []
         property var team: []
+        /// The locked versions.
+        property var locked: []
         /// Calls of the output and the requests asked for preview; in an object, so no
         /// binding hangs on the log.
         readonly property var log: ({ calls: [], previews: [], shown: [], handed: [], error: "", refuse: false,
@@ -37,6 +39,7 @@ TestCase {
         }
         function sidesFigures() { return JSON.stringify(figures) }
         function recipientList() { return JSON.stringify(team) }
+        function versionsJson() { return JSON.stringify({ versions: locked, next: null }) }
         function highlightColors() { return JSON.stringify(["#ffee00", "#00eeff"]) }
         // The book has scenes 1 to 9 only.
         function previewScript(json, shown) {
@@ -92,6 +95,7 @@ TestCase {
         fake.lines = ({})
         fake.figures = [{ name: "Anna", replies: 4 }, { name: "Bert", replies: 2 }, { name: "Cleo", replies: 1 }]
         fake.team = [{ name: "Dora", note: "Anna" }, { name: "Emil", note: "Regie" }]
+        fake.locked = [{ name: "Drehfassung", hasPages: true }]
         fake.log.calls = []
         fake.log.previews = []
         fake.log.shown = []
@@ -154,6 +158,7 @@ TestCase {
         compare(last().paper, "letter")
         compare(last().numbers, true)
         compare(last().revisions, true)
+        compare(last().strip, false)
         compare(last().scope, "book")
         compare(last().highlight, [])
         compare(last().recipients, [])
@@ -171,6 +176,7 @@ TestCase {
             { tag: "figure", act: d => { part(d, "scope").activated(3); part(d, "figure").activated(1) }, field: "selection", want: "Bert" },
             { tag: "numbers", act: d => turn(d, "numbers"), field: "numbers", want: false },
             { tag: "revisions", act: d => turn(d, "revisions"), field: "revisions", want: false },
+            { tag: "strip", act: d => turn(d, "strip"), field: "strip", want: true },
             { tag: "head", act: d => part(d, "top_left").text = "Entwurf", field: "lines.top_left", want: "Entwurf" },
             { tag: "first page", act: d => turn(d, "firstPage"), field: "lines.first_page", want: true },
             { tag: "highlight", act: d => tick(d, "highlight", 1), field: "highlight", want: ["Bert"] },
@@ -292,7 +298,50 @@ TestCase {
         compare(dialog.choices.highlight, [])
         verify(!part(dialog, "pageLines").visible)
         verify(!part(dialog, "revisions").visible)
+        verify(!part(dialog, "strip").visible)
         verify(part(dialog, "numbers").visible)
+    }
+
+    // K-52: without a version with pages the strip is off, and the dialog says why.
+    function test_the_strip_needs_a_version_with_pages_data() {
+        return [
+            { tag: "none", locked: [], reason: de.t("script.stripNoVersion") },
+            { tag: "no pages", locked: [{ name: "Alt", hasPages: false }],
+              reason: de.t("error.noVersionPages", { name: "Alt" }) }
+        ]
+    }
+
+    function test_the_strip_needs_a_version_with_pages(data) {
+        const dialog = opened()
+        turn(dialog, "strip")
+        tryVerify(() => last().strip === true)
+
+        fake.locked = data.locked
+        fake.editRevision++
+
+        tryVerify(() => last().strip === false)
+        const toggle = part(dialog, "strip")
+        verify(!toggle.enabled)
+        verify(!toggle.checked)
+        compare(part(dialog, "stripReason").text, data.reason)
+        verify(part(dialog, "stripReason").visible)
+
+        // The choice comes back with a version that has pages.
+        fake.locked = [{ name: "Neu", hasPages: true }]
+        fake.editRevision++
+
+        tryVerify(() => last().strip === true)
+        verify(toggle.enabled && toggle.checked)
+        verify(!part(dialog, "stripReason").visible)
+    }
+
+    function test_the_changed_pages_can_have_the_strip() {
+        const dialog = opened()
+
+        part(dialog, "scope").activated(4)
+
+        verify(part(dialog, "strip").visible)
+        verify(!part(dialog, "revisions").visible)
     }
 
     function test_a_watermark_needs_a_name() {

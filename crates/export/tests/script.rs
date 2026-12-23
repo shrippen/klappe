@@ -40,11 +40,13 @@ fn sheet() -> ScriptSheet {
         title_page: TitlePage::default(),
         pages: vec![
             ScriptPage {
+                strip: None,
                 head: PageLine::default(),
                 foot: PageLine::default(),
                 lines: vec![heading, line(2, 22, "ANNA")],
             },
             ScriptPage {
+                strip: None,
                 head: right("2."),
                 foot: PageLine::default(),
                 lines: vec![line(0, 10, "Hello (again).")],
@@ -362,6 +364,7 @@ fn scenes_sheet() -> ScriptSheet {
     let mut s = sheet();
     s.pages = vec![
         ScriptPage {
+            strip: None,
             head: PageLine::default(),
             foot: PageLine::default(),
             lines: vec![
@@ -370,6 +373,7 @@ fn scenes_sheet() -> ScriptSheet {
             ],
         },
         ScriptPage {
+            strip: None,
             head: right("2."),
             foot: PageLine::default(),
             lines: vec![heading(5, "3", "INT. KÜCHE (ALT) - ABEND")],
