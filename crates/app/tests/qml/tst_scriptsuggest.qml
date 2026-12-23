@@ -123,6 +123,22 @@ TestCase {
         compare(fake.enters, 0)
     }
 
+    // Review #668: a choice nothing asked for is shown unmarked; Enter leaves it, Down marks it.
+    function test_enter_leaves_an_unmarked_choice() {
+        fake.scriptText = "HART"
+        fake.suggestAnswers = { "HART": { from: 0, options: [">HARTER SCHNITT AUF:"], sel: -1, finishes: true, kind: "a", gap: "blank" } }
+        const view = make()
+        view.area.forceActiveFocus()
+        view.area.cursorPosition = view.area.length
+        view.flow.updateSuggest()
+        verify(view.flow.suggestions !== null)
+
+        keyClick(Qt.Key_Return)
+
+        verify(view.area.text.startsWith("HART"), view.area.text)
+        compare(fake.enters, 1)
+    }
+
     function test_escape_closes_the_choices_for_this_text() {
         fake.scriptText = "INT. SAAL - T"
         fake.suggestAnswers = { "INT. SAAL - T": { from: 12, options: ["TAG"], finishes: true, kind: "a", gap: "blank" } }

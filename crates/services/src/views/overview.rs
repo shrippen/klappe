@@ -1,7 +1,7 @@
 //! The lists of the project view and what a scene shows.
 
 use klappe_model::RoleProfile;
-use klappe_model::{FormatChecks, LibraryItem, ObjectShape, SunTime, Template, Venue};
+use klappe_model::{FormatChecks, LibraryItem, ObjectShape, SunTime, Template, Venue, WordLists};
 use serde::Serialize;
 
 use super::{
@@ -331,6 +331,8 @@ pub struct Overview {
     pub script: ScriptRow,
     /// Which format checks run (K-23).
     pub format_checks: FormatChecks,
+    /// The project's own words (K-24); an empty list is left out.
+    pub words: WordLists,
     /// The papers the screenplay can be paged for, as `a4`; the labels are those of `papers`.
     pub script_papers: Vec<&'static str>,
     /// The ids of the locked versions of the screenplay (DB-40), so another list of the same

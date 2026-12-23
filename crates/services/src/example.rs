@@ -35,6 +35,8 @@ pub fn ensure_example(language: Language, dir: &Path) -> Result<Option<PathBuf>,
         Err(e) => return Err(e),
         Ok(()) => return copy_example(language, dir).map(|()| None),
     }
+    // Only a look whether it loads: its words (K-24) do not stay.
+    let _words = klappe_script::keep_words();
     if Session::open(dir).is_ok() {
         return Ok(None);
     }

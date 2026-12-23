@@ -443,9 +443,9 @@ fn up_and_down_choose_instead_of_moving_the_cursor() {
     let at = app.cursor();
 
     press(&mut app, KeyCode::Down);
-    assert_eq!(app.suggest.as_ref().map(|s| s.sel), Some(1));
+    assert_eq!(app.suggest.as_ref().and_then(|s| s.sel), Some(1));
     press(&mut app, KeyCode::Up);
-    assert_eq!(app.suggest.as_ref().map(|s| s.sel), Some(0));
+    assert_eq!(app.suggest.as_ref().and_then(|s| s.sel), Some(0));
     assert_eq!(app.cursor(), at);
 }
 

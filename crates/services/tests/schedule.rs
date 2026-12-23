@@ -9,8 +9,9 @@ use std::num::NonZeroU8;
 
 use klappe_model::Schedule;
 use klappe_services::{
-    BreakdownEdit, DayKind, DayMeasure, DoodLine, FreeKind, FreeLine, Language, OnOutside,
-    ProjectEdit, Saved, ScheduleEdit, ScheduleView, ServiceError, Session, SortKey, Strip,
+    BreakdownEdit, DayKind, DayMeasure, Daylight, DoodLine, FreeKind, FreeLine, Language,
+    OnOutside, ProjectEdit, Saved, ScheduleEdit, ScheduleView, ServiceError, Session, SortKey,
+    Strip, WordList,
 };
 use team_common::{open, open_with, project, scene, BOOK};
 
@@ -494,6 +495,34 @@ fn rough(s: &mut Session, sort: &[SortKey], by: DayMeasure, limit: &str) {
         limit: limit.into(),
     };
     edit(s, plan);
+}
+
+/// A time of day of the project's own is sorted as the day or night it counts as (K-24).
+#[test]
+fn own_times_of_day_sort_as_day_or_night() {
+    let book = "EXT. A – NACHT #1#\n\nEins.\n\nEXT. B – VORMITTAG #2#\n\nZwei.\n\n\
+        EXT. C – BLAUE STUNDE #3#\n\nDrei.\n\nEXT. D – TAG #4#\n\nVier.\n\n";
+    let mut own = project();
+    own.scenes = vec![
+        scene("aaaa", "1", "EXT. A – NACHT"),
+        scene("bbbb", "2", "EXT. B – VORMITTAG"),
+        scene("cccc", "3", "EXT. C – BLAUE STUNDE"),
+        scene("dddd", "4", "EXT. D – TAG"),
+    ];
+    let mut s = open_with("schedule-own-times", &own, book);
+    s.add_word(WordList::Times, "VORMITTAG", Daylight::Day)
+        .unwrap();
+    s.add_word(WordList::Times, "BLAUE STUNDE", Daylight::Night)
+        .unwrap();
+
+    rough(
+        &mut s,
+        &[SortKey::Time, SortKey::Book],
+        DayMeasure::Scenes,
+        "2",
+    );
+
+    assert_eq!(numbers(&view(&s)), ["24", "13"]);
 }
 
 /// A rough plan is a new version of every scene, sorted and split; the old one stays, and one
