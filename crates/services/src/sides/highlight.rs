@@ -31,7 +31,7 @@ pub(crate) fn speech(
     for figure in figures {
         let (name, cues) = figure_cues(&book, project, figure)
             .ok_or_else(|| ServiceError::NoCharacter(figure.clone()))?;
-        if !book.iter().any(|l| speaks(&l.element, &cues)) {
+        if !has_words(&book, &name, &cues) {
             return Err(ServiceError::NoDialogue(name));
         }
         if chosen.iter().all(|(taken, _)| *taken != name) {
@@ -44,6 +44,15 @@ pub(crate) fn speech(
 
 fn speaks(element: &Element, cues: &[String]) -> bool {
     cues.iter().any(|cue| names(element, cue))
+}
+
+/// Whether dialogue follows a cue of the figure: `DORA` with `(nickt)` alone says nothing.
+fn has_words(book: &[Located], name: &str, cues: &[String]) -> bool {
+    let figure = [(name.to_owned(), cues.to_vec())];
+
+    speeches(book, &figure)
+        .keys()
+        .any(|&i| matches!(book[i].element, Element::Dialogue(_)))
 }
 
 /// A cue and the parentheticals and dialogue right after it belong to the figure it names.
