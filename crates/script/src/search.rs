@@ -206,9 +206,13 @@ pub fn find_all(lines: &[String], located: &[Located], query: &Query) -> Vec<Hit
     let mut bare = cells(lines, allowed.as_ref(), &breaks, query.case);
     without_notes(lines, &mut bare);
     let over = matches(&bare, &needle).into_iter().filter(|hit| {
-        let same = |h: &Hit| h.line == hit.line && h.start < hit.end && hit.start < h.end;
+        // `hits` are sorted and apart: only the first ending behind the start of `hit` can
+        // overlap it, also across a line break.
+        let next = hits.partition_point(|h| (h.end_line, h.end) <= (hit.line, hit.start));
+        let next = hits.get(next);
+        let taken = next.is_some_and(|h| (h.line, h.start) < (hit.end_line, hit.end));
 
-        !hits.iter().any(same) && reads_over_note(lines, hit)
+        !taken && reads_over_note(lines, hit)
     });
     let over: Vec<Hit> = over
         .map(|hit| Hit {
@@ -276,15 +280,19 @@ fn without_notes(lines: &[String], cells: &mut Vec<Cell>) {
     });
 }
 
-/// Whether a note stands between the two ends of `hit`.
+/// Whether a note stands between the two ends of `hit`, on any of its lines.
 fn reads_over_note(lines: &[String], hit: &Hit) -> bool {
-    let start: String = lines[hit.line].chars().skip(hit.start).collect();
-    let taken = match hit.end_line == hit.line {
-        true => start.chars().take(hit.end - hit.start).collect(),
-        false => start,
-    };
+    (hit.line..=hit.end_line).any(|n| {
+        let from = if n == hit.line { hit.start } else { 0 };
+        let to = if n == hit.end_line {
+            hit.end
+        } else {
+            usize::MAX
+        };
+        let taken: String = lines[n].chars().take(to).skip(from).collect();
 
-    taken.contains(NOTE_OPEN) || taken.contains(NOTE_CLOSE)
+        taken.contains(NOTE_OPEN) || taken.contains(NOTE_CLOSE)
+    })
 }
 
 /// The lines changed by replacing every hit (sorted, apart) with `replacement`; `None` for

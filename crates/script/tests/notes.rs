@@ -7,8 +7,8 @@ use klappe_model::{LineSlack, WordLists};
 use klappe_script::{
     check, find_all, heading_place, heading_setting, heading_time, inline_notes, number_scenes,
     paginate, parse, parse_located, plain_text, replace_hits, use_words, Bare, Case,
-    ContdAfterAction, Element, NumberMode, NumberRules, PageOptions, PageSize, Query, Words,
-    OMITTED_DE,
+    ContdAfterAction, Element, Hit, NumberMode, NumberRules, Over, PageOptions, PageSize, Query,
+    Words, OMITTED_DE,
 };
 
 const NOTES: [&str; 5] = [
@@ -321,6 +321,134 @@ fn replacing_keeps_every_note() {
         let got = got.unwrap_or_default();
         if plain_text(&got) != "Herr Karl geht." || inline_notes(&got) != inline_notes(&variant) {
             failed.insert(format!("{variant:?} -> {got:?}"));
+        }
+    }
+
+    assert_none(&failed);
+}
+
+/// The hits of `find` in `text` and `text` with every one replaced by `with`.
+fn swapped(text: &str, find: &str, with: &str) -> (Vec<Hit>, String) {
+    let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+    let query = Query {
+        find,
+        case: Case::Ignore,
+        speaker: None,
+        kind: None,
+    };
+    let hits = find_all(&lines, &parse_located(text), &query);
+    if let Some(splice) = replace_hits(&lines, &hits, with) {
+        lines.splice(splice.from..splice.to, splice.lines);
+    }
+
+    (hits, lines.join("\n"))
+}
+
+/// A match over a note that overlaps an ordinary one on another line is none.
+#[test]
+fn matches_over_two_lines_do_not_overlap() {
+    let cases = [
+        ("Ja [[x]]\nja ja.", "Ja [[x]]\nnein."),
+        ("Na, ja [[x]] ja\nja.", "Na, ja [[x]] nein."),
+        (
+            "Ja [[lauter]] ja\nja [[leise]] ja.",
+            "Ja [[lauter]] nein [[leise]] ja.",
+        ),
+    ];
+
+    for (speech, wanted) in cases {
+        let (_, got) = swapped(&format!("ANNA\n{speech}"), "ja ja", "nein");
+
+        assert_eq!(got, format!("ANNA\n{wanted}"), "{speech:?}");
+    }
+}
+
+/// A note anywhere in a match over two lines counts, one around the match does not.
+#[test]
+fn a_note_in_the_second_line_is_read_over() {
+    let cases = [
+        ("Anna\nB[[x]]erg.", "Karl[[x]].", Over::Note),
+        ("Anna\n[[x]]Berg.", "Karl[[x]].", Over::Note),
+        ("Anna\nBerg[[x]].", "Karl[[x]].", Over::Text),
+        ("[[x]] Anna\nBerg.", "[[x]] Karl.", Over::Text),
+    ];
+
+    for head in ["ANNA\n", ""] {
+        for (body, wanted, over) in cases {
+            let (hits, got) = swapped(&format!("{head}{body}"), "anna berg", "Karl");
+
+            assert_eq!(got, format!("{head}{wanted}"), "{body:?}");
+            assert_eq!(hits.len(), 1, "{body:?}");
+            assert_eq!(hits[0].over, over, "{body:?}");
+        }
+    }
+}
+
+/// `text` with every choice of its blanks turned into the line break `end`.
+fn broken(text: &str, end: &str) -> Vec<String> {
+    let words: Vec<&str> = text.split(' ').collect();
+    let joined = |choice: usize| {
+        let mut out = words[0].to_owned();
+        for (n, word) in words.iter().skip(1).enumerate() {
+            out.push_str(if choice & (1 << n) == 0 { " " } else { end });
+            out.push_str(word);
+        }
+
+        out
+    };
+
+    (0..1 << (words.len() - 1)).map(joined).collect()
+}
+
+/// `text` with no, one and two notes at every place, never inside a CRLF.
+fn noted(text: &str) -> Vec<String> {
+    let mut at = places(text);
+    at.retain(|&p| !(text[..p].ends_with('\r') && text[p..].starts_with('\n')));
+    let put = |text: &str, p: usize| format!("{}{PLAIN}{}", &text[..p], &text[p..]);
+
+    let mut out = vec![text.to_owned()];
+    for (n, &first) in at.iter().enumerate() {
+        let one = put(text, first);
+        out.extend(
+            at[n + 1..]
+                .iter()
+                .map(|&later| put(&put(text, later), first)),
+        );
+        out.push(one);
+    }
+
+    out
+}
+
+/// A search text that overlaps itself, with notes and line breaks everywhere: the hits are
+/// sorted and apart, replacing them loses no note, and notes hide no match.
+#[test]
+fn hits_are_apart_wherever_notes_and_breaks_stand() {
+    let cases = [
+        ("Ja ja ja ja.", "ja ja"),
+        ("Nein, nein, nein, nein.", "nein, nein"),
+        ("Anna Berg.", "anna berg"),
+    ];
+    let mut failed = BTreeSet::new();
+
+    for (line, find) in cases {
+        let broken = ["\n", "\r\n"].iter().flat_map(|end| broken(line, end));
+        for bare in broken {
+            for (variant, head) in noted(&bare)
+                .iter()
+                .flat_map(|v| ["ANNA\n", ""].map(|head| (v, head)))
+            {
+                let text = format!("{head}{variant}");
+                let (hits, got) = swapped(&text, find, "so");
+                let found = !swapped(&format!("{head}{bare}"), find, "so").0.is_empty();
+                let apart = hits
+                    .windows(2)
+                    .all(|h| (h[0].end_line, h[0].end) <= (h[1].line, h[1].start));
+                if !apart || (found && hits.is_empty()) || inline_notes(&got) != inline_notes(&text)
+                {
+                    failed.insert(format!("{text:?} -> {got:?} {hits:?}"));
+                }
+            }
         }
     }
 
