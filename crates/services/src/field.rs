@@ -75,7 +75,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 61] = [
+    pub const ALL: [Field; 62] = [
         Self::Age,
         Self::Alias,
         Self::Angle,
@@ -141,7 +141,7 @@ impl Field {
     ];
 
     /// The names in the order of the variants; tests hold it to them.
-    const NAMES: [&'static str; 61] = [
+    const NAMES: [&'static str; 62] = [
         "age",
         "alias",
         "angle",
