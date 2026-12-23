@@ -20,7 +20,7 @@ use crate::scene_location;
 use crate::script_pages::layout_language;
 use crate::views::{
     AxisChoice, CameraSpot, CharacterRow, ExportRow, Hint, LocationPlace, LocationRow, Overview,
-    PaperRow, PlanRow, SceneRow, ScriptRow, SunTexts, VersionHead, ViewRow,
+    PaperRow, PlanRow, SceneRow, ScriptRow, StrandMark, SunTexts, VersionHead, ViewRow,
 };
 use crate::{ExportFormat, Language, Report, ReportFormat};
 
@@ -36,6 +36,7 @@ fn scene_row(
     (place, location): (Option<&Place>, Option<&Location>),
     line: Option<usize>,
     (number, length, synopsis): (String, String, String),
+    strands: Vec<StrandMark>,
 ) -> SceneRow {
     SceneRow {
         id: s.id.clone(),
@@ -52,6 +53,8 @@ fn scene_row(
         own_location: s.location.is_some(),
         place: place.map(|p| p.name.clone()).unwrap_or_default(),
         synopsis,
+        strands,
+        stamp: s.sheet.stamp.clone(),
         sun: SunTexts::of(s.sun),
     }
 }
@@ -129,7 +132,13 @@ impl Session {
                     self.synopsis_of(&book, i),
                 );
 
-                scene_row(s, (places[i], shot[i]), line, info)
+                scene_row(
+                    s,
+                    (places[i], shot[i]),
+                    line,
+                    info,
+                    self.strand_marks(&s.sheet),
+                )
             })
             .collect()
     }
@@ -253,6 +262,7 @@ impl Session {
             numbers_locked: project.team.numbers_locked,
             script: self.script_row(),
             format_checks: project.format_checks,
+            strands: self.strand_rows(),
             words: project.words.clone(),
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
             script_versions: self.versions().iter().map(version_head).collect(),

@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::project::FigureColor;
+
 /// What kind of thing an element is; the order is the one of the scene sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -136,6 +138,18 @@ pub struct Look {
     pub elements: Vec<String>,
 }
 
+/// A thread of the story (K-43, D-31), e.g. `Liebe`: scenes carry it (`Sheet::strands`) and
+/// lists show it in its colour, the name always beside it. The order in the project is the
+/// order they are shown in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Strand {
+    /// Random and stable: the name may change, the id does not.
+    pub id: String,
+    pub name: String,
+    /// One of the label colours of the design system, stored by name.
+    pub color: FigureColor,
+}
+
 /// The scene sheet of a scene (DB-60): what the production notes down for it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Sheet {
@@ -177,6 +191,12 @@ pub struct Sheet {
     /// in the scene have one.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub looks: BTreeMap<String, String>,
+    /// Ids of the strands the scene belongs to (K-43).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub strands: Vec<String>,
+    /// A short word stamped on the scene, e.g. `NEU` or `KÜRZEN` (K-43); empty for none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub stamp: String,
 }
 
 /// What one scene says about one of its elements, e.g. six wine glasses, one of which breaks.

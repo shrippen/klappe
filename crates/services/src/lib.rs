@@ -104,7 +104,8 @@ pub use plan_edit::{
 };
 pub use project_edit::{
     BlockedEdit, BlockedOwner, BreakdownEdit, LibraryEdit, LocationEdit, MarkTarget, NameEdit,
-    PlanShift, ProjectEdit, ScheduleEdit, ShotsGo, TeamEdit, TemplateEdit,
+    PlanShift, ProjectEdit, ScheduleEdit, ShotsGo, StrandEdit, TeamEdit, TemplateEdit,
+    MAX_STAMP_CHARS,
 };
 pub use recipients::{Existing, Recipient, RecipientProblem};
 pub use removal::{LocationRemoval, RemovedPlan};
