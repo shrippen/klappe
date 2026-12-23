@@ -32,8 +32,16 @@ TestCase {
         SignalSpy {}
     }
 
+    // The controller's four scenes, for the tests that change them.
+    property var usual
+
+    function initTestCase() {
+        usual = fake.course
+    }
+
     function init() {
         fake.calls = []
+        fake.course = usual
     }
 
     function make() {
@@ -111,6 +119,34 @@ TestCase {
         compare(findChild(view, "reportDialog").courseOrder, "szenen")
     }
 
+    // Another report and back: the choice meets an empty course, then a full one, without a
+    // warning.
+    function test_a_chosen_block_leaves_with_the_report() {
+        const view = make()
+        chartOf(view).figure = "bob"
+        chartOf(view).scene = "s4"
+        tryCompare(chartOf(view), "chosenMark", 1)
+        failOnWarning(/TypeError/)
+
+        view.pick("szenen")
+        compare(chartOf(view).chosenMark, -1)
+        // And back: the choice is there again.
+        view.pick("verlauf")
+        compare(chartOf(view).chosenMark, 1)
+    }
+
+    function test_one_page_and_one_scene_are_singular() {
+        fake.course = ({ scenes: usual.scenes,
+                         rows: [{ id: "eve", name: "EVE", pause: "–", marks: [{ scene: 0, speaks: true }] }] })
+        const view = make()
+        const list = findChild(view, "courseRows")
+
+        list.forceActiveFocus()
+        tryVerify(() => list.itemAtIndex(0) !== null)
+        verify(list.itemAtIndex(0).Accessible.name.includes("1 Szene,"), list.itemAtIndex(0).Accessible.name)
+        verify(findChild(view, "courseChosen").text.includes("1 Seite ·"), findChild(view, "courseChosen").text)
+    }
+
     function test_the_filter_keeps_the_figures_by_name() {
         const view = make()
 
@@ -127,7 +163,6 @@ TestCase {
             scenes.push({ id: "s" + i, number: String(i + 1), heading: "INT.", eighths: 3, length: "3/8" })
         }
         const marks = scenes.map((s, i) => ({ scene: i, speaks: i % 2 === 0 }))
-        const before = fake.course
         const rows = []
         for (let i = 0; i < 60; i++) {
             rows.push({ id: "f" + i, name: "F" + i, pause: "–", marks: marks })
@@ -139,6 +174,5 @@ TestCase {
         tryVerify(() => list.itemAtIndex(0) !== null)
         const made = list.contentItem.children.filter(c => c.objectName === "courseRow").length
         verify(made > 0 && made < 40, made)
-        fake.course = before
     }
 }

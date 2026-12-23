@@ -79,10 +79,51 @@ fn a_figure_has_its_scenes_with_and_without_speech_and_its_longest_pause() {
     assert_eq!(names(&course.rows), ["BOB", "ANNA"]);
     assert_eq!(marks(&course.rows[0]), [(0, true), (3, false)]);
     assert_eq!(marks(&course.rows[1]), [(1, true), (3, true)]);
-    // The pause is the length of the scenes in between.
-    let eighths = |of: &[usize]| of.iter().map(|i| course.scenes[*i].eighths).sum::<usize>();
-    assert_eq!(course.rows[1].pause, course.scenes[2].length);
-    assert!(eighths(&[1, 2]) > eighths(&[2]));
+    // The pause is the length of the scenes in between, each an eighth of a page: two for
+    // BOB, one for ANNA.
+    assert!(course.scenes.iter().all(|s| s.eighths == 1));
+    assert_eq!(course.rows[0].pause, "2/8");
+    assert_eq!(course.rows[1].pause, "1/8");
+}
+
+#[test]
+fn an_alias_counts_and_a_struck_scene_does_not() {
+    let dir = dir_of("course-alias");
+    let mut project = Project::new("Test");
+    project.characters = vec![Character {
+        id: "anna".into(),
+        name: "ANNA".into(),
+        aliases: vec!["SCHWESTER".into()],
+        short: "A".into(),
+        color: FigureColor::ALL[0],
+        ..Default::default()
+    }];
+    project.scenes = [
+        ("a", BookState::InBook),
+        ("x", BookState::NotInBook),
+        ("b", BookState::InBook),
+    ]
+    .map(|(id, state)| Scene {
+        id: id.into(),
+        number: id.to_uppercase(),
+        heading: format!("INT. {} – TAG", id.to_uppercase()),
+        state,
+        ..Scene::default()
+    })
+    .into();
+    project.scenes[1].sheet.characters = vec!["anna".into()];
+    let book = "INT. A – TAG #A#\n\nANNA\nHallo.\n\nINT. B – TAG #B#\n\nSCHWESTER (V.O.)\nJa.\n\n";
+    klappe_store::save(&dir, &project, Some(book)).unwrap();
+    let mut s = Session::open(&dir).unwrap();
+
+    let course = s
+        .figure_course(CourseOrder::FirstAppearance, Language::German)
+        .unwrap();
+
+    let numbers: Vec<&str> = course.scenes.iter().map(|s| s.number.as_str()).collect();
+    assert_eq!(numbers, ["A", "B"]);
+    assert_eq!(marks(&course.rows[0]), [(0, true), (1, true)]);
+    assert_eq!(course.rows[0].pause, "–");
 }
 
 #[test]

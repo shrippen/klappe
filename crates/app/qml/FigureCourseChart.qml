@@ -79,7 +79,11 @@ ColumnLayout {
 
     function describe(row, mark) {
         const s = scenes[mark.scene]
-        return texts.t("report.courseBlock")
+        // While another report takes over, a choice can meet a course without its scene.
+        if (!s) {
+            return ""
+        }
+        return texts.t(s.length === "1" ? "report.courseBlock.one" : "report.courseBlock")
             .replace("{figure}", row.name).replace("{number}", s.number).replace("{heading}", s.heading)
             .replace("{length}", s.length)
             .replace("{cue}", texts.t(mark.speaks ? "report.withSpeech" : "report.withoutSpeech"))
@@ -87,7 +91,7 @@ ColumnLayout {
 
     // The chosen row and the place of the chosen block in its marks.
     readonly property var chosenRow: rows.find(r => r.id === figure)
-    readonly property int chosenMark: chosenRow ? chosenRow.marks.findIndex(m => scenes[m.scene].id === scene) : -1
+    readonly property int chosenMark: chosenRow ? chosenRow.marks.findIndex(m => (scenes[m.scene] || {}).id === scene) : -1
     readonly property string chosenText: chosenMark < 0 ? "" : describe(chosenRow, chosenRow.marks[chosenMark])
 
     function choose(row, mark) {
@@ -242,7 +246,8 @@ ColumnLayout {
             width: ListView.view.width
             height: chart.rowHeight
             Accessible.role: Accessible.Row
-            Accessible.name: chart.texts.t("report.courseRow").replace("{figure}", row.name)
+            Accessible.name: chart.texts.t(row.marks.length === 1 ? "report.courseRow.one" : "report.courseRow")
+                .replace("{figure}", row.name)
                 .replace("{count}", row.marks.length).replace("{pause}", row.pause)
 
             Row {

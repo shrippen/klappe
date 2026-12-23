@@ -24,6 +24,9 @@ const ROW_PT: f64 = 14.0;
 /// the two differ without colour.
 const SPEECH_PT: f64 = 9.0;
 const SILENT_PT: f64 = 2.5;
+/// A name takes this many lines at most.
+const NAME_LINES: usize = 2;
+const ELLIPSIS: char = '…';
 /// Between two blocks, taken off a block that is wide enough.
 const GAP_BLOCK_PT: f64 = 0.6;
 const NAME_MAX_PT: f64 = 130.0;
@@ -126,11 +129,12 @@ fn sheets(course: &Course, pal: &Palette) -> Vec<Sheet> {
     head(&mut out, course, &columns);
 
     for line in &course.rows {
-        if !out.fits(ROW_PT) && out.rows() > 0 {
+        let name = name_lines(&line.name, columns.chart_x - columns.name_x - PAD_PT);
+        if !out.fits(row_height(&name)) && out.rows() > 0 {
             out.next_sheet();
             head(&mut out, course, &columns);
         }
-        row(&mut out, line, &columns);
+        row(&mut out, line, &name, &columns);
     }
 
     out.finish()
@@ -185,18 +189,37 @@ fn head(out: &mut SheetWriter, course: &Course, columns: &Columns) {
     out.reset_rows();
 }
 
-fn row(out: &mut SheetWriter, line: &CourseLine, columns: &Columns) {
+/// `name` in the lines of its column. One that needs more than two keeps its start and, after
+/// `…`, its end, where names alike at the start differ.
+fn name_lines(name: &str, width: f64) -> Vec<String> {
+    let mut lines = cell_lines(name, width, Weight::Regular);
+    if lines.len() <= NAME_LINES {
+        return lines;
+    }
+
+    let fits = |t: &str| text_width_pt(t, CELL_PT, Weight::Regular) <= width;
+    let end = name
+        .char_indices()
+        .map(|(at, _)| format!("{ELLIPSIS}{}", &name[at..]))
+        .find(|end| fits(end));
+    lines.truncate(NAME_LINES - 1);
+    lines.extend(end);
+
+    lines
+}
+
+fn row_height(name: &[String]) -> f64 {
+    ROW_PT + name.len().saturating_sub(1) as f64 * LINE_PT
+}
+
+fn row(out: &mut SheetWriter, line: &CourseLine, name: &[String], columns: &Columns) {
     let ink = out.palette().foreground;
     let quiet = out.palette().muted;
     let top = out.y() + (ROW_PT - SPEECH_PT) / 2.0;
     let base = top + CELL_PT;
-    let name = cell_lines(
-        &line.name,
-        columns.chart_x - columns.name_x,
-        Weight::Regular,
-    );
-    if let Some(first) = name.first() {
-        out.text(columns.name_x, base, CELL_PT, Weight::Regular, first);
+    for (k, part) in name.iter().enumerate() {
+        let y = base + k as f64 * LINE_PT;
+        out.text(columns.name_x, y, CELL_PT, Weight::Regular, part);
     }
 
     for (scene, cue) in &line.marks {
@@ -209,7 +232,7 @@ fn row(out: &mut SheetWriter, line: &CourseLine, columns: &Columns) {
 
     out.text(columns.count_x, base, CELL_PT, Weight::Regular, &line.count);
     out.text(columns.pause_x, base, CELL_PT, Weight::Regular, &line.pause);
-    out.advance(ROW_PT);
+    out.advance(row_height(name));
     out.rule(ROW_RULE_PT / 2.0, quiet);
     out.count_row();
 }
@@ -309,6 +332,38 @@ mod tests {
         }
         let all: usize = sheets.iter().map(|s| blocks(s).len()).sum();
         assert_eq!(all, 300 * 60 + 2 * sheets.len());
+    }
+
+    fn texts(sheet: &Sheet) -> Vec<(f64, &str)> {
+        sheet
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Text { at, text, .. } => Some((at.1, text.as_str())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Names alike at the start stay apart, and no name is cut without saying so.
+    #[test]
+    fn a_long_name_wraps_to_two_lines_and_then_says_it_is_cut() {
+        let pal = palette(Theme::Light).unwrap();
+        let mut course = course(2, 3);
+        course.rows[0].name = "POLIZIST AUS DER NACHBARSTADT EINS".into();
+        course.rows[1].name = "POLIZIST AUS DER NACHBARSTADT ZWEI".into();
+        course.rows[2].name = format!("{} DREI", "DER SEHR ALTE NACHTWAECHTER ".repeat(4));
+
+        let sheets = sheets(&course, pal);
+
+        let texts = texts(&sheets[0]);
+        let line_with = |end: &str| texts.iter().find(|(_, t)| t.ends_with(end));
+        let (first, second) = (line_with("EINS").unwrap(), line_with("ZWEI").unwrap());
+        let third = line_with("DREI").unwrap();
+        assert!(third.1.starts_with('…'), "{}", third.1);
+        // Each row is as high as its name: no line stands on the next one.
+        assert!(second.0 - first.0 >= LINE_PT * 2.0);
+        assert!(third.0 - second.0 >= LINE_PT * 2.0);
     }
 
     #[test]
