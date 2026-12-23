@@ -199,7 +199,13 @@ ColumnLayout {
         }
         for (let j = i + 1; j < rowKeys.count; j++) {
             if (rowKeys.get(j).key === next[i]) {
-                rowKeys.move(j, i, 1)
+                // A block comes in one move: row by row the view lays out anew each time,
+                // seconds for 100 rows.
+                let n = 1
+                while (j + n < rowKeys.count && rowKeys.get(j + n).key === next[i + n]) {
+                    n++
+                }
+                rowKeys.move(j, i, n)
                 return
             }
         }
