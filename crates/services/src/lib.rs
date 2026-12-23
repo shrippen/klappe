@@ -34,6 +34,7 @@ mod number;
 mod outline_info;
 mod page_lines;
 mod place_file;
+mod placeholders;
 mod places;
 mod plan_edit;
 mod project_edit;
@@ -160,9 +161,9 @@ pub use klappe_model::{
     ElementStatus, FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Gender,
     Hinge, LensSet, LightKind, LightPreset, LineSlack, LocationKind, Movement, Numbering,
     ObjectShape, OpeningKind, Orientation, PageLines, Paper, PaperSetup, Point, Pose, Rig,
-    RoleProfile, RoleSize, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
-    Sensor, ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
-    MIN_OBJECT_HEIGHT_M,
+    RoleProfile, RoleSize, SceneContinued, SceneNumbering, ScriptLanguage, ScriptPaper,
+    ScriptSetup, ScriptWords, Sensor, ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint,
+    MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,

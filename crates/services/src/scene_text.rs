@@ -17,6 +17,12 @@ use klappe_script::{plain_text, Element as Line};
 /// The kind of a line of action.
 const ACTION: &str = "action";
 
+/// Whether capitals tell `name` from ordinary text: `K9` and `JO`, not `A` („A man“) or `12`.
+fn stands_out(name: &str) -> bool {
+    name.chars().filter(|c| c.is_alphanumeric()).count() > 1
+        && name.chars().any(char::is_alphabetic)
+}
+
 /// A line of the scene's text: its kind (`action`, `cue` …) and what it says.
 pub(crate) struct Shown {
     pub kind: &'static str,
@@ -114,7 +120,7 @@ fn spots<'a>(text: &'a str, word: &'a str) -> impl Iterator<Item = usize> + 'a {
 /// Where two overlap, the longer one counts: „ANNA BERG“ is not also „ANNA“. A name is given
 /// in capitals (`character_key`), so `ß` in the text counts as `SS`.
 pub(crate) fn shouted<'a>(lines: &[Shown], names: &[(&'a str, String)]) -> HashSet<&'a str> {
-    let mut longest: Vec<&(&str, String)> = names.iter().filter(|(_, n)| !n.is_empty()).collect();
+    let mut longest: Vec<&(&str, String)> = names.iter().filter(|(_, n)| stands_out(n)).collect();
     longest.sort_by_key(|(_, name)| Reverse(name.len()));
 
     let mut found = HashSet::new();

@@ -2,11 +2,13 @@
 
 use std::path::{Path, PathBuf};
 
-use super::export::write_file;
+use super::export::write_export;
 use super::team::fold_name;
 use super::Session;
 use crate::error::ServiceError;
-use crate::recipients::{cleaned, file_names, Existing, Recipient, RecipientProblem};
+use crate::recipients::{
+    check_printable, cleaned, file_names, Existing, Recipient, RecipientProblem,
+};
 use crate::script_pages::ScriptPrint;
 use crate::script_part::PrintPart;
 
@@ -57,6 +59,7 @@ impl Session {
         if names.is_empty() {
             return Err(refused(RecipientProblem::NoName));
         }
+        check_printable(&names)?;
         let mut sheet = self.print_sheet(print, part)?;
 
         let paths: Vec<PathBuf> = file_names(&self.project.title, &names)
@@ -71,7 +74,7 @@ impl Session {
         for (i, (name, path)) in names.into_iter().zip(&paths).enumerate() {
             sheet.watermark = Some(name);
             let bytes = klappe_export::script_pdf(&sheet);
-            let Err(error) = write_file(&self.dir, path, bytes) else {
+            let Err(error) = write_export(&self.dir, path, bytes, existing) else {
                 continue;
             };
 

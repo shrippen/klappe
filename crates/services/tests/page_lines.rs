@@ -152,6 +152,27 @@ fn the_version_is_the_locked_one_else_the_draft_date() {
     assert_eq!(page(&mut s), "Turm, Drehfassung (White)");
 }
 
+/// A version's name is printed as it is, also where it looks like a placeholder.
+#[test]
+fn braces_in_a_version_name_stay() {
+    let (_, mut s) = session("lines-version-braces");
+    s.set_page_lines(
+        Language::English,
+        PageLines {
+            top_left: "{version}".into(),
+            first_page: true,
+            ..PageLines::default()
+        },
+    );
+    s.save(OnOutside::Ask).unwrap();
+    s.lock_version("Cut {color}", Language::English, OnOutside::Ask)
+        .unwrap();
+
+    let head = margins(&mut s, &ScriptPrint::default())[0][0].clone();
+
+    assert_eq!(head, "Cut {color} (White)");
+}
+
 #[test]
 fn the_date_is_the_day_of_the_print() {
     let (_, mut s) = session("lines-date");

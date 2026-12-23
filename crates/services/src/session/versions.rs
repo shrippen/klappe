@@ -100,10 +100,11 @@ impl Session {
         let first = self.project.script.first_scene;
         self.set_scene_numbering(SceneNumbering::Locked, first)?;
 
-        // The pages as they were just laid out: they stay as they are from now on (DB-34).
-        let pages = match &self.layout {
-            Some(layout) => layout.page_starts(self.script_text()),
-            None => Vec::new(),
+        // The pages as they were just laid out: they stay as they are from now on (DB-34),
+        // scene continuations included (K-40): on locked pages those of the version before.
+        let (pages, continued) = match &self.layout {
+            Some(layout) => (layout.page_starts(self.script_text()), layout.continued),
+            None => (Vec::new(), self.project.script.scene_continued),
         };
 
         let taken = self.versions.iter().map(|v| v.id.as_str());
@@ -113,6 +114,7 @@ impl Session {
             date: today(),
             color: next_color(&self.versions),
             pages,
+            continued,
         };
 
         // The text first, so the list never names a text that is not there.

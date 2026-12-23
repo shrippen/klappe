@@ -10,6 +10,10 @@
 //! 4. else end the page and try again on the fresh one (at the top of a page, a block that
 //!    still does not fit is cut at a row, so the flow always advances).
 //!
+//! With scene continuations (K-40, `continued.rs`) the room of a page is less by the rows of
+//! the marks: below a cut and below a block its scene goes on after, and above the text at
+//! the top of a page that starts within a scene.
+//!
 //! A heading is never the last thing on a page: before the first heading of a chain,
 //! the chain and the block after it are placed on a copy; if a heading would end a page,
 //! the page ends first, once.
@@ -17,6 +21,7 @@
 use std::cmp::Ordering;
 
 use super::block::{blocks, column, with_contd, Block, MIN_SPLIT_ROWS};
+use super::continued::{self, mark};
 use super::locked::{split_blocks, Start};
 use super::shown::{padded, plain};
 use super::{
@@ -24,6 +29,7 @@ use super::{
 };
 use super::{Words, TEXT_COLUMNS};
 use crate::Element;
+use klappe_model::SceneContinued;
 
 /// What the placement does, in order; the real run turns it into pages.
 enum Step {
@@ -34,6 +40,8 @@ enum Step {
         rows: Vec<Vec<Line>>,
     },
     EndPage,
+    /// The page starts within a scene: mark it and the page before.
+    Continue,
     /// The locked page with this label starts.
     Section(String),
 }
@@ -50,6 +58,8 @@ struct Sim {
     bad: bool,
     /// Pages ended.
     ended: usize,
+    /// A scene heading has been placed: what follows belongs to a scene.
+    scene: bool,
 }
 
 impl Sim {
@@ -66,7 +76,40 @@ impl Sim {
         out.push(Step::EndPage);
     }
 
-    fn put(&mut self, out: &mut Vec<Step>, block: &Block, before: usize, rows: Vec<Vec<Line>>) {
+    /// Whether page breaks before or in `block` are marked (K-40).
+    fn marks(&self, block: &Block, o: &PageOptions) -> bool {
+        o.scene_continued == SceneContinued::On && (self.scene || block.heading)
+    }
+
+    /// The rows that stay free below a cut of `block`: the page ends within the scene.
+    fn keep(&self, block: &Block, o: &PageOptions) -> usize {
+        match self.marks(block, o) {
+            true => continued::ROWS,
+            false => 0,
+        }
+    }
+
+    /// The rows `CONTINUED:` takes above `block` if it is the first of its page.
+    fn head(&self, block: &Block, o: &PageOptions) -> usize {
+        match self.marks(block, o) && !block.heading {
+            true => continued::ROWS,
+            false => 0,
+        }
+    }
+
+    fn put(
+        &mut self,
+        out: &mut Vec<Step>,
+        o: &PageOptions,
+        block: &Block,
+        before: usize,
+        rows: Vec<Vec<Line>>,
+    ) {
+        if self.used == 0 && self.head(block, o) > 0 {
+            self.used = continued::ROWS;
+            out.push(Step::Continue);
+        }
+        self.scene |= block.heading;
         self.used += before + rows.len();
         self.last_heading = block.heading;
         self.only_headings &= block.heading;
@@ -86,12 +129,13 @@ impl Sim {
             rows.push(more);
         }
 
-        self.put(out, first, before, rows);
+        self.put(out, o, first, before, rows);
     }
 }
 
-/// Places `block` from the position `sim`, appending the steps.
-fn plan(sim: &mut Sim, o: &PageOptions, mut block: Block, out: &mut Vec<Step>) {
+/// Places `block` from the position `sim`, appending the steps; `tail` rows stay free below
+/// it (`continued::tails`).
+fn plan(sim: &mut Sim, o: &PageOptions, mut block: Block, tail: usize, out: &mut Vec<Step>) {
     if block.page_break {
         sim.end_page(out);
         if let Some(label) = block.section {
@@ -108,13 +152,16 @@ fn plan(sim: &mut Sim, o: &PageOptions, mut block: Block, out: &mut Vec<Step>) {
             return;
         }
 
-        let space = o.body_lines.saturating_sub(sim.used);
-        if before + rows.len() <= space {
-            sim.put(out, &block, before, rows);
+        let keep = sim.keep(&block, o);
+        let fresh_head = sim.head(&block, o);
+        let head = if at_top { fresh_head } else { 0 };
+        let space = o.body_lines.saturating_sub(sim.used + head);
+        if before + rows.len() + tail <= space {
+            sim.put(out, o, &block, before, rows);
             return;
         }
 
-        let room = space.saturating_sub(before);
+        let room = space.saturating_sub(before + keep);
         if let Some((first, rest)) = block.split(room, o.words) {
             sim.put_first(out, &first, before, o);
             sim.end_page(out);
@@ -124,8 +171,9 @@ fn plan(sim: &mut Sim, o: &PageOptions, mut block: Block, out: &mut Vec<Step>) {
 
         // A dialogue cut at a row also gets `(MORE)` below and its name(s) again above.
         let extra = usize::from(cue_row(&rows).is_some());
-        let tall = rows.len() > o.body_lines;
-        let fresh = block.split(o.body_lines, o.words).is_some();
+        let tall = rows.len() + tail + fresh_head > o.body_lines;
+        let fresh_room = o.body_lines.saturating_sub(fresh_head + keep);
+        let fresh = block.split(fresh_room, o.words).is_some();
         // A block that cannot start here is cut at a row if it is taller than a page and
         // would not be cut on a fresh page either, or if headings would be left alone on a page.
         let wanted = (tall && !fresh) || (sim.last_heading && sim.only_headings);
@@ -136,9 +184,8 @@ fn plan(sim: &mut Sim, o: &PageOptions, mut block: Block, out: &mut Vec<Step>) {
         }
 
         // Cut at a row, both parts keeping `MIN_SPLIT_ROWS`.
-        let take = if at_top { o.body_lines } else { room };
-        let (first, rest) = cut_rows(rows, take, o);
-        sim.put(out, &block, before, first);
+        let (first, rest) = cut_rows(rows, room, o);
+        sim.put(out, o, &block, before, first);
         sim.end_page(out);
         block = Block::from_rows(rest);
     }
@@ -254,6 +301,7 @@ pub(super) fn run(elements: &[Element], options: &PageOptions, spots: &[Start]) 
             only_headings: true,
             bad: false,
             ended: 0,
+            scene: false,
         },
         pages: Vec::new(),
         lines: Vec::new(),
@@ -265,14 +313,16 @@ pub(super) fn run(elements: &[Element], options: &PageOptions, spots: &[Start]) 
         last: None,
     };
 
+    let tails = continued::tails(&blocks, options);
+
     for (i, block) in blocks.iter().enumerate() {
         let chain_start = block.heading && (i == 0 || !blocks[i - 1].heading);
         let mut steps = Vec::new();
-        if chain_start && flow.sim.used > 0 && flow.chain_ends_a_page(&blocks[i..]) {
+        if chain_start && flow.sim.used > 0 && flow.chain_ends_a_page(&blocks[i..], &tails[i..]) {
             flow.sim.end_page(&mut steps);
         }
 
-        plan(&mut flow.sim, options, block.clone(), &mut steps);
+        plan(&mut flow.sim, options, block.clone(), tails[i], &mut steps);
         flow.apply(steps);
     }
     flow.end_page();
@@ -297,7 +347,7 @@ impl Flow<'_> {
     /// Places the chain of headings at the start of `rest` and the block after it on a copy
     /// of the position, up to the end of the current page, and tells whether a heading
     /// would end a page. A forced page break or the end of the script is no such end.
-    fn chain_ends_a_page(&self, rest: &[Block]) -> bool {
+    fn chain_ends_a_page(&self, rest: &[Block], tails: &[usize]) -> bool {
         let mut sim = Sim {
             bad: false,
             ended: 0,
@@ -305,12 +355,12 @@ impl Flow<'_> {
         };
         let mut sink = Vec::new();
 
-        for block in rest {
+        for (block, &tail) in rest.iter().zip(tails) {
             if block.page_break {
                 break;
             }
 
-            plan(&mut sim, self.options, block.clone(), &mut sink);
+            plan(&mut sim, self.options, block.clone(), tail, &mut sink);
             sink.clear();
             if !block.heading || sim.ended > 0 {
                 break;
@@ -323,6 +373,7 @@ impl Flow<'_> {
         for step in steps {
             match step {
                 Step::EndPage => self.end_page(),
+                Step::Continue => self.continue_scene(),
                 Step::Section(label) => self.start_section(label),
                 Step::Put {
                     heading,
@@ -437,6 +488,27 @@ impl Flow<'_> {
             lines: vec![line],
             omitted: std::mem::take(&mut self.struck),
         });
+    }
+
+    /// Marks the scene that runs on: `(CONTINUED)` below the last page of text,
+    /// `CONTINUED:` above this one.
+    fn continue_scene(&mut self) {
+        self.sheet_of_struck();
+        let heading = self.scenes.last().map_or(0, |scene| scene.element);
+
+        let before = self.pages.iter_mut().rev().find(|p| p.omitted.is_empty());
+        if let Some(page) = before {
+            let below = page
+                .lines
+                .last()
+                .map_or(0, |line| line.row + continued::ROWS);
+            let foot = mark(PageKind::ContinuedFoot, below, heading, self.options);
+            page.lines.push(foot);
+        }
+
+        let top = mark(PageKind::ContinuedTop, 0, heading, self.options);
+        self.lines.push(top);
+        self.used = continued::ROWS;
     }
 
     fn put(&mut self, heading: bool, element: usize, before: usize, rows: Vec<Vec<Line>>) {

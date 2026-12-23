@@ -10,6 +10,7 @@ use klappe_export::PageLine;
 use klappe_model::PageLines;
 
 use crate::catalog::Language;
+use crate::placeholders::replaced;
 
 /// What a head or foot can ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,31 +55,6 @@ impl Placeholder {
     }
 }
 
-/// `text` with each `{word}` that `value` knows replaced, in one pass; any other stays as it is.
-fn replaced(text: &str, value: impl Fn(&str) -> Option<String>) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-
-    while let Some(open) = rest.find('{') {
-        out.push_str(&rest[..open]);
-        rest = &rest[open..];
-
-        let word = rest[1..].find(['{', '}']).map(|end| &rest[1..=end]);
-        let closed = word.filter(|w| rest[1 + w.len()..].starts_with('}'));
-        let Some((word, value)) = closed.and_then(|w| Some((w, value(w)?))) else {
-            out.push('{');
-            rest = &rest[1..];
-            continue;
-        };
-
-        out.push_str(&value);
-        rest = &rest[word.len() + 2..];
-    }
-    out.push_str(rest);
-
-    out
-}
-
 /// The lines with the placeholders in `language`'s words.
 pub(crate) fn shown(language: Language, lines: &PageLines) -> PageLines {
     let mut lines = lines.clone();
@@ -91,14 +67,18 @@ pub(crate) fn shown(language: Language, lines: &PageLines) -> PageLines {
     lines
 }
 
-/// The lines as the file keeps them, from the words `language` shows.
+/// The lines as the file keeps them, from the words `language` shows. Those of the other
+/// language count too: `{titel}` kept as typed in English would turn into the title with the
+/// next German save.
 pub(crate) fn stored(language: Language, mut lines: PageLines) -> PageLines {
     for field in lines.fields_mut() {
         *field = replaced(field, |word| {
-            Placeholder::ALL
-                .into_iter()
-                .find(|p| p.word(language) == word)
-                .map(|p| format!("{{{}}}", p.name()))
+            let worded = |l| Placeholder::ALL.into_iter().find(|p| p.word(l) == word);
+            let found = worded(language)
+                .or_else(|| worded(Language::German))
+                .or_else(|| worded(Language::English));
+
+            found.map(|p| format!("{{{}}}", p.name()))
         });
     }
 
@@ -188,6 +168,16 @@ mod tests {
         assert_eq!(shown(Language::German, &file).top_left, german);
         assert_eq!(stored(Language::German, top_left(german)), file);
         assert_eq!(stored(Language::English, file.clone()), file);
+    }
+
+    /// Else `{titel}` typed in English printed as it is, until a German save made it the title.
+    #[test]
+    fn the_words_of_both_languages_are_known_in_either() {
+        let typed = top_left("{titel} {title}");
+
+        for language in [Language::German, Language::English] {
+            assert_eq!(stored(language, typed.clone()), top_left("{title} {title}"));
+        }
     }
 
     #[test]

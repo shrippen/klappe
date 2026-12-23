@@ -146,6 +146,21 @@ fn a_part_and_sides_are_highlighted_too() {
 }
 
 #[test]
+fn a_figure_with_a_cue_but_no_words_is_refused() {
+    let book = format!("{BOOK}\nDORA\n(nickt)\n\nSie geht.\n");
+    let mut s = open("highlight-wordless", &book);
+    let path = out("highlight-wordless");
+
+    let wordless = s.export_script_pdf(&path, &print(&["Dora"]));
+
+    assert!(
+        matches!(&wordless, Err(ServiceError::NoDialogue(n)) if n == "Dora"),
+        "{wordless:?}"
+    );
+    assert!(!path.exists());
+}
+
+#[test]
 fn a_name_that_does_not_speak_is_refused() {
     let mut s = open("highlight-none", BOOK);
     let path = out("highlight-none");

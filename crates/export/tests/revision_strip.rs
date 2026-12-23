@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used)]
 
 use klappe_export::{
-    script_sheet_pages, Face, PageLine, Paper, Revised, SceneNumbers, ScriptLine, ScriptPage,
-    ScriptSheet, SheetPage, SheetRevision, TitlePage,
+    script_sheet_pages, Bookmarked, Face, PageLine, Paper, Revised, SceneNumbers, ScriptLine,
+    ScriptPage, ScriptSheet, SheetPage, SheetRevision, TitlePage,
 };
 use klappe_model::RevisionColor;
 
@@ -22,6 +22,7 @@ fn heading(number: &str) -> ScriptLine {
         sections: Vec::new(),
         revised: Revised::Marked("**"),
         highlight: None,
+        bookmarked: Bookmarked::Yes,
     }
 }
 
