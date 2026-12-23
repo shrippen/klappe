@@ -53,7 +53,7 @@ use std::path::{Path, PathBuf};
 
 use klappe_model::{
     Element, FormatChecks, Location, Look, Numbering, PaperSetup, Project, SavedView, Scene,
-    ScriptSetup, Team, VfxPoint, FORMAT_VERSION,
+    ScriptSetup, Team, VfxPoint, WordLists, FORMAT_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -188,6 +188,9 @@ struct Header {
     /// Which format checks run; a table of its own, left out while all are on (K-23).
     #[serde(default, skip_serializing_if = "is_default_checks")]
     format_checks: FormatChecks,
+    /// The project's own words; a table of its own, left out while empty (K-24).
+    #[serde(default, skip_serializing_if = "WordLists::is_empty")]
+    words: WordLists,
     /// The saved views (LH-119), each an `[[ansicht]]`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ansicht: Vec<SavedView>,
@@ -283,6 +286,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             numbering: header.numbering,
             script: header.script,
             format_checks: header.format_checks,
+            words: header.words,
             views: header.ansicht,
             vfx: header.vfx,
             elements,
@@ -386,6 +390,7 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
         numbering: project.numbering,
         script: project.script,
         format_checks: project.format_checks,
+        words: project.words.clone(),
         ansicht: project.views.clone(),
         vfx: project.vfx.clone(),
     };

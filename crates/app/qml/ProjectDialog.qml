@@ -8,7 +8,7 @@ import "ProjectData.js" as ProjectData
 // The project (LH-01 to LH-03, D-08, D-21, D-57): scenes, scripted locations, locations and
 // characters, and the settings.
 //
-//   ┌ Szenen │ Spielorte │ Drehorte │ Figuren │ Einstellungen ┐
+//   ┌ Szenen │ Spielorte │ Drehorte │ Figuren │ Einstellungen │ Datenblatt │ Wörter ┐
 //   │ 12 INT. SÄNGERSAAL – TAG        │ Szene bearbeiten      │
 //   │ 13 EXT. HOF                     │ Nummer [ 12    ]      │
 //   │                                 │ Szenenkopf [ …  ]     │
@@ -64,6 +64,9 @@ Item {
 
     // The tab of the data from the set, after the settings.
     readonly property int setTab: settingsTab + 1
+
+    // The tab of the project's own words (K-24), the last.
+    readonly property int wordsTab: setTab + 1
 
     // A location made from the plan's empty state (D-21) goes to this scripted location, or to
     // the scene on view when `""`.
@@ -188,13 +191,15 @@ Item {
                         root.texts.t("project.locations"),
                         root.texts.t("project.characters"),
                         root.texts.t("project.settings"),
-                        root.texts.t("project.set")
+                        root.texts.t("project.set"),
+                        root.texts.t("project.words")
                     ]
                     counts: [
                         String(root.project.scenes.length),
                         String(root.places.length),
                         String(root.project.locations.length),
                         String(root.project.characters.length),
+                        "",
                         "",
                         ""
                     ]
@@ -358,6 +363,15 @@ Item {
                     visible: tabs.currentIndex === root.setTab
                     texts: root.texts
                     controller: root.controller
+                }
+
+                WordsForm {
+                    objectName: "wordsForm"
+                    Layout.fillWidth: true
+                    visible: tabs.currentIndex === root.wordsTab
+                    texts: root.texts
+                    controller: root.controller
+                    words: root.project.words || ({})
                 }
 
                 // What is set once for the project (D-57).

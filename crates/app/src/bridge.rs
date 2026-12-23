@@ -939,6 +939,18 @@ pub mod qobject {
         #[cxx_name = "removeVfxPoint"]
         fn remove_vfx_point(self: Pin<&mut Self>, id: &QString) -> bool;
 
+        /// Adds `word` to the project's own list `list` (a key of `[words]`, K-24); `light`
+        /// (`day` or `night`) counts for a time of day. False (and a message in `status`)
+        /// when refused.
+        #[qinvokable]
+        #[cxx_name = "addWord"]
+        fn add_word(self: Pin<&mut Self>, list: &QString, word: &QString, light: &QString) -> bool;
+
+        /// Takes `word` off the project's own list `list`.
+        #[qinvokable]
+        #[cxx_name = "removeWord"]
+        fn remove_word(self: Pin<&mut Self>, list: &QString, word: &QString) -> bool;
+
         /// Ticks the checklist point `point` of shot `shot` done because the data from the set
         /// say so (`fromSetJson.suggestions`); one undo step. False when refused.
         #[qinvokable]
@@ -2448,6 +2460,7 @@ mod units;
 mod versions;
 mod vfx;
 mod view;
+mod words;
 
 fn q(s: &str) -> QString {
     QString::from(s)

@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use klappe_model::{BookState, Scene, Schedule, ShootDay, Strip};
+use klappe_model::{BookState, Daylight, Scene, Schedule, ShootDay, Strip, WordLists};
 use klappe_planung::{day_out_of_days, day_totals, unscheduled, DoodDay, DoodRow, SceneFacts};
 use klappe_script::{heading_place, heading_setting, heading_time, length_text, Setting};
 
@@ -116,7 +116,7 @@ impl Session {
         entries
             .enumerate()
             .map(|(entry, (scene, fact))| {
-                let mut row = scene_strip(scene);
+                let mut row = scene_strip(scene, &self.project.words);
                 row.number = printed.of(scene);
                 row.synopsis = self.synopsis_of(&book, entry);
                 if fact.eighths > 0 {
@@ -182,7 +182,7 @@ fn blank_strip(kind: &'static str) -> StripRow {
 }
 
 /// What a scene's strip takes from its heading.
-fn scene_strip(scene: &Scene) -> StripRow {
+fn scene_strip(scene: &Scene, words: &WordLists) -> StripRow {
     let setting = heading_setting(&scene.heading);
     let time = heading_time(&scene.heading).unwrap_or_default();
 
@@ -197,19 +197,31 @@ fn scene_strip(scene: &Scene) -> StripRow {
             None => "",
         },
         time: time.to_owned(),
-        tone: tone(setting, time),
+        tone: tone(setting, time, words),
         not_in_book: scene.state == BookState::NotInBook,
         ..blank_strip("scene")
     }
 }
 
-/// The strip colour of a setting and a time of day; both must be one of the two.
-fn tone(setting: Option<Setting>, time: &str) -> &'static str {
+/// How a built-in time of day counts on the stripboard; `None` for any other word.
+pub(super) fn built_in_light(time: &str) -> Option<Daylight> {
     let time = time.to_uppercase();
-    let day = DAY_WORDS.contains(&time.as_str());
-    if !day && !NIGHT_WORDS.contains(&time.as_str()) {
-        return "";
+    if DAY_WORDS.contains(&time.as_str()) {
+        return Some(Daylight::Day);
     }
+
+    NIGHT_WORDS
+        .contains(&time.as_str())
+        .then_some(Daylight::Night)
+}
+
+/// The strip colour of a setting and a time of day, the project's own included (K-24); both
+/// must be known.
+fn tone(setting: Option<Setting>, time: &str, words: &WordLists) -> &'static str {
+    let Some(light) = words.daylight(time).or_else(|| built_in_light(time)) else {
+        return "";
+    };
+    let day = light == Daylight::Day;
 
     match (setting, day) {
         (Some(Setting::Interior), true) => "int-day",
@@ -287,4 +299,23 @@ fn printable(sum: u64) -> Option<u32> {
     let sum = u32::try_from(sum).unwrap_or(u32::MAX);
 
     (sum > 0).then_some(sum)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use klappe_model::WordList;
+
+    #[test]
+    fn an_own_time_of_day_colours_the_strip() {
+        let mut words = WordLists::default();
+        words.add(WordList::Times, "VORABEND".into(), Daylight::Night);
+        words.add(WordList::Times, "DÄMMERUNG".into(), Daylight::Day);
+        let ext = Some(Setting::Exterior);
+
+        assert_eq!(tone(ext, "Vorabend", &words), "ext-night");
+        assert_eq!(tone(ext, "DÄMMERUNG", &words), "ext-day");
+        assert_eq!(tone(ext, "DÄMMERUNG", &WordLists::default()), "");
+        assert_eq!(tone(ext, "TAG", &words), "ext-day");
+    }
 }

@@ -141,6 +141,7 @@ impl Session {
         }
 
         self.project.script = setup;
+        self.activate_words();
         self.project_changed = true;
         self.touch();
     }
@@ -183,6 +184,7 @@ impl Session {
         let before = self.before(PROJECT_FILE)?;
         klappe_store::save_settings(&self.dir, setup, numbering)?;
         self.project.script = setup;
+        self.activate_words();
         self.project.numbering = numbering;
         self.rebase(PROJECT_FILE, before)?;
 

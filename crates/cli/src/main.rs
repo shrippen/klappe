@@ -35,6 +35,7 @@ mod open;
 mod script;
 mod settings;
 mod versions;
+mod words;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -274,6 +275,9 @@ enum Command {
     /// The project's settings of the project form (DN-05, DB-31, DB-33, LH-76), one per line;
     /// with options it sets them first, writing only `projekt.toml`.
     Settings(settings::SettingsArgs),
+    /// The project's own words for times of day, prefixes, extensions, transitions and story
+    /// days (K-24), one list per line; with --add or --remove it changes one first and saves.
+    Words(words::WordsArgs),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -373,6 +377,7 @@ fn main() -> ExitCode {
         } => sides_pdf(&project, &figure, &out, language_of(language)),
         Command::Versions(command) => command.run(),
         Command::Settings(args) => args.run(),
+        Command::Words(args) => args.run(),
         Command::Material(args) => args.run(),
     }
 }

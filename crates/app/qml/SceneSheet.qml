@@ -166,6 +166,26 @@ KanteScrollArea {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 6
                     Accessible.name: sheetView.texts.t("sheet.storyDay")
                     onEditingFinished: sheetView.commit()
+                    onTextEdited: daySuggest.dismissed = false
+                    onActiveFocusChanged: daySuggest.dismissed = false
+                    Keys.onDownPressed: daySuggest.move(1)
+                    Keys.onUpPressed: daySuggest.move(-1)
+                    Keys.onReturnPressed: event => event.accepted = daySuggest.take()
+                    Keys.onEnterPressed: event => event.accepted = daySuggest.take()
+                    Keys.onEscapePressed: daySuggest.dismissed = true
+
+                    DaySuggest {
+                        id: daySuggest
+                        objectName: "daySuggest"
+                        field: dayField
+                        texts: sheetView.texts
+                        days: (sheetView.sheet && sheetView.sheet.story_day_options) || []
+                        onPicked: day => {
+                            dayField.text = day
+                            dismissed = true
+                            sheetView.commit()
+                        }
+                    }
                 }
             }
             ColumnLayout {

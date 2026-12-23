@@ -415,6 +415,8 @@ RowLayout {
         // text: lay out again, unless typing is pending (DN-02: typing never lays out).
         function onProjectJsonChanged() {
             scriptVersions.readVersions()
+            // The project's own words can turn a line into a heading (K-24).
+            view.restyle()
             if (!view.stale) {
                 view.layOut()
             }

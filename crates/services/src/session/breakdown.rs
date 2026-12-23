@@ -168,6 +168,7 @@ impl Session {
 
         Some(SheetView {
             story_day: sheet.story_day.clone(),
+            story_day_options: self.story_day_options(),
             prestop_text: show_prestop(sheet.prestop_s),
             planned_text: show_planned(sheet.planned_min),
             continuity: sheet.continuity.clone(),
@@ -183,6 +184,33 @@ impl Session {
             silent_suggestions: self.silent_offers(scene, &speaking, &lines),
             text: self.marked_text(scene, &lines),
         })
+    }
+
+    /// The story days a sheet's field offers: those of the sheets, the most used first, then
+    /// the project's own (K-24).
+    fn story_day_options(&self) -> Vec<String> {
+        let mut used: Vec<(&str, usize)> = Vec::new();
+        let days = self
+            .project
+            .scenes
+            .iter()
+            .map(|s| s.sheet.story_day.as_str());
+        for day in days.filter(|d| !d.is_empty()) {
+            match used.iter_mut().find(|(known, _)| *known == day) {
+                Some(entry) => entry.1 += 1,
+                None => used.push((day, 1)),
+            }
+        }
+        used.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+
+        let mut options: Vec<String> = used.into_iter().map(|(day, _)| day.to_owned()).collect();
+        for day in &self.project.words.story_days {
+            if !options.contains(day) {
+                options.push(day.clone());
+            }
+        }
+
+        options
     }
 
     /// The elements of the scene by category, only the categories that have any, its own or

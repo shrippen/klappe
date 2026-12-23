@@ -2,8 +2,8 @@
 //! on Tab on an empty line. `assist.rs` offers the suggestions for the same line.
 
 use crate::parse::{
-    boneyard_lines, parse_located, split_number, title_page_lines, DUAL_MARK, FORCE_ACTION,
-    FORCE_CHARACTER, FORCE_HEADING, FORCE_TRANSITION,
+    boneyard_lines, builtin_prefix, parse_located, split_number, title_page_lines, DUAL_MARK,
+    FORCE_ACTION, FORCE_CHARACTER, FORCE_HEADING, FORCE_TRANSITION,
 };
 use crate::text::SHARP_S;
 use crate::Element;
@@ -267,8 +267,13 @@ pub struct Forced {
     pub line: usize,
 }
 
-/// Whether line `at` of `lines` is, alone, an element of `slot`.
+/// Whether line `at` of `lines` is, alone, an element of `slot`. A heading with a prefix of
+/// the project's own is none to other Fountain programs, so it does not stand (K-24).
 fn stands_as(lines: &[String], at: usize, slot: Slot) -> bool {
+    if slot == Slot::Heading && builtin_prefix(&lines[at]).is_none() {
+        return false;
+    }
+
     parse_located(&lines.join("\n"))
         .iter()
         .any(|l| l.lines == [at] && Slot::of(&l.element) == Some(slot))

@@ -353,6 +353,8 @@ impl qobject::Controller {
 
         if let Some(old) = self.as_mut().session() {
             if let Err(e) = old.autosave() {
+                // Opening the other project set its words (K-24); this one stays.
+                old.activate_words();
                 self.say(error_text(language, &e));
                 return false;
             }
