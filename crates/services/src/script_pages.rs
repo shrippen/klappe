@@ -502,19 +502,7 @@ impl Layout {
                         col: line.x,
                         text: line.text.clone(),
                         face: face_of(line.kind, Marks::default()),
-                        runs: line
-                            .runs
-                            .iter()
-                            .map(|run| ScriptRun {
-                                start: run.start,
-                                end: run.end,
-                                face: face_of(line.kind, run.marks),
-                                underline: match run.marks.underline {
-                                    true => Underline::Yes,
-                                    false => Underline::No,
-                                },
-                            })
-                            .collect(),
+                        runs: script_runs(line),
                         revised: self.revised(line, revision),
                         highlight: highlight_of(line, speech),
                         sections: match (line.kind, line.offset) {
@@ -596,6 +584,22 @@ impl Layout {
             false => Revised::No,
         }
     }
+}
+
+/// The sections of a row in a face of their own.
+fn script_runs(line: &klappe_script::Line) -> Vec<ScriptRun> {
+    line.runs
+        .iter()
+        .map(|run| ScriptRun {
+            start: run.start,
+            end: run.end,
+            face: face_of(line.kind, run.marks),
+            underline: match run.marks.underline {
+                true => Underline::Yes,
+                false => Underline::No,
+            },
+        })
+        .collect()
 }
 
 /// The highlighted speaker of a row: of the name (also the repeated one), parentheticals and
