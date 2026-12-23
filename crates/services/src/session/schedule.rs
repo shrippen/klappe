@@ -189,15 +189,15 @@ fn scene_strip(scene: &Scene) -> StripRow {
     StripRow {
         scene: scene.id.clone(),
         heading: scene.heading.clone(),
-        place: heading_place(&scene.heading).to_owned(),
+        place: heading_place(&scene.heading).into_owned(),
         setting: match setting {
             Some(Setting::Interior) => "INT",
             Some(Setting::Exterior) => "EXT",
             Some(Setting::Both) => "INT/EXT",
             None => "",
         },
-        time: time.to_owned(),
-        tone: tone(setting, time),
+        tone: tone(setting, &time),
+        time: time.into_owned(),
         not_in_book: scene.state == BookState::NotInBook,
         ..blank_strip("scene")
     }

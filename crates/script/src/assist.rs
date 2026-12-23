@@ -5,7 +5,8 @@
 use klappe_model::same_character_name;
 
 use crate::flow::{Gap, Slot};
-use crate::inline::without_end_notes;
+use crate::heading::{split_heading, SEPARATORS};
+use crate::inline::strip_notes;
 use crate::parse::{heading_prefix, DUAL_MARK, FORCE_CHARACTER, FORCE_HEADING, NUMBER_MARK};
 use crate::{Element, Located, TextKind};
 
@@ -47,7 +48,6 @@ const TIMES: [&str; 20] = [
 /// Extensions of a cue, between the parentheses.
 const EXTENSIONS: [&str; 7] = ["OFF", "V.O.", "O.S.", "O.C.", "CONT'D", "WEITER", "FORTS."];
 /// Between the location and the time of a heading.
-const SEPARATORS: [&str; 3] = [" - ", " – ", " — "];
 /// What a suggestion for a location puts behind it, so the time of day can follow.
 const LOCATION_END: &str = " - ";
 const OPEN: char = '(';
@@ -88,46 +88,6 @@ fn same_lower(a: &str, b: &str) -> bool {
     a.to_lowercase() == b.to_lowercase()
 }
 
-/// A heading's text cut into location and time of day, without its prefix.
-fn split_heading(text: &str) -> (&str, Option<&str>) {
-    // The prefix is found in lower case, whose bytes differ from the text's (`ẞ` is `ß`): cut
-    // the same number of chars from the original.
-    let prefix = heading_prefix(text).map_or(0, |p| p.chars().count());
-    let rest = text
-        .char_indices()
-        .nth(prefix)
-        .map_or("", |(at, _)| &text[at..]);
-    let rest = rest
-        .strip_prefix(FORCE_HEADING)
-        .unwrap_or(rest)
-        .trim_start();
-
-    // A note at an end names nothing and may hold a dash of its own.
-    let rest = without_end_notes(rest);
-    let cut = SEPARATORS
-        .iter()
-        .filter_map(|s| rest.rfind(s).map(|at| (at, s.len())))
-        .max_by_key(|(at, _)| *at);
-    match cut {
-        Some((at, len)) => (
-            without_end_notes(&rest[..at]),
-            Some(without_end_notes(&rest[at + len..])),
-        ),
-        None => (rest, None),
-    }
-}
-
-/// The time of day of a heading (`TAG` of `INT. SAAL - TAG`); `None` without one.
-pub fn heading_time(text: &str) -> Option<&str> {
-    split_heading(text).1.filter(|time| !time.is_empty())
-}
-
-/// The location of a scene heading without prefix (`INT.`, `INNEN`), time of day (`TAG`) and
-/// scene number: `INT. SÄNGERSAAL – TAG #12#` has the location `SÄNGERSAAL`.
-pub fn heading_place(heading: &str) -> &str {
-    split_heading(heading).0
-}
-
 /// Where a heading says the scene is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Setting {
@@ -165,14 +125,14 @@ impl Vocabulary {
         for item in located {
             let line = item.lines.first().copied().unwrap_or(0);
             match &item.element {
-                Element::Character { name, .. } => vocab.cues.push((line, name.clone())),
+                Element::Character { name, .. } => vocab.cues.push((line, strip_notes(name))),
                 Element::SceneHeading { text, .. } => {
                     let (place, time) = split_heading(text);
                     if !place.is_empty() {
-                        vocab.places.push((line, place.to_owned()));
+                        vocab.places.push((line, place.into_owned()));
                     }
                     if let Some(time) = time.filter(|t| !t.is_empty()) {
-                        vocab.times.push((line, time.to_owned()));
+                        vocab.times.push((line, time.into_owned()));
                     }
                 }
                 _ => {}
@@ -490,7 +450,7 @@ mod setting_tests {
 mod tests {
     use super::*;
     use crate::flow::{Gap, Slot};
-    use crate::parse_located;
+    use crate::{heading_place, parse_located};
 
     fn vocab(text: &str) -> Vocabulary {
         Vocabulary::from_located(&parse_located(text))

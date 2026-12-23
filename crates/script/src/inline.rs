@@ -4,9 +4,6 @@
 use crate::parse::{BONEYARD_CLOSE, BONEYARD_OPEN, ESCAPE, NOTE_CLOSE, NOTE_OPEN, STAR};
 
 pub(crate) const UNDERLINE: char = '_';
-
-/// What is left of a note that stood alone in brackets.
-const EMPTY_BRACKETS: &str = "()";
 /// Longest run of stars that means emphasis: `***bold italic***`.
 const MAX_STARS: usize = 3;
 
@@ -231,94 +228,125 @@ pub fn plain_text(text: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Which characters `(ch, is_note)` of a line a reader gets: the one rule for leaving notes
-/// out. A note goes with the blanks between it and the next one; a double blank left behind
-/// loses one (`a [[x]] b` gives `a b`), and so does a blank left at an edge of the line.
-pub(crate) fn outside_notes(chars: &[(char, bool)]) -> Vec<bool> {
-    let mut keep = vec![true; chars.len()];
-    // The last character that stays, so far.
-    let mut before = None;
-    let mut at = 0;
+/// What a character of a line is to the rule that leaves notes out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Piece {
+    Text,
+    /// A `*`, `_` or `\` that opens or closes an emphasis or protects a character.
+    Mark,
+    Note,
+}
 
-    while at < chars.len() {
-        if !chars[at].1 {
-            if keep[at] {
-                before = Some(at);
-            }
-            at += 1;
-            continue;
-        }
-
-        let end = notes_end(chars, at);
-        keep[at..end].iter_mut().for_each(|k| *k = false);
-        at = end;
-
-        if before.is_some_and(|b: usize| chars[b].0 != ' ') {
-            continue;
-        }
-        match (chars.get(end), before) {
-            (Some((' ', _)), _) => keep[end] = false,
-            (None, Some(b)) => keep[b] = false,
-            _ => {}
-        }
+/// Which characters of a line stay when its notes go: the one rule for leaving notes out.
+/// A bracket or an emphasis that only held a note goes with it, a double blank left behind
+/// loses one, and no blank is left at an end or inside a bracket. What was typed empty stays.
+///
+/// ```text
+/// a [[x]] b      ─► a b
+/// (ist *[[x]]* da) ─► (ist da)
+/// ANNA ([[x]]) (V.O.) ─► ANNA (V.O.)
+/// () [[x]]       ─► ()
+/// ```
+pub(crate) fn outside_notes(chars: &[(char, Piece)]) -> Vec<bool> {
+    let mut keep: Vec<bool> = chars.iter().map(|c| c.1 != Piece::Note).collect();
+    if keep.iter().all(|k| *k) {
+        return keep;
     }
+
+    while let Some((open, close)) = emptied_pair(chars, &keep) {
+        keep[open] = false;
+        keep[close] = false;
+    }
+    drop_double_blanks(chars, &mut keep);
 
     keep
 }
 
-/// Where the notes from `at` on end: neighbouring ones, and those only blanks apart, are one.
-fn notes_end(chars: &[(char, bool)], at: usize) -> usize {
-    let mut end = at;
+/// The first bracket or emphasis with only blanks left inside, out of which something went.
+fn emptied_pair(chars: &[(char, Piece)], keep: &[bool]) -> Option<(usize, usize)> {
+    let kept: Vec<usize> = (0..chars.len()).filter(|&i| keep[i]).collect();
 
-    loop {
-        end += chars[end..].iter().take_while(|c| c.1).count();
-        let blanks = chars[end..]
+    kept.iter().enumerate().find_map(|(n, &open)| {
+        let closing = match chars[open] {
+            ('(', Piece::Text) => (')', Piece::Text),
+            (c @ (STAR | UNDERLINE), Piece::Mark) => (c, Piece::Mark),
+            _ => return None,
+        };
+        let close = kept[n + 1..]
             .iter()
-            .take_while(|c| !c.1 && c.0.is_whitespace())
-            .count();
-        if blanks == 0 || !chars.get(end + blanks).is_some_and(|c| c.1) {
-            return end;
+            .copied()
+            .find(|&i| !chars[i].0.is_whitespace())?;
+        let emptied = keep[open..close].iter().any(|k| !k);
+
+        (chars[close] == closing && emptied).then_some((open, close))
+    })
+}
+
+/// Of the blanks that met where something went, one stays; none at an end of the line or
+/// next to the inside of a bracket.
+fn drop_double_blanks(chars: &[(char, Piece)], keep: &mut [bool]) {
+    let read: Vec<usize> = (0..chars.len())
+        .filter(|&i| keep[i] && chars[i].1 == Piece::Text)
+        .collect();
+    let blank = |n: usize| chars[read[n]].0.is_whitespace();
+    let mut at = 0;
+
+    while at < read.len() {
+        if !blank(at) {
+            at += 1;
+            continue;
         }
-        end += blanks;
+
+        let end = (at..read.len()).find(|&n| !blank(n)).unwrap_or(read.len());
+        let before = at.checked_sub(1).map(|n| read[n]);
+        let after = read.get(end).copied();
+        let from = before.map_or(0, |i| i + 1);
+        let to = after.unwrap_or(chars.len());
+        if keep[from..to].iter().any(|k| !k) {
+            let edge =
+                before.is_none_or(|i| chars[i].0 == '(') || after.is_none_or(|i| chars[i].0 == ')');
+            let first = if edge { at } else { at + 1 };
+            read[first..end].iter().for_each(|&i| keep[i] = false);
+        }
+        at = end;
     }
 }
 
-/// `chars` of a line without its notes; `None` if the line holds notes and nothing else,
-/// bracketed or not (`([[x]])`, `*[[x]]*`): it is not printed at all. The blanks go by the
-/// text a reader sees, so the marks of emphasis stay where they are.
+/// `chars` of a line without its notes (`outside_notes`); `None` if nothing but blanks is
+/// left of a line with notes: it is not printed at all.
 fn drop_notes(chars: Vec<Seen>) -> Option<Vec<Seen>> {
     if chars.iter().all(|c| !c.marks.note) {
         return Some(chars);
     }
 
-    let read: Vec<(char, bool)> = chars
+    let pieces: Vec<(char, Piece)> = chars
         .iter()
-        .filter(|c| !c.is_mark)
-        .map(|c| (c.ch, c.marks.note))
+        .map(|c| {
+            let piece = match (c.marks.note, c.is_mark) {
+                (true, _) => Piece::Note,
+                (false, true) => Piece::Mark,
+                (false, false) => Piece::Text,
+            };
+
+            (c.ch, piece)
+        })
         .collect();
-    let mut kept = outside_notes(&read).into_iter();
     let left: Vec<Seen> = chars
         .into_iter()
-        .filter(|c| c.is_mark || kept.next().unwrap_or(true))
+        .zip(outside_notes(&pieces))
+        .filter_map(|(c, keep)| keep.then_some(c))
         .collect();
-    let said: String = left
-        .iter()
-        .filter(|c| !c.is_mark && !c.ch.is_whitespace())
-        .map(|c| c.ch)
-        .collect();
+    let said = left.iter().any(|c| !c.is_mark && !c.ch.is_whitespace());
 
-    (!said.is_empty() && said != EMPTY_BRACKETS).then_some(left)
+    said.then_some(left)
 }
 
-/// The name of a cue with its extension, without their notes: `ANNA (V.O. [[x]])` gives
+/// The name of a cue with its extension, without notes: `ANNA (V.O. [[x]])` gives
 /// `ANNA (V.O.)`, `ANNA ([[x]])` gives `ANNA`.
 pub(crate) fn cue_text(name: &str, extension: Option<&str>) -> String {
-    let name = strip_notes(name);
-    let extension = extension.map(strip_notes).filter(|e| !e.is_empty());
-
     match extension {
-        Some(extension) => format!("{name} ({extension})"),
-        None => name,
+        Some(extension) => strip_notes(&format!("{name} ({extension})")),
+        None => strip_notes(name),
     }
 }
 
@@ -337,26 +365,6 @@ pub fn strip_notes(text: &str) -> String {
         .collect();
 
     lines.join("\n")
-}
-
-/// `text` without the blanks and notes at its ends; still a slice of it. Example:
-/// `SAAL [[x]]` gives `SAAL`.
-pub(crate) fn without_end_notes(text: &str) -> &str {
-    let mut left = text.trim();
-
-    loop {
-        let cut = match left.strip_suffix(NOTE_CLOSE) {
-            Some(head) => head.rfind(NOTE_OPEN).map(|at| &left[..at]),
-            None => left
-                .strip_prefix(NOTE_OPEN)
-                .and_then(|tail| tail.split_once(NOTE_CLOSE))
-                .map(|(_, tail)| tail),
-        };
-        let Some(cut) = cut else {
-            return left;
-        };
-        left = cut.trim();
-    }
 }
 
 /// The notes of a line, without their brackets, in order. Example: `a [[b]] c [[d]]` gives

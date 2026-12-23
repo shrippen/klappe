@@ -117,10 +117,10 @@ fn build(section: Section) -> Result<Example, DemoError> {
         // The first scene at a place says where the place is shot (DB-51); a later one shot
         // elsewhere keeps its own location.
         let place = heading_place(&spec.heading);
-        if !place.is_empty() && !places.iter().any(|p| p.is_called(place)) {
+        if !place.is_empty() && !places.iter().any(|p| p.is_called(&place)) {
             places.push(Place {
                 id: scene_id(&format!("{PLACE_SEED}{place}")),
-                name: place.to_owned(),
+                name: place.to_string(),
                 variants: Vec::new(),
                 location: Some(spec.location.clone()),
                 group: None,
@@ -128,7 +128,7 @@ fn build(section: Section) -> Result<Example, DemoError> {
         }
         let own = places
             .iter()
-            .find(|p| p.is_called(place))
+            .find(|p| p.is_called(&place))
             .is_some_and(|p| p.location.as_ref() != Some(&spec.location));
 
         script.elements.push(Element::SceneHeading {

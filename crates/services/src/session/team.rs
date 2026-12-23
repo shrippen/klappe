@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use klappe_model::{Character, Department, ElementCategory, Person, Project, Team};
-use klappe_script::Element as Line;
+use klappe_script::{strip_notes, Element as Line};
 
 use super::Session;
 use crate::cast_number::{self, Appearance, Numbers};
@@ -125,9 +125,10 @@ impl Session {
                 let Line::Character { name, .. } = element else {
                     continue;
                 };
-                let found = named
-                    .entry(name)
-                    .or_insert_with(|| characters.iter().position(|c| c.is_called(name)));
+                let found = named.entry(name).or_insert_with(|| {
+                    let said = strip_notes(name);
+                    characters.iter().position(|c| c.is_called(&said))
+                });
                 here.extend(*found);
             }
             for id in &scene.sheet.characters {

@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use crate::{located_kinds, Element, Located, TextKind};
+use crate::{located_kinds, strip_notes, Element, Located, TextKind};
 use klappe_model::same_character_name;
 
 /// Whether upper and lower case count as different.
@@ -67,7 +67,9 @@ fn dialogue_lines(located: &[Located], speaker: &str) -> HashSet<usize> {
 
     for item in located {
         match &item.element {
-            Element::Character { name, .. } => speaking = same_character_name(name, speaker),
+            Element::Character { name, .. } => {
+                speaking = same_character_name(&strip_notes(name), speaker);
+            }
             Element::Dialogue(_) if speaking => lines.extend(item.lines.iter().copied()),
             Element::Dialogue(_) | Element::Parenthetical(_) => {}
             _ => speaking = false,

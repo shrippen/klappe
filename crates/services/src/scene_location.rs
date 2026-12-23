@@ -4,6 +4,7 @@
 //!   heading "INT. WACHRAUM – NACHT" ─► place WACHRAUM ─► place.location ─┐
 //!                                       scene.location (if set) ─────────┴─► where it is shot
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use klappe_model::{Kind, Location, Place, Project, Scene};
@@ -17,7 +18,7 @@ pub(crate) fn place_of<'a>(places: &'a [Place], scene: &Scene) -> Option<&'a Pla
     }
     let name = heading_place(&scene.heading);
 
-    places.iter().find(|p| p.is_called(name))
+    places.iter().find(|p| p.is_called(&name))
 }
 
 /// The shooting location `scene` is shot at; `None` when neither the scene nor its scripted
@@ -47,7 +48,7 @@ pub(crate) fn shot_at<'a>(
 /// The scripted location of each of `scenes`, in order. Each place name of the headings is
 /// looked up once: the project lists are built on every playback tick.
 pub(crate) fn places_of<'a>(places: &'a [Place], scenes: &[Scene]) -> Vec<Option<&'a Place>> {
-    let mut known: HashMap<&str, Option<&'a Place>> = HashMap::new();
+    let mut known: HashMap<Cow<str>, Option<&'a Place>> = HashMap::new();
 
     scenes
         .iter()
@@ -58,7 +59,7 @@ pub(crate) fn places_of<'a>(places: &'a [Place], scenes: &[Scene]) -> Vec<Option
             let name = heading_place(&s.heading);
             *known
                 .entry(name)
-                .or_insert_with(|| places.iter().find(|p| p.is_called(name)))
+                .or_insert_with_key(|name| places.iter().find(|p| p.is_called(name)))
         })
         .collect()
 }

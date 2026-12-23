@@ -1,7 +1,7 @@
 //! What the screenplay formats made of XML paragraphs (FDX, Fade In) share: the emphasis of
 //! a text run, notes taken out of a line, and the rules for reading a speech block.
 
-use crate::inline::{inline_runs, outside_notes, visible_runs, Marks};
+use crate::inline::{inline_runs, outside_notes, visible_runs, Marks, Piece};
 use crate::title::TITLE_KEYS;
 use crate::Element;
 
@@ -124,9 +124,13 @@ fn without_notes(parts: Vec<(Marks, String)>, notes: &mut Vec<String>) -> Vec<(M
         }
     }
 
-    let flags: Vec<(char, bool)> = joined
+    let flags: Vec<(char, Piece)> = joined
         .iter()
-        .flat_map(|(marks, part)| part.chars().map(|c| (c, marks.note)))
+        .flat_map(|(marks, part)| {
+            let piece = if marks.note { Piece::Note } else { Piece::Text };
+
+            part.chars().map(move |c| (c, piece))
+        })
         .collect();
     let mut keep = outside_notes(&flags).into_iter();
 

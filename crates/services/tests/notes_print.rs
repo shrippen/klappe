@@ -152,7 +152,8 @@ fn the_plan_prints_hold_no_note() {
 #[test]
 fn the_reports_hold_no_note() {
     let book = "INT. SAAL [[GEHEIM]] - TAG [[GEHEIM]]\n\nAnna [[GEHEIM]] geht.\n\n\
-ANNA\n([[GEHEIM]])\nHallo.\n(leise [[GEHEIM]])\nDu [[GEHEIM]].\n\n\
+ANNA [[GEHEIM]]\n([[GEHEIM]])\nHallo.\n(leise [[GEHEIM]])\nDu [[GEHEIM]].\n\n\
+@Bert [[GEHEIM]]\nJa.\n\nINT. SAAL [[GEHEIM]] NORD - TAG\n\nNichts.\n\n\
 EXT. HOF - NACHT [[GEHEIM]]\n\n= Er wartet. [[GEHEIM]]\n\nER [[GEHEIM]] wartet.\n";
     let mut s = open("notes-print-reports", book);
     s.lock_version("Eins", Language::German, OnOutside::Ask)
@@ -172,6 +173,31 @@ EXT. HOF - NACHT [[GEHEIM]]\n\n= Er wartet. [[GEHEIM]]\n\nER [[GEHEIM]] wartet.\
         written.unwrap();
 
         let csv = read(&path);
-        assert!(!csv.contains(NOTE), "{report:?}: {csv}");
+        assert!(!csv.to_uppercase().contains(NOTE), "{report:?}: {csv}");
     }
+}
+
+/// The figures and places a book with notes makes are those of the book without them.
+#[test]
+fn notes_make_no_figure_and_no_place_of_their_own() {
+    let book = "INT. SAAL - TAG\n\nANNA [[GEHEIM]]\nHallo.\n\n@Bert [[GEHEIM]]\nJa.\n";
+    let mut s = open("notes-print-names", book);
+    let changed = s.script_text().replace("- TAG", "- [[TAG oder NACHT?]]");
+    s.set_script_text(&changed);
+    s.save(OnOutside::Ask).unwrap();
+
+    let mut figures: Vec<String> = s
+        .project()
+        .characters
+        .iter()
+        .map(|c| c.name.clone())
+        .chain(s.pending_figures().iter().map(|p| p.name.clone()))
+        .map(|name| name.to_uppercase())
+        .collect();
+    figures.sort();
+    assert_eq!(figures, ["ANNA", "BERT"]);
+
+    let places: Vec<&str> = s.places().iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(places, ["SAAL"]);
+    assert!(s.pending_places().is_empty(), "{:?}", s.pending_places());
 }

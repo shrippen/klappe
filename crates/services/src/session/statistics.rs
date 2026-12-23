@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 use klappe_export::ReportTable;
 use klappe_model::{Character, Scene};
-use klappe_script::{length_text, plain_text, Element};
+use klappe_script::{length_text, plain_text, strip_notes, Element};
 use serde::Serialize;
 
 use super::uses::time_of;
@@ -170,7 +170,8 @@ impl Session {
         for element in elements {
             match element {
                 Element::Character { name, .. } => {
-                    let named = self.project.characters.iter().find(|c| c.is_called(name));
+                    let said = strip_notes(name);
+                    let named = self.project.characters.iter().find(|c| c.is_called(&said));
                     open = named.is_some();
                     if let Some(character) = named {
                         out.push(Reply {

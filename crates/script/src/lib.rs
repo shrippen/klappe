@@ -20,6 +20,7 @@ mod fdx_read;
 mod fdx_write;
 mod flow;
 mod goto;
+mod heading;
 mod inline;
 mod kinds;
 mod lcs;
@@ -40,8 +41,8 @@ mod xml;
 
 pub use align::{align, heading_print, scene_states, Alignment, Fingerprint, Outcome, SceneState};
 pub use assist::{
-    can_suggest, heading_like, heading_outdoor, heading_place, heading_setting, heading_time,
-    line_slot, suggest, Context, Setting, Stage, Suggestions, Vocabulary,
+    can_suggest, heading_like, heading_outdoor, heading_setting, line_slot, suggest, Context,
+    Setting, Stage, Suggestions, Vocabulary,
 };
 pub use caps::typed_caps;
 pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSpot, SourceSpot};
@@ -57,6 +58,7 @@ pub use flow::{
     cue_above, enter_step, force_line, tab_step, upper, EnterStep, Forced, Gap, Slot, TabStep,
 };
 pub use goto::{read_wish, Wish};
+pub use heading::{heading_place, heading_time, with_heading_place};
 pub use inline::{inline_notes, inline_runs, plain_text, strip_notes, Marks, Run};
 pub use kinds::{located_kinds, text_kinds, TextKind};
 pub use lint::{check, check_with, Finding};

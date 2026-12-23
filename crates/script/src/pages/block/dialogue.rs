@@ -27,7 +27,7 @@ pub(super) fn dialogue(
 
     let shown = cue_text(name, extension.as_deref());
     // The name in capitals, the extension as typed.
-    let named = strip_notes(name).len();
+    let named = strip_notes(name).len().min(shown.len());
     let mut cue = format!("{}{}", shown[..named].to_uppercase(), &shown[named..]);
     let again = speaker.name.as_deref() == Some(name.as_str()) && speaker.after_action;
     if again && options.contd_after_action == ContdAfterAction::On && !*dual {

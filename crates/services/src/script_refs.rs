@@ -5,8 +5,8 @@
 
 use klappe_model::{same_character_name, Character, Place, Project};
 use klappe_script::{
-    heading_place, is_omitted, number_token, parse, parse_located, same_number, scene_spans,
-    Element, Located, SceneSpan, FORCE_CHARACTER,
+    heading_place, inline_notes, is_omitted, number_token, parse, parse_located, same_number,
+    scene_spans, strip_notes, with_heading_place, Element, Located, SceneSpan, FORCE_CHARACTER,
 };
 use serde::Serialize;
 
@@ -131,13 +131,13 @@ pub(crate) fn place_text(text: &str, place: &Place, name: &str) -> Option<String
             continue;
         };
         let called = heading_place(old);
-        if is_omitted(old) || called.is_empty() || !place.is_called(called) || called == name {
+        if is_omitted(old) || called.is_empty() || !place.is_called(&called) || called == name {
             continue;
         }
+        let Some(renamed) = with_heading_place(old, name) else {
+            continue;
+        };
 
-        // `called` is a slice of `old`.
-        let at = called.as_ptr() as usize - old.as_ptr() as usize;
-        let renamed = format!("{}{name}{}", &old[..at], &old[at + called.len()..]);
         let line = head.lines.first().copied()?;
         let Some(new_line) = lines
             .get(line)
@@ -149,7 +149,7 @@ pub(crate) fn place_text(text: &str, place: &Place, name: &str) -> Option<String
         changes.push(LineChange {
             line,
             kind: ChangeKind::Heading,
-            from: called.to_owned(),
+            from: called.into_owned(),
             to: name.to_owned(),
             new_line,
         });
@@ -210,7 +210,7 @@ pub(crate) fn has_number(text: &str, number: &str) -> bool {
 /// Whether the element is a cue the character answers to: its name or an alias (DB-50).
 pub(crate) fn calls(element: &Element, character: &Character) -> bool {
     match element {
-        Element::Character { name, .. } => character.is_called(name),
+        Element::Character { name, .. } => character.is_called(&strip_notes(name)),
         _ => false,
     }
 }
@@ -222,7 +222,7 @@ pub(crate) fn cue_names(script: &klappe_script::Script) -> Vec<String> {
         .elements
         .iter()
         .filter_map(|e| match e {
-            Element::Character { name, .. } => Some(name.clone()),
+            Element::Character { name, .. } => Some(strip_notes(name)),
             _ => None,
         })
         .collect()
@@ -234,7 +234,7 @@ pub(crate) fn names(element: &Element, name: &str) -> bool {
         return false;
     };
 
-    same_character_name(cue, name)
+    same_character_name(&strip_notes(cue), name)
 }
 
 /// The elements after the heading on text line `line`, up to the next heading.
@@ -324,7 +324,7 @@ fn reads_as_cue(line: &str, name: &str) -> bool {
 
     matches!(
         parse(&probe).elements.first(),
-        Some(Element::Character { name: n, .. }) if same_character_name(n, name)
+        Some(Element::Character { name: n, .. }) if same_character_name(&strip_notes(n), name)
     )
 }
 
@@ -366,15 +366,20 @@ fn cue_lines(project: &Project, text: &str, id: &str, name: &str) -> Vec<LineCha
         }
 
         // A cue in capitals stays in capitals.
-        let to = match *cue == cue.to_uppercase() {
+        let said = strip_notes(cue);
+        let to = match said == said.to_uppercase() {
             true => name.to_uppercase(),
             false => name.to_owned(),
         };
         // Only the case of the name changed: the cue stays.
-        if to == *cue {
+        if to == said {
             continue;
         }
-        let Some(mut new_line) = lines.get(line).and_then(|raw| replace_once(raw, cue, &to)) else {
+        let typed = renamed_cue(cue, &said, &to);
+        let replaced = lines
+            .get(line)
+            .and_then(|raw| replace_once(raw, cue, &typed));
+        let Some(mut new_line) = replaced else {
             continue;
         };
         // `Ext. Agentin` would read as a heading: forced with `@`, as a heading with `.`.
@@ -385,13 +390,29 @@ fn cue_lines(project: &Project, text: &str, id: &str, name: &str) -> Vec<LineCha
         changes.push(LineChange {
             line,
             kind: ChangeKind::Cue,
-            from: cue.clone(),
+            from: said,
             to,
             new_line,
         });
     }
 
     changes
+}
+
+/// The typed `cue` with `to` instead of its name `said`; its notes stay. Example: `BERT
+/// [[x]]` becomes `KARL [[x]]`.
+fn renamed_cue(cue: &str, said: &str, to: &str) -> String {
+    if cue.contains(said) {
+        return cue.replacen(said, to, 1);
+    }
+
+    // A note inside the name: it follows the new one.
+    let notes: String = inline_notes(cue)
+        .iter()
+        .map(|note| format!(" [[{note}]]"))
+        .collect();
+
+    format!("{to}{notes}")
 }
 
 /// `raw` with the heading `old` replaced. An empty one (`.#12#`) has no text to replace: the
@@ -534,6 +555,17 @@ mod tests {
 
         assert!(character_changes(&p, SCRIPT, "elisabeth", "ELISABETH").is_empty());
         assert_eq!(character_text(&p, SCRIPT, "elisabeth", "ELISABETH"), None);
+    }
+
+    /// A note behind the cue or inside the name stays when the character is renamed.
+    #[test]
+    fn a_renamed_cue_keeps_its_note() {
+        let p = project();
+        let book = "ELISABETH [[LEISE]]\nJa.\n";
+
+        let text = character_text(&p, book, "elisabeth", "Elise").unwrap();
+
+        assert_eq!(text, "ELISE [[LEISE]]\nJa.\n");
     }
 
     /// An empty heading (`.#12#`) is replaced as a whole.

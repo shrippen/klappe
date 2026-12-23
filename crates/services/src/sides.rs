@@ -7,7 +7,9 @@
 //! ```
 
 use klappe_model::{same_character_name, Project};
-use klappe_script::{numbered_head, parse_located, scene_spans, unify_newlines, Element, Located};
+use klappe_script::{
+    numbered_head, parse_located, scene_spans, strip_notes, unify_newlines, Element, Located,
+};
 
 use crate::error::ServiceError;
 use crate::scene_number::printed_numbers;
@@ -58,9 +60,10 @@ pub(crate) fn speakers(text: &str, project: &Project) -> Vec<(String, usize)> {
     let mut speakers: Vec<(String, usize)> = Vec::new();
 
     for located in parse_located(&unify_newlines(text)) {
-        let Element::Character { name: cue, .. } = &located.element else {
+        let Element::Character { name: typed, .. } = &located.element else {
             continue;
         };
+        let cue = &strip_notes(typed);
         let name = project
             .characters
             .iter()
@@ -95,8 +98,9 @@ fn figure_cues(
     }
 
     located.iter().find_map(|l| match &l.element {
-        Element::Character { name, .. } if same_character_name(name, figure) => {
-            Some((name.clone(), vec![name.clone()]))
+        Element::Character { name, .. } if same_character_name(&strip_notes(name), figure) => {
+            let name = strip_notes(name);
+            Some((name.clone(), vec![name]))
         }
         _ => None,
     })

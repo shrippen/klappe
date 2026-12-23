@@ -133,7 +133,7 @@ impl Session {
 pub(super) fn time_of(heading: &str) -> String {
     heading_time(&plain_text(heading))
         .unwrap_or_default()
-        .to_owned()
+        .into_owned()
 }
 
 #[cfg(test)]

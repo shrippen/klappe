@@ -7,7 +7,8 @@ use std::ops::Range;
 
 use klappe_model::{character_key, FormatCheck, FormatChecks};
 
-use crate::assist::heading_time;
+use crate::heading::heading_time;
+use crate::inline::strip_notes;
 use crate::parse::{
     boneyard_spans, heading_prefix, FORCE_ACTION, FORCE_HEADING, NOTE_CLOSE, NOTE_OPEN,
 };
@@ -63,7 +64,7 @@ pub fn check_with(text: &str, checks: &FormatChecks) -> Vec<Finding> {
     let cues = read
         .iter()
         .filter_map(|l| match &l.element {
-            crate::Element::Character { name, .. } => Some(cue_key(name)),
+            crate::Element::Character { name, .. } => Some(cue_key(&strip_notes(name))),
             _ => None,
         })
         .collect();
@@ -255,7 +256,7 @@ fn lowercase_cue(doc: &Doc, line: usize, found: &mut Vec<Finding>) {
     }
     let read = parse_located(&format!("{capitals}\nx"));
     let cue = read.first().is_some_and(
-        |l| matches!(&l.element, crate::Element::Character { name, .. } if doc.knows(name)),
+        |l| matches!(&l.element, crate::Element::Character { name, .. } if doc.knows(&strip_notes(name))),
     );
     if cue {
         found.push(doc.found(line, doc.trimmed(line), FormatCheck::LowercaseCharacter));

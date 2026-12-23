@@ -29,6 +29,11 @@ fn a_page_with_notes_is_the_page_without_them() {
         ("ANNA ([[x]])\nHallo.", "ANNA\nHallo."),
         ("ANNA (V.O. [[X]])\nHallo.", "ANNA (V.O.)\nHallo."),
         ("ANNA\n(*[[x]]*)\nHallo.", "ANNA\nHallo."),
+        ("ANNA (V.O.) ([[x]])\nHallo.", "ANNA (V.O.)\nHallo."),
+        ("ANNA ([[x]]) (V.O.)\nHallo.", "ANNA (V.O.)\nHallo."),
+        ("ANNA (*[[x]]* V.O.)\nHallo.", "ANNA (V.O.)\nHallo."),
+        ("ANNA\n(ist *[[x]]* da)\nHallo.", "ANNA\n(ist da)\nHallo."),
+        ("() [[x]]", "()"),
         (
             "ANNA\n(ist *[[x]] da* jetzt)\nHallo.",
             "ANNA\n(ist *da* jetzt)\nHallo.",
