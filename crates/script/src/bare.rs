@@ -181,13 +181,15 @@ impl<'a> Bare<'a> {
         let mut out = format!("{}{with}", &self.typed[..span.start]);
 
         for (_, cut) in &self.cuts {
-            if cut.start < span.start || cut.end > span.end {
+            // The range may start or end at the blank between two notes: `SAAL[[x]] [[y]]TAG`.
+            let part = cut.start.max(span.start)..cut.end.min(span.end);
+            if part.is_empty() || note_spans(&self.typed[part.clone()]).is_empty() {
                 continue;
             }
-            if self.typed[..cut.start].ends_with(BLANKS) && !out.ends_with(BLANKS) {
+            if self.typed[..part.start].ends_with(BLANKS) && !out.ends_with(BLANKS) {
                 out.push(' ');
             }
-            out.push_str(&self.typed[cut.clone()]);
+            out.push_str(&self.typed[part]);
         }
         out.push_str(&self.typed[span.end..]);
 

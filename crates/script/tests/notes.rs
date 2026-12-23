@@ -6,8 +6,9 @@ use std::collections::BTreeSet;
 use klappe_model::{LineSlack, WordLists};
 use klappe_script::{
     check, find_all, heading_place, heading_setting, heading_time, inline_notes, number_scenes,
-    paginate, parse, parse_located, plain_text, replace_hits, use_words, Case, ContdAfterAction,
-    Element, NumberMode, NumberRules, PageOptions, PageSize, Query, Words, OMITTED_DE,
+    paginate, parse, parse_located, plain_text, replace_hits, use_words, Bare, Case,
+    ContdAfterAction, Element, NumberMode, NumberRules, PageOptions, PageSize, Query, Words,
+    OMITTED_DE,
 };
 
 const NOTES: [&str; 5] = [
@@ -320,6 +321,60 @@ fn replacing_keeps_every_note() {
         let got = got.unwrap_or_default();
         if plain_text(&got) != "Herr Karl geht." || inline_notes(&got) != inline_notes(&variant) {
             failed.insert(format!("{variant:?} -> {got:?}"));
+        }
+    }
+
+    assert_none(&failed);
+}
+
+/// Whatever part of a line is replaced, two notes with a blank between them both stay, also
+/// where that blank is part of the text: `SAAL[[a]] [[b]]#7#`.
+#[test]
+fn a_splice_keeps_every_note() {
+    let mut failed = BTreeSet::new();
+
+    for line in ["INT. SAAL - TAG#7#", "Anna (V.O.) *geht*"] {
+        for variant in places(line)
+            .into_iter()
+            .flat_map(|at| inserted(line, at, "[[a]] [[b]]"))
+        {
+            for bare in [Bare::of(&variant), Bare::heading(&variant)] {
+                let len = bare.text().len();
+                for (from, to) in (0..=len).flat_map(|f| (f..=len).map(move |t| (f, t))) {
+                    let got = bare.splice(from..to, "X");
+                    if inline_notes(&got) != ["a", "b"] {
+                        failed.insert(format!("{variant:?} {from}..{to} -> {got:?}"));
+                    }
+                }
+            }
+        }
+    }
+
+    assert_none(&failed);
+}
+
+/// A new number changes no note of its heading, and numbering again changes nothing.
+#[test]
+fn numbering_keeps_every_note() {
+    let rules = NumberRules {
+        mode: NumberMode::Automatic,
+        first: 1,
+        omitted: OMITTED_DE,
+        locked: &[],
+        holders: &[],
+    };
+    let mut failed = BTreeSet::new();
+
+    for line in ["INT. HOF - TAG#7#", "INT. HOF - TAG #7#", "INT. HOF - TAG"] {
+        let pairs = places(line)
+            .into_iter()
+            .flat_map(|at| inserted(line, at, "[[a]] [[b]]"));
+        for variant in variants(line).into_iter().chain(pairs) {
+            let got = number_scenes(&variant, &rules);
+            let again = number_scenes(&got, &rules);
+            if inline_notes(&got) != inline_notes(&variant) || again != got {
+                failed.insert(format!("{variant:?} -> {got:?} -> {again:?}"));
+            }
         }
     }
 
