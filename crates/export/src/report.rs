@@ -170,7 +170,7 @@ fn worksheet(report: &ReportTable) -> sheet::Sheet<'_> {
 
 /// The PDF writer takes a plan page and sheets after it; a report has sheets only, so its
 /// first sheet stands in as the first page and the rest follow.
-fn write_sheets(mut sheets: Vec<Sheet>, theme: Theme) -> Result<Vec<u8>, ExportError> {
+pub(crate) fn write_sheets(mut sheets: Vec<Sheet>, theme: Theme) -> Result<Vec<u8>, ExportError> {
     let first = sheets.remove(0);
     let doc = Doc {
         width_pt: first.width_pt,

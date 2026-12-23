@@ -9,6 +9,7 @@
 //!                   [--camera <id>]
 //! klappe-cli report --project <folder> --report <szenen|spielorte|figuren|auszug|kontakte|statistik|notizen|revisionen|elemente|
 //!                    dood|dood-orte|dood-elemente|komparsen> --out <file>
+//! klappe-cli report --project <folder> --report verlauf [--sort auftritt|szenen] --out <file>
 //! klappe-cli report --project <folder> --report dialog --figure <id|name> --out <file>
 //!                   [--language de|en]      (pdf, csv, ods or xlsx, by the extension of --out)
 //! klappe-cli script-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
@@ -48,9 +49,9 @@ mod words;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use klappe_services::{
-    builtin_camera_presets, error_text, read_number, ExportFormat, ExportOptions, Field, Language,
-    OnOutside, Orientation, Paper, PaperSetup, Range, Report, ReportFormat, Saved, ScriptFormat,
-    ScriptPaper, Sensor, ShotOrder, Size, Unit,
+    builtin_camera_presets, error_text, read_number, CourseOrder, ExportFormat, ExportOptions,
+    Field, Language, OnOutside, Orientation, Paper, PaperSetup, Range, Report, ReportFormat, Saved,
+    ScriptFormat, ScriptPaper, Sensor, ShotOrder, Size, Unit,
 };
 use open::open_project;
 use script::{
@@ -124,20 +125,25 @@ enum Command {
     /// scripted locations with their shooting locations, the characters by scene, the
     /// extract of the breakdown, the statistics (DB-53) or the dialogue of one character
     /// (DB-52, with --figure), the notes and synopses (K-80), the scenes changed since the last
-    /// locked version (K-53), the elements with their scenes and pages (K-70), or from the
-    /// active shooting schedule the Day out of Days (N-24) and the extras per day (N-25).
+    /// locked version (K-53), the elements with their scenes and pages (K-70), the figures over the
+    /// running time, drawn in the PDF (K-76), or from the active shooting schedule the Day out of
+    /// Days (N-24) and the extras per day (N-25).
     Report {
         /// The project folder.
         #[arg(long)]
         project: PathBuf,
         /// `szenen`, `spielorte`, `figuren`, `auszug`, `kontakte`, `statistik`, `dialog`,
-        /// `notizen`, `revisionen`, `elemente`, `dood`, `dood-orte`, `dood-elemente` or
+        /// `notizen`, `revisionen`, `elemente`, `verlauf`, `dood`, `dood-orte`, `dood-elemente` or
         /// `komparsen`.
         #[arg(long, value_parser = report_arg())]
         report: Report,
         /// The character of `dialog`, by id, name or alias.
         #[arg(long, required_if_eq("report", "dialog"))]
         figure: Option<String>,
+        /// The order of the rows of `verlauf`: `auftritt` (first appearance) or `szenen` (most
+        /// scenes first).
+        #[arg(long, value_parser = order_arg(), default_value = "auftritt")]
+        sort: CourseOrder,
         /// Language of the headings; the system's if left out.
         #[arg(long, value_enum)]
         language: Option<LanguageArg>,
@@ -294,11 +300,12 @@ fn main() -> ExitCode {
             project,
             report,
             figure,
+            sort,
             language,
             out,
         } => write_report(
             &project,
-            (report, figure.as_deref().unwrap_or_default()),
+            (report, figure.as_deref().unwrap_or_default(), sort),
             &out,
             language_of(language),
         ),
@@ -416,10 +423,11 @@ fn rename_figure(project: &Path, (from, to): (&str, &str), language: Language) -
     }
 }
 
-/// Writes `report` (for `dialog`, of the character `figure`); the format is the extension's.
+/// Writes `report` (for `dialog`, of the character `figure`; for `verlauf`, in the order
+/// `sort`); the format is the extension's.
 fn write_report(
     project: &Path,
-    (report, figure): (Report, &str),
+    (report, figure, sort): (Report, &str, CourseOrder),
     out: &Path,
     language: Language,
 ) -> ExitCode {
@@ -438,6 +446,7 @@ fn write_report(
 
                 session.export_dialogue(&id, format, out, language)
             }
+            Report::Course => session.export_course(sort, format, out, language),
             _ => session.export_report(report, format, out, language),
         };
 
@@ -570,6 +579,12 @@ fn format_arg() -> impl TypedValueParser<Value = ExportFormat> {
 
     PossibleValuesParser::new(names)
         .try_map(|name| ExportFormat::from_name(&name).ok_or("unknown format"))
+}
+
+/// The orders of the figures over the running time, listed in --help.
+fn order_arg() -> impl TypedValueParser<Value = CourseOrder> {
+    PossibleValuesParser::new(CourseOrder::ALL.map(CourseOrder::name))
+        .try_map(|name| CourseOrder::from_name(&name).ok_or("unknown order"))
 }
 
 /// The reports by name, listed in --help.

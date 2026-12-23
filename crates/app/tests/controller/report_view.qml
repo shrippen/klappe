@@ -68,7 +68,7 @@ Item {
             view.visible = true
 
             // The list is the controller's, every report once; the revisions wait for a version, those by day for a schedule.
-            if (view.reports.length !== 14 || view.ready.includes("revisionen") || !view.ready.includes("szenen")) {
+            if (view.reports.length !== 15 || view.ready.includes("revisionen") || !view.ready.includes("szenen")) {
                 return fail("the list: " + JSON.stringify(view.reports) + " ready " + JSON.stringify(view.ready))
             }
 
@@ -216,8 +216,25 @@ Item {
         return true
     }
 
+    // The figures over the running time (K-76) come drawn, in the order asked for.
+    function checkCourse() {
+        view.pick("verlauf")
+        const course = view.shown.course
+        if (view.error !== "" || !course || course.rows.length === 0 || course.scenes.length === 0
+                || !named(view, "figureCourse").visible) {
+            return fail("figures over time: " + JSON.stringify(view.shown))
+        }
+        view.order = "szenen"
+        view.refresh()
+        const counts = view.shown.course.rows.map(r => r.marks.length)
+        if (!same(counts, counts.slice().sort((a, b) => b - a))) {
+            return fail("not by scene count: " + JSON.stringify(counts))
+        }
+        return true
+    }
+
     function finish() {
-        if (checkStatistics() && checkDialogue() && checkOtherProject()) {
+        if (checkStatistics() && checkDialogue() && checkCourse() && checkOtherProject()) {
             Qt.exit(0)
         }
     }
