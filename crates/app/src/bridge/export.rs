@@ -10,11 +10,11 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use klappe_services::Language;
 use klappe_services::{
-    error_text, treatment_missing_text, ReportRow, ScriptFormat, ScriptFormatRow,
+    error_text, treatment_missing_text, DocxNotes, ReportRow, ScriptFormat, ScriptFormatRow,
 };
 use klappe_services::{
-    ExportFormat, ExportOptions, Laid, PaperSetup, Report, ReportFormat, ScriptPaper, ServiceError,
-    Session, ShotOrder, Texts, VideoOptions, VideoRange, VideoSize, FFMPEG,
+    ExportFormat, ExportOptions, Laid, PaperSetup, Report, ReportFormat, SceneNumbers, ScriptPaper,
+    ServiceError, Session, ShotOrder, Texts, VideoOptions, VideoRange, VideoSize, FFMPEG,
 };
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -26,6 +26,7 @@ static VIDEO_RUNNING: AtomicBool = AtomicBool::new(false);
 static VIDEO_STOP: AtomicBool = AtomicBool::new(false);
 const PERCENT: usize = 100;
 const SCRIPT_EXTENSION: &str = "pdf";
+const WORD_EXTENSION: &str = "docx";
 /// Between the saved message and what the file lacks on the status line.
 const STATUS_SEPARATOR: &str = " · ";
 /// How long closing the window waits for ffmpeg to be stopped and its file removed.
@@ -462,6 +463,38 @@ impl qobject::Controller {
 
     pub(super) fn script_formats(&self) -> QString {
         q(&serde_json::to_string(&ScriptFormatRow::all()).unwrap_or_default())
+    }
+
+    /// Writes the screenplay to `path` as a Word file; `numbers` is `shown` or `hidden`, `notes`
+    /// `comments` or `left`.
+    pub(super) fn export_script_word(
+        mut self: Pin<&mut Self>,
+        numbers: &QString,
+        notes: &QString,
+        path: &QString,
+    ) -> bool {
+        let language = self.rust().language;
+        let path = fileurl::to_path(&path.to_string());
+        let Some(path) = self.as_mut().named_file(path, WORD_EXTENSION) else {
+            return false;
+        };
+        let Some(s) = self.as_mut().session() else {
+            return false;
+        };
+
+        let numbers = match numbers.to_string().as_str() {
+            "shown" => SceneNumbers::Shown,
+            _ => SceneNumbers::Hidden,
+        };
+        let notes = match notes.to_string().as_str() {
+            "comments" => DocxNotes::Comments,
+            _ => DocxNotes::Left,
+        };
+        let result = s.write_word(&path, numbers, notes);
+
+        self.say_export(&path, result, |()| {
+            saved_text(language, "script.wordSaved", &path)
+        })
     }
 
     pub(super) fn report_list(&self) -> QString {

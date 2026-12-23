@@ -2,7 +2,8 @@
 //! take the same request, one JSON object:
 //!
 //! ```text
-//! { "paper": "a4", "numbers": true, "revisions": true, "scope": "scenes", "selection": "1, 3",
+//! { "paper": "a4", "numbers": true, "revisions": true, "strip": false, "scope": "scenes",
+//!   "selection": "1, 3",
 //!   "highlight": ["ANNA"], "recipients": ["Bert"], "lines": null | { "top_left": …  } }
 //! ```
 
@@ -15,7 +16,8 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use klappe_services::{
     error_text, highlight_colors, Existing, Language, PageLines, PrintOrder, PrintPart,
-    RecipientProblem, Revisions, SceneNumbers, ScriptPaper, ScriptPrint, ServiceError, SheetPage,
+    RecipientProblem, RevisionStrip, Revisions, SceneNumbers, ScriptPaper, ScriptPrint,
+    ServiceError, SheetPage,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -27,6 +29,7 @@ struct Request {
     paper: String,
     numbers: bool,
     revisions: bool,
+    strip: bool,
     scope: String,
     selection: String,
     highlight: Vec<String>,
@@ -51,6 +54,10 @@ impl Request {
             true => SceneNumbers::Shown,
             false => SceneNumbers::Hidden,
         };
+        let revision_strip = match self.strip {
+            true => RevisionStrip::On,
+            false => RevisionStrip::Off,
+        };
 
         PrintOrder {
             print: ScriptPrint {
@@ -59,6 +66,7 @@ impl Request {
                 revisions,
                 watermark: None,
                 highlight: self.highlight,
+                revision_strip,
             },
             part: print_part(&self.scope, self.selection),
             paper: ScriptPaper::from_name(&self.paper).unwrap_or(paper),

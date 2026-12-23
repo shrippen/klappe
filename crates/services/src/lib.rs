@@ -82,6 +82,7 @@ pub use folder::{
     archive_project, folder_named, move_project, rename_project, trash_project, Renamed,
 };
 pub use klappe_export::highlight_colors;
+pub use klappe_script::DocxNotes;
 pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
 pub use lint_text::{lint_fix, lint_lines, lint_rows, FixReach, LintRow};
@@ -110,7 +111,9 @@ pub use recipients::{Existing, Recipient, RecipientProblem};
 pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
 pub use script_format::{ScriptFormat, ScriptLoss};
-pub use script_pages::{PageBreak, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint};
+pub use script_pages::{
+    PageBreak, RevisionStrip, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint,
+};
 pub use script_part::PrintPart;
 pub use script_refs::{ChangeKind, ScriptChange};
 pub use session::track_of;
