@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use klappe_services::{SceneContinued, Session};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
@@ -579,7 +580,12 @@ fn long_project(rows: usize) -> (App, Scratch) {
 
 #[test]
 fn a_page_break_is_a_thin_line_with_the_page_number() {
-    let (mut app, _scratch) = long_project(90);
+    let (_, scratch) = long_project(90);
+    // The rows of page 1 are counted without the lines of K-40.
+    Session::open(&scratch.dir)
+        .and_then(|mut s| s.keep_continued(SceneContinued::Off))
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    let mut app = scratch.app();
     let frame = screen(&mut app, 120, 80);
     let lines: Vec<&str> = frame.lines().collect();
     let at = lines.iter().position(|l| l.contains("Page 2")).unwrap_or(0);

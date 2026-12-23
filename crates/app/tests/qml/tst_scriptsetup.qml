@@ -20,12 +20,13 @@ TestCase {
         property var calls: []
         // The project view takes the setup the controller was given, as the session does.
         property var script: ({ language: "de", words: "local", paper: "a4", contd_after_action: false, line_slack: "off",
-                               scene_numbering: "locked", first_scene: 1 })
+                               scene_numbering: "locked", first_scene: 1, scene_continued: "on", locked_pages: false })
 
-        function setScriptSetup(language, words, paper, contd, slack, numbering, first) {
-            calls.push([language, words, paper, contd, slack, numbering, first])
+        function setScriptSetup(language, words, paper, contd, slack, numbering, first, continued) {
+            calls.push([language, words, paper, contd, slack, numbering, first, continued])
             script = { language: language, words: words, paper: paper, contd_after_action: contd === "on", line_slack: slack,
-                       scene_numbering: numbering, first_scene: first }
+                       scene_numbering: numbering, first_scene: first,
+                       scene_continued: continued, locked_pages: script.locked_pages }
             return true
         }
     }
@@ -46,7 +47,7 @@ TestCase {
     function init() {
         fake.calls = []
         fake.script = { language: "de", words: "local", paper: "a4", contd_after_action: false, line_slack: "off",
-                        scene_numbering: "locked", first_scene: 1 }
+                        scene_numbering: "locked", first_scene: 1, scene_continued: "on", locked_pages: false }
     }
 
     function make(props) {
@@ -75,9 +76,9 @@ TestCase {
         findChild(form, "languageBox").activated(1)
 
         compare(fake.calls, [
-            ["de", "local", "letter", "off", "off", "locked", 1],
-            ["de", "international", "letter", "off", "off", "locked", 1],
-            ["en", "international", "letter", "off", "off", "locked", 1]
+            ["de", "local", "letter", "off", "off", "locked", 1, "on"],
+            ["de", "international", "letter", "off", "off", "locked", 1, "on"],
+            ["en", "international", "letter", "off", "off", "locked", 1, "on"]
         ])
     }
 
@@ -88,7 +89,7 @@ TestCase {
         box.toggle()
         box.toggled()
 
-        compare(fake.calls, [["de", "local", "a4", "on", "off", "locked", 1]])
+        compare(fake.calls, [["de", "local", "a4", "on", "off", "locked", 1, "on"]])
     }
 
     // Off at the start; a toggle sends "on" and the form follows the setup it gets back.
@@ -100,7 +101,7 @@ TestCase {
         box.toggle()
         box.toggled()
 
-        compare(fake.calls, [["de", "local", "a4", "off", "on", "locked", 1]])
+        compare(fake.calls, [["de", "local", "a4", "off", "on", "locked", 1, "on"]])
         verify(box.checked)
     }
 
@@ -110,7 +111,7 @@ TestCase {
         verify(findChild(form, "wordsBox").enabled)
 
         fake.script = { language: "en", words: "local", paper: "a4", contd_after_action: false, line_slack: "off",
-                        scene_numbering: "locked", first_scene: 1 }
+                        scene_numbering: "locked", first_scene: 1, scene_continued: "on", locked_pages: false }
         verify(!findChild(form, "wordsBox").enabled)
     }
 
@@ -126,9 +127,26 @@ TestCase {
         first.valueModified()
 
         compare(fake.calls, [
-            ["de", "local", "a4", "off", "off", "automatic", 1],
-            ["de", "local", "a4", "off", "off", "automatic", 12]
+            ["de", "local", "a4", "off", "off", "automatic", 1, "on"],
+            ["de", "local", "a4", "off", "off", "automatic", 12, "on"]
         ])
+    }
+
+    // K-40: on at the start; the hint only shows where pages are locked.
+    function test_scene_continuations_are_a_switch() {
+        const form = make()
+        const box = findChild(form, "continuedSwitch")
+        verify(box.checked)
+        verify(!findChild(form, "continuedHint").visible)
+
+        box.toggle()
+        box.toggled()
+
+        compare(fake.calls, [["de", "local", "a4", "off", "off", "locked", 1, "off"]])
+        verify(!box.checked)
+
+        fake.script = Object.assign({}, fake.script, { locked_pages: true })
+        verify(findChild(form, "continuedHint").visible)
     }
 
     function test_it_is_english_too() {

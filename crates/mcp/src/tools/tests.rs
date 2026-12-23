@@ -556,3 +556,15 @@ fn no_tool_tells_the_confidential_details() {
         assert!(!text.contains(SECRET), "{name}: {text}");
     }
 }
+
+/// `InsertLineTemplate` takes an index into the view's `templates`: the tool names them, and
+/// what a day is.
+#[test]
+fn the_schedule_tool_names_kinds_numbers_and_templates() {
+    let tool = TOOLS.iter().find(|t| t.name == "schedule");
+    let description = tool.map(|t| t.description).unwrap_or_default();
+
+    for word in ["`kind`", "`number`", "`templates`", "index"] {
+        assert!(description.contains(word), "{word} missing: {description}");
+    }
+}

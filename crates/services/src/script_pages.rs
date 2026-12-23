@@ -9,10 +9,12 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use klappe_export::{
-    Face, Paper, Revised, ScriptLine, ScriptPage, ScriptRun, ScriptSection, ScriptSheet, TitlePage,
-    Underline,
+    Bookmarked, Face, Paper, Revised, ScriptLine, ScriptPage, ScriptRun, ScriptSection,
+    ScriptSheet, TitlePage, Underline,
 };
-use klappe_model::{PageStart, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords};
+use klappe_model::{
+    PageStart, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+};
 use klappe_script::{
     carry, length_text, lines_text, page_starts, paginate_locked, parse_located, title_fields,
     unify_newlines, ContdAfterAction, Element, Located, Marks, PageKind, PageOptions, PageSize,
@@ -23,9 +25,11 @@ pub use klappe_export::SceneNumbers;
 
 use crate::catalog::Language;
 use crate::error::ServiceError;
+use crate::page_lines::{OnPage, Running};
 use crate::scene_number::printed_numbers;
 use crate::script_part::{select, PrintPart};
-use crate::session::{Revision, Revisions};
+use crate::session::{Revision, Revisions, Strip};
+use crate::sides::Speech;
 use crate::versions::text_language;
 
 /// The first line of a page after the first (DB-30).
@@ -88,23 +92,42 @@ impl ScriptPages {
 /// The catalogue key of the title page's bookmark.
 const TITLE_PAGE_KEY: &str = "script.pdfTitlePage";
 
-/// The line above a screenplay's pages in the PDF.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HeaderLine {
+/// Whether each page of a screenplay PDF shows the colour of its revision (K-52).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RevisionStrip {
+    #[default]
     Off,
-    /// The title, and the draft date if the title page has one.
-    Title,
+    On,
 }
 
 /// What a screenplay PDF is asked to be (DB-70).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptPrint {
     pub scene_numbers: SceneNumbers,
-    pub header: HeaderLine,
     /// Used for the words (MORE) and (CONT'D) when the project has no language (DN-05).
     pub language: Language,
     /// Mark what changed since the last locked version (DB-41).
     pub revisions: Revisions,
+    /// The recipient's name, across every page (K-16).
+    pub watermark: Option<String>,
+    /// Figures whose speeches get a colour each, in this order (K-15).
+    pub highlight: Vec<String>,
+    /// A strip in the colour of each page's revision (K-52).
+    pub revision_strip: RevisionStrip,
+}
+
+/// The book as it is, nothing added: the base of a print that names only what it changes.
+impl Default for ScriptPrint {
+    fn default() -> Self {
+        ScriptPrint {
+            scene_numbers: SceneNumbers::Hidden,
+            language: Language::English,
+            revisions: Revisions::Off,
+            watermark: None,
+            highlight: Vec::new(),
+            revision_strip: RevisionStrip::Off,
+        }
+    }
 }
 
 /// A laid-out screenplay, kept for the next export and for the editor.
@@ -118,6 +141,9 @@ pub(crate) struct Layout {
     /// What it was laid out from: the text (as a hash), the setup, the fallback language and
     /// the locked version.
     made_for: Source,
+    /// Whether it was laid out with scene continuations (K-40); a version locked from it
+    /// keeps that.
+    pub(crate) continued: SceneContinued,
 }
 
 /// The pages of the last locked version (DB-34): its text and where each page started.
@@ -126,6 +152,8 @@ pub(crate) struct PageLock {
     pub(crate) id: String,
     pub(crate) text: String,
     pub(crate) starts: Vec<PageStart>,
+    /// Whether its pages carry scene continuations (K-40): it decides, not the project.
+    pub(crate) continued: SceneContinued,
 }
 
 /// The input of a layout, to see whether it is still the one for the text.
@@ -135,6 +163,12 @@ pub(crate) struct Source {
     setup: ScriptSetup,
     fallback: Language,
     lock: Option<String>,
+}
+
+/// Whether scene continuations are laid out: as the locked pages were, else as the project
+/// says (K-40).
+fn continued(setup: &ScriptSetup, lock: Option<&PageLock>) -> SceneContinued {
+    lock.map_or(setup.scene_continued, |l| l.continued)
 }
 
 impl Source {
@@ -196,6 +230,7 @@ pub(crate) fn lay_out(
         options.contd_after_action = ContdAfterAction::On;
     }
     options.line_slack = setup.line_slack;
+    options.scene_continued = continued(setup, lock);
     let starts = lock.map(|l| carry(&l.text, text, &l.starts));
     let pagination = paginate_locked(&elements, &located, &options, &starts.unwrap_or_default());
 
@@ -212,6 +247,7 @@ pub(crate) fn lay_out(
         made_for: Source::of(text, setup, fallback, lock.map(|l| l.id.as_str())),
         pagination,
         located,
+        continued: options.scene_continued,
         title_page: title_fields(text),
         view,
     }
@@ -283,42 +319,47 @@ impl Layout {
         self.made_for == *source
     }
 
-    /// The sheet export prints: the rows of every page as columns, the page number from
-    /// page 2, the title page from the title page keys of the text; with a `revision`, the
-    /// marks of its lines and its header.
-    pub(crate) fn sheet(
-        &self,
-        setup: &ScriptSetup,
-        print: &ScriptPrint,
-        project_title: &str,
-        revision: Option<&Revision>,
-    ) -> ScriptSheet {
-        self.sheet_of(setup, print, project_title, revision, None)
+    /// The title and draft date of the title page, empty where it has none.
+    pub(crate) fn title_and_draft(&self) -> (String, String) {
+        let [title, _, _, _, draft_date, _] =
+            TITLE_KEYS.map(|name| title_key(&self.title_page, name));
+
+        (title, draft_date)
     }
 
-    /// `sheet`, with `keep` (K-12) only the pages of these places among the pages: loose
-    /// sheets like those of a revision, under their own numbers, without title page.
+    /// What the last page is called, `8` or `7A`; empty for a book without pages.
+    pub(crate) fn last_label(&self) -> &str {
+        self.pagination.pages.last().map_or("", |p| &p.label)
+    }
+
+    /// The elements the pages are made of, with their text lines.
+    pub(crate) fn located(&self) -> &[Located] {
+        &self.located
+    }
+
+    /// The sheet export prints: the rows of every page as columns, the head and foot of
+    /// `running`, the title page from the title page keys of the text; with a `revision`, the
+    /// marks of its lines and its header. With `keep` (K-12) only the pages of these places
+    /// among the pages: loose sheets like those of a revision, under their own numbers,
+    /// without title page. The speeches in `speech` are highlighted; `strip` colours the pages.
     pub(crate) fn sheet_of(
         &self,
         setup: &ScriptSetup,
         print: &ScriptPrint,
-        project_title: &str,
+        running: &Running,
         revision: Option<&Revision>,
         keep: Option<&BTreeSet<usize>>,
+        (speech, strip): (&Speech, &Strip),
     ) -> ScriptSheet {
         let only_changed = print.revisions == Revisions::ChangedPages && revision.is_some();
         let loose = only_changed || keep.is_some();
         let (mut above, closing) = self.sections();
-        let pages = self.script_pages(revision, (only_changed, keep), &mut above);
+        let marks = (revision, speech, strip);
+        let pages = self.script_pages(marks, running, (only_changed, keep), &mut above);
 
         // The fields in the order of `TITLE_KEYS`, so a new spelling there reaches the PDF.
         let [title, credit, author, source, draft_date, contact] =
             TITLE_KEYS.map(|name| title_key(&self.title_page, name));
-        let header = match print.header {
-            HeaderLine::Off => None,
-            HeaderLine::Title => Some(header_text(&title, project_title, &draft_date)),
-        };
-
         // The pages of a revision are loose sheets for the ones who have the script already.
         let title_page = match loose {
             true => TitlePage::default(),
@@ -341,11 +382,11 @@ impl Layout {
             title_page,
             pages,
             scene_numbers: print.scene_numbers,
-            header,
             revision: revision.map(|r| r.header.clone()),
             title_page_mark: text_language(setup, print.language).text(TITLE_PAGE_KEY),
             // Loose sheets of a revision are not the script's outline.
             closing_sections: if loose { Vec::new() } else { closing },
+            watermark: print.watermark.clone(),
         }
     }
 
@@ -421,7 +462,8 @@ impl Layout {
     /// `keep` those at its places.
     fn script_pages(
         &self,
-        revision: Option<&Revision>,
+        (revision, speech, strip): (Option<&Revision>, &Speech, &Strip),
+        running: &Running,
         (only_changed, keep): (bool, Option<&BTreeSet<usize>>),
         above: &mut HashMap<usize, Vec<ScriptSection>>,
     ) -> Vec<ScriptPage> {
@@ -440,9 +482,19 @@ impl Layout {
             .filter(|(place, _)| keep.is_none_or(|keep| keep.contains(place)))
             .map(|(_, page)| page)
             .filter(|page| !only_changed || self.page_changed(page, revision))
-            .map(|page| ScriptPage {
-                label: (page.number > 1).then(|| format!("{}.", page.label)),
-                lines: page
+            .map(|page| {
+                // The scene at the top: the last heading up to the first row from the text.
+                // The sheet for struck pages is no scene's.
+                let top = page.lines.iter().find(|l| !l.added);
+                let scene = top
+                    .filter(|_| page.omitted.is_empty())
+                    .and_then(|top| printed.iter().rev().find(|p| p.element <= top.element));
+                let (head, foot) = running.on(&OnPage {
+                    number: page.number,
+                    label: &page.label,
+                    scene: scene.map_or("", |p| &p.number),
+                });
+                let lines = page
                     .lines
                     .iter()
                     .map(|line| ScriptLine {
@@ -450,20 +502,9 @@ impl Layout {
                         col: line.x,
                         text: line.text.clone(),
                         face: face_of(line.kind, Marks::default()),
-                        runs: line
-                            .runs
-                            .iter()
-                            .map(|run| ScriptRun {
-                                start: run.start,
-                                end: run.end,
-                                face: face_of(line.kind, run.marks),
-                                underline: match run.marks.underline {
-                                    true => Underline::Yes,
-                                    false => Underline::No,
-                                },
-                            })
-                            .collect(),
+                        runs: script_runs(line),
                         revised: self.revised(line, revision),
+                        highlight: highlight_of(line, speech),
                         sections: match (line.kind, line.offset) {
                             (PageKind::Heading, 0) => {
                                 above.remove(&line.element).unwrap_or_default()
@@ -471,11 +512,24 @@ impl Layout {
                             _ => Vec::new(),
                         },
                         scene_number: match (line.kind, line.offset) {
-                            (PageKind::Heading, 0) => number_of(line.element),
+                            (PageKind::Heading | PageKind::ContinuedTop, 0) => {
+                                number_of(line.element)
+                            }
                             _ => None,
                         },
+                        bookmarked: match line.kind {
+                            PageKind::ContinuedTop => Bookmarked::No,
+                            _ => Bookmarked::Yes,
+                        },
                     })
-                    .collect(),
+                    .collect();
+
+                ScriptPage {
+                    lines,
+                    head,
+                    foot,
+                    strip: strip.of(page),
+                }
             })
             .collect()
     }
@@ -532,6 +586,33 @@ impl Layout {
     }
 }
 
+/// The sections of a row in a face of their own.
+fn script_runs(line: &klappe_script::Line) -> Vec<ScriptRun> {
+    line.runs
+        .iter()
+        .map(|run| ScriptRun {
+            start: run.start,
+            end: run.end,
+            face: face_of(line.kind, run.marks),
+            underline: match run.marks.underline {
+                true => Underline::Yes,
+                false => Underline::No,
+            },
+        })
+        .collect()
+}
+
+/// The highlighted speaker of a row: of the name (also the repeated one), parentheticals and
+/// dialogue; `(MORE)` stays plain.
+fn highlight_of(line: &klappe_script::Line, speech: &Speech) -> Option<usize> {
+    let spoken = matches!(
+        line.kind,
+        PageKind::Character | PageKind::Parenthetical | PageKind::Dialogue | PageKind::Lyrics
+    );
+
+    speech.get(&line.element).copied().filter(|_| spoken)
+}
+
 /// A printed row with a revision mark.
 pub(crate) struct MarkedRow {
     /// The text line (from 0) the row is from.
@@ -551,20 +632,6 @@ fn face_of(kind: PageKind, marks: Marks) -> Face {
         (true, false) => Face::Bold,
         (false, true) => Face::Italic,
         (true, true) => Face::BoldItalic,
-    }
-}
-
-/// `Title - Draft date`; the project's title if the title page has none.
-fn header_text(title: &str, project_title: &str, draft_date: &str) -> String {
-    let title = if title.is_empty() {
-        project_title
-    } else {
-        title
-    };
-
-    match draft_date.is_empty() {
-        true => title.to_owned(),
-        false => format!("{title} - {draft_date}"),
     }
 }
 

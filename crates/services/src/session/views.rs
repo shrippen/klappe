@@ -174,6 +174,14 @@ impl Session {
         overview
     }
 
+    /// The screenplay's setup as the project form shows it.
+    fn script_row(&self) -> ScriptRow {
+        ScriptRow {
+            locked_pages: self.page_lock_id().is_some(),
+            ..ScriptRow::from(&self.project.script)
+        }
+    }
+
     /// The lists of the project view.
     pub fn overview(&self) -> Overview {
         let project = self.project();
@@ -224,11 +232,7 @@ impl Session {
                 })
                 .into(),
             video: crate::video_options::video_choices(),
-            reports_ready: Report::ALL
-                .into_iter()
-                .filter(|r| r.possible(self.versions().len()))
-                .map(Report::name)
-                .collect(),
+            reports_ready: self.reports_ready(),
             report_formats: ReportFormat::ALL.map(ReportFormat::name).into(),
             views: self
                 .saved_views()
@@ -248,11 +252,23 @@ impl Session {
             departments: Department::ALL.map(Department::name).into(),
             castings: self.casting_rows(),
             numbers_locked: project.team.numbers_locked,
-            script: ScriptRow::from(&project.script),
+            script: self.script_row(),
             format_checks: project.format_checks,
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
             script_versions: self.versions().len(),
         }
+    }
+
+    /// The names of the reports that can be written now.
+    fn reports_ready(&self) -> Vec<&'static str> {
+        let versions = self.versions().len();
+        let days = self.report_days();
+
+        Report::ALL
+            .into_iter()
+            .filter(|r| r.possible(versions, days))
+            .map(Report::name)
+            .collect()
     }
 
     /// What a camera sees at the playhead as pixels, `width_px` wide (LH-36, LH-99): that of

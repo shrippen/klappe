@@ -16,16 +16,29 @@ import Kante
 KanteListView {
     id: sheetList
 
+    /// What the page is scaled to: the view's width, or so that one page shows whole.
+    enum Fit {
+        Width,
+        Page
+    }
+
     required property var controller
     required property var texts
-    /// `{ fontPt, ascentPt, pages: [{ width, height, texts: [{ x, y, bold, italic, underline, text }] }] }`.
+    property int fit: PrintView.Fit.Width
+    /// `{ fontPt, ascentPt, pages: [{ width, height, watermark: null | { x, y, size, angle, text },
+    ///    boxes: [{ x, y, width, height, color }],
+    ///    texts: [{ x, y, bold, italic, underline, text, shaded }] }] }`.
     property var sheet: ({ fontPt: 0, ascentPt: 0, pages: [] })
     /// Pixels per point: a 96 dpi screen shows the paper at its size; a narrower view less.
     readonly property real fullScale: 96 / 72
     readonly property real pageWidth: sheet.pages.length > 0 ? sheet.pages[0].width : 1
     /// Leaves the bar's room whether it shows or not: a zoom that followed the bar would hide
     /// the bar by shrinking the page, then show it again, without end.
-    readonly property real zoom: Math.min(fullScale, (width - barWidth - 2 * Kirigami.Units.largeSpacing) / pageWidth)
+    readonly property real widthZoom: (width - barWidth - 2 * Kirigami.Units.largeSpacing) / pageWidth
+    readonly property real pageHeight: sheet.pages.length > 0 ? sheet.pages[0].height : 1
+    readonly property real zoom: fit === PrintView.Fit.Width
+        ? Math.min(fullScale, widthZoom)
+        : Math.min(fullScale, widthZoom, (height - 2 * Kirigami.Units.largeSpacing) / pageHeight)
 
     /// The index of the title page among the pages, -1 without one: a click on it asks for the form.
     property int titleIndex: -1
@@ -81,6 +94,43 @@ KanteListView {
             height: page.modelData.height
             transform: Scale { xScale: sheetList.zoom; yScale: sheetList.zoom }
 
+            // The recipient's name (K-16), under the lines: it rises from its baseline's start.
+            Repeater {
+                model: page.modelData.watermark ? [page.modelData.watermark] : []
+                delegate: Text {
+                    id: mark
+                    required property var modelData
+                    objectName: "watermark"
+                    x: modelData.x
+                    y: modelData.y - baselineOffset
+                    text: modelData.text
+                    textFormat: Text.PlainText
+                    font.family: KanteStyle.monoFamily
+                    font.pixelSize: Math.max(1, Math.round(modelData.size))
+                    font.bold: true
+                    color: KanteStyle.frameColor
+                    transform: Rotation {
+                        origin.y: mark.baselineOffset
+                        angle: -mark.modelData.angle
+                    }
+                }
+            }
+
+            // Highlighted speeches (K-15), under the text.
+            Repeater {
+                model: page.modelData.boxes
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    objectName: "box." + index
+                    x: modelData.x
+                    y: modelData.y
+                    width: modelData.width
+                    height: modelData.height
+                    color: modelData.color
+                }
+            }
+
             Repeater {
                 model: page.modelData.texts
                 delegate: Text {
@@ -96,7 +146,8 @@ KanteListView {
                     font.bold: modelData.bold
                     font.italic: modelData.italic
                     font.underline: modelData.underline
-                    color: KanteStyle.textColor
+                    // The fields are light in every theme: dark ink on them.
+                    color: modelData.shaded ? KanteStyle.stripInk : KanteStyle.textColor
                 }
             }
         }

@@ -4,8 +4,9 @@
 //! as they print (D-15).
 //!
 //! ```text
-//! title page (optional)   then per page:  header · · · · · page number
+//! title page (optional)   then per page:  head    left · · · centre · · · right
 //!                                         row 0   column 0 ………………… column 59
+//!                                         foot    left · · · centre · · · right
 //!
 //! ScriptSheet ─► sheet_pages (texts in points) ─┬─► PDF
 //!                                                └─► the editor's print view
@@ -13,13 +14,21 @@
 //!
 //! One column is 1/10 inch (7.2 pt, Courier 12 pt), one row 1/6 inch (12 pt).
 
+mod highlight;
+mod strip;
+
 use std::fmt::Write;
 
-use klappe_model::Paper;
+use klappe_model::{Paper, RevisionColor};
 
 use crate::canvas::num;
 use crate::layout::{paper_mm, PT_PER_MM};
+use crate::page_lines::PageLine;
 use crate::pdf::{pdf_string, write_text, Bookmark, DocInfo, TextPage};
+use crate::watermark::Watermark;
+use crate::winansi::printed;
+
+pub use highlight::PlacedBox;
 
 const COLUMN_PT: f64 = 7.2;
 pub(crate) const ROW_PT: f64 = 12.0;
@@ -31,8 +40,11 @@ const LEFT_PT: f64 = 108.0;
 pub(crate) const TOP_PT: f64 = 72.0;
 /// The foot of the text: this many points above the bottom edge.
 pub(crate) const BOTTOM_PT: f64 = 60.0;
-/// Baseline of the line of page number and header: half an inch down.
+/// Baseline of the head of a page: half an inch down.
 const HEADER_BASELINE_PT: f64 = 46.0;
+/// Baseline of the foot of a page, this far above the bottom edge: half an inch, below the
+/// last row of text.
+const FOOT_BASELINE_PT: f64 = 36.0;
 /// Distance of the baseline from the top of its row.
 pub const ASCENT_PT: f64 = 10.0;
 /// Where the title starts on the title page: a third down.
@@ -104,6 +116,15 @@ pub struct ScriptSection {
     pub title: String,
 }
 
+/// Whether a line with a scene number gets a bookmark in the PDF.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bookmarked {
+    #[default]
+    Yes,
+    /// It repeats the number: the scene started on an earlier page (K-40).
+    No,
+}
+
 /// Text at a column and row of a page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptLine {
@@ -116,18 +137,32 @@ pub struct ScriptLine {
     pub face: Face,
     /// Sections of the text in a face of their own, ascending; text between them has `face`.
     pub runs: Vec<ScriptRun>,
-    /// The number of the scene a heading starts: printed at both sides if asked for.
+    /// The number of the line's scene, on its heading and on `CONTINUED:`: printed at both
+    /// sides if asked for.
     pub scene_number: Option<String>,
     /// The sections that stand above the scene this heading starts, outermost first.
     pub sections: Vec<ScriptSection>,
     pub revised: Revised,
+    /// The place of its speaker among the highlighted figures (K-15): picks the colour.
+    pub highlight: Option<usize>,
+    pub bookmarked: Bookmarked,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ScriptPage {
-    /// Shown top right, e.g. `2.`; the first page has none.
-    pub label: Option<String>,
     pub lines: Vec<ScriptLine>,
+    /// The texts above and below the rows, e.g. the page number `2.` top right.
+    pub head: PageLine,
+    pub foot: PageLine,
+    /// The revision the sheet belongs to (K-52): a strip down the right side and its name.
+    pub strip: Option<SheetRevision>,
+}
+
+/// The revision of a sheet: the colour of its strip and the name beside it, `Blue 2`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetRevision {
+    pub color: RevisionColor,
+    pub name: String,
 }
 
 /// The title page, from the title page keys of the screenplay. Empty parts are left out.
@@ -162,14 +197,14 @@ pub struct ScriptSheet {
     pub title_page: TitlePage,
     pub pages: Vec<ScriptPage>,
     pub scene_numbers: SceneNumbers,
-    /// A line at the top left of every page but the title page, e.g. the title and draft.
-    pub header: Option<String>,
     /// A line above the page number of every page but the title page, e.g. `Revision Blau`.
     pub revision: Option<String>,
     /// The bookmark of the title page, in the reader's language; none, no bookmark.
     pub title_page_mark: String,
     /// The sections after the last scene, at the end of the last page.
     pub closing_sections: Vec<ScriptSection>,
+    /// The recipient's name, across every page (K-16).
+    pub watermark: Option<String>,
 }
 
 /// A text on a page: `x_pt` from the left edge, its baseline `baseline_pt` below the top.
@@ -188,6 +223,10 @@ pub struct SheetPage {
     pub width_pt: f64,
     pub height_pt: f64,
     pub texts: Vec<Placed>,
+    /// Under the texts.
+    pub watermark: Option<Watermark>,
+    /// Coloured fields under the texts (K-15).
+    pub boxes: Vec<PlacedBox>,
 }
 
 /// The paper upright, in points.
@@ -201,25 +240,28 @@ pub(crate) fn size_pt(paper: Paper) -> (f64, f64) {
 /// least one page.
 pub(crate) fn sheet_pages(sheet: &ScriptSheet) -> Vec<SheetPage> {
     let (width_pt, height_pt) = size_pt(sheet.paper);
-    let page = |texts| SheetPage {
+    let name = sheet.watermark.as_deref().unwrap_or_default();
+    let watermark = Watermark::across(name, width_pt, height_pt);
+    let page = |texts, boxes| SheetPage {
         width_pt,
         height_pt,
         texts,
+        boxes,
+        watermark: watermark.clone(),
     };
     let mut pages = Vec::new();
 
     if !sheet.title_page.is_empty() {
-        pages.push(page(title_texts(
-            &sheet.title_page,
-            sheet.columns,
-            height_pt,
-        )));
+        let texts = title_texts(&sheet.title_page, sheet.columns, height_pt);
+        pages.push(page(texts, Vec::new()));
     }
     for one in &sheet.pages {
-        pages.push(page(page_texts(sheet, one)));
+        let mut boxes = highlight::boxes(one);
+        boxes.extend(strip::boxes(sheet, one));
+        pages.push(page(page_texts(sheet, one), boxes));
     }
     if pages.is_empty() {
-        pages.push(page(Vec::new()));
+        pages.push(page(Vec::new(), Vec::new()));
     }
 
     pages
@@ -287,7 +329,11 @@ fn bookmarks(sheet: &ScriptSheet) -> Vec<Bookmark> {
     }
 
     for (i, page) in sheet.pages.iter().enumerate() {
-        for line in page.lines.iter().filter(|l| l.scene_number.is_some()) {
+        let starts = page
+            .lines
+            .iter()
+            .filter(|l| l.bookmarked == Bookmarked::Yes);
+        for line in starts.filter(|l| l.scene_number.is_some()) {
             let y_pt = height_pt - (TOP_PT + line.row as f64 * ROW_PT);
             for one in &line.sections {
                 section_mark(&mut marks, &mut open, one, first + i, y_pt);
@@ -341,9 +387,14 @@ fn section_mark(
     open.push(one.depth);
 }
 
-/// The texts of a page as PDF operators.
+/// A page as PDF operators, from the bottom up: watermark, highlight fields, texts.
 fn content(page: &SheetPage) -> String {
-    let mut out = String::new();
+    let mark = page.watermark.as_ref();
+    let mut out = mark.map(|m| m.ops(page.height_pt)).unwrap_or_default();
+    // The fields over it, the text over both.
+    for field in &page.boxes {
+        highlight::ops(&mut out, field, page.height_pt);
+    }
     for placed in &page.texts {
         text_ops(&mut out, placed, page.height_pt);
     }
@@ -381,7 +432,7 @@ fn text_ops(out: &mut String, placed: &Placed, height_pt: f64) {
         num(UNDERLINE_PT),
         num(placed.x_pt),
         num(under_pt),
-        num(placed.x_pt + width_pt(placed.text.trim_end())),
+        num(placed.x_pt + printed_pt(&placed.text)),
         num(under_pt)
     );
 }
@@ -434,18 +485,23 @@ fn width_pt(text: &str) -> f64 {
     text.chars().count() as f64 * COLUMN_PT
 }
 
+/// As wide as what is printed of it, without the spaces at the end.
+fn printed_pt(text: &str) -> f64 {
+    width_pt(printed(text).trim_end())
+}
+
 /// The right edge of the text.
 fn right_pt(columns: usize) -> f64 {
     LEFT_PT + columns as f64 * COLUMN_PT
 }
 
 /// Where a revision mark stands: right of the text, and of the scene number if the line has
-/// one. Where that would end within 10 mm of the paper's edge, it stands left of the number
+/// one. Where that would end past `limit_pt` (10 mm from the paper's edge, or the revision
+/// strip), it stands left of the number
 /// (or of the text without one) on the left instead, so it is printed and covers nothing.
-fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, mark: &str) -> f64 {
+fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, (mark, limit_pt): (&str, f64)) -> f64 {
     let gap_pt = NUMBER_GAP_COLUMNS as f64 * COLUMN_PT;
     let beside_pt = right_pt(sheet.columns) + gap_pt + number.map_or(0.0, |n| width_pt(n) + gap_pt);
-    let limit_pt = size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT;
 
     if beside_pt + width_pt(mark) <= limit_pt {
         return beside_pt;
@@ -456,21 +512,39 @@ fn mark_x_pt(sheet: &ScriptSheet, number: Option<&String>, mark: &str) -> f64 {
     LEFT_PT - gap_pt - number_pt - width_pt(mark)
 }
 
+/// A head or foot with its baseline `at_pt` below the top.
+fn place_fields(out: &mut Vec<Placed>, line: &PageLine, columns: usize, at_pt: f64) {
+    for (col, text) in line.fitted(columns) {
+        let x_pt = LEFT_PT + col as f64 * COLUMN_PT;
+        place(out, Face::Regular, x_pt, at_pt, &text);
+    }
+}
+
 fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
     let mut out = Vec::new();
+    let mark_limit_pt = match page.strip {
+        Some(_) => strip::limit_pt(sheet),
+        None => size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT,
+    };
 
-    if let Some(header) = &sheet.header {
-        place(&mut out, Face::Regular, LEFT_PT, HEADER_BASELINE_PT, header);
-    }
+    // The name of the sheet's revision stands on the line above the head; the line of the
+    // running revision, if any, then shares it, left of the name.
+    let name = page.strip.as_ref().map(|s| s.name.as_str());
+    let (header_end_pt, header_at_pt) = match name {
+        Some(name) => {
+            let x_pt = strip::name_x_pt(sheet, name);
+            place(&mut out, Face::Regular, x_pt, strip::NAME_BASELINE_PT, name);
+            (x_pt - COLUMN_PT, strip::NAME_BASELINE_PT)
+        }
+        None => (right_pt(sheet.columns), HEADER_BASELINE_PT - ROW_PT),
+    };
     if let Some(revision) = &sheet.revision {
-        let x_pt = right_pt(sheet.columns) - width_pt(revision);
-        let at_pt = HEADER_BASELINE_PT - ROW_PT;
-        place(&mut out, Face::Regular, x_pt, at_pt, revision);
+        let x_pt = header_end_pt - width_pt(revision);
+        place(&mut out, Face::Regular, x_pt, header_at_pt, revision);
     }
-    if let Some(label) = &page.label {
-        let x_pt = right_pt(sheet.columns) - width_pt(label);
-        place(&mut out, Face::Regular, x_pt, HEADER_BASELINE_PT, label);
-    }
+    let foot_pt = size_pt(sheet.paper).1 - FOOT_BASELINE_PT;
+    place_fields(&mut out, &page.head, sheet.columns, HEADER_BASELINE_PT);
+    place_fields(&mut out, &page.foot, sheet.columns, foot_pt);
 
     for line in &page.lines {
         let at_pt = TOP_PT + line.row as f64 * ROW_PT + ASCENT_PT;
@@ -482,7 +556,7 @@ fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
             .as_ref()
             .filter(|_| sheet.scene_numbers == SceneNumbers::Shown);
         if let Revised::Marked(mark) = line.revised {
-            let mark_pt = mark_x_pt(sheet, number, mark);
+            let mark_pt = mark_x_pt(sheet, number, (mark, mark_limit_pt));
             place(&mut out, Face::Regular, mark_pt, at_pt, mark);
         }
 

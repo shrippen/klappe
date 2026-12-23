@@ -14,11 +14,11 @@ welchem Tag gebraucht wird. Quelle für Dispo und Kalender (später).
 | Nr | Anforderung | Stufe |
 |---|---|---|
 | DP-01 | Beliebig viele Drehplanversionen mit Namen; höchstens eine ist aktiv. Die erste wird aktiv; wird die aktive gelöscht, ist keine aktiv. Dispo und Berichte nehmen die aktive. | 1 |
-| DP-02 | Drehtage in Reihenfolge, je mit Datum (frei, auch leer) und Unit (1 bis 255, F-04). | 1 |
-| DP-03 | Streifen je Drehtag in Drehreihenfolge: Szene, Umzug, Pause; Umzug und Pause mit Notiz. Eine Szene steht je Version höchstens einmal. | 1 |
+| DP-02 | Drehtage in Reihenfolge, je mit Datum (frei, auch leer), Unit (1 bis 255, F-04) und Art (Drehtag, drehfrei, Reisetag); nur Drehtage sind nummeriert und zählen im Day out of Days als Arbeit. | 1 |
+| DP-03 | Streifen je Drehtag in Drehreihenfolge: Szene und freie Zeilen (Umzug, Pause, Umbau, Kostümwechsel, Banner), diese mit Notiz, Dauer und „nicht drucken“; das Projekt merkt sich freie Zeilen als Vorlagen. Eine Szene steht je Version höchstens einmal. | 1 |
 | DP-04 | Ungeplant: die Einträge des Registers (Szenen und Content Items), die in der Version auf keinem Tag stehen, in der Folge des Registers; Szenen, die nicht mehr im Buch stehen, gekennzeichnet. | 1 |
-| DP-05 | Tagessummen: Zahl der Szenen, Länge in Achtelseiten, Vorstopp, geplante Drehdauer. | 1 |
-| DP-06 | Day out of Days je Figur: Start (SW), Arbeit (W), Ende (WF), Start und Ende an einem Tag (SWF), Halten (H) zwischen zwei Arbeitstagen; dazu Arbeitstage, Haltetage, erster und letzter Tag. Gezählt werden Kalendertage: zwei Units am selben Datum sind ein Tag, die Daten stehen in ihrer Folge, ein Tag ohne Datum an seinem Platz im Plan. Figuren der Szene: sprechende aus dem Buch und die stummen des Szenenblatts. | 1 |
+| DP-05 | Tagessummen: Zahl der Szenen, Länge in Achtelseiten, Vorstopp, geplante Drehdauer; die Zeit der freien Zeilen zählt in die Drehdauer und steht zusätzlich da. | 1 |
+| DP-06 | Day out of Days je Figur: Start (SW), Arbeit (W), Ende (WF), Start und Ende an einem Tag (SWF), Halten (H) zwischen zwei Arbeitstagen, außer an Tagen ohne Szene; dazu Arbeitstage, Haltetage, erster und letzter Tag. Gezählt werden Kalendertage: zwei Units am selben Datum sind ein Tag, die Daten stehen in ihrer Folge, ein Tag ohne Datum an seinem Platz im Plan. Figuren der Szene: sprechende aus dem Buch und die stummen des Szenenblatts. | 1 |
 | DP-07 | Stripboard im Fenster: Streifen ziehen, zwischen Tagen und in die Ungeplanten; Farbe nach Innen/Außen und Tag/Nacht; Cast-Nummern statt Namen. | 2 |
 | DP-08 | Versionen nebeneinander vergleichen (Yamdu: nicht aktive Pläne neben dem aktiven). | 2 |
 | DP-09 | Day out of Days auch je Drehort und je Element-Kategorie; Ausgabe als PDF, ODS, XLSX, CSV wie die Berichte (DB-61). | 2 |

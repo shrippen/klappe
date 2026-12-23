@@ -18,6 +18,7 @@ mod blocked;
 mod book;
 mod book_links;
 mod breakdown;
+mod day_report;
 mod element_report;
 mod export;
 mod fade;
@@ -34,6 +35,7 @@ mod notes;
 mod numbering;
 mod objects;
 mod outside;
+mod page_lines;
 mod pages;
 mod photos;
 mod pick;
@@ -41,6 +43,7 @@ mod places;
 mod plan_view;
 mod playback;
 mod questions;
+mod recipients;
 mod report;
 mod retime;
 mod revision_report;
@@ -48,6 +51,7 @@ mod saved;
 mod scene;
 mod scene_book;
 mod schedule;
+mod schedule_auto;
 mod script_export;
 mod script_pages;
 mod set_data;
@@ -83,13 +87,13 @@ pub use places::PlaceAnswer;
 pub use questions::Answered;
 pub use questions::{AnswerLine, BookQuestion, QuestionKey};
 pub use retime::{Grab, TimeSnap};
-pub use script_pages::Laid;
+pub use script_pages::{Laid, PrintOrder};
 pub use speech::{Speech, SpokenLine};
 pub use statistics::DialogueFigure;
 pub use timeline::track_of;
 pub use treatment::treatment_missing_text;
-pub(crate) use versions::Revision;
 pub use versions::{Draft, Revisions};
+pub(crate) use versions::{Revision, Strip};
 pub use video::{frame_count as video_frame_count, VideoJob};
 
 /// Groups of the plan the timeline's layer switches show or hide.
@@ -213,6 +217,8 @@ pub struct Session {
     plan: usize,
     time_s: f64,
     selected_shot: Option<String>,
+    /// The version of the shooting schedule the window shows; `None`: the active one.
+    shown_schedule: Option<String>,
     plan_view: PlanView,
     locked_layers: HashSet<Layer>,
     snapping: Snapping,
@@ -239,6 +245,9 @@ pub struct Session {
     through_from_plan: bool,
     /// The screenplay as last laid out on pages (DN-02); only `paginate` changes it.
     layout: Option<crate::script_pages::Layout>,
+    /// The layout of the last print preview (D-81), kept apart from the window's: switches
+    /// that change no page break must not lay the book out again.
+    preview_layout: Option<crate::script_pages::Layout>,
     /// Each scene's length in the last `paginate`, by scene id: it stays the scene's while
     /// typing moves its heading to another line (DN-02: the last calculation until the next).
     lengths: std::collections::HashMap<String, crate::script_pages::SceneSpan>,

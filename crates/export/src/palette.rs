@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use klappe_model::RevisionColor;
 use serde_json::Value;
 
 use crate::error::ExportError;
@@ -81,6 +82,68 @@ impl Palette {
             .copied()
             .ok_or_else(|| ExportError::Palette(format!("no semantic colour {name}")))
     }
+}
+
+/// The tones a screenplay highlights speeches with (K-15), in the order they are given out:
+/// light ones, black text reads well on them. From the light strip colours (yellow, blue,
+/// green) and the exposure scale (pink).
+const HIGHLIGHTS: [(&[&str], &str); 4] = [
+    (&["strip", "light"], "ext-day"),
+    (&["strip", "light"], "int-night"),
+    (&["strip", "light"], "ext-night"),
+    (&["exposure"], "pink"),
+];
+
+/// The colour of the `nth` highlighted figure, from the first again when they run out; `None`
+/// only for a palette that lacks one.
+pub(crate) fn highlight(nth: usize) -> Option<[u8; 3]> {
+    highlight_once(nth.checked_rem(highlights().len())?)
+}
+
+/// The `nth` tone, `None` past the last.
+pub(crate) fn highlight_once(nth: usize) -> Option<[u8; 3]> {
+    let tone = highlights().get(nth)?;
+
+    Some([tone.r, tone.g, tone.b])
+}
+
+/// The colour of a revision on paper (K-52), from Kante's `revision` group: the readings for
+/// dark screens, as they are the colours of the papers themselves;
+/// `None` only for a palette that lacks it.
+pub(crate) fn revision(color: RevisionColor) -> Option<[u8; 3]> {
+    static ROOT: OnceLock<Value> = OnceLock::new();
+
+    // White comes back after the ninth: only its light reading, a grey, shows on paper.
+    let reading = match color {
+        RevisionColor::White => "light",
+        _ => "dark",
+    };
+    let root = ROOT.get_or_init(|| serde_json::from_str(PALETTE_JSON).unwrap_or_default());
+    let text = root
+        .get("revision")?
+        .get(reading)?
+        .get(color.name())?
+        .as_str()?;
+    let tone = Rgb::parse(text)?;
+
+    Some([tone.r, tone.g, tone.b])
+}
+
+fn highlights() -> &'static [Rgb] {
+    static TONES: OnceLock<Vec<Rgb>> = OnceLock::new();
+
+    TONES.get_or_init(|| highlight_tones(PALETTE_JSON))
+}
+
+fn highlight_tones(json: &str) -> Vec<Rgb> {
+    let root: Value = serde_json::from_str(json).unwrap_or_default();
+    let tone = |(path, key): &(&[&str], &str)| {
+        let group = path.iter().try_fold(&root, |v, name| v.get(name))?;
+
+        group.get(key).and_then(Value::as_str).and_then(Rgb::parse)
+    };
+
+    HIGHLIGHTS.iter().filter_map(tone).collect()
 }
 
 #[derive(Debug)]

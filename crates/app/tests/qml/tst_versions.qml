@@ -155,6 +155,20 @@ VersionsBase {
         compare(fake.calls[fake.calls.length - 1], "remove:v0")
     }
 
+    function test_delete_of_a_version_with_pages_warns_of_new_colours() {
+        lockedTwice()
+        const view = make()
+        const ask = view.removeDialog
+
+        ask.ask({ id: "v0", name: "Drehfassung", hasPages: true })
+        tryCompare(ask, "opened", true)
+
+        compare(findChild(ask, "question").text,
+                "Fassung „Drehfassung“ löschen? Ihr Text geht verloren; die Szenennummern bleiben gesperrt."
+                + " Seiten können danach eine andere Revisionsfarbe haben.")
+        ask.close()
+    }
+
     // The last version kept the page starts: without it the book is laid out anew, so the
     // window must ask for the new layout (the real call changes nothing else it could notice).
     function test_deleting_a_version_lays_the_book_out_anew() {

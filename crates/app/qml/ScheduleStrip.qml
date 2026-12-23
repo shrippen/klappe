@@ -5,8 +5,9 @@ import Kante
 import "ScheduleData.js" as ScheduleData
 
 // D-79: one strip of the board. A scene in its stripboard colour (int/ext, day/night), the words
-// always on it, its synopsis as a second line; a scene without either word, a move and a break on
-// the theme's neutral surface.
+// always on it, its synopsis as a second line; a scene without either word and a free line (N-02)
+// on the theme's neutral surface, a banner's words across it. A free line shows its time and
+// whether it stays off the print.
 //
 //  ┌ 12  INT  TAG   SÄNGERSAAL                        1 3/8   1, 2, 5 ┐
 //  │     Anna findet den Brief.                                       │
@@ -15,25 +16,29 @@ Rectangle {
     id: strip
 
     required property var texts
-    /// The strip as `scheduleJson` has it (`kind` "scene", "move" or "break").
+    /// The strip as `scheduleJson` has it (`kind` "scene" or a free line's).
     required property var info
     /// The scene on view.
     property bool current: false
 
     readonly property bool scene: info.kind === "scene"
+    readonly property bool banner: info.kind === "banner"
     readonly property bool coloured: scene && (info.tone || "") !== ""
     readonly property color ink: coloured ? KanteStyle.stripInk : KanteStyle.textColor
     readonly property color dimInk: coloured ? KanteStyle.stripInkDim : KanteStyle.mutedTextColor
     readonly property font figureFont: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
-    readonly property string title: !scene ? texts.t("schedule." + info.kind)
+    readonly property string title: banner && info.note ? info.note
+        : !scene ? texts.t("schedule." + info.kind)
         : (info.place || info.heading || texts.t("scene.notInBook"))
-    readonly property string second: scene ? (info.synopsis || "") : (info.note || "")
+    readonly property string second: scene ? (info.synopsis || "") : banner ? "" : (info.note || "")
     /// Who or where cannot be had on the strip's day (N-51); empty for nothing.
     readonly property string warning: ScheduleData.blockedText(texts, info.blocked)
     /// What a screen reader says of the strip.
     readonly property string description: {
         if (!scene) {
-            return [title, second].filter(s => s !== "").join(", ")
+            const time = info.duration ? texts.t("schedule.durationOf", { time: info.duration }) : ""
+            const hidden = info.no_print ? texts.t("schedule.noPrintMark") : ""
+            return [title, second, time, hidden].filter(s => s !== "").join(", ")
         }
         const parts = [info.number, info.setting, info.time, title]
         if (info.length) {
@@ -118,10 +123,28 @@ Rectangle {
                 text: strip.title
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
+                horizontalAlignment: strip.banner ? Text.AlignHCenter : Text.AlignLeft
                 color: strip.ink
+                font.bold: strip.banner
                 font.family: KanteStyle.defaultFont.family
                 font.pointSize: KanteStyle.defaultFont.pointSize
                 font.strikeout: strip.info.not_in_book === true
+            }
+            Text {
+                objectName: "noPrint"
+                color: strip.dimInk
+                font: KanteStyle.smallFont
+                textFormat: Text.PlainText
+                visible: strip.info.no_print === true
+                text: strip.texts.t("schedule.noPrintMark")
+            }
+            Text {
+                objectName: "duration"
+                color: strip.ink
+                font: strip.figureFont
+                textFormat: Text.PlainText
+                visible: text !== ""
+                text: strip.info.duration || ""
             }
             Text {
                 objectName: "cut"

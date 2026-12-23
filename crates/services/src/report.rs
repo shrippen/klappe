@@ -27,11 +27,19 @@ pub enum Report {
     /// The actors of each agency with the agency's contact and their roles (N-54). It holds
     /// confidential data, as the contact list does.
     Agencies,
+    /// Which role works on which shooting day (N-24, Day out of Days).
+    Dood,
+    /// The Day out of Days of the shooting locations.
+    DoodPlaces,
+    /// The Day out of Days of the elements.
+    DoodElements,
+    /// The head count of the groups of extras per shooting day (N-25).
+    Extras,
 }
 
 impl Report {
     /// Every report, in the order the menu offers them.
-    pub const ALL: [Report; 11] = [
+    pub const ALL: [Report; 15] = [
         Report::Scenes,
         Report::Places,
         Report::Cast,
@@ -43,6 +51,10 @@ impl Report {
         Report::Revisions,
         Report::Elements,
         Report::Agencies,
+        Report::Dood,
+        Report::DoodPlaces,
+        Report::DoodElements,
+        Report::Extras,
     ];
 
     /// How surfaces, the command line and the catalogue (`report.<name>`) call the report.
@@ -59,6 +71,10 @@ impl Report {
             Report::Revisions => "revisionen",
             Report::Elements => "elemente",
             Report::Agencies => "agenturen",
+            Report::Dood => "dood",
+            Report::DoodPlaces => "dood-orte",
+            Report::DoodElements => "dood-elemente",
+            Report::Extras => "komparsen",
         }
     }
 
@@ -67,9 +83,21 @@ impl Report {
         !matches!(self, Report::Contacts | Report::Agencies)
     }
 
-    /// Whether the report can be written with `versions` locked versions: the revisions
-    /// report compares with the last one.
-    pub(crate) fn possible(self, versions: usize) -> bool {
+    /// Whether the report has a column per shooting day and so needs a schedule with days.
+    fn by_day(self) -> bool {
+        matches!(
+            self,
+            Report::Dood | Report::DoodPlaces | Report::DoodElements | Report::Extras
+        )
+    }
+
+    /// Whether the report can be written with `versions` locked versions and `days` shooting
+    /// days: the revisions report compares with the last version.
+    pub(crate) fn possible(self, versions: usize, days: usize) -> bool {
+        if self.by_day() {
+            return days > 0;
+        }
+
         self != Report::Revisions || versions > 0
     }
 

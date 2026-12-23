@@ -10,6 +10,7 @@ use super::{Pages, Session, Size};
 use crate::error::{write_failed, ServiceError};
 use crate::export_format::file_stem;
 use crate::library;
+use crate::recipients::Existing;
 use crate::ExportFormat;
 
 const SECONDS_PER_MINUTE: u64 = 60;
@@ -473,11 +474,26 @@ fn frame_name(scene: &str, nr: usize, count: usize, at_s: f64) -> String {
 /// inside the project folder `dir` is a write into it: refused when the folder is gone
 /// (another program moved it) instead of making it again. Elsewhere the user is free.
 pub(super) fn write_file(dir: &Path, path: &Path, bytes: Vec<u8>) -> Result<(), ServiceError> {
+    write_export(dir, path, bytes, Existing::Overwrite)
+}
+
+/// `write_file`; with `Existing::Keep` a file at `path` stays and the write fails.
+pub(super) fn write_export(
+    dir: &Path,
+    path: &Path,
+    bytes: Vec<u8>,
+    existing: Existing,
+) -> Result<(), ServiceError> {
     if path.starts_with(dir) && !dir.is_dir() {
         return Err(ServiceError::FolderGone(dir.to_owned()));
     }
 
-    klappe_store::write_atomic(path, &bytes).map_err(|e| match e {
+    let written = match existing {
+        Existing::Keep => klappe_store::write_new(path, &bytes),
+        Existing::Overwrite => klappe_store::write_atomic(path, &bytes),
+    };
+
+    written.map_err(|e| match e {
         klappe_store::StoreError::Io { source, .. } => ServiceError::Write {
             path: path.to_owned(),
             source,

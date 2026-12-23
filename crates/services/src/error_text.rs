@@ -3,7 +3,7 @@
 use crate::catalog::Language;
 use crate::error::ServiceError;
 use crate::field::Field;
-use crate::session::OutsideFile;
+use crate::session::{Layer, OutsideFile};
 
 /// The service's error in the given language; details (path, value) appended where they help.
 ///
@@ -64,19 +64,18 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::PlanHasShots { shots, .. } => {
             with("error.planHasShots", &[("{count}", &shots.to_string())])
         }
-        ServiceError::Locked(layer) => {
-            let name = language.text(&format!("layer.{}", layer.name()));
-            with("error.locked", &[("{layer}", &name)])
-        }
+        ServiceError::Locked(layer) => locked(language, *layer),
         ServiceError::BadValue { field, value } => bad_value(language, field, value),
         ServiceError::Store(e) => {
             let (key, detail) = store_text(language, e);
             named(key, &detail)
         }
         ServiceError::Export(e) => named(export_key(e), &e.to_string()),
-        ServiceError::Material(_) | ServiceError::Sync(_) | ServiceError::SetData(_) => {
-            problem_text(language, error)
-        }
+        ServiceError::Material(_)
+        | ServiceError::Sync(_)
+        | ServiceError::SetData(_)
+        | ServiceError::Recipients(_)
+        | ServiceError::NoVersionPages(_) => problem_text(language, error),
         // The path and why the system refused, e.g. "/a/b.pdf: Datei fehlt".
         ServiceError::Write { path, source } => {
             let why = format!("{}: {}", path.display(), io_reason(language, source));
@@ -107,7 +106,7 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::NoChangedPages => plain("error.noChangedPages"),
         ServiceError::NoChangedPicked => plain("error.noChangedPicked"),
         ServiceError::NoLockedPages => plain("error.noLockedPages"),
-        ServiceError::NoBookScenes => plain("error.noBookScenes"),
+        ServiceError::NoBookScenes | ServiceError::NoShootDays => plain(nothing_key(error)),
         ServiceError::NoPages => plain("error.noPages"),
         ServiceError::LastPlan(_) => plain("error.lastPlan"),
         ServiceError::FewPoints => plain("error.fewPoints"),
@@ -118,12 +117,25 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
     }
 }
 
-/// The text of a refusal of the material management or of the sync, which each word their own.
+/// The key of what a report finds nothing of: scenes of the book or shooting days.
+fn nothing_key(error: &ServiceError) -> &'static str {
+    match error {
+        ServiceError::NoShootDays => "error.noShootDays",
+        _ => "error.noBookScenes",
+    }
+}
+
+/// The text of a refusal of the material management, the sync, the data from the set or the
+/// recipient export, which each word their own, and of a version without pages.
 fn problem_text(language: Language, error: &ServiceError) -> String {
     match error {
         ServiceError::Material(problem) => problem.text(language),
+        ServiceError::NoVersionPages(name) => {
+            fill(language, "error.noVersionPages", &[("{name}", name)])
+        }
         ServiceError::Sync(problem) => problem.text(language),
         ServiceError::SetData(problem) => problem.text(language),
+        ServiceError::Recipients(problem) => problem.text(language),
         _ => String::new(),
     }
 }
@@ -182,6 +194,13 @@ fn io_reason(language: Language, error: &std::io::Error) -> String {
     };
 
     language.text(key)
+}
+
+/// The refusal of a locked layer, by its name.
+fn locked(language: Language, layer: Layer) -> String {
+    let name = language.text(&format!("layer.{}", layer.name()));
+
+    fill(language, "error.locked", &[("{layer}", &name)])
 }
 
 /// The key of an export error: the one a user can act on has its own text.
@@ -681,6 +700,7 @@ mod tests {
             ServiceError::BadPick("x".to_owned()),
             ServiceError::UnknownPick("9".to_owned()),
             ServiceError::NoBookScenes,
+            ServiceError::NoShootDays,
             ServiceError::NoDuration,
             ServiceError::EmptyRange,
             ServiceError::Cancelled,
@@ -705,6 +725,7 @@ mod tests {
             ServiceError::NoVersions,
             ServiceError::EmptyVersionName,
             ServiceError::NameTaken("v".to_owned()),
+            ServiceError::NoVersionPages("v".to_owned()),
             ServiceError::CastNumberTaken(3),
             ServiceError::CameraInUse {
                 camera: "A".to_owned(),

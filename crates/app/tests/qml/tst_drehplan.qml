@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Kante
 import "../../qml"
 
 // D-79: the shooting schedule's board: strips with and without a synopsis, the column of the
@@ -321,6 +322,25 @@ TestCase {
         verify(text.includes("Seiten: 1 3/8 · Vorstopp 4:10 · Drehzeit 9:00"), text)
     }
 
+    // N-25: the head names the extras of the day only when there are any.
+    function test_a_day_head_counts_the_extras() {
+        const view = makeView(1500)
+        const board = fake.example()
+        board.shown.days[0].extras = 12
+        board.shown.days[0].free = "1:00"
+        board.shown.days[1].extras = 0
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+
+        const first = findChild(strip(view, "day.d1"), "summary").text
+        const second = findChild(strip(view, "day.d2"), "summary").text
+
+        verify(first.includes("Komparsen 12"), first)
+        verify(/Drehzeit [0-9:]+ · davon freie Zeilen 1:00 · /.test(first), first)
+        verify(!second.includes("Komparsen"), second)
+    }
+
     function test_no_plan_offers_one() {
         failOnWarning(/TypeError/)
         const view = makeView(1500)
@@ -402,5 +422,280 @@ TestCase {
         const form = findChild(view, "nameDialog")
         tryCompare(form, "opened", true)
         compare(findChild(form, "nameField").text, "Fassung 4")
+    }
+
+    // N-02: a free line says its time and that it stays off the print; a banner its words.
+    function test_a_free_line_shows_its_time_and_mark() {
+        const view = noteView(1500, [{ kind: "rebuild", note: "Licht", duration: "0:45", no_print: true },
+                                     { kind: "banner", note: "Nachtdreh ab hier", duration: "", no_print: false }])
+
+        const rebuild = strip(view, "note.d1.0")
+        compare(findChild(rebuild, "title").text, "Umbau")
+        compare(findChild(rebuild, "second").text, "Licht")
+        compare(findChild(rebuild, "duration").text, "0:45")
+        verify(findChild(rebuild, "noPrint").visible)
+        verify(rebuild.Accessible.name.includes("Dauer 0:45, nicht im Druck"), rebuild.Accessible.name)
+        const banner = strip(view, "note.d1.1")
+        compare(findChild(banner, "title").text, "Nachtdreh ab hier")
+        verify(!findChild(banner, "second").visible)
+        verify(!findChild(banner, "noPrint").visible)
+    }
+
+    function test_a_day_off_is_named_and_warns() {
+        const view = makeView(1500)
+        const board = fake.example()
+        Object.assign(board.shown.days[0], { kind: "off", number: null, free: "1:00" })
+        Object.assign(board.shown.days[1], { number: 1 })
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+
+        const off = strip(view, "day.d1")
+        const next = strip(view, "day.d2")
+
+        verify(findChild(off, "dayKind").visible)
+        compare(findChild(off, "dayKind").text, "Drehfrei")
+        // Not the warning sign: an empty day off is no fault.
+        compare(findChild(off, "dayKind").status, KantePill.State.Off)
+        verify(!findChild(off, "summary").text.includes("Drehtag"), findChild(off, "summary").text)
+        verify(findChild(off, "summary").text.includes("davon freie Zeilen 1:00"))
+        compare(findChild(off, "blockedNote").text, "✕ Drehfreier Tag mit Szenen: 2")
+        verify(!findChild(next, "dayKind").visible)
+        verify(findChild(next, "summary").text.startsWith("Drehtag 1 ·"), findChild(next, "summary").text)
+    }
+
+    // Days off and travel days without a date are told apart by the shooting day before them.
+    function test_days_without_date_or_number_are_told_apart() {
+        const view = makeView(1500)
+        const board = fake.example()
+        const free = (id, kind) => Object.assign(fake.day(id, []), { kind: kind, number: null, date: null })
+        board.shown.days = [free("d1", "off"), free("d2", "off"), Object.assign(fake.day("d3", [fake.scene("s9", "9", "")]), { number: 1 }),
+                            free("d4", "off"), free("d5", "travel")]
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+        view.stripMenu(Object.assign({ day: "d3", at: 0 }, fake.scene("s9", "9", "")), strip(view, "strip.s9"))
+        const menu = findChild(view, "toDay")
+
+        const names = board.shown.days.map((d, i) => findChild(menu, "toDay." + i).text)
+
+        compare(names.join(", "), "Drehfrei 1 vor Drehtag 1, Drehfrei 2 vor Drehtag 1, Drehtag 1, "
+                + "Drehfrei nach Drehtag 1, Reisetag nach Drehtag 1")
+    }
+
+    // Double-click on a free line: the small form, with its time and print switch.
+    function test_a_double_click_edits_a_free_line() {
+        const view = noteView(1500, [{ kind: "break", note: "Mittag", duration: "0:45", no_print: false }])
+        fake.apply = null
+
+        mouseDoubleClickSequence(strip(view, "note.d1.0"))
+
+        const form = findChild(view, "lineDialog")
+        tryCompare(form, "opened", true)
+        compare(findChild(form, "noteField").text, "Mittag")
+        compare(findChild(form, "durationField").text, "0:45")
+        findChild(form, "durationField").text = "1:00"
+        findChild(form, "noPrintSwitch").checked = true
+        form.accept()
+
+        compare(edits(), JSON.stringify([{ EditLine: { schedule: "a", day: "d1", at: 0, note: "Mittag",
+                                                       duration: "1:00", no_print: true } }]))
+    }
+
+    function test_the_insert_menu_offers_kinds_and_kept_lines() {
+        const view = makeView(1500)
+        const board = fake.example()
+        const kept = { kind: "rebuild", note: "Licht", duration: "0:45", no_print: false }
+        board.shown.templates = [kept, Object.assign({}, kept, { no_print: true })]
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+        view.dayMenu(view.days[0], strip(view, "day.d1"))
+        const menu = findChild(view, "insertDay")
+
+        // The kinds, a line, the kept ones, the way to forget one.
+        const names = []
+        // The menu's skin is an item too, without a height.
+        for (let i = 0; i < menu.count - 1; i++) {
+            const item = menu.itemAt(i)
+            names.push(item.subMenu ? item.subMenu.objectName : item.objectName)
+        }
+        compare(names.join(), "insert.move,insert.break,insert.rebuild,insert.costume,insert.banner,,template.0,template.1,forgetTemplate")
+        compare(findChild(menu, "template.0").text, "Umbau · Licht · 0:45")
+        compare(findChild(menu, "template.1").text, "Umbau · Licht · 0:45 · nicht im Druck")
+        compare(findChild(menu, "forget.1").text, "Umbau · Licht · 0:45 · nicht im Druck")
+        findChild(menu, "template.0").triggered()
+        findChild(menu, "insert.costume").triggered()
+        const form = findChild(view, "lineDialog")
+        tryCompare(form, "opened", true)
+        form.accept()
+        findChild(menu, "forget.0").triggered()
+
+        compare(edits(), JSON.stringify([
+            { InsertLineTemplate: { schedule: "a", day: "d1", at: 2, template: 0 } },
+            { AddLine: { schedule: "a", day: "d1", at: 2, kind: "costume", note: "", duration: "",
+                         no_print: false } },
+            { RemoveLineTemplate: { schedule: "a", template: 0 } }]))
+    }
+
+    // A menu made on a board that already keeps a line lists it below the line, too.
+    function test_a_kept_line_stands_below_the_kinds_from_the_start() {
+        fake.board = fake.example()
+        fake.board.shown.templates = [{ kind: "break", note: "", duration: "" }]
+        const view = createTemporaryObject(viewComponent, tc, { controller: fake, width: 1500, tierWidth: 1500 })
+        waitForRendering(view)
+        const menu = findChild(view, "insertDay")
+
+        compare(menu.itemAt(6).objectName, "template.0")
+        compare(menu.itemAt(6).text, "Pause")
+    }
+
+    // N-03, N-05: the menu opens the dialog with the offered values; the preview follows, and
+    // OK sends the edit.
+    function test_the_rough_plan_is_asked_with_a_preview() {
+        const view = makeView(1500)
+        fake.preview = { days: 14, without_length: 3, fallback: "1/8", oversize: ["12"], dated: false }
+        view.askVersion("rough")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+
+        compare(findChild(form, "preview").text, "Drehtage: 14\nSzenen ohne Länge: 3 (zählen je 1/8)")
+        compare(findChild(form, "oversize").text, "Länger als ein Tag, je ein eigener Tag: 12")
+        compare(findChild(form, "limitField").text, "6")
+        findChild(form, "measureBox").currentIndex = 1
+        findChild(form, "measureBox").activated(1)
+        compare(findChild(form, "limitField").text, "10:00")
+        form.accept()
+
+        compare(edits(), JSON.stringify([{ RoughPlan: {
+            name: "Rohplan", sort: ["shooting-place", "script-place", "setting", "time"],
+            by: "planned", limit: "10:00" } }]))
+        compare(view.versions.length, 2)
+        compare(view.versionId, "v1")
+    }
+
+    function test_splitting_dated_days_asks_again() {
+        const view = makeView(1500)
+        fake.preview = { days: 3, without_length: 0, fallback: "", oversize: [], dated: true }
+        view.askVersion("split")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        verify(findChild(form, "weekendSwitch").visible)
+        findChild(form, "weekendSwitch").checked = true
+        form.accept()
+
+        const sure = findChild(view, "redateDialog")
+        tryCompare(sure, "opened", true)
+        compare(edits(), "[]")
+        sure.accept()
+        compare(edits(), JSON.stringify([{ SplitDays: {
+            schedule: "a", skip_weekends: true, by: "scenes", limit: "6" } }]))
+    }
+
+    // The preview follows the project, and OK goes by it as it is now.
+    function test_the_preview_follows_the_project() {
+        const view = makeView(1500)
+        fake.preview = { days: 14, without_length: 0, struck: 0, fallback: "", oversize: [], dated: false }
+        view.askVersion("split")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        findChild(form, "measureBox").currentIndex = 1
+        findChild(form, "measureBox").activated(1)
+
+        const board = fake.example()
+        board.shown.name = "B"
+        fake.board = board
+        fake.preview = { days: 40, without_length: 0, struck: 2, fallback: "", oversize: [], dated: false }
+        fake.sessionRevision++
+
+        compare(findChild(form, "preview").text, "Drehtage: 40\nGestrichene Szenen: 2, zählen nicht")
+        compare(findChild(form, "measureBox").currentIndex, 1)
+        compare(findChild(form, "limitField").text, "10:00")
+
+        // Dates given without a word to the dialog: OK still asks.
+        fake.preview = { days: 40, without_length: 0, struck: 0, fallback: "", oversize: [], dated: true }
+        form.accept()
+        const sure = findChild(view, "redateDialog")
+        tryCompare(sure, "opened", true)
+        compare(edits(), "[]")
+        sure.close()
+    }
+
+    function test_cancel_of_the_second_question_returns_to_the_first() {
+        const view = makeView(1500)
+        fake.preview = { days: 3, without_length: 0, struck: 0, fallback: "", oversize: [], dated: true }
+        view.askVersion("split")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        findChild(form, "measureBox").currentIndex = 1
+        findChild(form, "measureBox").activated(1)
+        findChild(form, "limitField").text = "8:00"
+        findChild(form, "weekendSwitch").checked = true
+        form.accept()
+
+        const sure = findChild(view, "redateDialog")
+        tryCompare(sure, "opened", true)
+        // Another program changes the project while the question is open.
+        fake.preview = { days: 9, without_length: 0, struck: 0, fallback: "", oversize: [], dated: true }
+        fake.sessionRevision++
+        sure.reject()
+
+        tryCompare(form, "opened", true)
+        compare(findChild(form, "preview").text.split("\n")[0], "Drehtage: 9")
+        compare(findChild(form, "measureBox").currentIndex, 1)
+        compare(findChild(form, "limitField").text, "8:00")
+        verify(findChild(form, "weekendSwitch").checked)
+        compare(edits(), "[]")
+        form.reject()
+    }
+
+    function test_a_jump_to_a_scene_on_no_day_unfolds_the_column() {
+        const view = makeView(900)
+        const column = findChild(view, "openColumn")
+        verify(!column.visible)
+        view.bookOrder = true
+
+        view.jump("s4")
+
+        tryCompare(column, "visible", true)
+        tryCompare(findChild(view, "strip.s4"), "activeFocus", true)
+        mouseClick(findChild(view, "openGrip"))
+        tryCompare(column, "visible", false)
+    }
+
+    function test_the_scenes_on_no_day_are_sorted_by_the_chosen_keys() {
+        const view = makeView(1500)
+        mouseClick(findChild(view, "sortOpen"))
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        // The rules' rows are a repeater's: found below their column, not below the dialog.
+        const rule = findChild(findChild(form, "sortRules"), "rule0")
+        rule.currentIndex = 3
+        rule.activated(3)
+        form.accept()
+
+        tryCompare(fake, "sorted", ["setting"])
+        compare(findChild(view, "sortOpen").text, "Sortiert: Innen/Außen")
+        view.sortOpen([])
+    }
+
+    function test_the_book_order_shows_every_scene_with_its_day() {
+        const view = makeView(1500)
+        mouseClick(findChild(view, "bookOrder"))
+        const book = findChild(view, "bookRows")
+        tryCompare(book, "visible", true)
+        verify(!findChild(view, "dayRows").visible)
+        tryVerify(() => book.height > 0)
+        book.forceLayout()
+
+        compare(findChild(findChild(book, "book.s1"), "bookDay").text, "Drehtag 1 · 15.03.2027")
+        compare(findChild(findChild(book, "book.s4"), "bookDay").text, "nicht disponiert")
+        mouseClick(findChild(book, "book.s3"))
+        compare(fake.sceneId, "s3")
+        compare(edits(), "[]")
+
+        mouseDoubleClickSequence(findChild(book, "book.s2"))
+        tryCompare(findChild(view, "dayRows"), "visible", true)
+        tryCompare(strip(view, "strip.s2"), "activeFocus", true)
     }
 }

@@ -8,8 +8,16 @@
 //! The versions belong to the session like the Sperrstand of the scene numbers: no undo step,
 //! no part of the project's save; locking and deleting write them at once.
 
+use std::collections::HashMap;
+
 use klappe_model::{free_random_id, IdCase, PageStart, RevisionColor, SceneNumbering, Version};
-use klappe_script::{compare, unify_newlines, Comparison};
+use klappe_script::{compare, lines_text, parse_located, unify_newlines, Comparison};
+
+// A child, to read the pages' texts; beside this file, as `session/` is read flat by a test.
+#[path = "revision_strip.rs"]
+mod strip;
+
+pub(crate) use strip::Strip;
 
 use super::revision_report::number_scenes;
 use super::{OnOutside, Saved, Session};
@@ -92,10 +100,11 @@ impl Session {
         let first = self.project.script.first_scene;
         self.set_scene_numbering(SceneNumbering::Locked, first)?;
 
-        // The pages as they were just laid out: they stay as they are from now on (DB-34).
-        let pages = match &self.layout {
-            Some(layout) => layout.page_starts(self.script_text()),
-            None => Vec::new(),
+        // The pages as they were just laid out: they stay as they are from now on (DB-34),
+        // scene continuations included (K-40): on locked pages those of the version before.
+        let (pages, continued) = match &self.layout {
+            Some(layout) => (layout.page_starts(self.script_text()), layout.continued),
+            None => (Vec::new(), self.project.script.scene_continued),
         };
 
         let taken = self.versions.iter().map(|v| v.id.as_str());
@@ -105,6 +114,7 @@ impl Session {
             date: today(),
             color: next_color(&self.versions),
             pages,
+            continued,
         };
 
         // The text first, so the list never names a text that is not there.
@@ -222,22 +232,49 @@ impl Session {
     }
 }
 
-/// The text of the lines `from..to`, as the comparison reads it: no blank line, no
-/// surrounding space.
-fn page_text(lines: &[&str], from: usize, to: usize) -> String {
-    let end = to.min(lines.len());
-    let from = from.min(end);
+/// Where a page starts: the text line and the bytes into it.
+type Spot = (usize, usize);
 
-    lines[from..end]
-        .iter()
-        .map(|l| l.trim())
+/// The text from the start of a page to the start of the next, as the comparison reads it: no
+/// blank line, no surrounding space. A page may start inside a line; `typed` has the lines as
+/// the offsets count them (without `!` and the like).
+fn page_text(lines: &[&str], typed: &HashMap<usize, String>, from: Spot, to: Spot) -> String {
+    let end = to.0.min(lines.len());
+    // The line the next page starts inside of belongs to both.
+    let after = if to.1 > 0 { end + 1 } else { end };
+    let part = |i: usize| {
+        let cut_from = if i == from.0 { from.1 } else { 0 };
+        let cut_to = (i == to.0 && to.1 > 0).then_some(to.1);
+        if cut_from == 0 && cut_to.is_none() {
+            return lines[i];
+        }
+
+        let text = typed.get(&i).map_or(lines[i], String::as_str);
+        text.get(cut_from..cut_to.unwrap_or(text.len()))
+            .unwrap_or_default()
+    };
+
+    (from.0.min(end)..after.min(lines.len()))
+        .map(|i| part(i).trim())
         .filter(|l| !l.is_empty())
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-/// The text of each page of `starts` in `text`, by number: the lines up to the next page's.
+/// The lines a page can start inside of, by their place in the text, as the pages count them.
+fn typed_lines(text: &str) -> HashMap<usize, String> {
+    let mut typed = HashMap::new();
+    for located in parse_located(text) {
+        let parts = lines_text(&located.element).split('\n');
+        typed.extend(located.lines.iter().copied().zip(parts.map(str::to_owned)));
+    }
+
+    typed
+}
+
+/// The text of each page of `starts` in `text`, by number: up to where the next one starts.
 fn page_texts(text: &str, starts: &[PageStart]) -> Vec<(String, String)> {
+    let typed = typed_lines(text);
     let text = unify_newlines(text);
     let lines: Vec<&str> = text.split('\n').collect();
 
@@ -245,9 +282,11 @@ fn page_texts(text: &str, starts: &[PageStart]) -> Vec<(String, String)> {
         .iter()
         .enumerate()
         .map(|(i, page)| {
-            let end = starts.get(i + 1).map_or(lines.len(), |next| next.line);
+            let next = starts.get(i + 1);
+            let end = next.map_or((lines.len(), 0), |n| (n.line, n.offset));
+            let text = page_text(&lines, &typed, (page.line, page.offset), end);
 
-            (page.label.clone(), page_text(&lines, page.line, end))
+            (page.label.clone(), text)
         })
         .collect()
 }

@@ -107,3 +107,25 @@ fn pages_print_only_the_pages_named() {
     let pdf = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
     assert!(pdf.contains("/Count 1"), "{pdf}");
 }
+
+/// K-15: `--highlight` lays fields under the speeches; a name that speaks nowhere is refused.
+#[test]
+fn highlight_colours_speeches_and_refuses_strangers() {
+    let dir = project("cli-highlight");
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-highlight.pdf");
+    let _ = std::fs::remove_file(&out);
+
+    let bad = script_pdf(&dir, "--highlight", "gamma", &out);
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("Character not found: gamma"));
+    assert!(!out.exists());
+
+    let output = script_pdf(&dir, "--highlight", "alpha", &out);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let pdf = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
+    assert!(pdf.contains("re f Q"), "{pdf}");
+}

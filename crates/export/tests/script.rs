@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used)]
 
 use klappe_export::{
-    script_pdf, script_sheet_pages, Face, Paper, Revised, SceneNumbers, ScriptLine, ScriptPage,
-    ScriptRun, ScriptSection, ScriptSheet, TitlePage, Underline,
+    script_pdf, script_sheet_pages, Face, PageLine, Paper, Revised, SceneNumbers, ScriptLine,
+    ScriptPage, ScriptRun, ScriptSection, ScriptSheet, TitlePage, Underline,
 };
 
 fn line(row: usize, col: usize, text: &str) -> ScriptLine {
@@ -14,8 +14,18 @@ fn line(row: usize, col: usize, text: &str) -> ScriptLine {
         face: Face::Regular,
         runs: Vec::new(),
         scene_number: None,
+        bookmarked: Default::default(),
         sections: Vec::new(),
         revised: Revised::No,
+        highlight: None,
+    }
+}
+
+/// A head with `text` top right: a page number.
+fn right(text: &str) -> PageLine {
+    PageLine {
+        right: text.into(),
+        ..PageLine::default()
     }
 }
 
@@ -30,19 +40,23 @@ fn sheet() -> ScriptSheet {
         title_page: TitlePage::default(),
         pages: vec![
             ScriptPage {
-                label: None,
+                strip: None,
+                head: PageLine::default(),
+                foot: PageLine::default(),
                 lines: vec![heading, line(2, 22, "ANNA")],
             },
             ScriptPage {
-                label: Some("2.".into()),
+                strip: None,
+                head: right("2."),
+                foot: PageLine::default(),
                 lines: vec![line(0, 10, "Hello (again).")],
             },
         ],
         scene_numbers: SceneNumbers::Hidden,
-        header: None,
         revision: None,
         title_page_mark: String::new(),
         closing_sections: Vec::new(),
+        watermark: None,
     }
 }
 
@@ -98,7 +112,9 @@ fn the_title_page_comes_first_and_the_header_is_optional() {
         contact: "Studio Weber\nHamburg".into(),
         ..TitlePage::default()
     };
-    s.header = Some("Nachtwache - Draft 2".into());
+    for page in &mut s.pages {
+        page.head.left = "Nachtwache - Draft 2".into();
+    }
     let pdf = text(&script_pdf(&s));
 
     assert!(pdf.contains("/Count 3"), "{pdf}");
@@ -108,6 +124,18 @@ fn the_title_page_comes_first_and_the_header_is_optional() {
     assert!(pdf.contains("(2026-11-16) Tj"));
     // The header is on the two script pages, not on the title page.
     assert_eq!(pdf.matches("(Nachtwache - Draft 2) Tj").count(), 2);
+}
+
+/// K-38: the foot stands below the last row, half an inch above the edge.
+#[test]
+fn the_foot_stands_at_the_bottom_of_its_page() {
+    let mut s = sheet();
+    s.pages[1].foot = right("Ende");
+    let pdf = text(&script_pdf(&s));
+
+    // 540 pt less four columns; 36 pt above the bottom edge.
+    assert_eq!(pdf.matches("(Ende) Tj").count(), 1);
+    assert!(pdf.contains("511.2 36 Td (Ende) Tj"), "{pdf}");
 }
 
 #[test]
@@ -336,14 +364,18 @@ fn scenes_sheet() -> ScriptSheet {
     let mut s = sheet();
     s.pages = vec![
         ScriptPage {
-            label: None,
+            strip: None,
+            head: PageLine::default(),
+            foot: PageLine::default(),
             lines: vec![
                 heading(0, "1", "INT. LEUCHTTURM – NACHT"),
                 heading(10, "2", "EXT. STRAND - TAG"),
             ],
         },
         ScriptPage {
-            label: Some("2.".into()),
+            strip: None,
+            head: right("2."),
+            foot: PageLine::default(),
             lines: vec![heading(5, "3", "INT. KÜCHE (ALT) - ABEND")],
         },
     ];
@@ -641,4 +673,48 @@ fn only_the_widest_mark_moves_left_on_a4() {
 
         assert_eq!(at > 108.0 + 60.0 * 7.2, i < 2, "{mark} at {at}");
     }
+}
+
+/// K-15: one field per highlighted line, as wide as its text and drawn before it.
+#[test]
+fn a_highlighted_line_has_a_field_under_its_text() {
+    let mut s = sheet();
+    s.pages[0].lines[1].highlight = Some(0);
+
+    let page = &script_sheet_pages(&s)[0];
+    assert_eq!(page.boxes.len(), 1);
+    let field = &page.boxes[0];
+    // `ANNA` at column 22, row 2.
+    assert_eq!(field.x_pt, 108.0 + 22.0 * 7.2);
+    assert_eq!(field.y_pt, 72.0 + 2.0 * 12.0);
+    assert_eq!((field.width_pt, field.height_pt), (4.0 * 7.2, 12.0));
+    assert!(field.holds(field.x_pt, field.y_pt + 10.0));
+
+    let pdf = text(&script_pdf(&s));
+    let fill = pdf.find("re f Q").unwrap();
+    assert!(fill < pdf.find("(ANNA) Tj").unwrap(), "{pdf}");
+}
+
+/// K-15: every figure has a colour of its own; after the last one they start over.
+#[test]
+fn the_colours_differ_and_start_over() {
+    let mut s = sheet();
+    s.pages[0].lines = (0..5)
+        .map(|i| {
+            let mut one = line(i, 10, "Hallo.");
+            one.highlight = Some(i);
+            one
+        })
+        .collect();
+
+    let colours: Vec<[u8; 3]> = script_sheet_pages(&s)[0]
+        .boxes
+        .iter()
+        .map(|b| b.color)
+        .collect();
+    assert_eq!(colours.len(), 5);
+    for (i, one) in colours[..4].iter().enumerate() {
+        assert!(!colours[..i].contains(one), "{colours:?}");
+    }
+    assert_eq!(colours[4], colours[0]);
 }

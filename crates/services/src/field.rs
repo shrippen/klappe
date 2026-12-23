@@ -17,6 +17,8 @@ pub enum Field {
     Count,
     Crew,
     Date,
+    /// The most a shooting day takes (N-05).
+    DayLimit,
     Depth,
     Description,
     Distance,
@@ -33,6 +35,8 @@ pub enum Field {
     Kind,
     Latitude,
     Lens,
+    /// The duration of a free line of the schedule (N-02).
+    LineDuration,
     Longitude,
     /// Words marked in a scene's text (D-23).
     Mark,
@@ -69,7 +73,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 59] = [
+    pub const ALL: [Field; 61] = [
         Self::Age,
         Self::Alias,
         Self::Angle,
@@ -82,6 +86,7 @@ impl Field {
         Self::Count,
         Self::Crew,
         Self::Date,
+        Self::DayLimit,
         Self::Depth,
         Self::Description,
         Self::Distance,
@@ -97,6 +102,7 @@ impl Field {
         Self::Kind,
         Self::Latitude,
         Self::Lens,
+        Self::LineDuration,
         Self::Longitude,
         Self::Mark,
         Self::Movement,
@@ -132,7 +138,7 @@ impl Field {
     ];
 
     /// The names in the order of the variants; tests hold it to them.
-    const NAMES: [&'static str; 59] = [
+    const NAMES: [&'static str; 61] = [
         "age",
         "alias",
         "angle",
@@ -145,6 +151,7 @@ impl Field {
         "count",
         "crew",
         "date",
+        "day_limit",
         "depth",
         "description",
         "distance",
@@ -160,6 +167,7 @@ impl Field {
         "kind",
         "latitude",
         "lens",
+        "line duration",
         "longitude",
         "mark",
         "movement",

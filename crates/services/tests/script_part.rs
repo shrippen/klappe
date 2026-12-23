@@ -4,16 +4,29 @@
 use std::path::Path;
 
 use klappe_services::{
-    error_text, HeaderLine, Laid, Language, OnOutside, PrintPart, Revisions, SceneNumbers,
+    error_text, Laid, Language, OnOutside, PrintOrder, PrintPart, Revisions, SceneNumbers,
     ScriptPaper, ScriptPrint, ServiceError, Session,
 };
 
-const PRINT: ScriptPrint = ScriptPrint {
-    scene_numbers: SceneNumbers::Shown,
-    header: HeaderLine::Off,
-    language: Language::English,
-    revisions: Revisions::Off,
-};
+fn base_print() -> ScriptPrint {
+    ScriptPrint {
+        scene_numbers: SceneNumbers::Shown,
+        ..Default::default()
+    }
+}
+
+/// What the print dialog asks while `part` is chosen: its preview.
+fn check(s: &mut Session, part: PrintPart, paper: ScriptPaper) -> Result<(), ServiceError> {
+    let order = PrintOrder {
+        print: base_print(),
+        part,
+        paper,
+        lines: None,
+        recipients: Vec::new(),
+    };
+
+    s.preview_pages(&order).map(|_| ())
+}
 
 /// Rows of action in a scene; one A4 page holds 59 rows, so a scene runs over a page.
 const ROWS: usize = 40;
@@ -43,14 +56,14 @@ fn session(name: &str) -> Session {
 fn pdf_of(s: &mut Session, name: &str, part: &PrintPart) -> Result<String, ServiceError> {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.pdf"));
     let _ = std::fs::remove_file(&path);
-    s.export_part_pdf(&path, &PRINT, part)?;
+    s.export_part_pdf(&path, &base_print(), part)?;
 
     Ok(String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned())
 }
 
 /// The page numbers of the whole book that carry `needle`, as printed (`2.`).
 fn pages_with(s: &mut Session, needle: &str) -> Vec<String> {
-    s.print_pages(&PRINT)
+    s.print_pages(&base_print())
         .iter()
         .filter(|page| page.texts.iter().any(|t| t.text.contains(needle)))
         .filter_map(|page| {
@@ -86,7 +99,7 @@ fn a_scene_list_prints_the_pages_of_those_scenes_under_their_numbers() {
 #[test]
 fn a_page_range_prints_exactly_those_pages() {
     let mut s = session("part-pages");
-    let all = s.print_pages(&PRINT).len();
+    let all = s.print_pages(&base_print()).len();
 
     let pdf = pdf_of(&mut s, "part-pages", &PrintPart::Pages("2-3".into())).unwrap();
 
@@ -104,8 +117,8 @@ fn a_list_the_book_lacks_writes_nothing() {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("part-unknown.pdf");
     let _ = std::fs::remove_file(&path);
 
-    let scenes = s.export_part_pdf(&path, &PRINT, &PrintPart::Scenes("1, 9".into()));
-    let pages = s.export_part_pdf(&path, &PRINT, &PrintPart::Pages("3-2".into()));
+    let scenes = s.export_part_pdf(&path, &base_print(), &PrintPart::Scenes("1, 9".into()));
+    let pages = s.export_part_pdf(&path, &base_print(), &PrintPart::Pages("3-2".into()));
 
     assert!(matches!(scenes, Err(ServiceError::UnknownPick(n)) if n == "9"));
     assert!(matches!(pages, Err(ServiceError::BadPick(_))));
@@ -122,60 +135,38 @@ fn sides_go_the_way_of_the_sides_export() {
 
     assert!(sides.contains("Hallo."), "{sides}");
     assert!(!sides.contains("Scene 1 line 5."), "{sides}");
-    assert!(s
-        .check_part(
-            &PrintPart::Sides("Nobody".into()),
-            ScriptPaper::A4,
-            Language::English
-        )
-        .is_err());
-    assert!(s
-        .check_part(
-            &PrintPart::Scenes("2-3".into()),
-            ScriptPaper::A4,
-            Language::English
-        )
-        .is_ok());
-    assert!(s
-        .check_part(
-            &PrintPart::Scenes("x".into()),
-            ScriptPaper::A4,
-            Language::English
-        )
-        .is_err());
+    let nobody = PrintPart::Sides("Nobody".into());
+    assert!(check(&mut s, nobody, ScriptPaper::A4).is_err());
+    assert!(check(&mut s, PrintPart::Scenes("2-3".into()), ScriptPaper::A4).is_ok());
+    assert!(check(&mut s, PrintPart::Scenes("x".into()), ScriptPaper::A4).is_err());
 }
 
 /// The dialog may choose another paper than the project's: 57 rows are one page of A4 and two
 /// of Letter.
 #[test]
-fn the_check_asks_the_chosen_paper() {
+fn the_preview_asks_the_chosen_paper() {
     let mut s = session("part-paper");
     let rows: Vec<String> = (0..56).map(|i| format!("Row {i}.")).collect();
     s.set_script_text(&format!("INT. ROOM - DAY\n\n{}\n", rows.join("\n")));
     let second = PrintPart::Pages("2".into());
 
-    let a4 = s.check_part(&second, ScriptPaper::A4, Language::English);
-    let letter = s.check_part(&second, ScriptPaper::Letter, Language::English);
+    let a4 = check(&mut s, second.clone(), ScriptPaper::A4);
+    let letter = check(&mut s, second, ScriptPaper::Letter);
 
     assert!(matches!(a4, Err(ServiceError::UnknownPick(_))), "{a4:?}");
     assert!(letter.is_ok(), "{letter:?}");
 }
 
-/// The window shows the scene lengths of the last layout: a check must not make a new one
+/// The window shows the scene lengths of the last layout: a preview must not make a new one
 /// behind its back.
 #[test]
-fn the_check_keeps_the_layout() {
+fn the_preview_keeps_the_layout() {
     let mut s = session("part-layout");
     s.paginate(Language::English);
     let longer = format!("{}{}", s.script_text(), scene(7));
     s.set_script_text(&longer);
 
-    s.check_part(
-        &PrintPart::Scenes("7".into()),
-        ScriptPaper::A4,
-        Language::English,
-    )
-    .unwrap();
+    check(&mut s, PrintPart::Scenes("7".into()), ScriptPaper::A4).unwrap();
 
     assert_eq!(s.paginate_if_changed(Language::English), Laid::Anew);
 }
@@ -191,7 +182,7 @@ fn struck_pages_go_with_no_scene() {
     let cut: String = [1, 2, 6].into_iter().map(scene).collect();
     s.set_script_text(&cut);
     assert!(s
-        .print_pages(&PRINT)
+        .print_pages(&base_print())
         .iter()
         .any(|p| p.texts.iter().any(|t| t.text.contains("OMITTED"))));
 
@@ -230,7 +221,7 @@ fn a_part_without_a_changed_page_says_so() {
     s.set_script_text(&text);
     let print = ScriptPrint {
         revisions: Revisions::ChangedPages,
-        ..PRINT
+        ..base_print()
     };
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("part-unchanged.pdf");
 

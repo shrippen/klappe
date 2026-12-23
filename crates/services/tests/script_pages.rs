@@ -5,17 +5,17 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    HeaderLine, Language, LineSlack, Numbering, PrintFace, PrintPart, PrintUnderline, ProjectEdit,
-    Revisions, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper, ScriptPrint, ScriptSetup,
-    ScriptWords, ServiceError, Session,
+    Language, LineSlack, Numbering, PageLines, PrintFace, PrintPart, PrintUnderline, ProjectEdit,
+    SceneContinued, SceneNumbering, SceneNumbers, ScriptLanguage, ScriptPaper, ScriptPrint,
+    ScriptSetup, ScriptWords, ServiceError, Session,
 };
 
-const PRINT: ScriptPrint = ScriptPrint {
-    scene_numbers: SceneNumbers::Shown,
-    header: HeaderLine::Title,
-    language: Language::English,
-    revisions: Revisions::Off,
-};
+fn base_print() -> ScriptPrint {
+    ScriptPrint {
+        scene_numbers: SceneNumbers::Shown,
+        ..Default::default()
+    }
+}
 
 fn session(name: &str, text: &str) -> Session {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -28,6 +28,24 @@ fn session(name: &str, text: &str) -> Session {
 
 fn out(name: &str) -> PathBuf {
     Path::new(env!("CARGO_TARGET_TMPDIR")).join(name)
+}
+
+/// `text` top left on every page, the first too (K-38).
+fn head_line(session: &mut Session, text: &str) {
+    let lines = PageLines {
+        top_left: text.into(),
+        first_page: true,
+        ..PageLines::default()
+    };
+    session.keep_page_lines(Language::English, lines).unwrap();
+}
+
+/// Without the lines of K-40, for tests that count rows or texts.
+fn unmarked(s: &mut Session) {
+    s.set_script_setup(ScriptSetup {
+        scene_continued: SceneContinued::Off,
+        ..s.project().script
+    });
 }
 
 /// A scene of `rows` rows of action, one per line, under a heading.
@@ -61,6 +79,7 @@ fn page_breaks_and_lengths_point_at_text_lines() {
     // lines 0 to 42; scene 2 follows after 2 blank rows and takes the rest.
     let text = format!("{}{}", scene(1, 40), scene(2, 40));
     let mut s = session("pages-breaks", &text);
+    unmarked(&mut s);
     s.paginate(Language::English);
     let pages = s.script_pages().unwrap();
 
@@ -97,7 +116,7 @@ fn the_words_follow_the_projects_language() {
         &german,
         &ScriptPrint {
             language: Language::German,
-            ..PRINT
+            ..base_print()
         },
     )
     .unwrap();
@@ -115,7 +134,7 @@ fn the_words_follow_the_projects_language() {
         &english,
         &ScriptPrint {
             language: Language::German,
-            ..PRINT
+            ..base_print()
         },
     )
     .unwrap();
@@ -131,8 +150,10 @@ fn the_pdf_has_the_pages_of_the_text_and_the_title_page() {
         scene(12, 100)
     );
     let mut s = session("pages-pdf", &text);
+    head_line(&mut s, "{title} - {version}");
+    unmarked(&mut s);
     let path = out("pages-pdf.pdf");
-    s.export_script_pdf(&path, &PRINT).unwrap();
+    s.export_script_pdf(&path, &base_print()).unwrap();
     let bytes = std::fs::read(&path).unwrap();
     let pdf = String::from_utf8_lossy(&bytes).into_owned();
 
@@ -171,7 +192,7 @@ fn sections_are_bookmarks_above_their_scenes() {
     );
     let mut s = session("pages-sections", &text);
     let path = out("pages-sections.pdf");
-    s.export_script_pdf(&path, &PRINT).unwrap();
+    s.export_script_pdf(&path, &base_print()).unwrap();
     let pdf = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
 
     // Items in order: Akt eins, Teil, scene 1, Akt zwei, scene 2, Ende.
@@ -199,7 +220,7 @@ fn the_pdf_reads_title_keys_like_the_form() {
     let text = format!("DraftDate: 1. Mai\nTitle: Nachtwache\n\n{}", scene(1, 3));
     let mut s = session("pages-title-key", &text);
     let path = out("pages-title-key.pdf");
-    s.export_script_pdf(&path, &PRINT).unwrap();
+    s.export_script_pdf(&path, &base_print()).unwrap();
     let bytes = std::fs::read(&path).unwrap();
     let pdf = String::from_utf8_lossy(&bytes).into_owned();
 
@@ -225,7 +246,7 @@ fn letter_pages_hold_fewer_rows_than_a4() {
 #[test]
 fn a_project_without_screenplay_has_no_pdf() {
     let mut s = session("pages-none", "");
-    let result = s.export_script_pdf(&out("pages-none.pdf"), &PRINT);
+    let result = s.export_script_pdf(&out("pages-none.pdf"), &base_print());
 
     assert!(matches!(result, Err(ServiceError::NoScript)));
 }
@@ -250,7 +271,7 @@ fn a_german_project_can_keep_the_international_words() {
         ..ScriptSetup::default()
     });
     let path = out("pages-international.pdf");
-    s.export_script_pdf(&path, &PRINT).unwrap();
+    s.export_script_pdf(&path, &base_print()).unwrap();
     let pdf = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
 
     assert!(pdf.contains("(\\(MORE\\)) Tj"), "{pdf}");
@@ -259,7 +280,7 @@ fn a_german_project_can_keep_the_international_words() {
         language: Some(ScriptLanguage::De),
         ..ScriptSetup::default()
     });
-    s.export_script_pdf(&path, &PRINT).unwrap();
+    s.export_script_pdf(&path, &base_print()).unwrap();
     let pdf = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
     assert!(pdf.contains("(\\(WEITER\\)) Tj"), "{pdf}");
 }
@@ -302,6 +323,7 @@ fn keeping_settings_writes_only_the_project_file() {
             line_slack: LineSlack::On,
             scene_numbering: SceneNumbering::Automatic,
             first_scene: 3,
+            scene_continued: Default::default(),
         },
         Numbering::Group,
     )
@@ -328,10 +350,11 @@ fn keeping_settings_writes_only_the_project_file() {
 #[test]
 fn the_print_pages_follow_the_text() {
     let mut s = session("print-pages", &scene(1, 2));
+    head_line(&mut s, "{title}");
     s.paginate(Language::English);
 
     s.set_script_text(&(scene(1, 2) + &scene(2, 2)));
-    let pages = s.print_pages(&PRINT);
+    let pages = s.print_pages(&base_print());
 
     let numbers = pages[0].texts.iter().filter(|t| t.text == "2").count();
     assert_eq!(pages.len(), 1);
@@ -346,7 +369,7 @@ fn the_print_pages_show_emphasis_as_faces() {
     let text = "INT. SAAL - TAG\n\nSie ist **sehr** *müde* und _allein_ \\* ***beides***.\n";
     let mut s = session("print-emphasis", text);
 
-    let pages = s.print_pages(&PRINT);
+    let pages = s.print_pages(&base_print());
     let look = |word: &str| {
         let t = pages[0].texts.iter().find(|t| t.text == word).unwrap();
         (t.face, t.underline)
@@ -365,7 +388,7 @@ fn the_print_pages_show_emphasis_as_faces() {
     assert!(pages[0].texts.iter().any(|t| t.text.contains(" * ")));
 
     s.set_script_text("INT. *SAAL* - _TAG_\n");
-    let pages = s.print_pages(&PRINT);
+    let pages = s.print_pages(&base_print());
     let look = |word: &str| {
         let t = pages[0].texts.iter().find(|t| t.text == word).unwrap();
         (t.face, t.underline)
@@ -383,7 +406,7 @@ fn a_heading_with_a_mark_keeps_its_scene_number() {
     let text = ".**DRAUSSEN**\n\nEs regnet.\n\nINT. SAAL - TAG\n\nNoch mehr.\n";
     let mut s = session("print-heading-mark", text);
 
-    let pages = s.print_pages(&PRINT);
+    let pages = s.print_pages(&base_print());
     let count = |number: &str| pages[0].texts.iter().filter(|t| t.text == number).count();
 
     assert_eq!(count("1"), 2);
@@ -405,6 +428,7 @@ fn the_form_chooses_the_whole_setup() {
         line_slack: LineSlack::On,
         scene_numbering: SceneNumbering::Locked,
         first_scene: 7,
+        scene_continued: Default::default(),
     })
     .unwrap();
 
@@ -480,12 +504,12 @@ fn a_refused_output_keeps_the_papers_of_the_project() {
     let mut s = session("pages-paper-refused", "");
     let path = out("pages-paper-refused.pdf");
 
-    let none = s.export_script_on(&path, &PRINT, &PrintPart::Book, ScriptPaper::Letter);
+    let none = s.export_script_on(&path, &base_print(), &PrintPart::Book, ScriptPaper::Letter);
     assert!(matches!(none, Err(ServiceError::NoScript)));
     assert_eq!(s.project().script.paper, ScriptPaper::A4);
 
     s.set_script_text(&scene(1, 3));
-    s.export_script_on(&path, &PRINT, &PrintPart::Book, ScriptPaper::Letter)
+    s.export_script_on(&path, &base_print(), &PrintPart::Book, ScriptPaper::Letter)
         .unwrap();
     assert_eq!(s.project().script.paper, ScriptPaper::Letter);
 }
@@ -499,7 +523,7 @@ fn a_refused_output_leaves_a_saved_project_clean() {
 
     let none = s.export_script_on(
         &out("pages-paper-clean.pdf"),
-        &PRINT,
+        &base_print(),
         &PrintPart::Book,
         ScriptPaper::Letter,
     );
@@ -517,7 +541,12 @@ fn a_refused_output_keeps_the_layout() {
     let before = s.script_pages().cloned();
     let folder = out("pages-paper-layout");
 
-    let refused = s.export_script_on(&folder, &PRINT, &PrintPart::Book, ScriptPaper::Letter);
+    let refused = s.export_script_on(
+        &folder,
+        &base_print(),
+        &PrintPart::Book,
+        ScriptPaper::Letter,
+    );
 
     assert!(refused.is_err());
     assert_eq!(s.project().script.paper, ScriptPaper::A4);

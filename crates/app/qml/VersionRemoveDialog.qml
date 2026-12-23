@@ -8,7 +8,7 @@ KanteDialog {
 
     required property var texts
     required property var controller
-    /// The version asked about, `{ id, name, … }`.
+    /// The version asked about, `{ id, name, hasPages, … }`.
     property var version: null
 
     /// The version was deleted.
@@ -40,6 +40,13 @@ KanteDialog {
         width: parent ? parent.width : implicitWidth
         wrapMode: Text.WordWrap
         color: KanteStyle.textColor
-        text: confirm.version ? confirm.texts.t("version.removeAsk", { name: confirm.version.name }) : ""
+        text: {
+            if (!confirm.version) {
+                return ""
+            }
+            const ask = confirm.texts.t("version.removeAsk", { name: confirm.version.name })
+            // Its pages told which sheets it changed (K-52).
+            return confirm.version.hasPages ? ask + " " + confirm.texts.t("version.removeRecolors") : ask
+        }
     }
 }

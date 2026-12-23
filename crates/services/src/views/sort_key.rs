@@ -66,7 +66,7 @@ fn number_key(number: u64) -> String {
 }
 
 /// The text in lower case, every run of digits padded to a fixed width.
-fn text_key(cell: &str) -> String {
+pub(crate) fn text_key(cell: &str) -> String {
     let mut key = String::new();
     let mut digits = String::new();
 

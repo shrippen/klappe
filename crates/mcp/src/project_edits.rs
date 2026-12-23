@@ -41,7 +41,8 @@ Shapes:
     (EditPerson: agency is the agency's name; details is a PersonDetails, null keeps them)
   TextMark: {"element": "id", "text": "the marked words", "occurrence": 0}
   MarkTarget: {"Element": "id"} | {"New": category}
-  Strip: {"kind": "scene", "scene": "id"} | {"kind": "move", "note": ""} | {"kind": "break", "note": ""}
+  Strip: {"kind": "scene", "scene": "id"} | {"kind": "move"} | {"kind": "break"} | {"kind": "rebuild"} | {"kind": "costume"} | {"kind": "banner"}
+  (a free line may carry "note", "minutes" and "no_print")
   BlockedOwner: {"Person": "id"} | {"Location": "id"}
   Blocked: {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "start": "HH:MM" or null, "end": "HH:MM" or
     null, "title": ""} (a time somebody or somewhere cannot be had; index is the place in that
@@ -149,13 +150,19 @@ CopySchedule { schedule, name }
 RemoveSchedule { schedule }
 ActivateSchedule { schedule }
 AddDay { schedule, date: "YYYY-MM-DD" or null, unit: 1 to 255 }
-EditDay { schedule, day, date: "YYYY-MM-DD" or null, unit: 1 to 255 }
+EditDay { schedule, day, date: "YYYY-MM-DD" or null, unit: 1 to 255, kind: "shoot" | "off" | "travel" or null to keep it }
 RemoveDay { schedule, day }
 PlaceStrip { schedule, day, at: index (a scene on a day moves), strip: Strip }
 RemoveStrip { schedule, day, at }
 MoveStrip { schedule, day, from: index, to_day, at: index without the moved strip }
 MoveDay { schedule, day, at: index }
-EditStripNote { schedule, day, at: index of a move or break, note }
+AddLine { schedule, day, at, kind: "move" | "break" | "rebuild" | "costume" | "banner", note, duration: "45" minutes or "1:30" or "" for none, no_print }
+EditLine { schedule, day, at: index of a free line, note, duration: as in AddLine, no_print }
+RememberLine { schedule, day, at }  (keeps the free line as a template of the project)
+InsertLineTemplate { schedule, day, at, template: index in the view's templates }
+RemoveLineTemplate { template: index }
+RoughPlan { name, sort: ["shooting-place" | "script-place" | "setting" | "time" | "cast" | "book"], by: "scenes" | "planned" | "prestop" | "pages", limit: text }  (a new version of all scenes of the book; limit per day as in scenes "6", planned "10:00", prestop "4:00", pages "3 4/8")
+SplitDays { schedule, by: as in RoughPlan, limit: as in RoughPlan, skip_weekends }  (splits the version's strips into days anew, order kept)
 
 Blocked:
 AddBlocked { owner: BlockedOwner, blocked: Blocked }
