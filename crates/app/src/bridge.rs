@@ -1685,6 +1685,18 @@ pub mod qobject {
         #[cxx_name = "scriptFormats"]
         fn script_formats(self: &Self) -> QString;
 
+        /// Writes the screenplay as a Word file to `path` (K-13): `numbers` `shown` or `hidden`
+        /// (scene numbers at both sides), `notes` `comments` or `left`. A name typed without
+        /// `.docx` gets it and never replaces a file. False if refused.
+        #[qinvokable]
+        #[cxx_name = "exportScriptWord"]
+        fn export_script_word(
+            self: Pin<&mut Self>,
+            numbers: &QString,
+            notes: &QString,
+            path: &QString,
+        ) -> bool;
+
         /// The reports, as JSON (`[{ id, key }]`: `key` is the catalogue key of the name) in the
         /// order the menu offers them; the same without a project. Which can be written now is
         /// `reports_ready` of the project view.

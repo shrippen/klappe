@@ -15,6 +15,7 @@
 //! klappe-cli treatment-pdf --project <folder> --out <file> [--paper a4|letter] [--language de|en]
 //! klappe-cli script-check --project <folder> [--language de|en]      (exit 2 if it finds any, 1 on error)
 //! klappe-cli script-fdx --project <folder> --out <file> [--language de|en]
+//! klappe-cli script-word --project <folder> --out <file> [--scene-numbers] [--comments] [--language de|en]
 //! klappe-cli script-fadein --project <folder> --out <file> [--language de|en]
 //! klappe-cli script-osf --project <folder> --out <file> [--language de|en]
 //! klappe-cli sides --project <folder> --figure <name> --out <file> [--language de|en]
@@ -45,7 +46,8 @@ use klappe_services::{
 };
 use open::open_project;
 use script::{
-    part_of, print_of, script_check, script_file, script_pdf, sides_pdf, treatment_pdf, PrintFlags,
+    part_of, print_of, script_check, script_file, script_pdf, sides_pdf, treatment_pdf, word_file,
+    PrintFlags, WordArgs,
 };
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -254,6 +256,9 @@ enum Command {
         #[arg(long, value_enum)]
         language: Option<LanguageArg>,
     },
+    /// The screenplay as a Word file (.docx) on the project's paper, to edit in Word or
+    /// LibreOffice (K-13).
+    ScriptWord(WordArgs),
     /// The screenplay as a Final Draft file (DB-72); says on stderr what FDX has no place for.
     ScriptFdx {
         /// The project folder.
@@ -344,6 +349,7 @@ fn main() -> ExitCode {
             language,
         } => treatment_pdf(&project, &out, paper, language_of(language)),
         Command::ScriptCheck { project, language } => script_check(&project, language_of(language)),
+        Command::ScriptWord(args) => word_file(args),
         Command::ScriptFdx {
             project,
             out,

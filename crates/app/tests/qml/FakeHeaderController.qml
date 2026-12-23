@@ -107,6 +107,7 @@ QtObject {
     function printPartError(scope, selection, paper) { return "" }
     function exportTreatment(paper, path) { return call("exportTreatment", [paper, path]) }
     function reportList() { return JSON.stringify(reportRows) }
+    function exportScriptWord(numbers, notes, path) { return call("exportScriptWord", [numbers, notes, path]) }
     function scriptFormats() { return JSON.stringify(scriptFormatList) }
     function exportScriptFile(format, path) { return call("exportScriptFile", [format, path]) }
     function reportFile(report) { return "file:///work/" + report + ".pdf" }

@@ -78,6 +78,7 @@ pub use figures::{name_from_capitals, FigureChoice, PendingFigure};
 pub use folder::{
     archive_project, folder_named, move_project, rename_project, trash_project, Renamed,
 };
+pub use klappe_script::DocxNotes;
 pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
 pub use lint_text::{lint_fix, lint_lines, lint_rows, FixReach, LintRow};

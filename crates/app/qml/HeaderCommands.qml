@@ -59,7 +59,7 @@ Item {
     signal paletteRequested()
 
     /// The actions of the menus and buttons, in the order of the palette.
-    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actTreatmentPdf].concat(scriptFiles.actions, freeCommands.actions,
+    readonly property var entries: [actNew, actOpen, actProject, actBook, actSave, actClose, actBackground, actBackgroundRemove, actScriptImport, actTitlePage, actScriptPdf, actScriptWord, actTreatmentPdf].concat(scriptFiles.actions, freeCommands.actions,
                                     [actHeights, actScript, actShot, actTimeline, actFocus, actUndo, actRedo],
                                     moduleCommands.actions, exportCommands.actions, shotViews.actions, zoom.actions,
                                     pageExports.actions, reportCommands.actions, viewCommands.actions, objectCommands.actions,
@@ -76,6 +76,7 @@ Item {
     property alias actScriptImport: actScriptImport
     property alias actTitlePage: actTitlePage
     property alias actScriptPdf: actScriptPdf
+    property alias actScriptWord: actScriptWord
     property alias actTreatmentPdf: actTreatmentPdf
     property alias scriptFiles: scriptFiles
     property alias actHeights: actHeights
@@ -209,6 +210,22 @@ Item {
         papers: (root.project.papers || []).filter(p => (root.project.script_papers || []).includes(p.id))
         projectPaper: root.project.script ? root.project.script.paper : ""
         versions: root.project.script_versions || 0
+    }
+
+    // K-13: the screenplay as a Word file; asks numbers and notes, then where.
+    CommandAction {
+        id: actScriptWord
+        cmd: "export.docx"
+        group: "export"
+        text: root.texts.t("script.word")
+        enabled: root.controller.loaded
+        onTriggered: scriptWordDialog.request()
+    }
+    ScriptWordDialog {
+        id: scriptWordDialog
+        objectName: "scriptWordDialog"
+        texts: root.texts
+        controller: root.controller
     }
 
     // K-18: the treatment as PDF; asks the paper, then where.

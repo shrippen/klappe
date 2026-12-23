@@ -107,6 +107,24 @@ pub(crate) fn note_runs(text: &str, notes: &mut Vec<String>) -> Vec<(Style, Stri
 /// brackets. A note taken out leaves no double space (`a [[x]] b` gives `a b`) and none at
 /// the start or end of the line; notes with only spaces between them count as one.
 fn without_notes(parts: Vec<(Marks, String)>, notes: &mut Vec<String>) -> Vec<(Marks, String)> {
+    let mut kept = Vec::new();
+    for (marks, part) in gapless(parts) {
+        if !marks.note {
+            kept.push((marks, part));
+            continue;
+        }
+
+        // Neighbouring notes are one run: `[[a]][[b]]`.
+        let inner = part.trim_start_matches("[[").trim_end_matches("]]");
+        notes.extend(inner.split("]][[").map(str::to_owned));
+    }
+
+    kept
+}
+
+/// The parts of a line with its notes still in place (brackets included), each a part of its
+/// own, and no gap left where one will be taken out.
+pub(crate) fn gapless(parts: Vec<(Marks, String)>) -> Vec<(Marks, String)> {
     let mut joined: Vec<(Marks, String)> = Vec::new();
     for (n, (marks, part)) in parts.iter().enumerate() {
         let between = n > 0
@@ -128,19 +146,7 @@ fn without_notes(parts: Vec<(Marks, String)>, notes: &mut Vec<String>) -> Vec<(M
         close_gap(&mut joined, at);
     }
 
-    let mut kept = Vec::new();
-    for (marks, part) in joined {
-        if !marks.note {
-            kept.push((marks, part));
-            continue;
-        }
-
-        // Neighbouring notes are one run: `[[a]][[b]]`.
-        let inner = part.trim_start_matches("[[").trim_end_matches("]]");
-        notes.extend(inner.split("]][[").map(str::to_owned));
-    }
-
-    kept
+    joined
 }
 
 /// The text of a line that is no inline Fountain (heading, name, transition) without its

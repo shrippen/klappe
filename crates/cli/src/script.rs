@@ -1,15 +1,16 @@
-//! The screenplay's outputs on the command line: the PDF, the Final Draft file, the Fade In file and the sides.
+//! The screenplay's outputs on the command line: the PDF, the Final Draft file, the Fade In file,
+//! the Word file and the sides.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use klappe_services::{
-    error_text, lint_lines, treatment_missing_text, HeaderLine, Language, PrintPart, Revisions,
-    SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint,
+    error_text, lint_lines, treatment_missing_text, DocxNotes, HeaderLine, Language, PrintPart,
+    Revisions, SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint,
 };
 
 use crate::open::open_project;
-use crate::refuse;
+use crate::{language_of, refuse, LanguageArg};
 
 /// The flags of `script-pdf` that switch something on.
 pub(crate) struct PrintFlags {
@@ -172,6 +173,49 @@ fn write_script_file(
     Ok(())
 }
 
+/// The arguments of `script-word`.
+#[derive(Debug, clap::Args)]
+pub(crate) struct WordArgs {
+    /// The project folder.
+    #[arg(long)]
+    project: PathBuf,
+    /// The file to write.
+    #[arg(long)]
+    out: PathBuf,
+    /// The scene numbers at both sides of the headings.
+    #[arg(long)]
+    scene_numbers: bool,
+    /// The notes `[[…]]` as Word comments; left out otherwise.
+    #[arg(long)]
+    comments: bool,
+    /// Language of the messages; the system's if left out.
+    #[arg(long, value_enum)]
+    language: Option<LanguageArg>,
+}
+
+/// Writes the screenplay as a Word file.
+pub(crate) fn word_file(args: WordArgs) -> ExitCode {
+    let language = language_of(args.language);
+    let numbers = match args.scene_numbers {
+        true => SceneNumbers::Shown,
+        false => SceneNumbers::Hidden,
+    };
+    let notes = match args.comments {
+        true => DocxNotes::Comments,
+        false => DocxNotes::Left,
+    };
+    let written = open_project(&args.project, language).and_then(|session| {
+        session
+            .write_word(&args.out, numbers, notes)
+            .map_err(|e| error_text(language, &e))
+    });
+
+    match written {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => refuse(message),
+    }
+}
+
 /// Exit code of `script-check` when it found problems; 1 stays for errors.
 const FOUND: u8 = 2;
 
@@ -242,6 +286,30 @@ mod tests {
         let _ = std::fs::remove_file(&out);
         assert!(text.contains("<FinalDraft DocumentType=\"Script\""));
         assert!(text.contains("Type=\"Scene Heading\""));
+    }
+
+    #[test]
+    fn the_screenplay_goes_to_a_word_file() {
+        let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/beispiel.klappe");
+        let out =
+            std::env::temp_dir().join(format!("klappe-cli-script-{}.docx", std::process::id()));
+        let args = WordArgs {
+            project,
+            out: out.clone(),
+            scene_numbers: true,
+            comments: true,
+            language: None,
+        };
+
+        let code = word_file(args);
+
+        assert_eq!(format!("{code:?}"), format!("{:?}", ExitCode::SUCCESS));
+        let bytes = std::fs::read(&out).unwrap_or_default();
+        let _ = std::fs::remove_file(&out);
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(bytes.starts_with(b"PK"));
+        assert!(text.contains("word/document.xml"));
+        assert!(text.contains("<w:pStyle w:val=\"Heading1\"/>"));
     }
 
     #[test]
