@@ -32,6 +32,9 @@ const PAGES: &[&str] = &[
     "qml/ScriptViewCommands.qml",
     "qml/PrintView.qml",
     "qml/SceneList.qml",
+    "qml/SceneMarkMenu.qml",
+    "qml/StrandBars.qml",
+    "qml/StrandDialog.qml",
     "qml/ScriptImport.qml",
     "qml/ShotPanel.qml",
     "qml/ShotCard.qml",
@@ -211,6 +214,7 @@ fn main() {
             "qml/TrackData.js",
             "qml/PlanData.js",
             "qml/ScheduleData.js",
+            "qml/StrandData.js",
         ])
         .qt_module("Quick")
         .qt_module("Widgets")

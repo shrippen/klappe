@@ -4,13 +4,17 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
+import "StrandData.js" as StrandData
 
 // D-13: the list of every scene of the project, the same in each module. A row shows the number,
 // the heading and small markers: its length in pages (`1 3/8`), T the scene is in the screenplay, P the number of its plans,
 // S the number of its shots. A scene that is not in the screenplay is dimmed and says so. The
 // scene on view is highlighted; a click shows it (`controller.selectScene`) and then tells the
 // module with `picked`, so the screenplay view can move to its heading. The field above filters
-// by number or heading.
+// by number, heading, strand or stamp.
+//
+// K-43: a row shows a bar per strand before the heading and its stamp as a chip; the names are in
+// its tooltip and accessible name. Right click (or the menu key, Shift+F10) opens SceneMarkMenu.
 //
 // With an `outline` (DB-21, the screenplay view) the rows form a tree: a section row has an arrow
 // (click, or Left and Right) that folds what is inside it and the total of its scenes' lengths;
@@ -49,8 +53,7 @@ ColumnLayout {
 
     readonly property var scenes: ProjectData.of(controller.projectJson).scenes
     readonly property string _needle: filter.text.trim().toLowerCase()
-    readonly property var shown: scenes.filter(s => _needle === ""
-        || s.number.toLowerCase().includes(_needle) || s.heading.toLowerCase().includes(_needle))
+    readonly property var shown: scenes.filter(s => _needle === "" || matches(s))
 
     // A tap on a section's arrow is in progress: the row's own click must not show the heading.
     property bool _arrowTapped: false
@@ -58,6 +61,13 @@ ColumnLayout {
     readonly property var items: tree ? treeItems() : shown.map(s => ({ kind: "scene", depth: 0, scene: s }))
 
     spacing: Kirigami.Units.smallSpacing
+
+    // Whether the filter's text is in the scene's number, heading, stamp or a strand's name.
+    function matches(scene) {
+        const words = [scene.number, scene.heading, scene.stamp ?? ""]
+            .concat((scene.strands ?? []).map(s => s.name))
+        return words.some(w => w.toLowerCase().includes(_needle))
+    }
 
     // The row of the project for the scene whose heading is at text line `line`. Without one
     // (the register does not hold it yet) a row of the outline's own.
@@ -124,7 +134,8 @@ ColumnLayout {
         if (scene.length) {
             all.push(texts.t("scenelist.length", { length: scene.length }))
         }
-        return all.join(", ")
+        all.push(StrandData.spoken(texts, scene.strands ?? [], scene.stamp ?? ""))
+        return all.filter(s => s !== "").join(", ")
     }
 
     // What a screen reader says of a section row.
@@ -269,7 +280,7 @@ ColumnLayout {
             subtitle: modelData.synopsis ? modelData.synopsis
                       : (!section && !scene.inBook && scene.heading !== "" ? list.texts.t("scene.notInBook") : "")
             meta: section ? "" : list.marks(scene)
-            // The indent of the tree, and a section's arrow.
+            // The indent of the tree, a section's arrow and a scene's strand bars.
             Row {
                 Item {
                     width: modelData.depth * Kirigami.Units.largeSpacing
@@ -296,20 +307,60 @@ ColumnLayout {
                         }
                     }
                 }
+                StrandBars {
+                    height: Kirigami.Units.gridUnit
+                    strands: row.scene.strands ?? []
+                }
             }
-            // Its length on the page (DB-32), as in the terminal: `1 3/8`; a section's the total of
-            // its scenes; pale while out of date.
+            // Its stamp, then its length on the page (DB-32), as in the terminal: `1 3/8`; a section's
+            // the total of its scenes; pale while out of date.
             trailing: [
-                QQC2.Label {
-                    objectName: "length." + (row.section ? "section." + modelData.line : row.scene.id)
-                    readonly property string figure: row.section ? modelData.length : (row.scene.length ?? "")
-                    visible: figure !== ""
-                    text: figure
-                    color: KanteStyle.mutedTextColor
-                    font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
-                    opacity: list.lengthsStale ? KanteStyle.dimOpacity : 1
+                Row {
+                    spacing: Kirigami.Units.smallSpacing
+                    KanteChip {
+                        objectName: "stamp." + row.scene.id
+                        visible: text !== ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, Kirigami.Units.gridUnit * 5)
+                        interactive: false
+                        chipColor: KanteStyle.textColor
+                        text: row.scene.stamp ?? ""
+                    }
+                    QQC2.Label {
+                        objectName: "length." + (row.section ? "section." + modelData.line : row.scene.id)
+                        readonly property string figure: row.section ? modelData.length : (row.scene.length ?? "")
+                        visible: figure !== ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: figure
+                        color: KanteStyle.mutedTextColor
+                        font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
+                        opacity: list.lengthsStale ? KanteStyle.dimOpacity : 1
+                    }
                 }
             ]
+            KanteHoverTip {
+                objectName: "strandTip"
+                target: row
+                text: StrandData.tip(list.texts, row.scene.strands ?? [], row.scene.stamp ?? "")
+            }
+            // Only a scene the register knows has a sheet to put strands and a stamp on.
+            readonly property bool markable: !section && scene.id !== ""
+            TapHandler {
+                objectName: "menuTap"
+                // The row's default children go into its marker slot.
+                parent: row
+                enabled: row.markable
+                acceptedButtons: Qt.RightButton
+                onTapped: point => markMenu.openFor(row.scene, row, point.position.x, point.position.y)
+            }
+            Keys.onPressed: event => {
+                const asked = event.key === Qt.Key_Menu
+                    || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))
+                if (asked && row.markable) {
+                    event.accepted = true
+                    markMenu.openFor(row.scene, row, row.leadingWidth, row.height)
+                }
+            }
             selected: !section && scene.id !== "" && scene.id === list.controller.sceneId
             Accessible.description: section ? list.describeSection(modelData) : list.describe(scene)
             Keys.onDownPressed: event => list.arrowKeyed(event, modelData, index, 1)
@@ -331,5 +382,12 @@ ColumnLayout {
                 list.picked(scene)
             }
         }
+    }
+
+    // Outside the layout's flow: it only holds popups.
+    SceneMarkMenu {
+        id: markMenu
+        texts: list.texts
+        controller: list.controller
     }
 }

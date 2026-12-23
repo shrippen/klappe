@@ -23,6 +23,7 @@ mod names;
 mod plans;
 mod profile;
 mod schedule;
+mod strands;
 mod team;
 pub(crate) mod templates;
 mod vfx;
@@ -38,6 +39,7 @@ pub use names::NameEdit;
 pub(crate) use plans::{add_plan, copy_plan, move_plan, remove_plan, rename_plan, seat_speakers};
 pub use plans::{PlanShift, ShotsGo};
 pub use schedule::ScheduleEdit;
+pub use strands::{StrandEdit, MAX_STAMP_CHARS};
 pub(crate) use team::store_numbers;
 pub use team::TeamEdit;
 pub use templates::TemplateEdit;
@@ -151,6 +153,8 @@ pub enum ProjectEdit {
     Schedule(ScheduleEdit),
     /// Edits of the blocked times of persons and shooting locations (N-51).
     Blocked(BlockedEdit),
+    /// Edits of the strands and the stamps of the scenes (K-43).
+    Strand(StrandEdit),
 }
 
 /// The label in a figure's circle has room for this many letters.
@@ -237,7 +241,8 @@ pub(crate) fn apply(project: &mut Project, edit: &ProjectEdit) -> Result<(), Ser
         | ProjectEdit::Team(_)
         | ProjectEdit::Location(_)
         | ProjectEdit::Schedule(_)
-        | ProjectEdit::Blocked(_) => apply_area(project, edit),
+        | ProjectEdit::Blocked(_)
+        | ProjectEdit::Strand(_) => apply_area(project, edit),
     }
 }
 
@@ -252,6 +257,7 @@ fn apply_area(project: &mut Project, edit: &ProjectEdit) -> Result<(), ServiceEr
         ProjectEdit::Location(edit) => location_profile::apply(project, edit),
         ProjectEdit::Schedule(edit) => schedule::apply(project, edit),
         ProjectEdit::Blocked(edit) => blocked::apply(project, edit),
+        ProjectEdit::Strand(edit) => strands::apply(project, edit),
         _ => Ok(()),
     }
 }

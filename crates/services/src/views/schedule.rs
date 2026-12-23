@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use super::StrandMark;
+
 /// A version as the list of versions names it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ScheduleName {
@@ -72,6 +74,10 @@ pub struct StripRow {
     pub cast: Vec<u32>,
     /// A move's or break's note.
     pub note: String,
+    /// The strands of the scene (K-43), in the project's order.
+    pub strands: Vec<StrandMark>,
+    /// The word stamped on the scene (K-43); empty for none.
+    pub stamp: String,
     /// What the scene needs and cannot have on the date of its day (N-51).
     pub blocked: Vec<BlockedRow>,
 }

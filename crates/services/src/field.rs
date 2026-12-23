@@ -58,6 +58,8 @@ pub enum Field {
     Sill,
     Size,
     Source,
+    /// The word stamped on a scene (K-43).
+    Stamp,
     Status,
     Temperature,
     Tilt,
@@ -69,7 +71,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 59] = [
+    pub const ALL: [Field; 60] = [
         Self::Age,
         Self::Alias,
         Self::Angle,
@@ -121,6 +123,7 @@ impl Field {
         Self::Sill,
         Self::Size,
         Self::Source,
+        Self::Stamp,
         Self::Status,
         Self::Temperature,
         Self::Tilt,
@@ -132,7 +135,7 @@ impl Field {
     ];
 
     /// The names in the order of the variants; tests hold it to them.
-    const NAMES: [&'static str; 59] = [
+    const NAMES: [&'static str; 60] = [
         "age",
         "alias",
         "angle",
@@ -184,6 +187,7 @@ impl Field {
         "sill",
         "size",
         "source",
+        "stamp",
         "status",
         "temp",
         "tilt",

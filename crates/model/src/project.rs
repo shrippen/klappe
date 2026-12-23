@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::blocked::Blocked;
-use crate::breakdown::{Element, Look, Sheet};
+use crate::breakdown::{Element, Look, Sheet, Strand};
 use crate::format_checks::FormatChecks;
 use crate::library::LibraryItem;
 use crate::paper::PaperSetup;
@@ -41,6 +41,8 @@ pub struct Project {
     pub team: Team,
     /// The characters' looks (DB-60); a scene's sheet names them by id.
     pub looks: Vec<Look>,
+    /// The threads of the story (K-43) in the order they are shown; a sheet names them by id.
+    pub strands: Vec<Strand>,
     /// The versions of the shooting schedule, sorted by id.
     pub schedules: Vec<Schedule>,
     /// The id of the version call sheets and reports take. One place, so that there are
@@ -73,6 +75,7 @@ impl Project {
             elements: Vec::new(),
             team: Team::default(),
             looks: Vec::new(),
+            strands: Vec::new(),
             schedules: Vec::new(),
             active_schedule: None,
             paper: PaperSetup::default(),

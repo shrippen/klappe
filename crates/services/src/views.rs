@@ -9,6 +9,7 @@ mod script;
 mod set_data;
 mod shots;
 mod sort_key;
+mod strands;
 mod team;
 mod timeline;
 
@@ -33,6 +34,7 @@ pub use set_data::{
     SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone, SetLens, SetShot, SetView,
 };
 pub use shots::{AxisChoice, SetupOption, ShotFigure, ShotRow, FALLBACK_ASPECT};
+pub use strands::{StrandMark, StrandRow};
 pub use team::{CastingRow, PersonRow};
 pub use timeline::{
     BookLinks, Chip, LinkKind, Marker, SceneLinks, ScriptLine, Segment, Track, TrackKind,

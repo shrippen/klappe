@@ -2031,6 +2031,12 @@ pub mod qobject {
         #[cxx_name = "editSchedule"]
         fn edit_schedule(self: Pin<&mut Self>, edit: &QString) -> bool;
 
+        /// Makes one change of the strands or stamps (K-43), a `StrandEdit` as JSON; one undo
+        /// step.
+        #[qinvokable]
+        #[cxx_name = "editStrand"]
+        fn edit_strand(self: Pin<&mut Self>, edit: &QString) -> bool;
+
         /// Makes one change of the blocked times of a person or location (N-51), a
         /// `BlockedEdit` as JSON; one undo step.
         #[qinvokable]

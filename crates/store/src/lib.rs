@@ -53,7 +53,7 @@ use std::path::{Path, PathBuf};
 
 use klappe_model::{
     Element, FormatChecks, Location, Look, Numbering, PaperSetup, Project, SavedView, Scene,
-    ScriptSetup, Team, VfxPoint, FORMAT_VERSION,
+    ScriptSetup, Strand, Team, VfxPoint, FORMAT_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -191,6 +191,9 @@ struct Header {
     /// The saved views (LH-119), each an `[[ansicht]]`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ansicht: Vec<SavedView>,
+    /// The threads of the story (K-43), each a `[[strang]]`, in their order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    strang: Vec<Strand>,
     /// The project's own VFX checklist (LH-125), each point a `[[vfx]]`; left out while the
     /// project uses the standard list, so an emptied list is `vfx = []`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -225,7 +228,8 @@ fn read_header(dir: &Path) -> Result<Header, StoreError> {
     let path = dir.join(PROJECT_FILE);
     let header: Header = files::read_toml(&path)?;
     let checked = check_views(&header.ansicht)
-        .and_then(|()| header.vfx.as_deref().map_or(Ok(()), vfx::check_vfx));
+        .and_then(|()| header.vfx.as_deref().map_or(Ok(()), vfx::check_vfx))
+        .and_then(|()| check_strands(&header.strang));
     checked.map_err(|message| StoreError::Parse { path, message })?;
 
     Ok(header)
@@ -284,6 +288,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             script: header.script,
             format_checks: header.format_checks,
             views: header.ansicht,
+            strands: header.strang,
             vfx: header.vfx,
             elements,
             team,
@@ -387,9 +392,14 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
         script: project.script,
         format_checks: project.format_checks,
         ansicht: project.views.clone(),
+        strang: project.strands.clone(),
         vfx: project.vfx.clone(),
     };
     let path = dir.join(PROJECT_FILE);
+    check_strands(&project.strands).map_err(|message| StoreError::Encode {
+        path: path.clone(),
+        message,
+    })?;
     if let Some(points) = &project.vfx {
         vfx::check_vfx(points).map_err(|message| StoreError::Encode {
             path: path.clone(),
@@ -562,6 +572,12 @@ fn check_views(views: &[SavedView]) -> Result<(), String> {
 }
 
 /// The register of the project `dir`, its labels and shot pictures checked.
+fn check_strands(strands: &[Strand]) -> Result<(), String> {
+    let ids = strands.iter().map(|s| s.id.as_str());
+
+    files::check_entry_ids(ids, "a strand has no id")
+}
+
 fn load_scenes(dir: &Path) -> Result<(Vec<Scene>, Vec<LoadNote>), StoreError> {
     let (mut scenes, notes) = register::load(dir)?;
 

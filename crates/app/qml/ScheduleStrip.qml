@@ -3,10 +3,12 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
 import "ScheduleData.js" as ScheduleData
+import "StrandData.js" as StrandData
 
 // D-79: one strip of the board. A scene in its stripboard colour (int/ext, day/night), the words
 // always on it, its synopsis as a second line; a scene without either word, a move and a break on
-// the theme's neutral surface.
+// the theme's neutral surface. A scene's strand bars stand at its start and its stamp beside the
+// heading (K-43), both on the card's ground, the names in the tooltip.
 //
 //  ┌ 12  INT  TAG   SÄNGERSAAL                        1 3/8   1, 2, 5 ┐
 //  │     Anna findet den Brief.                                       │
@@ -28,6 +30,8 @@ Rectangle {
     readonly property string title: !scene ? texts.t("schedule." + info.kind)
         : (info.place || info.heading || texts.t("scene.notInBook"))
     readonly property string second: scene ? (info.synopsis || "") : (info.note || "")
+    readonly property var strands: info.strands || []
+    readonly property string stamp: info.stamp || ""
     /// Who or where cannot be had on the strip's day (N-51); empty for nothing.
     readonly property string warning: ScheduleData.blockedText(texts, info.blocked)
     /// What a screen reader says of the strip.
@@ -45,7 +49,7 @@ Rectangle {
         if (info.not_in_book) {
             parts.push(texts.t("schedule.cut"))
         }
-        parts.push(second, warning)
+        parts.push(StrandData.spoken(texts, strands, stamp), second, warning)
         return parts.filter(s => s !== "").join(", ")
     }
 
@@ -58,7 +62,8 @@ Rectangle {
 
     KanteHoverTip {
         objectName: "blockedTip"
-        text: strip.warning
+        text: [strip.warning, StrandData.tip(strip.texts, strip.strands, strip.stamp)]
+            .filter(s => s !== "").join(" · ")
     }
 
     // The scene on view, marked by a bar, not by the colour of the strip.
@@ -85,6 +90,19 @@ Rectangle {
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
 
+            Rectangle {
+                visible: strip.strands.length > 0
+                Layout.fillHeight: true
+                implicitWidth: bars.implicitWidth + KanteStyle.unit(4)
+                color: KanteStyle.cardColor
+
+                StrandBars {
+                    id: bars
+                    anchors.centerIn: parent
+                    height: parent.height - KanteStyle.unit(4)
+                    strands: strip.strands
+                }
+            }
             Text {
                 objectName: "number"
                 color: strip.ink
@@ -122,6 +140,21 @@ Rectangle {
                 font.family: KanteStyle.defaultFont.family
                 font.pointSize: KanteStyle.defaultFont.pointSize
                 font.strikeout: strip.info.not_in_book === true
+            }
+            Rectangle {
+                visible: strip.stamp !== ""
+                implicitWidth: stampChip.width
+                implicitHeight: stampChip.implicitHeight
+                color: KanteStyle.cardColor
+
+                KanteChip {
+                    id: stampChip
+                    objectName: "stamp"
+                    width: Math.min(implicitWidth, Kirigami.Units.gridUnit * 6)
+                    interactive: false
+                    chipColor: KanteStyle.textColor
+                    text: strip.stamp
+                }
             }
             Text {
                 objectName: "cut"
