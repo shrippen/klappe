@@ -28,20 +28,8 @@ impl Session {
             .collect()
     }
 
-    /// Takes the head and foot as a surface shows them, written with the next save. Not an
-    /// undo step, as `set_script_setup`.
-    pub fn set_page_lines(&mut self, language: Language, lines: PageLines) {
-        let lines = stored(language, lines);
-        if self.project.page_lines == lines {
-            return;
-        }
-
-        self.project.page_lines = lines;
-        self.project_changed = true;
-        self.touch();
-    }
-
-    /// `set_page_lines` that writes only that into `projekt.toml` at once, as `keep_settings`.
+    /// Takes the head and foot as a surface shows them and writes only that into
+    /// `projekt.toml` at once, as `keep_settings`. Not an undo step.
     pub fn keep_page_lines(
         &mut self,
         language: Language,

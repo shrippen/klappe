@@ -8,9 +8,7 @@ use crate::catalog::Language;
 use crate::error::ServiceError;
 use crate::page_lines::{stored, Running};
 use crate::recipients::{check_printable, cleaned, file_names, Existing};
-use crate::script_pages::{
-    lay_out, Layout, PageLock, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint, Source,
-};
+use crate::script_pages::{lay_out, Layout, PageLock, SceneSpan, ScriptPages, ScriptPrint, Source};
 use crate::script_part::PrintPart;
 use crate::session::Revisions;
 use crate::sides::{sides, speakers, speech, Speech};
@@ -60,7 +58,8 @@ pub enum Laid {
 
 impl Session {
     /// Lays the screenplay out again and keeps the result (DN-02). Nothing else keeps one:
-    /// typing in the screenplay never lays out (`check_part` lays out for itself). A surface
+    /// typing in the screenplay never lays out (the print preview keeps a layout of its own,
+    /// `preview_pages`). A surface
     /// calls this (or `paginate_if_changed`) when 5 s have passed without a key, and
     /// `export_script_pdf` and the printing call it themselves. `fallback` is the surface's
     /// language, used for the words (MORE) and (CONT'D) while the project has none.
@@ -520,46 +519,6 @@ impl Session {
         speech(layout.located(), book, &self.project, names)
     }
 
-    /// Whether `part` can be printed on `paper` from the text now, without writing: what a
-    /// dialog asks while the list is typed (K-12).
-    pub fn check_part(
-        &self,
-        part: &PrintPart,
-        paper: ScriptPaper,
-        language: Language,
-    ) -> Result<(), ServiceError> {
-        if let PrintPart::Sides(figure) = part {
-            sides(self.script_text(), &self.project, figure)?;
-
-            return Ok(());
-        }
-        let (layout, _) = self.trial_layout(paper, language)?;
-
-        layout.part_places(part).map(|_| ())
-    }
-
-    /// `check_part` for the pages changed since the last locked version (DB-43).
-    pub fn check_changed_pages(
-        &self,
-        paper: ScriptPaper,
-        language: Language,
-    ) -> Result<(), ServiceError> {
-        let (layout, setup) = self.trial_layout(paper, language)?;
-        // Which pages changed depends on neither numbers nor head and foot.
-        let print = ScriptPrint {
-            scene_numbers: SceneNumbers::Shown,
-            language,
-            revisions: Revisions::ChangedPages,
-            watermark: None,
-            highlight: Vec::new(),
-        };
-
-        let on = (&setup, &self.project.page_lines);
-
-        self.part_sheet(&layout, on, &print, &PrintPart::Book)
-            .map(|_| ())
-    }
-
     /// The head and foot `lines` for a print of `layout`.
     fn running_of<'a>(
         &self,
@@ -586,27 +545,6 @@ impl Session {
         let lock = self.page_lock();
         let layout = lay_out(self.script_text(), setup, language, lock.as_ref());
         self.preview_layout = Some(layout);
-    }
-
-    /// A layout of the text now on `paper`, with its setup, for a check: the session's stays
-    /// the one the window shows.
-    fn trial_layout(
-        &self,
-        paper: ScriptPaper,
-        language: Language,
-    ) -> Result<(Layout, ScriptSetup), ServiceError> {
-        if self.script_text().trim().is_empty() {
-            return Err(ServiceError::NoScript);
-        }
-
-        let setup = ScriptSetup {
-            paper,
-            ..self.project.script
-        };
-        let lock = self.page_lock();
-        let layout = lay_out(self.script_text(), &setup, language, lock.as_ref());
-
-        Ok((layout, setup))
     }
 }
 

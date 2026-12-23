@@ -1695,12 +1695,6 @@ pub mod qobject {
         #[cxx_name = "pageLinesJson"]
         fn page_lines_json(self: Pin<&mut Self>) -> QString;
 
-        /// Takes `lines`, as `pageLinesJson` has them (`placeholders` is ignored), into the
-        /// project. No undo step. False if refused.
-        #[qinvokable]
-        #[cxx_name = "setPageLines"]
-        fn set_page_lines(self: Pin<&mut Self>, lines: &QString) -> bool;
-
         /// Writes the treatment (K-18) as PDF to `path` on `paper` (`a4`, `letter`; the project
         /// keeps its own); the status names the scenes left out for want of a synopsis.
         #[qinvokable]

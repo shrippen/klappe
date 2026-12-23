@@ -26,17 +26,4 @@ impl qobject::Controller {
 
         q(&lines_json(&s.page_lines(language), language))
     }
-
-    pub(super) fn set_page_lines(mut self: Pin<&mut Self>, lines: &QString) -> bool {
-        let language = self.rust().language;
-        let Ok(lines) = serde_json::from_str::<PageLines>(&lines.to_string()) else {
-            return false;
-        };
-        let Some(s) = self.as_mut().session() else {
-            return false;
-        };
-        s.set_page_lines(language, lines);
-
-        self.report(Some(Ok(())))
-    }
 }

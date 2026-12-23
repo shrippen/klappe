@@ -151,14 +151,15 @@ Item {
                 return root.fail("a refused export changed the paper")
             }
 
-            // K-38: head and foot in the window's words, kept in the project.
+            // K-38: head and foot in the window's words, kept in the project by the output.
             const lines = JSON.parse(ctl.pageLinesJson())
             if (lines.top_right.indexOf("{") !== 0 || lines.first_page || lines.placeholders.length !== 6) {
                 return root.fail("unexpected default lines: " + JSON.stringify(lines))
             }
             lines.bottom_left = lines.placeholders[0].token + " {x}"
             lines.first_page = true
-            if (!ctl.setPageLines(JSON.stringify(lines))) {
+            delete lines.placeholders
+            if (!ctl.exportScript(request({ lines: lines }), base + "/Fuss")) {
                 return root.fail("the lines were refused: " + ctl.status)
             }
             const again = JSON.parse(ctl.pageLinesJson())
