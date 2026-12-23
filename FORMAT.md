@@ -48,9 +48,11 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   kommt als `[[agentur]]` dazu, und das Öffnen meldet es. Die Kacheln der Startseite schreiben
   nichts. Kommt bei offenem Projekt nur `personen.toml` in alter Form zurück, wird sie umgestellt
   und wie jede Änderung von außen übernommen, ein abweichender Text auch dann gemeldet; scheitert
-  die Umstellung (kaputte `kontakte.toml`, doppelte Id), speichert nur noch das Speichern allein
-  des Drehbuchs (TUI), ohne beide Dateien anzufassen. Ein Ordner einer anderen Version wird
-  gemeldet und nicht beschrieben. Version 4 und älter wird nicht migriert (es gibt kein Release).
+  die Umstellung (kaputte `kontakte.toml`, doppelte Id), wird nur das Speichern des ganzen
+  Projekts abgelehnt; das Speichern allein des Drehbuchs (TUI) und Schreiber einzelner Dateien
+  (Szenennummern, Antworten) gehen weiter, ohne beide Dateien anzufassen. Ein Ordner einer
+  anderen Version wird gemeldet und nicht beschrieben. Version 4 und älter wird nicht migriert
+  (es gibt kein Release).
 - **Register `szenen.toml` (Formatversion 3):** je Drehinhalt ein `[[szene]]` mit `id` (zufällig,
   8 Zeichen aus `a-z2-7`, nie aus der Nummer gebildet, bleibt für immer), `art`, `number`,
   `heading`, `state`, `prints` und `refused`. `art`: `scene` (Standard), `interview`, `statement`,
@@ -808,8 +810,9 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   (die Sitzung liest sie neu, Rückgängig beginnt von vorn); eine Datei, die beide geändert
   haben, wird erst beim Speichern gefragt (neu laden oder überschreiben). Eine Antwort im TUI
   schreibt `szenen.toml` ganz aus der Sitzung; ist etwas unlesbar und die Datei außen geändert,
-  wird nichts geschrieben und der Fehler gemeldet. Antworten des Terminals in `figuren.toml` (neue Figuren, Aliase, Nicht-Figuren) sind keine Änderung, die
-  gefragt wird. Eine von außen neu angelegte Datei zählt als Änderung von außen und bleibt.
+  wird nichts geschrieben und der Fehler gemeldet. Antworten des Terminals in `figuren.toml`
+  (neue Figuren, Aliase, Nicht-Figuren) sind keine Änderung, die gefragt wird. Eine von außen neu
+  angelegte Datei zählt als Änderung von außen und bleibt.
   `drehbuch/fassungen.toml` gehört nicht zum Projekt: Speichern schreibt und löscht sie nie, und
   geändert wird nur sie neu gelesen, Rückgängig und ungespeicherter Text bleiben.
   Zum Lesen der Mischung aus Datei und eigener Fassung schreibt `load_tree` sie nach

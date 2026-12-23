@@ -205,3 +205,30 @@ fn a_taken_screenplay_and_a_differing_agency_are_both_told() {
     assert!(shown.contains("Screenplay"), "{shown}");
     assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
 }
+
+#[test]
+fn a_pdf_export_tells_a_differing_agency() {
+    let scratch = Scratch::new(BOOK);
+    let mut app = scratch.app();
+    ctrl(&mut app, 'e');
+    agency_back(&scratch);
+
+    press(&mut app, KeyCode::Enter);
+
+    let shown = screen(&mut app, 200, 24);
+    assert!(shown.contains("PDF written"), "{shown}");
+    assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
+}
+
+/// Nothing typed and the screenplay unchanged: "saved" must not replace what was converted.
+#[test]
+fn an_untouched_save_tells_a_differing_agency() {
+    let scratch = Scratch::new(BOOK);
+    let mut app = scratch.app();
+    agency_back(&scratch);
+
+    ctrl(&mut app, 's');
+
+    let shown = screen(&mut app, 200, 24);
+    assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
+}

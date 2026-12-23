@@ -478,7 +478,10 @@ impl App {
         self.saved_revision = self.editor.revision();
         self.read_links();
         self.refresh_book_note();
-        self.notice = Some(Notice::Saved);
+        // What a conversion told just before (`follow_outside`) outweighs "saved".
+        if !matches!(self.notice, Some(Notice::Loaded(_))) {
+            self.notice = Some(Notice::Saved);
+        }
         self.tell_notes();
     }
 
