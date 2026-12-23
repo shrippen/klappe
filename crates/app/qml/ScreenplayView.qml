@@ -411,12 +411,17 @@ RowLayout {
     }
     Connections {
         target: view.controller
-        // Another project with the same text, or another paper, changes the project but not the
-        // text: lay out again, unless typing is pending (DN-02: typing never lays out).
+        // Another project with the same text, another paper or head and foot change the project
+        // but not the text: lay out again, unless typing is pending (DN-02: typing never lays
+        // out).
         function onProjectJsonChanged() {
             scriptVersions.readVersions()
-            if (!view.stale) {
-                view.layOut()
+            if (view.stale) {
+                return
+            }
+            view.layOut()
+            if (view.layout === "print") {
+                printView.reload()
             }
         }
         function onScriptTextChanged() {

@@ -20,12 +20,14 @@ use crate::{fileurl, folders, recent};
 /// location lists its `places: [{ id, name }]` (D-57). `folder` is the project's folder:
 /// `{ path, short, url, draft, matches }`, `short` with the home folder as `~`, `draft` whether
 /// it lies in the program's own drafts folder, `matches` whether its name fits the title
-/// (D-67).
+/// (D-67). `page_lines` is the head and foot of the screenplay (K-38): it changes with them,
+/// so the print view is laid out anew.
 pub fn project_json(session: &Session, language: Language) -> String {
     let mut value = serde_json::to_value(session.overview_in(language)).unwrap_or_default();
     value["questions"] = question_rows(session, language);
     value["vfx"] = vfx_rows(session, language);
     value["folder"] = folder_row(session.dir(), &session.project().title);
+    value["page_lines"] = json!(session.page_lines(language));
 
     value.to_string()
 }

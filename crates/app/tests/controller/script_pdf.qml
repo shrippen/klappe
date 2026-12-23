@@ -111,6 +111,11 @@ Item {
             if (again.bottom_left !== lines.bottom_left || !again.first_page) {
                 return root.fail("the lines are not kept: " + JSON.stringify(again))
             }
+            // The print view is laid out anew when the project's view changes.
+            const kept_lines = JSON.parse(ctl.projectJson).page_lines
+            if (!kept_lines || kept_lines.bottom_left !== lines.bottom_left) {
+                return root.fail("the project view lacks the lines: " + JSON.stringify(kept_lines))
+            }
             if (ctl.scriptPrintJson().indexOf("Nachtwache {x}") < 0) {
                 return root.fail("the print view lacks the foot")
             }
