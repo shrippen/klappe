@@ -103,10 +103,11 @@ KanteListView {
         required property int index
 
         readonly property var info: JSON.parse(payload)
-        readonly property bool strip: kind === "scene" || kind === "move" || kind === "break"
+        readonly property bool strip: kind !== "day" && kind !== "empty"
         /// The strip as a move names it.
         readonly property var source: ({ kind: kind, day: day, at: at, scene: info.scene || "",
-                                         note: info.note || "" })
+                                         note: info.note || "", duration: info.duration || "",
+                                         no_print: info.no_print === true })
 
         objectName: kind === "scene" ? "strip." + info.scene : (strip ? "note." + day + "." + at : kind + "." + day)
         width: ListView.view.rowWidth
@@ -214,6 +215,11 @@ KanteListView {
                             list.board.stripMenu(entry.source, parent)
                         } else {
                             list.board.pick(entry.source)
+                        }
+                    }
+                    onDoubleClicked: event => {
+                        if (event.button === Qt.LeftButton && entry.kind !== "scene") {
+                            list.board.editLine(entry.source)
                         }
                     }
                     onCanceled: list.board.cancelDrag()

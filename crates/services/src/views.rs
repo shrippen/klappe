@@ -27,6 +27,7 @@ pub use overview::{
 };
 pub use schedule::{
     BlockedKind, BlockedRow, DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow,
+    TemplateLine,
 };
 pub use script::ScriptRow;
 pub use set_data::{

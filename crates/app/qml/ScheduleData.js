@@ -8,15 +8,35 @@ function row(key, kind, day, at, data) {
     return { key: key, kind: kind, day: day, at: at, payload: JSON.stringify(data) }
 }
 
-// A move or break has no id: it is known by its day and its count there.
+// A free line has no id: it is known by its day and its count there.
 function stripKey(strip, day, notes) {
     return strip.kind === "scene" ? "scene:" + strip.scene : strip.kind + ":" + day + ":" + notes
+}
+
+// The days, each without a date told where it stands: `after` shooting days, and `nth` among
+// several of its kind there (0 for the only one).
+function placed(days) {
+    let after = 0
+    const groups = {}
+    const found = days.map(day => {
+        after = day.number || after
+        const copy = Object.assign({ after: after, nth: 0 }, day)
+        if (!day.number && !day.date) {
+            const key = day.kind + after
+            groups[key] = (groups[key] || []).concat([copy])
+        }
+        return copy
+    })
+    for (const group of Object.values(groups).filter(g => g.length > 1)) {
+        group.forEach((day, at) => day.nth = at + 1)
+    }
+    return found
 }
 
 // Each day's head, its strips and, without any, a row to drop on.
 function dayRows(view) {
     const rows = []
-    for (const [n, day] of (view ? view.days : []).entries()) {
+    for (const [n, day] of placed(view ? view.days : []).entries()) {
         const head = Object.assign({ n: n + 1 }, day)
         delete head.strips
         rows.push(row("day:" + day.id, "day", day.id, n, head))
@@ -82,4 +102,40 @@ function blockedText(texts, rows) {
         const hours = hoursText(texts, row)
         return hours ? text + " (" + hours + ")" : text
     }).join(" · ")
+}
+
+// `Drehtag 3`, or what a day without shooting is, with its date; without one, where it stands:
+// "Drehfrei nach Drehtag 3" (a day of `placed`).
+function dayName(texts, day) {
+    if (!day) {
+        return ""
+    }
+    if (day.number) {
+        return texts.t("schedule.day", { n: day.number })
+    }
+    const name = texts.t("schedule.kind." + day.kind)
+    if (day.date) {
+        return name + " " + dateText(texts, day.date)
+    }
+    const nth = day.nth ? name + " " + day.nth : name
+    return day.after ? texts.t("schedule.dayAfter", { day: nth, n: day.after })
+        : texts.t("schedule.dayFirst", { day: nth })
+}
+
+// `2027-03-15` in the surface's language; empty without.
+function dateText(texts, date) {
+    if (!date) {
+        return ""
+    }
+    const [year, month, of] = date.split("-").map(Number)
+    return Qt.formatDate(new Date(year, month - 1, of), texts.t("version.dateFormat"))
+}
+
+// A kept line as a menu names it: "Umbau · Licht · 0:45 · nicht im Druck".
+function templateName(texts, line) {
+    if (!line) {
+        return ""
+    }
+    const hidden = line.no_print ? texts.t("schedule.noPrintMark") : ""
+    return [texts.t("schedule." + line.kind), line.note, line.duration, hidden].filter(s => s !== "").join(" · ")
 }
