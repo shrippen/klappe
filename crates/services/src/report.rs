@@ -75,10 +75,19 @@ impl Report {
             Report::Elements => "elemente",
             Report::Agencies => "agenturen",
             Report::Course => "verlauf",
-            Report::Dood => "dood",
+            Report::Dood | Report::DoodPlaces | Report::DoodElements | Report::Extras => {
+                self.day_name()
+            }
+        }
+    }
+
+    /// `name` of a report by shooting day.
+    fn day_name(self) -> &'static str {
+        match self {
             Report::DoodPlaces => "dood-orte",
             Report::DoodElements => "dood-elemente",
             Report::Extras => "komparsen",
+            _ => "dood",
         }
     }
 
