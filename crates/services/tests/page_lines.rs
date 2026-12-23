@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    Existing, Language, OnOutside, PageLines, PrintPart, ProjectEdit, ScriptPrint, Session,
-    SheetPage, Venue,
+    Existing, Language, OnOutside, PageLines, PrintOrder, PrintPart, ProjectEdit, ScriptPrint,
+    Session, SheetPage, Venue,
 };
 
 /// The head's baseline, and the foot's on A4, in points from the top.
@@ -47,6 +47,26 @@ fn lines_of(page: &SheetPage) -> Vec<String> {
         .collect()
 }
 
+/// Puts head and foot into the project, as `language` words them.
+fn keep_lines(s: &mut Session, language: Language, lines: PageLines) {
+    s.keep_page_lines(language, lines).unwrap();
+}
+
+/// The window's way: the print dialog's output keeps the lines.
+fn print_with(s: &mut Session, dir: &Path, language: Language, lines: PageLines) {
+    let order = PrintOrder {
+        print: ScriptPrint {
+            language,
+            ..ScriptPrint::default()
+        },
+        part: PrintPart::Book,
+        paper: s.project().script.paper,
+        lines: Some(lines),
+        recipients: Vec::new(),
+    };
+    s.export_order(&dir.join("lines.pdf"), &order).unwrap();
+}
+
 fn margins(s: &mut Session, print: &ScriptPrint) -> Vec<Vec<String>> {
     s.print_pages(print).iter().map(lines_of).collect()
 }
@@ -70,7 +90,8 @@ fn the_default_is_the_page_number_from_page_two() {
 #[test]
 fn every_placeholder_is_filled_for_its_page() {
     let (_, mut s) = session("lines-filled");
-    s.set_page_lines(
+    keep_lines(
+        &mut s,
         Language::English,
         PageLines {
             top_left: "{title} {x}".into(),
@@ -102,7 +123,8 @@ fn a_part_keeps_the_numbers_of_the_book_and_sides_their_own_head() {
     let mut s = Session::create(&dir, "Nachtwache", Language::English).unwrap();
     let talk = "ANNA\nHallo.\n\n";
     s.set_script_text(&format!("{}{}{talk}", scene("1", 60), scene("2", 60)));
-    s.set_page_lines(
+    keep_lines(
+        &mut s,
         Language::English,
         PageLines {
             bottom_left: "{page} of {pages}".into(),
@@ -134,7 +156,8 @@ fn the_version_is_the_locked_one_else_the_draft_date() {
     let (_, mut s) = session("lines-version");
     let text = format!("Title: Turm\nDraft date: Entwurf 3\n\n{}", scene("1", 3));
     s.set_script_text(&text);
-    s.set_page_lines(
+    keep_lines(
+        &mut s,
         Language::English,
         PageLines {
             top_left: "{title}, {version}".into(),
@@ -156,7 +179,8 @@ fn the_version_is_the_locked_one_else_the_draft_date() {
 #[test]
 fn braces_in_a_version_name_stay() {
     let (_, mut s) = session("lines-version-braces");
-    s.set_page_lines(
+    keep_lines(
+        &mut s,
         Language::English,
         PageLines {
             top_left: "{version}".into(),
@@ -175,7 +199,8 @@ fn braces_in_a_version_name_stay() {
 
 /// The foot `{page}/{pages}` of every page, the first too.
 fn count_foot(s: &mut Session) {
-    s.set_page_lines(
+    keep_lines(
+        s,
         Language::English,
         PageLines {
             bottom_left: "{page}/{pages}".into(),
@@ -249,7 +274,8 @@ fn title_and_draft_date_are_one_plain_line() {
         "Title:\n    **DER TURM**\n    Teil zwei\nDraft date:\n    _Entwurf_ [[neu]]\n    drei\n\n{}",
         scene("1", 3)
     ));
-    s.set_page_lines(
+    keep_lines(
+        &mut s,
         Language::English,
         PageLines {
             top_left: "{title}".into(),
@@ -269,7 +295,8 @@ fn title_and_draft_date_are_one_plain_line() {
 #[test]
 fn the_date_is_the_day_of_the_print() {
     let (_, mut s) = session("lines-date");
-    s.set_page_lines(
+    keep_lines(
+        &mut s,
         Language::German,
         PageLines {
             bottom_right: "{datum}".into(),
@@ -295,7 +322,7 @@ fn the_project_keeps_the_lines_in_the_words_of_the_file() {
         top_right: String::new(),
         ..PageLines::default()
     };
-    s.set_page_lines(Language::German, shown.clone());
+    print_with(&mut s, &dir, Language::German, shown.clone());
     s.save(OnOutside::Ask).unwrap();
 
     assert!(
@@ -318,7 +345,8 @@ fn watermark_field_head_and_foot_share_a_page() {
     let dir = folder("lines-together");
     let mut s = Session::create(&dir, "Nachtwache", Language::English).unwrap();
     s.set_script_text("INT. SAAL - DAY\n\nANNA\nHallo.\n");
-    s.set_page_lines(
+    keep_lines(
+        &mut s,
         Language::English,
         PageLines {
             top_left: "CONFIDENTIAL".into(),
@@ -362,7 +390,7 @@ fn watermark_field_head_and_foot_share_a_page() {
 /// A setting, as the paper: undoing an edit keeps the lines.
 #[test]
 fn undo_keeps_the_lines() {
-    let (_, mut s) = session("lines-undo");
+    let (dir, mut s) = session("lines-undo");
     s.edit_project(ProjectEdit::AddLocation {
         name: "Turm".into(),
         venue: Venue::Indoor,
@@ -376,7 +404,7 @@ fn undo_keeps_the_lines() {
         top_left: "bleibt".into(),
         ..PageLines::default()
     };
-    s.set_page_lines(Language::English, lines.clone());
+    print_with(&mut s, &dir, Language::English, lines.clone());
 
     s.undo();
 

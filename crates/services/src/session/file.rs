@@ -49,6 +49,7 @@ impl Session {
             through: None,
             through_from_plan: false,
             layout: None,
+            preview_layout: None,
             lengths: Default::default(),
             pending: Vec::new(),
             pending_figures: Vec::new(),
