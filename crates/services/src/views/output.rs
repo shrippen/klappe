@@ -46,6 +46,15 @@ impl ScriptFormatRow {
     }
 }
 
+/// A placeholder of the head and foot of the screenplay PDF (K-38): `name` is the word the
+/// file keeps (`page`, also the end of `pageLines.menu.<name>`), `token` what a surface
+/// inserts (`{seite}`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlaceholderRow {
+    pub name: &'static str,
+    pub token: String,
+}
+
 /// One format check of the project dialog (K-23): `name` is `edge_space` as in `projekt.toml`
 /// (and the key of `Overview.format_checks`), `key` the catalogue key (`project.check.<key>`).
 #[derive(Debug, Clone, PartialEq, Serialize)]

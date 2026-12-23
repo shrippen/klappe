@@ -4,16 +4,14 @@
 use std::path::{Path, PathBuf};
 
 use klappe_model::{Character, FigureColor, Project};
-use klappe_services::{
-    HeaderLine, Language, Revisions, SceneNumbers, ScriptPrint, ServiceError, Session,
-};
+use klappe_services::{SceneNumbers, ScriptPrint, ServiceError, Session};
 
-const PRINT: ScriptPrint = ScriptPrint {
-    scene_numbers: SceneNumbers::Shown,
-    header: HeaderLine::Off,
-    language: Language::English,
-    revisions: Revisions::Off,
-};
+fn base_print() -> ScriptPrint {
+    ScriptPrint {
+        scene_numbers: SceneNumbers::Shown,
+        ..Default::default()
+    }
+}
 
 /// Scene 3 is spoken by ANNI, Anna's other name; in 4 Bert speaks as the second of a dual
 /// dialogue.
@@ -51,7 +49,7 @@ fn open(name: &str, book: &str) -> Session {
 fn sides(s: &mut Session, name: &str, figure: &str) -> Result<String, ServiceError> {
     let path: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.pdf"));
     let _ = std::fs::remove_file(&path);
-    s.export_sides_pdf(&path, figure, &PRINT)?;
+    s.export_sides_pdf(&path, figure, &base_print())?;
 
     Ok(String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned())
 }
