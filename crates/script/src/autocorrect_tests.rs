@@ -517,3 +517,32 @@ fn words_with_one_capital_in_front_keep_it() {
         ],
     );
 }
+
+#[test]
+fn a_decade_takes_an_apostrophe() {
+    check(
+        DE,
+        &[
+            ("Die '90er waren toll.", "Die ’90er waren toll."),
+            (
+                "In den '90ern und '20er-Jahren.",
+                "In den ’90ern und ’20er-Jahren.",
+            ),
+            ("Die '90er-Jahre.", "Die ’90er-Jahre."),
+            ("Er sagt '3 Tage' dazu.", "Er sagt ‚3 Tage‘ dazu."),
+        ],
+    );
+}
+
+/// `ß` has no capital of its own in a cue: the parser reads `GROßVATER` as a name.
+#[test]
+fn a_sharp_s_is_no_proof_of_action() {
+    check(
+        DE,
+        &[
+            ("GROßVATER \"OPA\"", "GROßVATER \"OPA\""),
+            ("STRAUß -- ALT", "STRAUß -- ALT"),
+            ("Großvater \"lacht\".", "Großvater „lacht“."),
+        ],
+    );
+}

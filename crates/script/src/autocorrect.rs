@@ -17,6 +17,7 @@
 use klappe_model::{AutoRule, Autocorrect, ScriptLanguage};
 
 use crate::parse::{heading_prefix, FORCE_CHARACTER, FORCE_HEADING};
+use crate::text::in_capitals;
 use crate::{text_kinds, Bare, TextKind};
 
 /// What to put in place of the text from byte `from` to behind the typed character; `put`
@@ -52,6 +53,9 @@ const KEPT_WORDS: [&str; 6] = ["UBahn", "SBahn", "EMail", "TShirt", "IPhone", "I
 
 /// How many digits a shortened year has: `'68`, `'90s`.
 const YEAR_DIGITS: usize = 2;
+
+/// What may follow them: `'90s`, `'90er`, `'90ern`.
+const DECADE_ENDS: [&str; 4] = ["", PLURAL, "er", "ern"];
 
 /// What may stand between a word and the quote that closes its quotation: `'Raus!'`.
 const SENTENCE_ENDS: [char; 5] = ['.', '!', '?', ',', '…'];
@@ -319,11 +323,11 @@ fn fix_apostrophe(head: &mut String, typed: char, quotes: &Quotes) {
     }
 }
 
-/// `90`, `90s`, `68`: not `3` of `'3 Tage'`.
+/// `90`, `90s`, `68`, `90er`: not `3` of `'3 Tage'`.
 fn is_year(word: &str) -> bool {
-    let digits = word.strip_suffix(PLURAL).unwrap_or(word);
+    let end = word.trim_start_matches(|c: char| c.is_ascii_digit());
 
-    digits.len() == YEAR_DIGITS && digits.chars().all(|c| c.is_ascii_digit())
+    word.len() - end.len() == YEAR_DIGITS && DECADE_ENDS.contains(&end)
 }
 
 /// `head` as a quote rule reads it, without its notes; blanks in front of the cursor stay.
@@ -510,23 +514,25 @@ fn single_quote(head: &str, quotes: &Quotes) -> String {
 /// Whether `line` has no small letter, notes and extensions aside: behind a blank one it
 /// may be a cue, also one still to be named (`"`), before the speech below it makes it one.
 /// A cue's extension may be small: `ANNA (leise)`, also while the bracket is open. A line
-/// that starts with a bracket has no name in front of it, so none.
+/// that starts with a bracket has no name in front of it, so none. `ß` counts as the parser
+/// reads it: `GROßVATER` is in capitals.
 fn may_be_cue(line: &str) -> bool {
     let bare = Bare::of(line);
     let text = bare.text().trim_start();
     let named = !text.starts_with('(');
     let mut depth = 0usize;
+    let mut name = String::new();
 
     for c in text.chars() {
         match c {
             '(' if named => depth += 1,
             ')' => depth = depth.saturating_sub(1),
-            c if depth == 0 && c.is_lowercase() => return false,
+            c if depth == 0 => name.push(c),
             _ => {}
         }
     }
 
-    true
+    in_capitals(&name)
 }
 
 /// Whether the line starting at byte `start` follows a blank line or starts the text.

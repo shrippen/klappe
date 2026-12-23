@@ -64,7 +64,7 @@ fn fold(c: char) -> char {
 
 /// A quote as the keyboard types it, so that what the autocorrection set is found by what
 /// was typed and the other way round: `geht’s` by `geht's`, `„Hallo“` by `"Hallo"`. One
-/// character for one, so columns hold.
+/// character for one, so columns hold. Only for a search with a letter or digit.
 fn typewriter(c: char) -> char {
     match c {
         '’' | '‚' | '‘' => '\'',
@@ -75,8 +75,6 @@ fn typewriter(c: char) -> char {
 
 /// A character as it is compared under the case option.
 fn keyed(c: char, case: Case) -> char {
-    let c = typewriter(c);
-
     match case {
         Case::Ignore => fold(c),
         Case::Match => c,
@@ -162,14 +160,14 @@ fn cells(
     lines: &[String],
     allowed: Option<&HashSet<usize>>,
     breaks: &HashSet<usize>,
-    case: Case,
+    key_of: impl Fn(char) -> char,
 ) -> Vec<Cell> {
     let mut out = Vec::new();
 
     for (line, text) in lines.iter().enumerate() {
         let open = allowed.is_none_or(|set| set.contains(&line));
         for (col, c) in text.chars().enumerate() {
-            let key = open.then(|| keyed(c, case));
+            let key = open.then(|| key_of(c));
             out.push(Cell { key, line, col });
         }
         // No break after the last line.
@@ -206,8 +204,11 @@ pub fn find_all(lines: &[String], located: &[Located], query: &Query) -> Vec<Hit
 
     let allowed = open_lines(lines, located, query);
     let breaks = spaced_breaks(lines, located);
-    let needle: Vec<char> = query.find.chars().map(|c| keyed(c, query.case)).collect();
-    let text = cells(lines, allowed.as_ref(), &breaks, query.case);
+    // A search for marks alone means these very marks: replacing `“` must not take `”` along.
+    let words = query.find.chars().any(char::is_alphanumeric);
+    let key_of = |c| keyed(if words { typewriter(c) } else { c }, query.case);
+    let needle: Vec<char> = query.find.chars().map(key_of).collect();
+    let text = cells(lines, allowed.as_ref(), &breaks, key_of);
     let mut hits = matches(&text, &needle);
 
     // A search for brackets means the text as typed.
@@ -216,7 +217,7 @@ pub fn find_all(lines: &[String], located: &[Located], query: &Query) -> Vec<Hit
         return hits;
     }
 
-    let mut bare = cells(lines, allowed.as_ref(), &breaks, query.case);
+    let mut bare = cells(lines, allowed.as_ref(), &breaks, key_of);
     without_notes(lines, &mut bare);
     let over = matches(&bare, &needle).into_iter().filter(|hit| {
         // `hits` are sorted and apart: only the first ending behind the start of `hit` can
@@ -508,6 +509,23 @@ mod tests {
             edit.lines,
             lines("Er ruft „Hallo“, ‚ja‘ – ist's?\n\"Hallo\" 'ja' ist's “x”")
         );
+    }
+
+    #[test]
+    fn a_search_for_marks_alone_means_these_marks() {
+        for (text, find, with, want) in [
+            ("“Hello,” she says.", "“", "„", "„Hello,” she says."),
+            ("„Hallo“, sagt sie.", "„", "»", "»Hallo“, sagt sie."),
+            (
+                "Er sagt ‚ja‘ und geht’s",
+                "‘",
+                "'",
+                "Er sagt ‚ja' und geht’s",
+            ),
+            ("\"a\" „b“", "\"", "„", "„a„ „b“"),
+        ] {
+            assert_eq!(replaced(text, find, with).lines, [want], "{find} in {text}");
+        }
     }
 
     #[test]
