@@ -479,6 +479,7 @@ impl App {
         self.read_links();
         self.refresh_book_note();
         self.notice = Some(Notice::Saved);
+        self.tell_notes();
     }
 
     /// Moves the cursor to the heading of scene `index`.

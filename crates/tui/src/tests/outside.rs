@@ -161,3 +161,28 @@ fn enter_takes_no_unasked_transition() {
 
     assert!(app.text().contains("\nABBL\n"), "{:?}", app.text());
 }
+
+/// `personen.toml` came back in the old form while typing: the save converts it and says that
+/// the other agency was kept.
+#[test]
+fn a_save_tells_a_differing_agency() {
+    let scratch = Scratch::new(BOOK);
+    let mut app = scratch.app();
+    typed(&mut app, "neu ");
+    let write = |name, text| {
+        std::fs::write(scratch.dir.join(name), text).unwrap_or_else(|e| unreachable!("{e}"));
+    };
+    write(
+        "personen.toml",
+        "[[person]]\nid = \"p1\"\nname = \"Ines\"\nagency = \"Nordlicht\"\n",
+    );
+    write(
+        "kontakte.toml",
+        "[[kontakt]]\nperson = \"p1\"\nagency = \"a1\"\n\n[[agentur]]\nid = \"a1\"\nname = \"Funke\"\n",
+    );
+
+    ctrl(&mut app, 's');
+
+    let shown = screen(&mut app, 200, 24);
+    assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
+}

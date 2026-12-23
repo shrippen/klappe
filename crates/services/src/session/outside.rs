@@ -83,6 +83,14 @@ pub(super) struct Before {
     held: bool,
 }
 
+/// What the session had last seen of the folder, and of it as its own, at one moment.
+#[derive(Debug)]
+pub(super) struct Baseline {
+    disk: Tree,
+    own: Tree,
+    figures: figure_file::Figures,
+}
+
 /// The list of versions as it changed outside, read but not yet the session's.
 struct ListRead {
     name: String,
@@ -189,9 +197,25 @@ impl Session {
         &self.conflicts
     }
 
+    pub(super) fn baseline(&self) -> Baseline {
+        Baseline {
+            disk: self.disk.clone(),
+            own: self.own.clone(),
+            figures: self.file_figures.clone(),
+        }
+    }
+
+    /// Forgets what was seen of the folder since `seen`: the next `check` finds it again.
+    pub(super) fn rewind(&mut self, seen: Baseline) {
+        self.disk = seen.disk;
+        self.own = seen.own;
+        self.file_figures = seen.figures;
+    }
+
     /// Drops the session's own changes and reads the folder again; undo is cleared. A backup
     /// not yet answered (`Found`, `Unreadable`) stays, as with a save.
     pub fn reload(&mut self) -> Result<(), ServiceError> {
+        self.check_format()?;
         let disk = klappe_store::read_tree(&self.dir)?;
         let loaded = crate::load::load_project(&self.dir)?;
 
@@ -223,9 +247,9 @@ impl Session {
     pub fn save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
         self.check_writable()?;
 
-        if self.check_for_save(on)? == Saved::Conflict {
+        let Some(kept) = self.check_for_save(on)? else {
             return Ok(Saved::Conflict);
-        }
+        };
         // A save neither reads nor writes the list of versions: what was seen of it stays.
         let listed = self.disk.get(VERSIONS_FILE).cloned();
         if on == OnOutside::Overwrite {
@@ -238,7 +262,9 @@ impl Session {
         self.reconcile();
         self.settle_book()?;
         let now = self.encode()?;
-        klappe_store::write_changes(&self.dir, &changes(&self.disk, &now))?;
+        let mut writes = changes(&self.disk, &now);
+        writes.retain(|(name, _)| !kept.contains(name));
+        klappe_store::write_changes(&self.dir, &writes)?;
         self.disk.clone_from(&now);
         self.disk
             .extend(listed.map(|bytes| (VERSIONS_FILE.to_owned(), bytes)));
@@ -257,16 +283,34 @@ impl Session {
         Ok(Saved::Done)
     }
 
-    /// `check` before a save: `Conflict` or an error stops it, `Done` lets it write.
-    fn check_for_save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
+    /// `check` before a save: an error stops it, so does `None` (a conflict); else the files
+    /// the save must leave as they are.
+    fn check_for_save(&mut self, on: OnOutside) -> Result<Option<Vec<String>>, ServiceError> {
         match (self.check(), on) {
-            (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => Ok(Saved::Conflict),
+            (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => Ok(None),
             (Err(error), OnOutside::Ask) => Err(error),
             // A broken list is nothing a save writes, so overwriting repairs nothing: it must
             // not be why a file only the other side wrote gets written over.
             (Err(error), OnOutside::Overwrite) if self.list_blocks()? => Err(error),
-            _ => Ok(Saved::Done),
+            (Err(_), OnOutside::Overwrite) => self.kept_outside().map(Some),
+            _ => Ok(Some(Vec::new())),
         }
+    }
+
+    /// The files changed outside only that can be read, for an `Overwrite` after a failed
+    /// `check`: writing over the broken one repairs it, the others hold the other side's work.
+    fn kept_outside(&self) -> Result<Vec<String>, ServiceError> {
+        let mut scan = self.scan()?;
+        let (disk, own) = (&scan.disk_now, &scan.own_now);
+        // Read one at a time beside the session's files, so a broken one takes no other along.
+        scan.taken.retain(|name| {
+            let mut tree = own.clone();
+            copy_entry(&mut tree, disk, name);
+
+            crate::load::load_overlay(&self.dir, &tree).is_ok()
+        });
+
+        Ok(scan.taken)
     }
 
     /// Whether the broken list of versions kept a file changed outside only from being

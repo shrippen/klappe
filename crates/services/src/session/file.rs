@@ -2,9 +2,9 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use klappe_model::{Project, SceneNumbering};
-use klappe_store::Loaded;
+use klappe_store::{Loaded, StoreError};
 
-use super::outside::{OnOutside, Saved, REGISTER_FILE, SCRIPT_FILE};
+use super::outside::{OnOutside, Saved, PROJECT_FILE, REGISTER_FILE, SCRIPT_FILE};
 use super::plan_view::PlanView;
 use super::{check_empty, check_title, Autosave, BackupState, Session, View};
 use crate::book::ImportReport;
@@ -53,6 +53,8 @@ impl Session {
             edits: super::undo::next_edit(),
             backup: BackupState::None,
             load_notes: Vec::new(),
+            notes: Vec::new(),
+            opened: None,
             view: View::Plan,
             orbit: None,
             cut: klappe_stellprobe::Cut::Off,
@@ -95,6 +97,9 @@ impl Session {
             notes: session.load_notes.clone(),
         };
         session.backup = check_backup(dir, &reconciled);
+        if session.backup == BackupState::Found {
+            session.opened = Some(session.baseline());
+        }
 
         Ok(session)
     }
@@ -139,7 +144,7 @@ impl Session {
 
     /// `check_folder` for a write of the project's files: also refuses a folder that is of
     /// another format version by now, which a write would mix with this one.
-    pub(super) fn check_writable(&self) -> Result<(), ServiceError> {
+    pub(super) fn check_writable(&mut self) -> Result<(), ServiceError> {
         self.check_folder()?;
 
         self.check_format()
@@ -148,10 +153,25 @@ impl Session {
     /// Refuses a folder of another format version. A `personen.toml` alone in the old form
     /// (sync, Git) is converted instead: closing for it would put the unsaved work, without
     /// its agencies, over it.
-    pub(super) fn check_format(&self) -> Result<(), ServiceError> {
-        klappe_store::convert_people(&self.dir)?;
+    pub(super) fn check_format(&mut self) -> Result<(), ServiceError> {
+        self.notes.extend(klappe_store::convert_people(&self.dir)?);
 
         Ok(klappe_store::check_format(&self.dir)?)
+    }
+
+    /// `check_writable` for `save_script`, which writes neither `personen.toml` nor
+    /// `kontakte.toml`: agency texts that cannot be converted do not hold the screenplay back.
+    fn check_script_writable(&mut self) -> Result<(), ServiceError> {
+        self.check_folder()?;
+        if self.check_format().is_ok() {
+            return Ok(());
+        }
+
+        match klappe_store::check_format(&self.dir) {
+            // Only the texts: another format version names `projekt.toml`.
+            Err(StoreError::OlderFormat { path, .. }) if !path.ends_with(PROJECT_FILE) => Ok(()),
+            other => Ok(other?),
+        }
     }
 
     pub fn dir(&self) -> &Path {
@@ -188,6 +208,12 @@ impl Session {
         &self.load_notes
     }
 
+    /// What a conversion found while the project was open (`load_notes` has those of `open`);
+    /// each is given once.
+    pub fn take_notes(&mut self) -> Vec<klappe_store::LoadNote> {
+        std::mem::take(&mut self.notes)
+    }
+
     /// The backup `open` found.
     pub fn backup(&self) -> &BackupState {
         &self.backup
@@ -200,6 +226,11 @@ impl Session {
         let mut loaded = klappe_store::load_backup(&self.dir)?.ok_or(ServiceError::NoBackup)?;
 
         shot_edit::clear_orphans(&mut loaded.project);
+        // The backup was made without what `check` took over since `open`: seen from then,
+        // that is still a change from outside, not one the backup undoes.
+        if let Some(opened) = self.opened.take() {
+            self.rewind(opened);
+        }
         // The figures are the backup's alone: it cannot tell a character the file gained
         // since from one it deleted, so an answer given meanwhile is asked again.
         self.commit(loaded.project);
@@ -232,7 +263,7 @@ impl Session {
     /// A screenplay or register changed outside and in the session is `Conflict` with `Ask`,
     /// written over with `Overwrite`; the other files are not its business.
     pub fn save_script(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
-        self.check_writable()?;
+        self.check_script_writable()?;
         if self.script_asks(on)? {
             return Ok(Saved::Conflict);
         }

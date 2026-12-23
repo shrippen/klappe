@@ -62,12 +62,12 @@ pub fn convert_older(dir: &Path) -> Result<Vec<LoadNote>, StoreError> {
 
 /// Brings a `personen.toml` that came back in the old form, beside a `projekt.toml` of today's
 /// format, into the current one; any other folder stays as it is. For an open project: what
-/// this writes is then a change from outside like any other.
-pub fn convert_people(dir: &Path) -> Result<(), StoreError> {
+/// this writes is then a change from outside like any other. Returns what `convert_older` does.
+pub fn convert_people(dir: &Path) -> Result<Vec<LoadNote>, StoreError> {
     match files::read_toml::<Version>(&dir.join(PROJECT_FILE)) {
-        Ok(version) if version.format_version == FORMAT_VERSION => convert(dir).map(|_| ()),
+        Ok(version) if version.format_version == FORMAT_VERSION => convert(dir),
         // Another version is `check_format`'s, an unreadable file whoever reads it.
-        _ => Ok(()),
+        _ => Ok(Vec::new()),
     }
 }
 

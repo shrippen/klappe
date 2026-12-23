@@ -246,6 +246,25 @@ fn a_broken_outside_file_is_an_error_and_changes_nothing() {
     assert_eq!(read(&dir, PROJECT_FILE), good);
 }
 
+/// Overwriting repairs the broken file; what only the other side changed stays.
+#[test]
+fn overwrite_beside_a_broken_file_keeps_what_only_changed_outside() {
+    let dir = copy("outside-broken-beside");
+    let good = read(&dir, PROJECT_FILE);
+    let mut s = Session::open(&dir).unwrap();
+    s.add_plan("Plan B").unwrap();
+
+    write(&dir, PROJECT_FILE, "title = [");
+    let outside = append_line(&dir);
+
+    assert_eq!(s.save(OnOutside::Overwrite).unwrap(), Saved::Done);
+    assert_eq!(read(&dir, PROJECT_FILE), good);
+    assert_eq!(read(&dir, SCRIPT_FILE), outside);
+    assert!(read(&dir, SCENE_FILE).contains("Plan B"));
+    s.check().unwrap();
+    assert!(s.script_text().contains(ADDED_LINE));
+}
+
 #[test]
 fn keep_contd_after_an_outside_header_change_keeps_both() {
     let dir = copy("outside-contd");

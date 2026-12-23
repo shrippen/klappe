@@ -2,7 +2,9 @@
 //! the editor follows it while nobody typed, and a save asks when the screenplay changed both
 //! here and outside. The files are the session's; this only calls it.
 
-use klappe_services::{error_text, outside_files_text, FileKind, OnOutside, OutsideFile};
+use klappe_services::{
+    error_text, load_notes_text, outside_files_text, FileKind, OnOutside, OutsideFile,
+};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::{App, Flow, Mode, Notice};
@@ -37,13 +39,23 @@ impl App {
             return false;
         };
         if !found.taken.iter().any(|f| f.kind == FileKind::Script) {
+            self.tell_notes();
             return false;
         }
 
         self.reset_editor();
         self.notice = Some(Notice::Outside(self.taken_text(&found.taken)));
+        self.tell_notes();
 
         true
+    }
+
+    /// Says what a conversion found while the project was open; it outweighs "saved".
+    pub(super) fn tell_notes(&mut self) {
+        let told = load_notes_text(self.lang, &self.session.take_notes());
+        if !told.is_empty() {
+            self.notice = Some(Notice::Loaded(told));
+        }
     }
 
     /// Before a writer of one file of the project: the session must not take over a screenplay
@@ -99,6 +111,7 @@ impl App {
 
         self.reset_editor();
         self.notice = Some(Notice::Outside(self.taken_text(&files)));
+        self.tell_notes();
         self.mode = Mode::Normal;
     }
 
