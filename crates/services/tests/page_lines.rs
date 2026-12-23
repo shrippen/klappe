@@ -199,7 +199,8 @@ fn braces_in_a_version_name_stay() {
 
 /// The foot `{page}/{pages}` of every page, the first too.
 fn count_foot(s: &mut Session) {
-    s.set_page_lines(
+    keep_lines(
+        s,
         Language::English,
         PageLines {
             bottom_left: "{page}/{pages}".into(),
@@ -273,7 +274,8 @@ fn title_and_draft_date_are_one_plain_line() {
         "Title:\n    **DER TURM**\n    Teil zwei\nDraft date:\n    _Entwurf_ [[neu]]\n    drei\n\n{}",
         scene("1", 3)
     ));
-    s.set_page_lines(
+    keep_lines(
+        &mut s,
         Language::English,
         PageLines {
             top_left: "{title}".into(),
