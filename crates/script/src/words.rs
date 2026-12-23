@@ -24,6 +24,21 @@ pub fn use_words(lists: &WordLists, language: Option<ScriptLanguage>) {
     forget_kinds();
 }
 
+/// The thread's words as `keep_words` found them; dropping it puts them back.
+#[derive(Debug)]
+pub struct KeptWords(WordLists, Option<ScriptLanguage>);
+
+/// For reading a project that is not taken: hold the result while it is read.
+pub fn keep_words() -> KeptWords {
+    WORDS.with_borrow(|(lists, language)| KeptWords(lists.clone(), *language))
+}
+
+impl Drop for KeptWords {
+    fn drop(&mut self) {
+        use_words(&self.0, self.1);
+    }
+}
+
 /// The project's words of `list`.
 pub(crate) fn own(list: WordList) -> Vec<String> {
     WORDS.with_borrow(|(lists, _)| lists.words(list).into_iter().map(str::to_owned).collect())

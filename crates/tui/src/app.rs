@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use klappe_services::{
     error_text, load_notes_text, outline_info, BookLinks, OnOutside, OutlineInfo, Saved,
-    SceneLinks, ServiceError, Session, Slot,
+    SceneLinks, ServiceError, Session, Slot, WordLists,
 };
 use ratatui::layout::Rect;
 
@@ -173,13 +173,16 @@ pub struct App {
     width: usize,
     height: usize,
     saved_revision: u64,
-    /// Revision, width and page computation the analysis and layout were built for.
-    built_for: Option<(u64, usize, u64)>,
+    /// Revision, width, page computation and own words (K-24) the analysis and layout were
+    /// built for.
+    built_for: Option<(u64, usize, u64, WordLists)>,
     lang: Language,
     /// Counts the page computations; the layout follows it (`built_for`).
     pages_run: u64,
     /// The editor's revision the last page computation read.
     pages_for: u64,
+    /// The own words it read the book with.
+    pages_words: WordLists,
     /// When the last key came; the pages wait `IDLE_BEFORE_PAGES` after it.
     last_key: Option<Instant>,
 }
@@ -238,6 +241,7 @@ impl App {
             lang,
             pages_run: 0,
             pages_for: 0,
+            pages_words: WordLists::default(),
             last_key: None,
         };
         app.autosaved = app.editor.revision();
@@ -311,6 +315,7 @@ impl App {
 
         self.session.paginate_text(&text, self.lang);
         self.pages_for = self.editor.revision();
+        self.pages_words = self.session.project().words.clone();
         self.pages_run += 1;
         self.refresh();
     }
@@ -328,18 +333,20 @@ impl App {
         Some(IDLE_BEFORE_PAGES.saturating_sub(since))
     }
 
-    /// Whether the text changed since the pages were laid out.
+    /// Whether the text or the own words changed since the pages were laid out.
     pub(crate) fn pages_stale(&self) -> bool {
-        self.pages_for != self.editor.revision()
+        self.pages_for != self.editor.revision() || self.pages_words != self.session.project().words
     }
 
     /// Rebuilds what depends on the text or the width, if either changed.
     pub(crate) fn refresh(&mut self) {
+        let words = &self.session.project().words;
         let key = (self.editor.revision(), self.width, self.pages_run);
-        if self.built_for == Some(key) {
+        let built = self.built_for.as_ref();
+        if built.is_some_and(|(r, w, p, known)| (*r, *w, *p) == key && known == words) {
             return;
         }
-        self.built_for = Some(key);
+        self.built_for = Some((key.0, key.1, key.2, words.clone()));
 
         self.analysis = analyse(self.editor.lines());
         self.pair_links();

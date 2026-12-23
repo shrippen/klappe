@@ -86,7 +86,7 @@ pub use shown::{
 };
 pub use text::{normal, unify_newlines};
 pub use title::{set_title_fields, title_fields, TITLE_KEYS};
-pub use words::use_words;
+pub use words::{keep_words, use_words, KeptWords};
 pub use write::write;
 pub use xml::XmlError;
 

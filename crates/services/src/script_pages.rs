@@ -13,7 +13,7 @@ use klappe_export::{
     ScriptSheet, TitlePage, Underline,
 };
 use klappe_model::{
-    PageStart, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    PageStart, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, WordLists,
 };
 use klappe_script::{
     carry, length_text, lines_text, page_starts, paginate_locked, parse_located, title_fields,
@@ -150,6 +150,8 @@ pub(crate) struct PageLock {
 pub(crate) struct Source {
     text: u64,
     setup: ScriptSetup,
+    /// The project's own words: they can turn a line into a heading (K-24).
+    words: WordLists,
     fallback: Language,
     lock: Option<String>,
 }
@@ -164,6 +166,7 @@ impl Source {
     pub(crate) fn of(
         text: &str,
         setup: &ScriptSetup,
+        words: &WordLists,
         fallback: Language,
         lock: Option<&str>,
     ) -> Self {
@@ -173,6 +176,7 @@ impl Source {
         Self {
             text: std::hash::Hasher::finish(&hasher),
             setup: *setup,
+            words: words.clone(),
             fallback,
             lock: lock.map(str::to_owned),
         }
@@ -209,6 +213,7 @@ pub(crate) fn size(setup: &ScriptSetup) -> PageSize {
 pub(crate) fn lay_out(
     text: &str,
     setup: &ScriptSetup,
+    own_words: &WordLists,
     fallback: Language,
     lock: Option<&PageLock>,
 ) -> Layout {
@@ -233,7 +238,13 @@ pub(crate) fn lay_out(
     };
 
     Layout {
-        made_for: Source::of(text, setup, fallback, lock.map(|l| l.id.as_str())),
+        made_for: Source::of(
+            text,
+            setup,
+            own_words,
+            fallback,
+            lock.map(|l| l.id.as_str()),
+        ),
         pagination,
         located,
         continued: options.scene_continued,

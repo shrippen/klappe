@@ -34,10 +34,10 @@ impl qobject::Controller {
         let Some(list) = WordList::from_name(&list.to_string()) else {
             return false;
         };
-        let result = self.as_mut().session().map(|s| {
-            s.remove_word(list, &word.to_string());
-            Ok(())
-        });
+        let result = self
+            .as_mut()
+            .session()
+            .map(|s| s.remove_word(list, &word.to_string()));
 
         self.report(result)
     }

@@ -152,6 +152,33 @@ fn english_transitions_end_in_to_without_the_mark() {
     assert_eq!(offered("", "FADE O", Context::Line), [">FADE OUT."]);
 }
 
+// Review #668: a known figure in capitals is no start of a transition.
+#[test]
+fn a_figure_name_offers_no_transition() {
+    german();
+    let book = "INT. SAAL - TAG\n\nHART\nJa.\n\nx\n";
+
+    assert!(offered(book, "HART", Context::Line).is_empty());
+    assert_eq!(
+        offered(book, ">HART", Context::Line),
+        [">HARTER SCHNITT AUF:"]
+    );
+}
+
+#[test]
+fn only_a_transition_with_the_mark_is_preselected() {
+    german();
+    let marked = |line: &str| {
+        let found = suggest(&Vocabulary::default(), line, 0, Context::Line);
+        found.and_then(|s| s.preselected(line))
+    };
+
+    assert_eq!(marked(">SCH"), Some(0));
+    assert_eq!(marked("SCHN"), None);
+    // Other choices are marked: a heading being forced.
+    assert_eq!(marked("."), Some(0));
+}
+
 #[test]
 fn built_in_words_are_known() {
     assert!(is_built_in_word(WordList::Prefixes, "INT"));

@@ -137,6 +137,15 @@ pub(super) fn transition_stage(
     let forced = typed.starts_with(FORCE_TRANSITION);
     let word = typed.trim_start_matches(FORCE_TRANSITION).trim_start();
 
+    // `HART` may be the figure about to speak.
+    let figure = vocab
+        .cues
+        .iter()
+        .any(|(at, name)| *at != line_no && super::same_lower(name, word));
+    if !forced && figure {
+        return None;
+    }
+
     let used = ranked(&vocab.transitions, Some(line_no), super::same_lower);
     let pool = with_own(used, &built_in_transitions(), WordList::Transitions);
     let options = matching(pool.iter().map(String::as_str), word)

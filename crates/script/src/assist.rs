@@ -270,6 +270,17 @@ pub struct Suggestions {
     pub options: Vec<String>,
 }
 
+impl Suggestions {
+    /// The option that is marked at once, so Enter takes it: the first; none for transitions
+    /// of a line without `>`, which may be anything in capitals.
+    pub fn preselected(&self, line: &str) -> Option<usize> {
+        let guessed =
+            self.stage == Stage::Transition && !line.trim_start().starts_with(FORCE_TRANSITION);
+
+        (!guessed).then_some(0)
+    }
+}
+
 impl Stage {
     /// Whether taking a suggestion of this stage ends the element: the writer goes on
     /// with the next one (a time of day ends a heading, a name or extension a cue).

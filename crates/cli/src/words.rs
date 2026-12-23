@@ -90,7 +90,7 @@ impl WordsArgs {
             return Ok(());
         };
         if let Some(word) = &self.remove {
-            session.remove_word(list, word);
+            session.remove_word(list, word)?;
         }
         if let Some(word) = &self.add {
             session.add_word(list, word, self.light.unwrap_or_default())?;
@@ -151,13 +151,16 @@ mod tests {
             .apply(Language::German)
             .unwrap();
         let again = args(project.clone(), Some("VORABEND"), None).apply(Language::German);
-        let removed = args(project.clone(), None, Some("VORABEND"))
+        // Review #668: a word the list does not have is an error, the spelling does not count.
+        let unknown = args(project.clone(), None, Some("MORGENGRAUEN")).apply(Language::German);
+        let removed = args(project.clone(), None, Some("vorabend"))
             .apply(Language::German)
             .unwrap();
         std::fs::remove_dir_all(&project).unwrap();
 
         assert_eq!(added[0], "times: VORABEND (night)");
         assert!(again.is_err());
+        assert!(unknown.is_err());
         assert_eq!(removed[0], "times: ");
     }
 }

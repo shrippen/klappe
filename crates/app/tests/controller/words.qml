@@ -12,6 +12,18 @@ Item {
     Watchdog {}
     Controller { id: ctl }
 
+    property bool reading: false
+
+    // The window quits once the source is read.
+    Connections {
+        target: ctl
+        function onMaterialBusyChanged() {
+            if (root.reading && ctl.materialBusy === "") {
+                Qt.exit(0)
+            }
+        }
+    }
+
     function fail(message) {
         console.error(message)
         Qt.exit(1)
@@ -58,6 +70,10 @@ Item {
             if (suggested(">ABBL").join() !== ">ABBLENDE.") {
                 return root.fail("the transition is not offered: " + suggested(">ABBL"))
             }
+            const marked = line => JSON.parse(ctl.scriptSuggest("x\n\n" + line, 2, "a", "")).sel
+            if (marked(">ABBL") !== 0 || marked("ABBL") !== -1) {
+                return root.fail("only a line with > marks a transition")
+            }
 
             ctl.undo()
             ctl.undo()
@@ -68,7 +84,20 @@ Item {
             if (!ctl.removeWord("prefixes", "TRAUM") || words().prefixes !== undefined || ctl.undoStep !== "RemoveWord") {
                 return root.fail("the prefix was not removed: " + ctl.status)
             }
-            Qt.exit(0)
+
+            // Review #668: a switch refused while material is read leaves the words of the
+            // project on screen.
+            ctl.addWord("prefixes", "TRAUM", "")
+            if (ctl.materialAdd(base + "/material-karte") === "" || ctl.materialBusy === "") {
+                return root.fail("no source is being read: " + ctl.status)
+            }
+            if (ctl.openProject(base + "/vfx-projekt")) {
+                return root.fail("a switch while reading must be refused")
+            }
+            if (kind() === before) {
+                return root.fail("a refused switch must keep the words")
+            }
+            root.reading = true
         }
     }
 }

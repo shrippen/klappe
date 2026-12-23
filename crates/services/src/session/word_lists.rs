@@ -46,16 +46,25 @@ impl Session {
         Ok(())
     }
 
-    /// Takes `word`, as the list shows it, off the project's `list`, one undo step. A
-    /// heading that only its prefix made one is action again.
-    pub fn remove_word(&mut self, list: WordList, word: &str) {
-        if !self.project.words.words(list).contains(&word) {
-            return;
-        }
+    /// Takes `word`, in any spelling `add_word` accepts, off the project's `list`, one undo
+    /// step. A heading that only its prefix made one is action again. Refused: a word the
+    /// project did not add.
+    pub fn remove_word(&mut self, list: WordList, word: &str) -> Result<(), ServiceError> {
+        let wanted = listed(list, word).to_lowercase();
+        let known = self.project.words.words(list);
+        let Some(found) = known.iter().find(|w| w.to_lowercase() == wanted) else {
+            return Err(ServiceError::BadValue {
+                field: Field::Name,
+                value: word.trim().to_owned(),
+            });
+        };
+        let found = (*found).to_owned();
 
         let mut next = self.project.clone();
-        next.words.remove(list, word);
+        next.words.remove(list, &found);
         self.commit_step(next, "RemoveWord");
+
+        Ok(())
     }
 
     /// Makes this project's words the ones the screenplay is read and completed with: after
@@ -136,7 +145,7 @@ mod tests {
         assert_eq!(headings(&s), 1);
         s.redo();
         assert_eq!(headings(&s), 2);
-        s.remove_word(WordList::Prefixes, "TRAUM");
+        s.remove_word(WordList::Prefixes, "traum.").unwrap();
         assert_eq!(headings(&s), 1);
     }
 
@@ -161,6 +170,43 @@ mod tests {
         // A built-in time without a strip colour may get one.
         s.add_word(WordList::Times, "Dämmerung", Daylight::Night)
             .unwrap();
+    }
+
+    // Review #668: words that change only on disk (sync, Git, an editor) lay the pages out
+    // again.
+    #[test]
+    fn words_changed_outside_lay_the_pages_out_again() {
+        let dir = folder("outside");
+        let mut s = session(&dir);
+        s.save(crate::OnOutside::Overwrite).unwrap();
+        s.paginate(Language::German);
+        assert_eq!(s.script_pages().unwrap().scenes.len(), 1);
+
+        // Another program adds the word; the screenplay's file stays as it is.
+        let file = dir.join("projekt.toml");
+        let header = std::fs::read_to_string(&file).unwrap();
+        let words = "\n[words]\nprefixes = [\"TRAUM\"]\n";
+        std::fs::write(&file, format!("{header}{words}")).unwrap();
+        s.check().unwrap();
+
+        assert_eq!(s.paginate_if_changed(Language::German), crate::Laid::Anew);
+        assert_eq!(s.script_pages().unwrap().scenes.len(), 2);
+    }
+
+    // Review #668: a card of the recent projects reads a project and does not take it.
+    #[test]
+    fn a_card_leaves_the_words_as_they_are() {
+        let dir = folder("card");
+        let other = folder("card-other");
+        Session::create(&other, "Film", Language::German).unwrap();
+        let mut s = session(&dir);
+        s.add_word(WordList::Prefixes, "TRAUM", Daylight::Day)
+            .unwrap();
+
+        crate::project_card(&other, &folder("card-cache"), Language::German);
+        s.paginate(Language::German);
+
+        assert_eq!(s.script_pages().unwrap().scenes.len(), 2);
     }
 
     #[test]
