@@ -42,8 +42,11 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   `personen.toml` wird ein `[[agentur]]` in `kontakte.toml` (gleicher Text, Groß/Klein egal, eine
   Agentur `a1`, `a2`, …; wer schon eine Agentur hat, behält sie). Geschrieben wird `kontakte.toml`,
   dann `personen.toml`, zuletzt `projekt.toml`; nach einem Abbruch setzt das nächste Öffnen fort.
-  Ohne Texte ändert sich nur `projekt.toml`. Die Kacheln der Startseite schreiben nichts. Kommt
-  bei offenem Projekt ein Ordner einer anderen Version zurück, wird er gemeldet und nicht
+  Ohne Texte ändert sich nur `projekt.toml`. Kommen Texte auch bei Version 6 zurück (nur
+  `personen.toml`, etwa durch Abgleich oder Git), gilt der Ordner wie Version 5 als noch
+  umzustellen; nennt ein Text eine andere Agentur als die vorhandene, bleibt diese, und das Öffnen
+  meldet den Text. Die Kacheln der Startseite schreiben nichts. Kommt bei offenem Projekt ein
+  Ordner einer anderen Version oder ein noch umzustellender zurück, wird er gemeldet und nicht
   beschrieben. Version 4 und älter wird nicht migriert (es gibt kein Release).
 - **Register `szenen.toml` (Formatversion 3):** je Drehinhalt ein `[[szene]]` mit `id` (zufällig,
   8 Zeichen aus `a-z2-7`, nie aus der Nummer gebildet, bleibt für immer), `art`, `number`,
