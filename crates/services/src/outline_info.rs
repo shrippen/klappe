@@ -18,8 +18,8 @@ pub struct OutlineInfo {
     /// for sections and synopses.
     pub number: Option<String>,
     /// What a folded section is remembered by: its level and title, from the second like
-    /// section on with a number (`1Akt I#2`). Typing above it does not move it; renaming it
-    /// opens it. Empty for scenes and synopses.
+    /// section on with a number (`1Akt I#2`), which changes when a like section before it
+    /// comes or goes. Renaming it opens it. Empty for scenes and synopses.
     pub key: String,
 }
 

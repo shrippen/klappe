@@ -89,7 +89,8 @@ ColumnLayout {
         return ""
     }
 
-    // The row that had the focus when the menu opened; the menu and its dialogs hold it since.
+    // The row that had the focus when the menu opened, or was pressed since; the menu and its
+    // dialogs hold the focus meanwhile.
     property string menuKey: ""
 
     function openMenu(scene, row, x, y) {
@@ -97,8 +98,8 @@ ColumnLayout {
         markMenu.openFor(scene, row, x, y)
     }
 
-    // The key that takes over from the row `at`, which goes: the next one that stays, else the
-    // one before.
+    // The key that takes over from the row of `key`, which goes: the next one that stays, else
+    // the one before.
     function heirOf(key, kept) {
         const old = []
         for (let i = 0; i < rowKeys.count; i++) {
