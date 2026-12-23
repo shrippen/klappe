@@ -13,8 +13,8 @@ use klappe_services::{
     error_text, treatment_missing_text, DocxNotes, ReportRow, ScriptFormat, ScriptFormatRow,
 };
 use klappe_services::{
-    ExportFormat, ExportOptions, Laid, PaperSetup, Report, ReportFormat, ScriptPaper, ServiceError,
-    Session, ShotOrder, Texts, VideoOptions, VideoRange, VideoSize, FFMPEG,
+    ExportFormat, ExportOptions, Laid, PaperSetup, Report, ReportFormat, SceneNumbers, ScriptPaper,
+    ServiceError, Session, ShotOrder, Texts, VideoOptions, VideoRange, VideoSize, FFMPEG,
 };
 use std::ops::ControlFlow;
 use std::path::Path;
