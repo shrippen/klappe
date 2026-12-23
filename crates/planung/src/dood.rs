@@ -22,8 +22,6 @@ use std::collections::HashMap;
 
 use klappe_model::Schedule;
 
-use crate::SceneFacts;
-
 /// What a character does on a day between its first and its last.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DayMark {
@@ -79,17 +77,6 @@ pub struct DoodRow {
     pub last: usize,
 }
 
-/// A row for each character who works on a day of `schedule`, in the order they first
-/// appear in shooting order. Scenes without facts are skipped.
-pub fn day_out_of_days(schedule: &Schedule, facts: &[SceneFacts]) -> Dood {
-    let needs = facts
-        .iter()
-        .map(|f| (f.id.clone(), f.characters.clone()))
-        .collect();
-
-    dood_of(schedule, &needs)
-}
-
 /// A row for each id that a scene on a day of `schedule` needs, in the order they first appear
 /// in shooting order. `needs` has the ids of every scene that is shot; one it has not (struck
 /// from the book, say) does not count, not even as a day of shooting.
@@ -100,8 +87,10 @@ pub fn dood_of(schedule: &Schedule, needs: &HashMap<String, Vec<String>>) -> Doo
 
     // Who works on which day: what each scene of the day needs.
     for (index, day) in days.iter().enumerate() {
+        // A day without shooting keeps its scenes, but nobody works them there.
         let units = day.units.iter().map(|at| &schedule.days[*at]);
         for ids in units
+            .filter(|unit| unit.kind.is_shoot())
             .flat_map(|unit| unit.scenes())
             .filter_map(|id| needs.get(id))
         {
@@ -198,14 +187,16 @@ fn mark(index: usize, works: bool, first: usize, last: usize) -> Option<DayMark>
 
 #[cfg(test)]
 mod tests {
-    use klappe_model::{ShootDay, Strip, FIRST_UNIT};
+    use klappe_model::{DayKind, ShootDay, Strip, FIRST_UNIT};
 
     use super::*;
+    use crate::SceneFacts;
 
     fn schedule(days: &[&[&str]]) -> Schedule {
         let day = |(i, scenes): (usize, &&[&str])| ShootDay {
             id: format!("d{i}"),
             date: None,
+            kind: DayKind::Shoot,
             unit: FIRST_UNIT,
             strips: scenes
                 .iter()
@@ -220,6 +211,16 @@ mod tests {
             name: "A".into(),
             days: days.iter().enumerate().map(day).collect(),
         }
+    }
+
+    /// The Day out of Days of the characters of `facts`.
+    fn cast_dood(schedule: &Schedule, facts: &[SceneFacts]) -> Dood {
+        let needs = facts
+            .iter()
+            .map(|f| (f.id.clone(), f.characters.clone()))
+            .collect();
+
+        dood_of(schedule, &needs)
     }
 
     fn facts(id: &str, characters: &[&str]) -> SceneFacts {
@@ -242,7 +243,7 @@ mod tests {
         ];
         let schedule = schedule(&[&["1"], &["2"], &["3"], &["4"], &[]]);
 
-        let rows = day_out_of_days(&schedule, &facts).rows;
+        let rows = cast_dood(&schedule, &facts).rows;
 
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].id, "anna");
@@ -262,7 +263,7 @@ mod tests {
         let facts = [facts("1", &["anna"]), facts("2", &["anna"])];
         let schedule = schedule(&[&["1", "2", "gone"]]);
 
-        let rows = day_out_of_days(&schedule, &facts).rows;
+        let rows = cast_dood(&schedule, &facts).rows;
 
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].days, [Some(DayMark::StartFinish)]);
@@ -289,7 +290,7 @@ mod tests {
             facts("3", &["anna"]),
         ];
 
-        let dood = day_out_of_days(&schedule, &facts);
+        let dood = cast_dood(&schedule, &facts);
 
         let units: Vec<&[usize]> = dood.days.iter().map(|d| d.units.as_slice()).collect();
         assert_eq!(units, [&[1, 3][..], &[0], &[2]]);
@@ -309,13 +310,25 @@ mod tests {
         let facts = [facts("1", &["anna"]), facts("3", &["anna"])];
         let schedule = schedule(&[&["1"], &[], &["struck"], &["3"]]);
 
-        let rows = day_out_of_days(&schedule, &facts).rows;
+        let rows = cast_dood(&schedule, &facts).rows;
 
         assert_eq!(
             rows[0].days,
             [Some(DayMark::Start), None, None, Some(DayMark::Finish)]
         );
         assert_eq!((rows[0].work, rows[0].hold), (2, 0));
+    }
+
+    /// Scenes left on a day without shooting are no work there.
+    #[test]
+    fn a_day_off_is_no_work() {
+        let mut schedule = schedule(&[&["1"], &["2"]]);
+        schedule.days[1].kind = DayKind::Off;
+        let facts = [facts("1", &["anna"]), facts("2", &["anna"])];
+
+        let rows = cast_dood(&schedule, &facts).rows;
+
+        assert_eq!(rows[0].days, [Some(DayMark::StartFinish), None]);
     }
 
     #[test]

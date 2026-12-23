@@ -506,3 +506,15 @@ fn a_plan_edit_field_left_out_is_asked_for() {
     assert!(!failed, "{text}");
     assert_eq!(camera_color(&session), Value::Null);
 }
+
+/// `InsertLineTemplate` takes an index into the view's `templates`: the tool names them, and
+/// what a day is.
+#[test]
+fn the_schedule_tool_names_kinds_numbers_and_templates() {
+    let tool = TOOLS.iter().find(|t| t.name == "schedule");
+    let description = tool.map(|t| t.description).unwrap_or_default();
+
+    for word in ["`kind`", "`number`", "`templates`", "index"] {
+        assert!(description.contains(word), "{word} missing: {description}");
+    }
+}

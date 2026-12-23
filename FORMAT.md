@@ -699,10 +699,15 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Element `responsible`, die Id der verantwortlichen Person (nur geschrieben, wenn gesetzt).
 - **Drehplan (planung/drehplan/LASTENHEFT.md):** `drehplan/<id>.toml` je Version, mit `id`
   (zufällig, zugleich Dateiname), `name` (nicht leer) und je Drehtag in Drehfolge ein `[[tag]]` mit `id` (zufällig, je Version
-  einmal), `date` (`JJJJ-MM-TT`, ein Tag, den es gibt; nur geschrieben, wenn gesetzt), `unit` (1
+  einmal), `date` (`JJJJ-MM-TT`, ein Tag, den es gibt; nur geschrieben, wenn gesetzt), `art`
+  (`off` = drehfrei, `travel` = Reisetag; fehlt bei einem Drehtag), `unit` (1
   bis 255, nur geschrieben, wenn nicht 1) und je Streifen in Drehfolge ein `[[tag.streifen]]` mit
-  `kind`: `scene` mit `scene` (die Id im Register; je Version einmal), `move` (Umzug) oder
-  `break` (Pause), diese mit `note` (nur geschrieben, wenn nicht leer). Eine Szenen-Id, die keine
+  `kind`: `scene` mit `scene` (die Id im Register; je Version einmal) oder eine freie Zeile
+  `move` (Umzug), `break` (Pause), `rebuild` (Umbau), `costume` (Kostümwechsel) oder `banner`
+  (freier Text), mit `note` (beim Banner der Text), `minutes` (Dauer) und `no_print = true`
+  (nicht drucken), jeweils nur geschrieben, wenn gesetzt. Gemerkte Zeilen stehen für alle
+  Versionen in `projekt.toml`, je ein `[[drehplan_vorlage]]` mit `kind`, `note`, `minutes`,
+  `no_print` wie oben. Eine Szenen-Id, die keine
   Szene nennt, lädt und bleibt. Eine Szene zweimal, ein Datum, das es nicht
   gibt, oder Unit 0 laden nicht. Fehlt der Ordner, gibt es keinen Drehplan. Die aktive Version
   nennt allein `projekt.toml` mit `aktiver_drehplan = "<id>"` (nur geschrieben, wenn eine aktiv
