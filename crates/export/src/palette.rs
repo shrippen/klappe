@@ -111,10 +111,15 @@ pub(crate) fn highlight(nth: usize) -> Option<[u8; 3]> {
 pub(crate) fn revision(color: RevisionColor) -> Option<[u8; 3]> {
     static ROOT: OnceLock<Value> = OnceLock::new();
 
+    // White comes back after the ninth: only its light reading, a grey, shows on paper.
+    let reading = match color {
+        RevisionColor::White => "light",
+        _ => "dark",
+    };
     let root = ROOT.get_or_init(|| serde_json::from_str(PALETTE_JSON).unwrap_or_default());
     let text = root
         .get("revision")?
-        .get("dark")?
+        .get(reading)?
         .get(color.name())?
         .as_str()?;
     let tone = Rgb::parse(text)?;

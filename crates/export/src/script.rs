@@ -142,8 +142,15 @@ pub struct ScriptPage {
     /// The texts above and below the rows, e.g. the page number `2.` top right.
     pub head: PageLine,
     pub foot: PageLine,
-    /// The revision the sheet belongs to (K-52): a strip down the right side.
-    pub strip: Option<RevisionColor>,
+    /// The revision the sheet belongs to (K-52): a strip down the right side and its name.
+    pub strip: Option<SheetRevision>,
+}
+
+/// The revision of a sheet: the colour of its strip and the name beside it, `Blue 2`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetRevision {
+    pub color: RevisionColor,
+    pub name: String,
 }
 
 /// The title page, from the title page keys of the screenplay. Empty parts are left out.
@@ -499,10 +506,20 @@ fn page_texts(sheet: &ScriptSheet, page: &ScriptPage) -> Vec<Placed> {
         None => size_pt(sheet.paper).0 - REVISION_MARK_EDGE_PT,
     };
 
+    // The name of the sheet's revision stands on the line above the head; the line of the
+    // running revision, if any, then shares it, left of the name.
+    let name = page.strip.as_ref().map(|s| s.name.as_str());
+    let (header_end_pt, header_at_pt) = match name {
+        Some(name) => {
+            let x_pt = strip::name_x_pt(sheet, name);
+            place(&mut out, Face::Regular, x_pt, strip::NAME_BASELINE_PT, name);
+            (x_pt - COLUMN_PT, strip::NAME_BASELINE_PT)
+        }
+        None => (right_pt(sheet.columns), HEADER_BASELINE_PT - ROW_PT),
+    };
     if let Some(revision) = &sheet.revision {
-        let x_pt = right_pt(sheet.columns) - width_pt(revision);
-        let at_pt = HEADER_BASELINE_PT - ROW_PT;
-        place(&mut out, Face::Regular, x_pt, at_pt, revision);
+        let x_pt = header_end_pt - width_pt(revision);
+        place(&mut out, Face::Regular, x_pt, header_at_pt, revision);
     }
     let foot_pt = size_pt(sheet.paper).1 - FOOT_BASELINE_PT;
     place_fields(&mut out, &page.head, sheet.columns, HEADER_BASELINE_PT);

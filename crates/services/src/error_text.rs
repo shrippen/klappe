@@ -74,7 +74,8 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
         ServiceError::Material(_)
         | ServiceError::Sync(_)
         | ServiceError::SetData(_)
-        | ServiceError::Recipients(_) => problem_text(language, error),
+        | ServiceError::Recipients(_)
+        | ServiceError::NoVersionPages(_) => problem_text(language, error),
         // The path and why the system refused, e.g. "/a/b.pdf: Datei fehlt".
         ServiceError::Write { path, source } => {
             let why = format!("{}: {}", path.display(), io_reason(language, source));
@@ -117,10 +118,13 @@ pub fn error_text(language: Language, error: &ServiceError) -> String {
 }
 
 /// The text of a refusal of the material management, the sync, the data from the set or the
-/// recipient export, which each word their own.
+/// recipient export, which each word their own, and of a version without pages.
 fn problem_text(language: Language, error: &ServiceError) -> String {
     match error {
         ServiceError::Material(problem) => problem.text(language),
+        ServiceError::NoVersionPages(name) => {
+            fill(language, "error.noVersionPages", &[("{name}", name)])
+        }
         ServiceError::Sync(problem) => problem.text(language),
         ServiceError::SetData(problem) => problem.text(language),
         ServiceError::Recipients(problem) => problem.text(language),
@@ -712,6 +716,7 @@ mod tests {
             ServiceError::NoVersions,
             ServiceError::EmptyVersionName,
             ServiceError::NameTaken("v".to_owned()),
+            ServiceError::NoVersionPages("v".to_owned()),
             ServiceError::CastNumberTaken(3),
             ServiceError::CameraInUse {
                 camera: "A".to_owned(),

@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use klappe_services::{
-    Language, OnOutside, RevisionStrip, Revisions, SceneNumbers, ScriptPrint, ServiceError,
-    Session, SheetPage,
+    error_text, Language, OnOutside, PageLines, RevisionStrip, Revisions, SceneNumbers,
+    ScriptPaper, ScriptPrint, ScriptSetup, ServiceError, Session, SheetPage,
 };
 
 /// Kante's revision colours of the papers (`palette.json`).
@@ -207,4 +207,183 @@ fn a_missing_text_of_an_older_version_is_an_error() {
 
     assert!(matches!(result, Err(ServiceError::Store(_))), "{result:?}");
     assert!(!out.exists());
+}
+
+/// Page 2 starts inside the long paragraph.
+fn split_book() -> String {
+    let short: Vec<String> = (0..42).map(|i| format!("Short {i}.")).collect();
+    let long: Vec<String> = (1..=40)
+        .map(|i| format!("Sentence {i:02} goes on here."))
+        .collect();
+
+    format!(
+        "INT. ROOM - DAY\n\n{}\n\n{}\n\nEnd.\n",
+        short.join("\n"),
+        long.join(" ")
+    )
+}
+
+/// The paragraph moves whole to page 2: page 1 loses its start, so both sheets are new.
+#[test]
+fn a_page_that_loses_part_of_a_paragraph_is_changed() {
+    for (name, sentence) in [("strip-split-1", "01"), ("strip-split-39", "39")] {
+        let mut s = session(name, &[]);
+        s.set_script_text(&split_book());
+        lock(&mut s, "White");
+        assert!(
+            s.versions()[0].pages[1].offset > 0,
+            "page 2 starts inside a line"
+        );
+        change(
+            &mut s,
+            &format!("Sentence {sentence} goes"),
+            "Sentence changed goes",
+        );
+
+        assert_eq!(colors(&mut s), [Some(BLUE), Some(BLUE)], "{sentence}");
+
+        let changed = ScriptPrint {
+            revisions: Revisions::ChangedPages,
+            ..Default::default()
+        };
+        assert_eq!(s.print_pages(&changed).len(), 2, "{sentence}");
+    }
+}
+
+/// Without a change a page cut inside a paragraph stays as it was.
+#[test]
+fn a_page_starting_inside_a_paragraph_is_unchanged_without_an_edit() {
+    let mut s = session("strip-split-same", &[]);
+    s.set_script_text(&split_book());
+    lock(&mut s, "White");
+    lock(&mut s, "Blue");
+    change(&mut s, "End.", "The end.");
+
+    assert_eq!(colors(&mut s), [None, Some(PINK)]);
+}
+
+/// Locks `count` versions, changing scene 2 before each but the first, then once more.
+fn rounds(s: &mut Session, count: usize) {
+    lock(s, "v1");
+    for i in 2..=count {
+        change(s, &format!("Round {}.", i - 1), &format!("Round {i}."));
+        lock(s, &format!("v{i}"));
+    }
+}
+
+fn names(pages: &[SheetPage]) -> Vec<Vec<String>> {
+    pages
+        .iter()
+        .map(|page| {
+            page.texts
+                .iter()
+                .map(|t| t.text.clone())
+                .filter(|t| {
+                    ["Blue", "Blau", "White", "Weiß", "Pink", "Blue 2", "White 2"].contains(&&**t)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn the_sheet_names_its_revision_with_the_round() {
+    let mut s = session("strip-rounds", &[1, 2]);
+    change(&mut s, "Scene 2 line 3.", "Round 1.");
+    rounds(&mut s, 10);
+
+    let tenth = s.print_pages(&strip_print());
+
+    assert_eq!(names(&tenth), [vec![], vec!["White 2".to_owned()]]);
+    // Grey, or it could not be seen on white paper.
+    assert_eq!(tenth[1].boxes[0].color, [0x71, 0x71, 0x71]);
+
+    change(&mut s, "Round 10.", "Round 11.");
+    assert_eq!(
+        names(&s.print_pages(&strip_print())),
+        [vec![], vec!["Blue 2".to_owned()]]
+    );
+}
+
+/// A character of 12 pt Courier, and how far it reaches above and below the baseline.
+const CHAR_PT: f64 = 7.2;
+const ASCENDER_PT: f64 = 7.5;
+const DESCENDER_PT: f64 = 1.9;
+/// 10 mm: how close to the paper's edge a printer reaches.
+const EDGE_PT: f64 = 28.3;
+
+#[test]
+fn the_name_is_printable_and_touches_nothing() {
+    for (dir, paper) in [
+        ("strip-name-a4", ScriptPaper::A4),
+        ("strip-name-letter", ScriptPaper::Letter),
+    ] {
+        let mut s = session(dir, &[1, 2]);
+        s.set_script_setup(ScriptSetup {
+            paper,
+            ..s.project().script
+        });
+        let full = "A long field of the head or foot".to_owned();
+        s.set_page_lines(
+            Language::English,
+            PageLines {
+                top_left: full.clone(),
+                top_center: full.clone(),
+                top_right: full.clone(),
+                bottom_left: full.clone(),
+                bottom_center: full.clone(),
+                bottom_right: full,
+                first_page: true,
+            },
+        );
+        lock(&mut s, "White");
+        change(&mut s, "Scene 2 line 3.", "Blue 2.");
+        let print = ScriptPrint {
+            revisions: Revisions::On,
+            scene_numbers: SceneNumbers::Shown,
+            ..strip_print()
+        };
+
+        let page = s.print_pages(&print).remove(1);
+
+        let at = page.texts.iter().position(|t| t.text == "Blue").unwrap();
+        let name = &page.texts[at];
+        let span = |t: &klappe_services::Placed| {
+            let end = t.x_pt + t.text.chars().count() as f64 * CHAR_PT;
+            (
+                t.x_pt,
+                end,
+                t.baseline_pt - ASCENDER_PT,
+                t.baseline_pt + DESCENDER_PT,
+            )
+        };
+        let (left, right, top, bottom) = span(name);
+        assert!(top >= EDGE_PT && right <= page.width_pt - EDGE_PT);
+        assert!(right <= page.boxes[0].x_pt);
+        for (i, other) in page.texts.iter().enumerate().filter(|(i, _)| *i != at) {
+            let (l, r, t, b) = span(other);
+            let apart = r <= left || l >= right || b <= top || t >= bottom;
+            assert!(apart, "{i}: {} touches the name", other.text);
+        }
+    }
+}
+
+#[test]
+fn a_version_without_pages_is_named() {
+    let mut s = session("strip-no-pages", &[1]);
+    lock(&mut s, "Drehfassung");
+    let file = dir("strip-no-pages").join("drehbuch/fassungen.toml");
+    let list = std::fs::read_to_string(&file).unwrap();
+    let cut = list.find("[[fassung.seiten]]").unwrap();
+    std::fs::write(&file, &list[..cut]).unwrap();
+    let mut s = Session::open(&dir("strip-no-pages")).unwrap();
+
+    let error = s
+        .export_script_pdf(&dir("strip-no-pages").join("out.pdf"), &strip_print())
+        .unwrap_err();
+
+    assert_eq!(
+        error_text(Language::German, &error),
+        "Fassung „Drehfassung“ hat keine festen Seiten. Ohne Farbstreifen drucken."
+    );
 }

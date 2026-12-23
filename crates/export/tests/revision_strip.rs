@@ -3,7 +3,7 @@
 
 use klappe_export::{
     script_sheet_pages, Face, PageLine, Paper, Revised, SceneNumbers, ScriptLine, ScriptPage,
-    ScriptSheet, SheetPage, TitlePage,
+    ScriptSheet, SheetPage, SheetRevision, TitlePage,
 };
 use klappe_model::RevisionColor;
 
@@ -34,7 +34,10 @@ fn sheet(paper: Paper, numbers: SceneNumbers, number: &str, strip: RevisionColor
             lines: vec![heading(number)],
             head: PageLine::default(),
             foot: PageLine::default(),
-            strip: Some(strip),
+            strip: Some(SheetRevision {
+                color: strip,
+                name: "Blue".into(),
+            }),
         }],
         scene_numbers: numbers,
         revision: None,

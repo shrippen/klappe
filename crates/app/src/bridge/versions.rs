@@ -29,6 +29,7 @@ pub(super) fn versions_json(
                 "date": v.date,
                 "color": v.color.name(),
                 "colorName": color_text(language, v.color),
+                "hasPages": !v.pages.is_empty(),
             })
         })
         .collect();
@@ -248,6 +249,7 @@ mod tests {
         .unwrap();
         assert_eq!(v["versions"][1]["color"], "blue");
         assert_eq!(v["versions"][1]["colorName"], "Blau");
+        assert_eq!(v["versions"][1]["hasPages"], false);
         assert_eq!(v["next"]["color"], "pink");
         assert_eq!(v["next"]["colorName"], "Rosa");
 

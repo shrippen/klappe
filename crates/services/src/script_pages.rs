@@ -514,7 +514,7 @@ impl Layout {
                     lines,
                     head,
                     foot,
-                    strip: strip.color_of(page),
+                    strip: strip.of(page),
                 }
             })
             .collect()
