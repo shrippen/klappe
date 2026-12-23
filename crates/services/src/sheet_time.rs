@@ -46,6 +46,11 @@ pub fn read_planned(text: &str) -> Result<Option<u32>, ServiceError> {
     read_count(Field::Planned, text, MINUTES_PER_HOUR)
 }
 
+/// The duration of a free line in minutes, typed like the planned time but named apart.
+pub(crate) fn read_line_duration(text: &str) -> Result<Option<u32>, ServiceError> {
+    read_count(Field::LineDuration, text, MINUTES_PER_HOUR)
+}
+
 /// `count` as `a:bb`; none is empty.
 fn show(count: Option<u32>, base: u32) -> String {
     match count {

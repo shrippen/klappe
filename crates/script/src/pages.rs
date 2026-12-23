@@ -9,11 +9,14 @@
 //! and the editor translate them to points or cells.
 
 mod block;
+mod continued;
 mod flow;
 mod locked;
 mod shown;
 mod wrap;
 
+#[cfg(test)]
+mod continued_tests;
 #[cfg(test)]
 mod flow_tests;
 #[cfg(test)]
@@ -22,7 +25,7 @@ mod locked_tests;
 mod tests;
 
 use crate::{Element, Run};
-use klappe_model::{LineSlack, PageStart};
+use klappe_model::{LineSlack, PageStart, SceneContinued};
 
 pub use locked::{carry, compare_labels, lines_text, page_label_after, page_starts};
 
@@ -62,6 +65,10 @@ pub struct Words {
     pub more: &'static str,
     /// After the name on the next page: `NAME (CONT'D)`.
     pub contd: &'static str,
+    /// Below a scene that goes on over the page: `(CONTINUED)` (K-40).
+    pub goes_on: &'static str,
+    /// Above it on the next page: `CONTINUED:`.
+    pub continued: &'static str,
     /// On the sheet that stands for struck pages: `12-13 ENTFÄLLT`.
     pub omitted: &'static str,
 }
@@ -70,11 +77,15 @@ impl Words {
     pub const ENGLISH: Words = Words {
         more: "MORE",
         contd: "CONT'D",
+        goes_on: "CONTINUED",
+        continued: "CONTINUED",
         omitted: "OMITTED",
     };
     pub const GERMAN: Words = Words {
         more: "WEITER",
         contd: "FORTS.",
+        goes_on: "FORTS.",
+        continued: "FORTSETZUNG",
         omitted: "ENTFÄLLT",
     };
 }
@@ -94,6 +105,8 @@ pub struct PageOptions {
     pub contd_after_action: ContdAfterAction,
     /// Rows may run `LINE_SLACK` characters over for a last word (K-41).
     pub line_slack: LineSlack,
+    /// Scenes over a page break are marked (K-40).
+    pub scene_continued: SceneContinued,
     /// Lines of body text; from `size`, a test sets small pages.
     pub(crate) body_lines: usize,
 }
@@ -105,6 +118,7 @@ impl PageOptions {
             words,
             contd_after_action: ContdAfterAction::Off,
             line_slack: LineSlack::Off,
+            scene_continued: SceneContinued::Off,
             body_lines: size.body_lines(),
         }
     }
@@ -120,6 +134,10 @@ pub enum PageKind {
     Dialogue,
     /// `(MORE)` at the foot of a broken dialogue.
     More,
+    /// `CONTINUED:` above a scene that began on an earlier page.
+    ContinuedTop,
+    /// `(CONTINUED)` below a scene that goes on.
+    ContinuedFoot,
     Transition,
     Centered,
     Lyrics,

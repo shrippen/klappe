@@ -35,6 +35,8 @@ pub enum Field {
     Kind,
     Latitude,
     Lens,
+    /// The duration of a free line of the schedule (N-02).
+    LineDuration,
     Longitude,
     /// Words marked in a scene's text (D-23).
     Mark,
@@ -100,6 +102,7 @@ impl Field {
         Self::Kind,
         Self::Latitude,
         Self::Lens,
+        Self::LineDuration,
         Self::Longitude,
         Self::Mark,
         Self::Movement,
@@ -164,6 +167,7 @@ impl Field {
         "kind",
         "latitude",
         "lens",
+        "line duration",
         "longitude",
         "mark",
         "movement",

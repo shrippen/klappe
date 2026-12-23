@@ -5,6 +5,7 @@
 use std::fmt::Write;
 use std::time::{Duration, Instant};
 
+use klappe_model::SceneContinued;
 use klappe_script::{
     carry, edit_shown, page_starts, paginate, paginate_locked, parse, parse_located, shown_lines,
     text_kinds, toggle_mark, Change, Hide, Mark, PageOptions, PageSize, ShownSpot, SourceSpot,
@@ -24,9 +25,17 @@ const TOGGLE_BUDGET: Duration = Duration::from_millis(300);
 /// Ctrl+B over one word of the same script.
 const WORD_BUDGET: Duration = Duration::from_millis(30);
 
+/// As a new project has them: scenes over a page break are marked (K-40).
+fn page_options() -> PageOptions {
+    let mut options = PageOptions::new(PageSize::A4, Words::ENGLISH);
+    options.scene_continued = SceneContinued::On;
+
+    options
+}
+
 /// Scenes of action and dialogue, until the layout reaches `PAGES` pages.
 fn screenplay() -> String {
-    let options = PageOptions::new(PageSize::A4, Words::ENGLISH);
+    let options = page_options();
     let mut text = String::new();
     let mut scene = 0;
 
@@ -54,7 +63,7 @@ fn screenplay() -> String {
 #[ignore = "timing, run by `make perf` in release"]
 fn a_script_of_120_pages_is_paged_in_a_second() {
     let text = screenplay();
-    let options = PageOptions::new(PageSize::A4, Words::ENGLISH);
+    let options = page_options();
     let mut slowest = Duration::ZERO;
     let mut pages = 0;
 
@@ -95,7 +104,7 @@ fn the_kinds_of_120_pages_take_a_frame() {
 #[ignore = "timing, run by `make perf` in release"]
 fn a_locked_script_of_120_pages_is_carried_and_paged_in_a_second() {
     let text = screenplay();
-    let options = PageOptions::new(PageSize::A4, Words::ENGLISH);
+    let options = page_options();
     let located = parse_located(&text);
     let elements: Vec<_> = located.iter().map(|l| l.element.clone()).collect();
     let free = paginate(&elements, &options);

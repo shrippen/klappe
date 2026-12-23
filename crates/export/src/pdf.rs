@@ -13,7 +13,10 @@ use crate::canvas::{dash_array, num, Anchor, Doc, Fill, Geom, Prim, Rect, Sheet,
 use crate::error::ExportError;
 use crate::image::Picture;
 use crate::palette::Rgb;
+use crate::winansi::{byte, printed};
 
+/// What stands for a character WinAnsi cannot print.
+const UNPRINTABLE: u8 = b'?';
 const HEADER: &[u8] = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
 const OBJ_CATALOG: usize = 1;
 const OBJ_PAGES: usize = 2;
@@ -659,40 +662,11 @@ fn circle(center: (f64, f64), r: f64, h: f64) -> String {
     )
 }
 
-/// WinAnsi (Windows-1252) byte of a char; `?` when it has none.
-fn winansi(c: char) -> u8 {
-    const FALLBACK: u8 = b'?';
-    // The 0x80-0x9F block, where WinAnsi differs from Latin-1.
-    const SPECIAL: [(char, u8); 12] = [
-        ('€', 0x80),
-        ('…', 0x85),
-        ('‘', 0x91),
-        ('’', 0x92),
-        ('“', 0x93),
-        ('”', 0x94),
-        ('•', 0x95),
-        ('–', 0x96),
-        ('—', 0x97),
-        ('„', 0x84),
-        ('‚', 0x82),
-        ('™', 0x99),
-    ];
-
-    if let Some((_, b)) = SPECIAL.iter().find(|(ch, _)| *ch == c) {
-        return *b;
-    }
-
-    match u32::from(c) {
-        n @ (0x20..=0x7E | 0xA0..=0xFF) => n as u8,
-        _ => FALLBACK,
-    }
-}
-
 /// A literal string: ASCII stays, everything else is an octal escape, so the stream stays text.
 pub(crate) fn pdf_string(text: &str) -> String {
     let mut out = String::new();
-    for c in text.chars() {
-        let b = winansi(c);
+    for c in printed(text).chars() {
+        let b = byte(c).unwrap_or(UNPRINTABLE);
         match b {
             b'(' | b')' | b'\\' => {
                 out.push('\\');

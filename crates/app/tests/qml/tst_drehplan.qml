@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Kante
 import "../../qml"
 
 // D-79: the shooting schedule's board: strips with and without a synopsis, the column of the
@@ -435,11 +436,32 @@ TestCase {
 
         verify(findChild(off, "dayKind").visible)
         compare(findChild(off, "dayKind").text, "Drehfrei")
+        // Not the warning sign: an empty day off is no fault.
+        compare(findChild(off, "dayKind").status, KantePill.State.Off)
         verify(!findChild(off, "summary").text.includes("Drehtag"), findChild(off, "summary").text)
         verify(findChild(off, "summary").text.includes("davon freie Zeilen 1:00"))
         compare(findChild(off, "blockedNote").text, "✕ Drehfreier Tag mit Szenen: 2")
         verify(!findChild(next, "dayKind").visible)
         verify(findChild(next, "summary").text.startsWith("Drehtag 1 ·"), findChild(next, "summary").text)
+    }
+
+    // Days off and travel days without a date are told apart by the shooting day before them.
+    function test_days_without_date_or_number_are_told_apart() {
+        const view = makeView(1500)
+        const board = fake.example()
+        const free = (id, kind) => Object.assign(fake.day(id, []), { kind: kind, number: null, date: null })
+        board.shown.days = [free("d1", "off"), free("d2", "off"), Object.assign(fake.day("d3", [fake.scene("s9", "9", "")]), { number: 1 }),
+                            free("d4", "off"), free("d5", "travel")]
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+        view.stripMenu(Object.assign({ day: "d3", at: 0 }, fake.scene("s9", "9", "")), strip(view, "strip.s9"))
+        const menu = findChild(view, "toDay")
+
+        const names = board.shown.days.map((d, i) => findChild(menu, "toDay." + i).text)
+
+        compare(names.join(", "), "Drehfrei 1 vor Drehtag 1, Drehfrei 2 vor Drehtag 1, Drehtag 1, "
+                + "Drehfrei nach Drehtag 1, Reisetag nach Drehtag 1")
     }
 
     // Double-click on a free line: the small form, with its time and print switch.
@@ -464,7 +486,8 @@ TestCase {
     function test_the_insert_menu_offers_kinds_and_kept_lines() {
         const view = makeView(1500)
         const board = fake.example()
-        board.shown.templates = [{ kind: "rebuild", note: "Licht", duration: "0:45" }]
+        const kept = { kind: "rebuild", note: "Licht", duration: "0:45", no_print: false }
+        board.shown.templates = [kept, Object.assign({}, kept, { no_print: true })]
         fake.board = board
         fake.sessionRevision++
         waitForRendering(view)
@@ -478,8 +501,10 @@ TestCase {
             const item = menu.itemAt(i)
             names.push(item.subMenu ? item.subMenu.objectName : item.objectName)
         }
-        compare(names.join(), "insert.move,insert.break,insert.rebuild,insert.costume,insert.banner,,template.0,forgetTemplate")
+        compare(names.join(), "insert.move,insert.break,insert.rebuild,insert.costume,insert.banner,,template.0,template.1,forgetTemplate")
         compare(findChild(menu, "template.0").text, "Umbau · Licht · 0:45")
+        compare(findChild(menu, "template.1").text, "Umbau · Licht · 0:45 · nicht im Druck")
+        compare(findChild(menu, "forget.1").text, "Umbau · Licht · 0:45 · nicht im Druck")
         findChild(menu, "template.0").triggered()
         findChild(menu, "insert.costume").triggered()
         const form = findChild(view, "lineDialog")

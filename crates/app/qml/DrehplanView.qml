@@ -34,7 +34,7 @@ Item {
     property var versions: []
     /// The version on view, as `scheduleJson` has it; null without any.
     property var shown: null
-    readonly property var days: shown ? shown.days : []
+    readonly property var days: ScheduleData.placed(shown ? shown.days : [])
     readonly property var open: shown ? shown.unscheduled : []
     /// The day last focused: where a scene goes on Alt+Left.
     property string currentDay: ""

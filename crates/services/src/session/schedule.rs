@@ -210,6 +210,7 @@ fn template(template: &LineTemplate) -> TemplateLine {
         kind: template.kind,
         note: template.line.note.clone(),
         duration: show_planned(template.line.minutes),
+        no_print: template.line.no_print,
     }
 }
 
