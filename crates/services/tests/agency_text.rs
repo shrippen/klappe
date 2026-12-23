@@ -83,10 +83,7 @@ fn assert_converted(dir: &Path) {
 }
 
 fn open_error(dir: &Path) -> ServiceError {
-    match Session::open(dir) {
-        Ok(_) => panic!("{} opened", dir.display()),
-        Err(e) => e,
-    }
+    Session::open(dir).map(|_| ()).unwrap_err()
 }
 
 #[test]
