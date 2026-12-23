@@ -549,4 +549,153 @@ TestCase {
         compare(menu.itemAt(6).objectName, "template.0")
         compare(menu.itemAt(6).text, "Pause")
     }
+
+    // N-03, N-05: the menu opens the dialog with the offered values; the preview follows, and
+    // OK sends the edit.
+    function test_the_rough_plan_is_asked_with_a_preview() {
+        const view = makeView(1500)
+        fake.preview = { days: 14, without_length: 3, fallback: "1/8", oversize: ["12"], dated: false }
+        view.askVersion("rough")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+
+        compare(findChild(form, "preview").text, "Drehtage: 14\nSzenen ohne Länge: 3 (zählen je 1/8)")
+        compare(findChild(form, "oversize").text, "Länger als ein Tag, je ein eigener Tag: 12")
+        compare(findChild(form, "limitField").text, "6")
+        findChild(form, "measureBox").currentIndex = 1
+        findChild(form, "measureBox").activated(1)
+        compare(findChild(form, "limitField").text, "10:00")
+        form.accept()
+
+        compare(edits(), JSON.stringify([{ RoughPlan: {
+            name: "Rohplan", sort: ["shooting-place", "script-place", "setting", "time"],
+            by: "planned", limit: "10:00" } }]))
+        compare(view.versions.length, 2)
+        compare(view.versionId, "v1")
+    }
+
+    function test_splitting_dated_days_asks_again() {
+        const view = makeView(1500)
+        fake.preview = { days: 3, without_length: 0, fallback: "", oversize: [], dated: true }
+        view.askVersion("split")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        verify(findChild(form, "weekendSwitch").visible)
+        findChild(form, "weekendSwitch").checked = true
+        form.accept()
+
+        const sure = findChild(view, "redateDialog")
+        tryCompare(sure, "opened", true)
+        compare(edits(), "[]")
+        sure.accept()
+        compare(edits(), JSON.stringify([{ SplitDays: {
+            schedule: "a", skip_weekends: true, by: "scenes", limit: "6" } }]))
+    }
+
+    // The preview follows the project, and OK goes by it as it is now.
+    function test_the_preview_follows_the_project() {
+        const view = makeView(1500)
+        fake.preview = { days: 14, without_length: 0, struck: 0, fallback: "", oversize: [], dated: false }
+        view.askVersion("split")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        findChild(form, "measureBox").currentIndex = 1
+        findChild(form, "measureBox").activated(1)
+
+        const board = fake.example()
+        board.shown.name = "B"
+        fake.board = board
+        fake.preview = { days: 40, without_length: 0, struck: 2, fallback: "", oversize: [], dated: false }
+        fake.sessionRevision++
+
+        compare(findChild(form, "preview").text, "Drehtage: 40\nGestrichene Szenen: 2, zählen nicht")
+        compare(findChild(form, "measureBox").currentIndex, 1)
+        compare(findChild(form, "limitField").text, "10:00")
+
+        // Dates given without a word to the dialog: OK still asks.
+        fake.preview = { days: 40, without_length: 0, struck: 0, fallback: "", oversize: [], dated: true }
+        form.accept()
+        const sure = findChild(view, "redateDialog")
+        tryCompare(sure, "opened", true)
+        compare(edits(), "[]")
+        sure.close()
+    }
+
+    function test_cancel_of_the_second_question_returns_to_the_first() {
+        const view = makeView(1500)
+        fake.preview = { days: 3, without_length: 0, struck: 0, fallback: "", oversize: [], dated: true }
+        view.askVersion("split")
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        findChild(form, "measureBox").currentIndex = 1
+        findChild(form, "measureBox").activated(1)
+        findChild(form, "limitField").text = "8:00"
+        findChild(form, "weekendSwitch").checked = true
+        form.accept()
+
+        const sure = findChild(view, "redateDialog")
+        tryCompare(sure, "opened", true)
+        // Another program changes the project while the question is open.
+        fake.preview = { days: 9, without_length: 0, struck: 0, fallback: "", oversize: [], dated: true }
+        fake.sessionRevision++
+        sure.reject()
+
+        tryCompare(form, "opened", true)
+        compare(findChild(form, "preview").text.split("\n")[0], "Drehtage: 9")
+        compare(findChild(form, "measureBox").currentIndex, 1)
+        compare(findChild(form, "limitField").text, "8:00")
+        verify(findChild(form, "weekendSwitch").checked)
+        compare(edits(), "[]")
+        form.reject()
+    }
+
+    function test_a_jump_to_a_scene_on_no_day_unfolds_the_column() {
+        const view = makeView(900)
+        const column = findChild(view, "openColumn")
+        verify(!column.visible)
+        view.bookOrder = true
+
+        view.jump("s4")
+
+        tryCompare(column, "visible", true)
+        tryCompare(findChild(view, "strip.s4"), "activeFocus", true)
+        mouseClick(findChild(view, "openGrip"))
+        tryCompare(column, "visible", false)
+    }
+
+    function test_the_scenes_on_no_day_are_sorted_by_the_chosen_keys() {
+        const view = makeView(1500)
+        mouseClick(findChild(view, "sortOpen"))
+        const form = findChild(view, "planDialog")
+        tryCompare(form, "opened", true)
+        // The rules' rows are a repeater's: found below their column, not below the dialog.
+        const rule = findChild(findChild(form, "sortRules"), "rule0")
+        rule.currentIndex = 3
+        rule.activated(3)
+        form.accept()
+
+        tryCompare(fake, "sorted", ["setting"])
+        compare(findChild(view, "sortOpen").text, "Sortiert: Innen/Außen")
+        view.sortOpen([])
+    }
+
+    function test_the_book_order_shows_every_scene_with_its_day() {
+        const view = makeView(1500)
+        mouseClick(findChild(view, "bookOrder"))
+        const book = findChild(view, "bookRows")
+        tryCompare(book, "visible", true)
+        verify(!findChild(view, "dayRows").visible)
+        tryVerify(() => book.height > 0)
+        book.forceLayout()
+
+        compare(findChild(findChild(book, "book.s1"), "bookDay").text, "Drehtag 1 · 15.03.2027")
+        compare(findChild(findChild(book, "book.s4"), "bookDay").text, "nicht disponiert")
+        mouseClick(findChild(book, "book.s3"))
+        compare(fake.sceneId, "s3")
+        compare(edits(), "[]")
+
+        mouseDoubleClickSequence(findChild(book, "book.s2"))
+        tryCompare(findChild(view, "dayRows"), "visible", true)
+        tryCompare(strip(view, "strip.s2"), "activeFocus", true)
+    }
 }
