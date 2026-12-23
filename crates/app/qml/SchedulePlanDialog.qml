@@ -202,8 +202,11 @@ Item {
         acceptText: dialogs.texts.t("schedule.split").replace("…", "")
         rejectText: dialogs.texts.t("form.cancel")
         onAccepted: dialogs._done(dialogs._asked)
-        // Back to the first dialog, with what was typed there.
-        onRejected: dialog.open()
+        // Back to the first dialog, with what was typed there; the project may have changed since.
+        onRejected: {
+            dialogs.refresh()
+            dialog.open()
+        }
 
         QQC2.Label {
             width: parent ? parent.width : implicitWidth

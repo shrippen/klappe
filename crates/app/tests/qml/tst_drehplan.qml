@@ -635,9 +635,13 @@ TestCase {
 
         const sure = findChild(view, "redateDialog")
         tryCompare(sure, "opened", true)
+        // Another program changes the project while the question is open.
+        fake.preview = { days: 9, without_length: 0, struck: 0, fallback: "", oversize: [], dated: true }
+        fake.sessionRevision++
         sure.reject()
 
         tryCompare(form, "opened", true)
+        compare(findChild(form, "preview").text.split("\n")[0], "Drehtage: 9")
         compare(findChild(form, "measureBox").currentIndex, 1)
         compare(findChild(form, "limitField").text, "8:00")
         verify(findChild(form, "weekendSwitch").checked)
