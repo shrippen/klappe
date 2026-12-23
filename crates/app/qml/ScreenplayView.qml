@@ -261,9 +261,8 @@ RowLayout {
     /// project's. A step back is no typing: its text keeps the case it had.
     property bool _replaying: false
     function undoText() {
-        const before = doc.read()
         _replaying = true
-        moveCursor(autocorrect.cursorAfterUndo(before, doc.undo()))
+        moveCursor(doc.undo())
         _replaying = false
     }
 

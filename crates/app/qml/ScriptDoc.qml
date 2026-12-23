@@ -394,6 +394,21 @@ QtObject {
         _take(JSON.parse(done), ScriptDoc.Origin.Replaced)
     }
 
+    /// Puts `text`, a correction of what was typed, in place of `from` to the cursor at `to`, as
+    /// a step of its own. The step holds all of it, so a step back or again ends behind the word,
+    /// not where the two texts stop to differ.
+    function correct(from, to, text) {
+        const removed = _source.slice(from, to)
+        seal()
+        _recording = false
+        replace(from, to, text)
+        _recording = true
+        if (tools && tools.record) {
+            tools.record(from, removed, text)
+        }
+        seal()
+    }
+
     /// Takes back the last step of the history; the source position the cursor goes to, -1 for none.
     function undo() {
         return _step(tools ? tools.undo() : null)
@@ -432,7 +447,14 @@ QtObject {
         if (end > 0 && _isLow(old.charCodeAt(old.length - end))) {
             end--
         }
-        const typed = now.slice(start, now.length - end)
+        let typed = now.slice(start, now.length - end)
+        // Two equal characters look alike: what went in ends at the cursor.
+        const at = typed === "" ? start : _putAt(old, now, typed.length, end)
+        if (at !== start) {
+            end += start - at
+            start = at
+            typed = now.slice(start, now.length - end)
+        }
         const from = _shownSpot(start)
         const to = _shownSpot(old.length - end)
         _text = now
@@ -448,6 +470,20 @@ QtObject {
         }
         _take(JSON.parse(done), ScriptDoc.Origin.Typed)
         _tellKeyed(start, typed)
+    }
+
+    /// Where the `length` characters put into `old`, giving `now`, start: they end at the
+    /// cursor, if the texts agree around them there; `end` characters behind them are kept.
+    function _putAt(old, now, length, end) {
+        const start = area.cursorPosition - length
+        const removed = old.length - end - (now.length - end - length)
+        if (start < 0) {
+            return now.length - end - length
+        }
+
+        const same = old.slice(0, start) === now.slice(0, start)
+                  && old.slice(start + removed) === now.slice(start + length)
+        return same ? start : now.length - end - length
     }
 
     /// Says so when `typed`, put in at shown position `start`, came from a key.

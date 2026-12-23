@@ -16,11 +16,16 @@ TestCase {
     ScreenplayFake {
         id: fake
         property var asked: []
-        // A typed dot after two becomes "…".
+        property var places: []
+        // A typed dot after two becomes "…", "DIe" before a blank or Enter "Die".
         function scriptCorrect(text, at, typed) {
             asked.push(typed)
-            return typed === "." && text.slice(at - 3, at) === "..."
-                ? JSON.stringify({ from: at - 3, put: "…" }) : ""
+            places.push(at)
+            if (typed === "." && text.slice(at - 3, at) === "...") {
+                return JSON.stringify({ from: at - 3, put: "…" })
+            }
+            return text.slice(at - 4, at - 1) === "DIe"
+                ? JSON.stringify({ from: at - 3, put: "ie" + typed }) : ""
         }
     }
 
@@ -42,6 +47,7 @@ TestCase {
         fake.projectJson = JSON.stringify({ scenes: [] })
         fake.edits = []
         fake.asked = []
+        fake.places = []
     }
 
     function make() {
@@ -80,5 +86,61 @@ TestCase {
 
         compare(view.doc.read(), "a...")
         compare(fake.asked, [])
+    }
+
+    function start(text, at) {
+        fake.scriptText = text
+        const view = make()
+        view.area.cursorPosition = at
+        return view
+    }
+
+    function type(view, keys) {
+        for (const key of keys) {
+            put(view, key, key)
+        }
+    }
+
+    // The text and the cursor after a step back ("u") or again ("r").
+    function steps(view, rows) {
+        for (const [way, text, cursor] of rows) {
+            if (way === "u") {
+                view.undoText()
+            } else {
+                view.redoText()
+            }
+            compare(view.doc.read(), text, way)
+            compare(view.doc.cursor, cursor, way + " " + text)
+        }
+    }
+
+    function test_undo_and_redo_keep_the_cursor_behind_the_word() {
+        const view = start("", 0)
+
+        type(view, "DIe U")
+
+        compare(view.doc.read(), "Die U")
+        steps(view, [["u", "Die ", 4], ["u", "DIe ", 4], ["r", "Die ", 4], ["u", "DIe ", 4],
+                     ["r", "Die ", 4], ["r", "Die U", 5], ["u", "Die ", 4], ["u", "DIe ", 4]])
+    }
+
+    function test_undo_after_enter_keeps_the_cursor_behind_the_word() {
+        const view = start("", 0)
+        type(view, "DIe")
+
+        keyClick(Qt.Key_Return)
+
+        compare(view.doc.read(), "Die\n")
+        steps(view, [["u", "Die", 3], ["u", "DIe", 3], ["r", "Die", 3], ["r", "Die\n", 4],
+                     ["u", "Die", 3], ["u", "DIe", 3]])
+    }
+
+    // Two blanks look alike: the typed one is where the cursor says, not where the texts differ.
+    function test_a_blank_typed_before_a_blank_is_placed_by_the_cursor() {
+        const view = start("ein Wort", 3)
+
+        put(view, " ", " ")
+
+        compare(fake.places, [4])
     }
 }

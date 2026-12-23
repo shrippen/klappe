@@ -51,6 +51,55 @@ Window {
         return true
     }
 
+    // Ctrl+Z (`back` > 0) or forward again, then `keys`: the cursor must be behind the word.
+    function step(back, keys) {
+        for (let i = 0; i < Math.abs(back); i++) {
+            if (back > 0) {
+                view.undoText()
+            } else {
+                view.redoText()
+            }
+        }
+        type(keys)
+    }
+
+    // The cursor after steps back and again, also after Enter in a speech.
+    function cursorHolds() {
+        start("")
+        type("DIe Uhr")
+        step(2, "x")
+        if (!expect("typing after two steps back", "DIe x")) {
+            return false
+        }
+
+        start("")
+        type("DIe ")
+        step(1, "")
+        step(-1, "U")
+        if (!expect("typing after a step again", "Die U")) {
+            return false
+        }
+
+        const speech = "INT. SAAL - TAG\n\nANNA\n"
+        start(speech)
+        type("DIe")
+        events.keyClick(Qt.Key_Return, Qt.NoModifier, -1)
+        step(2, "")
+        if (!expect("two steps back over Enter", speech + "DIe") || view.doc.cursor !== speech.length + 3) {
+            fail("cursor after Enter and undo: " + view.doc.cursor)
+            return false
+        }
+        return true
+    }
+
+    // A word put in before a space keeps its distance to the next one.
+    function wordFits() {
+        start("ein Wort")
+        view.doc.setCursor(3)
+        type(" neues")
+        return expect("a word between two", "ein neues Wort")
+    }
+
     function run() {
         const example = Qt.resolvedUrl("../../../../testdata/beispiel.klappe")
         if (!ctl.openProject(example)) {
@@ -98,6 +147,16 @@ Window {
         start("")
         events.keyClick(Qt.Key_V, Qt.ControlModifier, -1)
         if (!expect("a pasted character stays", "\"")) {
+            return
+        }
+
+        if (!cursorHolds() || !wordFits()) {
+            return
+        }
+
+        start("INT. SAAL - TAG\n\n")
+        type("DR. \"NO\"")
+        if (!expect("a new cue stays", "INT. SAAL - TAG\n\nDR. \"NO\"")) {
             return
         }
 

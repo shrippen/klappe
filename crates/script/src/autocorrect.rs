@@ -28,11 +28,21 @@ pub struct Correction {
 
 const ELLIPSIS: &str = "…";
 
-/// Two capitals that are no slip of the shift key: units.
-const KEPT_WORDS: [&str; 3] = ["MHz", "GHz", "THz"];
+/// How words with two capitals start that are no slip of the shift key, in lower case:
+/// `VWler`, `DJane`, `OKed`, `MHz`.
+const KEPT_STARTS: [&str; 9] = ["vw", "dj", "ok", "tv", "pc", "cd", "mhz", "ghz", "thz"];
 
 /// The plural ending of an abbreviation (`CDs`), no slip either.
 const PLURAL: &str = "s";
+
+/// Shortened words that start with an apostrophe (`'ne`), in lower case.
+const SHORT_DE: [&str; 13] = [
+    "ne", "n", "nen", "nem", "ner", "s", "rein", "raus", "rum", "runter", "rauf", "rüber", "ran",
+];
+const SHORT_EN: [&str; 8] = ["em", "cause", "til", "tis", "twas", "n", "bout", "round"];
+
+/// The one of `SHORT_EN` with an apostrophe behind it too: `rock 'n' roll`.
+const SHORT_AND: &str = "n";
 
 /// The quotes of a language.
 struct Quotes {
@@ -130,8 +140,8 @@ fn corrected_head(
     if rules.is_on(AutoRule::Capitals) && !typed.is_alphanumeric() && is_prose(line) {
         fix_capitals(&mut head);
     }
-    if rules.is_on(AutoRule::Quotes) && language == ScriptLanguage::De {
-        fix_apostrophe(&mut head, typed, quotes);
+    if rules.is_on(AutoRule::Quotes) {
+        fix_quotes(&mut head, typed, quotes, language);
     }
 
     head
@@ -158,6 +168,59 @@ fn shorten_dash(head: &mut String, typed: char, language: ScriptLanguage) {
         ScriptLanguage::De => '–',
         ScriptLanguage::En => '—',
     });
+}
+
+/// Puts right a quote typed before, now that `typed` shows what it was.
+fn fix_quotes(head: &mut String, typed: char, quotes: &Quotes, language: ScriptLanguage) {
+    if language == ScriptLanguage::De {
+        fix_apostrophe(head, typed, quotes);
+    }
+    if typed == '"' {
+        restore_inches(head, quotes);
+    }
+    if !typed.is_alphanumeric() {
+        fix_short_word(head, typed, quotes, language);
+    }
+}
+
+/// A `"` behind a letter with no quote open: the one that closed it behind a digit meant
+/// inches (`„Nimm das 12" Rohr“`).
+fn restore_inches(head: &mut String, quotes: &Quotes) {
+    let closes = !opens(head, quotes, (quotes.open, quotes.close));
+    let after_digit = visible_last(head).is_some_and(|c| c.is_ascii_digit());
+    if !closes || after_digit || is_open(head, quotes.open, quotes.close) {
+        return;
+    }
+
+    let inches = head
+        .rmatch_indices(quotes.close)
+        .map(|(at, _)| at)
+        .find(|at| head[..*at].ends_with(|c: char| c.is_ascii_digit()));
+    if let Some(at) = inches {
+        head.replace_range(at..at + quotes.close.len_utf8(), "\"");
+    }
+}
+
+/// `‚ne` and `‘90s` at the end of `head`: the word is a shortened one, its quote an apostrophe.
+fn fix_short_word(head: &mut String, typed: char, quotes: &Quotes, language: ScriptLanguage) {
+    let start = word_start(head);
+    let word = head[start..].to_lowercase();
+    let Some(before) = head[..start].strip_suffix(quotes.open_single) else {
+        return;
+    };
+
+    let english = language == ScriptLanguage::En;
+    // A quote behind the word closes a quotation, but for `'n'`.
+    if typed == '\'' && !(english && word == SHORT_AND) {
+        return;
+    }
+    let known: &[&str] = if english { &SHORT_EN } else { &SHORT_DE };
+    let year = word.starts_with(|c: char| c.is_ascii_digit());
+    if !year && !known.contains(&word.as_str()) {
+        return;
+    }
+
+    head.replace_range(before.len()..start, &APOSTROPHE.to_string());
 }
 
 /// German closes a single quote with what English opens one with: a letter behind it shows it
@@ -214,14 +277,18 @@ fn is_prose(line: &str) -> bool {
     !line.starts_with(['#', '=', '~', '>', '!'])
 }
 
-/// `DIe` at the end of `head` becomes `Die`.
-fn fix_capitals(head: &mut String) {
-    let start = head
-        .char_indices()
+/// Where the word at the end of `head` starts.
+fn word_start(head: &str) -> usize {
+    head.char_indices()
         .rev()
         .take_while(|(_, c)| c.is_alphanumeric())
         .last()
-        .map_or(head.len(), |(i, _)| i);
+        .map_or(head.len(), |(i, _)| i)
+}
+
+/// `DIe` at the end of `head` becomes `Die`.
+fn fix_capitals(head: &mut String) {
+    let start = word_start(head);
     let word = &head[start..];
 
     let mut chars = word.chars();
@@ -233,9 +300,9 @@ fn fix_capitals(head: &mut String) {
         && second.is_uppercase()
         && !tail.is_empty()
         && tail.chars().all(char::is_lowercase)
-        && tail != PLURAL
-        && !KEPT_WORDS.contains(&word);
-    if !slipped {
+        && tail != PLURAL;
+    let lower = word.to_lowercase();
+    if !slipped || KEPT_STARTS.iter().any(|kept| lower.starts_with(kept)) {
         return;
     }
 
@@ -251,8 +318,8 @@ fn visible_last(head: &str) -> Option<char> {
     head.chars().rev().find(|c| !matches!(c, '*' | '_'))
 }
 
-/// Whether a quote typed behind `head` opens.
-fn opens(head: &str, quotes: &Quotes) -> bool {
+/// Whether a quote typed behind `head` opens; `pair` is the kind of quote it is.
+fn opens(head: &str, quotes: &Quotes, pair: (char, char)) -> bool {
     let head = head.trim_end_matches(['*', '_']);
     let Some(last) = head.chars().next_back() else {
         return true;
@@ -262,6 +329,11 @@ fn opens(head: &str, quotes: &Quotes) -> bool {
     if matches!(last, '–' | '—') {
         let before = head.chars().rev().nth(1);
         return before.is_none_or(char::is_whitespace);
+    }
+
+    // `Er sagt:"` opens, `„Folgendes:"` closes.
+    if last == ':' {
+        return !is_open(head, pair.0, pair.1);
     }
 
     last.is_whitespace()
@@ -276,7 +348,7 @@ fn is_open(head: &str, open: char, close: char) -> bool {
 }
 
 fn double_quote(head: &str, quotes: &Quotes) -> String {
-    if opens(head, quotes) {
+    if opens(head, quotes, (quotes.open, quotes.close)) {
         return quotes.open.to_string();
     }
 
@@ -290,8 +362,14 @@ fn double_quote(head: &str, quotes: &Quotes) -> String {
 }
 
 fn single_quote(head: &str, line: &str, quotes: &Quotes) -> String {
-    if opens(head, quotes) {
+    if opens(head, quotes, (quotes.open_single, quotes.close_single)) {
         return quotes.open_single.to_string();
+    }
+
+    // Feet: `6'2"`.
+    let open = is_open(head, quotes.open_single, quotes.close_single);
+    if !open && visible_last(head).is_some_and(|c| c.is_ascii_digit()) {
+        return '\''.to_string();
     }
 
     // `O'NEILL` is a name in capitals, maybe a cue being typed: another apostrophe would
@@ -301,10 +379,24 @@ fn single_quote(head: &str, line: &str, quotes: &Quotes) -> String {
         return '\''.to_string();
     }
 
-    match is_open(head, quotes.open_single, quotes.close_single) {
+    match open {
         true => quotes.close_single.to_string(),
         false => APOSTROPHE.to_string(),
     }
+}
+
+/// Whether the line starting at byte `start` is in capitals behind a blank line: a cue, also
+/// before the speech below it makes it one.
+fn is_new_cue(text: &str, start: usize) -> bool {
+    let line = text[start..].split('\n').next().unwrap_or_default();
+    let capitals = line.chars().any(char::is_alphabetic) && !line.chars().any(char::is_lowercase);
+    let above = text[..start].strip_suffix('\n').unwrap_or_default();
+
+    capitals
+        && above
+            .rsplit('\n')
+            .next()
+            .is_none_or(|l| l.trim().is_empty())
 }
 
 /// Whether the line starting at byte `start` keeps what is typed at byte `at`: title page,
@@ -317,9 +409,12 @@ fn is_left_alone(text: &str, start: usize, at: usize) -> bool {
         return true;
     }
 
-    let before = &text[..at];
-    let open = |from: &str, to: &str| before.rfind(from) > before.rfind(to);
-    if open("[[", "]]") || open("/*", "*/") {
+    // A note is read within its line, a boneyard over lines.
+    let open = |before: &str, from: &str, to: &str| before.rfind(from) > before.rfind(to);
+    if open(&text[start..at], "[[", "]]")
+        || open(&text[..at], "/*", "*/")
+        || is_new_cue(text, start)
+    {
         return true;
     }
 

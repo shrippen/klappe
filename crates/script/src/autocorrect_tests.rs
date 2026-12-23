@@ -226,3 +226,91 @@ fn nothing_for_a_place_that_is_none() {
     assert_eq!(autocorrect("ab", 0, 'b', &rules, DE), None);
     assert_eq!(autocorrect("ab", 2, 'x', &rules, DE), None);
 }
+
+/// A cue has no speech yet while it is typed: another quote or dash would make it another figure.
+#[test]
+fn a_line_in_capitals_after_a_blank_line_stays() {
+    check(
+        DE,
+        &[
+            ("DR. \"NO\"", "DR. \"NO\""),
+            ("MANN -- ALT", "MANN -- ALT"),
+            ("ANNA 'DIE KATZE'", "ANNA 'DIE KATZE'"),
+        ],
+    );
+
+    // Within a speech capitals are a shout.
+    let speech = "x\n\nANNA\n";
+    assert_eq!(typed(speech, "\"NEIN\"", DE), format!("{speech}„NEIN“"));
+}
+
+#[test]
+fn a_shortened_word_takes_an_apostrophe() {
+    check(
+        DE,
+        &[
+            ("Hast du 'ne Zigarette?", "Hast du ’ne Zigarette?"),
+            ("So 'n Quatsch", "So ’n Quatsch"),
+            ("Mit 'nem, 'ner und 'nen.", "Mit ’nem, ’ner und ’nen."),
+            ("Und 's geht 'Rein\n", "Und ’s geht ’Rein\n"),
+            ("Er sagt 'rein' dazu.", "Er sagt ‚rein‘ dazu."),
+            ("Er sagt 'neu' dazu.", "Er sagt ‚neu‘ dazu."),
+        ],
+    );
+    check(
+        EN,
+        &[
+            (
+                "Get 'em. 'Cause it's '90s now",
+                "Get ’em. ’Cause it’s ’90s now",
+            ),
+            ("rock 'n' roll", "rock ’n’ roll"),
+            ("a 'round' one", "a ‘round’ one"),
+        ],
+    );
+}
+
+#[test]
+fn abbreviations_keep_their_capitals() {
+    check(
+        DE,
+        &[
+            ("ein VWler ", "ein VWler "),
+            ("die DJane ", "die DJane "),
+            ("er OKed ", "er OKed "),
+        ],
+    );
+}
+
+#[test]
+fn feet_and_inches_stay_straight() {
+    check(
+        DE,
+        &[
+            ("er ist 6'2\" groß", "er ist 6'2\" groß"),
+            ("\"Nimm das 12\" Rohr\"", "„Nimm das 12\" Rohr“"),
+            ("\"Er ist 6'2\" groß\"", "„Er ist 6'2\" groß“"),
+            ("\"Nr. 12\" und \"a\"", "„Nr. 12“ und „a“"),
+        ],
+    );
+}
+
+#[test]
+fn a_quote_right_behind_a_colon_opens() {
+    check(
+        DE,
+        &[
+            ("Er sagt:\"Halt\"", "Er sagt:„Halt“"),
+            ("Er sagt:'ja'", "Er sagt:‚ja‘"),
+            ("\"Folgendes:\"", "„Folgendes:“"),
+        ],
+    );
+}
+
+/// A note is read within one line only.
+#[test]
+fn a_note_left_open_ends_with_its_line() {
+    let before = "x\n\nEin [[ offen\n\n";
+
+    assert_eq!(typed(before, "a...", DE), format!("{before}a…"));
+}
