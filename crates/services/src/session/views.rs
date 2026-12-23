@@ -232,11 +232,7 @@ impl Session {
                 })
                 .into(),
             video: crate::video_options::video_choices(),
-            reports_ready: Report::ALL
-                .into_iter()
-                .filter(|r| r.possible(self.versions().len()))
-                .map(Report::name)
-                .collect(),
+            reports_ready: self.reports_ready(),
             report_formats: ReportFormat::ALL.map(ReportFormat::name).into(),
             views: self
                 .saved_views()
@@ -260,6 +256,18 @@ impl Session {
             script_papers: ScriptPaper::ALL.map(ScriptPaper::name).into(),
             script_versions: self.versions().len(),
         }
+    }
+
+    /// The names of the reports that can be written now.
+    fn reports_ready(&self) -> Vec<&'static str> {
+        let versions = self.versions().len();
+        let days = self.report_days();
+
+        Report::ALL
+            .into_iter()
+            .filter(|r| r.possible(versions, days))
+            .map(Report::name)
+            .collect()
     }
 
     /// What a camera sees at the playhead as pixels, `width_px` wide (LH-36, LH-99): that of

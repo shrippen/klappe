@@ -15,6 +15,7 @@ use klappe_model::{
 };
 use klappe_script::plain_text;
 
+use super::day_report::{day_bytes, grid_views};
 use super::element_report::TIMES;
 use super::export::write_file;
 use super::statistics::SCENE_TABLE;
@@ -153,6 +154,9 @@ impl Session {
         language: Language,
     ) -> Result<Vec<ReportTableView>, ServiceError> {
         self.prepare_report(report, language)?;
+        if let Some(grid) = self.day_grid(report, language) {
+            return Ok(grid_views(grid?, report, language));
+        }
         // The extract shows as its PDF does, a section per scene; its other files are one table.
         if report == Report::Extract {
             let pages = self.extract_pages(language);
@@ -202,6 +206,10 @@ impl Session {
             let pages = self.extract_pages(language);
 
             return Ok(klappe_export::extract_pdf(&pages, Theme::Light)?);
+        }
+
+        if let Some(day) = self.day_grid(report, language) {
+            return day_bytes(day?, report, format, language);
         }
 
         let tables = self.tables_of(report, figure, language)?;
@@ -300,12 +308,16 @@ impl Session {
             Report::Cast => self.cast_table(&t("report.scene")),
             Report::Extract => self.extract_table(language),
             // These have tables of their own (`statistics.rs`, `notes.rs`, `revision_report.rs`,
-            // `element_report.rs`).
+            // `element_report.rs`, `day_report.rs`).
             Report::Statistics
             | Report::Dialogue
             | Report::Notes
             | Report::Revisions
-            | Report::Elements => (Vec::new(), Vec::new()),
+            | Report::Elements
+            | Report::Dood
+            | Report::DoodPlaces
+            | Report::DoodElements
+            | Report::Extras => (Vec::new(), Vec::new()),
         };
 
         ReportTable { title, head, rows }

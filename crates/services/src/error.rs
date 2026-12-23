@@ -164,6 +164,9 @@ pub enum ServiceError {
     /// (DB-43).
     #[error("the version has no locked pages")]
     NoLockedPages,
+    /// The version of this name has no locked pages, so no page can be told its colour (K-52).
+    #[error("version {0} has no locked pages")]
+    NoVersionPages(String),
     /// A list of scene or page numbers to print has an item that is no number or range, or a
     /// range that runs backwards; holds the item, empty for no item at all (K-12).
     #[error("not a number or range: {0}")]
@@ -180,6 +183,9 @@ pub enum ServiceError {
     /// A report has no scene to list: none is in the book.
     #[error("no scenes in the book")]
     NoBookScenes,
+    /// The reports by shooting day have no version of the schedule with a day (N-24).
+    #[error("no shooting day in the schedule")]
+    NoShootDays,
     /// A plan with no figure and no camera has nothing to file as a template.
     #[error("the plan has no figure and no camera")]
     EmptyTemplate,

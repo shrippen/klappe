@@ -93,10 +93,20 @@ KanteDialog {
         typing = false
     }
 
+    // A page's colour is told from the pages of every locked version (K-52).
+    function stripReason(locked) {
+        if (locked.length === 0) {
+            return texts.t("script.stripNoVersion")
+        }
+        const open = locked.find(v => !v.hasPages)
+        return open ? texts.t("error.noVersionPages", { name: open.name }) : ""
+    }
+
     // What the book and the team have now; a choice of something gone is dropped.
     function readBook() {
         figures = JSON.parse(controller.sidesFigures())
         colors = JSON.parse(controller.highlightColors())
+        chosen.stripBlocked = stripReason(JSON.parse(controller.versionsJson()).versions)
         const names = figures.map(f => f.name)
         chosen.highlight = chosen.highlight.filter(n => names.includes(n))
         if (chosen.scope === "sides" && !names.includes(chosen.selection)) {

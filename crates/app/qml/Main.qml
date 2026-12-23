@@ -400,6 +400,7 @@ Kirigami.ApplicationWindow {
                         texts: texts
                         controller: ctl
                         onScreenplayRequested: root.openModule("screenplay")
+                        onScheduleRequested: root.openModule("schedule")
                         onSceneRequested: id => root.showScene(id)
                     }
 

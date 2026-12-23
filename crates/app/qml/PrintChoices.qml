@@ -15,10 +15,13 @@ QtObject {
     /// The switches, one row each: `key` is the field of the request.
     readonly property var switches: [
         { key: "numbers", label: "script.sceneNumbers", initially: true },
-        { key: "revisions", label: "script.revisions", initially: true }
+        { key: "revisions", label: "script.revisions", initially: true },
+        { key: "strip", label: "script.revisionStrip", initially: false }
     ]
     /// Those turned, by key.
     property var turned: ({})
+    /// Why the colour strip cannot be had (K-52), else "": it is off then, the choice kept.
+    property string stripBlocked: ""
 
     /// The highlighted figures in the order chosen: it gives each its colour.
     property var highlight: []
@@ -35,7 +38,14 @@ QtObject {
               .concat(others.split(/[,;]/).map(n => n.trim()).filter(n => n !== ""))
         : []
 
+    function isBlocked(key) {
+        return key === "strip" && stripBlocked !== ""
+    }
+
     function isOn(key) {
+        if (isBlocked(key)) {
+            return false
+        }
         return turned[key] !== undefined ? turned[key] : switches.find(s => s.key === key).initially
     }
 
