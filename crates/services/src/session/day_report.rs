@@ -1,6 +1,7 @@
 //! The reports of the shooting schedule, a column per shooting day: the Day out of Days of the
 //! roles, locations or elements (N-24) and the extras of each day (N-25), from the version on
-//! view, else the active one.
+//! view, else the active one; the window and every file name it. A day off or a travel day has
+//! no column.
 //!
 //! ```text
 //!             Tag 1  Tag 2  Tag 3          Gruppe  Kopfzahl  Tag 1  Tag 2
@@ -12,23 +13,26 @@
 
 use std::collections::{HashMap, HashSet};
 
-use klappe_export::{DayGrid, ReportTable};
+use klappe_export::{DayGrid, ReportTable, Theme};
 use klappe_model::{
     Blocked, BookState, Character, ElementCategory, RoleSize, Scene, Schedule, ShootDay, FIRST_UNIT,
 };
-use klappe_planung::{dood_of, DayMark, Dood, DoodDay, DoodRow, SceneFacts};
+use klappe_planung::{dood_of, shoot_numbers, DayMark, Dood, DoodDay, DoodRow, SceneFacts};
 
+use super::report::table_bytes;
 use super::team::fold_name;
 use super::Session;
 use crate::error::ServiceError;
 use crate::scene_location;
 use crate::views::ReportTableView;
-use crate::{Language, Report};
+use crate::{Language, Report, ReportFormat};
 
 /// The sign of a day on which the person or location of a row is blocked (N-51).
 const BLOCKED_SIGN: &str = "×";
 /// Between two entries of the legend over a sheet.
 const LEGEND_SEPARATOR: &str = "  ·  ";
+/// Between a table's title and the version of the schedule.
+const TITLE_SEPARATOR: &str = " · ";
 /// Between the numbers of two units on one date, e.g. `3/4`.
 const UNIT_SEPARATOR: &str = "/";
 /// The columns after the days of a Day out of Days.
@@ -39,6 +43,15 @@ const SUMS: [&str; 5] = [
     "report.holdDays",
     "report.totalDays",
 ];
+
+/// A report by shooting day before it is written.
+pub(super) struct DayReport {
+    grid: DayGrid,
+    /// The version of the schedule it is of, e.g. `Drehplan: B`.
+    version: String,
+    /// The first and last working day of each row, as places in the plan; empty for the extras.
+    places: Vec<[usize; 2]>,
+}
 
 /// What the rows of a Day out of Days are.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -57,11 +70,21 @@ struct Lead<'a> {
 
 impl Session {
     /// The version of the schedule the reports of the schedule are of: the window shows `id`.
-    pub fn show_schedule(&mut self, id: &str) {
+    /// Whether that changes what can be reported.
+    pub fn show_schedule(&mut self, id: &str) -> bool {
+        let had_days = self.report_days() > 0;
         self.shown_schedule = Some(id.to_owned()).filter(|id| !id.is_empty());
+
+        had_days != (self.report_days() > 0)
     }
 
-    /// The version on view, else the active one, else the first; one with a day.
+    /// The number of shooting days of the version the reports are of.
+    pub(super) fn report_days(&self) -> usize {
+        self.report_schedule()
+            .map_or(0, |s| shoot_numbers(s).iter().flatten().count())
+    }
+
+    /// The version on view, else the active one, else the first; one with a shooting day.
     fn report_schedule(&self) -> Result<&Schedule, ServiceError> {
         let schedules = &self.project.schedules;
         let find = |id: &Option<String>| schedules.iter().find(|s| Some(&s.id) == id.as_ref());
@@ -69,7 +92,7 @@ impl Session {
         find(&self.shown_schedule)
             .or_else(|| find(&self.project.active_schedule))
             .or_else(|| schedules.first())
-            .filter(|s| !s.days.is_empty())
+            .filter(|s| s.days.iter().any(|d| d.kind.is_shoot()))
             .ok_or(ServiceError::NoShootDays)
     }
 
@@ -89,7 +112,7 @@ impl Session {
         &self,
         report: Report,
         language: Language,
-    ) -> Option<Result<DayGrid, ServiceError>> {
+    ) -> Option<Result<DayReport, ServiceError>> {
         let grid = match report {
             Report::Dood => self.dood_grid(Rows::Cast, report, language),
             Report::DoodPlaces => self.dood_grid(Rows::Places, report, language),
@@ -140,9 +163,10 @@ impl Session {
         rows: Rows,
         report: Report,
         language: Language,
-    ) -> Result<DayGrid, ServiceError> {
+    ) -> Result<DayReport, ServiceError> {
         let t = |k: &str| language.text(k);
         let schedule = self.report_schedule()?;
+        let shoot = shoot_numbers(schedule);
         let dood = dood_of(schedule, &self.row_needs(rows));
         let numbers = self.cast_numbers();
         let mut lines: Vec<(Lead, &DoodRow)> = dood
@@ -161,47 +185,41 @@ impl Session {
             Rows::Elements => vec![t("report.category"), t("report.element")],
         };
         let lead = head.len();
+        // A calendar day without a shooting unit has no column.
+        let columns: Vec<usize> = (0..dood.days.len())
+            .filter(|at| dood.days[*at].units.iter().any(|u| shoot[*u].is_some()))
+            .collect();
         head.extend(
-            dood.days
+            columns
                 .iter()
-                .map(|d| day_head(schedule, &d.units, language)),
+                .map(|at| day_head(schedule, &dood.days[*at].units, (&shoot, language))),
         );
         head.extend(SUMS.map(t));
+        let places = lines.iter().map(|(_, r)| [r.first, r.last]).collect();
 
-        let mut shaded = Vec::new();
-        let body = lines
-            .into_iter()
-            .enumerate()
-            .map(|(at, (line, row))| {
-                let mut cells = line.cells;
-                for (day, mark) in dood.days.iter().zip(&row.days) {
-                    let blocked = is_blocked(line.blocked, day.date.as_deref());
-                    if blocked {
-                        shaded.push((at, cells.len()));
-                    }
-                    cells.push(mark_cell(*mark, blocked));
-                }
-                cells.extend(sums(&dood, row, language));
-
-                cells
-            })
-            .collect::<Vec<_>>();
+        let (body, shaded) = mark_rows(lines, &dood, &columns, (&shoot, language));
+        // Over every sheet of the PDF: the version, under it what the codes mean.
+        let version = version_line(schedule, language);
         let legend = match body.is_empty() {
-            true => String::new(),
-            false => legend_line(&signs(report, language)),
+            true => version.clone(),
+            false => format!("{version}\n{}", legend_line(&signs(report, language))),
         };
 
-        Ok(DayGrid {
-            legend,
-            table: ReportTable {
-                title: t(&format!("report.{}", report.name())),
-                head,
-                rows: body,
+        Ok(DayReport {
+            grid: DayGrid {
+                legend,
+                table: ReportTable {
+                    title: t(&format!("report.{}", report.name())),
+                    head,
+                    rows: body,
+                },
+                lead,
+                tail: SUMS.len(),
+                shaded,
+                foot: 0,
             },
-            lead,
-            tail: SUMS.len(),
-            shaded,
-            foot: 0,
+            version,
+            places,
         })
     }
 
@@ -269,6 +287,10 @@ impl Session {
         needs: &HashMap<String, Vec<String>>,
     ) -> Vec<(&'a Character, u32)> {
         let mut seen = HashSet::new();
+        // Nobody is booked for scenes left on a day without shooting.
+        if !day.kind.is_shoot() {
+            return Vec::new();
+        }
 
         day.scenes()
             .filter_map(|id| needs.get(id))
@@ -279,14 +301,20 @@ impl Session {
             .collect()
     }
 
-    fn extras_grid(&self, language: Language) -> Result<DayGrid, ServiceError> {
+    fn extras_grid(&self, language: Language) -> Result<DayReport, ServiceError> {
         let t = |k: &str| language.text(k);
         let schedule = self.report_schedule()?;
         let needs = self.cast_needs(&self.scene_facts());
-        let days: Vec<Vec<(&Character, u32)>> = schedule
+        let shoot = shoot_numbers(schedule);
+        let shooting: Vec<(usize, &ShootDay)> = schedule
             .days
             .iter()
-            .map(|d| self.day_extras(d, &needs))
+            .enumerate()
+            .filter(|(_, d)| d.kind.is_shoot())
+            .collect();
+        let days: Vec<Vec<(&Character, u32)>> = shooting
+            .iter()
+            .map(|(_, d)| self.day_extras(d, &needs))
             .collect();
 
         let mut groups: Vec<(&Character, u32)> = Vec::new();
@@ -297,11 +325,11 @@ impl Session {
         }
         groups.sort_by_cached_key(|g| fold_name(&g.0.name));
 
-        let units = schedule.days.iter().any(|d| d.unit != FIRST_UNIT);
+        let units = shooting.iter().any(|(_, d)| d.unit != FIRST_UNIT);
         let mut head = vec![t("report.group"), t("report.headCount")];
         let lead = head.len();
-        head.extend(schedule.days.iter().enumerate().map(|(at, day)| {
-            let mut text = day_head(schedule, &[at], language);
+        head.extend(shooting.iter().map(|(at, day)| {
+            let mut text = day_head(schedule, &[*at], (&shoot, language));
             if units {
                 let unit = t("schedule.unitOf").replace("{unit}", &day.unit.to_string());
                 text = format!("{text}\n{unit}");
@@ -310,50 +338,98 @@ impl Session {
             text
         }));
 
-        let mut rows: Vec<Vec<String>> = groups
-            .iter()
-            .map(|(group, count)| {
-                let there = days.iter().map(|d| {
-                    let found = d.iter().any(|g| g.0.id == group.id);
-                    if found {
-                        count.to_string()
-                    } else {
-                        String::new()
-                    }
-                });
+        let (rows, foot) = extra_rows(&groups, &days, language);
 
-                [group.name.clone(), count.to_string()]
-                    .into_iter()
-                    .chain(there)
-                    .collect()
-            })
-            .collect();
-        let foot = usize::from(!rows.is_empty());
-        if foot > 0 {
-            let sums = days
-                .iter()
-                .map(|d| d.iter().map(|g| u64::from(g.1)).sum::<u64>().to_string());
-            rows.push(
-                [t("report.sum"), String::new()]
-                    .into_iter()
-                    .chain(sums)
-                    .collect(),
-            );
-        }
+        let version = version_line(schedule, language);
 
-        Ok(DayGrid {
-            table: ReportTable {
-                title: t(&format!("report.{}", Report::Extras.name())),
-                head,
-                rows,
+        Ok(DayReport {
+            grid: DayGrid {
+                table: ReportTable {
+                    title: t(&format!("report.{}", Report::Extras.name())),
+                    head,
+                    rows,
+                },
+                lead,
+                tail: 0,
+                shaded: Vec::new(),
+                legend: version.clone(),
+                foot,
             },
-            lead,
-            tail: 0,
-            shaded: Vec::new(),
-            legend: String::new(),
-            foot,
+            version,
+            places: Vec::new(),
         })
     }
+}
+
+/// The rows of a Day out of Days, a mark under each of `columns`, and the blocked cells.
+fn mark_rows(
+    lines: Vec<(Lead, &DoodRow)>,
+    dood: &Dood,
+    columns: &[usize],
+    numbers: (&[Option<usize>], Language),
+) -> (Vec<Vec<String>>, Vec<(usize, usize)>) {
+    let mut shaded = Vec::new();
+    let body = lines
+        .into_iter()
+        .enumerate()
+        .map(|(at, (line, row))| {
+            let mut cells = line.cells;
+            for day in columns {
+                let blocked = is_blocked(line.blocked, dood.days[*day].date.as_deref());
+                if blocked {
+                    shaded.push((at, cells.len()));
+                }
+                cells.push(mark_cell(row.days[*day], blocked));
+            }
+            cells.extend(sums(dood, row, numbers));
+
+            cells
+        })
+        .collect();
+
+    (body, shaded)
+}
+
+/// A row per group with its head count on the days it is needed, then the sum of each day; the
+/// second value is the number of such rows at the end, none without a group.
+fn extra_rows(
+    groups: &[(&Character, u32)],
+    days: &[Vec<(&Character, u32)>],
+    language: Language,
+) -> (Vec<Vec<String>>, usize) {
+    let mut rows: Vec<Vec<String>> = groups
+        .iter()
+        .map(|(group, count)| {
+            let there = days.iter().map(|d| {
+                let found = d.iter().any(|g| g.0.id == group.id);
+                if found {
+                    count.to_string()
+                } else {
+                    String::new()
+                }
+            });
+
+            [group.name.clone(), count.to_string()]
+                .into_iter()
+                .chain(there)
+                .collect()
+        })
+        .collect();
+    if rows.is_empty() {
+        return (rows, 0);
+    }
+
+    let sums = days
+        .iter()
+        .map(|d| d.iter().map(|g| u64::from(g.1)).sum::<u64>().to_string());
+    rows.push(
+        [language.text("report.sum"), String::new()]
+            .into_iter()
+            .chain(sums)
+            .collect(),
+    );
+
+    (rows, 1)
 }
 
 /// The people a character stands for as extras: a group its head count (LH-23), a single
@@ -401,10 +477,11 @@ fn legend_line(signs: &[(&str, String)]) -> String {
     entries.join(LEGEND_SEPARATOR)
 }
 
-/// The grid as the tables of a spreadsheet or the window: its head cells on one line, and the
-/// legend as a table of its own.
-pub(super) fn grid_tables(grid: &DayGrid, report: Report, language: Language) -> Vec<ReportTable> {
-    let mut table = grid.table.clone();
+/// The report as the tables of a spreadsheet or the window: the head cells on one line, the
+/// version in the title and the legend as a table of its own.
+fn grid_tables(day: &DayReport, report: Report, language: Language) -> Vec<ReportTable> {
+    let mut table = day.grid.table.clone();
+    table.title = format!("{}{TITLE_SEPARATOR}{}", table.title, day.version);
     for head in &mut table.head {
         *head = head.replace('\n', " ");
     }
@@ -429,22 +506,66 @@ pub(super) fn grid_tables(grid: &DayGrid, report: Report, language: Language) ->
     vec![table, legend]
 }
 
-/// The grid as the window shows it: the cells of the file, the blocked ones grey.
+/// The report as the file of `format`.
+pub(super) fn day_bytes(
+    day: DayReport,
+    report: Report,
+    format: ReportFormat,
+    language: Language,
+) -> Result<Vec<u8>, ServiceError> {
+    if format == ReportFormat::Pdf {
+        return Ok(klappe_export::grid_pdf(&day.grid, Theme::Light)?);
+    }
+
+    let mut tables = grid_tables(&day, report, language);
+    // A single table would go into a CSV without its title, which names the version.
+    if format == ReportFormat::Csv {
+        return Ok(klappe_export::tables_csv(&tables).into_bytes());
+    }
+    // A workbook cuts a sheet's name at 31 characters: the version alone stays whole.
+    if let (ReportFormat::Xlsx, Some(first)) = (format, tables.first_mut()) {
+        first.title = day.version;
+    }
+
+    table_bytes(&tables, format)
+}
+
+/// The report as the window shows it: the cells of the file, the blocked ones grey, the first
+/// and last day sorted by their place in the plan and the legend left alone by sort and filter.
 pub(super) fn grid_views(
-    grid: DayGrid,
+    day: DayReport,
     report: Report,
     language: Language,
 ) -> Vec<ReportTableView> {
-    let mut views: Vec<ReportTableView> = grid_tables(&grid, report, language)
+    let mut views: Vec<ReportTableView> = grid_tables(&day, report, language)
         .into_iter()
         .map(|table| ReportTableView::new(table, Vec::new()))
         .collect();
-    if let Some(first) = views.first_mut() {
-        first.shaded = grid.shaded;
-        first.foot = grid.foot;
+    if let Some(legend) = views.get_mut(1) {
+        legend.foot = legend.rows.len();
     }
 
+    let Some(first) = views.first_mut() else {
+        return views;
+    };
+    if !day.places.is_empty() {
+        let column = first.head.len() - SUMS.len();
+        for end in 0..2 {
+            let places: Vec<usize> = day.places.iter().map(|p| p[end]).collect();
+            first.sort_by_places(column + end, &places);
+        }
+    }
+    first.shaded = day.grid.shaded;
+    first.foot = day.grid.foot;
+
     views
+}
+
+/// Which version of the schedule a report is of, e.g. `Drehplan: B`.
+fn version_line(schedule: &Schedule, language: Language) -> String {
+    language
+        .text("report.scheduleName")
+        .replace("{name}", &schedule.name)
 }
 
 /// `2027-03-15` in the pattern of the language, e.g. `dd.MM.yyyy`; a text that is no date as
@@ -461,9 +582,14 @@ fn dated(pattern: &str, date: &str) -> String {
         .replace("dd", day)
 }
 
-/// The numbers of the schedule's days at `units`, e.g. `Tag 3` or `Tag 3/4`.
-fn day_name(units: &[usize], language: Language) -> String {
-    let numbers: Vec<String> = units.iter().map(|at| (at + 1).to_string()).collect();
+/// The numbers of the shooting days among `units`, e.g. `Tag 3` or `Tag 3/4`; `shoot` has
+/// the number of each day of the schedule.
+fn day_name(units: &[usize], (shoot, language): (&[Option<usize>], Language)) -> String {
+    let numbers: Vec<String> = units
+        .iter()
+        .filter_map(|at| shoot[*at])
+        .map(|number| number.to_string())
+        .collect();
 
     language
         .text("report.dayHead")
@@ -471,14 +597,14 @@ fn day_name(units: &[usize], language: Language) -> String {
 }
 
 /// The head of a day's column: its number and, under it, its short date.
-fn day_head(schedule: &Schedule, units: &[usize], language: Language) -> String {
-    let name = day_name(units, language);
+fn day_head(schedule: &Schedule, units: &[usize], numbers: (&[Option<usize>], Language)) -> String {
+    let name = day_name(units, numbers);
     let date = units
         .first()
         .and_then(|at| schedule.days[*at].date.as_deref());
 
     match date {
-        Some(date) => format!("{name}\n{}", dated(&language.text("report.dayDate"), date)),
+        Some(date) => format!("{name}\n{}", dated(&numbers.1.text("report.dayDate"), date)),
         None => name,
     }
 }
@@ -498,12 +624,12 @@ fn mark_cell(mark: Option<DayMark>, blocked: bool) -> String {
 }
 
 /// First and last working day (the date, else the day's number), working days, holds and both.
-fn sums(dood: &Dood, row: &DoodRow, language: Language) -> [String; 5] {
+fn sums(dood: &Dood, row: &DoodRow, numbers: (&[Option<usize>], Language)) -> [String; 5] {
     let day = |at: usize| {
         let DoodDay { date, units } = &dood.days[at];
         match date {
-            Some(date) => dated(&language.text("version.dateFormat"), date),
-            None => day_name(units, language),
+            Some(date) => dated(&numbers.1.text("version.dateFormat"), date),
+            None => day_name(units, numbers),
         }
     };
     [

@@ -261,7 +261,7 @@ impl Session {
     /// The names of the reports that can be written now.
     fn reports_ready(&self) -> Vec<&'static str> {
         let versions = self.versions().len();
-        let days = self.project.schedules.iter().map(|s| s.days.len()).sum();
+        let days = self.report_days();
 
         Report::ALL
             .into_iter()

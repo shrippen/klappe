@@ -21,8 +21,7 @@ TestCase {
         id: dayFake
         rows: [{ id: "dood", key: "report.dood" }, { id: "dood-orte", key: "report.dood-orte" },
                { id: "dood-elemente", key: "report.dood-elemente" }]
-        projectJson: JSON.stringify({ reports_ready: ["dood", "dood-orte", "dood-elemente"],
-                                      report_formats: ["pdf"] })
+        projectJson: tc.dayReady
     }
 
     TestTexts { id: de; language: "de" }
@@ -65,7 +64,11 @@ TestCase {
         fake.folder = "/projekte/a"
         fake.scriptText = ""
         fake.answers = ({ szenen: numbered, statistik: statistics })
+        dayFake.projectJson = dayReady
     }
+
+    readonly property string dayReady: JSON.stringify({
+        reports_ready: ["dood", "dood-orte", "dood-elemente"], report_formats: ["pdf"] })
 
     // N-24: one entry in the list, the switch over the table chooses the rows; blocked cells
     // are grey with a word, a sum stays at the end of a sorted table.
@@ -113,6 +116,39 @@ TestCase {
         compare(firstColumn(view), ["ANNA", "BOB", "Summe"])
         findChild(view, "reportFilter").text = "bob"
         compare(firstColumn(view), ["BOB", "Summe"])
+    }
+
+    // A legend is a table of fixed rows: the filter leaves it, and still says when no row of
+    // the report matches.
+    function test_the_filter_leaves_the_legend() {
+        const legend = { title: "Legende", head: ["Zeichen"], rows: [["SW"], ["H"]],
+                         keys: [["sw"], ["h"]], scenes: ["", ""], foot: 2 }
+        fake.answers = ({ szenen: { tables: [byDay.tables[0], legend] } })
+        const view = make()
+        show(view, "szenen")
+
+        findChild(view, "reportFilter").text = "bob"
+        compare(firstColumn(view), ["BOB", "Summe", "SW", "H"])
+        findChild(view, "reportFilter").text = "niemand"
+        compare(firstColumn(view), ["SW", "H"])
+        verify(findChild(view, "reportNoMatch"))
+    }
+
+    // A report by shooting day without a day sends to the schedule, not to the screenplay.
+    function test_a_day_report_without_days_opens_the_schedule() {
+        dayFake.answers = ({})
+        dayFake.projectJson = JSON.stringify({ reports_ready: [], report_formats: ["pdf"] })
+        const view = createTemporaryObject(viewComponent, tc, { controller: dayFake })
+        verify(view)
+        const spy = createTemporaryObject(spyComponent, tc,
+                                          { target: view, signalName: "scheduleRequested" })
+
+        view.pick("dood")
+        waitForRendering(view)
+
+        verify(!findChild(view, "openScreenplay").visible)
+        mouseClick(findChild(view, "openSchedule"))
+        compare(spy.count, 1)
     }
 
     function make() {

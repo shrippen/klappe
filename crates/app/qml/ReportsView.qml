@@ -39,6 +39,9 @@ RowLayout {
     /// go on.
     signal screenplayRequested()
 
+    /// "Open schedule" there for a report by shooting day that lacks one.
+    signal scheduleRequested()
+
     /// A row of the table with a scene was opened: the book is to show the scene `id`.
     signal sceneRequested(string id)
 
@@ -57,6 +60,9 @@ RowLayout {
     /// The rows of the Day out of Days, each a report of its own (N-24); the list shows the
     /// first, the switch over the table chooses.
     readonly property var dayRows: ["dood", "dood-orte", "dood-elemente"]
+    /// The report in view has a column per shooting day and the schedule has none.
+    readonly property bool lacksDays: dayRows.concat(["komparsen"]).includes(report)
+        && !ready.includes(report)
     /// What the session said: `{ tables }` or `{ error }`.
     property var shown: ({ tables: [], error: "" })
     readonly property var tables: shown.tables || []
@@ -268,9 +274,15 @@ RowLayout {
 
             KanteButton {
                 objectName: "openScreenplay"
-                visible: view.error !== ""
+                visible: view.error !== "" && !view.lacksDays
                 text: view.texts.t("script.open")
                 onClicked: view.screenplayRequested()
+            }
+            KanteButton {
+                objectName: "openSchedule"
+                visible: view.error !== "" && view.lacksDays
+                text: view.texts.t("report.openSchedule")
+                onClicked: view.scheduleRequested()
             }
         }
 

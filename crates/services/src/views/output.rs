@@ -161,6 +161,16 @@ impl ReportTableView {
             foot: 0,
         }
     }
+
+    /// Sorts `column` by the place of each row's day in the plan (`places`, one per row), not by
+    /// the text of its date.
+    pub(crate) fn sort_by_places(&mut self, column: usize, places: &[usize]) {
+        let cells: Vec<String> = places.iter().map(ToString::to_string).collect();
+        let cells: Vec<&str> = cells.iter().map(String::as_str).collect();
+        for (keys, key) in self.keys.iter_mut().zip(column_keys(&cells)) {
+            keys[column] = key;
+        }
+    }
 }
 
 /// Where a camera's body stands on the plan at the playhead, in metres (LH-113).

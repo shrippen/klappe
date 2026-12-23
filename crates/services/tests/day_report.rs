@@ -10,8 +10,9 @@ use std::num::NonZeroU8;
 
 use klappe_model::{Blocked, BookState, Location, Person, Project, RoleSize};
 use klappe_services::{
-    error_text, BlockedEdit, BlockedOwner, BreakdownEdit, ElementCategory, Language, ProjectEdit,
-    Report, ReportFormat, ReportTableView, ScheduleEdit, ServiceError, Session, Strip, TeamEdit,
+    error_text, BlockedEdit, BlockedOwner, BreakdownEdit, DayKind, ElementCategory, Language,
+    ProjectEdit, Report, ReportFormat, ReportTableView, ScheduleEdit, ServiceError, Session, Strip,
+    TeamEdit,
 };
 use team_common::{dir_of, open_with, project, team, BOOK};
 
@@ -154,7 +155,7 @@ fn the_day_out_of_days_of_the_roles() {
     let shown = tables(&mut s, Report::Dood);
 
     let table = &shown[0];
-    assert_eq!(table.title, "Day out of Days");
+    assert_eq!(table.title, "Day out of Days · Drehplan: A");
     assert_eq!(
         table.head,
         [
@@ -226,7 +227,7 @@ fn the_day_out_of_days_of_locations_and_elements() {
     let places = tables(&mut s, Report::DoodPlaces);
     let elements = tables(&mut s, Report::DoodElements);
 
-    assert_eq!(places[0].title, "Day out of Days: Drehorte");
+    assert_eq!(places[0].title, "Day out of Days: Drehorte · Drehplan: A");
     assert_eq!(places[0].head[0], "Drehort");
     assert_eq!(
         places[0].rows,
@@ -301,7 +302,7 @@ fn the_extras_of_each_shooting_day() {
 
     let table = tables(&mut s, Report::Extras).remove(0);
 
-    assert_eq!(table.title, "Komparsen je Drehtag");
+    assert_eq!(table.title, "Komparsen je Drehtag · Drehplan: A");
     assert_eq!(
         table.head,
         [
@@ -343,7 +344,7 @@ fn every_report_of_the_schedule_is_every_file() {
 
             let start: &[u8] = match format {
                 ReportFormat::Pdf => b"%PDF",
-                ReportFormat::Csv if report == Report::Extras => b"Gruppe,",
+                ReportFormat::Csv if report == Report::Extras => b"Komparsen",
                 ReportFormat::Csv => b"",
                 ReportFormat::Ods | ReportFormat::Xlsx => b"PK\x03\x04",
             };
@@ -354,7 +355,7 @@ fn every_report_of_the_schedule_is_every_file() {
     let csv =
         String::from_utf8(write(&mut s, Report::Dood, ReportFormat::Csv, "dood-csv")).unwrap();
     assert!(
-        csv.starts_with("Day out of Days\r\nNr.,Rolle,Besetzung,Tag 1 15.03.,"),
+        csv.starts_with("Day out of Days · Drehplan: A\r\nNr.,Rolle,Besetzung,Tag 1 15.03.,"),
         "{csv}"
     );
     assert!(csv.contains("2,WÄRTER,Jo,SW,H ×,WF,"), "{csv}");
@@ -398,4 +399,124 @@ fn without_a_shooting_day_there_is_none() {
         "Der Drehplan hat keine Drehtage"
     );
     assert!(!ready(&s));
+}
+
+/// The last day of the version gets `kind`.
+fn last_day_is(s: &mut Session, schedule: &str, date: Option<&str>, kind: DayKind) {
+    let day = s.schedule(schedule).unwrap().days.pop().unwrap().id;
+    let change = ScheduleEdit::EditDay {
+        schedule: schedule.into(),
+        day,
+        date: date.map(str::to_owned),
+        unit: NonZeroU8::MIN,
+        kind: Some(kind),
+    };
+    edit(s, ProjectEdit::Schedule(change));
+}
+
+/// A travel day and a day off are no day of the reports, with or without a scene left on them,
+/// and take no number.
+#[test]
+fn a_day_without_shooting_has_no_column() {
+    let mut s = open_of("dood-off", &base(project()), BOOK);
+    let a = version(&mut s, "A");
+    day(&mut s, &a, (Some("2027-03-15"), 1), &["aaaa"]);
+    day(&mut s, &a, (Some("2027-03-16"), 1), &[]);
+    last_day_is(&mut s, &a, Some("2027-03-16"), DayKind::Travel);
+    day(&mut s, &a, (Some("2027-03-17"), 1), &["bbbb"]);
+    last_day_is(&mut s, &a, Some("2027-03-17"), DayKind::Off);
+    day(&mut s, &a, (Some("2027-03-22"), 1), &["cccc"]);
+    let days = ["Tag 1 15.03.", "Tag 2 22.03."];
+
+    let dood = tables(&mut s, Report::Dood).remove(0);
+    let extras = tables(&mut s, Report::Extras).remove(0);
+
+    assert_eq!(dood.head[3..dood.head.len() - 5], days);
+    assert_eq!(extras.head[2..], days);
+    let bob = dood.rows.iter().find(|r| r[1] == "BOB").unwrap();
+    assert_eq!(
+        bob[3..],
+        ["", "SWF", "22.03.2027", "22.03.2027", "1", "0", "1"]
+    );
+    let sums: Vec<u64> = s
+        .schedule(&a)
+        .unwrap()
+        .days
+        .iter()
+        .map(|d| d.extras)
+        .collect();
+    assert_eq!(sums[2], 0, "the day off: {sums:?}");
+}
+
+/// A version of days off alone has no shooting day.
+#[test]
+fn days_off_alone_are_no_shooting_days() {
+    let mut s = open_of("dood-off-alone", &base(project()), BOOK);
+    let a = version(&mut s, "A");
+    day(&mut s, &a, (None, 1), &[]);
+    last_day_is(&mut s, &a, None, DayKind::Off);
+
+    let error = s
+        .report_tables(Report::Dood, "", Language::German)
+        .unwrap_err();
+
+    assert!(matches!(error, ServiceError::NoShootDays), "{error}");
+    assert!(!s.overview().reports_ready.contains(&"dood"));
+}
+
+/// The first and last day sort by their place in the plan, not by the day of the month.
+#[test]
+fn the_first_and_last_day_sort_by_date() {
+    let mut s = open_of("dood-sort", &base(project()), BOOK);
+    let a = version(&mut s, "A");
+    day(&mut s, &a, (Some("2027-03-15"), 1), &["aaaa"]);
+    day(&mut s, &a, (Some("2027-04-01"), 1), &["cccc"]);
+
+    let table = tables(&mut s, Report::Dood).remove(0);
+
+    let keys = |name: &str| {
+        let at = table.rows.iter().position(|r| r[1] == name).unwrap();
+        &table.keys[at]
+    };
+    // ANNA starts on 15.03., BOB on 01.04.; CHRIS ends on 15.03., BOB on 01.04.
+    let (first, last) = (table.head.len() - 5, table.head.len() - 4);
+    assert!(keys("ANNA")[first] < keys("BOB")[first], "{:?}", table.keys);
+    assert!(keys("CHRIS")[last] < keys("BOB")[last], "{:?}", table.keys);
+
+    // Sort and filter leave the legend as it is.
+    let legend = tables(&mut s, Report::Dood).remove(1);
+    assert_eq!(legend.foot, legend.rows.len());
+}
+
+/// The window and every file say which version of the schedule they are of.
+#[test]
+fn the_reports_name_their_version() {
+    let mut s = planned("dood-named");
+
+    for report in [Report::Dood, Report::Extras] {
+        let title = tables(&mut s, report).remove(0).title;
+        assert!(title.ends_with(" · Drehplan: A"), "{title}");
+
+        for format in [ReportFormat::Csv, ReportFormat::Pdf] {
+            let name = format!("dood-named-{}-{}", report.name(), format.name());
+            let bytes = write(&mut s, report, format, &name);
+
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            assert!(text.contains("Drehplan: A"), "{name}");
+        }
+    }
+}
+
+/// What can be made goes by the version on view, not by any version.
+#[test]
+fn the_reports_are_ready_for_the_version_on_view() {
+    let mut s = planned("dood-ready");
+    let b = version(&mut s, "B");
+    let ready = |s: &Session| s.overview().reports_ready.contains(&"dood");
+    assert!(ready(&s));
+
+    s.show_schedule(&b);
+    assert!(!ready(&s), "the version on view has no day");
+    s.show_schedule("");
+    assert!(ready(&s));
 }

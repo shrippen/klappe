@@ -1838,6 +1838,8 @@
  "report.dayHead": "Tag {n}",
  "report.dayDate": "dd.MM.",
  "report.legend": "Legende",
+ "report.scheduleName": "Drehplan: {name}",
+ "report.openSchedule": "Drehplan öffnen",
  "report.sign": "Zeichen",
  "report.meaning": "Bedeutung",
  "report.doodSW": "erster Arbeitstag",

@@ -15,7 +15,7 @@ use klappe_model::{
 };
 use klappe_script::plain_text;
 
-use super::day_report::{grid_tables, grid_views};
+use super::day_report::{day_bytes, grid_views};
 use super::element_report::TIMES;
 use super::export::write_file;
 use super::statistics::SCENE_TABLE;
@@ -208,10 +208,8 @@ impl Session {
             return Ok(klappe_export::extract_pdf(&pages, Theme::Light)?);
         }
 
-        if format == ReportFormat::Pdf {
-            if let Some(grid) = self.day_grid(report, language) {
-                return Ok(klappe_export::grid_pdf(&grid?, Theme::Light)?);
-            }
+        if let Some(day) = self.day_grid(report, language) {
+            return day_bytes(day?, report, format, language);
         }
 
         let tables = self.tables_of(report, figure, language)?;
@@ -245,12 +243,6 @@ impl Session {
 
             (table, scenes)
         };
-        if let Some(grid) = self.day_grid(report, language) {
-            let tables = grid_tables(&grid?, report, language);
-
-            return Ok(tables.into_iter().map(none).collect());
-        }
-
         let tables = match report {
             Report::Statistics => self
                 .statistic_tables(language)

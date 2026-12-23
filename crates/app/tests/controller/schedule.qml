@@ -305,6 +305,19 @@ Item {
         if (days() !== 1) {
             return "report after the version is gone: " + days()
         }
+        // What can be reported follows the version on view, also without an edit.
+        const ready = () => JSON.parse(ctl.projectJson).reports_ready.includes("dood")
+        view.addVersion("Leer", "")
+        const empty = view.versionId
+        view.versionId = active
+        if (!ready()) {
+            return "no report of the plan with days"
+        }
+        view.versionId = empty
+        if (ready()) {
+            return "report of the version without days"
+        }
+        view.askVersion("remove")
 
         return ""
     }

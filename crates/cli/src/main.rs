@@ -126,7 +126,9 @@ enum Command {
         /// The project folder.
         #[arg(long)]
         project: PathBuf,
-        /// `szenen`, `spielorte`, `figuren`, `auszug`, `kontakte`, `statistik`, `dialog`, `notizen`, `revisionen` or `elemente`.
+        /// `szenen`, `spielorte`, `figuren`, `auszug`, `kontakte`, `statistik`, `dialog`,
+        /// `notizen`, `revisionen`, `elemente`, `dood`, `dood-orte`, `dood-elemente` or
+        /// `komparsen`.
         #[arg(long, value_parser = report_arg())]
         report: Report,
         /// The character of `dialog`, by id, name or alias.

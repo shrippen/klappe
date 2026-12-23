@@ -1838,6 +1838,8 @@
  "report.dayHead": "Day {n}",
  "report.dayDate": "MM/dd",
  "report.legend": "Legend",
+ "report.scheduleName": "Schedule: {name}",
+ "report.openSchedule": "Open schedule",
  "report.sign": "Code",
  "report.meaning": "Meaning",
  "report.doodSW": "start work",

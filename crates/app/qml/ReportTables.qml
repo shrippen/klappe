@@ -136,7 +136,7 @@ ColumnLayout {
 
     // The numbers of the rows of `table` that stay, in the order to show: sorted by the keys the
     // session made, rows alike in the order of the file. The last `foot` rows (a sum) stay at
-    // the end of what is left.
+    // the end of what is left. A table of such rows only (a legend) stays whatever the filter.
     function order(table, id, sortOf) {
         const end = table.rows.length - (table.foot || 0)
         const kept = []
@@ -155,7 +155,7 @@ ColumnLayout {
             })
         }
 
-        if (needle !== "" && kept.length === 0) {
+        if (needle !== "" && kept.length === 0 && end > 0) {
             return kept
         }
         for (let i = end; i < table.rows.length; i++) {
@@ -203,7 +203,7 @@ ColumnLayout {
                 out.push({ kind: "row", widths: widths, cells: table.rows[i], width: width, shaded: shaded,
                            scene: (table.scenes || [])[i] || "", key: keys[i] })
             }
-            shown += rows.length
+            shown += rows.length - (table.foot || 0)
         }
 
         // Nothing is left: one line says so.

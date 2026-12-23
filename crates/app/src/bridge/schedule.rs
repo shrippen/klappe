@@ -18,14 +18,14 @@ struct Board {
 
 impl qobject::Controller {
     /// The versions and the one to show: `id`, else the active one, else the first.
-    pub(super) fn schedule_json(self: Pin<&mut Self>, id: &QString) -> QString {
+    pub(super) fn schedule_json(mut self: Pin<&mut Self>, id: &QString) -> QString {
         let id = id.to_string();
-        let mut rust = self.rust_mut();
+        let mut rust = self.as_mut().rust_mut();
         let Some(s) = rust.session.as_mut() else {
             return q("");
         };
         // The reports of the schedule follow the version on view.
-        s.show_schedule(&id);
+        let reports_changed = s.show_schedule(&id);
         let versions = s.schedule_list();
         let chosen = versions
             .iter()
@@ -34,7 +34,13 @@ impl qobject::Controller {
             .or_else(|| versions.first());
         let shown = chosen.and_then(|v| s.schedule(&v.id));
 
-        q(&to_json(&Board { versions, shown }))
+        let board = q(&to_json(&Board { versions, shown }));
+        // What can be reported is part of the project's view.
+        if reports_changed {
+            self.refresh();
+        }
+
+        board
     }
 
     /// `edit` is a `ScheduleEdit` as JSON, e.g. `{"RemoveDay":{"schedule":"a","day":"b"}}`.
