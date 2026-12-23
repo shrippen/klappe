@@ -265,6 +265,91 @@ fn overwrite_beside_a_broken_file_keeps_what_only_changed_outside() {
     assert!(s.script_text().contains(ADDED_LINE));
 }
 
+/// The other side's book stays, so its Sperrstand has to stay with it.
+#[test]
+fn overwrite_beside_a_broken_file_keeps_the_other_side_s_numbers() {
+    let dir = copy("outside-broken-numbers");
+    let mut window = Session::open(&dir).unwrap();
+    window
+        .set_scene_numbering(klappe_services::SceneNumbering::Locked, 12)
+        .unwrap();
+    window.save(OnOutside::Ask).unwrap();
+    window.add_plan("Plan B").unwrap();
+    let mut terminal = Session::open(&dir).unwrap();
+    let book = read(&dir, SCRIPT_FILE);
+    terminal.set_script_text(&format!(
+        "{book}\nINT. HOF - TAG\n\nEr.\n\nINT. TOR - TAG\n\nSie.\n"
+    ));
+    terminal.save_script(OnOutside::Ask).unwrap();
+    let (book, numbers) = (read(&dir, SCRIPT_FILE), read(&dir, "nummern.toml"));
+    write(&dir, PROJECT_FILE, "title = [");
+
+    assert_eq!(window.save(OnOutside::Overwrite).unwrap(), Saved::Done);
+
+    assert_eq!(read(&dir, SCRIPT_FILE), book);
+    assert_eq!(read(&dir, "nummern.toml"), numbers);
+    assert!(read(&dir, SCENE_FILE).contains("Plan B"));
+}
+
+/// A file the session has no version of cannot be repaired: nothing of the other side's work
+/// is written over while it stays unreadable.
+#[test]
+fn overwrite_beside_a_new_broken_file_writes_over_nothing() {
+    let dir = copy("outside-broken-new");
+    let mut s = Session::open(&dir).unwrap();
+    s.add_plan("Plan B").unwrap();
+    let outside = append_line(&dir);
+    write(&dir, "szenen/zzzz9999.json", "{");
+
+    let saved = s.save(OnOutside::Overwrite);
+
+    assert!(saved.is_err(), "{saved:?}");
+    assert_eq!(read(&dir, SCRIPT_FILE), outside);
+    assert_eq!(read(&dir, "szenen/zzzz9999.json"), "{");
+}
+
+/// A second file that cannot be repaired: the first one is written, nothing else.
+#[test]
+fn overwrite_failing_after_a_repair_writes_the_repaired_file_only() {
+    let dir = copy("outside-broken-two");
+    let good = read(&dir, PROJECT_FILE);
+    let mut s = Session::open(&dir).unwrap();
+    s.add_plan("Plan B").unwrap();
+    let scene = read(&dir, SCENE_FILE);
+    let outside = append_line(&dir);
+    write(&dir, PROJECT_FILE, "title = [");
+    write(&dir, "szenen/zzzz9999.json", "{");
+
+    assert!(s.save(OnOutside::Overwrite).is_err());
+
+    assert_eq!(read(&dir, PROJECT_FILE), good);
+    assert_eq!(read(&dir, SCRIPT_FILE), outside);
+    assert_eq!(read(&dir, SCENE_FILE), scene);
+    assert_eq!(read(&dir, "szenen/zzzz9999.json"), "{");
+
+    std::fs::remove_file(dir.join("szenen/zzzz9999.json")).unwrap();
+    assert_eq!(s.save(OnOutside::Ask).unwrap(), Saved::Done);
+    assert_eq!(read(&dir, SCRIPT_FILE), outside);
+    assert!(read(&dir, SCENE_FILE).contains("Plan B"));
+}
+
+/// The scratch folder for reading single files cannot be made: that makes no file broken.
+#[test]
+fn overwrite_that_cannot_tell_the_broken_file_writes_nothing() {
+    let dir = copy("outside-broken-blind");
+    let mut s = Session::open(&dir).unwrap();
+    s.add_plan("Plan B").unwrap();
+    let outside = append_line(&dir);
+    write(&dir, PROJECT_FILE, "title = [");
+    write(&dir, ".abgleich", "");
+
+    let saved = s.save(OnOutside::Overwrite);
+
+    assert!(saved.is_err(), "{saved:?}");
+    assert_eq!(read(&dir, SCRIPT_FILE), outside);
+    assert_eq!(read(&dir, PROJECT_FILE), "title = [");
+}
+
 #[test]
 fn keep_contd_after_an_outside_header_change_keeps_both() {
     let dir = copy("outside-contd");

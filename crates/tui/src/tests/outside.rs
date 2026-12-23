@@ -162,13 +162,8 @@ fn enter_takes_no_unasked_transition() {
     assert!(app.text().contains("\nABBL\n"), "{:?}", app.text());
 }
 
-/// `personen.toml` came back in the old form while typing: the save converts it and says that
-/// the other agency was kept.
-#[test]
-fn a_save_tells_a_differing_agency() {
-    let scratch = Scratch::new(BOOK);
-    let mut app = scratch.app();
-    typed(&mut app, "neu ");
+/// What a sync brings: an agency text beside another agency of the same person.
+fn agency_back(scratch: &Scratch) {
     let write = |name, text| {
         std::fs::write(scratch.dir.join(name), text).unwrap_or_else(|e| unreachable!("{e}"));
     };
@@ -180,9 +175,33 @@ fn a_save_tells_a_differing_agency() {
         "kontakte.toml",
         "[[kontakt]]\nperson = \"p1\"\nagency = \"a1\"\n\n[[agentur]]\nid = \"a1\"\nname = \"Funke\"\n",
     );
+}
+
+/// `personen.toml` came back in the old form while typing: the save converts it and says that
+/// the other agency was kept.
+#[test]
+fn a_save_tells_a_differing_agency() {
+    let scratch = Scratch::new(BOOK);
+    let mut app = scratch.app();
+    typed(&mut app, "neu ");
+    agency_back(&scratch);
 
     ctrl(&mut app, 's');
 
     let shown = screen(&mut app, 200, 24);
+    assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
+}
+
+#[test]
+fn a_taken_screenplay_and_a_differing_agency_are_both_told() {
+    let scratch = Scratch::new(BOOK);
+    let mut app = scratch.app();
+    change_outside(&scratch);
+    agency_back(&scratch);
+
+    ctrl(&mut app, 's');
+
+    let shown = screen(&mut app, 200, 24);
+    assert!(shown.contains("Screenplay"), "{shown}");
     assert!(shown.contains("Ines: the agency stays “Funke”"), "{shown}");
 }

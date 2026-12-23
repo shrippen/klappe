@@ -159,9 +159,10 @@ impl Session {
         Ok(klappe_store::check_format(&self.dir)?)
     }
 
-    /// `check_writable` for `save_script`, which writes neither `personen.toml` nor
-    /// `kontakte.toml`: agency texts that cannot be converted do not hold the screenplay back.
-    fn check_script_writable(&mut self) -> Result<(), ServiceError> {
+    /// `check_writable` for `save_script` and the writers of one file, which write neither
+    /// `personen.toml` nor `kontakte.toml`: agency texts that cannot be converted do not hold
+    /// them back.
+    pub(super) fn check_beside_people(&mut self) -> Result<(), ServiceError> {
         self.check_folder()?;
         if self.check_format().is_ok() {
             return Ok(());
@@ -224,6 +225,9 @@ impl Session {
     /// the one on disk at the next save, also a newer one saved after the crash.
     pub fn restore_backup(&mut self) -> Result<(), ServiceError> {
         let mut loaded = klappe_store::load_backup(&self.dir)?.ok_or(ServiceError::NoBackup)?;
+        // Another program may have answered meanwhile: the places come from the disk. Read
+        // before the first change: a restore that fails leaves the question as it was.
+        let places = klappe_store::load_places(&self.dir)?;
 
         shot_edit::clear_orphans(&mut loaded.project);
         // The backup was made without what `check` took over since `open`: seen from then,
@@ -237,8 +241,8 @@ impl Session {
         if let Some(text) = loaded.script {
             self.set_script_text(&text);
         }
-        // Another program may have answered meanwhile: the places come from the disk.
-        self.reload_places()?;
+        self.places = places;
+        self.refresh_places();
         self.refresh_figures();
         self.reconcile();
         self.keep_view_valid();
@@ -263,7 +267,7 @@ impl Session {
     /// A screenplay or register changed outside and in the session is `Conflict` with `Ask`,
     /// written over with `Overwrite`; the other files are not its business.
     pub fn save_script(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
-        self.check_script_writable()?;
+        self.check_beside_people()?;
         if self.script_asks(on)? {
             return Ok(Saved::Conflict);
         }

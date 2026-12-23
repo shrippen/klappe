@@ -247,9 +247,9 @@ impl Session {
     pub fn save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
         self.check_writable()?;
 
-        let Some(kept) = self.check_for_save(on)? else {
+        if self.check_for_save(on)? == Saved::Conflict {
             return Ok(Saved::Conflict);
-        };
+        }
         // A save neither reads nor writes the list of versions: what was seen of it stays.
         let listed = self.disk.get(VERSIONS_FILE).cloned();
         if on == OnOutside::Overwrite {
@@ -262,9 +262,7 @@ impl Session {
         self.reconcile();
         self.settle_book()?;
         let now = self.encode()?;
-        let mut writes = changes(&self.disk, &now);
-        writes.retain(|(name, _)| !kept.contains(name));
-        klappe_store::write_changes(&self.dir, &writes)?;
+        klappe_store::write_changes(&self.dir, &changes(&self.disk, &now))?;
         self.disk.clone_from(&now);
         self.disk
             .extend(listed.map(|bytes| (VERSIONS_FILE.to_owned(), bytes)));
@@ -283,44 +281,49 @@ impl Session {
         Ok(Saved::Done)
     }
 
-    /// `check` before a save: an error stops it, so does `None` (a conflict); else the files
-    /// the save must leave as they are.
-    fn check_for_save(&mut self, on: OnOutside) -> Result<Option<Vec<String>>, ServiceError> {
+    /// `check` before a save: `Conflict` or an error stops it, `Done` lets it write.
+    fn check_for_save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
         match (self.check(), on) {
-            (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => Ok(None),
+            (Ok(outside), OnOutside::Ask) if !outside.both.is_empty() => Ok(Saved::Conflict),
             (Err(error), OnOutside::Ask) => Err(error),
-            // A broken list is nothing a save writes, so overwriting repairs nothing: it must
-            // not be why a file only the other side wrote gets written over.
-            (Err(error), OnOutside::Overwrite) if self.list_blocks()? => Err(error),
-            (Err(_), OnOutside::Overwrite) => self.kept_outside().map(Some),
-            _ => Ok(Some(Vec::new())),
+            (Err(_), OnOutside::Overwrite) => self.repair().map(|()| Saved::Done),
+            _ => Ok(Saved::Done),
         }
     }
 
-    /// The files changed outside only that can be read, for an `Overwrite` after a failed
-    /// `check`: writing over the broken one repairs it, the others hold the other side's work.
-    fn kept_outside(&self) -> Result<Vec<String>, ServiceError> {
-        let mut scan = self.scan()?;
-        let (disk, own) = (&scan.disk_now, &scan.own_now);
+    /// For an `Overwrite` after a failed `check`. With nothing but unreadable files changed
+    /// outside, the save writes over them. Beside other work of the other side, only they are
+    /// written first and the folder is checked again: the save goes on from a normal take-over,
+    /// so book, register, Sperrstand and the rest stay one state. Still failing is an error.
+    fn repair(&mut self) -> Result<(), ServiceError> {
+        let scan = self.scan()?;
+        // Fails for a reason of its own (no scratch folder): then no file can be told broken.
+        crate::load::load_overlay(&self.dir, &scan.own_now)?;
+
         // Read one at a time beside the session's files, so a broken one takes no other along.
-        scan.taken.retain(|name| {
-            let mut tree = own.clone();
-            copy_entry(&mut tree, disk, name);
-
-            crate::load::load_overlay(&self.dir, &tree).is_ok()
-        });
-
-        Ok(scan.taken)
-    }
-
-    /// Whether the broken list of versions kept a file changed outside only from being
-    /// taken over.
-    fn list_blocks(&self) -> Result<bool, ServiceError> {
-        if klappe_store::load_versions(&self.dir).is_ok() {
-            return Ok(false);
+        let mut writes = Vec::new();
+        for name in scan.taken.iter().chain(&scan.both) {
+            let (Some(_), Some(own)) = (scan.disk_now.get(name), scan.own_now.get(name)) else {
+                continue;
+            };
+            let mut tree = scan.own_now.clone();
+            copy_entry(&mut tree, &scan.disk_now, name);
+            if crate::load::load_overlay(&self.dir, &tree).is_err() {
+                writes.push((name.clone(), Some(own.clone())));
+            }
         }
 
-        Ok(self.scan()?.taken.iter().any(|n| n != VERSIONS_FILE))
+        // The list of versions is no save's to write.
+        let at_stake = scan
+            .taken
+            .iter()
+            .any(|n| n != VERSIONS_FILE && writes.iter().all(|(broken, _)| broken != n));
+        if !at_stake {
+            return Ok(());
+        }
+
+        klappe_store::write_changes(&self.dir, &writes)?;
+        self.check().map(|_| ())
     }
 
     /// Makes `loaded` the project and the screenplay, and brings what follows from them in
@@ -540,7 +543,7 @@ impl Session {
     /// changed outside first (`check`; a file it cannot read is no reason to refuse, the writer
     /// reads its own), and notes where `name` stands. Call before the session changes.
     pub(super) fn before(&mut self, name: &str) -> Result<Before, ServiceError> {
-        self.check_writable()?;
+        self.check_beside_people()?;
         let _ = self.check();
         let tree = klappe_store::read_tree(&self.dir)?;
         let mine = self

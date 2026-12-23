@@ -50,12 +50,18 @@ impl App {
         true
     }
 
-    /// Says what a conversion found while the project was open; it outweighs "saved".
+    /// Says what a conversion found while the project was open: behind what was taken over,
+    /// else it outweighs "saved".
     pub(super) fn tell_notes(&mut self) {
         let told = load_notes_text(self.lang, &self.session.take_notes());
-        if !told.is_empty() {
-            self.notice = Some(Notice::Loaded(told));
+        if told.is_empty() {
+            return;
         }
+
+        self.notice = Some(match self.notice.take() {
+            Some(Notice::Outside(taken)) => Notice::Outside(format!("{taken} {told}")),
+            _ => Notice::Loaded(told),
+        });
     }
 
     /// Before a writer of one file of the project: the session must not take over a screenplay

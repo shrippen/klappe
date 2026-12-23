@@ -807,7 +807,10 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   hat. Eine Datei, die sich außerhalb geändert hat und in der Sitzung nicht, wird übernommen
   (die Sitzung liest sie neu, Rückgängig beginnt von vorn); eine Datei, die beide geändert
   haben, wird erst beim Speichern gefragt (neu laden oder überschreiben). Überschreiben, während
-  eine Datei unlesbar ist, lässt die nur außen geänderten lesbaren Dateien stehen. Antworten des
+  eine Datei unlesbar ist: liegt daneben nur außen Geändertes, wird zuerst die eigene Fassung
+  über die unlesbare geschrieben, das andere wie sonst übernommen und dann gespeichert; bleibt
+  etwas unlesbar, das die Sitzung nicht ersetzen kann, wird nichts davon überschrieben, sondern
+  der Fehler gemeldet. Antworten des
   Terminals in `figuren.toml` (neue Figuren, Aliase, Nicht-Figuren) sind keine Änderung, die
   gefragt wird. Eine von außen neu angelegte Datei zählt als Änderung von außen und bleibt.
   `drehbuch/fassungen.toml` gehört nicht zum Projekt: Speichern schreibt und löscht sie nie, und

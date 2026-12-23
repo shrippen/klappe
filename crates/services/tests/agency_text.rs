@@ -404,7 +404,8 @@ fn a_script_is_saved_beside_texts_that_cannot_be_converted() {
         let dir = dir_of(name);
         klappe_store::save(&dir, &Project::new("T"), None).unwrap();
         let mut s = Session::open(&dir).unwrap();
-        s.set_script_text("INT. SAAL - TAG\n");
+        // A new cue: the save makes its character, a write of its own.
+        s.set_script_text("INT. SAAL - TAG\n\nGUSTAV\nHallo.\n");
         write(&dir, PEOPLE, people);
         write(&dir, CONTACTS, contacts);
 
@@ -414,6 +415,7 @@ fn a_script_is_saved_beside_texts_that_cannot_be_converted() {
 
         assert_eq!(saved.ok(), Some(Saved::Done), "{name}");
         assert!(read(&dir, "drehbuch.fountain").contains("SAAL"));
+        assert!(read(&dir, "figuren.toml").contains("Gustav"));
         assert_eq!(read(&dir, PEOPLE), people);
         assert_eq!(read(&dir, CONTACTS), contacts);
         write(&dir, PEOPLE, OLD_PEOPLE);
