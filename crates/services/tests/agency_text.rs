@@ -194,6 +194,10 @@ fn other_versions_are_refused_and_left() {
             ),
         };
         assert!(refused, "{error:?}");
+        if version == 4 {
+            let told = error_text(Language::German, &error);
+            assert!(told.contains("wird nicht umgewandelt"), "{told}");
+        }
         assert_eq!(files(&dir), before);
     }
 }
@@ -264,6 +268,10 @@ fn texts_back_in_an_open_project_are_reported_and_not_written() {
     }
 
     assert_eq!(files(&dir), outside);
+    let told = error_text(Language::German, &s.check().map(|_| ()).unwrap_err());
+    assert!(told.contains("erneut öffnen"), "{told}");
+    let told = error_text(Language::English, &s.check().map(|_| ()).unwrap_err());
+    assert!(told.contains("open it again"), "{told}");
     assert_converted(&dir);
 }
 

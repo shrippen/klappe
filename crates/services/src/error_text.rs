@@ -165,7 +165,14 @@ fn store_text(language: Language, error: &klappe_store::StoreError) -> (&'static
             format!("{}: {}", path.display(), io_reason(language, source)),
         ),
         StoreError::NewerFormat { path, .. } => ("error.newerFormat", path.display().to_string()),
-        StoreError::OlderFormat { path, .. } => ("error.olderFormat", path.display().to_string()),
+        // Format 5 is converted by opening; anything older never is.
+        StoreError::OlderFormat { path, found, .. } => {
+            let key = match *found == klappe_store::TEXT_AGENCY_VERSION {
+                true => "error.unconvertedFormat",
+                false => "error.olderFormat",
+            };
+            (key, path.display().to_string())
+        }
         StoreError::ImageType { path } => ("error.imageType", path.display().to_string()),
         StoreError::BadImage { path, .. } => ("error.badImage", path.display().to_string()),
         StoreError::Trash { path, .. } => ("error.trash", path.display().to_string()),

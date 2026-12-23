@@ -678,6 +678,7 @@
  "error.notCopyable": "The selection cannot be duplicated",
  "error.newerFormat": "{detail}: The project comes from a newer Klappe; please update Klappe.",
  "error.olderFormat": "{detail}: The project comes from an older Klappe and is not converted.",
+ "error.unconvertedFormat": "{detail}: The project is not converted yet. Close it and open it again to convert it.",
  "io.notFound": "file missing",
  "io.denied": "permission denied",
  "io.isFolder": "is a folder",

@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// The format whose agencies are texts of the persons.
-pub(crate) const TEXT_AGENCY_VERSION: u32 = 5;
+pub const TEXT_AGENCY_VERSION: u32 = 5;
 
 /// The agency as a text of the person in `personen.toml`.
 #[derive(Deserialize)]

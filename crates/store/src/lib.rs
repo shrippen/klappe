@@ -68,7 +68,7 @@ pub use camera::builtin_camera_presets;
 use characters::{encode_characters, load_characters};
 pub use characters::{load_figures, save_characters};
 use checks::{check_gazes, check_labels, check_sets, check_shot_images};
-pub use convert::convert_older;
+pub use convert::{convert_older, TEXT_AGENCY_VERSION};
 pub use disk::{
     encode_tree, file_name, kind_of, load_tree, read_tree, write_changes, FileKind, Tree,
 };
@@ -268,7 +268,7 @@ fn check_version(dir: &Path, found: u32) -> Result<(), StoreError> {
     if let Some(path) = convert::unconverted(dir, found) {
         return Err(StoreError::OlderFormat {
             path,
-            found: convert::TEXT_AGENCY_VERSION,
+            found: TEXT_AGENCY_VERSION,
             supported,
         });
     }

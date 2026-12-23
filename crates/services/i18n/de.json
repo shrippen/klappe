@@ -678,6 +678,7 @@
  "error.notCopyable": "Die Auswahl lässt sich nicht duplizieren",
  "error.newerFormat": "{detail}: Das Projekt kommt aus einer neueren Klappe; bitte Klappe aktualisieren.",
  "error.olderFormat": "{detail}: Das Projekt kommt aus einer älteren Klappe und wird nicht umgewandelt.",
+ "error.unconvertedFormat": "{detail}: Das Projekt ist noch nicht umgestellt. Schließen und erneut öffnen stellt es um.",
  "io.notFound": "Datei fehlt",
  "io.denied": "keine Berechtigung",
  "io.isFolder": "ist ein Ordner",
