@@ -302,7 +302,11 @@ fn a_line_reads_its_duration() {
     apply(&mut project, &line(&schedule, &day, "1:30")).unwrap();
     let bad = apply(&mut project, &line(&schedule, &day, "bald"));
 
-    assert!(matches!(bad, Err(ServiceError::BadValue { .. })));
+    // Named as the dialog names it, not as the sheet's planned time.
+    let Err(ServiceError::BadValue { field, .. }) = bad else {
+        panic!("not refused: {bad:?}");
+    };
+    assert_eq!(field.name(), "line duration");
     let minutes: Vec<_> = project.schedules[0].days[0]
         .strips
         .iter()

@@ -5,7 +5,7 @@ use klappe_model::{FreeKind, FreeLine, LineTemplate, Project, Strip};
 
 use super::{day_of, version};
 use crate::error::ServiceError;
-use crate::sheet_time::read_planned;
+use crate::sheet_time::read_line_duration;
 
 /// A free line as typed: the duration as `45` (minutes) or `1:30`, empty for none.
 pub(super) struct Typed<'a> {
@@ -18,7 +18,7 @@ impl Typed<'_> {
     fn read(&self) -> Result<FreeLine, ServiceError> {
         Ok(FreeLine {
             note: self.note.trim().to_owned(),
-            minutes: read_planned(self.duration)?,
+            minutes: read_line_duration(self.duration)?,
             no_print: self.no_print,
         })
     }

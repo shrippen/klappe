@@ -34,6 +34,7 @@ pub struct TemplateLine {
     pub note: String,
     /// `h:mm`; empty without.
     pub duration: String,
+    pub no_print: bool,
 }
 
 /// A shooting day with its strips and sums.

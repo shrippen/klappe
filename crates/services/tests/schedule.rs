@@ -466,6 +466,7 @@ fn free_lines_and_days_off() {
     assert_eq!(numbers, [None, Some(1)]);
     assert_eq!(after.days[0].scenes, 1, "the scene stays");
     assert_eq!(after.templates[0].duration, "1:30");
+    assert!(!after.templates[0].no_print);
 
     s.undo();
     assert_eq!(view(&s).days[0].kind, DayKind::Shoot);

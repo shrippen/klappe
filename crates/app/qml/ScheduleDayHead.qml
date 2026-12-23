@@ -55,15 +55,6 @@ Item {
     /// The menu button was clicked.
     signal menuRequested(Item at)
 
-    // `2027-03-15` in the surface's language; a day without one says so.
-    function dateText(date) {
-        if (!date) {
-            return texts.t("schedule.noDate")
-        }
-        const [year, month, of] = date.split("-").map(Number)
-        return Qt.formatDate(new Date(year, month - 1, of), texts.t("version.dateFormat"))
-    }
-
     implicitHeight: line.implicitHeight + Kirigami.Units.largeSpacing + (note.visible ? note.implicitHeight : 0)
 
     RowLayout {
@@ -76,7 +67,7 @@ Item {
         KantePill {
             objectName: "dayKind"
             visible: !head.shoot
-            status: KantePill.State.Locked
+            status: KantePill.State.Off
             text: head.shoot ? "" : head.texts.t("schedule.kind." + head.day.kind)
         }
         KanteSectionLabel {
