@@ -25,6 +25,8 @@ QtObject {
                            scenes: [{ line: 2, page: 1 }, { line: 6, page: 2 }] })
     function scriptBreaksJson() { return JSON.stringify(pages) }
     function scriptOutlineJson() { return "[]" }
+    signal projectOpened()
+    function refoldOutline(keys) { return keys }
     // The projection of the text: no emphasis, the shown text is the source (ScriptStub.js).
     function scriptShownJson(source) { return Stub.shown(source) }
     function scriptEditJson(source, change) { return Stub.edit(source, change) }

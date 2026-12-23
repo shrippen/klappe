@@ -165,6 +165,22 @@ fn a_collapsed_section_stays_collapsed_while_typing_elsewhere() {
     assert!(!frame(&mut app).contains("SAAL"));
 }
 
+/// A like section typed above the folded one stays open, the folded one folded.
+#[test]
+fn a_like_section_typed_above_leaves_the_folded_one_folded() {
+    let (_s, mut app) = outlined();
+    select(&mut app, "Akt I");
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::F(6));
+    keys(&mut app, &[KeyCode::Up; 30]);
+    press(&mut app, KeyCode::Home);
+    typed(&mut app, "# Akt I\n\nINT. TURM - TAG\n\n");
+    let shown = frame(&mut app);
+
+    assert!(shown.contains("TURM"), "the new one is open:\n{shown}");
+    assert!(!shown.contains("SAAL"), "the folded one stays:\n{shown}");
+}
+
 #[test]
 fn the_mouse_folds_at_the_marker_and_jumps_elsewhere() {
     let (_s, mut app) = outlined();
