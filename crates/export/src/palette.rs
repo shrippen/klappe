@@ -83,6 +83,46 @@ impl Palette {
     }
 }
 
+/// The tones a screenplay highlights speeches with (K-15), in the order they are given out:
+/// light ones, black text reads well on them. From the light strip colours (yellow, blue,
+/// green) and the exposure scale (pink).
+const HIGHLIGHTS: [(&[&str], &str); 4] = [
+    (&["strip", "light"], "ext-day"),
+    (&["strip", "light"], "int-night"),
+    (&["strip", "light"], "ext-night"),
+    (&["exposure"], "pink"),
+];
+
+/// The colour of the `nth` highlighted figure, from the first again when they run out; `None`
+/// only for a palette that lacks one.
+pub(crate) fn highlight(nth: usize) -> Option<[u8; 3]> {
+    highlight_once(nth.checked_rem(highlights().len())?)
+}
+
+/// The `nth` tone, `None` past the last.
+pub(crate) fn highlight_once(nth: usize) -> Option<[u8; 3]> {
+    let tone = highlights().get(nth)?;
+
+    Some([tone.r, tone.g, tone.b])
+}
+
+fn highlights() -> &'static [Rgb] {
+    static TONES: OnceLock<Vec<Rgb>> = OnceLock::new();
+
+    TONES.get_or_init(|| highlight_tones(PALETTE_JSON))
+}
+
+fn highlight_tones(json: &str) -> Vec<Rgb> {
+    let root: Value = serde_json::from_str(json).unwrap_or_default();
+    let tone = |(path, key): &(&[&str], &str)| {
+        let group = path.iter().try_fold(&root, |v, name| v.get(name))?;
+
+        group.get(key).and_then(Value::as_str).and_then(Rgb::parse)
+    };
+
+    HIGHLIGHTS.iter().filter_map(tone).collect()
+}
+
 #[derive(Debug)]
 struct Palettes {
     light: Palette,

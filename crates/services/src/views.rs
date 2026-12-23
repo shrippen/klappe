@@ -18,8 +18,8 @@ pub use breakdown::{
 };
 pub use hint::Hint;
 pub use output::{
-    CameraSpot, ExportRow, FormatCheckRow, KindRow, PaperRow, ReportRow, ReportTableView,
-    ScriptFormatRow, VideoChoices, VideoSizeRow, ViewRow,
+    CameraSpot, ExportRow, FormatCheckRow, KindRow, PaperRow, PlaceholderRow, ReportRow,
+    ReportTableView, ScriptFormatRow, VideoChoices, VideoSizeRow, ViewRow,
 };
 pub use overview::{
     CastUse, CharacterRow, Elsewhere, LibraryEntry, LocationPlace, LocationRow, NotShot, Overview,
@@ -27,6 +27,7 @@ pub use overview::{
 };
 pub use schedule::{
     BlockedKind, BlockedRow, DayView, DoodDayView, DoodLine, ScheduleName, ScheduleView, StripRow,
+    TemplateLine,
 };
 pub use script::ScriptRow;
 pub use set_data::{

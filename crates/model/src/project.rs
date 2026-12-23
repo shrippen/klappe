@@ -4,13 +4,14 @@ use crate::blocked::Blocked;
 use crate::breakdown::{Element, Look, Sheet};
 use crate::format_checks::FormatChecks;
 use crate::library::LibraryItem;
+use crate::page_lines::PageLines;
 use crate::paper::PaperSetup;
 use crate::place::capitals;
 use crate::plan::FloorPlan;
 use crate::register::{BookState, Kind, Print, SceneKey};
 use crate::role_profile::RoleProfile;
 use crate::saved_view::SavedView;
-use crate::schedule::Schedule;
+use crate::schedule::{LineTemplate, Schedule};
 use crate::script_setup::ScriptSetup;
 use crate::set::SetPlan;
 use crate::shot::Numbering;
@@ -46,6 +47,8 @@ pub struct Project {
     /// The id of the version call sheets and reports take. One place, so that there are
     /// never two; an id no version has means none is active.
     pub active_schedule: Option<String>,
+    /// The schedule's free lines kept to insert again, in the order they were kept.
+    pub line_templates: Vec<LineTemplate>,
     /// The sheet the plan was last exported on; the export dialog starts from it.
     pub paper: PaperSetup,
     /// How the shots are numbered (LH-76).
@@ -57,6 +60,8 @@ pub struct Project {
     /// The project's own VFX checklist (LH-125); `None` is the standard list, which is not
     /// copied into the project until the project changes it.
     pub vfx: Option<Vec<VfxPoint>>,
+    /// The running head and foot of the screenplay PDF (K-38).
+    pub page_lines: PageLines,
 }
 
 impl Project {
@@ -75,11 +80,13 @@ impl Project {
             looks: Vec::new(),
             schedules: Vec::new(),
             active_schedule: None,
+            line_templates: Vec::new(),
             paper: PaperSetup::default(),
             numbering: Numbering::default(),
             script: ScriptSetup::default(),
             format_checks: FormatChecks::default(),
             vfx: None,
+            page_lines: PageLines::default(),
         }
     }
 

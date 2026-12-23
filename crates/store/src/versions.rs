@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use klappe_model::{is_version_date, PageStart, RevisionColor, Version};
+use klappe_model::{is_version_date, PageStart, RevisionColor, SceneContinued, Version};
 use serde::{Deserialize, Serialize};
 
 use crate::files;
@@ -30,6 +30,9 @@ struct Entry {
     /// Where each page started (DB-34); none for a version locked before pages were kept.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     seiten: Vec<Page>,
+    /// The pages carry scene continuations (K-40).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    fortsetzung: bool,
 }
 
 /// One `[[fassung.seiten]]`: a page and where it starts.
@@ -77,6 +80,10 @@ pub fn load_versions(dir: &Path) -> Result<Vec<Version>, StoreError> {
                 offset: p.spalte,
             })
             .collect(),
+        continued: match e.fortsetzung {
+            true => SceneContinued::On,
+            false => SceneContinued::Off,
+        },
     });
 
     Ok(versions.collect())
@@ -105,6 +112,7 @@ pub fn save_versions(dir: &Path, versions: &[Version]) -> Result<(), StoreError>
                         spalte: p.offset,
                     })
                     .collect(),
+                fortsetzung: v.continued == SceneContinued::On,
             })
             .collect(),
     };

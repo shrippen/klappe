@@ -785,7 +785,7 @@ pub mod qobject {
 
         /// The screenplay's pages as they print (D-15), laid out from the session's text now:
         /// `{ fontPt, ascentPt, pages: [{ width, height, texts: [{ x, y, bold, text }] }] }`, in
-        /// points from the page's top left, `y` the baseline. Scene numbers shown, no header.
+        /// points from the page's top left, `y` the baseline. Scene numbers shown, the project's head and foot.
         #[qinvokable]
         #[cxx_name = "scriptPrintJson"]
         fn script_print_json(self: Pin<&mut Self>) -> QString;
@@ -1637,35 +1637,63 @@ pub mod qobject {
         #[cxx_name = "reportFile"]
         fn report_file(self: Pin<&mut Self>, report: &QString) -> QString;
 
-        /// Writes the screenplay as PDF to `path` (DB-70) on `paper` (`a4`,
-        /// `letter`; the project keeps it once the file is written), with the scene `numbers`
-        /// (`shown`, `hidden`), the `header` line (`title`, `off`) and the `revisions` marks
-        /// (DB-41; `on`, `off`) as asked; the result goes to `status`. The `scope` (K-12) is
-        /// `book`, `scenes`, `pages` (`selection` is the list), `sides` (`selection` is the
-        /// character) or `changed` (the pages changed since the last locked version).
+        /// The print dialog's request (D-81) is one JSON object: `{ paper, numbers, revisions,
+        /// scope, selection, highlight: [name], recipients: [name], lines }`. `scope` (K-12)
+        /// is `book`, `scenes`, `pages` (`selection` is the list), `sides` (`selection` is the
+        /// character) or `changed` (the pages changed since the last locked version); `lines`
+        /// is `pageLinesJson`'s object if changed, else null.
+        ///
+        /// Writes it as PDF to `path` (DB-70), for at most one recipient; the project keeps
+        /// paper and lines once the file is written. The result goes to `status`.
         #[qinvokable]
         #[cxx_name = "exportScript"]
-        fn export_script(
-            self: Pin<&mut Self>,
-            paper: &QString,
-            numbers: &QString,
-            header: &QString,
-            revisions: &QString,
-            scope: &QString,
-            selection: &QString,
-            path: &QString,
-        ) -> bool;
+        fn export_script(self: Pin<&mut Self>, request: &QString, path: &QString) -> bool;
 
-        /// What is wrong with the `selection` for the `scope` of `exportScript`, in words; empty
-        /// when it can be printed on `paper` (K-12).
+        /// `exportScript` once per recipient into `folder`: `{ done, exist: [file] }`.
+        /// `existing` is `keep` (files in the way are named in `exist`, nothing is written) or
+        /// `overwrite`.
         #[qinvokable]
-        #[cxx_name = "printPartError"]
-        fn print_part_error(
+        #[cxx_name = "exportScriptFolder"]
+        fn export_script_folder(
             self: Pin<&mut Self>,
-            scope: &QString,
-            selection: &QString,
-            paper: &QString,
+            request: &QString,
+            folder: &QString,
+            existing: &QString,
         ) -> QString;
+
+        /// Lays out the pages of the request for the first recipient, writing nothing:
+        /// `{ error, pages, page }`, `page` the one to show after `shown` (-1: none yet). With
+        /// an `error` the pages before are kept.
+        #[qinvokable]
+        #[cxx_name = "previewScript"]
+        fn preview_script(self: Pin<&mut Self>, request: &QString, shown: i32) -> QString;
+
+        /// Page `index` (from 0) of the last `previewScript`, as `scriptPrintJson` words it.
+        #[qinvokable]
+        #[cxx_name = "previewPage"]
+        fn preview_page(&self, index: i32) -> QString;
+
+        /// `{ count, url }`: how many files the request makes and the file offered.
+        #[qinvokable]
+        #[cxx_name = "printTarget"]
+        fn print_target(self: Pin<&mut Self>, request: &QString) -> QString;
+
+        /// Who a screenplay can go to (K-16), `[{ name, note }]`.
+        #[qinvokable]
+        #[cxx_name = "recipientList"]
+        fn recipient_list(self: Pin<&mut Self>) -> QString;
+
+        /// The colours of highlighted figures (K-15) in their order, `["#rrggbb"]`.
+        #[qinvokable]
+        #[cxx_name = "highlightColors"]
+        fn highlight_colors(&self) -> QString;
+
+        /// The head and foot of the screenplay PDF (K-38): `{ top_left, top_center, top_right,
+        /// bottom_left, bottom_center, bottom_right, first_page, placeholders: [{ name, token }]
+        /// }`, the placeholders in the window's words.
+        #[qinvokable]
+        #[cxx_name = "pageLinesJson"]
+        fn page_lines_json(self: Pin<&mut Self>) -> QString;
 
         /// Writes the treatment (K-18) as PDF to `path` on `paper` (`a4`, `letter`; the project
         /// keeps its own); the status names the scenes left out for want of a synopsis.
@@ -1715,7 +1743,8 @@ pub mod qobject {
         /// Sets how the screenplay is paged and numbered (`[script]` of the project; `Overview.script`
         /// shows it): `language` (`de`, `en`, empty for not chosen), `words` (`local`,
         /// `international`), `paper`, `contd` ("(CONT'D) after action"; `on`, `off`), `numbering` (`automatic`,
-        /// `locked`) and the number of the `first` scene. The paper and the rest are no undo step.
+        /// `locked`), the number of the `first` scene and `continued` (scenes over a page break
+        /// are marked; `on`, `off`). The paper and the rest are no undo step.
         /// False if refused.
         #[qinvokable]
         #[cxx_name = "setScriptSetup"]
@@ -1728,6 +1757,7 @@ pub mod qobject {
             slack: &QString,
             numbering: &QString,
             first: i32,
+            continued: &QString,
         ) -> bool;
 
         /// What a tooltip says about a plan element (`camera:a` …), as JSON.
@@ -2435,6 +2465,7 @@ mod names;
 mod notes;
 mod offload;
 mod outside;
+mod page_lines;
 mod picture;
 mod places;
 mod plans;

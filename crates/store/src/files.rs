@@ -435,6 +435,20 @@ fn check_finite<T: Serialize + for<'de> Deserialize<'de>>(
 /// Writes to a temp file next to `path`, then renames it over `path`: a crash leaves the old
 /// file or the new one, never half of one (LH-05).
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
+    write_by(path, bytes, rename)
+}
+
+/// `write_atomic`, but a file that is at `path` already stays and the call fails.
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
+    write_by(path, bytes, rename_new)
+}
+
+/// `write_atomic`, the temp file moved to `path` by `place`.
+fn write_by(
+    path: &Path,
+    bytes: &[u8],
+    place: fn(&Path, &Path) -> Result<(), StoreError>,
+) -> Result<(), StoreError> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(io_err(path, io::ErrorKind::InvalidInput.into()));
     };
@@ -453,9 +467,8 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> 
         return Err(io_err(&temp, e));
     }
 
-    fs::rename(&temp, path).map_err(|e| {
+    place(&temp, path).inspect_err(|_| {
         let _ = fs::remove_file(&temp);
-        io_err(path, e)
     })
 }
 

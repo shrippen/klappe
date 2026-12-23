@@ -52,8 +52,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    Element, FormatChecks, Location, Look, Numbering, PaperSetup, Project, SavedView, Scene,
-    ScriptSetup, Team, VfxPoint, FORMAT_VERSION,
+    Element, FormatChecks, LineTemplate, Location, Look, Numbering, PageLines, PaperSetup, Project,
+    SavedView, Scene, ScriptSetup, Team, VfxPoint, FORMAT_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -93,11 +93,14 @@ pub use material::{
     FolderId, KlecksRun, MoveLock, MoveLog, MoveState, OffloadRun, Probe, RunState, Scanned,
     SortSettings, SourcePaths, SourceTree, Spelling, Tool, TreeFile,
 };
-pub use partial::{save_contd, save_register, save_scene_numbering, save_script, save_settings};
+pub use partial::{
+    save_contd, save_continued, save_page_lines, save_register, save_scene_numbering, save_script,
+    save_settings,
+};
 pub use photos::{add_photo, is_photo_path};
 pub use places::{load_places, save_places};
 pub use template::{builtin_templates, check_template, load_template_file, save_template_file};
-pub use tree::{is_empty_dir, project_mtime, remove_prefixed, write_atomic, write_tree};
+pub use tree::{is_empty_dir, project_mtime, remove_prefixed, write_atomic, write_new, write_tree};
 pub use unterwegs::{read_device_files, take_replaced_device, this_device, write_device_file};
 pub use versions::{
     load_version_text, load_versions, remove_version_text, save_version_text, save_versions,
@@ -176,6 +179,9 @@ struct Header {
     /// The id of the active version of the shooting schedule; left out while none is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     aktiver_drehplan: Option<String>,
+    /// The schedule's free lines kept to insert again, each a `[[drehplan_vorlage]]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    drehplan_vorlage: Vec<LineTemplate>,
     /// Left out while it is the default, so older projects save unchanged.
     #[serde(default, skip_serializing_if = "is_default_paper")]
     paper: PaperSetup,
@@ -188,6 +194,9 @@ struct Header {
     /// Which format checks run; a table of its own, left out while all are on (K-23).
     #[serde(default, skip_serializing_if = "is_default_checks")]
     format_checks: FormatChecks,
+    /// The screenplay PDF's head and foot; a table of its own, left out while the default (K-38).
+    #[serde(default, skip_serializing_if = "is_default_lines")]
+    page_lines: PageLines,
     /// The saved views (LH-119), each an `[[ansicht]]`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ansicht: Vec<SavedView>,
@@ -207,6 +216,10 @@ fn is_default_script(script: &ScriptSetup) -> bool {
 
 fn is_default_checks(checks: &FormatChecks) -> bool {
     *checks == FormatChecks::default()
+}
+
+fn is_default_lines(lines: &PageLines) -> bool {
+    *lines == PageLines::default()
 }
 
 fn is_default_paper(paper: &PaperSetup) -> bool {
@@ -283,6 +296,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             numbering: header.numbering,
             script: header.script,
             format_checks: header.format_checks,
+            page_lines: header.page_lines,
             views: header.ansicht,
             vfx: header.vfx,
             elements,
@@ -290,6 +304,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             looks,
             schedules: schedule::load(dir)?,
             active_schedule: header.aktiver_drehplan,
+            line_templates: header.drehplan_vorlage,
             characters: characters.figur,
             not_figures: characters.not_figures,
             locations,
@@ -382,10 +397,12 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
         format_version: FORMAT_VERSION,
         title: project.title.clone(),
         aktiver_drehplan: schedule::active(project).map(str::to_owned),
+        drehplan_vorlage: project.line_templates.clone(),
         paper: project.paper,
         numbering: project.numbering,
         script: project.script,
         format_checks: project.format_checks,
+        page_lines: project.page_lines.clone(),
         ansicht: project.views.clone(),
         vfx: project.vfx.clone(),
     };

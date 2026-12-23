@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Kante
 import "../../qml"
 
 // D-79: the shooting schedule's board: strips with and without a synopsis, the column of the
@@ -402,5 +403,131 @@ TestCase {
         const form = findChild(view, "nameDialog")
         tryCompare(form, "opened", true)
         compare(findChild(form, "nameField").text, "Fassung 4")
+    }
+
+    // N-02: a free line says its time and that it stays off the print; a banner its words.
+    function test_a_free_line_shows_its_time_and_mark() {
+        const view = noteView(1500, [{ kind: "rebuild", note: "Licht", duration: "0:45", no_print: true },
+                                     { kind: "banner", note: "Nachtdreh ab hier", duration: "", no_print: false }])
+
+        const rebuild = strip(view, "note.d1.0")
+        compare(findChild(rebuild, "title").text, "Umbau")
+        compare(findChild(rebuild, "second").text, "Licht")
+        compare(findChild(rebuild, "duration").text, "0:45")
+        verify(findChild(rebuild, "noPrint").visible)
+        verify(rebuild.Accessible.name.includes("Dauer 0:45, nicht im Druck"), rebuild.Accessible.name)
+        const banner = strip(view, "note.d1.1")
+        compare(findChild(banner, "title").text, "Nachtdreh ab hier")
+        verify(!findChild(banner, "second").visible)
+        verify(!findChild(banner, "noPrint").visible)
+    }
+
+    function test_a_day_off_is_named_and_warns() {
+        const view = makeView(1500)
+        const board = fake.example()
+        Object.assign(board.shown.days[0], { kind: "off", number: null, free: "1:00" })
+        Object.assign(board.shown.days[1], { number: 1 })
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+
+        const off = strip(view, "day.d1")
+        const next = strip(view, "day.d2")
+
+        verify(findChild(off, "dayKind").visible)
+        compare(findChild(off, "dayKind").text, "Drehfrei")
+        // Not the warning sign: an empty day off is no fault.
+        compare(findChild(off, "dayKind").status, KantePill.State.Off)
+        verify(!findChild(off, "summary").text.includes("Drehtag"), findChild(off, "summary").text)
+        verify(findChild(off, "summary").text.includes("davon freie Zeilen 1:00"))
+        compare(findChild(off, "blockedNote").text, "✕ Drehfreier Tag mit Szenen: 2")
+        verify(!findChild(next, "dayKind").visible)
+        verify(findChild(next, "summary").text.startsWith("Drehtag 1 ·"), findChild(next, "summary").text)
+    }
+
+    // Days off and travel days without a date are told apart by the shooting day before them.
+    function test_days_without_date_or_number_are_told_apart() {
+        const view = makeView(1500)
+        const board = fake.example()
+        const free = (id, kind) => Object.assign(fake.day(id, []), { kind: kind, number: null, date: null })
+        board.shown.days = [free("d1", "off"), free("d2", "off"), Object.assign(fake.day("d3", [fake.scene("s9", "9", "")]), { number: 1 }),
+                            free("d4", "off"), free("d5", "travel")]
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+        view.stripMenu(Object.assign({ day: "d3", at: 0 }, fake.scene("s9", "9", "")), strip(view, "strip.s9"))
+        const menu = findChild(view, "toDay")
+
+        const names = board.shown.days.map((d, i) => findChild(menu, "toDay." + i).text)
+
+        compare(names.join(", "), "Drehfrei 1 vor Drehtag 1, Drehfrei 2 vor Drehtag 1, Drehtag 1, "
+                + "Drehfrei nach Drehtag 1, Reisetag nach Drehtag 1")
+    }
+
+    // Double-click on a free line: the small form, with its time and print switch.
+    function test_a_double_click_edits_a_free_line() {
+        const view = noteView(1500, [{ kind: "break", note: "Mittag", duration: "0:45", no_print: false }])
+        fake.apply = null
+
+        mouseDoubleClickSequence(strip(view, "note.d1.0"))
+
+        const form = findChild(view, "lineDialog")
+        tryCompare(form, "opened", true)
+        compare(findChild(form, "noteField").text, "Mittag")
+        compare(findChild(form, "durationField").text, "0:45")
+        findChild(form, "durationField").text = "1:00"
+        findChild(form, "noPrintSwitch").checked = true
+        form.accept()
+
+        compare(edits(), JSON.stringify([{ EditLine: { schedule: "a", day: "d1", at: 0, note: "Mittag",
+                                                       duration: "1:00", no_print: true } }]))
+    }
+
+    function test_the_insert_menu_offers_kinds_and_kept_lines() {
+        const view = makeView(1500)
+        const board = fake.example()
+        const kept = { kind: "rebuild", note: "Licht", duration: "0:45", no_print: false }
+        board.shown.templates = [kept, Object.assign({}, kept, { no_print: true })]
+        fake.board = board
+        fake.sessionRevision++
+        waitForRendering(view)
+        view.dayMenu(view.days[0], strip(view, "day.d1"))
+        const menu = findChild(view, "insertDay")
+
+        // The kinds, a line, the kept ones, the way to forget one.
+        const names = []
+        // The menu's skin is an item too, without a height.
+        for (let i = 0; i < menu.count - 1; i++) {
+            const item = menu.itemAt(i)
+            names.push(item.subMenu ? item.subMenu.objectName : item.objectName)
+        }
+        compare(names.join(), "insert.move,insert.break,insert.rebuild,insert.costume,insert.banner,,template.0,template.1,forgetTemplate")
+        compare(findChild(menu, "template.0").text, "Umbau · Licht · 0:45")
+        compare(findChild(menu, "template.1").text, "Umbau · Licht · 0:45 · nicht im Druck")
+        compare(findChild(menu, "forget.1").text, "Umbau · Licht · 0:45 · nicht im Druck")
+        findChild(menu, "template.0").triggered()
+        findChild(menu, "insert.costume").triggered()
+        const form = findChild(view, "lineDialog")
+        tryCompare(form, "opened", true)
+        form.accept()
+        findChild(menu, "forget.0").triggered()
+
+        compare(edits(), JSON.stringify([
+            { InsertLineTemplate: { schedule: "a", day: "d1", at: 2, template: 0 } },
+            { AddLine: { schedule: "a", day: "d1", at: 2, kind: "costume", note: "", duration: "",
+                         no_print: false } },
+            { RemoveLineTemplate: { schedule: "a", template: 0 } }]))
+    }
+
+    // A menu made on a board that already keeps a line lists it below the line, too.
+    function test_a_kept_line_stands_below_the_kinds_from_the_start() {
+        fake.board = fake.example()
+        fake.board.shown.templates = [{ kind: "break", note: "", duration: "" }]
+        const view = createTemporaryObject(viewComponent, tc, { controller: fake, width: 1500, tierWidth: 1500 })
+        waitForRendering(view)
+        const menu = findChild(view, "insertDay")
+
+        compare(menu.itemAt(6).objectName, "template.0")
+        compare(menu.itemAt(6).text, "Pause")
     }
 }

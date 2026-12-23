@@ -4,48 +4,129 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use clap::Args;
 use klappe_services::{
-    error_text, lint_lines, treatment_missing_text, DocxNotes, HeaderLine, Language, PrintPart,
-    Revisions, SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint,
+    error_text, lint_lines, treatment_missing_text, DocxNotes, Existing, Language, PrintPart,
+    Revisions, SceneNumbers, ScriptFormat, ScriptPaper, ScriptPrint, Session,
 };
 
 use crate::open::open_project;
-use crate::{language_of, refuse, LanguageArg};
+use crate::{language_of, refuse, script_paper_arg, LanguageArg};
 
-/// The flags of `script-pdf` that switch something on.
-pub(crate) struct PrintFlags {
-    pub(crate) scene_numbers: bool,
-    pub(crate) header: bool,
-    pub(crate) revisions: bool,
-    pub(crate) changed_pages: bool,
+/// The flags of `script-pdf`.
+#[derive(Debug, Args)]
+pub(crate) struct ScriptPdfArgs {
+    /// The project folder.
+    #[arg(long)]
+    project: PathBuf,
+    /// The PDF to write; with several `--watermark` the folder for their PDFs.
+    #[arg(long)]
+    out: PathBuf,
+    /// Paper of the pages; the project's own (A4 if never chosen) if left out.
+    #[arg(long, value_parser = script_paper_arg)]
+    paper: Option<ScriptPaper>,
+    /// Language of (MORE) and (CONT'D) when the project has none; the system's if left out.
+    #[arg(long, value_enum)]
+    language: Option<LanguageArg>,
+    /// Print the scene numbers at both sides of the headings.
+    #[arg(long)]
+    scene_numbers: bool,
+    /// Mark what changed since the last locked version: `*` in the margin and the next
+    /// revision's colour above the page number.
+    #[arg(long)]
+    revisions: bool,
+    /// Print only the pages that carry a revision mark (DB-43), under their locked
+    /// numbers, without a title page; implies --revisions.
+    #[arg(long)]
+    changed_pages: bool,
+    /// Print only the pages of these scenes by their printed numbers, as `12, 14, 20-23`,
+    /// under their page numbers (K-12).
+    #[arg(long, conflicts_with = "pages")]
+    scenes: Option<String>,
+    /// Print only these pages by their numbers, as `3-7, 9, 12A` (K-12).
+    #[arg(long)]
+    pages: Option<String>,
+    /// A recipient's name, printed in light grey across every page (K-16). Into an existing
+    /// folder: one PDF `<title> - <name>.pdf` per name; repeat for more names.
+    #[arg(long)]
+    watermark: Vec<String>,
+    /// Replace the PDFs of recipients that are in the folder already.
+    #[arg(long, requires = "watermark")]
+    overwrite: bool,
+    /// Lay a colour under the speeches of this character (K-15); repeat for more, each
+    /// gets its own.
+    #[arg(long, value_name = "NAME")]
+    highlight: Vec<String>,
 }
 
-/// What `script-pdf` prints, from its flags.
-pub(crate) fn print_of(language: Language, flags: PrintFlags) -> ScriptPrint {
-    ScriptPrint {
-        scene_numbers: if flags.scene_numbers {
-            SceneNumbers::Shown
-        } else {
-            SceneNumbers::Hidden
-        },
-        header: if flags.header {
-            HeaderLine::Title
-        } else {
-            HeaderLine::Off
-        },
-        language,
-        revisions: if flags.changed_pages {
-            Revisions::ChangedPages
-        } else if flags.revisions {
-            Revisions::On
-        } else {
-            Revisions::Off
-        },
+impl ScriptPdfArgs {
+    pub(crate) fn run(self) -> ExitCode {
+        match self.write() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => refuse(message),
+        }
+    }
+
+    /// One PDF at `out`, or one per recipient into the folder `out`.
+    fn write(&self) -> Result<(), String> {
+        let language = language_of(self.language);
+        let print = self.print(language);
+        let part = part_of(self.scenes.clone(), self.pages.clone());
+        let names = &self.watermark;
+        if !names.is_empty() && names.iter().all(|n| n.trim().is_empty()) {
+            return Err(language.text("error.noRecipients"));
+        }
+
+        if names.is_empty() || !self.out.is_dir() {
+            if names.len() > 1 {
+                return Err(language.text("cli.watermarkNeedsFolder"));
+            }
+            let print = ScriptPrint {
+                watermark: names.first().cloned(),
+                ..print
+            };
+
+            return write_script_pdf(&self.project, &self.out, self.paper, (&print, &part));
+        }
+
+        let existing = match self.overwrite {
+            true => Existing::Overwrite,
+            false => Existing::Keep,
+        };
+        let mut session = open_on(&self.project, self.paper, language)?;
+        let written = session
+            .export_recipient_pdfs(&self.out, names, (&print, &part), existing)
+            .map_err(|e| error_text(language, &e))?;
+        for path in written {
+            println!("{}", path.display());
+        }
+
+        Ok(())
+    }
+
+    fn print(&self, language: Language) -> ScriptPrint {
+        ScriptPrint {
+            scene_numbers: if self.scene_numbers {
+                SceneNumbers::Shown
+            } else {
+                SceneNumbers::Hidden
+            },
+            language,
+            revisions: if self.changed_pages {
+                Revisions::ChangedPages
+            } else if self.revisions {
+                Revisions::On
+            } else {
+                Revisions::Off
+            },
+            watermark: None,
+            highlight: self.highlight.clone(),
+        }
     }
 }
 
 /// What `--scenes` or `--pages` ask for (K-12); the whole book without them.
-pub(crate) fn part_of(scenes: Option<String>, pages: Option<String>) -> PrintPart {
+fn part_of(scenes: Option<String>, pages: Option<String>) -> PrintPart {
     match (scenes, pages) {
         (Some(list), _) => PrintPart::Scenes(list),
         (None, Some(list)) => PrintPart::Pages(list),
@@ -53,19 +134,21 @@ pub(crate) fn part_of(scenes: Option<String>, pages: Option<String>) -> PrintPar
     }
 }
 
-/// Writes the screenplay; `paper` replaces the project's for this one PDF.
-pub(crate) fn script_pdf(
+/// The project for printing; `paper` replaces its own for this run.
+fn open_on(
     project: &Path,
-    out: &Path,
     paper: Option<ScriptPaper>,
-    (print, part): (&ScriptPrint, &PrintPart),
-) -> ExitCode {
-    let written = write_script_pdf(project, out, paper, (print, part));
-
-    match written {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(message) => refuse(message),
+    language: Language,
+) -> Result<Session, String> {
+    let mut session = open_project(project, language)?;
+    if let Some(paper) = paper {
+        // Only in memory: the CLI saves nothing.
+        let mut setup = session.project().script;
+        setup.paper = paper;
+        session.set_script_setup(setup);
     }
+
+    Ok(session)
 }
 
 fn write_script_pdf(
@@ -74,15 +157,7 @@ fn write_script_pdf(
     paper: Option<ScriptPaper>,
     (print, part): (&ScriptPrint, &PrintPart),
 ) -> Result<(), String> {
-    let mut session = open_project(project, print.language)?;
-    if let Some(paper) = paper {
-        // Only in memory: the CLI saves nothing.
-        let mut setup = session.project().script;
-        setup.paper = paper;
-        session.set_script_setup(setup);
-    }
-
-    session
+    open_on(project, paper, print.language)?
         .export_part_pdf(out, print, part)
         .map_err(|e| error_text(print.language, &e))
 }
@@ -122,12 +197,18 @@ fn write_treatment_pdf(
 }
 
 /// Writes the sides of `figure`; the scene numbers are always printed.
-pub(crate) fn sides_pdf(project: &Path, figure: &str, out: &Path, language: Language) -> ExitCode {
+pub(crate) fn sides_pdf(
+    project: &Path,
+    (figure, highlight): (&str, Vec<String>),
+    out: &Path,
+    language: Language,
+) -> ExitCode {
     let print = ScriptPrint {
+        highlight,
         scene_numbers: SceneNumbers::Shown,
-        header: HeaderLine::Off,
         language,
         revisions: Revisions::Off,
+        watermark: None,
     };
     let written = open_project(project, language).and_then(|mut session| {
         session
@@ -254,9 +335,7 @@ mod tests {
             std::env::temp_dir().join(format!("klappe-cli-script-{}.pdf", std::process::id()));
         let print = ScriptPrint {
             scene_numbers: SceneNumbers::Shown,
-            header: HeaderLine::Off,
-            language: Language::English,
-            revisions: Revisions::Off,
+            ..Default::default()
         };
 
         let written = write_script_pdf(

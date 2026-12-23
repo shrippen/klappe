@@ -134,7 +134,7 @@ TestCase {
         const dialog = findChild(header, "scriptPdfDialog")
         tryCompare(dialog, "opened", true)
         // Starts from the project's paper.
-        compare(dialog.paper, "letter")
+        compare(dialog.choices.paper, "letter")
         compare(fake.calls, [])
         dialog.close()
     }
@@ -165,9 +165,9 @@ TestCase {
         const dialog = findChild(header, "treatmentPdfDialog")
         tryCompare(dialog, "opened", true)
         compare(dialog.paper, "letter")
-        verify(!findChild(dialog, "numbers").visible)
-        verify(!findChild(dialog, "header").visible)
-        verify(!findChild(dialog, "revisions").visible)
+        verify(!findChild(dialog, "numbers"))
+        verify(!findChild(dialog, "pageLines"))
+        verify(!findChild(dialog, "preview"))
         compare(dialog.title, "Treatment ausgeben")
         compare(fake.calls, [])
 

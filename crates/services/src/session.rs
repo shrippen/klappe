@@ -33,6 +33,7 @@ mod notes;
 mod numbering;
 mod objects;
 mod outside;
+mod page_lines;
 mod pages;
 mod photos;
 mod pick;
@@ -40,6 +41,7 @@ mod places;
 mod plan_view;
 mod playback;
 mod questions;
+mod recipients;
 mod report;
 mod retime;
 mod revision_report;
@@ -82,7 +84,7 @@ pub use places::PlaceAnswer;
 pub use questions::Answered;
 pub use questions::{AnswerLine, BookQuestion, QuestionKey};
 pub use retime::{Grab, TimeSnap};
-pub use script_pages::Laid;
+pub use script_pages::{Laid, PrintOrder};
 pub use speech::{Speech, SpokenLine};
 pub use statistics::DialogueFigure;
 pub use timeline::track_of;
@@ -238,6 +240,9 @@ pub struct Session {
     through_from_plan: bool,
     /// The screenplay as last laid out on pages (DN-02); only `paginate` changes it.
     layout: Option<crate::script_pages::Layout>,
+    /// The layout of the last print preview (D-81), kept apart from the window's: switches
+    /// that change no page break must not lay the book out again.
+    preview_layout: Option<crate::script_pages::Layout>,
     /// Each scene's length in the last `paginate`, by scene id: it stays the scene's while
     /// typing moves its heading to another line (DN-02: the last calculation until the next).
     lengths: std::collections::HashMap<String, crate::script_pages::SceneSpan>,

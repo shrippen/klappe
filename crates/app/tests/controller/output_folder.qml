@@ -33,7 +33,7 @@ Item {
             // The screenplay into the project's own folder: plans and reports offer that
             // folder now.
             ctl.editScript("INT. SAAL - TAG\n\nAnna tritt ein.\n")
-            if (!ctl.exportScript("a4", "shown", "off", "off", "book", "", dir + "/Buch.pdf")) {
+            if (!ctl.exportScript(JSON.stringify({ paper: "a4", numbers: true, scope: "book" }), dir + "/Buch.pdf")) {
                 return root.fail("screenplay export failed: " + ctl.status)
             }
             const offered = [["FDX", ctl.scriptFile("fdx")], ["plan", ctl.exportFile("pdf")], ["report", ctl.reportFile("figuren")]]

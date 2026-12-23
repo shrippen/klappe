@@ -32,10 +32,13 @@ mod material;
 mod measure;
 mod number;
 mod outline_info;
+mod page_lines;
 mod place_file;
+mod placeholders;
 mod places;
 mod plan_edit;
 mod project_edit;
+mod recipients;
 mod removal;
 mod report;
 mod scene_location;
@@ -78,6 +81,7 @@ pub use figures::{name_from_capitals, FigureChoice, PendingFigure};
 pub use folder::{
     archive_project, folder_named, move_project, rename_project, trash_project, Renamed,
 };
+pub use klappe_export::highlight_colors;
 pub use klappe_script::DocxNotes;
 pub use klappe_store::{builtin_camera_presets, FileKind};
 pub use light_edit::LightChange;
@@ -102,15 +106,17 @@ pub use project_edit::{
     BlockedEdit, BlockedOwner, BreakdownEdit, LibraryEdit, LocationEdit, MarkTarget, NameEdit,
     PlanShift, ProjectEdit, ScheduleEdit, ShotsGo, TeamEdit, TemplateEdit,
 };
+pub use recipients::{Existing, Recipient, RecipientProblem};
 pub use removal::{LocationRemoval, RemovedPlan};
 pub use report::{Report, ReportFormat};
 pub use script_format::{ScriptFormat, ScriptLoss};
-pub use script_pages::{HeaderLine, PageBreak, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint};
+pub use script_pages::{PageBreak, SceneNumbers, SceneSpan, ScriptPages, ScriptPrint};
 pub use script_part::PrintPart;
 pub use script_refs::{ChangeKind, ScriptChange};
 pub use session::track_of;
 pub use session::treatment_missing_text;
 pub use session::video_frame_count;
+pub use session::PrintOrder;
 pub use session::{
     Aim, Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
     ExportOptions, Fade, FigureAnswer, Goto, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
@@ -133,12 +139,12 @@ pub use views::{
     AxisChoice, BlockedKind, BlockedRow, BookLinks, CameraSpot, CastUse, CastingRow, CharacterRow,
     Chip, DayView, DoodDayView, DoodLine, ElementRow, Elsewhere, FormatCheckRow, Hint, KindRow,
     LibraryEntry, LinkKind, LocationPlace, LocationRow, LookElement, LookRow, Marker, NotShot,
-    Overview, PersonRow, PlaceRow, PlanRow, ReportRow, ReportTableView, SceneCard, SceneLinks,
-    SceneRef, SceneRow, SceneUse, ScheduleName, ScheduleView, ScriptFormatRow, ScriptLine,
-    ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter, SetGone,
-    SetLens, SetShot, SetView, SetupOption, SheetCategory, SheetElement, SheetFigure,
+    Overview, PersonRow, PlaceRow, PlaceholderRow, PlanRow, ReportRow, ReportTableView, SceneCard,
+    SceneLinks, SceneRef, SceneRow, SceneUse, ScheduleName, ScheduleView, ScriptFormatRow,
+    ScriptLine, ScriptRow, Segment, SetConfig, SetDay, SetDone, SetFault, SetField, SetFilter,
+    SetGone, SetLens, SetShot, SetView, SetupOption, SheetCategory, SheetElement, SheetFigure,
     SheetLookElement, SheetView, ShotFigure, ShotRow, StripRow, Suggestion, SunTexts,
-    TemplateEntry, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
+    TemplateEntry, TemplateLine, Track, TrackKind, VideoChoices, VideoSizeRow, ViewRow,
 };
 
 // What surfaces draw and print, handed through so they need no lower crate.
@@ -147,18 +153,18 @@ pub use klappe_export::{DrawingTexts, LampTexts, ShotColumns, ShotTexts, Texts, 
 pub use klappe_export::base64;
 // The screenplay's pages as they print, for a surface's print view (D-15).
 pub use klappe_export::{
-    Face as PrintFace, Placed, SheetPage, Underline as PrintUnderline, SCRIPT_ASCENT_PT,
-    SCRIPT_FONT_PT,
+    Face as PrintFace, Placed, PlacedBox, SheetPage, Underline as PrintUnderline,
+    Watermark as PrintWatermark, SCRIPT_ASCENT_PT, SCRIPT_FONT_PT,
 };
 pub use klappe_model::{
     same_character_name, same_place_name, Angle, Arrival, Blocked, CameraBody, CameraPresets,
-    Contact, Curve, Dash, Department, Departure, DoorSide, DrawingShape, ElementCategory,
-    ElementStatus, FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, GazeTarget, Gender,
-    Hinge, LensSet, LightKind, LightPreset, LineSlack, LocationKind, Movement, Numbering,
-    ObjectShape, OpeningKind, Orientation, Paper, PaperSetup, Point, Pose, Rig, RoleProfile,
-    RoleSize, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords, Sensor,
-    ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint, MIN_IMAGE_OPACITY,
-    MIN_OBJECT_HEIGHT_M,
+    Contact, Curve, Dash, DayKind, Department, Departure, DoorSide, DrawingShape, ElementCategory,
+    ElementStatus, FigureColor, Fill, FloorPlan, FormatCheck, FormatChecks, FreeKind, FreeLine,
+    GazeTarget, Gender, Hinge, LensSet, LightKind, LightPreset, LineSlack, LocationKind, Movement,
+    Numbering, ObjectShape, OpeningKind, Orientation, PageLines, Paper, PaperSetup, Point, Pose,
+    Rig, RoleProfile, RoleSize, SceneContinued, SceneNumbering, ScriptLanguage, ScriptPaper,
+    ScriptSetup, ScriptWords, Sensor, ShotSize, Site, Strip, SunTime, Switch, Venue, VfxPoint,
+    MIN_IMAGE_OPACITY, MIN_OBJECT_HEIGHT_M,
 };
 pub use klappe_stellprobe::{
     horizontal_fov_deg, look, scene_look, Area, Bend, Cut, DisplayList, Frame, Hue, Item, Lengths,
