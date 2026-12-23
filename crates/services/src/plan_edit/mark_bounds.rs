@@ -20,10 +20,10 @@ pub(crate) fn check_mark_bounds(before: &FloorPlan, after: &FloorPlan) -> Result
             .figures
             .iter()
             .find(|t| t.character == track.character)
-            .map_or(0, |t| figure_faults(t).len());
+            .map_or_else(Vec::new, figure_faults);
 
-        if faults.len() > known {
-            return Err(refused(faults[0]));
+        if faults.len() > known.len() {
+            return Err(refused(new_fault(&faults, &known)));
         }
     }
 
@@ -33,15 +33,15 @@ pub(crate) fn check_mark_bounds(before: &FloorPlan, after: &FloorPlan) -> Result
             .iter()
             .filter_map(camera_mark_fault_no_height)
             .collect();
-        let known = before.camera(&camera.id).map_or(0, |c| {
+        let known: Vec<_> = before.camera(&camera.id).map_or_else(Vec::new, |c| {
             c.marks
                 .iter()
                 .filter_map(camera_mark_fault_no_height)
-                .count()
+                .collect()
         });
 
-        if faults.len() > known {
-            return Err(refused(faults[0]));
+        if faults.len() > known.len() {
+            return Err(refused(new_fault(&faults, &known)));
         }
     }
 
@@ -53,6 +53,14 @@ fn figure_faults(track: &FigureTrack) -> Vec<MarkFault> {
     let marks = track.marks.iter().filter_map(figure_mark_fault);
 
     marks.chain(gazes_fault(&track.gaze)).collect()
+}
+
+/// The first of `faults` that was not there before, so the refusal does not name an old one;
+/// else the first (the same fault twice).
+fn new_fault(faults: &[MarkFault], known: &[MarkFault]) -> MarkFault {
+    let new = faults.iter().find(|f| !known.contains(f));
+
+    *new.unwrap_or(&faults[0])
 }
 
 /// The error that names the part of the mark that fails.
