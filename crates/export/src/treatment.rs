@@ -9,9 +9,10 @@
 use klappe_model::Paper;
 
 use crate::error::ExportError;
+use crate::page_lines::PageLine;
 use crate::script::{
-    pdf, size_pt, Face, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptSheet, TitlePage,
-    BOTTOM_PT, ROW_PT, TOP_PT,
+    pdf, size_pt, Bookmarked, Face, Revised, SceneNumbers, ScriptLine, ScriptPage, ScriptSheet,
+    TitlePage, BOTTOM_PT, ROW_PT, TOP_PT,
 };
 
 /// Columns of the text, as in the screenplay.
@@ -55,10 +56,10 @@ pub(crate) fn treatment_pdf(treatment: &Treatment, paper: Paper) -> Result<Vec<u
         title_page: TitlePage::default(),
         pages: pages_of(rows, rows_per_page(paper)),
         scene_numbers: SceneNumbers::Hidden,
-        header: None,
         revision: None,
         title_page_mark: String::new(),
         closing_sections: Vec::new(),
+        watermark: None,
     };
 
     Ok(pdf(&sheet))
@@ -134,8 +135,10 @@ fn pages_of(rows: Vec<Row>, height: usize) -> Vec<ScriptPage> {
             face: row.face,
             runs: Vec::new(),
             scene_number: None,
+            bookmarked: Bookmarked::Yes,
             sections: Vec::new(),
             revised: Revised::No,
+            highlight: None,
         });
         at += 1;
     }
@@ -148,11 +151,15 @@ fn pages_of(rows: Vec<Row>, height: usize) -> Vec<ScriptPage> {
 
 /// Ends the page of `lines`; the first page has no number.
 fn close(pages: &mut Vec<ScriptPage>, lines: &mut Vec<ScriptLine>) {
-    let label = (!pages.is_empty()).then(|| format!("{}.", pages.len() + 1));
+    let mut head = PageLine::default();
+    if !pages.is_empty() {
+        head.right = format!("{}.", pages.len() + 1);
+    }
 
     pages.push(ScriptPage {
-        label,
         lines: std::mem::take(lines),
+        head,
+        foot: PageLine::default(),
     });
 }
 

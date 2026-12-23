@@ -18,7 +18,9 @@ KanteListView {
 
     required property var controller
     required property var texts
-    /// `{ fontPt, ascentPt, pages: [{ width, height, texts: [{ x, y, bold, italic, underline, text }] }] }`.
+    /// `{ fontPt, ascentPt, pages: [{ width, height, watermark: null | { x, y, size, angle, text },
+    ///    boxes: [{ x, y, width, height, color }],
+    ///    texts: [{ x, y, bold, italic, underline, text, shaded }] }] }`.
     property var sheet: ({ fontPt: 0, ascentPt: 0, pages: [] })
     /// Pixels per point: a 96 dpi screen shows the paper at its size; a narrower view less.
     readonly property real fullScale: 96 / 72
@@ -81,6 +83,43 @@ KanteListView {
             height: page.modelData.height
             transform: Scale { xScale: sheetList.zoom; yScale: sheetList.zoom }
 
+            // The recipient's name (K-16), under the lines: it rises from its baseline's start.
+            Repeater {
+                model: page.modelData.watermark ? [page.modelData.watermark] : []
+                delegate: Text {
+                    id: mark
+                    required property var modelData
+                    objectName: "watermark"
+                    x: modelData.x
+                    y: modelData.y - baselineOffset
+                    text: modelData.text
+                    textFormat: Text.PlainText
+                    font.family: KanteStyle.monoFamily
+                    font.pixelSize: Math.max(1, Math.round(modelData.size))
+                    font.bold: true
+                    color: KanteStyle.frameColor
+                    transform: Rotation {
+                        origin.y: mark.baselineOffset
+                        angle: -mark.modelData.angle
+                    }
+                }
+            }
+
+            // Highlighted speeches (K-15), under the text.
+            Repeater {
+                model: page.modelData.boxes
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    objectName: "box." + index
+                    x: modelData.x
+                    y: modelData.y
+                    width: modelData.width
+                    height: modelData.height
+                    color: modelData.color
+                }
+            }
+
             Repeater {
                 model: page.modelData.texts
                 delegate: Text {
@@ -96,7 +135,8 @@ KanteListView {
                     font.bold: modelData.bold
                     font.italic: modelData.italic
                     font.underline: modelData.underline
-                    color: KanteStyle.textColor
+                    // The fields are light in every theme: dark ink on them.
+                    color: modelData.shaded ? KanteStyle.stripInk : KanteStyle.textColor
                 }
             }
         }

@@ -45,6 +45,7 @@ mod light_preset;
 mod limits;
 mod mark_check;
 mod object_track;
+mod page_lines;
 mod paper;
 mod place;
 mod plan;
@@ -92,6 +93,7 @@ pub use mark_check::{
     object_mark_fault, MarkFault,
 };
 pub use object_track::{ObjectMark, ObjectTrack};
+pub use page_lines::PageLines;
 pub use paper::{Orientation, Paper, PaperSetup};
 pub use place::{same_place_name, similar_names, Place};
 pub use plan::{
@@ -110,7 +112,8 @@ pub use role_profile::{Gender, RoleProfile, RoleSize, MAX_PLAYING_AGE};
 pub use saved_view::SavedView;
 pub use schedule::{Schedule, ShootDay, Strip, FIRST_UNIT};
 pub use script_setup::{
-    LineSlack, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup, ScriptWords,
+    LineSlack, SceneContinued, SceneNumbering, ScriptLanguage, ScriptPaper, ScriptSetup,
+    ScriptWords,
 };
 pub use set::{
     is_image_opacity, is_opening_width_m, Background, DoorSide, Hinge, Note, Opening, OpeningKind,

@@ -1,8 +1,9 @@
 import QtQuick
 import QtTest
+import QtQuick.Layouts
 import "../../qml"
 
-// ScriptPdfDialog (DB-70): asks for paper, scene numbers and header line, then for the file;
+// ScriptPdfDialog (DB-70): asks for paper, scene numbers, head and foot, then for the file;
 // the project's paper is the start. The file dialog is the platform's; the tests hand it the
 // chosen file with `save`.
 TestCase {
@@ -26,9 +27,21 @@ TestCase {
         readonly property var log: ({ asked: [], changedError: "" })
 
         function clearStatus() {}
+        property var lines: ({})
+        function pageLinesJson() {
+            return JSON.stringify(Object.assign({
+                top_left: "", top_center: "", top_right: "{seite}.", bottom_left: "",
+                bottom_center: "", bottom_right: "", first_page: false,
+                placeholders: [{ name: "title", token: "{titel}" }, { name: "page", token: "{seite}" }]
+            }, lines))
+        }
+        function setPageLines(json) {
+            calls.push(["setPageLines", JSON.parse(json)])
+            return true
+        }
         function scriptFile(extension) { return "file:///work/Wartburg." + extension }
-        function exportScript(paper, numbers, header, revisions, scope, selection, path) {
-            calls.push(["exportScript", paper, numbers, header, revisions, scope, selection, path])
+        function exportScript(paper, numbers, revisions, scope, selection, path) {
+            calls.push(["exportScript", paper, numbers, revisions, scope, selection, path])
             return true
         }
         // The book has scenes 1 to 9 only.
@@ -63,6 +76,7 @@ TestCase {
 
     function init() {
         fake.calls = []
+        fake.lines = ({})
         fake.log.asked = []
         fake.log.changedError = ""
         fake.figures = [{ name: "Anna", replies: 4 }, { name: "Bert", replies: 2 }]
@@ -83,7 +97,8 @@ TestCase {
         compare(dialog.title, "Drehbuch ausgeben")
         compare(findChild(dialog.contentItem, "paper").currentIndex, 1)
         verify(findChild(dialog.contentItem, "numbers").checked)
-        verify(!findChild(dialog.contentItem, "header").checked)
+        compare(findChild(dialog.contentItem, "top_right").text, "{seite}.")
+        verify(!findChild(dialog.contentItem, "firstPage").checked)
         compare(fake.calls, [])
     }
 
@@ -94,11 +109,10 @@ TestCase {
 
         findChild(dialog.contentItem, "paper").activated(0)
         dialog.numbers = false
-        dialog.headerLine = true
         dialog.revisions = false
         dialog.save("file:///work/Mein Drehbuch.pdf")
 
-        compare(fake.calls, [["exportScript", "a4", "hidden", "title", "off", "book", "", "file:///work/Mein Drehbuch.pdf"]])
+        compare(fake.calls, [["exportScript", "a4", "hidden", "off", "book", "", "file:///work/Mein Drehbuch.pdf"]])
     }
 
     // The folder of the last output is the controller's to offer, not the dialog's.
@@ -133,12 +147,12 @@ TestCase {
         verify(marks.checked)
 
         dialog.save("file:///work/A.pdf")
-        compare(fake.calls[0][4], "on")
+        compare(fake.calls[0][3], "on")
 
         dialog.versions = 0
         verify(!marks.visible)
         dialog.save("file:///work/B.pdf")
-        compare(fake.calls[1][4], "off")
+        compare(fake.calls[1][3], "off")
     }
 
     // Choosing another paper and cancelling must not leave it as the start of the next opening.
@@ -179,7 +193,7 @@ TestCase {
         dialog.selection = "3"
         compare(dialog.acceptEnabled, true)
         dialog.save("file:///work/S.pdf")
-        compare(fake.calls[0].slice(5), ["scenes", "3", "file:///work/S.pdf"])
+        compare(fake.calls[0].slice(4), ["scenes", "3", "file:///work/S.pdf"])
     }
 
     function test_sides_offer_the_figures_of_the_book() {
@@ -226,6 +240,84 @@ TestCase {
         compare(dialog.acceptEnabled, false)
     }
 
+    // K-38: what was changed goes to the project before the file is written.
+    function test_changed_lines_are_kept_with_the_output() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        const field = findChild(dialog.contentItem, "bottom_left")
+
+        field.text = "Entwurf"
+        findChild(dialog.contentItem, "firstPage").toggle()
+        findChild(dialog.contentItem, "firstPage").toggled()
+        dialog.save("file:///work/K.pdf")
+
+        compare(fake.calls[0][0], "setPageLines")
+        compare(fake.calls[0][1].bottom_left, "Entwurf")
+        compare(fake.calls[0][1].top_right, "{seite}.")
+        compare(fake.calls[0][1].first_page, true)
+        compare(fake.calls[1][0], "exportScript")
+    }
+
+    // The menu inserts where the cursor stands, in place of a selection.
+    function test_a_placeholder_goes_in_at_the_cursor() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        const form = findChild(dialog.contentItem, "pageLines")
+        const field = findChild(form, "top_left")
+        const button = findChild(form, "top_left_insert")
+        compare(field.Accessible.name, "Kopfzeile Links")
+        compare(button.Accessible.name, "Platzhalter einfügen: Kopfzeile Links")
+        field.text = "ab"
+        field.cursorPosition = 1
+
+        button.clicked()
+        const menu = findChild(form, "placeholders")
+        tryCompare(menu, "opened", true)
+        menu.itemAt(0).triggered()
+
+        compare(field.text, "a{titel}b")
+        field.select(0, 1)
+        menu.itemAt(1).triggered()
+        compare(field.text, "{seite}{titel}b")
+        compare(form.draft.top_left, field.text)
+        menu.close()
+    }
+
+    // Another opening shows the project's lines, not what was typed and cancelled.
+    function test_the_lines_start_from_the_projects_again() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        const field = findChild(dialog.contentItem, "top_left")
+        field.text = "weg"
+        dialog.close()
+        tryCompare(dialog, "opened", false)
+
+        fake.lines = ({ top_left: "neu" })
+        dialog.request()
+
+        compare(field.text, "neu")
+        verify(!findChild(dialog.contentItem, "pageLines").edited)
+    }
+
+    // A narrow form puts the fields under each other.
+    function test_a_narrow_form_stacks_the_fields() {
+        const dialog = make()
+        dialog.request()
+        tryCompare(dialog, "opened", true)
+        const form = findChild(dialog.contentItem, "pageLines")
+        const left = findChild(form, "top_left")
+        const center = findChild(form, "top_center")
+        const x = item => item.mapToItem(form, 0, 0)
+        tryVerify(() => x(center).x > x(left).x)
+
+        form.Layout.maximumWidth = form.narrowWidth - 1
+
+        tryVerify(() => x(center).y > x(left).y)
+    }
+
     // Sides print neither the header line nor the revision marks, so they are not asked.
     function test_sides_ask_only_what_they_print() {
         const dialog = make()
@@ -233,12 +325,12 @@ TestCase {
         dialog.request()
         tryCompare(dialog, "opened", true)
         const shown = name => findChild(dialog.contentItem, name).visible
-        verify(shown("header") && shown("revisions"))
+        verify(shown("pageLines") && shown("revisions"))
 
         findChild(dialog.contentItem, "scope").activated(3)
 
         verify(shown("numbers"))
-        verify(!shown("header"))
+        verify(!shown("pageLines"))
         verify(!shown("revisions"))
     }
 
@@ -257,7 +349,7 @@ TestCase {
         dialog.versions = 1
         compare(dialog.acceptEnabled, true)
         dialog.save("file:///work/G.pdf")
-        compare(fake.calls[0].slice(5, 7), ["changed", ""])
+        compare(fake.calls[0].slice(4, 6), ["changed", ""])
     }
 
     function test_sides_without_a_figure_say_why() {

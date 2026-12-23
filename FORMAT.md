@@ -5,7 +5,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 
 ```
 <name>.klappe/
-├── projekt.toml         Formatversion, Titel, Papier, Drehbuchseiten ([script]), Formatprüfung ([format_checks]), gespeicherte Ansichten
+├── projekt.toml         Formatversion, Titel, Papier, Drehbuchseiten ([script]), Formatprüfung ([format_checks]), Kopf- und Fußzeile ([page_lines]), gespeicherte Ansichten
 ├── figuren.toml         Figuren, je ein [[figur]]
 ├── orte.toml            Spielorte der Szenenköpfe, je ein [[ort]] (optional)
 ├── bibliothek.toml      eigene Objekte der Bibliothek, je ein [[objekt]] (optional)
@@ -115,6 +115,12 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Projekt), `international` immer (MORE), (CONT'D). `paper`: `a4` (Standard) oder `letter`, das
   Papier der Seitenzählung und des Drehbuch-PDFs. `contd_after_action` (`true` oder `false`,
   Standard `false`): (CONT'D) auch, wenn dieselbe Figur nach Handlung weiterspricht.
+  `scene_continued` (K-40): `on` (Standard, auch wenn das Feld fehlt; dann nicht geschrieben)
+  oder `off`: Läuft eine Szene über den Seitenumbruch, steht unten rechts (FORTS.) und oben auf
+  der nächsten Seite FORTSETZUNG: mit der Szenennummer (englisch (CONTINUED), CONTINUED:; Wörter
+  wie bei `words`). Die Zeilen zählen zur Seite, nicht zur Länge der Szene. Ein unbekannter Wert
+  gilt als `on`. Sind die Seiten gesperrt, gilt der Wert der letzten Fassung (`fortsetzung`),
+  und jede weitere Fassung übernimmt ihn.
   `line_slack` (K-41): `off` (Standard, dann nicht geschrieben) oder `on`: eine Zeile darf bis zu
   zwei Zeichen über die Breite ihres Elements laufen, damit das letzte Wort eines Absatzes nicht
   allein in einer neuen Zeile steht (nur wenn es samt Leerzeichen so hinpasst). Das gilt nur für
@@ -183,6 +189,19 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   kein `true` oder `false` ist, lädt nicht. Gilt im Fenster und für `klappe-cli script-check`.
   Keine neue Formatversion: ältere Fassungen kennen die Tabelle nicht und verlieren sie beim
   Speichern.
+- **Kopf- und Fußzeile (K-38):** Tabelle `[page_lines]` in `projekt.toml`; fehlt sie, solange
+  alles Vorgabe ist, und sie wird dann nicht geschrieben. Texte `top_left`, `top_center`,
+  `top_right`, `bottom_left`, `bottom_center`, `bottom_right` (Vorgabe leer, nur `top_right`
+  `"{page}."`; ein fehlender Schlüssel gilt als Vorgabe, ein leerer Text druckt nichts) und
+  `first_page` (`true`/`false`, Standard `false`): die Zeilen auch auf der ersten Seite.
+  Platzhalter in den Texten: `{title}` (Titelseite, sonst Projekttitel), `{version}` (letzte
+  gesperrte Fassung „Name (Farbe)“, sonst Draft date der Titelseite), `{date}` (Drucktag,
+  JJJJ-MM-TT), `{page}` (gedruckte Seitenbezeichnung, `3A`), `{pages}` (Bezeichnung der letzten
+  Seite des Buchs: ohne Sperre die Seitenzahl, bei gesperrten Seiten etwa `8` oder `7A`),
+  `{scene}` (Nummer der Szene oben auf der Seite). Titel und Draft date der Titelseite stehen
+  als eine Zeile ohne Auszeichnungen und Notizen. Anderes in `{…}` bleibt Text. Die Titelseite
+  und Sides nutzen die Tabelle nicht. Keine neue Formatversion: ältere Fassungen verlieren sie
+  beim Speichern.
 - **Ids:** Drehort- und Szenen-Ids sind Dateinamen und müssen mit der `id` in der Datei
   übereinstimmen. Nicht erlaubt: leer, `/`, `\`, `..`, Beginn mit `.`, Ende auf `.` oder Leerzeichen,
   `<>:"|?*`, Steuerzeichen, Windows-Gerätenamen (`con`, `nul`, `com1` …). Ids, die sich nur
@@ -707,7 +726,9 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   die Zahl der Zeilen bei einer Seite, die am Ende gestrichen war) und `spalte` (Byte in der
   Zeile, nur wenn die Seite mitten in einer Zeile beginnt, sonst nicht geschrieben); mehrere Seiten
   an derselben Stelle sind gestrichene (ENTFÄLLT). Die letzte Fassung sperrt die Seiten, solange
-  sie `seiten` hat; eine Fassung ohne `seiten` (vor diesem Feld gesperrt) sperrt keine. Beides gehört der Sitzung, nicht
+  sie `seiten` hat; eine Fassung ohne `seiten` (vor diesem Feld gesperrt) sperrt keine. `fortsetzung`
+  (`true`, sonst nicht geschrieben): die Seiten wurden mit den Zeilen für Szenen über den
+  Seitenumbruch (K-40) gezählt; fehlt es (auch in älteren Fassungen), ohne. Beides gehört der Sitzung, nicht
   dem Projekt, wie `nummern.toml`: Speichern, Rückgängig und die Sicherung tragen sie nicht;
   nur Sperren und Löschen einer Fassung schreiben sie (erst der Text, dann die Liste). Fehlt
   die Liste, gibt es keine Fassungen (keine neue Formatversion). Eine kaputte Liste

@@ -20,6 +20,12 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
     files::write_atomic(path, bytes)
 }
 
+/// `write_atomic` for a file that must not be there yet: one that is stays, and the call
+/// fails (on Linux also for one made meanwhile).
+pub fn write_new(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
+    files::write_new(path, bytes)
+}
+
 /// Whether `dir` holds nothing; a missing `dir` counts as empty.
 pub fn is_empty_dir(dir: &Path) -> Result<bool, StoreError> {
     match fs::read_dir(dir) {

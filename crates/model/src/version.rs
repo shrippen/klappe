@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::site::SunTime;
+use crate::SceneContinued;
 
 /// The colour of a revision, in the order the industry uses: a locked version gets the colour
 /// after that of the last one, white the first, and the order starts again after the last.
@@ -86,6 +87,9 @@ pub struct Version {
     /// Where each page of the screenplay started when it was locked (DB-34); empty for a
     /// version locked before pages were kept: it locks no pages.
     pub pages: Vec<PageStart>,
+    /// Whether the pages were laid out with scene continuations (K-40); off for a version
+    /// locked before they existed.
+    pub continued: SceneContinued,
 }
 
 /// Where a page of the locked text starts. Several pages may start at the same place: the
