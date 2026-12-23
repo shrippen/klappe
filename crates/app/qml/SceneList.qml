@@ -13,8 +13,9 @@ import "StrandData.js" as StrandData
 // module with `picked`, so the screenplay view can move to its heading. The field above filters
 // by number, heading, strand or stamp.
 //
-// K-43: a row shows a bar per strand before the heading and its stamp as a chip; the names are in
-// its tooltip and accessible name. Right click (or the menu key, Shift+F10) opens SceneMarkMenu.
+// K-43: a scene with strands has a second line, per strand a bar and its name (StrandLine); its
+// stamp is a chip beside the heading, on the second line when the heading needs the room. Right
+// click (or the menu key, Shift+F10) opens SceneMarkMenu.
 //
 // With an `outline` (DB-21, the screenplay view) the rows form a tree: a section row has an arrow
 // (click, or Left and Right) that folds what is inside it and the total of its scenes' lengths;
@@ -27,6 +28,7 @@ import "StrandData.js" as StrandData
 //  │   Es beginnt.             │
 //  │ 1   INT. SAAL  T P1 S5    │
 //  │ 2   EXT. HOF   T          │
+//  │     ▌Liebe ▌Erbe +2       │
 //  │ ▸ Akt II            2     │
 //  │ 3  INT. KELLER P2 S7      │  (dimmed, "nicht im Buch")
 //  └───────────────────────────┘
@@ -60,7 +62,75 @@ ColumnLayout {
     readonly property bool tree: outline.length > 0 && _needle === ""
     readonly property var items: tree ? treeItems() : shown.map(s => ({ kind: "scene", depth: 0, scene: s }))
 
+    // Stands for a row that is going while the rows change.
+    readonly property var noItem: ({ kind: "scene", depth: 0, scene: { id: "", number: "", heading: "" } })
+
+    // The rows, one key each: only rows that differ are made anew, so a change of the project
+    // keeps the scroll position and the focus.
+    ListModel {
+        id: rowKeys
+    }
+
+    function keyOf(item) {
+        if (item.kind === "section") {
+            return "section:" + item.key
+        }
+        return item.scene.id !== "" ? "scene:" + item.scene.id : "line:" + item.line
+    }
+
+    // Removes and inserts what lies between the unchanged start and end.
+    function syncRows() {
+        const next = items.map(item => keyOf(item))
+        const most = Math.min(rowKeys.count, next.length)
+
+        let head = 0
+        while (head < most && rowKeys.get(head).key === next[head]) {
+            head++
+        }
+        let tail = 0
+        while (tail < most - head && rowKeys.get(rowKeys.count - 1 - tail).key === next[next.length - 1 - tail]) {
+            tail++
+        }
+
+        if (rowKeys.count > head + tail) {
+            rowKeys.remove(head, rowKeys.count - head - tail)
+        }
+        for (let i = head; i < next.length - tail; i++) {
+            rowKeys.insert(i, { key: next[i] })
+        }
+    }
+
+    onItemsChanged: syncRows()
+    Component.onCompleted: syncRows()
+
     spacing: Kirigami.Units.smallSpacing
+
+    // The child of `item` named `name`, at any depth.
+    function childNamed(item, name) {
+        for (const child of item.children) {
+            const found = child.objectName === name ? child : childNamed(child, name)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    FontMetrics {
+        id: headingMetrics
+        font: KanteStyle.defaultFont
+    }
+
+    FontMetrics {
+        id: figureMetrics
+        font: KanteStyle.monoFont(KanteStyle.labelFont().pointSize, false)
+    }
+
+    // The width a stamp takes in full (StampTag), at most five grid units.
+    function stampWidth(stamp) {
+        const full = Math.ceil(figureMetrics.advanceWidth(stamp)) + KanteStyle.unit(12) + 1
+        return Math.min(full, Kirigami.Units.gridUnit * 5)
+    }
 
     // Whether the filter's text is in the scene's number, heading, stamp or a strand's name.
     function matches(scene) {
@@ -134,7 +204,7 @@ ColumnLayout {
         if (scene.length) {
             all.push(texts.t("scenelist.length", { length: scene.length }))
         }
-        all.push(StrandData.spoken(texts, scene.strands ?? [], scene.stamp ?? ""))
+        all.push(StrandData.stamped(texts, scene.stamp ?? ""))
         return all.filter(s => s !== "").join(", ")
     }
 
@@ -262,11 +332,15 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
-        model: list.items
+        model: rowKeys
+        // A row scrolled away serves again: making one with strands costs more than filling it.
+        reuseItems: true
         delegate: KanteListRow {
             id: row
-            required property var modelData
+            // A pooled row must not take the focus to the scene it shows next.
+            ListView.onPooled: focus = false
             required property int index
+            readonly property var modelData: list.items[index] ?? list.noItem
             readonly property bool section: modelData.kind === "section"
             readonly property var scene: modelData.scene ?? ({})
             objectName: section ? "section." + modelData.line : "scene." + scene.id
@@ -277,10 +351,30 @@ ColumnLayout {
             leadingWidth: Kirigami.Units.gridUnit * 2
             text: section ? (modelData.text !== "" ? modelData.text : list.texts.t("scenelist.section"))
                           : (scene.heading !== "" ? scene.heading : list.texts.t("scene.notInBook"))
-            subtitle: modelData.synopsis ? modelData.synopsis
-                      : (!section && !scene.inBook && scene.heading !== "" ? list.texts.t("scene.notInBook") : "")
+            readonly property var strands: scene.strands ?? []
+            readonly property string stamp: scene.stamp ?? ""
+            readonly property bool lined: !section && strands.length > 0
+            readonly property string note: modelData.synopsis ? modelData.synopsis
+                : (!section && !scene.inBook && scene.heading !== "" ? list.texts.t("scene.notInBook") : "")
+            // A line of the row's subtitle is kept empty for the strands, which lie on it.
+            subtitle: !lined ? note : (note !== "" ? note + "\n " : " ")
             meta: section ? "" : list.marks(scene)
-            // The indent of the tree, a section's arrow and a scene's strand bars.
+            property Item subtitleItem: null
+            Component.onCompleted: subtitleItem = list.childNamed(row, "listRowSubtitle")
+
+            // The heading has the room first: the stamp is cut, or goes to the strands' line.
+            readonly property real stampRoom: {
+                const gap = KanteStyle.unit(10)
+                const length = scene.length ? figureMetrics.advanceWidth(scene.length) + Kirigami.Units.smallSpacing : 0
+                const marks = meta !== "" ? figureMetrics.advanceWidth(meta) + gap : 0
+                const indent = modelData.depth > 0 ? modelData.depth * Kirigami.Units.largeSpacing + gap : 0
+                return width - KanteStyle.unit(24) - leadingWidth - gap - indent - marks - length - gap
+                    - Math.ceil(headingMetrics.advanceWidth(text)) - KanteStyle.unit(2)
+            }
+            readonly property real stampFull: stamp !== "" ? list.stampWidth(stamp) : 0
+            readonly property bool stampBelow: lined && stampFull > stampRoom
+
+            // The indent of the tree and a section's arrow.
             Row {
                 Item {
                     width: modelData.depth * Kirigami.Units.largeSpacing
@@ -307,24 +401,23 @@ ColumnLayout {
                         }
                     }
                 }
-                StrandBars {
-                    height: Kirigami.Units.gridUnit
-                    strands: row.scene.strands ?? []
-                }
             }
             // Its stamp, then its length on the page (DB-32), as in the terminal: `1 3/8`; a section's
             // the total of its scenes; pale while out of date.
             trailing: [
                 Row {
                     spacing: Kirigami.Units.smallSpacing
-                    KanteChip {
-                        objectName: "stamp." + row.scene.id
-                        visible: text !== ""
+                    Loader {
+                        id: headStamp
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, Kirigami.Units.gridUnit * 5)
-                        interactive: false
-                        chipColor: KanteStyle.textColor
-                        text: row.scene.stamp ?? ""
+                        active: row.stamp !== "" && !row.stampBelow
+                        visible: active
+                        sourceComponent: StampTag {
+                            objectName: "stamp." + row.scene.id
+                            text: row.stamp
+                            // Cut to the room left, down to a few letters.
+                            width: Math.min(row.stampFull, Math.max(row.stampRoom, KanteStyle.unit(40)))
+                        }
                     }
                     QQC2.Label {
                         objectName: "length." + (row.section ? "section." + modelData.line : row.scene.id)
@@ -338,10 +431,58 @@ ColumnLayout {
                     }
                 }
             ]
-            KanteHoverTip {
-                objectName: "strandTip"
-                target: row
-                text: StrandData.tip(list.texts, row.scene.strands ?? [], row.scene.stamp ?? "")
+            // The second line: the strands, and the stamp where the first has no room for it.
+            property StrandLine strandLine: null
+            Loader {
+                parent: row.subtitleItem
+                active: row.lined && row.subtitleItem !== null
+                width: parent ? parent.width : 0
+                anchors.bottom: parent ? parent.bottom : undefined
+                sourceComponent: Item {
+                    implicitHeight: strandNames.implicitHeight
+                    StrandLine {
+                        id: strandNames
+                        width: parent.width - (below.active ? below.width + Kirigami.Units.smallSpacing : 0)
+                        height: implicitHeight
+                        strands: row.strands
+                        Component.onCompleted: row.strandLine = strandNames
+                    }
+                    Loader {
+                        id: below
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        active: row.stampBelow
+                        sourceComponent: StampTag {
+                            objectName: "stamp." + row.scene.id
+                            text: row.stamp
+                            width: row.stampFull
+                        }
+                    }
+                }
+            }
+            // The names a narrow row cannot show, or the cut stamp of a row without strands, on the
+            // mouse only. Made on the first hover: a tip per row would slow the scrolling.
+            property bool hoveredOnce: false
+            HoverHandler {
+                id: rowHover
+                parent: row
+                onHoveredChanged: tipDue.start()
+            }
+            // Later: a handler added while Qt delivers the hover crashes it.
+            Timer {
+                id: tipDue
+                interval: 0
+                onTriggered: row.hoveredOnce = true
+            }
+            Loader {
+                parent: row
+                active: row.hoveredOnce && (row.lined ? row.strandLine !== null && !row.strandLine.complete
+                                                      : headStamp.item?.cut === true)
+                sourceComponent: KanteHoverTip {
+                    objectName: "strandTip"
+                    target: row
+                    text: rowHover.hovered ? StrandData.tip(list.texts, row.strands, row.stamp) : ""
+                }
             }
             // Only a scene the register knows has a sheet to put strands and a stamp on.
             readonly property bool markable: !section && scene.id !== ""
@@ -362,6 +503,7 @@ ColumnLayout {
                 }
             }
             selected: !section && scene.id !== "" && scene.id === list.controller.sceneId
+            Accessible.name: lined ? text + ", " + StrandData.listed(list.texts, strands) : text
             Accessible.description: section ? list.describeSection(modelData) : list.describe(scene)
             Keys.onDownPressed: event => list.arrowKeyed(event, modelData, index, 1)
             Keys.onUpPressed: event => list.arrowKeyed(event, modelData, index, -1)

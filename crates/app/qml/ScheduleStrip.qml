@@ -8,10 +8,11 @@ import "StrandData.js" as StrandData
 // D-79: one strip of the board. A scene in its stripboard colour (int/ext, day/night), the words
 // always on it, its synopsis as a second line; a scene without either word and a free line (N-02)
 // on the theme's neutral surface, a banner's words across it. A free line shows its time and
-// whether it stays off the print. A scene's strand bars stand at its start and its stamp beside the
-// heading (K-43), both on the card's ground, the names in the tooltip.
+// whether it stays off the print. A scene's stamp stands beside the heading and its strands on a
+// line of their own (K-43), both on the theme's opaque ground, so they read on every strip colour.
 //
 //  ┌ 12  INT  TAG   SÄNGERSAAL                        1 3/8   1, 2, 5 ┐
+//  │     ▌Liebe  ▌Erbe                                                │
 //  │     Anna findet den Brief.                                       │
 //  └──────────────────────────────────────────────────────────────────┘
 Rectangle {
@@ -54,7 +55,7 @@ Rectangle {
         if (info.not_in_book) {
             parts.push(texts.t("schedule.cut"))
         }
-        parts.push(StrandData.spoken(texts, strands, stamp), second, warning)
+        parts.push(StrandData.listed(texts, strands), StrandData.stamped(texts, stamp), second, warning)
         return parts.filter(s => s !== "").join(", ")
     }
 
@@ -67,7 +68,8 @@ Rectangle {
 
     KanteHoverTip {
         objectName: "blockedTip"
-        text: [strip.warning, StrandData.tip(strip.texts, strip.strands, strip.stamp)]
+        // The strands only when their line cannot name them all.
+        text: [strip.warning, strandNames.complete ? "" : StrandData.tip(strip.texts, strip.strands, strip.stamp)]
             .filter(s => s !== "").join(" · ")
     }
 
@@ -95,19 +97,6 @@ Rectangle {
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
 
-            Rectangle {
-                visible: strip.strands.length > 0
-                Layout.fillHeight: true
-                implicitWidth: bars.implicitWidth + KanteStyle.unit(4)
-                color: KanteStyle.cardColor
-
-                StrandBars {
-                    id: bars
-                    anchors.centerIn: parent
-                    height: parent.height - KanteStyle.unit(4)
-                    strands: strip.strands
-                }
-            }
             Text {
                 objectName: "number"
                 color: strip.ink
@@ -152,7 +141,7 @@ Rectangle {
                 visible: strip.stamp !== ""
                 implicitWidth: stampChip.width
                 implicitHeight: stampChip.implicitHeight
-                color: KanteStyle.cardColor
+                color: KanteStyle.backgroundColor
 
                 KanteChip {
                     id: stampChip
@@ -187,13 +176,13 @@ Rectangle {
                 visible: strip.info.not_in_book === true
                 text: strip.texts.t("schedule.cut")
             }
-            // On the card's ground: the pill reads on every strip colour.
+            // On the opaque ground: the pill reads on every strip colour.
             Rectangle {
                 objectName: "blocked"
                 visible: strip.warning !== ""
                 implicitWidth: pill.implicitWidth
                 implicitHeight: pill.implicitHeight
-                color: KanteStyle.cardColor
+                color: KanteStyle.backgroundColor
 
                 KantePill {
                     id: pill
@@ -218,6 +207,27 @@ Rectangle {
                 Layout.maximumWidth: strip.width / 4
                 elide: Text.ElideRight
                 text: (strip.info.cast || []).join(", ")
+            }
+        }
+        // As wide as its names, on the opaque ground.
+        Item {
+            visible: strip.strands.length > 0
+            Layout.fillWidth: true
+            implicitHeight: strandNames.implicitHeight + KanteStyle.unit(4)
+
+            Rectangle {
+                objectName: "strandGround"
+                width: strandNames.implicitWidth + KanteStyle.unit(8)
+                height: parent.height
+                color: KanteStyle.backgroundColor
+            }
+            StrandLine {
+                id: strandNames
+                x: KanteStyle.unit(4)
+                y: KanteStyle.unit(2)
+                width: parent.width - KanteStyle.unit(8)
+                height: implicitHeight
+                strands: strip.strands
             }
         }
         Text {

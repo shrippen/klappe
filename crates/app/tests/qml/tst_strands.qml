@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Kante
 import "../../qml"
 
 // K-43: strand bars and stamps in the scene list and on the strips, the filter, the scene's menu
@@ -84,24 +85,245 @@ TestCase {
         fake.status = ""
     }
 
+    Component {
+        id: manyComponent
+        QtObject {
+            property string sceneId: "s0"
+            property string status: ""
+            property string projectJson: tc.many("")
+            function selectScene(id) { return true }
+            function editStrand(json) {
+                projectJson = tc.many(JSON.parse(json).SetStamp.stamp)
+                return true
+            }
+        }
+    }
+
+    // 300 scenes, the stamp on the one numbered 203.
+    function many(stamp) {
+        const scenes = []
+        for (let i = 0; i < 300; i++) {
+            scenes.push({ id: "s" + i, number: String(i + 1), heading: "INT. SAAL " + (i + 1), inBook: true,
+                          plans: 0, shots: 0, strands: [tc.love], stamp: i === 202 ? stamp : "" })
+        }
+        return JSON.stringify({ scenes: scenes, strands: [] })
+    }
+
     function row(list, id) {
         const view = findChild(list, "sceneRows")
         tryVerify(() => findChild(view, "scene." + id) !== null)
         return findChild(view, "scene." + id)
     }
 
-    function test_a_row_shows_bars_stamp_and_names() {
+    function cleanup() {
+        KanteStyle.kind = KanteStyle.Kind.System
+        KanteStyle.preferDark = false
+        KanteStyle.preferLight = false
+    }
+
+    function test_a_row_names_every_strand_beside_its_bar() {
         const list = createTemporaryObject(listComponent, tc)
 
         verify(findChild(row(list, "a"), "strandBar.l") !== null)
+        compare(findChild(row(list, "a"), "strandName.l").text, "Liebe")
+        verify(findChild(row(list, "a"), "strandName.l").visible)
         compare(findChild(row(list, "a"), "stamp.a").text, "NEU")
-        compare(findChild(row(list, "a"), "strandTip").text, "Stränge: Liebe · Stempel: NEU")
-        verify(row(list, "a").Accessible.description.includes("Stränge: Liebe"))
-        // Four bars; the tooltip says the fifth as "+1", a screen reader every name.
-        verify(findChild(row(list, "b"), "strandBar.x1") !== null)
-        verify(findChild(row(list, "b"), "strandBar.x2") === null)
-        verify(findChild(row(list, "b"), "strandTip").text.includes("+1: fünf"))
-        verify(row(list, "b").Accessible.description.includes("Erbe, drei, vier, fünf"))
+        // A wide list names all five.
+        compare(findChild(row(list, "b"), "strandName.x2").text, "fünf")
+    }
+
+    function test_a_narrow_row_counts_the_strands_it_cannot_name() {
+        const list = createTemporaryObject(listComponent, tc, { width: 220 })
+        const more = () => findChild(row(list, "b"), "strandMore")
+
+        tryVerify(() => more() !== null && more().visible)
+        verify(findChild(row(list, "b"), "strandName.l") !== null)
+        verify(findChild(row(list, "b"), "strandName.x2") === null)
+        compare(more().text, "+" + (5 - namesShown(row(list, "b"))))
+    }
+
+    function namesShown(item) {
+        return ["l", "e", "x0", "x1", "x2"].filter(id => findChild(item, "strandName." + id) !== null).length
+    }
+
+    function test_the_accessible_name_has_every_strand() {
+        const list = createTemporaryObject(listComponent, tc, { width: 220 })
+
+        compare(row(list, "b").Accessible.name, "EXT. HOF, Stränge: Liebe, Erbe, drei, vier, fünf")
+        verify(row(list, "a").Accessible.description.includes("Stempel: NEU"))
+    }
+
+    function test_the_tooltip_only_for_hidden_names_and_the_mouse() {
+        const wide = createTemporaryObject(listComponent, tc)
+        mouseMove(row(wide, "b"), 40, 5)
+        mouseMove(row(wide, "b"), 41, 6)
+        verify(findChild(row(wide, "b"), "strandTip") === null)
+        wide.destroy()
+
+        const list = createTemporaryObject(listComponent, tc, { width: 220 })
+        const narrow = row(list, "b")
+        const tip = () => findChild(narrow, "strandTip")
+        narrow.forceActiveFocus()
+        mouseMove(tc, tc.width - 2, tc.height - 2)
+        wait(50)
+        verify(tip() === null || !tip().shown, "no tooltip by focus")
+
+        mouseMove(narrow, 40, 5)
+        mouseMove(narrow, 41, 6)
+        tryVerify(() => tip() !== null && tip().shown)
+        verify(tip().text.includes("fünf"))
+        mouseMove(tc, tc.width - 2, tc.height - 2)
+        tryVerify(() => !tip().shown)
+    }
+
+    function test_the_heading_keeps_its_room_in_a_narrow_list() {
+        const scenes = JSON.parse(tc.fixture)
+        scenes.scenes[0].heading = "INT. SÄNGERSAAL - TAG"
+        scenes.scenes[0].stamp = "NOCHMAL GANZ NEU!!"
+        fake.projectJson = JSON.stringify(scenes)
+        const list = createTemporaryObject(listComponent, tc, { width: 280 })
+        const heading = () => findChild(row(list, "a"), "listRowText")
+
+        tryVerify(() => findChild(row(list, "a"), "stamp.a") !== null)
+        wait(50)
+        verify(heading().width >= heading().implicitWidth - 1,
+               "heading cut: " + heading().width + " of " + heading().implicitWidth)
+        const stamp = findChild(row(list, "a"), "stamp.a")
+        verify(stamp.mapToItem(row(list, "a"), 0, 0).y > heading().mapToItem(row(list, "a"), 0, 0).y + 4)
+        fake.projectJson = tc.fixture
+    }
+
+    function test_a_cut_stamp_of_a_row_without_strands_has_a_tooltip() {
+        const scenes = JSON.parse(tc.fixture)
+        scenes.scenes[0].strands = []
+        scenes.scenes[0].stamp = "NOCHMAL GANZ NEU!!"
+        fake.projectJson = JSON.stringify(scenes)
+        const list = createTemporaryObject(listComponent, tc, { width: 220 })
+        const narrow = row(list, "a")
+
+        mouseMove(narrow, 40, 5)
+        mouseMove(narrow, 41, 6)
+        tryVerify(() => findChild(narrow, "strandTip") !== null)
+        compare(findChild(narrow, "strandTip").text, "Stempel: NOCHMAL GANZ NEU!!")
+        fake.projectJson = tc.fixture
+    }
+
+    function test_a_synopsis_keeps_its_line_above_the_strands() {
+        const list = createTemporaryObject(listComponent, tc, { outline: [
+            { kind: "scene", depth: 0, line: 1, text: "INT. SAAL", length: "" },
+            { kind: "synopsis", depth: 0, line: 2, text: "Anna findet den Brief." }
+        ] })
+        const scenes = JSON.parse(tc.fixture)
+        scenes.scenes[0].line = 1
+        fake.projectJson = JSON.stringify(scenes)
+        const note = () => findChild(row(list, "a"), "listRowSubtitle")
+        const name = () => findChild(row(list, "a"), "strandName.l")
+
+        tryVerify(() => name() !== null)
+        wait(50)
+        verify(note().text.startsWith("Anna findet den Brief."))
+        compare(note().lineCount, 2)
+        verify(!note().truncated, "the synopsis is cut")
+        verify(name().mapToItem(note(), 0, 0).y >= note().height / 2 - 2)
+        fake.projectJson = tc.fixture
+    }
+
+    function test_the_tick_follows_the_scene_alone() {
+        const list = createTemporaryObject(listComponent, tc)
+        const menu = findChild(list, "sceneMarkMenu")
+        const cases = [["stampMenu", "stamp.1"], ["strandMenu", "strand.e"]]
+
+        for (const [name, entry] of cases) {
+            for (let round = 0; round < 2; round++) {
+                // The same scene data again, as for a scene without this mark.
+                mouseClick(row(list, "a"), 40, 5, Qt.RightButton)
+                tryVerify(() => menu.opened)
+                const sub = findChild(list, name)
+                sub.popup(tc, 100, 100)
+                tryVerify(() => sub.opened)
+                const item = findChild(list, entry)
+                compare(item.checked, false, entry + " before click " + round)
+                waitForRendering(item)
+                mouseClick(item)
+                compare(item.checked, false, entry + " after click " + round)
+                sub.close()
+                menu.close()
+                tryVerify(() => !menu.visible && !sub.visible)
+            }
+        }
+        compare(fake.edits.length, 4)
+    }
+
+    function test_the_menu_shows_the_colour_and_offers_done() {
+        const list = createTemporaryObject(listComponent, tc)
+
+        const colour = findChild(list, "strandColour.l")
+        verify(colour !== null)
+        compare(colour.color, KanteStyle.labelColor("red"))
+        compare(findChild(list, "stamp.3").text, "FERTIG")
+    }
+
+    function test_a_mark_keeps_scroll_and_focus() {
+        const controller = createTemporaryObject(manyComponent, tc)
+        const list = createTemporaryObject(listComponent, tc, { controller: controller })
+        const view = findChild(list, "sceneRows")
+        view.positionViewAtIndex(200, ListView.Beginning)
+        view.forceLayout()
+        const focused = view.itemAtIndex(202)
+        focused.forceActiveFocus()
+        const at = view.contentY
+
+        keyClick(Qt.Key_F10, Qt.ShiftModifier)
+        const menu = findChild(list, "sceneMarkMenu")
+        tryVerify(() => menu.opened)
+        findChild(list, "stamp.0").triggered()
+        menu.close()
+        tryVerify(() => !menu.visible)
+        wait(100)
+
+        compare(view.contentY, at)
+        verify(view.itemAtIndex(202) === focused, "the row was made anew")
+        compare(focused.stamp, "NEU")
+        tryVerify(() => focused.activeFocus)
+    }
+
+    function test_a_reused_row_does_not_take_the_focus_along() {
+        const controller = createTemporaryObject(manyComponent, tc)
+        const list = createTemporaryObject(listComponent, tc, { controller: controller })
+        const view = findChild(list, "sceneRows")
+        view.positionViewAtIndex(0, ListView.Beginning)
+        view.forceLayout()
+        view.itemAtIndex(2).forceActiveFocus()
+
+        for (let at = 10; at <= 100; at += 10) {
+            view.positionViewAtIndex(at, ListView.Beginning)
+            view.forceLayout()
+        }
+        wait(50)
+        for (let i = 100; i < 112; i++) {
+            verify(!view.itemAtIndex(i).activeFocus, "row " + i + " took the focus")
+        }
+    }
+
+    function test_the_delete_question_counts_in_words() {
+        const dialog = createTemporaryObject(dialogComponent, tc)
+        dialog.strands = [{ id: "l", name: "Liebe", color: "red", scenes: 1 },
+                          { id: "e", name: "Erbe", color: "blue", scenes: 0 }]
+        dialog.open()
+        tryVerify(() => dialog.opened)
+        const question = findChild(dialog, "strandQuestion")
+        const said = id => {
+            findChild(findChild(dialog.contentItem, "strandRow_" + id), "strandRemove").clicked()
+            tryVerify(() => question.opened)
+            const text = findChild(question.contentItem, "strandQuestionText").text
+            question.close()
+            tryVerify(() => !question.visible)
+            return text
+        }
+
+        compare(said("l"), "„Liebe“ steht in 1 Szene und wird dort entfernt.")
+        compare(said("e"), "„Erbe“ steht in keiner Szene.")
+        dialog.close()
     }
 
     function test_the_filter_takes_a_strand_or_stamp() {
@@ -186,11 +408,41 @@ TestCase {
         dialog.close()
     }
 
-    function test_a_strip_shows_bars_and_stamp() {
+    function test_a_strip_shows_bars_names_and_stamp() {
         const strip = createTemporaryObject(stripComponent, tc)
 
         verify(findChild(strip, "strandBar.l") !== null)
+        compare(findChild(strip, "strandName.l").text, "Liebe")
         compare(findChild(strip, "stamp").text, "NEU")
         verify(strip.description.includes("Stränge: Liebe"))
+    }
+
+    function test_marks_on_a_strip_have_contrast_data() {
+        return [{ tag: "dark", dark: true }, { tag: "light", dark: false }]
+    }
+
+    // 3:1 for the bars, 4.5:1 for every word, on what lies under them on each strip colour.
+    function test_marks_on_a_strip_have_contrast(data) {
+        KanteStyle.kind = KanteStyle.Kind.Kante
+        KanteStyle.preferDark = data.dark
+        KanteStyle.preferLight = !data.dark
+        const strip = createTemporaryObject(stripComponent, tc)
+        strip.info = Object.assign({}, strip.info, { blocked: [{ name: "Anna", kind: "character" }] })
+        const bar = findChild(strip, "strandBar.l")
+        const plate = findChild(strip, "strandGround") ?? bar.parent.parent
+        const grounds = [plate, findChild(strip, "stamp").parent, findChild(strip, "blocked")]
+        const inks = [KanteStyle.textColor, KanteStyle.textColor, KanteStyle.negativeTextColor]
+
+        for (const tone of KanteStyle.strips) {
+            const under = i => Qt.tint(KanteStyle.stripColor(tone), grounds[i].color)
+            for (const name of KanteStyle.labels) {
+                const ratio = KanteStyle.contrastOf(KanteStyle.labelColor(name), under(0))
+                verify(ratio >= 3, name + " bar on " + tone + ": " + ratio.toFixed(2))
+            }
+            inks.forEach((ink, i) => {
+                const ratio = KanteStyle.contrastOf(ink, under(i))
+                verify(ratio >= 4.5, "word " + i + " on " + tone + ": " + ratio.toFixed(2))
+            })
+        }
     }
 }

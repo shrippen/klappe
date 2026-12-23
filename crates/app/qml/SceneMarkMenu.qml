@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
 import Kante
 import "ProjectData.js" as ProjectData
 
@@ -23,7 +24,7 @@ Item {
 
     readonly property var strands: ProjectData.of(controller.projectJson).strands ?? []
     readonly property string stamp: scene?.stamp ?? ""
-    readonly property var suggestions: ["new", "shorten", "check"].map(key => texts.t("stamp." + key))
+    readonly property var suggestions: ["new", "shorten", "check", "done"].map(key => texts.t("stamp." + key))
 
     // Opens at `x`, `y` of `item` for `scene`.
     function openFor(scene, item, x, y) {
@@ -70,12 +71,37 @@ Item {
             Instantiator {
                 model: marks.strands
                 delegate: KanteMenuItem {
+                    id: entry
                     required property var modelData
                     objectName: "strand." + modelData.id
                     text: modelData.name
                     checkable: true
                     checked: marks.has(modelData.id)
-                    onTriggered: marks.toggle(modelData.id)
+                    onTriggered: {
+                        marks.toggle(modelData.id)
+                        // The click has flipped the tick itself: it follows the scene again.
+                        checked = Qt.binding(() => marks.has(modelData.id))
+                    }
+                    // The strand's colour before its name.
+                    contentItem: RowLayout {
+                        spacing: Kirigami.Units.smallSpacing * 2
+                        Item {
+                            Layout.preferredWidth: entry.indicator ? entry.indicator.width : 0
+                        }
+                        Rectangle {
+                            objectName: "strandColour." + entry.modelData.id
+                            implicitWidth: KanteStyle.unit(10)
+                            implicitHeight: implicitWidth
+                            color: KanteStyle.labelColor(entry.modelData.color)
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: entry.text
+                            font: entry.font
+                            color: entry.ink
+                            elide: Text.ElideRight
+                        }
+                    }
                 }
                 onObjectAdded: (index, object) => strandMenu.insertItem(index, object)
                 onObjectRemoved: (index, object) => strandMenu.removeItem(object)
@@ -102,7 +128,10 @@ Item {
                     text: modelData
                     checkable: true
                     checked: marks.stamp === modelData
-                    onTriggered: marks.setStamp(modelData)
+                    onTriggered: {
+                        marks.setStamp(modelData)
+                        checked = Qt.binding(() => marks.stamp === modelData)
+                    }
                 }
                 onObjectAdded: (index, object) => stampMenu.insertItem(index, object)
                 onObjectRemoved: (index, object) => stampMenu.removeItem(object)

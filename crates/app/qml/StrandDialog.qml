@@ -210,7 +210,9 @@ KanteDialog {
             width: parent ? parent.width : implicitWidth
             wrapMode: Text.Wrap
             color: KanteStyle.textColor
-            text: dialog.texts.t("strand.removeText", { name: question.name, count: question.count })
+            text: dialog.texts.t(question.count === 0 ? "strand.removeText.none"
+                                 : question.count === 1 ? "strand.removeText.one" : "strand.removeText",
+                                 { name: question.name, count: question.count })
         }
     }
 }
