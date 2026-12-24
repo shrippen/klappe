@@ -41,7 +41,7 @@ Item {
             width: parent ? parent.width : implicitWidth
             wrapMode: Text.WordWrap
             color: KanteStyle.textColor
-            text: ask.texts.t("outside.dialogAsk", { files: ask.controller.outsideFiles })
+            text: ask.texts.t("outside.dialogAsk", { held: ask.controller.outsideFiles })
         }
     }
 }

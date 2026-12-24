@@ -3,7 +3,8 @@
 //! here and outside. The files are the session's; this only calls it.
 
 use klappe_services::{
-    error_text, load_notes_text, outside_files_text, FileKind, OnOutside, OutsideFile,
+    error_text, load_notes_text, outside_files_text, outside_held_text, FileKind, OnOutside,
+    OutsideFile,
 };
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -11,13 +12,9 @@ use super::{App, Flow, Mode, Notice};
 use crate::editor::Editor;
 
 impl App {
-    /// What the question says: the files changed outside and here, as words.
+    /// What the question says: the files held, as sentences.
     pub(crate) fn outside_text(&self) -> String {
-        let files = self.script_files();
-
-        self.lang
-            .text("outside.both")
-            .replace("{files}", &outside_files_text(self.lang, &files))
+        outside_held_text(self.lang, &self.script_files())
     }
 
     /// The open conflicts a screenplay save is asked about.

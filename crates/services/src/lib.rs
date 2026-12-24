@@ -32,6 +32,7 @@ mod material;
 mod measure;
 mod number;
 mod outline_info;
+mod outside_text;
 mod page_lines;
 mod place_file;
 mod placeholders;
@@ -71,9 +72,7 @@ pub use book::{BookReport, Candidate, Choice, ImportReport, PendingScene};
 pub use catalog::Language;
 pub use edit::ShotField;
 pub use error::ServiceError;
-pub use error_text::{
-    book_report_text, device_notice, error_text, load_notes_text, outside_files_text,
-};
+pub use error_text::{book_report_text, device_notice, error_text, load_notes_text};
 pub use example::{copy_example, ensure_example};
 pub use export_format::ExportFormat;
 pub use field::Field;
@@ -98,6 +97,7 @@ pub use material::{
 pub use measure::measure_angle_deg;
 pub use number::{read_number, Range, Unit};
 pub use outline_info::{outline_info, refold, FoldMemory, OutlineInfo};
+pub use outside_text::{outside_files_text, outside_held_text};
 pub use places::{PendingPlace, PlaceChoice, PlaceEdit};
 pub use plan_edit::{
     can_label, layer_of_source, Grid, MarkInfo, ObjectChange, Pace, PlanEdit, Snapping,
@@ -123,8 +123,9 @@ pub use session::PrintOrder;
 pub use session::{
     Aim, Answer, AnswerLine, Answered, Autosave, BackupState, BookQuestion, DialogueFigure, Draft,
     ExportOptions, Fade, FigureAnswer, Goto, Grab, Laid, Layer, Lock, Looping, OnOutside, Outside,
-    OutsideFile, Pages, PlaceAnswer, PlanMode, Playing, QuestionKey, Revisions, Saved, Session,
-    Size, Speech, SpokenLine, Spot, Step, Tick, TimeSnap, VideoJob, View, ViewStep, Visibility,
+    OutsideChange, OutsideFile, Pages, PlaceAnswer, PlanMode, Playing, QuestionKey, Revisions,
+    Saved, Session, Size, Speech, SpokenLine, Spot, Step, Tick, TimeSnap, VideoJob, View, ViewStep,
+    Visibility,
 };
 pub use set_data::{SetData, SetEdit, SetKept, SetProblem};
 pub use start::{pending_card, project_card, CardState, ProjectCard};

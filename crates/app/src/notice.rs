@@ -59,6 +59,7 @@ impl Status {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use klappe_services::OutsideChange;
 
     #[test]
     fn the_backup_state_reaches_qml_with_its_reason() {
@@ -81,6 +82,7 @@ mod tests {
         let files = [OutsideFile {
             kind: klappe_services::FileKind::Script,
             name: "drehbuch.fountain".into(),
+            change: OutsideChange::Edited,
         }];
 
         assert_eq!(
@@ -98,6 +100,7 @@ mod tests {
         let files = [OutsideFile {
             kind: FileKind::Versions,
             name: "drehbuch/fassungen.toml".into(),
+            change: OutsideChange::Edited,
         }];
 
         assert_eq!(

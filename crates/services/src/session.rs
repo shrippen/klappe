@@ -84,7 +84,7 @@ pub use figures::FigureAnswer;
 pub use free_view::{Size, View, ViewStep};
 pub use goto::{Goto, Spot};
 pub use mode::PlanMode;
-pub use outside::{OnOutside, Outside, OutsideFile, Saved};
+pub use outside::{OnOutside, Outside, OutsideChange, OutsideFile, Saved};
 pub use pages::Pages;
 pub use pick::Aim;
 pub use places::PlaceAnswer;

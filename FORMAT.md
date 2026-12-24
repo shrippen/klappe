@@ -809,7 +809,13 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Szenendateien vor `szenen.toml`; gelöscht wird nur, was die Sitzung kannte und nicht mehr
   hat. Eine Datei, die sich außerhalb geändert hat und in der Sitzung nicht, wird übernommen
   (die Sitzung liest sie neu, Rückgängig beginnt von vorn); eine Datei, die beide geändert
-  haben, wird erst beim Speichern gefragt (neu laden oder überschreiben). Eine Antwort im TUI
+  haben, wird erst beim Speichern gefragt (neu laden oder überschreiben). Eine außen gelöschte
+  Datei, die die Sitzung noch hat, wird nie still übernommen: Auch sie wird gefragt, und
+  „Überschreiben“ schreibt sie zurück. Solange eine Löschung offen ist, wird von außen gar
+  nichts übernommen (außer der Liste der Fassungen), weil Dateien aufeinander verweisen (eine
+  entfernte Szene ändert Datei, Blatt und `szenen.toml`); „Überschreiben“ schreibt dann den
+  Stand der Sitzung, „Neu laden“ nimmt den Ordner. `orte.toml` und `nummern.toml` sind davon
+  ausgenommen. Eine Antwort im TUI
   schreibt `szenen.toml` ganz aus der Sitzung; ist etwas unlesbar und die Datei außen geändert,
   wird nichts geschrieben und der Fehler gemeldet. Antworten des Terminals in `figuren.toml`
   (neue Figuren, Aliase, Nicht-Figuren) sind keine Änderung, die gefragt wird. Eine von außen neu

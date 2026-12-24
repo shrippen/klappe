@@ -58,21 +58,21 @@ TestCase {
     }
 
     function test_a_conflict_names_the_files_and_offers_both_answers() {
-        fake.outsideFiles = "Drehbuch, Pläne"
+        fake.outsideFiles = "Außerhalb gelöscht: Pläne."
         const notice = make()
 
         verify(notice.visible)
-        compare(notice.text, "Außerhalb und hier geändert: Drehbuch, Pläne.")
+        compare(notice.text, "Außerhalb gelöscht: Pläne.")
         compare(findChild(notice, "reload").text, "Neu laden (eigene Änderungen verwerfen)")
         compare(findChild(notice, "overwrite").text, "Überschreiben")
     }
 
-    function test_the_english_text() {
-        fake.outsideFiles = "Screenplay"
+    function test_the_english_buttons() {
+        fake.outsideFiles = "Deleted outside: Plans."
         const notice = make()
         notice.texts = en
 
-        compare(notice.text, "Changed outside and here: Screenplay.")
+        compare(notice.text, "Deleted outside: Plans.")
         compare(findChild(notice, "overwrite").text, "Overwrite")
     }
 

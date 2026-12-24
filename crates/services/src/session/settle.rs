@@ -26,6 +26,8 @@ pub(super) enum Verdict {
     Agreed,
     /// Both, differently: the user decides.
     Both,
+    /// Deleted outside, the session still has it: never taken over, the user decides.
+    Gone,
 }
 
 pub(super) fn decide(file: Sides) -> Verdict {
@@ -37,6 +39,8 @@ pub(super) fn decide(file: Sides) -> Verdict {
     match (outside, mine) {
         (false, false) => Verdict::Unchanged,
         (false, true) => Verdict::Mine,
+        // A file the session does not encode has nothing to write back.
+        (true, _) if file.outside.is_none() && file.own.is_some() => Verdict::Gone,
         (true, false) => Verdict::Outside,
         (true, true) if file.outside == file.own => Verdict::Agreed,
         (true, true) => Verdict::Both,
@@ -46,13 +50,15 @@ pub(super) fn decide(file: Sides) -> Verdict {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Verdict::{Agreed, Both, Mine, Outside, Unchanged};
+    use Verdict::{Agreed, Both, Gone, Mine, Outside, Unchanged};
 
     /// The session's side of a file.
     #[derive(Debug, Clone, Copy)]
     enum Own {
         Same,
         Changed,
+        /// Changed to just the bytes last seen.
+        Reverted,
         /// Not there at `base`, there now.
         New,
         /// There at `base`, not there now.
@@ -79,12 +85,13 @@ mod tests {
     type Row = (Option<&'static [u8]>, Own, [Verdict; 4]);
 
     #[rustfmt::skip]
-    const TABLE: [Row; 10] = [
+    const TABLE: [Row; 11] = [
         //                             outside, in the order of `NOW`:
         // seen     own                as seen    as own     other    gone
-        (Some(SEEN), Own::Same,       [Unchanged, Outside,   Outside, Outside]),
-        (Some(SEEN), Own::Changed,    [Mine,      Agreed,    Both,    Both]),
-        (Some(SEEN), Own::New,        [Mine,      Agreed,    Both,    Both]),
+        (Some(SEEN), Own::Same,       [Unchanged, Outside,   Outside, Gone]),
+        (Some(SEEN), Own::Changed,    [Mine,      Agreed,    Both,    Gone]),
+        (Some(SEEN), Own::Reverted,   [Mine,      Mine,      Both,    Gone]),
+        (Some(SEEN), Own::New,        [Mine,      Agreed,    Both,    Gone]),
         (Some(SEEN), Own::Deleted,    [Mine,      Agreed,    Both,    Agreed]),
         (Some(SEEN), Own::Never,      [Unchanged, Outside,   Outside, Outside]),
         // Not seen: "as seen" and "gone" are both no file.
@@ -101,6 +108,7 @@ mod tests {
             let (base, own): (Option<&[u8]>, Option<&[u8]>) = match own_case {
                 Own::Same => (Some(BASE), Some(BASE)),
                 Own::Changed => (Some(BASE), Some(b"changed")),
+                Own::Reverted => (Some(BASE), Some(SEEN)),
                 Own::New => (None, Some(b"new")),
                 Own::Deleted => (Some(BASE), None),
                 Own::Never => (None, None),

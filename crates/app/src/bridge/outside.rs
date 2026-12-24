@@ -7,7 +7,7 @@ use super::set_data::Reread;
 use crate::notice::outside_taken_text;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use klappe_services::{error_text, load_notes_text, outside_files_text};
+use klappe_services::{error_text, load_notes_text, outside_held_text};
 
 impl qobject::Controller {
     /// What the project folder changed outside: the window takes over files it did not change
@@ -77,11 +77,11 @@ impl qobject::Controller {
         self.outside_taken(&q(&text));
     }
 
-    /// Pushes the files in conflict, worded, to QML.
+    /// Pushes what is in conflict, as sentences, to QML.
     pub(super) fn show_outside(mut self: Pin<&mut Self>) {
         let language = self.rust().language;
         let words = match self.as_mut().session() {
-            Some(s) => outside_files_text(language, s.outside()),
+            Some(s) => outside_held_text(language, s.outside()),
             None => String::new(),
         };
 

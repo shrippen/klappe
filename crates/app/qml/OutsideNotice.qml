@@ -12,7 +12,7 @@ KanteCallout {
 
     visible: controller.loaded && controller.outsideFiles !== ""
     kind: KanteCallout.Kind.Warn
-    text: texts.t("outside.both", { files: controller.outsideFiles })
+    text: controller.outsideFiles
 
     KanteButton {
         objectName: "reload"

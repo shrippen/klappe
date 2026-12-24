@@ -6,6 +6,7 @@
 //! check:     disk_now != disk  ──► changed outside
 //!            encode(now) != own ─► changed by the session
 //!            outside only ──► taken over     both ──► asked (`Saved::Conflict`)
+//!            deleted outside ──► asked; then nothing of this check is taken over
 //! save:      writes the files where encode(now) != disk, nothing else
 //! overwrite: first copies to `.verdraengt/<time>/` each outside version `check` came across
 //!            (`noted`) that differs from encode(now)
@@ -63,12 +64,20 @@ pub enum Saved {
     Conflict,
 }
 
+/// What happened to a file outside.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutsideChange {
+    Edited,
+    Deleted,
+}
+
 /// A file of the project folder, named for the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutsideFile {
     pub kind: FileKind,
     /// Below the project folder, `/` between the parts (`szenen/ab12.json`).
     pub name: String,
+    pub change: OutsideChange,
 }
 
 /// What `check` found.
@@ -76,7 +85,8 @@ pub struct OutsideFile {
 pub struct Outside {
     /// Changed outside only: now the session's.
     pub taken: Vec<OutsideFile>,
-    /// Changed outside and in the session: the session's version stays, nothing is lost yet.
+    /// Held: changed outside and in the session, or deleted outside; with a deletion, every
+    /// other outside change too. The session's version stays, nothing is lost yet.
     pub both: Vec<OutsideFile>,
 }
 
@@ -127,13 +137,16 @@ struct Scan {
     mine: BTreeSet<String>,
     taken: Vec<String>,
     both: Vec<String>,
+    /// Deleted outside, the session still has them; part of `both`.
+    gone: Vec<String>,
 }
 
 impl Session {
     /// Compares the folder with what the session last saw of it. A file changed outside that
     /// the session did not change becomes the session's (undo is cleared, a screenplay or
     /// plan edit would not fit the new state); one both changed is reported in `both` and
-    /// stays as the session has it, until `save` or `reload` settles it. An unreadable
+    /// stays as the session has it, until `save` or `reload` settles it. So is a file deleted
+    /// outside (`Scan::hold_all`). An unreadable
     /// outside file is an error and changes nothing.
     pub fn check(&mut self) -> Result<Outside, ServiceError> {
         self.check_format()?;
@@ -141,7 +154,12 @@ impl Session {
         let mut scan = self.scan()?;
         // Before anything is taken, written or can fail.
         self.note_outside(&scan.disk_now);
-        let both = self.files(&scan.both);
+        let both = self.held(&scan);
+        // The folder lacks what the session holds: not saved, and worth a backup.
+        if !scan.gone.is_empty() {
+            self.dirty = true;
+            self.unbacked = true;
+        }
         // Only read so far: taken once the rest worked, so a failed check changes nothing.
         let list = self.read_versions(&mut scan)?;
 
@@ -359,7 +377,9 @@ impl Session {
             return Ok(false);
         }
 
-        Ok(self.scan()?.taken.iter().any(|n| n != VERSIONS_FILE))
+        let scan = self.scan()?;
+
+        Ok(!scan.gone.is_empty() || scan.taken.iter().any(|n| n != VERSIONS_FILE))
     }
 
     /// Makes `loaded` the project and the screenplay, and brings what follows from them in
@@ -411,6 +431,7 @@ impl Session {
             mine: BTreeSet::new(),
             taken: Vec::new(),
             both: Vec::new(),
+            gone: Vec::new(),
         };
 
         let names: BTreeSet<&String> = [&scan.disk_now, &scan.own_now, &self.disk, &self.own]
@@ -430,9 +451,11 @@ impl Session {
             match verdict {
                 Verdict::Outside => scan.taken.push(name.clone()),
                 Verdict::Both => scan.both.push(name.clone()),
+                Verdict::Gone => scan.gone.push(name.clone()),
                 Verdict::Unchanged | Verdict::Mine | Verdict::Agreed => {}
             }
         }
+        scan.hold_all();
 
         Ok(scan)
     }
@@ -518,6 +541,18 @@ impl Session {
         self.redo.clear();
     }
 
+    /// The held files of `scan` for the surface, the deleted ones marked.
+    fn held(&self, scan: &Scan) -> Vec<OutsideFile> {
+        let mut files = self.files(&scan.both);
+        for file in &mut files {
+            if scan.gone.contains(&file.name) {
+                file.change = OutsideChange::Deleted;
+            }
+        }
+
+        files
+    }
+
     /// `names` as files for the surface.
     fn files(&self, names: &[String]) -> Vec<OutsideFile> {
         names
@@ -528,6 +563,7 @@ impl Session {
                 Some(OutsideFile {
                     kind,
                     name: name.clone(),
+                    change: OutsideChange::Edited,
                 })
             })
             .collect()
@@ -548,7 +584,9 @@ impl Session {
     fn settle_figures(&mut self) -> Result<(), ServiceError> {
         let tree = klappe_store::read_tree(&self.dir)?;
         self.note_outside(&tree);
-        if tree.get(FIGURES_FILE) == self.disk.get(FIGURES_FILE) {
+        // A deleted file is no answer to adopt: `scan` asks about it.
+        if !tree.contains_key(FIGURES_FILE) || tree.get(FIGURES_FILE) == self.disk.get(FIGURES_FILE)
+        {
             return Ok(());
         }
         let Ok(on_disk) = klappe_store::load_figures(&self.dir) else {
@@ -642,6 +680,25 @@ impl Session {
         }
 
         Ok(())
+    }
+}
+
+impl Scan {
+    /// With a deletion nothing is taken over: files refer to each other (a removed scene
+    /// changes the register too), and a part of such a change would not fit the files held.
+    /// The list of versions refers to nothing and is only read.
+    fn hold_all(&mut self) {
+        if self.gone.is_empty() {
+            return;
+        }
+
+        let (list, held): (Vec<_>, Vec<_>) = std::mem::take(&mut self.taken)
+            .into_iter()
+            .partition(|n| n == VERSIONS_FILE);
+        self.taken = list;
+        self.both.extend(held);
+        self.both.extend(self.gone.iter().cloned());
+        self.both.sort();
     }
 }
 
