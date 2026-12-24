@@ -822,10 +822,11 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 - **Verdrängtes:** Bevor „Überschreiben“ etwas schreibt, kommt jede Datei, die sich außerhalb
   geändert hat und ersetzt oder entfernt wird, unverändert nach `.verdraengt/<Zeit>/<Name>`
   (`<Zeit>`: Ortszeit, `2026-12-24-140305`, bei belegtem Namen `-2`, `-3` …). Lässt sie sich
-  nicht ablegen, wird nicht gespeichert. `orte.toml` und `nummern.toml` sind nicht dabei.
-  Klappe liest und löscht die Kopien nie; sie bleiben, bis der Nutzer sie löscht. Der Abgleich
-  lässt sie aus, das Archiv des Projekts enthält sie. Sie können Kontakte und Angaben aus
-  `kontakte.toml` enthalten; Git soll sie ignorieren (`.verdraengt/`).
+  nicht ablegen, wird nicht gespeichert. Ausnahmen:
+  `orte.toml`, `nummern.toml` und eine alte `personen.toml`, die beim Umstellen ohne Kopie
+  umgeschrieben wird. Klappe liest und löscht die Kopien nie; sie bleiben, bis der Nutzer sie
+  löscht. Der Abgleich lässt sie aus, das Archiv des Projekts enthält sie. Sie können Kontakte
+  und Angaben aus `kontakte.toml` enthalten; Git soll sie ignorieren (`.verdraengt/`).
 - **Sicherung (LH-05):** ungespeicherte Änderungen schreibt die Sitzung regelmäßig nach
   `.sicherung/`, ein vollständiger Projektordner im selben Format. Die Projektdateien bleiben
   dabei unberührt; erst der Nutzer speichert, und das Speichern löscht `.sicherung/`, außer die Sitzung

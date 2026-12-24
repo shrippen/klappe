@@ -77,6 +77,7 @@ impl Session {
             versions: Vec::new(),
             disk,
             own: Default::default(),
+            noted: Default::default(),
             conflicts: Vec::new(),
         };
         session.take(loaded)?;

@@ -291,6 +291,8 @@ pub struct Session {
     disk: klappe_store::Tree,
     /// What the session encodes of the same files at that moment, after load normalisation.
     own: klappe_store::Tree,
+    /// Outside versions met since the last save or reload, for `.verdraengt/`.
+    noted: outside::NotedFiles,
     /// Files changed on disk and in the session, which no save or check has settled yet.
     conflicts: Vec<OutsideFile>,
 }

@@ -7,7 +7,8 @@
 //!            encode(now) != own ─► changed by the session
 //!            outside only ──► taken over     both ──► asked (`Saved::Conflict`)
 //! save:      writes the files where encode(now) != disk, nothing else
-//! overwrite: first copies to `.verdraengt/<time>/` what differs from disk and encode(now)
+//! overwrite: first copies to `.verdraengt/<time>/` each outside version `check` came across
+//!            (`noted`) that differs from encode(now)
 //! ```
 //!
 //! A file is a unit of change (`klappe_store::read_tree`). Normalisation on load (a hand
@@ -15,7 +16,7 @@
 //! `own`, which is taken after it. `orte.toml` and `nummern.toml` are read along, never own.
 //! The list of versions is watched, but never own: no save writes or removes it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Zoned;
 use klappe_model::Version;
@@ -96,6 +97,19 @@ pub(super) struct Baseline {
     figures: figure_file::Figures,
 }
 
+/// A file as another program left it, kept until a save of the whole project: the session
+/// may count it as seen without holding its content (a sheet of a deleted scene, a second
+/// figure of one name, hand formatting).
+#[derive(Debug)]
+pub(super) struct Noted {
+    outside: Vec<u8>,
+    /// What the folder was last found or left to hold; other bytes are a newer outside version.
+    on_disk: Vec<u8>,
+}
+
+/// By file name.
+pub(super) type NotedFiles = BTreeMap<String, Noted>;
+
 /// The list of versions as it changed outside, read but not yet the session's.
 struct ListRead {
     name: String,
@@ -125,6 +139,8 @@ impl Session {
         self.check_format()?;
         self.settle_figures()?;
         let mut scan = self.scan()?;
+        // Before anything is taken, written or can fail.
+        self.note_outside(&scan.disk_now);
         let both = self.files(&scan.both);
         // Only read so far: taken once the rest worked, so a failed check changes nothing.
         let list = self.read_versions(&mut scan)?;
@@ -229,6 +245,7 @@ impl Session {
         self.disk = disk;
         self.own = self.encode()?;
         self.conflicts.clear();
+        self.noted.clear();
         self.forget_history();
         self.disk_step = None;
         self.dirty = false;
@@ -260,7 +277,7 @@ impl Session {
         let listed = self.disk.get(VERSIONS_FILE).cloned();
         if on == OnOutside::Overwrite {
             let tree = klappe_store::read_tree(&self.dir)?;
-            // Before anything is written; `settle_book` already writes.
+            // Before the save writes anything; `settle_book` already does.
             self.copy_aside(&tree)?;
             self.disk = tree;
             self.conflicts.clear();
@@ -278,6 +295,7 @@ impl Session {
         self.own = now;
         self.know_figures();
         self.write_lock()?;
+        self.noted.clear();
         self.dirty = false;
         self.unbacked = false;
         self.project_changed = false;
@@ -290,17 +308,32 @@ impl Session {
         Ok(Saved::Done)
     }
 
-    /// Keeps what an overwrite would lose: each file of `tree` (the folder now) that is
-    /// neither what the session last saw nor what it holds, e.g. a screenplay changed only
-    /// outside while `projekt.toml` cannot be read. No save writes the list of versions.
-    fn copy_aside(&self, tree: &Tree) -> Result<(), ServiceError> {
+    /// Remembers each file of `tree` (the folder now) that changed outside. No save writes
+    /// the list of versions.
+    fn note_outside(&mut self, tree: &Tree) {
+        for (name, bytes) in tree {
+            let known = self.noted.get(name).is_some_and(|n| n.on_disk == *bytes);
+            if known || name == VERSIONS_FILE || self.disk.get(name) == Some(bytes) {
+                continue;
+            }
+            let noted = Noted {
+                outside: bytes.clone(),
+                on_disk: bytes.clone(),
+            };
+            self.noted.insert(name.clone(), noted);
+        }
+    }
+
+    /// Keeps what an overwrite would lose: each outside version noted, or in `tree` (the
+    /// folder now), that the session does not write byte for byte.
+    fn copy_aside(&mut self, tree: &Tree) -> Result<(), ServiceError> {
+        self.note_outside(tree);
         let own = self.encode()?;
-        let lost: Vec<(&str, &[u8])> = tree
+        let lost: Vec<(&str, &[u8])> = self
+            .noted
             .iter()
-            .filter(|(name, _)| name.as_str() != VERSIONS_FILE)
-            .filter(|(name, bytes)| self.disk.get(*name) != Some(*bytes))
-            .filter(|(name, bytes)| own.get(*name) != Some(*bytes))
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .filter(|(name, noted)| own.get(*name) != Some(&noted.outside))
+            .map(|(name, noted)| (name.as_str(), noted.outside.as_slice()))
             .collect();
         let at = Zoned::now().strftime(REPLACED_STAMP).to_string();
 
@@ -514,6 +547,7 @@ impl Session {
     /// counts as changed outside.
     fn settle_figures(&mut self) -> Result<(), ServiceError> {
         let tree = klappe_store::read_tree(&self.dir)?;
+        self.note_outside(&tree);
         if tree.get(FIGURES_FILE) == self.disk.get(FIGURES_FILE) {
             return Ok(());
         }
@@ -566,11 +600,15 @@ impl Session {
     /// in conflict stays so (`disk` is left as it is, the conflict stays visible), and what the
     /// session changed in it before stays its own change.
     pub(super) fn rebase(&mut self, name: &str, before: Before) -> Result<(), ServiceError> {
+        let tree = klappe_store::read_tree(&self.dir)?;
         if before.held {
+            // What the writer left is no newer outside version of the file.
+            if let (Some(noted), Some(bytes)) = (self.noted.get_mut(name), tree.get(name)) {
+                noted.on_disk.clone_from(bytes);
+            }
             return Ok(());
         }
 
-        let tree = klappe_store::read_tree(&self.dir)?;
         copy_entry(&mut self.disk, &tree, name);
         let now = self.encode()?;
         if !before.mine || tree.get(name) == now.get(name) {
