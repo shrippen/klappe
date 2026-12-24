@@ -56,6 +56,7 @@ mod schedule_auto;
 mod script_export;
 mod script_pages;
 mod set_data;
+mod settle;
 mod shooting;
 mod shots;
 mod sketch;
