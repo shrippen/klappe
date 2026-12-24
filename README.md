@@ -1,9 +1,15 @@
 # Klappe
 
-Film-Vorproduktionssuite für Linux, Windows und macOS. Erstes Modul: **Stellprobe**,
-Floorplans mit Blocking, Kameras, Licht und Shotliste.
+Film-Vorproduktionssuite für Regie und Team, lokal auf Textdateien. Linux zuerst, Windows und macOS folgen.
 
-Stand: Phase 0 (Gerüst). Arbeitsstand: [`planung/STAND.md`](planung/STAND.md).
+Module:
+
+- **Drehbuch:** Fountain, im Fenster oder Terminal; liest und schreibt Final Draft und Fade In.
+- **Stellprobe:** Floorplans mit Blocking, Kameras, Licht, 180°-Achse und Shotliste.
+- **Breakdown, Drehplan, Besetzung, Team, Drehorte, Material, Berichte.**
+
+Dazu Kommandozeile (`klappe-cli`), Abgleich über WebDAV/Nextcloud und das Abziehen von Speicherkarten mit Prüfsummen (`klappe-abzug`, Fenster `klappe-abzug-fenster`).
+
 Bauen und prüfen: `make check` (Rust stable, `cargo-deny`, `pipx`, Qt 6.11 oder neuer mit Kirigami).
 Starten: `./start.sh` (App), `./start.sh tui` oder `./start.sh cli`; mit dem Beispielprojekt: `make run`.
 
