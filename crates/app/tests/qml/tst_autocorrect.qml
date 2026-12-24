@@ -17,6 +17,11 @@ TestCase {
         id: fake
         property var asked: []
         property var places: []
+        property int capsAsked: 0
+        function typedCaps(text, at, pending) {
+            capsAsked++
+            return ""
+        }
         // A typed dot after two becomes "…", "DIe" before a blank or Enter "Die".
         function scriptCorrect(text, at, typed) {
             asked.push(typed)
@@ -99,6 +104,32 @@ TestCase {
         for (const key of keys) {
             put(view, key, key)
         }
+    }
+
+    // Asking for the capitals reads the whole book: only a key with something to correct
+    // may cost that. `capitalize` asks on its own, as it does behind a paste.
+    function test_a_plain_small_key_does_not_read_the_text_for_capitals() {
+        const view = start("ab", 2)
+        fake.capsAsked = 0
+        put(view, "c", "")
+        const pasted = fake.capsAsked
+
+        fake.capsAsked = 0
+        put(view, "d", "d")
+
+        compare(fake.asked, ["d"])
+        compare(fake.capsAsked, pasted)
+    }
+
+    // In a cue Tab opened the finding is dropped, and the run of keys goes on as before.
+    function test_a_finding_dropped_in_a_tab_cue_leaves_the_key() {
+        const view = start("a..", 3)
+        view.flow.setPending(0, view.flow.letters.character)
+
+        put(view, ".", ".")
+
+        compare(view.doc.read(), "a...")
+        compare([view.autocorrect.since, view.autocorrect.upTo, view.autocorrect.left], [3, 4, "a..."])
     }
 
     // The text and the cursor after a step back ("u") or again ("r").

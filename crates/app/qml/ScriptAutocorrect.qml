@@ -23,9 +23,10 @@ QtObject {
     /// `known` is the `since` of a key asked about before.
     function find(text, end, typed, known) {
         since = known !== undefined ? known : _begins(text, end - typed.length, end)
-        const found = _isCue(text, end - typed.length, typed)
-                    ? "" : controller.scriptCorrect(text, end, typed, since)
-        const done = found === "" ? null : JSON.parse(found)
+        const found = controller.scriptCorrect(text, end, typed, since)
+        // Asked only with a finding: whether the line is a cue takes the whole text read.
+        const dropped = found === "" || _isCue(text, end - typed.length, typed)
+        const done = dropped ? null : JSON.parse(found)
 
         left = done ? text.slice(0, done.from) + done.put + text.slice(end) : text
         upTo = done ? done.from + done.put.length : end
