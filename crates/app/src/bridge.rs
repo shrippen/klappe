@@ -783,6 +783,25 @@ pub mod qobject {
         #[cxx_name = "setFormatCheck"]
         fn set_format_check(self: Pin<&mut Self>, key: &QString, on: bool) -> bool;
 
+        /// What `typed`, ending at UTF-16 unit `at` of `text` (the text with it; `"\n"` for
+        /// Enter), corrects (K-25): `{ from, put }`, to put from `from` to `at`; empty for
+        /// nothing or without a project. From unit `since` on `text` was typed key by key.
+        #[qinvokable]
+        #[cxx_name = "scriptCorrect"]
+        fn script_correct(
+            self: &Self,
+            text: &QString,
+            at: i32,
+            typed: &QString,
+            since: i32,
+        ) -> QString;
+
+        /// Switches the autocorrect rule `rule` (a key of `[autocorrect]`) of the project;
+        /// false for an unknown rule or without a project.
+        #[qinvokable]
+        #[cxx_name = "setAutocorrect"]
+        fn set_autocorrect(self: Pin<&mut Self>, rule: &QString, on: bool) -> bool;
+
         /// The screenplay's pages as they print (D-15), laid out from the session's text now:
         /// `{ fontPt, ascentPt, pages: [{ width, height, texts: [{ x, y, bold, text }] }] }`, in
         /// points from the page's top left, `y` the baseline. Scene numbers shown, the project's head and foot.
@@ -2545,6 +2564,7 @@ mod abgleich;
 mod agencies;
 mod arm;
 mod assistant;
+mod autocorrect;
 mod blocked;
 mod book;
 mod breakdown;

@@ -28,6 +28,7 @@
 //! (`_mm`), kelvin (`_k`), watts (`_w`). The plan's origin is its top left corner, x to the right,
 //! y downwards (as drawn); 0° faces right (+x), angles grow clockwise on screen.
 
+mod autocorrect;
 mod binding;
 mod blocked;
 mod breakdown;
@@ -65,6 +66,7 @@ mod version;
 mod vfx;
 mod word_lists;
 
+pub use autocorrect::{AutoRule, Autocorrect};
 pub use binding::Binding;
 pub use blocked::Blocked;
 pub use breakdown::{

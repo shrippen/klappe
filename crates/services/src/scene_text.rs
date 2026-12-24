@@ -94,17 +94,24 @@ pub(crate) fn occurrence(lines: &[Shown], line: usize, prefix: &str, text: &str)
     Some(before + here)
 }
 
+/// `text` with the apostrophe the keyboard types: the autocorrection sets `’` for `'`.
+fn straight(text: &str) -> String {
+    text.replace('’', "'")
+}
+
 /// Whether `name` stands in the lines as a word or words of its own, the case aside:
 /// `Nebel` in „Nebel kriecht“, not in „Nebelmaschine“.
 pub(crate) fn names(lines: &[Shown], name: &str) -> bool {
-    let name = name.trim().to_lowercase();
+    let name = straight(&name.trim().to_lowercase());
     if name.is_empty() {
         return false;
     }
 
-    lines
-        .iter()
-        .any(|l| spots(&l.text.to_lowercase(), &name).next().is_some())
+    lines.iter().any(|l| {
+        spots(&straight(&l.text.to_lowercase()), &name)
+            .next()
+            .is_some()
+    })
 }
 
 /// Where `word` stands in `text` as a word or words of its own: the byte each spot starts at.
@@ -116,17 +123,27 @@ fn spots<'a>(text: &'a str, word: &'a str) -> impl Iterator<Item = usize> + 'a {
     })
 }
 
+/// Text or a name as `shouted` compares them: `ß` as `SS` and the straight apostrophe, so
+/// `O’NEILL` in an action is the figure `O'NEILL`.
+fn as_cued(text: &str) -> String {
+    straight(&text.replace(['ß', 'ẞ'], "SS"))
+}
+
 /// The keys of the `names` that stand in capitals in an action line, as words of their own.
 /// Where two overlap, the longer one counts: „ANNA BERG“ is not also „ANNA“. A name is given
 /// in capitals (`character_key`), so `ß` in the text counts as `SS`.
 pub(crate) fn shouted<'a>(lines: &[Shown], names: &[(&'a str, String)]) -> HashSet<&'a str> {
-    let mut longest: Vec<&(&str, String)> = names.iter().filter(|(_, n)| stands_out(n)).collect();
+    let mut longest: Vec<(&str, String)> = names
+        .iter()
+        .filter(|(_, n)| stands_out(n))
+        .map(|(key, n)| (*key, as_cued(n)))
+        .collect();
     longest.sort_by_key(|(_, name)| Reverse(name.len()));
 
     let mut found = HashSet::new();
     for line in lines.iter().filter(|l| l.kind == ACTION) {
         // Without notes and marks of emphasis: what the line says.
-        let text = plain_text(&line.text).replace(['ß', 'ẞ'], "SS");
+        let text = as_cued(&plain_text(&line.text));
         let mut taken: Vec<Range<usize>> = Vec::new();
 
         for (key, name) in &longest {
@@ -239,6 +256,20 @@ mod tests {
         assert_eq!(occurrence(&lines, 0, "Zwei ", "Nebel"), None);
         assert_eq!(occurrence(&lines, 0, "Ein", " "), None);
         assert_eq!(occurrence(&lines, 1, "", "Nebel"), None);
+    }
+
+    #[test]
+    fn a_shouted_name_counts_with_either_apostrophe() {
+        let lines = lines(&["O’NEILL kommt.", "D'ARC wartet."]);
+        let names = [("o", "O'NEILL".to_owned()), ("d", "D’ARC".to_owned())];
+
+        assert_eq!(shouted(&lines, &names), HashSet::from(["o", "d"]));
+    }
+
+    #[test]
+    fn a_name_counts_with_either_apostrophe() {
+        assert!(names(&lines(&["Anna’s Tasche liegt da."]), "Anna's Tasche"));
+        assert!(names(&lines(&["Anna's Tasche liegt da."]), "Anna’s Tasche"));
     }
 
     #[test]

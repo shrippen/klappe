@@ -1,6 +1,6 @@
 //! The screenplay's setup as the project form shows it.
 
-use klappe_model::{ScriptLanguage, ScriptSetup};
+use klappe_model::{Autocorrect, ScriptLanguage, ScriptSetup};
 use serde::Serialize;
 
 /// The `[script]` setup of the project as names, for the project form.
@@ -21,6 +21,8 @@ pub struct ScriptRow {
     pub scene_continued: &'static str,
     /// The pages are locked: `scene_continued` does not change them.
     pub locked_pages: bool,
+    /// What typing corrects (K-25), `[autocorrect]`.
+    pub autocorrect: Autocorrect,
 }
 
 impl From<&ScriptSetup> for ScriptRow {
@@ -35,6 +37,7 @@ impl From<&ScriptSetup> for ScriptRow {
             first_scene: setup.first_scene,
             scene_continued: setup.scene_continued.name(),
             locked_pages: false,
+            autocorrect: Autocorrect::default(),
         }
     }
 }

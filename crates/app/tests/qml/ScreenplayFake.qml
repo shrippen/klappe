@@ -36,6 +36,10 @@ QtObject {
     function versionsJson() { return JSON.stringify({ versions: [], next: null }) }
     function revisionJson() { return "[]" }
     // A heading's line is "h", every other line "a": enough to see the kinds arrive.
+    function scriptCorrect(text, at, typed) {
+        return ""
+    }
+
     function scriptKinds(text) {
         return text.split("\n").map(l => l.startsWith("INT.") || l.startsWith("EXT.") ? "h" : "a").join("")
     }
@@ -125,6 +129,6 @@ QtObject {
             "c": { kind: "character", x: 22, width: 38, align: "left" },
             "r": { kind: "transition", x: 0, width: 60, align: "right" },
             "n": { kind: "note" }
-        }, letters: { blank: " ", heading: "h", action: "a" } })
+        }, letters: { blank: " ", heading: "h", action: "a", character: "c" } })
     }
 }

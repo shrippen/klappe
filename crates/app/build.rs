@@ -20,6 +20,8 @@ const PAGES: &[&str] = &[
     "qml/ScriptKeys.qml",
     "qml/ScriptTools.qml",
     "qml/ScriptDoc.qml",
+    "qml/ScriptAutocorrect.qml",
+    "qml/AutocorrectForm.qml",
     "qml/ScriptFlow.qml",
     "qml/FormatChecksForm.qml",
     "qml/WordListField.qml",
@@ -257,6 +259,8 @@ fn main() {
         .cpp_file("src/scripthistory.h")
         .cpp_file("src/scripthistory.cpp")
         .cpp_file("src/scriptclipboard.h")
+        .cpp_file("src/scripttyped.h")
+        .cpp_file("src/scripttyped.cpp")
         .cpp_file("src/photo.cpp")
         .build();
 }

@@ -7,6 +7,7 @@
 mod align;
 mod anchor;
 mod assist;
+mod autocorrect;
 mod bare;
 mod caps;
 mod change;
@@ -48,6 +49,7 @@ pub use assist::{
     can_suggest, heading_like, heading_outdoor, heading_place, heading_setting, heading_time,
     is_built_in_word, line_slot, suggest, Context, Setting, Stage, Suggestions, Vocabulary,
 };
+pub use autocorrect::{autocorrect, Correction};
 pub use bare::{Bare, Noted};
 pub use caps::typed_caps;
 pub use change::{edit_shown, replace_source, shown_ends, Change, Edited, ShownSpot, SourceSpot};
@@ -239,6 +241,9 @@ fn view(elements: &[Element], span: SceneSpan) -> SceneView<'_> {
         elements: &elements[span.body],
     }
 }
+
+#[cfg(test)]
+mod autocorrect_tests;
 
 #[cfg(test)]
 mod docx_tests;

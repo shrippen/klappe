@@ -61,6 +61,9 @@ QtObject {
     /// The source changed by typing, a replacement or an undo step (not by `load`).
     signal edited()
 
+    /// The `ScriptAutocorrect` that is asked about typing from a key, never about a paste.
+    property var corrector: null
+
     property string _source: ""
     /// Per source line `{ text, runs, cols }` as `scriptShownJson` gives them, cleaned for the area.
     property var _lines: [{ text: "", runs: [], cols: null }]
@@ -326,12 +329,13 @@ QtObject {
         }
 
         // A step of its own: what was typed before and after is none of it.
-        _seal()
+        seal()
         _take(JSON.parse(done), ScriptDoc.Origin.Replaced)
-        _seal()
+        seal()
     }
 
-    function _seal() {
+    /// The next change of the history is a step of its own.
+    function seal() {
         if (tools && tools.seal) {
             tools.seal()
         }
@@ -390,6 +394,21 @@ QtObject {
         _take(JSON.parse(done), ScriptDoc.Origin.Replaced)
     }
 
+    /// Puts `text`, a correction of what was typed, in place of `from` to the cursor at `to`, as
+    /// a step of its own. The step holds all of it, so a step back or again ends behind the word,
+    /// not where the two texts stop to differ.
+    function correct(from, to, text) {
+        const removed = _source.slice(from, to)
+        seal()
+        _recording = false
+        replace(from, to, text)
+        _recording = true
+        if (tools && tools.record) {
+            tools.record(from, removed, text)
+        }
+        seal()
+    }
+
     /// Takes back the last step of the history; the source position the cursor goes to, -1 for none.
     function undo() {
         return _step(tools ? tools.undo() : null)
@@ -413,22 +432,18 @@ QtObject {
     /// The area's text changed: the user typed, deleted or pasted. That is one change of the
     /// shown text, from which the source is written.
     function _onArea() {
+        // Reading the area copies all of its text: not for the doc's own changes.
+        if (_busy || loading) {
+            return
+        }
         const now = area.text
-        if (_busy || loading || now === _text) {
+        if (now === _text) {
             return
         }
 
         _tables()
         const old = _text
-        let start = _same(old, now, 0, ScriptDoc.Edge.Start)
-        if (start > 0 && _isHigh(old.charCodeAt(start - 1))) {
-            start--
-        }
-        let end = _same(old, now, start, ScriptDoc.Edge.End)
-        if (end > 0 && _isLow(old.charCodeAt(old.length - end))) {
-            end--
-        }
-        const typed = now.slice(start, now.length - end)
+        const { start, end, typed } = _changed(old, now)
         const from = _shownSpot(start)
         const to = _shownSpot(old.length - end)
         _text = now
@@ -438,11 +453,107 @@ QtObject {
         _pending = null
         const change = { line: from.line, from: from.col, endLine: to.line, to: to.col,
                          typed: typed, runs: _inherit(from, typed, chosen) }
+        const asked = _asked(change, chosen, start)
+        if (asked && asked.found && _takeCorrected(change, start, asked)) {
+            return
+        }
+
         const done = controller.scriptEditJson(_source, JSON.stringify(change), _view)
         if (done === "") {
             return
         }
         _take(JSON.parse(done), ScriptDoc.Origin.Typed)
+        if (asked) {
+            _correctAfter(asked, start, typed)
+        }
+    }
+
+    /// What differs between `old` and `now`: `typed` stands at `start` of `now`, and the last
+    /// `end` characters of both are the same.
+    function _changed(old, now) {
+        let start = _same(old, now, 0, ScriptDoc.Edge.Start)
+        if (start > 0 && _isHigh(old.charCodeAt(start - 1))) {
+            start--
+        }
+        let end = _same(old, now, start, ScriptDoc.Edge.End)
+        if (end > 0 && _isLow(old.charCodeAt(old.length - end))) {
+            end--
+        }
+        let typed = now.slice(start, now.length - end)
+        // Two equal characters look alike: what went in ends at the cursor.
+        const at = typed === "" ? start : _putAt(old, now, typed.length, end)
+        if (at !== start) {
+            end += start - at
+            start = at
+            typed = now.slice(start, now.length - end)
+        }
+        return { start: start, end: end, typed: typed }
+    }
+
+    /// Where the `length` characters put into `old`, giving `now`, start: they end at the
+    /// cursor, if the texts agree around them there; `end` characters behind them are kept.
+    function _putAt(old, now, length, end) {
+        const start = area.cursorPosition - length
+        const removed = old.length - end - (now.length - end - length)
+        if (start < 0) {
+            return now.length - end - length
+        }
+
+        const same = old.slice(0, start) === now.slice(0, start)
+                  && old.slice(start + removed) === now.slice(start + length)
+        return same ? start : now.length - end - length
+    }
+
+    /// Null unless `change`, at shown position `start`, came from a key; else what the
+    /// correction says about the source it will give, nothing where that cannot be guessed.
+    function _asked(change, chosen, start) {
+        const typed = change.typed
+        if (!corrector || typed === "" || !tools || !tools.takeTyped || tools.takeTyped() !== typed) {
+            return null
+        }
+        const over = chosen || change.endLine !== change.line || change.to !== change.from
+        const guess = over ? null : corrector.guess(_source, toSourceEnd(start), typed)
+
+        return guess || { text: "", found: null }
+    }
+
+    /// Makes `change` with its correction in one go, so it is drawn once, and records the two
+    /// as two steps. False, with nothing changed, where the source would not be the guessed
+    /// one corrected.
+    function _takeCorrected(change, start, guess) {
+        const from = guess.found.from
+        // The correction starts in what was typed, or this far before it.
+        const back = Math.max(guess.at - from, 0)
+        if (back > change.from) {
+            return false
+        }
+
+        const at = { line: change.line, col: change.from - back }
+        const corrected = Object.assign({}, change,
+                                        { from: at.col, typed: guess.instead,
+                                          runs: _inherit(at, guess.instead, null) })
+        const done = controller.scriptEditJson(_source, JSON.stringify(corrected), _view)
+        const res = done === "" ? null : JSON.parse(done)
+        if (!res || res.source !== guess.corrected) {
+            return false
+        }
+
+        _take(res, ScriptDoc.Origin.Typed, guess.steps)
+        setCursor(from + guess.found.put.length)
+        return true
+    }
+
+    /// Corrects, as a second change, a key that did not go in one go with its correction,
+    /// unless `asked` already found none for this very source.
+    function _correctAfter(asked, start, typed) {
+        if (!asked.found && asked.text === _source) {
+            return
+        }
+        const end = toSourceEnd(start + typed.length)
+        const found = corrector.find(_source, end, typed, asked.since)
+        if (found) {
+            corrector.apply(found, end)
+        }
     }
 
     /// What `typed` has of emphasis: what a key chose for it (`chosen`), else that of the
@@ -463,8 +574,9 @@ QtObject {
     }
 
     /// Makes the answer of the controller the state: the source, the lines, the drawn emphasis,
-    /// the area and the history. `origin` says whether the area holds the change already.
-    function _take(res, origin) {
+    /// the area and the history. `origin` says whether the area holds the change already;
+    /// `steps`, where given, are what the history gets instead of the change.
+    function _take(res, origin, steps) {
         _pending = null
         _tables()
         const count = res.to - res.from
@@ -484,11 +596,18 @@ QtObject {
         }
         _show(shownStart, origin === ScriptDoc.Origin.Typed ? shown.length : count, shown)
         _rev++
+        // A correction can take out all that was typed; the history holds both all the same.
+        if (steps && _recording && tools && tools.record) {
+            for (const step of steps) {
+                tools.record(step.at, step.removed, step.put)
+                seal()
+            }
+        }
         if (unchanged) {
             return
         }
 
-        if (_recording && tools && tools.record) {
+        if (!steps && _recording && tools && tools.record) {
             _record(at, before, after)
         }
         edited()
@@ -542,8 +661,7 @@ QtObject {
         }
 
         _busy = true
-        area.remove(from, to)
-        area.insert(from, put)
+        _replaceShown(from, to, put)
         _text = _text.slice(0, from) + put + _text.slice(to)
         if (selected && first >= 0 && last >= 0) {
             // The selection keeps its direction: the cursor is at the end it was.
@@ -552,6 +670,17 @@ QtObject {
             area.cursorPosition = moved
         }
         _busy = false
+    }
+
+    /// One change of the document, laid out once; the area's own `remove` and `insert` are two
+    /// and serve where there are no native tools (the QML tests).
+    function _replaceShown(from, to, put) {
+        if (tools && tools.replaceShown) {
+            tools.replaceShown(from, to, put)
+            return
+        }
+        area.remove(from, to)
+        area.insert(from, put)
     }
 
     // ---- tables ----

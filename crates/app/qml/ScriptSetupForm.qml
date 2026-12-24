@@ -16,6 +16,7 @@ import "ChoiceData.js" as ChoiceData
 //   [ ] (FORTS.) auch nach Handlung
 //   [x] Szenen über den Seitenumbruch kennzeichnen
 //   Szenennummern [automatisch|gesperrt]  Erste Nummer [ 1 ]
+//   Autokorrektur (AutocorrectForm)
 ColumnLayout {
     id: form
 
@@ -177,5 +178,14 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: KanteStyle.mutedTextColor
         text: form.texts.t("project.sceneNumberingHint")
+    }
+
+    // What typing corrects (K-25).
+    AutocorrectForm {
+        objectName: "autocorrect"
+        Layout.fillWidth: true
+        texts: form.texts
+        controller: form.controller
+        rules: form.script.autocorrect || ({})
     }
 }
