@@ -13,6 +13,9 @@ const MAX_COPIES: u32 = 1000;
 /// Extension of a folder set aside.
 const ASIDE_EXT: &str = "alt";
 
+/// Outside files a save replaced or removed, a folder per save; the user's to delete.
+const REPLACED_DIR: &str = ".verdraengt";
+
 /// Every file below `dir` (the hidden backup too) as path inside the folder with `/` and
 /// bytes, sorted by path.
 pub fn read_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, StoreError> {
@@ -103,6 +106,48 @@ pub fn set_aside(dir: &Path) -> Result<PathBuf, StoreError> {
     files::rename(dir, &aside)?;
 
     Ok(aside)
+}
+
+/// Writes `files` (path inside the project with `/`, bytes) as they are into a new folder
+/// `<dir>/.verdraengt/<at>/`, `<at>-2`, `<at>-3` ... when taken: no copy is ever written over.
+/// Without files no folder is made.
+pub fn keep_replaced(dir: &Path, at: &str, files: &[(&str, &[u8])]) -> Result<(), StoreError> {
+    if files.is_empty() {
+        return Ok(());
+    }
+    files::require_dir(dir)?;
+    let root = dir.join(REPLACED_DIR);
+    fs::create_dir_all(&root).map_err(|e| io_err(&root, e))?;
+    let folder = new_folder(&root, at)?;
+
+    for (name, bytes) in files {
+        let path = folder.join(name);
+        files::write_atomic(&path, bytes)?;
+        // The originals go next: the copies must outlast a power cut.
+        files::sync_dir(path.parent().unwrap_or(&folder));
+    }
+    for made in [folder.as_path(), root.as_path(), dir] {
+        files::sync_dir(made);
+    }
+
+    Ok(())
+}
+
+/// Makes the folder `<root>/<name>`, or `<name>-2` ...; one that is there is never taken.
+fn new_folder(root: &Path, name: &str) -> Result<PathBuf, StoreError> {
+    for n in 1..=MAX_COPIES {
+        let folder = match n {
+            1 => root.join(name),
+            _ => root.join(format!("{name}-{n}")),
+        };
+        match fs::create_dir(&folder) {
+            Ok(()) => return Ok(folder),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(io_err(&folder, e)),
+        }
+    }
+
+    Err(io_err(root, std::io::ErrorKind::AlreadyExists.into()))
 }
 
 /// Moves the folder `from` to `to`, a path that is not taken. Across file systems a rename

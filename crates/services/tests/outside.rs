@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use klappe_model::FigureColor;
 use klappe_services::{BackupState, OnOutside, ProjectEdit, Saved, ServiceError, Session};
 use klappe_store::FileKind;
 
@@ -353,4 +354,328 @@ fn reload_keeps_a_backup_nobody_answered() {
 
     assert!(dir.join(".sicherung").exists());
     assert_eq!(*b.backup(), BackupState::Found);
+}
+
+const REPLACED_DIR: &str = ".verdraengt";
+const BROKEN: &str = "title = [";
+
+/// The folders below `.verdraengt/`, sorted.
+fn set_asides(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir.join(REPLACED_DIR)) else {
+        return Vec::new();
+    };
+    let mut found: Vec<PathBuf> = entries.map(|e| e.unwrap().path()).collect();
+    found.sort();
+
+    found
+}
+
+/// Every file below `dir` by its name, with its bytes.
+fn files(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    klappe_store::read_files(dir).unwrap()
+}
+
+/// The one folder a save set aside, as names and bytes.
+fn kept(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    let folders = set_asides(dir);
+    assert_eq!(folders.len(), 1, "{folders:?}");
+
+    files(&folders[0])
+}
+
+fn entry(name: &str, text: &str) -> (String, Vec<u8>) {
+    (name.to_owned(), text.as_bytes().to_vec())
+}
+
+#[test]
+fn overwrite_keeps_a_broken_file_and_one_changed_only_outside() {
+    let dir = copy("outside-kept-broken");
+    let mut s = Session::open(&dir).unwrap();
+    write(&dir, PROJECT_FILE, BROKEN);
+    let script = append_line(&dir);
+
+    assert_eq!(s.save(OnOutside::Overwrite).unwrap(), Saved::Done);
+
+    assert_eq!(
+        kept(&dir),
+        [entry(SCRIPT_FILE, &script), entry(PROJECT_FILE, BROKEN)]
+    );
+}
+
+#[test]
+fn overwrite_keeps_the_outside_version_of_a_file_both_changed() {
+    let (dir, mut s) = conflict("outside-kept-both");
+    let outside = read(&dir, SCENE_FILE);
+
+    s.save(OnOutside::Overwrite).unwrap();
+
+    assert_eq!(kept(&dir), [entry(SCENE_FILE, &outside)]);
+    assert!(read(&dir, SCENE_FILE).contains("Plan B"));
+}
+
+#[test]
+fn overwrite_keeps_a_file_it_removes() {
+    let dir = copy("outside-kept-removed");
+    let mut s = Session::open(&dir).unwrap();
+    let scene = read(&dir, SCENE_FILE).replace("m4djbtj6", "neu");
+    write(&dir, "szenen/neu.json", &scene);
+    write(&dir, "szenen.toml", "[[kaputt");
+
+    s.save(OnOutside::Overwrite).unwrap();
+
+    assert!(!dir.join("szenen/neu.json").exists());
+    assert_eq!(
+        kept(&dir),
+        [
+            entry("szenen.toml", "[[kaputt"),
+            entry("szenen/neu.json", &scene)
+        ]
+    );
+}
+
+#[test]
+fn a_save_with_nothing_changed_outside_sets_nothing_aside() {
+    let dir = copy("outside-kept-nothing");
+    let mut s = Session::open(&dir).unwrap();
+
+    s.add_plan("Plan B").unwrap();
+    s.save(OnOutside::Ask).unwrap();
+    s.add_plan("Plan C").unwrap();
+    s.save(OnOutside::Overwrite).unwrap();
+    // Taken over, so nothing of it is lost.
+    append_line(&dir);
+    s.save(OnOutside::Overwrite).unwrap();
+
+    assert!(!dir.join(REPLACED_DIR).exists());
+}
+
+#[test]
+fn a_second_overwrite_leaves_the_first_copies() {
+    let (dir, mut s) = conflict("outside-kept-twice");
+    let first = read(&dir, SCENE_FILE);
+    s.save(OnOutside::Overwrite).unwrap();
+
+    s.add_plan("Plan C").unwrap();
+    let second = read(&dir, SCENE_FILE).replace("\"Plan B\"", "\"Plan D\"");
+    write(&dir, SCENE_FILE, &second);
+    s.save(OnOutside::Overwrite).unwrap();
+
+    let copies: Vec<_> = set_asides(&dir).iter().flat_map(|f| files(f)).collect();
+    assert_eq!(
+        copies,
+        [entry(SCENE_FILE, &first), entry(SCENE_FILE, &second)]
+    );
+}
+
+#[test]
+fn a_failed_set_aside_writes_nothing() {
+    let dir = copy("outside-kept-fails");
+    let mut s = Session::open(&dir).unwrap();
+    // A new speaker and place: a save writes `figuren.toml` and `orte.toml` ahead of the rest.
+    let text = format!(
+        "{}\nINT. LEUCHTTURM - TAG\n\nBERTHOLDA\nHallo.\n",
+        s.script_text()
+    );
+    s.set_script_text(&text);
+    write(&dir, PROJECT_FILE, BROKEN);
+    write(&dir, REPLACED_DIR, "im Weg");
+    let before = files(&dir);
+
+    assert!(s.save(OnOutside::Overwrite).is_err());
+
+    assert_eq!(files(&dir), before);
+    assert!(s.is_dirty());
+    assert_eq!(s.script_text(), text);
+
+    std::fs::remove_file(dir.join(REPLACED_DIR)).unwrap();
+    s.save(OnOutside::Overwrite).unwrap();
+    assert!(read(&dir, "figuren.toml").contains("Bertholda"));
+    assert_eq!(kept(&dir), [entry(PROJECT_FILE, BROKEN)]);
+}
+
+#[test]
+fn set_aside_copies_are_no_part_of_the_project() {
+    let (dir, mut s) = conflict("outside-kept-apart");
+    s.save(OnOutside::Overwrite).unwrap();
+    assert!(!set_asides(&dir).is_empty());
+
+    let tree = klappe_store::read_tree(&dir).unwrap();
+    assert!(tree.keys().all(|n| !n.starts_with(REPLACED_DIR)));
+    let synced = klappe_store::sync_files(&dir).unwrap();
+    assert!(synced.iter().all(|f| !f.path.starts_with(REPLACED_DIR)));
+
+    let mut again = Session::open(&dir).unwrap();
+    assert_eq!(*again.backup(), BackupState::None);
+    assert!(!again.is_dirty());
+    assert_eq!(again.check().unwrap(), Default::default());
+}
+
+const FIGURES_FILE: &str = "figuren.toml";
+const SHEET_FILE: &str = "breakdown/szenen/m4djbtj6.toml";
+
+/// Whether `check` ran before the save, as the window does it.
+const CHECKS: [(&str, bool); 2] = [("checked", true), ("unchecked", false)];
+
+fn add_klara(s: &mut Session) {
+    s.edit_project(ProjectEdit::AddCharacter {
+        name: "Klara".into(),
+        short: "K".into(),
+        color: FigureColor::Cyan,
+        group: None,
+        size_m: None,
+    })
+    .unwrap();
+}
+
+fn check_and_overwrite(s: &mut Session, checked: bool) {
+    if checked {
+        s.check().unwrap();
+    }
+    s.save(OnOutside::Overwrite).unwrap();
+}
+
+/// Whether some folder of `.verdraengt/` holds `name` with exactly `text`.
+fn set_aside_holds(dir: &Path, name: &str, text: &str) -> bool {
+    set_asides(dir)
+        .iter()
+        .any(|folder| files(folder).contains(&entry(name, text)))
+}
+
+/// `load` leaves a sheet without its scene out, so the session never holds it.
+#[test]
+fn overwrite_keeps_the_sheet_of_a_scene_the_session_deleted() {
+    for (case, checked) in CHECKS {
+        let dir = copy(&format!("outside-kept-sheet-{case}"));
+        let mut s = Session::open(&dir).unwrap();
+        s.edit_project(ProjectEdit::RemoveScene {
+            id: "m4djbtj6".into(),
+        })
+        .unwrap();
+        std::fs::create_dir_all(dir.join("breakdown/szenen")).unwrap();
+        let sheet = "note = \"von draussen\"\n";
+        write(&dir, SHEET_FILE, sheet);
+        rename_plan_outside(&dir);
+
+        check_and_overwrite(&mut s, checked);
+
+        assert!(set_aside_holds(&dir, SHEET_FILE, sheet), "{case}");
+    }
+}
+
+/// The figure rule refuses a second figure of one name, so the session never holds it.
+#[test]
+fn overwrite_keeps_a_second_figure_of_the_same_name() {
+    for (case, checked) in CHECKS {
+        let dir = copy(&format!("outside-kept-figure-{case}"));
+        let mut s = Session::open(&dir).unwrap();
+        add_klara(&mut s);
+        let figures = read(&dir, FIGURES_FILE)
+            + "\n[[figur]]\nid = \"klara-aussen\"\nname = \"Klara\"\nshort = \"A\"\n\
+               color = \"red\"\naliases = [\"DIE ALTE\"]\n";
+        write(&dir, FIGURES_FILE, &figures);
+        rename_plan_outside(&dir);
+
+        check_and_overwrite(&mut s, checked);
+
+        assert!(set_aside_holds(&dir, FIGURES_FILE, &figures), "{case}");
+    }
+}
+
+/// `check` writes `figuren.toml` itself for the new speaker, before the save.
+#[test]
+fn the_copy_of_the_figures_is_the_outside_one() {
+    for (case, checked) in CHECKS {
+        let dir = copy(&format!("outside-kept-comment-{case}"));
+        let mut s = Session::open(&dir).unwrap();
+        // Every character stays one of the book: only then are new speakers made characters.
+        s.edit_project(ProjectEdit::EditCharacter {
+            id: "burgvogt".into(),
+            name: "Burgvogt".into(),
+            short: "B".into(),
+            color: FigureColor::Red,
+            group: None,
+            size_m: None,
+            aliases: None,
+        })
+        .unwrap();
+        let figures = read(&dir, FIGURES_FILE).replacen("\"purple\"", "\"cyan\"", 1);
+        let figures = format!("# Notiz von Hand\n{figures}");
+        write(&dir, FIGURES_FILE, &figures);
+        let script = read(&dir, SCRIPT_FILE) + "\nINT. LEUCHTTURM - TAG\n\nBERTHOLDA\nHallo.\n";
+        write(&dir, SCRIPT_FILE, &script);
+
+        check_and_overwrite(&mut s, checked);
+
+        assert!(set_aside_holds(&dir, FIGURES_FILE, &figures), "{case}");
+    }
+}
+
+#[test]
+fn a_full_save_and_a_reload_forget_the_outside_versions() {
+    for case in ["save", "reload"] {
+        let dir = copy(&format!("outside-kept-forgotten-{case}"));
+        let mut s = Session::open(&dir).unwrap();
+        // Hand formatted: taken over, and written another way by the next encoding.
+        let header = format!("# von Hand\n{}", read(&dir, PROJECT_FILE));
+        write(&dir, PROJECT_FILE, &header);
+        s.check().unwrap();
+        match case {
+            "save" => assert_eq!(s.save(OnOutside::Ask).unwrap(), Saved::Done),
+            _ => s.reload().unwrap(),
+        }
+
+        s.add_plan("Plan B").unwrap();
+        s.save(OnOutside::Overwrite).unwrap();
+
+        assert!(set_asides(&dir).is_empty(), "{case}");
+    }
+}
+
+/// One file of every kind changed outside: each outside byte is on disk or set aside after
+/// an overwrite.
+#[test]
+fn overwrite_loses_no_outside_bytes_of_any_kind() {
+    const COMMENT: &str = "# draussen\n";
+    let files_of_each_kind = [
+        "projekt.toml",
+        "figuren.toml",
+        "bibliothek.toml",
+        "vorlagen.toml",
+        "drehorte/saengersaal.toml",
+        "szenen.toml",
+        SCENE_FILE,
+        "breakdown/elemente.toml",
+        "breakdown/looks.toml",
+        SHEET_FILE,
+        "personen.toml",
+        "kontakte.toml",
+        "drehplan/aa.toml",
+        SCRIPT_FILE,
+        "drehbuch/fassungen.toml",
+    ];
+
+    for (at, name) in files_of_each_kind.into_iter().enumerate() {
+        assert!(klappe_store::kind_of(name).is_some(), "{name}");
+        let dir = copy(&format!("outside-kept-kind-{at}"));
+        let mut s = Session::open(&dir).unwrap();
+        let old = std::fs::read_to_string(dir.join(name)).unwrap_or_default();
+        let text = match name {
+            SCENE_FILE => old.replace("\"Plan A\"", &format!("\"{OUTSIDE_PLAN}\"")),
+            SCRIPT_FILE => old + ADDED_LINE,
+            "drehplan/aa.toml" => format!("{COMMENT}id = \"aa\"\nname = \"A\"\n"),
+            // Files that must name their list.
+            "bibliothek.toml" => format!("{COMMENT}objekt = []\n"),
+            "vorlagen.toml" => format!("{COMMENT}vorlage = []\n"),
+            _ => format!("{COMMENT}{old}"),
+        };
+        std::fs::create_dir_all(dir.join(name).parent().unwrap()).unwrap();
+        write(&dir, name, &text);
+
+        s.check().unwrap_or_else(|e| panic!("{name}: {e}"));
+        s.save(OnOutside::Overwrite).unwrap();
+
+        let kept = std::fs::read_to_string(dir.join(name)).is_ok_and(|now| now == text)
+            || set_aside_holds(&dir, name, &text);
+        assert!(kept, "{name}");
+    }
 }
