@@ -21,6 +21,7 @@ use jiff::Zoned;
 use klappe_model::Version;
 use klappe_store::{file_name, kind_of, FileKind, Loaded, Tree};
 
+use super::settle::{self, Sides, Verdict};
 use super::word_lists;
 use super::Session;
 use crate::error::ServiceError;
@@ -384,21 +385,19 @@ impl Session {
             .flat_map(|tree| tree.keys())
             .collect();
         for name in names {
-            let outside = scan.disk_now.get(name) != self.disk.get(name);
-            let mine = scan.own_now.get(name) != self.own.get(name);
-            if mine {
+            let verdict = settle::decide(Sides {
+                seen: entry(&self.disk, name),
+                outside: entry(&scan.disk_now, name),
+                base: entry(&self.own, name),
+                own: entry(&scan.own_now, name),
+            });
+            if matches!(verdict, Verdict::Mine | Verdict::Agreed | Verdict::Both) {
                 scan.mine.insert(name.clone());
             }
-            if !outside {
-                continue;
-            }
-
-            // The same change on both sides needs no question.
-            let same = scan.disk_now.get(name) == scan.own_now.get(name);
-            match (mine, same) {
-                (false, _) => scan.taken.push(name.clone()),
-                (true, false) => scan.both.push(name.clone()),
-                (true, true) => {}
+            match verdict {
+                Verdict::Outside => scan.taken.push(name.clone()),
+                Verdict::Both => scan.both.push(name.clone()),
+                Verdict::Unchanged | Verdict::Mine | Verdict::Agreed => {}
             }
         }
 
@@ -606,6 +605,11 @@ impl Session {
 
         Ok(())
     }
+}
+
+/// The bytes of the file `name` in `tree`, `None` if it is not there.
+fn entry<'a>(tree: &'a Tree, name: &str) -> Option<&'a [u8]> {
+    tree.get(name).map(Vec::as_slice)
 }
 
 /// Makes the entry `name` of `to` the one of `from`, absent if it is absent there.
