@@ -354,3 +354,157 @@ fn reload_keeps_a_backup_nobody_answered() {
     assert!(dir.join(".sicherung").exists());
     assert_eq!(*b.backup(), BackupState::Found);
 }
+
+const REPLACED_DIR: &str = ".verdraengt";
+const BROKEN: &str = "title = [";
+
+/// The folders below `.verdraengt/`, sorted.
+fn set_asides(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir.join(REPLACED_DIR)) else {
+        return Vec::new();
+    };
+    let mut found: Vec<PathBuf> = entries.map(|e| e.unwrap().path()).collect();
+    found.sort();
+
+    found
+}
+
+/// Every file below `dir` by its name, with its bytes.
+fn files(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    klappe_store::read_files(dir).unwrap()
+}
+
+/// The one folder a save set aside, as names and bytes.
+fn kept(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    let folders = set_asides(dir);
+    assert_eq!(folders.len(), 1, "{folders:?}");
+
+    files(&folders[0])
+}
+
+fn entry(name: &str, text: &str) -> (String, Vec<u8>) {
+    (name.to_owned(), text.as_bytes().to_vec())
+}
+
+#[test]
+fn overwrite_keeps_a_broken_file_and_one_changed_only_outside() {
+    let dir = copy("outside-kept-broken");
+    let mut s = Session::open(&dir).unwrap();
+    write(&dir, PROJECT_FILE, BROKEN);
+    let script = append_line(&dir);
+
+    assert_eq!(s.save(OnOutside::Overwrite).unwrap(), Saved::Done);
+
+    assert_eq!(
+        kept(&dir),
+        [entry(SCRIPT_FILE, &script), entry(PROJECT_FILE, BROKEN)]
+    );
+}
+
+#[test]
+fn overwrite_keeps_the_outside_version_of_a_file_both_changed() {
+    let (dir, mut s) = conflict("outside-kept-both");
+    let outside = read(&dir, SCENE_FILE);
+
+    s.save(OnOutside::Overwrite).unwrap();
+
+    assert_eq!(kept(&dir), [entry(SCENE_FILE, &outside)]);
+    assert!(read(&dir, SCENE_FILE).contains("Plan B"));
+}
+
+#[test]
+fn overwrite_keeps_a_file_it_removes() {
+    let dir = copy("outside-kept-removed");
+    let mut s = Session::open(&dir).unwrap();
+    let scene = read(&dir, SCENE_FILE).replace("m4djbtj6", "neu");
+    write(&dir, "szenen/neu.json", &scene);
+    write(&dir, "szenen.toml", "[[kaputt");
+
+    s.save(OnOutside::Overwrite).unwrap();
+
+    assert!(!dir.join("szenen/neu.json").exists());
+    assert_eq!(
+        kept(&dir),
+        [
+            entry("szenen.toml", "[[kaputt"),
+            entry("szenen/neu.json", &scene)
+        ]
+    );
+}
+
+#[test]
+fn a_save_with_nothing_changed_outside_sets_nothing_aside() {
+    let dir = copy("outside-kept-nothing");
+    let mut s = Session::open(&dir).unwrap();
+
+    s.add_plan("Plan B").unwrap();
+    s.save(OnOutside::Ask).unwrap();
+    s.add_plan("Plan C").unwrap();
+    s.save(OnOutside::Overwrite).unwrap();
+    // Taken over, so nothing of it is lost.
+    append_line(&dir);
+    s.save(OnOutside::Overwrite).unwrap();
+
+    assert!(!dir.join(REPLACED_DIR).exists());
+}
+
+#[test]
+fn a_second_overwrite_leaves_the_first_copies() {
+    let (dir, mut s) = conflict("outside-kept-twice");
+    let first = read(&dir, SCENE_FILE);
+    s.save(OnOutside::Overwrite).unwrap();
+
+    s.add_plan("Plan C").unwrap();
+    let second = read(&dir, SCENE_FILE).replace("\"Plan B\"", "\"Plan D\"");
+    write(&dir, SCENE_FILE, &second);
+    s.save(OnOutside::Overwrite).unwrap();
+
+    let copies: Vec<_> = set_asides(&dir).iter().flat_map(|f| files(f)).collect();
+    assert_eq!(
+        copies,
+        [entry(SCENE_FILE, &first), entry(SCENE_FILE, &second)]
+    );
+}
+
+#[test]
+fn a_failed_set_aside_writes_nothing() {
+    let dir = copy("outside-kept-fails");
+    let mut s = Session::open(&dir).unwrap();
+    // A new speaker and place: a save writes `figuren.toml` and `orte.toml` ahead of the rest.
+    let text = format!(
+        "{}\nINT. LEUCHTTURM - TAG\n\nBERTHOLDA\nHallo.\n",
+        s.script_text()
+    );
+    s.set_script_text(&text);
+    write(&dir, PROJECT_FILE, BROKEN);
+    write(&dir, REPLACED_DIR, "im Weg");
+    let before = files(&dir);
+
+    assert!(s.save(OnOutside::Overwrite).is_err());
+
+    assert_eq!(files(&dir), before);
+    assert!(s.is_dirty());
+    assert_eq!(s.script_text(), text);
+
+    std::fs::remove_file(dir.join(REPLACED_DIR)).unwrap();
+    s.save(OnOutside::Overwrite).unwrap();
+    assert!(read(&dir, "figuren.toml").contains("Bertholda"));
+    assert_eq!(kept(&dir), [entry(PROJECT_FILE, BROKEN)]);
+}
+
+#[test]
+fn set_aside_copies_are_no_part_of_the_project() {
+    let (dir, mut s) = conflict("outside-kept-apart");
+    s.save(OnOutside::Overwrite).unwrap();
+    assert!(!set_asides(&dir).is_empty());
+
+    let tree = klappe_store::read_tree(&dir).unwrap();
+    assert!(tree.keys().all(|n| !n.starts_with(REPLACED_DIR)));
+    let synced = klappe_store::sync_files(&dir).unwrap();
+    assert!(synced.iter().all(|f| !f.path.starts_with(REPLACED_DIR)));
+
+    let mut again = Session::open(&dir).unwrap();
+    assert_eq!(*again.backup(), BackupState::None);
+    assert!(!again.is_dirty());
+    assert_eq!(again.check().unwrap(), Default::default());
+}

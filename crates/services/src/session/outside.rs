@@ -7,6 +7,7 @@
 //!            encode(now) != own ─► changed by the session
 //!            outside only ──► taken over     both ──► asked (`Saved::Conflict`)
 //! save:      writes the files where encode(now) != disk, nothing else
+//! overwrite: first copies to `.verdraengt/<time>/` what differs from disk and encode(now)
 //! ```
 //!
 //! A file is a unit of change (`klappe_store::read_tree`). Normalisation on load (a hand
@@ -16,6 +17,7 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Zoned;
 use klappe_model::Version;
 use klappe_store::{file_name, kind_of, FileKind, Loaded, Tree};
 
@@ -30,6 +32,8 @@ pub(super) const FIGURES_FILE: &str = single(FileKind::Figures);
 pub(super) const REGISTER_FILE: &str = single(FileKind::Register);
 pub(super) const SCRIPT_FILE: &str = single(FileKind::Script);
 pub(super) const VERSIONS_FILE: &str = single(FileKind::Versions);
+/// The local time naming a folder of `.verdraengt/`; no `:`, which Windows forbids.
+const REPLACED_STAMP: &str = "%Y-%m-%d-%H%M%S";
 
 /// The store's name for a kind with one file; the store alone knows file names. A kind with
 /// many files gets "", which `kind_of` never matches (guarded by `single_files_are_named`).
@@ -244,6 +248,7 @@ impl Session {
     /// first. Names of the book that cannot be mixed up become characters and scripted
     /// locations first (`settle_book`), which writes `figuren.toml` and `orte.toml` at once.
     /// An unanswered backup (`Found`, `Unreadable`) stays: the user decides on it.
+    /// `Overwrite` copies the outside files it replaces or removes aside first (`copy_aside`).
     pub fn save(&mut self, on: OnOutside) -> Result<Saved, ServiceError> {
         self.check_writable()?;
 
@@ -253,7 +258,10 @@ impl Session {
         // A save neither reads nor writes the list of versions: what was seen of it stays.
         let listed = self.disk.get(VERSIONS_FILE).cloned();
         if on == OnOutside::Overwrite {
-            self.disk = klappe_store::read_tree(&self.dir)?;
+            let tree = klappe_store::read_tree(&self.dir)?;
+            // Before anything is written; `settle_book` already writes.
+            self.copy_aside(&tree)?;
+            self.disk = tree;
             self.conflicts.clear();
         }
 
@@ -279,6 +287,23 @@ impl Session {
         klappe_store::drop_backup(&self.dir)?;
 
         Ok(Saved::Done)
+    }
+
+    /// Keeps what an overwrite would lose: each file of `tree` (the folder now) that is
+    /// neither what the session last saw nor what it holds, e.g. a screenplay changed only
+    /// outside while `projekt.toml` cannot be read. No save writes the list of versions.
+    fn copy_aside(&self, tree: &Tree) -> Result<(), ServiceError> {
+        let own = self.encode()?;
+        let lost: Vec<(&str, &[u8])> = tree
+            .iter()
+            .filter(|(name, _)| name.as_str() != VERSIONS_FILE)
+            .filter(|(name, bytes)| self.disk.get(*name) != Some(*bytes))
+            .filter(|(name, bytes)| own.get(*name) != Some(*bytes))
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect();
+        let at = Zoned::now().strftime(REPLACED_STAMP).to_string();
+
+        Ok(klappe_store::keep_replaced(&self.dir, &at, &lost)?)
     }
 
     /// `check` before a save: `Conflict` or an error stops it, `Done` lets it write.

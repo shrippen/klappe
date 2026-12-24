@@ -31,6 +31,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 ├── unterwegs/klecks/lauf-<gerät>.yaml  was ein Lauf von Klecks gerade liest (siehe unten)
 ├── unterwegs/sucher/<gerät>.yaml  Bilder des Suchers und sein Kameraformat (siehe unten)
 ├── .sicherung/          Sicherung ungespeicherter Änderungen (optional, siehe unten)
+├── .verdraengt/<Zeit>/  von außen geänderte Dateien, die „Überschreiben“ ersetzt oder entfernt hat (optional, siehe unten)
 └── .abgleich/           kurzlebige Kopie beim Übernehmen einer Änderung von außen (siehe unten)
 ```
 
@@ -818,6 +819,13 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   Zum Lesen der Mischung aus Datei und eigener Fassung schreibt `load_tree` sie nach
   `.abgleich/` im Projektordner, liest sie wie ein Projekt und löscht den Ordner; ein Rest
   nach einem Absturz wird beim nächsten Aufruf entfernt. Git soll ihn ignorieren (`.abgleich/`).
+- **Verdrängtes:** Bevor „Überschreiben“ etwas schreibt, kommt jede Datei, die sich außerhalb
+  geändert hat und ersetzt oder entfernt wird, unverändert nach `.verdraengt/<Zeit>/<Name>`
+  (`<Zeit>`: Ortszeit, `2026-12-24-140305`, bei belegtem Namen `-2`, `-3` …). Lässt sie sich
+  nicht ablegen, wird nicht gespeichert. `orte.toml` und `nummern.toml` sind nicht dabei.
+  Klappe liest und löscht die Kopien nie; sie bleiben, bis der Nutzer sie löscht. Der Abgleich
+  lässt sie aus, das Archiv des Projekts enthält sie. Sie können Kontakte und Angaben aus
+  `kontakte.toml` enthalten; Git soll sie ignorieren (`.verdraengt/`).
 - **Sicherung (LH-05):** ungespeicherte Änderungen schreibt die Sitzung regelmäßig nach
   `.sicherung/`, ein vollständiger Projektordner im selben Format. Die Projektdateien bleiben
   dabei unberührt; erst der Nutzer speichert, und das Speichern löscht `.sicherung/`, außer die Sitzung
@@ -841,6 +849,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   .sicherung/
   .sicherung.neu/
   .sicherung.alt/
+  .verdraengt/
   ```
 
 ## Daten vom Set: `unterwegs/`

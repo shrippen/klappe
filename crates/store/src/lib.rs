@@ -18,6 +18,7 @@
 //! read_device_files, write_device_file, this_device, take_replaced_device   the files of Klappe Companion's modules in `unterwegs/` as bytes, and this machine's device id (unterwegs.rs)
 //! write_atomic, write_tree, project_mtime, ..  whole-folder file operations (tree.rs)
 //! read_files, folder_size, free_sibling, free_numbered, set_aside, move_folder, move_to_trash   a folder as bytes, its size, a free name beside it, renamed to one, moved (copied and trashed across disks), the system trash (folder.rs)
+//! keep_replaced(dir, at, files) ──► .verdraengt/<at>/ (outside files a save replaces or removes)
 //! ```
 //!
 //! Depends on the model only; knows nothing of Stellprobe or the script parser.
@@ -76,7 +77,8 @@ pub use error::StoreError;
 pub use files::{load_fadein_file, load_script_file};
 use files::{Dir, Kind};
 pub use folder::{
-    folder_size, free_numbered, free_sibling, move_folder, move_to_trash, read_files, set_aside,
+    folder_size, free_numbered, free_sibling, keep_replaced, move_folder, move_to_trash,
+    read_files, set_aside,
 };
 pub use images::{
     add_image, add_image_bytes, image_size, image_stamp, is_image_path, read_image, ImageStamp,
