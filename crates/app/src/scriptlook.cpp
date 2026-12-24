@@ -163,6 +163,20 @@ void ScriptLook::setRuns(int from, int removed, const QVariantList& lines)
     }
 }
 
+void ScriptLook::replace(int from, int to, const QString& text)
+{
+    if (!m_document) {
+        return;
+    }
+
+    QTextCursor cursor(m_document->textDocument());
+    cursor.beginEditBlock();
+    cursor.setPosition(from);
+    cursor.setPosition(to, QTextCursor::KeepAnchor);
+    cursor.insertText(text);
+    cursor.endEditBlock();
+}
+
 void ScriptLook::redraw()
 {
     if (m_faces) {

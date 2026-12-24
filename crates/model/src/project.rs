@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::autocorrect::Autocorrect;
 use crate::blocked::Blocked;
 use crate::breakdown::{Element, Look, Sheet, Strand};
 use crate::format_checks::FormatChecks;
@@ -60,6 +61,8 @@ pub struct Project {
     pub script: ScriptSetup,
     /// Which format checks run (K-23).
     pub format_checks: FormatChecks,
+    /// What typing in the screenplay corrects (K-25).
+    pub autocorrect: Autocorrect,
     /// The project's own words for suggestions and headings (K-24).
     pub words: WordLists,
     /// The project's own VFX checklist (LH-125); `None` is the standard list, which is not
@@ -91,6 +94,7 @@ impl Project {
             numbering: Numbering::default(),
             script: ScriptSetup::default(),
             format_checks: FormatChecks::default(),
+            autocorrect: Autocorrect::default(),
             words: WordLists::default(),
             vfx: None,
             page_lines: PageLines::default(),

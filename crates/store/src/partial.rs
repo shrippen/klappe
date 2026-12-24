@@ -3,7 +3,9 @@
 
 use std::path::Path;
 
-use klappe_model::{Numbering, PageLines, Scene, SceneContinued, SceneNumbering, ScriptSetup};
+use klappe_model::{
+    Autocorrect, Numbering, PageLines, Scene, SceneContinued, SceneNumbering, ScriptSetup,
+};
 
 use crate::{check_ids, files, read_header, register, StoreError, PROJECT_FILE, SCRIPT_FILE};
 
@@ -24,6 +26,17 @@ pub fn save_contd(dir: &Path, on: bool) -> Result<(), StoreError> {
 pub fn save_continued(dir: &Path, continued: SceneContinued) -> Result<(), StoreError> {
     let mut header = read_header(dir)?;
     header.script.scene_continued = continued;
+
+    let path = dir.join(PROJECT_FILE);
+    let bytes = files::encode_toml(&path, &header)?;
+    files::write_atomic(&path, &bytes)
+}
+
+/// Sets what typing corrects (K-25) in `projekt.toml` of `dir` and nothing else, as
+/// `save_contd` does.
+pub fn save_autocorrect(dir: &Path, rules: Autocorrect) -> Result<(), StoreError> {
+    let mut header = read_header(dir)?;
+    header.autocorrect = rules;
 
     let path = dir.join(PROJECT_FILE);
     let bytes = files::encode_toml(&path, &header)?;

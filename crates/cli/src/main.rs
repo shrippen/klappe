@@ -38,6 +38,7 @@
 //! klappe-cli material --project <folder> [--language de|en]      (YAML on stdout, read-only)
 //! ```
 
+mod autocorrect;
 mod material;
 mod open;
 mod page_lines;

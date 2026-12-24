@@ -9,16 +9,18 @@ use crate::error::ServiceError;
 use crate::page_lines::{stored, Running};
 use crate::recipients::{check_printable, cleaned, file_names, Existing};
 use crate::script_pages::{
-    lay_out, Layout, PageLock, RevisionStrip, SceneSpan, ScriptPages, ScriptPrint, Source,
+    lay_out, layout_language, Layout, PageLock, RevisionStrip, SceneSpan, ScriptPages, ScriptPrint,
+    Source,
 };
 use crate::script_part::PrintPart;
 use crate::session::{Revisions, Strip};
 use crate::sides::{sides, speakers, speech, Speech};
 use klappe_export::{ScriptSheet, SheetPage};
 use klappe_model::{
-    FormatChecks, Numbering, PageLines, SceneContinued, ScriptLanguage, ScriptPaper, ScriptSetup,
-    ScriptWords,
+    Autocorrect, FormatChecks, Numbering, PageLines, SceneContinued, ScriptLanguage, ScriptPaper,
+    ScriptSetup, ScriptWords,
 };
+use klappe_script::{autocorrect, Correction};
 
 /// A print as a dialog has it, nothing of it kept yet.
 #[derive(Debug, Clone, PartialEq)]
@@ -203,6 +205,45 @@ impl Session {
         self.project.format_checks = checks;
         self.project_changed = true;
         self.touch();
+    }
+
+    /// Remembers what typing corrects (K-25), written with the next save. Not an undo step,
+    /// as `set_script_setup`.
+    pub fn set_autocorrect(&mut self, rules: Autocorrect) {
+        if self.project.autocorrect == rules {
+            return;
+        }
+
+        self.project.autocorrect = rules;
+        self.project_changed = true;
+        self.touch();
+    }
+
+    /// `set_autocorrect` written into `projekt.toml` at once, alone (the command line).
+    pub fn keep_autocorrect(&mut self, rules: Autocorrect) -> Result<(), ServiceError> {
+        let before = self.before(PROJECT_FILE)?;
+        klappe_store::save_autocorrect(&self.dir, rules)?;
+        self.project.autocorrect = rules;
+        self.rebase(PROJECT_FILE, before)?;
+
+        Ok(())
+    }
+
+    /// What `typed`, ending at byte `end` of `text`, corrects (K-25): the project's rules and
+    /// language, else the surface's. From byte `typed_from` on `text` was typed key by key.
+    pub fn autocorrect(
+        &self,
+        text: &str,
+        end: usize,
+        typed: char,
+        typed_from: usize,
+        surface: Language,
+    ) -> Option<Correction> {
+        let language = layout_language(&self.project.script, surface);
+
+        let rules = &self.project.autocorrect;
+
+        autocorrect(text, end, typed, typed_from, rules, language)
     }
 
     /// Takes the setup the project form chose (DN-05, DB-31, DB-33): the words at a page

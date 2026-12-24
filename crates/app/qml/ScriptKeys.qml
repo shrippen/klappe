@@ -7,7 +7,7 @@ import QtQuick
 Item {
     id: part
 
-    /// The screenplay view: its undo, the marks and the clipboard.
+    /// The screenplay view: its undo, the marks, the autocorrect and the clipboard.
     required property var editor
     /// The text seam (ScriptDoc).
     required property var doc
@@ -41,7 +41,7 @@ Item {
         }
         const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
         if (plain && enter) {
-            event.accepted = part.flow.enter()
+            event.accepted = enterKey()
             return
         }
         if (event.text === "(" && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
@@ -58,6 +58,14 @@ Item {
         } else if (!clipboardKey(event) && !emphasisKey(event)) {
             event.accepted = false
         }
+    }
+
+    /// Enter: what the line ends is corrected first (K-25), then the element flow.
+    function enterKey() {
+        if (!part.flow.suggestions) {
+            part.editor.autocorrect.enter()
+        }
+        return part.flow.enter()
     }
 
     /// Ctrl+B, Ctrl+I and Ctrl+U; false for another key.

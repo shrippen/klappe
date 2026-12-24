@@ -11,6 +11,7 @@ use klappe_services::{
     ScriptPaper, ScriptSetup, ScriptWords, Session,
 };
 
+use crate::autocorrect::{autocorrect_lines, AutocorrectArgs};
 use crate::open::open_project;
 use crate::page_lines::{settings_lines, PageLineArgs};
 use crate::{language_of, refuse, script_paper_arg, LanguageArg};
@@ -64,6 +65,8 @@ pub(crate) struct SettingsArgs {
     shot_numbering: Option<Numbering>,
     #[command(flatten)]
     page_lines: PageLineArgs,
+    #[command(flatten)]
+    autocorrect: AutocorrectArgs,
     /// Language of the messages; the system's if left out.
     #[arg(long, value_enum)]
     language: Option<LanguageArg>,
@@ -97,7 +100,8 @@ impl SettingsArgs {
             shot_numbering: self.shot_numbering,
         };
 
-        match settings(&self.project, (&changes, &self.page_lines), language) {
+        let flags = (&changes, &self.page_lines, &self.autocorrect);
+        match settings(&self.project, flags, language) {
             Ok(text) => {
                 print!("{text}");
 
@@ -111,11 +115,11 @@ impl SettingsArgs {
 /// Opens `project`, changes what `changes` asks for and words the settings as they stand.
 fn settings(
     project: &Path,
-    (changes, page_lines): (&Changes, &PageLineArgs),
+    (changes, page_lines, autocorrect): (&Changes, &PageLineArgs, &AutocorrectArgs),
     language: Language,
 ) -> Result<String, String> {
     let mut session = open_project(project, language)?;
-    if changes.is_empty() && page_lines.is_empty() {
+    if changes.is_empty() && page_lines.is_empty() && autocorrect.is_empty() {
         return Ok(settings_text(&session, language));
     }
 
@@ -133,6 +137,7 @@ fn settings(
     };
     settings
         .and_then(|()| page_lines.keep(&mut session, language))
+        .and_then(|()| autocorrect.keep(&mut session))
         .map_err(|e| error_text(language, &e))?;
 
     Ok(settings_text(&session, language))
@@ -206,6 +211,7 @@ fn settings_text(session: &Session, language: Language) -> String {
     lines
         .iter()
         .chain(&settings_lines(&page_lines))
+        .chain(&autocorrect_lines(project.autocorrect))
         .map(|(name, value)| format!("{name}\t{value}\n"))
         .collect()
 }

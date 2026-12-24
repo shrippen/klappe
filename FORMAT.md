@@ -5,7 +5,7 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
 
 ```
 <name>.klappe/
-├── projekt.toml         Formatversion, Titel, Papier, Drehbuchseiten ([script]), Formatprüfung ([format_checks]), eigene Wörter ([words]), Kopf- und Fußzeile ([page_lines]), gespeicherte Ansichten
+├── projekt.toml         Formatversion, Titel, Papier, Drehbuchseiten ([script]), Formatprüfung ([format_checks]), Autokorrektur ([autocorrect]), eigene Wörter ([words]), Kopf- und Fußzeile ([page_lines]), gespeicherte Ansichten
 ├── figuren.toml         Figuren, je ein [[figur]]
 ├── orte.toml            Spielorte der Szenenköpfe, je ein [[ort]] (optional)
 ├── bibliothek.toml      eigene Objekte der Bibliothek, je ein [[objekt]] (optional)
@@ -203,6 +203,12 @@ kann (NF-03). Umsetzung: `crates/store`; Beispiel: `testdata/beispiel.klappe/`.
   kein `true` oder `false` ist, lädt nicht. Gilt im Fenster und für `klappe-cli script-check`.
   Keine neue Formatversion: ältere Fassungen kennen die Tabelle nicht und verlieren sie beim
   Speichern.
+- **Autokorrektur (K-25):** Tabelle `[autocorrect]` in `projekt.toml`; fehlt sie, solange alle
+  fünf Regeln an sind. Die Schlüssel, je `true` (Standard) oder `false`: `quotes` (typografische
+  Anführungszeichen), `ellipsis` (`...` zu `…`), `dash` (`--` zu Gedankenstrich), `capitals`
+  („DIe“ zu „Die“), `spaces` (keine doppelten Leerzeichen). Ein fehlender Schlüssel gilt als
+  `true`, ein unbekannter wird überlesen. Keine neue Formatversion: ältere Fassungen kennen die
+  Tabelle nicht und verlieren sie beim Speichern.
 - **Eigene Wörter (K-24):** Tabelle `[words]` in `projekt.toml`; fehlt sie, solange keine Liste
   einen Eintrag hat. `prefixes`, `extensions`, `transitions`, `story_days`: Listen von Texten;
   `[[words.times]]` je eigene Tageszeit mit `word` und `light` (`day`, Standard, oder `night`:

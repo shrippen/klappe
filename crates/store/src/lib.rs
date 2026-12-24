@@ -54,8 +54,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use klappe_model::{
-    Element, FormatChecks, LineTemplate, Location, Look, Numbering, PageLines, PaperSetup, Project,
-    SavedView, Scene, ScriptSetup, Strand, Team, VfxPoint, WordLists, FORMAT_VERSION,
+    Autocorrect, Element, FormatChecks, LineTemplate, Location, Look, Numbering, PageLines,
+    PaperSetup, Project, SavedView, Scene, ScriptSetup, Strand, Team, VfxPoint, WordLists,
+    FORMAT_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -97,8 +98,8 @@ pub use material::{
     SortSettings, SourcePaths, SourceTree, Spelling, Tool, TreeFile,
 };
 pub use partial::{
-    save_contd, save_continued, save_page_lines, save_register, save_scene_numbering, save_script,
-    save_settings,
+    save_autocorrect, save_contd, save_continued, save_page_lines, save_register,
+    save_scene_numbering, save_script, save_settings,
 };
 pub use photos::{add_photo, is_photo_path};
 pub use places::{load_places, save_places};
@@ -204,6 +205,9 @@ struct Header {
     /// Which format checks run; a table of its own, left out while all are on (K-23).
     #[serde(default, skip_serializing_if = "is_default_checks")]
     format_checks: FormatChecks,
+    /// What typing corrects; a table of its own, left out while all are on (K-25).
+    #[serde(default, skip_serializing_if = "is_default_autocorrect")]
+    autocorrect: Autocorrect,
     /// The project's own words; a table of its own, left out while empty (K-24).
     #[serde(default, skip_serializing_if = "WordLists::is_empty")]
     words: WordLists,
@@ -228,6 +232,10 @@ fn is_default_numbering(numbering: &Numbering) -> bool {
 
 fn is_default_script(script: &ScriptSetup) -> bool {
     *script == ScriptSetup::default()
+}
+
+fn is_default_autocorrect(rules: &Autocorrect) -> bool {
+    *rules == Autocorrect::default()
 }
 
 fn is_default_checks(checks: &FormatChecks) -> bool {
@@ -330,6 +338,7 @@ pub fn load(dir: &Path) -> Result<Loaded, StoreError> {
             numbering: header.numbering,
             script: header.script,
             format_checks: header.format_checks,
+            autocorrect: header.autocorrect,
             words: header.words,
             page_lines: header.page_lines,
             views: header.ansicht,
@@ -438,6 +447,7 @@ fn encode_header(dir: &Path, project: &Project) -> Result<(PathBuf, Vec<u8>), St
         numbering: project.numbering,
         script: project.script,
         format_checks: project.format_checks,
+        autocorrect: project.autocorrect,
         words: project.words.clone(),
         page_lines: project.page_lines.clone(),
         ansicht: project.views.clone(),
